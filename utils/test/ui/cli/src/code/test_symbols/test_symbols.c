@@ -211,6 +211,105 @@ void test_each_file_of_a_tree_that_the_lanes_share_has_its_names_after_each_walk
     s_begun = 0;
 }
 
+// the usages passed on: how many, the last path, and whether each path came at or after the one before it
+typedef struct
+{
+    unsigned int count;
+    char last[PATH_MAX_LEN];
+    int ordered;
+} UsagesRecorded;
+
+static void usage_recorded(const UsageCfg *args)
+{
+    // Explicit cast reads the context as the record of the case
+    UsagesRecorded *const recorded = (UsagesRecorded *)args->context;
+    // the numbers of the files have one width, and thus the order of the bytes is their order
+    recorded->ordered = recorded->ordered &&
+                        ((recorded->count < 2u) ||
+                         (memor.cmp(&(MemoriaCfg){.src = recorded->last, .other = args->path, .bytes = 11u}) <= 0));
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = recorded->last, .src = args->path, .cap = sizeof(recorded->last)});
+    recorded->count += 1u;
+}
+
+// the usages of the name at `line`, `col` of `path` into `recorded`
+static void usages_of(const char *path, unsigned int line, unsigned int col, UsagesRecorded *recorded)
+{
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    *recorded = (UsagesRecorded){0u, "", 1};
+    const int found =
+        EMBED_CALL(symbols_path_context.usages, SymbolsPathContextCfg, .path = path, .line = line, .col = col,
+                   .across = 1, .each_usage = usage_recorded, .context = recorded, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, found, why);
+}
+
+void test_the_usages_of_a_name_in_many_files_come_whole_and_in_the_order_of_the_files(void)
+{
+    static char s_used[PATH_MAX_LEN];
+    cli_unity_folder("build/harness/symbols_used", s_used);
+    const char *const init[2] = {"init", "-q"};
+    cli_unity_git(s_used, init, 2u);
+    cli_unity_file(s_used, "shared.h", "int shared(int n);\n");
+    for (unsigned int at = 0u; at < 120u; at += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        VerbaLinea line = {path, sizeof(path), 0ULL};
+        mmgr_line_put(&line, "used_");
+        mmgr_line_decimal(&line, at, 3u);
+        mmgr_line_put(&line, ".c");
+        (void)mmgr_line_finish(&line);
+        // each third file has no use of the name
+        cli_unity_file(s_used, path,
+                       ((at % 3u) == 0u) ? "int other(int n)\n{\n    return n;\n}\n"
+                                         : "#include \"shared.h\"\nint use(int n)\n{\n    return shared(n) + "
+                                           "shared(1);\n}\n");
+    }
+    tree_forgotten();
+    EMBED_CALL(symbols_root.tree_walk, SymbolsRootCfg, .root = s_used);
+    TEST_ASSERT_FALSE(tree_unwalked_within(20000ULL));
+    for (unsigned int search = 0u; search < 5u; search += 1u)
+    {
+        UsagesRecorded recorded;
+        usages_of("shared.h", 0u, 5u, &recorded);
+        // the declaration, and two uses in each of 80 files
+        TEST_ASSERT_EQUAL_UINT(161u, recorded.count);
+        TEST_ASSERT_TRUE(recorded.ordered);
+        TEST_ASSERT_EQUAL_STRING("used_119.c", recorded.last);
+    }
+    // the other cases read the tree of this suite
+    tree_forgotten();
+    s_begun = 0;
+}
+
+void test_an_include_reaches_the_file_whose_path_ends_with_it(void)
+{
+    static char s_ends[PATH_MAX_LEN];
+    cli_unity_folder("build/harness/symbols_ends", s_ends);
+    const char *const init[2] = {"init", "-q"};
+    cli_unity_git(s_ends, init, 2u);
+    static const char *const s_folders[5] = {"app", "decoy", "lib", "lib/inner", "lib/inner/deep"};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        char folder[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_ends, .relative = s_folders[at], .joined = folder);
+        (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
+    }
+    // the decoy has the last name of the include, and its path does not end with the include
+    cli_unity_file(s_ends, "decoy/far.h", "int none(int n);\n");
+    cli_unity_file(s_ends, "lib/inner/deep/far.h", "int far_off(int n);\n");
+    cli_unity_file(s_ends, "app/use.c", "#include \"deep/far.h\"\nint use(int n)\n{\n    return far_off(n);\n}\n");
+    tree_forgotten();
+    EMBED_CALL(symbols_root.tree_walk, SymbolsRootCfg, .root = s_ends);
+    TEST_ASSERT_FALSE(tree_unwalked_within(20000ULL));
+    UsagesRecorded recorded;
+    usages_of("app/use.c", 3u, 12u, &recorded);
+    TEST_ASSERT_EQUAL_UINT(2u, recorded.count);
+    TEST_ASSERT_EQUAL_STRING("lib/inner/deep/far.h", recorded.last);
+    tree_forgotten();
+    s_begun = 0;
+}
+
 void test_the_tree_is_listed_and_its_first_reading_has_ended_with_every_file_done(void)
 {
     tree_begun();
@@ -695,6 +794,8 @@ static const char *const s_fixture_symbols[] = {
     "test_the_call_hierarchy_names_the_function_at_a_line_its_callers_and_its_callees",
     "test_the_declarations_a_query_names_are_ranked_and_a_calls_signature_read",
     "test_each_file_of_a_tree_that_the_lanes_share_has_its_names_after_each_walk",
+    "test_the_usages_of_a_name_in_many_files_come_whole_and_in_the_order_of_the_files",
+    "test_an_include_reaches_the_file_whose_path_ends_with_it",
     "test_the_tree_is_listed_and_its_first_reading_has_ended_with_every_file_done",
     NULL};
 static const char *const s_fixture_trunk[] = {

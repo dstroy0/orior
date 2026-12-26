@@ -402,20 +402,66 @@ static void cli_tree_walk_refused(void)
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
 }
 
-// The max of the lanes that walk the files of the tree at once, the thread of the walk among them. A walk takes half
-// the processors at most, and the others stay free for the window
-#define CLI_WALK_LANES 8u
-#define CLI_WALK_LANES_SHIFT 3u
+// The max of the lanes that one work over the files of the tree runs in, the thread of its caller among them. A work
+// takes half the processors at most, and the others stay free for the window. The works are the walk of the tree and
+// each search of a name. The ring has places for the lanes of four works at once
+#define CLI_LANES 8u
+#define CLI_LANES_SHIFT 5u
+
+// a lane that runs `run` with `context` on a worker, and its place in the ring
+typedef struct
+{
+    void (*run)(void *context);
+    void *context;
+    embed_u32 ticket;
+} CliLane;
+
+// a lane run to its end. The worker stays, because a caller can wait for the lanes that come after this one
+static int cli_lane_ran(void *job)
+{
+    // Explicit cast reads the job as the lane that a work pushed
+    const CliLane *const lane = (const CliLane *)job;
+    lane->run(lane->context);
+    return 1;
+}
+
+static EmbedTicketRingSlot s_lane_jobs[1u << CLI_LANES_SHIFT];
+static JobWorkers s_lane_workers = JOB_WORKERS_INIT(cli_lane_ran, s_lane_jobs, CLI_LANES_SHIFT);
+
+// How many lanes a work of `most` lanes at most has besides the thread of its caller, with the workers for them started
+static unsigned int cli_lanes_others(unsigned int most)
+{
+    const unsigned int half = platform_processors() / 2u;
+    const unsigned int lanes = (half < most) ? half : most;
+    if (lanes < 2u)
+    {
+        return 0u;
+    }
+    const unsigned int started = job_workers_started(&s_lane_workers, CLI_LANES - 1u);
+    return (started < (lanes - 1u)) ? started : (lanes - 1u);
+}
+
+// the lane `lane` given to a worker
+static void cli_lane_pushed(CliLane *lane)
+{
+    lane->ticket = job_workers_push(&s_lane_workers, lane);
+}
+
+// the wait for the end of `lane`
+static void cli_lane_waited(const CliLane *lane)
+{
+    job_workers_waited(&s_lane_workers, lane->ticket);
+}
 
 // A lane of a walk. That is the storage that it reads each file through, the top of the tree and its generation, and
-// whether a request stopped it. A lane on a worker has its ticket
+// whether a request stopped it. `lane` is its place among the workers
 typedef struct
 {
     CliTreeWalk *walk;
     const char *root;
     unsigned long long generation;
     int stopped;
-    embed_u32 ticket;
+    CliLane lane;
 } CliWalkLane;
 
 // the place in the tree that the next file of the walk is at or after. Only a job of the tree moves it while lanes walk
@@ -444,16 +490,16 @@ static int cli_walk_lane_files(CliWalkLane *lane, PlatformPoolPass *pass)
     return 1;
 }
 
-// A lane run on a worker, with storage of its own for this walk. A lane without storage walks no file, and the other
-// lanes walk them all. The answer is 0 where the pool closed, and the worker then ends
-static int cli_walk_lane_ran(void *job)
+// A lane of the walk on a worker, with storage of its own for this walk. A lane without storage walks no file, and the
+// other lanes walk them all
+static void cli_walk_lane_ran(void *context)
 {
-    // Explicit cast reads the job as the lane that the walk pushed
-    CliWalkLane *const lane = (CliWalkLane *)job;
+    // Explicit cast reads the context as the lane that the walk pushed
+    CliWalkLane *const lane = (CliWalkLane *)context;
     PlatformPoolPass pass;
     if (!platform_pool_pass_entered(&pass))
     {
-        return 0;
+        return;
     }
     lane->walk = g_platform_guard->temporary_buf_alloc(sizeof(*lane->walk), g_code_owner);
     if (lane->walk != NULL)
@@ -462,31 +508,27 @@ static int cli_walk_lane_ran(void *job)
         lane->walk->file_bytes = g_platform_guard->temporary_buf_alloc(CLI_SYMBOLS_LARGEST + FILE_SLACK, g_code_owner);
         if ((lane->walk->file_bytes != NULL) && !cli_walk_lane_files(lane, &pass))
         {
-            return 0;
+            return;
         }
         EMBED_CALL(cli_symbols_walk_released, SymbolsCtx, .walk = lane->walk);
     }
     platform_pool_pass_left(&pass);
-    return 1;
 }
 
-static EmbedTicketRingSlot s_walk_jobs[1u << CLI_WALK_LANES_SHIFT];
-static JobWorkers s_walk_workers = JOB_WORKERS_INIT(cli_walk_lane_ran, s_walk_jobs, CLI_WALK_LANES_SHIFT);
 // the lanes of the walk that goes on. One walk runs at a time, and it alone uses them
-static CliWalkLane s_walk_lane[CLI_WALK_LANES];
+static CliWalkLane s_walk_lane[CLI_LANES];
 
 // The files of the tree walked by the lanes, `own` on this thread and the others on workers. This thread lets its pass
 // go while it waits for them. 1, with whether a lane stopped into `own`, or 0 where the pool refused a pass
 static int cli_walk_lanes(CliWalkLane *own, PlatformPoolPass *pass)
 {
-    const unsigned int half = platform_processors() / 2u;
-    const unsigned int lanes = (half < CLI_WALK_LANES) ? half : CLI_WALK_LANES;
     s_walk_at = 0u;
-    const unsigned int others = (lanes > 1u) ? job_workers_started(&s_walk_workers, lanes - 1u) : 0u;
+    const unsigned int others = cli_lanes_others(CLI_LANES);
     for (unsigned int at = 0u; at < others; at += 1u)
     {
-        s_walk_lane[at] = (CliWalkLane){.root = own->root, .generation = own->generation};
-        s_walk_lane[at].ticket = job_workers_push(&s_walk_workers, &s_walk_lane[at]);
+        s_walk_lane[at] = (CliWalkLane){
+            .root = own->root, .generation = own->generation, .lane = {cli_walk_lane_ran, &s_walk_lane[at], 0u}};
+        cli_lane_pushed(&s_walk_lane[at].lane);
     }
     if (!cli_walk_lane_files(own, pass))
     {
@@ -495,7 +537,7 @@ static int cli_walk_lanes(CliWalkLane *own, PlatformPoolPass *pass)
     platform_pool_pass_left(pass);
     for (unsigned int at = 0u; at < others; at += 1u)
     {
-        job_workers_waited(&s_walk_workers, s_walk_lane[at].ticket);
+        cli_lane_waited(&s_walk_lane[at].lane);
         own->stopped = own->stopped || s_walk_lane[at].stopped;
     }
     return platform_pool_pass_entered(pass);
@@ -1373,6 +1415,9 @@ static unsigned int s_ordered;
 static unsigned int s_emptied;
 static CliBranchRecord s_run[CLI_BRANCH_RUN];
 static unsigned int s_run_count;
+// The hash of the last name in the path of the branch at each place. A place that a branch left keeps its old hash, and
+// a reader thus checks the branch too
+static unsigned int s_name_hash[BRANCHES_MAX];
 // the files located and their paths' bytes
 static unsigned int s_files;
 static unsigned long long s_file_bytes;
@@ -1573,6 +1618,20 @@ EMBED_INLINE void cli_bucket_unlinked(const SymbolsTableCtx *args)
     }
 }
 
+// the hash of the last name in the `length` bytes of `path`, fewer than PATH_MAX_LEN
+static unsigned int cli_name_hash(const char *path, unsigned long long length)
+{
+    const char *const slash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = path, .length_value = length, .byte = '/');
+    // the slash is inside the path
+    const unsigned long long from = (slash != NULL) ? ((unsigned long long)(slash - path) + 1ULL) : 0ULL;
+    char name[PATH_MAX_LEN];
+    memor.cpy(&(MemoriaCfg){.dst = name, .src = path + from, .bytes = (embed_word)(length - from)});
+    name[length - from] = '\0';
+    // Explicit cast keeps the low half of the hash
+    return (unsigned int)cli_hash(&(SymbolsTableCtx){.path = name});
+}
+
 // the branch of `path`, `bytes` with its end, joined under `parent`: its place, or BRANCHES_MAX where the table or
 // the cells cannot meet it
 EMBED_INLINE unsigned int cli_branch_init(const SymbolsTableCtx *args)
@@ -1598,6 +1657,7 @@ EMBED_INLINE unsigned int cli_branch_init(const SymbolsTableCtx *args)
                                   .seen = 1,
                                   .parent = args->parent};
     EMBED_CALL(cli_branch_write, CliSymbolsTreeAtCfg, .file = place, .branch = &branch);
+    s_name_hash[place] = cli_name_hash(args->path, bytes - 1ULL);
     // the branch's record into the run, the run merged into the order first where it is full
     if (s_run_count == CLI_BRANCH_RUN)
     {
@@ -2041,51 +2101,240 @@ EMBED_INLINE void usages_tree_paths(const SymbolsUsagesCtx *args)
     cli_tree_run(usages_tree_paths_job, &job);
 }
 
-// the usages read across the tree's files but `path`. The call walks each file that holds the name, and passes on the
-// notes whose definition is `defined` at `line`. 1, or 0 with why
+// The max of the lanes that walk the files of one search. One walk can take a cell of 17 MB, and the large region of
+// the temporary tier has room for no more than four of them
+#define CLI_SEARCH_WALKS 4u
+
+// A search of a name across the files of the tree, which its lanes share:
+//
+// - `paths` and `path_at`: the paths, each with a 0 after it, and the place of each one, `count` of them
+// - `has`: a byte for each path, 1 where the bytes of its file hold the name
+// - `held`: the paths with that byte, in the order of the files, `helds` of them
+// - `next`: the next path that no lane took, among all of them and then among those of `held`
+// - `turn`: the place in `held` whose usages go on next. A lane waits for its turn, and thus they go on in order
+// - `failed`: 1 where a walk could not end. The lanes then walk no more files
+typedef struct
+{
+    const SymbolsUsagesCtx *args;
+    const char *paths;
+    const unsigned int *path_at;
+    unsigned int count;
+    unsigned char *has;
+    unsigned int *held;
+    unsigned int helds;
+    embed_atomic_u32 next;
+    embed_atomic_u32 turn;
+    embed_atomic_u32 failed;
+    Wake wake;
+} UsagesSearch;
+
+// the text of the tree's file at `path` for the search, its size into `size`. The caller gives the cell back
+static char *usages_search_text(const UsagesSearch *search, const char *path, unsigned long long *size)
+{
+    int mapped = 0;
+    return EMBED_CALL(usages_text, SymbolsUsagesCtx, .path = path, .open_text = search->args->open_text,
+                      .open_text_context = search->args->open_text_context, .size_pointer = size, .mapped = &mapped);
+}
+
+// The files that this lane takes read for the name. A file whose bytes hold it nowhere has no leaf of it, and no lane
+// walks that file
+static void usages_search_finds(UsagesSearch *search)
+{
+    for (unsigned int at = EMBED_ATOMIC_ADD_32(&search->next, 1u); at < search->count;
+         at = EMBED_ATOMIC_ADD_32(&search->next, 1u))
+    {
+        unsigned long long size = 0ULL;
+        unsigned long long found = 0ULL;
+        char *const text = usages_search_text(search, search->paths + search->path_at[at], &size);
+        search->has[at] = (text != NULL) && EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text,
+                                                       .length_value = size, .required = search->args->usages_out->name,
+                                                       .size = search->args->usages_out->length, .at_pointer = &found);
+        g_platform_guard->buf_release(text, g_code_owner);
+    }
+}
+
+// the wait for the turn of the place `at`
+static void usages_search_turn(UsagesSearch *search, unsigned int at)
+{
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &search->wake);
+        if (EMBED_ATOMIC_LOAD(&search->turn) == at)
+        {
+            return;
+        }
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &search->wake, .seen = seen);
+    }
+}
+
+// The files with the name that this lane takes, walked with the notes of `usages`, and their usages passed on in turn.
+// A walk that found no memory runs once more in its turn, because the walks before it then gave theirs back
+static void usages_search_walks(UsagesSearch *search, CliUsages *usages)
+{
+    const SymbolsUsagesCtx *const args = search->args;
+    for (unsigned int at = EMBED_ATOMIC_ADD_32(&search->next, 1u); at < search->helds;
+         at = EMBED_ATOMIC_ADD_32(&search->next, 1u))
+    {
+        const char *const path = search->paths + search->path_at[search->held[at]];
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        unsigned long long size = 0ULL;
+        const int goes = EMBED_ATOMIC_LOAD(&search->failed) == 0u;
+        char *const text = goes ? usages_search_text(search, path, &size) : NULL;
+        int walked = (text != NULL) && EMBED_CALL(usages_walk, SymbolsUsagesCtx, .usages_out = usages, .path = path,
+                                                  .text = text, .size = size, .err_msg = &err_msg);
+        usages_search_turn(search, at);
+        if ((text != NULL) && !walked && (EMBED_ATOMIC_LOAD(&search->failed) == 0u))
+        {
+            err_msg.at = 0ULL;
+            usages->refused = 0;
+            walked = EMBED_CALL(usages_walk, SymbolsUsagesCtx, .usages_out = usages, .path = path, .text = text,
+                                .size = size, .err_msg = &err_msg);
+        }
+        if ((text != NULL) && (EMBED_ATOMIC_LOAD(&search->failed) == 0u))
+        {
+            EMBED_CALL(symbols_usages_dispatch, SymbolsUsagesCtx, .usages = usages, .path = path, .region = JSON_NONE,
+                       .defined = args->defined, .line = args->line, .each = args->each, .context = args->context);
+            if (!walked)
+            {
+                const unsigned long long length = mmgr_line_finish(&err_msg);
+                mmgr_line_put_n(args->err_msg, why, length);
+                EMBED_ATOMIC_STORE(&search->failed, 1u);
+            }
+        }
+        g_platform_guard->buf_release(text, g_code_owner);
+        EMBED_ATOMIC_STORE(&search->turn, at + 1u);
+        EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &search->wake);
+    }
+}
+
+// a lane of the search on a worker that reads files for the name
+static void usages_search_finds_ran(void *context)
+{
+    PlatformPoolPass pass;
+    if (platform_pool_pass_entered(&pass))
+    {
+        // Explicit cast reads the context as the search that pushed the lane
+        usages_search_finds((UsagesSearch *)context);
+        platform_pool_pass_left(&pass);
+    }
+}
+
+// a lane of the search on a worker that walks files, with notes of its own. A lane without them takes no file
+static void usages_search_walks_ran(void *context)
+{
+    // Explicit cast reads the context as the search that pushed the lane
+    UsagesSearch *const search = (UsagesSearch *)context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
+    CliUsages usages;
+    memor.set(&(MemoriaCfg){.dst = &usages, .val = 0, .bytes = sizeof(usages)});
+    usages.name = search->args->usages_out->name;
+    usages.length = search->args->usages_out->length;
+    platform_text_begun(&usages.notes, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&usages.texts, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&usages.paths, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&usages.regions, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
+    if ((usages.notes.cell != NULL) && (usages.texts.cell != NULL) && (usages.paths.cell != NULL) &&
+        (usages.regions.cell != NULL))
+    {
+        usages_search_walks(search, &usages);
+    }
+    platform_text_ended(&usages.notes);
+    platform_text_ended(&usages.texts);
+    platform_text_ended(&usages.paths);
+    platform_text_ended(&usages.regions);
+    platform_pool_pass_left(&pass);
+}
+
+// The usages read across the files of the search. Its lanes first read each file for the name, and then walk the files
+// that have it. This thread is a lane of both. 1, or 0 with why
+static int usages_searched(UsagesSearch *search)
+{
+    CliLane lane[CLI_LANES];
+    unsigned int others = cli_lanes_others(CLI_LANES);
+    for (unsigned int at = 0u; at < others; at += 1u)
+    {
+        lane[at] = (CliLane){usages_search_finds_ran, search, 0u};
+        cli_lane_pushed(&lane[at]);
+    }
+    usages_search_finds(search);
+    for (unsigned int at = 0u; at < others; at += 1u)
+    {
+        cli_lane_waited(&lane[at]);
+    }
+    for (unsigned int at = 0u; at < search->count; at += 1u)
+    {
+        search->held[search->helds] = at;
+        search->helds += search->has[at];
+    }
+    EMBED_ATOMIC_STORE(&search->next, 0u);
+    others = cli_lanes_others(CLI_SEARCH_WALKS);
+    others = (others < search->helds) ? others : search->helds;
+    for (unsigned int at = 0u; at < others; at += 1u)
+    {
+        lane[at] = (CliLane){usages_search_walks_ran, search, 0u};
+        cli_lane_pushed(&lane[at]);
+    }
+    usages_search_walks(search, search->args->usages_out);
+    for (unsigned int at = 0u; at < others; at += 1u)
+    {
+        cli_lane_waited(&lane[at]);
+    }
+    return EMBED_ATOMIC_LOAD(&search->failed) == 0u;
+}
+
+// The usages read across the tree's files but `path`. The lanes of a search walk each file that holds the name. They
+// pass on the notes whose definition is `defined` at `line`, in the order of the files. 1, or 0 with why
 EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
 {
     PlatformText paths;
     platform_text_begun(&paths, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
-    if (paths.cell == NULL)
+    if (paths.cell != NULL)
     {
+        EMBED_CALL(usages_tree_paths, SymbolsUsagesCtx, .path = args->path, .paths = &paths);
+    }
+    unsigned int count = 0u;
+    const unsigned long long size = mmgr_line_ok(&paths.line) ? platform_text_size(&paths) : 0ULL;
+    for (unsigned long long at = 0ULL; at < size;
+         at += cellul.len(&(CatenaFinitaCfg){.src = paths.cell + at, .cap = POOL_BYTES}) + 1ULL)
+    {
+        count += 1u;
+    }
+    // the place of each path, the paths with the name, and the byte of each path, in one cell sized to the paths
+    const unsigned long long room = (unsigned long long)count + 1ULL;
+    unsigned int *const path_at =
+        ((paths.cell != NULL) && mmgr_line_ok(&paths.line))
+            ? g_platform_guard->temporary_buf_alloc(room * ((2ULL * sizeof(unsigned int)) + 1ULL), g_code_owner)
+            : NULL;
+    if (path_at == NULL)
+    {
+        platform_text_ended(&paths);
         mmgr_line_put(args->err_msg, command_line_message("symbols-usages.not-enough-memory-usages"));
         return 0;
     }
-    EMBED_CALL(usages_tree_paths, SymbolsUsagesCtx, .path = args->path, .paths = &paths);
-    int walked = mmgr_line_ok(&paths.line);
-    for (unsigned long long at = 0ULL; walked && (at < platform_text_size(&paths));
+    count = 0u;
+    for (unsigned long long at = 0ULL; at < size;
          at += cellul.len(&(CatenaFinitaCfg){.src = paths.cell + at, .cap = POOL_BYTES}) + 1ULL)
     {
-        const char *const one = paths.cell + at;
-        unsigned long long size = 0ULL;
-        int mapped = 0;
-        char *const text =
-            EMBED_CALL(usages_text, SymbolsUsagesCtx, .path = one, .open_text = args->open_text,
-                       .open_text_context = args->open_text_context, .size_pointer = &size, .mapped = &mapped);
-        unsigned long long found = 0ULL;
-        // a file whose bytes hold the name nowhere holds no leaf of it, and the call does not walk it
-        if ((text != NULL) &&
-            EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text, .length_value = size,
-                       .required = args->usages_out->name, .size = args->usages_out->length, .at_pointer = &found))
-        {
-            walked = EMBED_CALL(usages_walk, SymbolsUsagesCtx, .usages_out = args->usages_out, .path = one,
-                                .text = text, .size = size, .err_msg = args->err_msg);
-            EMBED_CALL(symbols_usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = one,
-                       .region = JSON_NONE, .defined = args->defined, .line = args->line, .each = args->each,
-                       .context = args->context);
-        }
-        if (mapped && (text != NULL))
-        {
-            g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_code_owner);
-        }
-        else
-        {
-            g_platform_guard->buf_release(text, g_code_owner);
-        }
+        // the paths stop at CLI_USAGES_CAPACITY bytes, which an unsigned int counts
+        path_at[count] = (unsigned int)at;
+        count += 1u;
     }
+    UsagesSearch search = {.args = args,
+                           .paths = paths.cell,
+                           .path_at = path_at,
+                           .count = count,
+                           .held = path_at + room,
+                           .has = (unsigned char *)(void *)(path_at + (2ULL * room)),
+                           .wake = WAKE_INIT};
+    const int searched = usages_searched(&search);
+    g_platform_guard->buf_release(path_at, g_code_owner);
     platform_text_ended(&paths);
-    return walked;
+    return searched;
 }
 
 // the leaf of the name on the line `line` of the tree's file `defined`, passed on. It is the definition in effect at
@@ -2293,9 +2542,16 @@ EMBED_INLINE int cli_effect_include_run(const SymbolsEffectCtx *args)
                                     .named = args->named, .length = length, .out = args->out);
     found = found || EMBED_CALL(cli_effect_tree_file, SymbolsEffectCtx, .folder = "", .folder_length = 0ULL,
                                 .named = args->named, .length = length, .out = args->out);
-    unsigned int file = 0u;
+    // only a branch with the last name of the include can end with it, and the table of the hashes rules out the others
+    unsigned int file = (length < PATH_MAX_LEN) ? 0u : s_cli_branch_count;
+    const unsigned int hash = (!found && (length < PATH_MAX_LEN)) ? cli_name_hash(args->named, length) : 0u;
     while (!found && (file < s_cli_branch_count))
     {
+        if (s_name_hash[file] != hash)
+        {
+            file += 1u;
+            continue;
+        }
         CliTreeBranch read;
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &read);
         const CliTreeBranch *const branch = &read;
