@@ -4,10 +4,9 @@
 // Each function of the source gets a case that shows what it does. The source:
 // includes/program/machine/state_save.c
 //
-// Its cases come from the first suite test_state.
-//
-// test_state.c: the window's saved entries read back as saved, settings go to settings.json, each theme has its own
-// file, a null entry removes it, and a stored file that cannot be read whole is not saved over
+// The saved entries of the window read back as they were, and settings go to settings.json. Each theme has its own
+// file, and a null entry removes it. A save does not go over a stored file with text that does not read. It goes over a
+// file of only zero bytes, which has no entry
 #include "includes/program/machine/state.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -52,11 +51,11 @@ static void entries_saved(void)
     for (unsigned int at = 0u; at < STATE_ENTRIES; at += 1u)
     {
         mmgr_line_put(&changes, (at > 0u) ? "," : "");
-        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &changes,
-                   .text = s_entries[at][0], .length = CLI_UNITY_LENGTH(s_entries[at][0]));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &changes, .text = s_entries[at][0],
+                   .length = CLI_UNITY_LENGTH(s_entries[at][0]));
         mmgr_line_ch(&changes, ':');
-        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &changes,
-                   .text = s_entries[at][1], .length = CLI_UNITY_LENGTH(s_entries[at][1]));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &changes, .text = s_entries[at][1],
+                   .length = CLI_UNITY_LENGTH(s_entries[at][1]));
     }
     mmgr_line_ch(&changes, '}');
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
@@ -168,6 +167,34 @@ void test_a_save_over_a_file_that_is_not_an_object_is_refused_with_a_reason(void
     TEST_ASSERT_FALSE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_late,
                                  .length = sizeof(s_late) - 1u, .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
+}
+
+void test_a_save_over_a_file_of_only_zero_bytes_goes(void)
+{
+    static const char s_late[] = "{\"panes\":\"x\"}";
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "state.json", .joined = path);
+    memor.set(&(MemoriaCfg){.dst = s_text, .val = 0, .bytes = 4067u});
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                .bytes = s_text, .size = 4067u));
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_late,
+                                .length = sizeof(s_late) - 1u, .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_STRING("x", cli_unity_member_text(state_read(), "panes"));
+}
+
+void test_a_save_over_zero_bytes_with_text_after_them_is_refused(void)
+{
+    static const char s_late[] = "{\"panes\":\"x\"}";
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "state.json", .joined = path);
+    memor.set(&(MemoriaCfg){.dst = s_text, .val = 0, .bytes = 4067u});
+    s_text[4066] = '}';
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                .bytes = s_text, .size = 4067u));
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_late,
+                                 .length = sizeof(s_late) - 1u, .err_msg = &err_msg));
 }
 
 void test_a_refused_save_leaves_the_stored_file_unchanged(void)

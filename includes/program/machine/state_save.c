@@ -328,6 +328,20 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
     return 1;
 }
 
+// Whether the file at `path` has only zero bytes. A power loss can leave a file at its size with no byte of it on the
+// disk. Such a file holds no entry, and a save over it drops none
+EMBED_INLINE int file_blank(const StateSaveCtx *args)
+{
+    unsigned long long size = 0ULL;
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
+                                                  .size_pointer = &size, .owner = g_state_owner);
+    // each byte is the same as the byte before it, and the first is zero
+    const int blank = (bytes != NULL) && (size != 0ULL) && (bytes[0] == 0u) &&
+                      (memor.cmp(&(MemoriaCfg){.src = bytes, .other = bytes + 1, .bytes = size - 1ULL}) == 0);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_state_owner);
+    return blank;
+}
+
 // the change of `key` to `length` bytes of `text`, or its removal where `text` is NULL, made in the map `*map` of
 // `json`. The code reads the file `name` in `folder` into it first where it is not there yet, with `nodes_more` nodes
 // and `text_more` bytes to spare. The call gives 1, or 0 with why given where the code cannot read the file's entries
@@ -348,7 +362,7 @@ EMBED_INLINE int map_changed(const StateSaveCtx *args)
         unsigned long long stored = 0ULL;
         if ((*map != JSON_NONE) && (json->node[*map].count == 0u) &&
             EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &stored) &&
-            (stored > 3ULL))
+            (stored > 3ULL) && !EMBED_CALL(file_blank, StateSaveCtx, .path = path))
         {
             command_line_message_put(&(MessageCfg){.id = "state-save.cannot-read-all-entries",
                                                    .out = args->err_msg,
