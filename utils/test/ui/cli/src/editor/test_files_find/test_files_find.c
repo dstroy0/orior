@@ -171,8 +171,7 @@ void setUp(void)
     s_patterns = (CliPatterns){0};
     s_set = (CliPatterns){0};
     s_specs = (Words){0};
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_specs,
-               .word_text = ".");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_specs, .word_text = ".");
     s_out_line = (VerbaLinea){s_written, sizeof(s_written), 0ULL};
     s_written[0] = '\0';
     s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
@@ -203,8 +202,7 @@ void test_the_lines_git_finds_are_written_as_hits(void)
 
 void test_a_search_by_case_and_whole_words_asks_git_for_them(void)
 {
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_specs,
-               .word_text = ":!gen");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_specs, .word_text = ":!gen");
     git_says(1LL, "", "");
     TEST_ASSERT_EQUAL_INT(CLI_GIT_SEARCH_FOUND, searched("Word", (CliSearching){.match_case = 1, .word_text = 1}, 0));
     TEST_ASSERT_EQUAL_STRING("[]", written());
@@ -297,10 +295,10 @@ void test_no_match_passed_to_a_call_writes_nothing(void)
 
 void test_a_regular_expression_git_refuses_says_why(void)
 {
-    git_says(128LL, "", "\n  fatal: command line, '(': Unmatched ( or \\(: regular expression \n");
+    git_says(128LL, "", "\n  fatal: -e option, '(': Unmatched ( or \\( \n");
     TEST_ASSERT_EQUAL_INT(CLI_GIT_SEARCH_FAILED, searched("(", (CliSearching){0}, 0));
     (void)mmgr_line_finish(&s_err_msg);
-    TEST_ASSERT_EQUAL_STRING("fatal: command line, '(': Unmatched ( or \\(: regular expression", s_why);
+    TEST_ASSERT_EQUAL_STRING("fatal: -e option, '(': Unmatched ( or \\(", s_why);
 }
 
 void test_git_that_fails_otherwise_or_does_not_start_finds_nothing(void)

@@ -55,8 +55,8 @@ static void begun(const char *sets, const char *chosen)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(state_value_save(
-        &(StateValueCfg){.folder = s_home, .key = "search.sets", .value = sets, .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(
+        state_value_save(&(StateValueCfg){.folder = s_home, .key = "search.sets", .value = sets, .err_msg = &err_msg}));
     TEST_ASSERT_TRUE(state_value_save(
         &(StateValueCfg){.folder = s_home, .key = "search.set", .value = chosen, .err_msg = &err_msg}));
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_checks_owner});
@@ -410,13 +410,15 @@ void test_a_regular_expression_git_refuses_reports_why_up_to_the_room_of_a_repor
     cli_unity_git(s_tree, init, 2u);
     begun(NULL, NULL);
     cli_search_pane_option(&(CliSearchPaneCfg){.which = CLI_SEARCH_REGEX, .now_ms = 0ULL});
-    searched("*a");
+    // the regular expressions of each system refuse a bracket with no end. The words after the expression are the
+    // system's
+    searched("[a");
     TEST_ASSERT_EQUAL_UINT(0u, cli_search_pane_rows(&(CliSearchPaneCfg){0}));
-    CLI_TEST_ASSERT_CONTAINS("regular expression", reported());
+    CLI_TEST_ASSERT_CONTAINS("'[a'", reported());
     // why past the room of a report leaves it empty
     static char s_long[CLI_SEARCH_REPORT + 64u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
-    s_long[0] = '*';
+    s_long[0] = '[';
     searched(s_long);
     TEST_ASSERT_EQUAL_STRING("", reported());
 }
@@ -449,8 +451,7 @@ void test_a_choice_of_set_with_no_home_is_not_saved(void)
     // every variable that names a home taken away for the call, and given back
     static char s_kept[8][PATH_MAX_LEN];
     int had[8] = {0};
-    const unsigned int count =
-        (system_facts()->config_folder_count < 8u) ? system_facts()->config_folder_count : 8u;
+    const unsigned int count = (system_facts()->config_folder_count < 8u) ? system_facts()->config_folder_count : 8u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const char *const variable = system_facts()->config_folders[at].variable;

@@ -237,9 +237,9 @@ int cli_search_by_git(const CliFilesRootCtx *args)
         }
         received = CLI_GIT_SEARCH_FOUND;
     }
+    // git names the expression that it refuses as this option. The words after it are those of the system
     else if (cellul.find(&(CatenaFinitaCfg){
-                 .src = run_result->err, .cap = POOL_BYTES, .other = "regular expression", .other_cap = POOL_BYTES}) !=
-             NULL)
+                 .src = run_result->err, .cap = POOL_BYTES, .other = "-e option, '", .other_cap = POOL_BYTES}) != NULL)
     {
         const char *from = run_result->err;
         const char *to = run_result->err + run_result->err_size;

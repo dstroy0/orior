@@ -100,7 +100,9 @@ QryShared *qry_member_shared(const char *path)
         return NULL;
     }
     QryShared *const shared = (QryShared *)view;
-    if (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->whole) != (unsigned long long)st.st_size)
+    // macOS counts the object in whole pages. Thus the size is the whole that the writer wrote, or more
+    const unsigned long long whole = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->whole);
+    if ((whole == 0ULL) || (whole > (unsigned long long)st.st_size))
     {
         kernel_munmap(view, (size_t)st.st_size);
         return NULL;
