@@ -4597,8 +4597,13 @@ static void file_checked(void)
               "a folder deleted on the disk goes from the explorer as the watch reports it");
     char git[PATH_MAX_LEN];
     joined(path, ".git", git);
-    cli_check(asked("create-repository", "made_here") && folder_is(git),
-              "create-repository makes the folder a repository");
+    const int repository = asked("create-repository", "made_here");
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    while (cli_project_commands_waits() && (clock_milliseconds() < until))
+    {
+        stepped_for(WINDOW_SCROLL_STEP_MAX_MS);
+    }
+    cli_check(repository && folder_is(git), "create-repository makes the folder a repository");
     CommandLineItem item;
     (void)row_chosen("File", "Auto Save", &item);
     cli_check(asked("auto-save", "on") && cli_save_commands_settings()->autosave &&

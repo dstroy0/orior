@@ -9,6 +9,7 @@
 #include "view_opens.h"
 
 #include "../code/git.h"
+#include "../code/git_work.h"
 #include "../comms/link.h"
 #include "../editor/code_page.h"
 #include "../editor/files.h"
@@ -388,9 +389,58 @@ static int project_pick_open(const char *name, unsigned int type)
     return 1;
 }
 
+// The repository that a command makes. While `work` goes on, the worker alone uses `path`, `made` and `why`. `here` is
+// 1 where the thread of the view made it, because no worker runs
+typedef struct
+{
+    CliGitWork work;
+    char path[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
+    int made;
+    int here;
+} ProjectRepository;
+
+static ProjectRepository s_repository;
+
+// the repository made by the thread that has the work
+static void project_repository_run(void *context)
+{
+    // Explicit cast reads the context as the repository that the work names
+    ProjectRepository *const repository = (ProjectRepository *)context;
+    char said[ERR_MSG_MAX_LEN];
+    VerbaLinea out = {said, sizeof(said), 0ULL};
+    VerbaLinea err_msg = {repository->why, sizeof(repository->why), 0ULL};
+    repository->made =
+        EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = repository->path, .out = &out, .err_msg = &err_msg);
+    repository->why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
+}
+
+// the notice of the repository that a worker made, or why git made none
+static void project_repository_told(void)
+{
+    s_repository.here = 0;
+    cli_files_explorer_refresh();
+    if (s_repository.made)
+    {
+        project_noticed("window-edit.repository", s_repository.path, 0);
+        return;
+    }
+    project_noticed("window-edit.no-repository-made", s_repository.why, 1);
+}
+
+int cli_project_commands_waits(void)
+{
+    return s_repository.work.going || s_repository.here;
+}
+
 int cli_project_commands_step(void)
 {
     int ran = 0;
+    if (s_repository.here || cli_git_work_ended(&s_repository.work))
+    {
+        project_repository_told();
+        ran = 1;
+    }
     for (const void *record = project_end_taken(); record != NULL; record = project_end_taken())
     {
         // the end of the clone opens the repository in its own window, or tells why it failed
@@ -462,35 +512,36 @@ static int project_folder_made(const CliViewCommandsCfg *args)
     return 1;
 }
 
-// a repository of git in the folder named, made where it is not there yet, else at the top of the tree
+// A repository of git in the folder named, made where it is not there yet, else at the top of the tree. A worker makes
+// it, and cli_project_commands_step tells the end. A second one waits here for the end of the first
 static int project_repository(const CliViewCommandsCfg *args)
 {
-    char path[PATH_MAX_LEN];
-    if (args->count != 0u)
-    {
-        EMBED_CALL(cli_project_commands.whole, CliProjectCfg, .path = args->words[0], .path_out = path);
-        (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
-    }
-    else if (args->root == NULL)
+    if ((args->count == 0u) && (args->root == NULL))
     {
         return project_refused("root.no-folder-open");
     }
+    if (s_repository.here || cli_git_work_waited(&s_repository.work))
+    {
+        project_repository_told();
+    }
+    if (args->count != 0u)
+    {
+        EMBED_CALL(cli_project_commands.whole, CliProjectCfg, .path = args->words[0], .path_out = s_repository.path);
+        (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_repository.path);
+    }
     else
     {
-        VerbaLinea top = {path, sizeof(path), 0ULL};
+        VerbaLinea top = {s_repository.path, sizeof(s_repository.path), 0ULL};
         mmgr_line_put(&top, args->root);
         (void)mmgr_line_finish(&top);
     }
-    char said[ERR_MSG_MAX_LEN];
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {said, sizeof(said), 0ULL};
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = path, .out = &out, .err_msg = &err_msg))
+    s_repository.work.run = project_repository_run;
+    s_repository.work.context = &s_repository;
+    if (!cli_git_work_begin(&s_repository.work))
     {
-        return project_failed("window-edit.no-repository-made", &err_msg);
+        project_repository_run(&s_repository);
+        s_repository.here = 1;
     }
-    cli_files_explorer_refresh();
-    project_noticed("window-edit.repository", path, 0);
     return 1;
 }
 

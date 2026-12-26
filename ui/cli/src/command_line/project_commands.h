@@ -26,8 +26,10 @@ unsigned int cli_project_commands_wish_taken(void);
 void cli_project_commands_begin(void (*woken)(void));
 void cli_project_commands_mounted(void);
 // The clone or the picker that ended taken at a step of the view. A repository cloned opens in a window of its own, and
-// the command of the picker runs on the path chosen. 1 where a command ran, whose result the view then shows
+// the command of the picker runs on the path chosen. The notice of a repository that a worker made comes here too. 1
+// where the view has a result to show. Then 1 while a worker makes a repository
 int cli_project_commands_step(void);
+int cli_project_commands_waits(void);
 // A window of its own on the folder `folder`, NULL for none, with the workspace file `workspace` and the file `file`,
 // each NULL for none. Then one on the far tree at `address`. Each returns 1, or 0 with a notice
 int cli_project_commands_window(const CliProjectCfg *args);

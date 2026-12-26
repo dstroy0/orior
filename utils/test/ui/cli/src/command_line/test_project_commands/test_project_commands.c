@@ -34,8 +34,7 @@ static void called(const char *word)
 // whether `text` holds `part`
 static int holds(const char *text, const char *part)
 {
-    return cellul.has(
-        &(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES});
+    return cellul.has(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES});
 }
 
 static char s_notice[ERR_MSG_MAX_LEN];
@@ -474,8 +473,8 @@ void test_a_folder_opens_in_a_window_of_its_own_with_its_workspace_or_its_file(v
     TEST_ASSERT_EQUAL_STRING(" ORIOR_ROOT=/tree ORIOR_WORKSPACE ORIOR_FILE ORIOR_ROOT=/srv ORIOR_WORKSPACE ORIOR_FILE",
                              s_calls);
     s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_project_commands.window, CliProjectCfg, .folder = "/tree",
-                                .workspace = "/w.code-workspace"));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_project_commands.window, CliProjectCfg, .folder = "/tree", .workspace = "/w.code-workspace"));
     TEST_ASSERT_EQUAL_STRING(" ORIOR_ROOT=/tree ORIOR_WORKSPACE=/w.code-workspace ORIOR_FILE", s_calls);
     s_calls[0] = '\0';
     TEST_ASSERT_EQUAL_INT(1, ran("tab-new-window", "a.c", NULL));
@@ -516,6 +515,44 @@ void test_a_far_tree_opens_in_a_window_of_its_own_and_an_address_that_is_not_far
     s_spawn_why = "cannot start";
     TEST_ASSERT_EQUAL_INT(0, ran("open-remote", "me@host:/srv", NULL));
     TEST_ASSERT_TRUE(holds(s_notice, "cannot start"));
+}
+
+// ---- the repository ----
+
+// the steps of the view until no worker makes a repository
+static void repository_waited(void)
+{
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    while (cli_project_commands_waits() && (clock_milliseconds() < until))
+    {
+        (void)cli_project_commands_step();
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+}
+
+void test_a_worker_makes_a_repository_and_a_step_tells_the_end(void)
+{
+    char git[PATH_MAX_LEN];
+    TEST_ASSERT_EQUAL_INT(1, ran("create-repository", "one", NULL));
+    TEST_ASSERT_TRUE(cli_project_commands_waits());
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+    repository_waited();
+    TEST_ASSERT_TRUE(holds(s_notice, "one"));
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "one/.git", .joined = git);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = git));
+    // a folder that has a repository gives why at the end
+    s_notice[0] = '\0';
+    TEST_ASSERT_EQUAL_INT(1, ran("create-repository", "one", NULL));
+    repository_waited();
+    TEST_ASSERT_NOT_EQUAL(0, s_notice[0]);
+    // two in a row are both made
+    TEST_ASSERT_EQUAL_INT(1, ran("create-repository", "two", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("create-repository", "three", NULL));
+    repository_waited();
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "two/.git", .joined = git);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = git));
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "three/.git", .joined = git);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = git));
 }
 
 // ---- the clone and the picker ----
