@@ -134,13 +134,35 @@ unsigned int skeleton_attachment_headed(const Reddo2dSkeleton *skeleton, Reddo2d
 // The same for each attachment of the tables, with the lists of its body checked and its bones found. The answer is
 // REDDO2D_READ, or a refusal at the line in `line_out` (skeleton_resolve.c)
 unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out);
-// The attachments put in their order after a change of the table, with the parent of each linked mesh found again. The
+// The attachments put in their order after a change of the table. The answer is REDDO2D_READ, or a refusal (skeleton.c)
+unsigned int skeleton_attachments_ordered(Reddo2dSkeleton *skeleton, const CellOwner *owner);
+// The same, with the parent of each linked mesh found again. The
 // answer is REDDO2D_READ, or a refusal (skeleton.c)
 unsigned int skeleton_attachments_sorted(Reddo2dSkeleton *skeleton, const CellOwner *owner);
+// The links of the constraints and of the skin of `made` put in the place of those between the two places `links` of
+// the table of `skeleton`. Each later link moves by the links that this adds (skeleton_put.c)
+void skeleton_links_replaced(Reddo2dSkeleton *skeleton, Reddo2dSkeleton *made, const unsigned int *links);
+// The skin or the animation whose statement is at the line `line`, a REDDO2D_SKELETON_PLACE, REDDO2D_NONE for none.
+// Then the run of `args` put in the place of that statement, through the tables of `made`, which hold no record. The
+// answer is that of reddo2d_skeleton_put (skeleton_put_head.c)
+unsigned int skeleton_put_head_found(const Reddo2dSkeleton *skeleton, unsigned int line);
+unsigned int skeleton_put_headed(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *made, unsigned int place);
+// The skin or the animation whose block is the `lines` lines from the line `line` on, a REDDO2D_SKELETON_PLACE,
+// REDDO2D_NONE for none. Then the block at `place` taken from the tables with its records, but the lines after it stay.
+// 1, or 0 where a key needs it (skeleton_put_block.c)
+unsigned int skeleton_put_block_found(const Reddo2dSkeleton *skeleton, unsigned int line, unsigned int lines);
+int skeleton_put_block_taken(Reddo2dSkeleton *skeleton, unsigned int place);
+// The lines of `args`, which are one whole animation, put into the tables of its skeleton before the line `line`. The
+// answer is that of reddo2d_skeleton_put (skeleton_put_block.c)
+unsigned int skeleton_put_animation_come(const Reddo2dSkeletonCfg *args);
+// The links of each skin of the tables found. The answer is REDDO2D_READ, or a refusal at the line in `line_out`
+// (skeleton_resolve.c)
+unsigned int skeleton_skins_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out);
 // each line of a record of `skeleton` from the line `from` on moved by `added` lines (skeleton_put.c)
 void skeleton_lines_moved(Reddo2dSkeleton *skeleton, unsigned int from, unsigned int added);
 // The skin that has the `lines` lines from the line `line` on inside of its block, REDDO2D_NONE for none. Then the run
-// of `args` put into that skin, through the tables of `made`, which hold no record. The answer is that of
+// of `args` put into that skin, through the tables of `made`, which hold no record. With REDDO2D_NONE for the skin, the
+// run has statements of skin placeholders at the top. The answer is that of
 // reddo2d_skeleton_put (skeleton_put_skin.c)
 unsigned int skeleton_put_skin_found(const Reddo2dSkeleton *skeleton, unsigned int line, unsigned int lines);
 unsigned int skeleton_put_skinned(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *made, unsigned int skin);

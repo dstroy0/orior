@@ -188,6 +188,8 @@ typedef struct
 
 // the last of the `count` shifts that is at or before the line `line`, and no shift where none is
 DopesheetShift dopesheet_shift_found(const DopesheetShift *shifts, unsigned int count, unsigned int line);
+// each line of a record of `skeleton` but those of the keys moved by the `count` shifts at `shifts`
+void dopesheet_lines_shifted(Reddo2dSkeleton *skeleton, const DopesheetShift *shifts, unsigned int count);
 // the turn of the kept time `tick` among the `count` turns, in the order of their times. NULL where none is
 const Reddo2dDopesheetTurn *dopesheet_turn_found(const Reddo2dDopesheetTurn *turns, unsigned int count, long long tick);
 // a temporary cell of `owner` with a copy of each element of `array`, NULL where the pool has no room

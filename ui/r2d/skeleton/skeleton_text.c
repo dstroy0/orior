@@ -9,6 +9,7 @@
 #include "skeleton_text.h"
 
 #include "../../../includes/platform/platform_pool.h"
+#include "../../../includes/reddo/reddo2d/dopesheet_edit.h"
 #include "skeleton_editor.h"
 
 // the bytes of the cell past the tables that their alignment can take, and with no more of them the tables get no room
@@ -79,6 +80,7 @@ static int text_kept_read(const char *text, unsigned long long length)
     counts.tags = text_records_more(counts.tags, REDDO2D_ANIMATIONS);
     counts.attachments = text_records_more(counts.attachments, REDDO2D_ATTACHMENTS);
     counts.shapes = text_records_more(counts.shapes, REDDO2D_SHAPES);
+    counts.animations = text_records_more(counts.animations, REDDO2D_ANIMATIONS);
     counts.names = counts.bones + counts.slots + counts.skins + counts.constraints + counts.events + counts.animations;
     // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
     const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
@@ -229,6 +231,58 @@ int skeleton_text_replaced(const char *key, const ViewInput *input)
         skeleton_text_followed(key);
     }
     return 1;
+}
+
+// The `count` pieces at `pieces` of the run `run` written into the view `key` from the last to the first, so that the
+// line of each stays true. 1, or 0 where the view refuses one
+static int text_pieces_written(const char *key, const R2dSkeletonRun *run, const Reddo2dSkeletonPiece *pieces,
+                               unsigned int count)
+{
+    // a run that goes on from a step of undo before it stays in that step
+    const unsigned int begins = (run->drag == VIEW_DRAG_NONE) ? VIEW_DRAG_BEGUN : run->drag;
+    char why[ERR_MSG_MAX_LEN];
+    int taken = 1;
+    for (unsigned int left = count; taken && (left > 0u); left -= 1u)
+    {
+        const Reddo2dSkeletonPiece *const piece = &pieces[left - 1u];
+        const unsigned long long first = (unsigned long long)piece->line - 1ULL;
+        const ViewInput put = {.type = VIEW_REPLACE,
+                               .text = run->cell + piece->from,
+                               .length = piece->bytes,
+                               .from = {first, 0ULL},
+                               .to = {first + piece->out, 0ULL},
+                               .drag = (left == count) ? begins : VIEW_DRAG_MOVED};
+        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+        taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &put, .err_msg = &err_msg) != 0;
+    }
+    return taken;
+}
+
+int skeleton_text_pieces_put(const char *key, const R2dSkeletonRun *run)
+{
+    // the pieces of a run are below the lines of its text
+    const unsigned int count = (unsigned int)run->pieces.count;
+    Reddo2dSkeletonPiece *const pieces = dopesheet_array_copied(&run->pieces, g_skeleton_owner);
+    if (pieces == NULL)
+    {
+        return 0;
+    }
+    Reddo2dSkeleton *const kept = skeleton_text_kept(key);
+    const int taken = text_pieces_written(key, run, pieces, count);
+    if (taken && (kept != NULL) &&
+        (EMBED_CALL(reddo2d_skeleton.pieces_put, Reddo2dSkeletonCfg, .skeleton = kept, .pieces_read = pieces,
+                    .pieces_count = count, .text = run->cell, .way = run->way,
+                    .owner = g_skeleton_owner) == REDDO2D_READ))
+    {
+        skeleton_text_followed(key);
+    }
+    else if (kept != NULL)
+    {
+        // the skeleton can have a part of the pieces, and the next use reads the text
+        skeleton_text_lost();
+    }
+    g_platform_guard->buf_release(pieces, g_skeleton_owner);
+    return taken;
 }
 
 void skeleton_text_lost(void)

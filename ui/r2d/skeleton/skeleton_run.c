@@ -102,8 +102,9 @@ PlatformArray *r2d_skeleton_run_pieced(const R2dSkeletonRunCfg *args)
 {
     PlatformArray *const pieces = &args->run->pieces;
     // the pieces grow through the walk of the edit, and the write of the run reads them after it
-    platform_array_begun(pieces, sizeof(Reddo2dEditTreePiece), platform_owner_place(args->run->owner),
+    platform_array_begun(pieces, sizeof(Reddo2dSkeletonPiece), platform_owner_place(args->run->owner),
                          PLATFORM_TIER_MOVABLE);
+    args->run->way = args->way;
     return pieces;
 }
 

@@ -58,16 +58,6 @@ typedef struct Reddo2dEditTreeCfg Reddo2dEditTreeCfg;
 #define REDDO2D_RENAME_SLOT 64u
 #define REDDO2D_RENAME_ATTACHMENT 128u
 
-// A piece of the run of an edit: the lines that change, with none that stays. `line` is its first line from 1 in the
-// text before the edit, and `out` lines go out there. The `bytes` bytes from `from` on in the text of `out` come in
-typedef struct
-{
-    unsigned int line;
-    unsigned int out;
-    size_t from;
-    size_t bytes;
-} Reddo2dEditTreePiece;
-
 // What a delete takes away besides the nodes that it names, for the message of the editor
 typedef struct
 {

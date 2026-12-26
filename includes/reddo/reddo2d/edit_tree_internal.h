@@ -70,13 +70,13 @@ typedef struct
     unsigned int put;
     int begun;
     int fits;
-    Reddo2dEditTreePiece piece;
+    Reddo2dSkeletonPiece piece;
     int copies;
 } TreeNames;
 
 // The piece `piece` of the run ended at the end of `out` and put after those of `args`. 1, or 0 with no room for it. An
 // edit with no list of pieces takes none
-int tree_piece_ended(const Reddo2dEditTreeCfg *args, Reddo2dEditTreePiece *piece);
+int tree_piece_ended(const Reddo2dEditTreeCfg *args, Reddo2dSkeletonPiece *piece);
 
 // The names of the edit `args` with no new one, on the temporary tier of its owner. NULL where the pool has no cell
 TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args);

@@ -339,6 +339,25 @@ static void skin_checked(void)
     cli_check(skeleton_text_replaced(key, &block) && view_holds(key, s_block) && kept_stands(key) &&
                   (skeleton_text_kept(key)->count.attachments == 2u),
               "a write of the vertices of an attachment does the same");
+    // the bone `a` takes the name `b` on five lines of the text
+    static char s_named[] = "bone b\nslot b.s\nattachment b.s.box boundingbox\nattachment b.s.art region x 3 y 4\n"
+                            "b.rotate(deg 1)\n";
+    const Reddo2dSkeletonPiece named[5] = {
+        {2u, 1u, 0u, 7u}, {3u, 1u, 7u, 9u}, {5u, 1u, 16u, 31u}, {8u, 1u, 47u, 34u}, {12u, 1u, 81u, 16u}};
+    R2dSkeletonRun rename = {.cell = s_named, .owner = g_view_owner};
+    PlatformArray *const pieces =
+        EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &rename, .way = REDDO2D_PIECES_RENAME);
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        (void)platform_array_appended(pieces, &named[at]);
+    }
+    cli_check(skeleton_text_pieces_put(key, &rename) && view_holds(key, "bone b\nslot b.s\nskin default\n") &&
+                  view_holds(key, "time 0\nb.rotate(deg 1)\nend\n") && !view_holds(key, "a.s") && kept_stands(key),
+              "the pieces of a rename change the skeleton as one edit, and no read comes");
+    EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &rename);
+    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    cli_check(view_holds(key, "bone a\nslot a.s\n") && view_holds(key, "time 0\na.rotate(deg 1)\n"),
+              "one undo takes each piece back");
     view_ended(key);
 }
 

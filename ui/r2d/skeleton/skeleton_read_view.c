@@ -44,30 +44,6 @@ unsigned int skeleton_read_compensating(const SkeletonReadCfg *args)
     return args->state->tools->compensate & (REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES);
 }
 
-// The pieces of the run of `args` written into the view from the last to the first, so that the line of each stays
-// true. They are one step of undo. The answer is that of a write
-static int read_pieces_put(const SkeletonReadCfg *args)
-{
-    const PlatformArray *const pieces = &args->run->pieces;
-    // a run that goes on from a step before it stays in that step
-    const unsigned int begins = (args->run->drag == VIEW_DRAG_NONE) ? VIEW_DRAG_BEGUN : args->run->drag;
-    int taken = 1;
-    for (unsigned long long left = pieces->count; taken && (left > 0ULL); left -= 1ULL)
-    {
-        Reddo2dEditTreePiece piece;
-        taken = platform_array_read(pieces, left - 1ULL, &piece);
-        const unsigned long long first = (unsigned long long)piece.line - 1ULL;
-        const ViewInput put = {.type = VIEW_REPLACE,
-                               .text = args->run->cell + piece.from,
-                               .length = piece.bytes,
-                               .from = {first, 0ULL},
-                               .to = {first + piece.out, 0ULL},
-                               .drag = (left == pieces->count) ? begins : VIEW_DRAG_MOVED};
-        taken = taken && skeleton_text_replaced(args->key, &put);
-    }
-    return taken;
-}
-
 unsigned int skeleton_read_run_put(const SkeletonReadCfg *args)
 {
     int taken = 0;
@@ -79,7 +55,8 @@ unsigned int skeleton_read_run_put(const SkeletonReadCfg *args)
                                .from = args->run->ends[0],
                                .to = args->run->ends[1],
                                .drag = args->run->drag};
-        taken = (args->run->pieces.count > 1ULL) ? read_pieces_put(args) : skeleton_text_replaced(args->key, &put);
+        taken = (args->run->pieces.count != 0ULL) ? skeleton_text_pieces_put(args->key, args->run)
+                                                  : skeleton_text_replaced(args->key, &put);
     }
     EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = args->run);
     if (args->run->cell != NULL)

@@ -52,7 +52,8 @@ _Static_assert((REDDO2D_SKELETON_BONE == 1u) && (REDDO2D_SKELETON_SLOT == 2u) &&
 
 // A run on its way in: the skeleton, the records of the run with the names after it, and the tables. `moves` is 1 where
 // a record gets another place, and `loses` is 1 where one goes and does not come in again. `reorders` is 1
-// where the records that come in again have another order
+// where the records that come in again have another order. `renames` is 1 where each record that comes in is the
+// record of its line, under another name
 typedef struct
 {
     Reddo2dSkeleton *skeleton;
@@ -61,6 +62,7 @@ typedef struct
     int moves;
     int loses;
     int reorders;
+    int renames;
 } SkeletonPut;
 
 // the line of the record `at` of the table
@@ -148,11 +150,12 @@ static int put_names_merged(SkeletonPut *put, Reddo2dNameKey *names, unsigned in
         if ((table != NULL) && (index >= table->first) && (index < (table->first + table->gone)))
         {
             // a name that comes in again under another kind is not the same record
-            const int again = same && (REDDO2D_SKELETON_KIND(come[next].place) == kind);
-            table->turned[index - table->first] = again ? REDDO2D_SKELETON_INDEX(come[next].place) : REDDO2D_NONE;
+            const int again = put->renames || (same && (REDDO2D_SKELETON_KIND(come[next].place) == kind));
+            const unsigned int now = put->renames ? index : (again ? REDDO2D_SKELETON_INDEX(come[next].place) : 0u);
+            table->turned[index - table->first] = again ? now : REDDO2D_NONE;
             if (again)
             {
-                table->again[REDDO2D_SKELETON_INDEX(come[next].place) - table->first] = 1u;
+                table->again[now - table->first] = 1u;
             }
             continue;
         }
@@ -432,13 +435,8 @@ static void put_link_moved(unsigned int *first, unsigned int links, unsigned int
     *first += ((links != 0u) && (*first >= end)) ? added : 0u;
 }
 
-// The links of the run put in the place of those between the two `links`. Each later link moves by the links that the
-// run adds
-static void put_links(const SkeletonPut *put, const unsigned int *links)
+void skeleton_links_replaced(Reddo2dSkeleton *skeleton, Reddo2dSkeleton *made, const unsigned int *links)
 {
-    Reddo2dSkeleton *const skeleton = put->skeleton;
-    Reddo2dSkeleton *const made = put->made;
-    const SkeletonPutTable *const table = &put->tables[SKELETON_PUT_CONSTRAINTS];
     const unsigned int end = links[1];
     // the sum wraps below 0 as unsigned, and a count plus the sum wraps back
     const unsigned int added = made->count.links - (end - links[0]);
@@ -450,7 +448,8 @@ static void put_links(const SkeletonPut *put, const unsigned int *links)
     {
         made->constraints[at].first_link += links[0];
     }
-    for (unsigned int at = table->first + table->gone; at < skeleton->count.constraints; at += 1u)
+    // a constraint that goes out has its links before `end`, and they stay
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
         put_link_moved(&skeleton->constraints[at].first_link, skeleton->constraints[at].links, end, added);
     }
@@ -556,7 +555,8 @@ static int put_tables_found(const Reddo2dSkeletonCfg *args, SkeletonPut *put, un
         table->again = again + come;
         gone += table->gone;
         come += table->come;
-        fits = fits && ((*table->count - table->gone + table->come) <= table->room);
+        fits = fits && ((*table->count - table->gone + table->come) <= table->room) &&
+               (!put->renames || (table->gone == table->come));
         // a new line is in no block where the line before it or after it has a record of these tables
         beside = beside || ((table->first < *table->count) && (put_line_at(table, table->first) == args->line)) ||
                  ((table->first != 0u) && ((put_line_at(table, table->first - 1u) + 1u) == args->line));
@@ -615,7 +615,7 @@ static void put_records(const Reddo2dSkeletonCfg *args, const SkeletonPut *put, 
     }
     if ((constraints->gone + constraints->come) != 0u)
     {
-        put_links(put, links);
+        skeleton_links_replaced(skeleton, put->made, links);
     }
     for (unsigned int each = 0u; each < SKELETON_PUT_TABLES; each += 1u)
     {
@@ -627,7 +627,7 @@ static void put_records(const Reddo2dSkeletonCfg *args, const SkeletonPut *put, 
                    .bytes = table->come * table->bytes);
         *table->count += added;
     }
-    if (put->moves)
+    if (put->moves || put->renames)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = skeleton->names, .src = made->names,
                    .bytes = made->count.names * sizeof(Reddo2dNameKey));
@@ -698,7 +698,7 @@ static void put_tables_begun(SkeletonPutTable *tables, Reddo2dSkeleton *skeleton
 static unsigned int put_run(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *made, unsigned int lines_come)
 {
     Reddo2dSkeleton *const skeleton = args->skeleton;
-    SkeletonPut put = {.skeleton = skeleton, .made = made};
+    SkeletonPut put = {.skeleton = skeleton, .made = made, .renames = args->way == REDDO2D_PIECES_RENAME};
     put_tables_begun(put.tables, skeleton, made);
     // The names after the run come first in the cell, and then the names that the run loses. Then come a place for each
     // line that goes out, and a byte for each line that comes in. The lines of a text under REDDO2D_FILE_BYTES are far
@@ -726,6 +726,11 @@ static unsigned int put_run(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *mad
         made->names = names;
         made->count.names = count;
         fits = skeleton_run_resolved(made, args->text) == REDDO2D_READ;
+        // a rename gives no record another parent, and a parent under its new name can come later
+        for (unsigned int at = 0u; put.renames && (at < made->count.bones); at += 1u)
+        {
+            made->bones[at].parent = skeleton->bones[put.tables[SKELETON_PUT_BONES].first + at].parent;
+        }
         lost_count = put_names_lost(&put, lost);
         put_links_found(&put, links);
     }
@@ -740,6 +745,18 @@ static unsigned int put_run(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *mad
     g_platform_guard->buf_release(names, args->owner);
     // the sort takes a cell of its own, and thus the names go back first
     return !fits ? REDDO2D_UNKNOWN : (put.reorders ? skeleton_places_sorted(skeleton, args->owner) : REDDO2D_READ);
+}
+
+// whether a skin placeholder has its statement in the `lines` lines from the line `line` on
+static int skeleton_placeholder_at(const Reddo2dSkeleton *skeleton, unsigned int line, unsigned int lines)
+{
+    int found = 0;
+    for (unsigned int at = 0u; !found && (at < skeleton->count.attachments); at += 1u)
+    {
+        const Reddo2dAttachment *const one = &skeleton->attachments[at];
+        found = (one->type == REDDO2D_ATTACHMENT_PLACEHOLDER) && (one->line >= line) && (one->line < (line + lines));
+    }
+    return found;
 }
 
 unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args)
@@ -760,8 +777,21 @@ unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args)
     }
     Reddo2dSkeleton made;
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &made);
+    const unsigned int head =
+        (args->lines_count == 1u) ? skeleton_put_head_found(args->skeleton, args->line) : REDDO2D_NONE;
+    if (head != REDDO2D_NONE)
+    {
+        answer = skeleton_put_headed(args, &made, head);
+        g_platform_guard->buf_release(cell, args->owner);
+        return answer;
+    }
     const unsigned int skin = skeleton_put_skin_found(args->skeleton, args->line, args->lines_count);
-    if (skin != REDDO2D_NONE)
+    static const char s_placeholder[] = "placeholder ";
+    const int placed = ((args->length >= sizeof(s_placeholder)) &&
+                        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->text, .other = s_placeholder,
+                                    .bytes = sizeof(s_placeholder) - 1u) == 0)) ||
+                       skeleton_placeholder_at(args->skeleton, args->line, args->lines_count);
+    if ((skin != REDDO2D_NONE) || placed)
     {
         answer = skeleton_put_skinned(args, &made, skin);
         g_platform_guard->buf_release(cell, args->owner);

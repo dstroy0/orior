@@ -16,8 +16,8 @@ typedef struct R2dSkeletonRunCfg R2dSkeletonRunCfg;
 // that the cursor takes, 0 where the text does not change. The step of undo of the run follows, one of VIEW_DRAG_*.
 // Then comes the owner of the cell.
 //
-// Last are the pieces of the run in the order of the text, a Reddo2dEditTreePiece each. A run with pieces writes those
-// alone, and a run with none writes the whole cell
+// Last are the pieces of the run in the order of the text, a Reddo2dSkeletonPiece each. A run with pieces writes those
+// alone, and a run with none writes the whole cell. `way` is what the pieces do, one of REDDO2D_PIECES_*
 typedef struct
 {
     const char *text;
@@ -29,6 +29,7 @@ typedef struct
     unsigned int drag;
     const CellOwner *owner;
     PlatformArray pieces;
+    unsigned int way;
 } R2dSkeletonRun;
 
 // A use of the skeleton of a text, with its context. The run `run` takes the text and the owner first, NULL for a use
@@ -50,7 +51,8 @@ void r2d_skeleton_run_used(const EachTextLengthCfg *args);
 // The run `run` made, with `bytes` bytes in its cell. It goes between the two lines `places_read` from 1, each 0 for
 // the end of the text. The cursor takes the line `line`, 0 for no change
 void r2d_skeleton_run_made(const R2dSkeletonRunCfg *args);
-// The pieces of the run `run` begun with none, for the edit that makes the run. Then the pieces given back
+// The pieces of the run `run` begun with none, for the edit that makes the run. `way` is what they do, one of
+// REDDO2D_PIECES_*. Then the pieces given back
 PlatformArray *r2d_skeleton_run_pieced(const R2dSkeletonRunCfg *args);
 void r2d_skeleton_run_ended(const R2dSkeletonRunCfg *args);
 // The end of the `length` bytes at `text`: the answer is its line from 0, and its column goes into `units_out`
@@ -73,6 +75,7 @@ struct R2dSkeletonRunCfg
     size_t bytes;
     unsigned int line;
     const char *name;
+    unsigned int way;
     unsigned long long *units_out;
     unsigned long long *length_out;
 };

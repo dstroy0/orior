@@ -283,9 +283,13 @@ static unsigned int skin_put(const Reddo2dSkeletonCfg *args, const SkinPut *put,
         // the order stays, and so does each key and each linked mesh
         return REDDO2D_READ;
     }
+    // An edit of several pieces finds the parents and checks the keys at its end. A mesh and what names it can be in
+    // two of them
     unsigned int line = 0u;
-    const int fits = (skeleton_attachments_sorted(skeleton, args->owner) == REDDO2D_READ) &&
-                     (skeleton_deforms_resolved(skeleton, &line) == REDDO2D_READ);
+    const int fits = (args->pieces_read != NULL)
+                         ? (skeleton_attachments_ordered(skeleton, args->owner) == REDDO2D_READ)
+                         : ((skeleton_attachments_sorted(skeleton, args->owner) == REDDO2D_READ) &&
+                            (skeleton_deforms_resolved(skeleton, &line) == REDDO2D_READ));
     return fits ? REDDO2D_READ : REDDO2D_NO_CELL;
 }
 
@@ -296,7 +300,9 @@ unsigned int skeleton_put_skinned(const Reddo2dSkeletonCfg *args, Reddo2dSkeleto
                    .text = args->text,
                    .line = args->line,
                    .end = args->line + args->lines_count};
-    if (!skin_gone_found(&put))
+    const int placed = skin == REDDO2D_NONE;
+    // a line at the top that goes out must be a placeholder, as the other records have tables of their own
+    if (!skin_gone_found(&put) || (placed && (put.gone != args->lines_count)))
     {
         return REDDO2D_UNKNOWN;
     }
@@ -307,12 +313,14 @@ unsigned int skeleton_put_skinned(const Reddo2dSkeletonCfg *args, Reddo2dSkeleto
                          .walk = 1u,
                          .line = args->line - 1u,
                          .headed = 1,
-                         .block = SKELETON_SKIN,
+                         .block = placed ? SKELETON_TOP : SKELETON_SKIN,
                          .skin = skin};
     unsigned int answer = skeleton_walked(&read, 0u, args->length);
     // a run that closes the skin or leaves a body open is not one of whole attachments
-    const int closed = (read.block == SKELETON_SKIN) || (read.block == SKELETON_ATTACHMENT);
     const unsigned int lines_come = read.line - (args->line - 1u);
+    const int closed =
+        placed ? ((read.block == SKELETON_TOP) && (made->count.skins == 0u) && (made->count.attachments == lines_come))
+               : ((read.block == SKELETON_SKIN) || (read.block == SKELETON_ATTACHMENT));
     answer = ((answer == REDDO2D_READ) && !closed) ? REDDO2D_UNKNOWN : answer;
     if (answer != REDDO2D_READ)
     {

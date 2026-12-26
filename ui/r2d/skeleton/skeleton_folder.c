@@ -228,7 +228,8 @@ static void folder_run_made(const Reddo2dSkeleton *skeleton, R2dSkeletonFolderRe
                                 .text = read->run.text, .length = (unsigned int)read->run.length,
                                 .nodes_read = names->nodes, .names_read = names->names, .nodes = names->count,
                                 .options = REDDO2D_RENAME_KEEP_PATH, .out = &out, .places_out = places,
-                                .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run),
+                                .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run,
+                                                         .way = REDDO2D_PIECES_RENAME),
                                 .owner = read->run.owner);
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
                .line = made ? 1u : 0u);

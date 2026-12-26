@@ -79,7 +79,7 @@ typedef struct
     unsigned int put;
     int begun;
     int fits;
-    Reddo2dEditTreePiece piece;
+    Reddo2dSkeletonPiece piece;
 } TreeDelete;
 
 static int tree_name_same(const char *one, const char *other)
@@ -588,7 +588,7 @@ static void tree_opened(TreeDelete *tree, unsigned int at, unsigned int line, un
     args->places_out[1] = (to < args->length) ? next : 0u;
     tree->begun = 1;
     tree->put = to;
-    tree->piece = (Reddo2dEditTreePiece){.line = line, .out = next - line, .from = args->out->at};
+    tree->piece = (Reddo2dSkeletonPiece){.line = line, .out = next - line, .from = args->out->at};
 }
 
 // 1 where the word `word` names a bone or a constraint that goes

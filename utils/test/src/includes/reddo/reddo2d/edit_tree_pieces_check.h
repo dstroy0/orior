@@ -7,18 +7,22 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../ui/cli/cli_check.h"
+#include "skeleton_same_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define PIECES_TEXT 16384u
+#define PIECES_CELL_DOUBLES (1u << 17u)
+#define PIECES_MORE 64u
+#define PIECES_MOST 1024u
 
 // the pieces of the edit on show, begun with none
 static PlatformArray *pieces_begun(void)
 {
     static PlatformArray s_pieces;
     platform_array_ended(&s_pieces);
-    platform_array_begun(&s_pieces, sizeof(Reddo2dEditTreePiece), platform_owner_place(g_view_owner),
+    platform_array_begun(&s_pieces, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
                          PLATFORM_TIER_MOVABLE);
     return &s_pieces;
 }
@@ -49,7 +53,7 @@ static int pieces_give(const PlatformArray *pieces, const char *text, size_t len
     int fits = pieces->count != 0ULL;
     for (unsigned long long each = 0ULL; fits && (each < pieces->count); each += 1ULL)
     {
-        Reddo2dEditTreePiece piece;
+        Reddo2dSkeletonPiece piece;
         fits = platform_array_read(pieces, each, &piece) && (piece.line >= line);
         if (fits)
         {
@@ -63,6 +67,71 @@ static int pieces_give(const PlatformArray *pieces, const char *text, size_t len
     (void)mmgr_line_put_n(&out, text + at, length - at);
     return fits && (mmgr_line_finish(&out) != EMBED_FALSE) &&
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_put, .other = made, .cap = PIECES_TEXT) != EMBED_FALSE);
+}
+
+// the `length` bytes at `text` read into `skeleton` with room for more records in `cell`: 1, or 0 where they do not
+// read
+static int pieces_read(const char *text, unsigned int length, Reddo2dSkeleton *skeleton, double *cell)
+{
+    Reddo2dSkeletonCounts counts;
+    unsigned int line = 0u;
+    if (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
+                   .counts_out = &counts) != REDDO2D_READ)
+    {
+        return 0;
+    }
+    unsigned int *const rooms[9] = {&counts.bones,  &counts.slots,       &counts.constraints,
+                                    &counts.events, &counts.attachments, &counts.keys,
+                                    &counts.tags,   &counts.shapes,      &counts.animations};
+    for (unsigned int at = 0u; at < 9u; at += 1u)
+    {
+        *rooms[at] += PIECES_MORE;
+    }
+    counts.names += 5u * PIECES_MORE;
+    counts.numbers += PIECES_TEXT / 8u;
+    counts.links += PIECES_TEXT / 8u;
+    counts.strings += PIECES_TEXT;
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) >
+        (PIECES_CELL_DOUBLES * sizeof(double)))
+    {
+        return 0;
+    }
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = skeleton);
+    return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length, .skeleton = skeleton,
+                      .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
+}
+
+// The edits whose pieces went into the skeleton in memory, and the edits that need a read of the whole text
+static unsigned int s_pieces_put;
+static unsigned int s_pieces_left;
+
+// Whether the pieces `pieces` put into the skeleton of the `length` bytes at `text` give the skeleton of the text
+// `made`. `way` is what they do. An edit that the tables do not take counts as one of `s_pieces_left`
+static int pieces_follow(const PlatformArray *pieces, const char *text, unsigned int length, const char *change,
+                         const char *made, unsigned int way)
+{
+    static double s_cells[2][PIECES_CELL_DOUBLES];
+    static Reddo2dSkeletonPiece s_own[PIECES_MOST];
+    Reddo2dSkeleton live;
+    Reddo2dSkeleton fresh;
+    // the text is below PIECES_TEXT bytes
+    const unsigned int after = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = made, .cap = PIECES_TEXT);
+    if ((pieces->count > PIECES_MOST) || !pieces_read(text, length, &live, s_cells[0]) ||
+        !pieces_read(made, after, &fresh, s_cells[1]))
+    {
+        return 0;
+    }
+    for (unsigned long long at = 0ULL; at < pieces->count; at += 1ULL)
+    {
+        (void)platform_array_read(pieces, at, &s_own[at]);
+    }
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_skeleton.pieces_put, Reddo2dSkeletonCfg, .skeleton = &live, .pieces_read = s_own,
+                   // the pieces are at most PIECES_MOST
+                   .pieces_count = (unsigned int)pieces->count, .text = change, .way = way, .owner = g_view_owner);
+    s_pieces_put += (answer == REDDO2D_READ) ? 1u : 0u;
+    s_pieces_left += (answer == REDDO2D_READ) ? 0u : 1u;
+    return (answer != REDDO2D_READ) || skeleton_same(&live, &fresh);
 }
 
 #endif

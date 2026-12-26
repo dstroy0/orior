@@ -291,13 +291,18 @@ int skeleton_key_order(const void *left, const void *right)
     const int timed_first = (one->timeline == REDDO2D_TIMELINE_DRAWORDER) || (one->timeline == REDDO2D_TIMELINE_EVENT);
     const int times = (one->time < other->time) ? -1 : ((one->time > other->time) ? 1 : 0);
     const int targets = (one->target < other->target) ? -1 : ((one->target > other->target) ? 1 : 0);
+    // two keys of one event at one time go by their lines
+    const int lines = (one->timeline != REDDO2D_TIMELINE_EVENT)
+                          ? 0
+                          : ((one->line < other->line) ? -1 : ((one->line > other->line) ? 1 : 0));
     const int names = !REDDO2D_TIMELINE_ATTACHED(one->timeline)
                           ? 0
                           : (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name,
                                             .bytes = REDDO2D_CHAIN_BYTES);
     const int skins = (one->skin < other->skin) ? -1 : ((one->skin > other->skin) ? 1 : 0);
     const int later = (skins != 0) ? skins : ((names != 0) ? names : times);
-    return timed_first ? ((times != 0) ? times : targets) : ((targets != 0) ? targets : later);
+    return timed_first ? ((times != 0) ? times : ((targets != 0) ? targets : lines))
+                       : ((targets != 0) ? targets : later);
 }
 
 // The names sorted, and the names of the records found in the text `text`. The answer is REDDO2D_READ, or a refusal at
@@ -408,7 +413,7 @@ static int skeleton_in_order(const void *records, unsigned int count, size_t siz
     return ordered;
 }
 
-unsigned int skeleton_attachments_sorted(Reddo2dSkeleton *skeleton, const CellOwner *owner)
+unsigned int skeleton_attachments_ordered(Reddo2dSkeleton *skeleton, const CellOwner *owner)
 {
     const size_t size = sizeof(Reddo2dAttachment);
     const unsigned int same =
@@ -420,9 +425,15 @@ unsigned int skeleton_attachments_sorted(Reddo2dSkeleton *skeleton, const CellOw
     {
         return (same == REDDO2D_NONE) ? REDDO2D_NO_CELL : REDDO2D_TWICE;
     }
-    // the names of the parents lie in the table of strings after the read
+    return REDDO2D_READ;
+}
+
+unsigned int skeleton_attachments_sorted(Reddo2dSkeleton *skeleton, const CellOwner *owner)
+{
     unsigned int line = 0u;
-    return skeleton_linked_resolved(skeleton, skeleton->strings, &line);
+    const unsigned int answer = skeleton_attachments_ordered(skeleton, owner);
+    // the names of the parents lie in the table of strings after the read
+    return (answer == REDDO2D_READ) ? skeleton_linked_resolved(skeleton, skeleton->strings, &line) : answer;
 }
 
 unsigned int skeleton_places_sorted(Reddo2dSkeleton *skeleton, const CellOwner *owner)

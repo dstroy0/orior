@@ -148,6 +148,8 @@ static int renamed(const unsigned int *nodes, const char *const *names, unsigned
     (void)mmgr_line_finish(&all);
     cli_check(pieces_give(pieces, s_text, s_length, s_change, s_made),
               "the pieces of the run alone give the same text");
+    cli_check(pieces_follow(pieces, s_text, s_length, s_change, s_made, REDDO2D_PIECES_RENAME),
+              "the pieces put into the skeleton give that of the new text");
     return begun(s_made);
 }
 
@@ -270,5 +272,7 @@ int program_main(int word_count, char **words)
     attachment_checked();
     same_checked();
     others_checked();
+    cli_check((s_pieces_put != 0u) && (s_pieces_left == 1u),
+              "only two names that change places need a read of the whole text");
     return cli_on_check();
 }

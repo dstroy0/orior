@@ -119,55 +119,59 @@ static void put_shifts(const Reddo2dDopesheetRun *runs, unsigned int count, int 
     }
 }
 
+// the line `line` after the `count` shifts at `shifts`
+static unsigned int shifted_line(const DopesheetShift *shifts, unsigned int count, unsigned int line)
+{
+    return line + dopesheet_shift_found(shifts, count, line).lines;
+}
+
 // the line `line` where the put leaves it
 static unsigned int put_line(const EditPut *put, unsigned int line)
 {
     return line + dopesheet_shift_found(put->shifts, put->runs, line).lines;
 }
 
-// the lines of each table but the keys moved
-static void put_tables(const EditPut *put)
+void dopesheet_lines_shifted(Reddo2dSkeleton *skeleton, const DopesheetShift *shifts, unsigned int count)
 {
-    Reddo2dSkeleton *const skeleton = put->skeleton;
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
-        skeleton->bones[at].line = put_line(put, skeleton->bones[at].line);
+        skeleton->bones[at].line = shifted_line(shifts, count, skeleton->bones[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.slots; at += 1u)
     {
-        skeleton->slots[at].line = put_line(put, skeleton->slots[at].line);
+        skeleton->slots[at].line = shifted_line(shifts, count, skeleton->slots[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.skins; at += 1u)
     {
-        skeleton->skins[at].line = put_line(put, skeleton->skins[at].line);
-        skeleton->skins[at].end_line = put_line(put, skeleton->skins[at].end_line);
+        skeleton->skins[at].line = shifted_line(shifts, count, skeleton->skins[at].line);
+        skeleton->skins[at].end_line = shifted_line(shifts, count, skeleton->skins[at].end_line);
     }
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
-        skeleton->constraints[at].line = put_line(put, skeleton->constraints[at].line);
+        skeleton->constraints[at].line = shifted_line(shifts, count, skeleton->constraints[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
-        skeleton->attachments[at].line = put_line(put, skeleton->attachments[at].line);
-        skeleton->attachments[at].end_line = put_line(put, skeleton->attachments[at].end_line);
+        skeleton->attachments[at].line = shifted_line(shifts, count, skeleton->attachments[at].line);
+        skeleton->attachments[at].end_line = shifted_line(shifts, count, skeleton->attachments[at].end_line);
     }
     for (unsigned int at = 0u; at < skeleton->count.shapes; at += 1u)
     {
-        skeleton->shapes[at].line = put_line(put, skeleton->shapes[at].line);
+        skeleton->shapes[at].line = shifted_line(shifts, count, skeleton->shapes[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.events; at += 1u)
     {
-        skeleton->events[at].line = put_line(put, skeleton->events[at].line);
+        skeleton->events[at].line = shifted_line(shifts, count, skeleton->events[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.tags; at += 1u)
     {
-        skeleton->tags[at].line = put_line(put, skeleton->tags[at].line);
+        skeleton->tags[at].line = shifted_line(shifts, count, skeleton->tags[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
     {
         Reddo2dAnimation *const animation = &skeleton->animations[at];
-        animation->line = put_line(put, animation->line);
-        animation->end_line = put_line(put, animation->end_line);
+        animation->line = shifted_line(shifts, count, animation->line);
+        animation->end_line = shifted_line(shifts, count, animation->end_line);
     }
 }
 
@@ -352,7 +356,7 @@ int reddo2d_dopesheet_edit_applied(const Reddo2dDopesheetEditCfg *args)
     if (whole)
     {
         put_shifts(runs, count, args->back, shifts);
-        put_tables(&put);
+        dopesheet_lines_shifted(put.skeleton, put.shifts, put.runs);
         put_keys(&put);
         put_keys_moved(&put);
         whole = put_segments(&put) && put_ends(&put);

@@ -21,6 +21,21 @@
 
 typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 
+// A piece of an edit of a text: the lines that change, with none that stays. `line` is its first line from 1 in the
+// text before the edit, and `out` lines go out there. The `bytes` bytes from `from` on in the text of the edit come in
+typedef struct
+{
+    unsigned int line;
+    unsigned int out;
+    size_t from;
+    size_t bytes;
+} Reddo2dSkeletonPiece;
+
+// What the pieces of an edit do: they take records away, they add records, or they give records other names
+#define REDDO2D_PIECES_GO 0u
+#define REDDO2D_PIECES_COME 1u
+#define REDDO2D_PIECES_RENAME 2u
+
 // The kind of a name of the table of names, in the top byte of its place, and the place of its record below that
 #define REDDO2D_SKELETON_BONE 1u
 #define REDDO2D_SKELETON_SLOT 2u
@@ -532,6 +547,14 @@ unsigned int reddo2d_skeleton_keyed(const Reddo2dSkeletonCfg *args);
 // record can come new, go, or change its name. The records that stay can change
 // their order. The run is no read where another record holds one that goes (skeleton_put.c)
 unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args);
+// The `pieces_count` pieces at `pieces_read` of one edit put into the tables of `skeleton`, in the order of the text.
+// Their lines are in `text`, and `way` is what they do. The text after the edit reads as a skeleton. With
+// REDDO2D_PIECES_RENAME, each record that comes in is the record of its line, and it keeps its place under its new
+// name.
+//
+// The answer is REDDO2D_READ. Else the skeleton is not whole, and only a read of the whole text makes it so. Two
+// records that take each other's names are such an edit (skeleton_put_pieces.c)
+unsigned int reddo2d_skeleton_pieces_put(const Reddo2dSkeletonCfg *args);
 // The place in the table of names of the thing that `name` names, REDDO2D_NONE where none has it
 unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args);
 // The attachment of `skeleton_read` in the skin `skin` and the `slot` `slot` whose name is `name`, by a binary search,
@@ -562,6 +585,9 @@ struct Reddo2dSkeletonCfg
     unsigned int *line_out;
     unsigned int line;
     unsigned int lines_count;
+    const Reddo2dSkeletonPiece *pieces_read;
+    unsigned int pieces_count;
+    unsigned int way;
     const char *name;
     unsigned int skin;
     unsigned int slot;
@@ -580,14 +606,15 @@ typedef struct
     unsigned int (*read)(const Reddo2dSkeletonCfg *args);
     unsigned int (*keyed)(const Reddo2dSkeletonCfg *args);
     unsigned int (*put)(const Reddo2dSkeletonCfg *args);
+    unsigned int (*pieces_put)(const Reddo2dSkeletonCfg *args);
     unsigned int (*found)(const Reddo2dSkeletonCfg *args);
     unsigned int (*attachment)(const Reddo2dSkeletonCfg *args);
     const char *(*timeline)(const Reddo2dSkeletonCfg *args);
     unsigned int (*curves)(const Reddo2dSkeletonCfg *args);
     void (*rested)(const Reddo2dSkeletonCfg *args);
 } Reddo2dSkeletonNs;
-EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, keyed, put, found, attachment, timeline, curves,
-                   rested);
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, keyed, put, pieces_put, found, attachment, timeline,
+                   curves, rested);
 EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .counted = reddo2d_skeleton_counted,
     .bytes = reddo2d_skeleton_bytes,
@@ -595,6 +622,7 @@ EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .read = reddo2d_skeleton_read,
     .keyed = reddo2d_skeleton_keyed,
     .put = reddo2d_skeleton_put,
+    .pieces_put = reddo2d_skeleton_pieces_put,
     .found = reddo2d_skeleton_found,
     .attachment = reddo2d_skeleton_attachment,
     .timeline = reddo2d_skeleton_timeline,

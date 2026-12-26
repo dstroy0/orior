@@ -97,7 +97,8 @@ static int tree_deleted(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEditRead
                        // a text under REDDO2D_FILE_BYTES fits an unsigned int
                        .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
                        .nodes = read->count, .options = read->options & read->offers, .out = &out, .places_out = places,
-                       .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run),
+                       .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run,
+                                                .way = REDDO2D_PIECES_GO),
                        .gone_out = gone, .owner = read->run.owner);
         EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
                    .line = made ? 1u : 0u);
@@ -203,7 +204,8 @@ static void tree_renamed(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEditRea
                                 .text = read->run.text, .length = (unsigned int)read->run.length,
                                 .nodes_read = read->nodes, .names_read = &name, .nodes = read->count,
                                 .options = read->options & read->offers, .out = &out, .places_out = places,
-                                .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run),
+                                .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run,
+                                                         .way = REDDO2D_PIECES_RENAME),
                                 .owner = read->run.owner);
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
                .line = made ? 1u : 0u);
@@ -230,7 +232,8 @@ static void tree_duplicated(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEdit
         .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
         .names_out = read->names, .nodes = read->count, .options = read->options & read->offers, .out = &out,
         .folder_read = foldered ? read->folder : NULL, .folder_made = read->folder_made, .places_out = places,
-        .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run),
+        .pieces_out =
+            EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run, .way = REDDO2D_PIECES_COME),
         .owner = read->run.owner);
     EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
                .line = made ? 1u : 0u);

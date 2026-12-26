@@ -149,6 +149,8 @@ static int copied(const unsigned int *nodes, unsigned int count, unsigned int op
     (void)mmgr_line_finish(&all);
     cli_check(pieces_give(pieces, s_text, s_length, s_change, s_made),
               "the pieces of the run alone give the same text");
+    cli_check(pieces_follow(pieces, s_text, s_length, s_change, s_made, REDDO2D_PIECES_COME),
+              "the pieces put into the skeleton give that of the new text");
     return begun(s_made);
 }
 
@@ -263,5 +265,6 @@ int program_main(int word_count, char **words)
     slot_checked();
     attachment_checked();
     others_checked();
+    cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no duplicate needs a read of the whole text");
     return cli_on_check();
 }
