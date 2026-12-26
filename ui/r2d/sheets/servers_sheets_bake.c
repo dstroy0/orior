@@ -9,7 +9,6 @@
 #include "servers_sheets_internal.h"
 
 #include "../../../includes/base/pool/pool.h"
-#include "../../../includes/develop/servers/servers_internal.h"
 #include "../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../includes/reddo/reddo2d/answer.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -270,7 +269,7 @@ static int bake_same(const R2dSheetMark *had, const unsigned char *digest, const
 void r2d_sheets_baked(const CliServersSheetsCfg *args)
 {
     char key[PATH_MAX_LEN];
-    EMBED_CALL(servers_path_key_internal.key_get, ServersPathKeyCtx, .path = args->path, .key_out = key);
+    r2d_sheets_key(args->path, key);
     char folder[PATH_MAX_LEN];
     if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = folder))
     {

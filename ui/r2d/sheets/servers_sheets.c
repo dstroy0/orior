@@ -12,7 +12,7 @@
 
 #include "../../../includes/base/job_ring/job_ring.h"
 #include "../../../includes/base/pool/pool.h"
-#include "../../../includes/develop/servers/servers_internal.h"
+#include "../../../includes/text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // A place of the store: whether a sheet is in it, the key of its file, and the count of the check that put it. Then
@@ -332,11 +332,23 @@ static void sheets_images_job(void *context)
                                                                .bytes = (size_t)count * sizeof(Reddo2dBakeImage)});
 }
 
+void r2d_sheets_key(const char *path, char *key_out)
+{
+    VerbaLinea line = mmgr_line_over(key_out, PATH_MAX_LEN);
+    (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line, .text = path, .from = '\\',
+                     .to = '/');
+    const unsigned long long size = mmgr_line_finish(&line);
+    if (system_facts()->case_folded)
+    {
+        EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = key_out, .size = size);
+    }
+}
+
 // The job `run` of the store for the file of the path of `args`. Its answer
 static int sheets_ran(const CliServersSheetsCfg *args, void (*run)(void *context))
 {
     char key[PATH_MAX_LEN];
-    EMBED_CALL(servers_path_key_internal.key_get, ServersPathKeyCtx, .path = args->path, .key_out = key);
+    r2d_sheets_key(args->path, key);
     SheetsJob job = {.key = key, .args = args};
     job_ring_run(&s_sheets_jobs, run, &job);
     return job.answer;

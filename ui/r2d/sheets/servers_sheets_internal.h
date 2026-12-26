@@ -40,6 +40,9 @@ typedef struct
     const CarcerMovableEntry *images;
 } R2dSheetMade;
 
+// The key of the file at `path` into `key_out`, sized for PATH_MAX_LEN. That is the path with forward slashes, in lower
+// case where the system does not tell the names of two files apart by case
+void r2d_sheets_key(const char *path, char *key_out);
 // The mark of the sheet of the file of `key` into `mark_out`. 1, or 0 where the store keeps no sheet of the file
 int r2d_sheets_marked(const char *key, R2dSheetMark *mark_out);
 // The sheet `made` of the file of `key`, from the check `run`, put into the store, which takes its cells. Where the

@@ -215,25 +215,30 @@ void r2d_import_ticked(const R2dCfg *args)
     {
         return;
     }
-    char relative[PATH_MAX_LEN];
+    char relative[PATH_MAX_LEN] = {0};
     char whole[PATH_MAX_LEN];
     char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea relative_line = mmgr_line_over(relative, sizeof(relative));
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
     const int chosen = s_pick.chosen;
     if (chosen)
     {
-        EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->r2d->root,
-                   .path = s_pick.path, .out = &relative_line);
+        // the picker writes the separators of the system, and the compare of the two paths takes each byte as it is
+        char top[PATH_MAX_LEN];
+        const int full = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = s_pick.path,
+                                    .full = whole, .capacity = sizeof(whole));
+        const int topped = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
+                                      .path = args->r2d->root, .full = top, .capacity = sizeof(top));
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = topped ? top : args->r2d->root,
+                   .path = full ? whole : s_pick.path, .relative_out = relative);
     }
     s_pick.open = 0;
     if (!chosen)
     {
         return;
     }
-    const int fits = mmgr_line_finish(&relative_line) != 0ULL;
-    if (!fits || !EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->r2d->root, .relative = relative,
-                             .joined = whole, .err_msg = &why))
+    // a path that does not fit leaves the text empty
+    if ((relative[0] == '\0') || !EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->r2d->root,
+                                             .relative = relative, .joined = whole, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = args->r2d, .text = reason);
