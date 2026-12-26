@@ -21,7 +21,8 @@ void skeleton_make_split_most(const SkeletonMakeCfg *own)
     skeleton_text_used(&(SkeletonTextCfg){.key = own->state->editor->key,
                                           .use = skeleton_text_use,
                                           .context = &(SkeletonTextUse){split_most_found, own, &read},
-                                          .run = &read.run});
+                                          .run = &read.run,
+                                          .lined = 1});
 }
 
 // the run of the split in `skeleton`
@@ -59,7 +60,8 @@ unsigned int skeleton_make_split_put(const SkeletonMakeCfg *own, const R2dSkelet
     skeleton_text_used(&(SkeletonTextCfg){.key = args->key,
                                           .use = skeleton_text_use,
                                           .context = &(SkeletonTextUse){split_made, own, &read},
-                                          .run = &read.run});
+                                          .run = &read.run,
+                                          .setup = 1});
     const unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = own->state, .key = args->key, .run = &read.run});
     own->owns->split->open = 0;

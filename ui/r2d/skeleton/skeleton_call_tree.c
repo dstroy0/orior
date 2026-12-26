@@ -336,7 +336,8 @@ void skeleton_call_replace_missing_found(const SkeletonCallCfg *args)
             .use = skeleton_text_use,
             .context = &(SkeletonTextUse){skeleton_call_replace_missing_read_used,
                                           &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
-            .run = &read.run});
+            .run = &read.run,
+            .lined = 1});
     }
 }
 

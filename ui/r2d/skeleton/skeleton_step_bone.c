@@ -12,12 +12,15 @@ unsigned long long skeleton_step_bone_created_called(const SkeletonStepCfg *args
     args->owns->bone->cursor = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state});
     args->owns->bone->slotted = 0;
     SkeletonBoneRead read = {.args = args->args, .bone = REDDO2D_NONE};
+    // the slots that a new bone takes have keys, and those take the new chains
+    const int takes = skeleton_read_slot_first(&(SkeletonReadCfg){.state = args->state}) != REDDO2D_NONE;
     skeleton_text_used(&(SkeletonTextCfg){
         .key = args->args->key,
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_call_bone_pressed_used,
                                       &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
-        .run = &read.run});
+        .run = &read.run,
+        .setup = !takes});
     if ((args->args->keep & R2D_SKELETON_CREATE_AGAIN) != 0u)
     {
         if (read.bone == REDDO2D_NONE)
@@ -81,7 +84,8 @@ int skeleton_step_bone_dragged(const SkeletonStepCfg *args)
             .use = skeleton_text_use,
             .context = &(SkeletonTextUse){skeleton_call_bone_stretched_used,
                                           &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
-            .run = &read.run});
+            .run = &read.run,
+            .setup = 1});
         read.run.drag = drag;
         taken = skeleton_read_run_put(
                     &(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run}) != 0u;
@@ -93,7 +97,8 @@ int skeleton_step_bone_dragged(const SkeletonStepCfg *args)
             .use = skeleton_text_use,
             .context = &(SkeletonTextUse){skeleton_call_bone_drawn_used,
                                           &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
-            .run = &read.run});
+            .run = &read.run,
+            .lined = 1});
         if (read.changed == 0u)
         {
             return 0;

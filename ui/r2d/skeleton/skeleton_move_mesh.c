@@ -14,7 +14,7 @@ unsigned int skeleton_move_paths_made_called(const SkeletonMoveCfg *args)
                                         .slot = args->owns->picked->slot_picked,
                                         .bone = slotted ? REDDO2D_NONE : args->owns->picked->link_place};
     skeleton_text_used(&(SkeletonTextCfg){
-        .key = args->args->key, .use = r2d_skeleton_change.attachment, .context = &read, .run = &read.run});
+        .key = args->args->key, .use = r2d_skeleton_change.attachment, .context = &read, .run = &read.run, .setup = 1});
     const unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
     if (line == 0u)

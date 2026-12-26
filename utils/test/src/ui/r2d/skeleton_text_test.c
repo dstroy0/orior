@@ -113,6 +113,18 @@ int program_main(int word_count, char **words)
     skeleton_text_used(&(SkeletonTextCfg){.key = CHECK_ONE, .use = seen_used, .context = &ran, .run = &run});
     cli_check((ran.calls == 1u) && (run.length == length_of(s_changed)) && (run.owner != NULL),
               "a run takes the text and the owner");
+    // the setup of a text goes up to the first animation with no statement of the setup after it
+    static const char s_split[] = "skeleton a\nbone b x 1\nanimation one\nend\n"
+                                  "bone b.late x 3\nanimation two\nend\n";
+    stored(CHECK_ONE, s_split);
+    (void)seen_of(CHECK_ONE, NULL, NULL);
+    R2dSkeletonRun setup = {.line = 0u};
+    CheckSeen half = {0};
+    skeleton_text_used(
+        &(SkeletonTextCfg){.key = CHECK_ONE, .use = seen_used, .context = &half, .run = &setup, .setup = 1});
+    const size_t front = sizeof(s_split) - sizeof("animation two\nend\n");
+    cli_check((half.calls == 1u) && (half.count == 2u) && (setup.length == front) && (setup.past == 6u),
+              "a run of the setup has each statement of the setup, and ends with a line end");
     stored(CHECK_ONE, s_refused);
     cli_check((seen_of(CHECK_ONE, NULL, NULL).calls == 0u) && (seen_of(CHECK_ONE, NULL, NULL).calls == 0u),
               "a text that is no skeleton makes no call");

@@ -10,8 +10,10 @@
 
 #include "../../../includes/platform/platform_pool.h"
 #include "../../../includes/reddo/reddo2d/dopesheet_edit.h"
+#include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "skeleton_editor.h"
 
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the bytes of the cell past the tables that their alignment can take, and with no more of them the tables get no room
@@ -157,14 +159,18 @@ static void text_kept_used(const SkeletonTextCfg *use)
     s_kept.uses -= 1u;
 }
 
-// the same with the lines before the first animation, which the document gives, as the text of the run
+// The same with the lines of the setup, which the document gives with the statement of the animation after them. The
+// text of the run ends with the line end before that statement
 static void text_setup_given(const EachTextLengthCfg *given)
 {
     const SkeletonTextCfg *const use = (const SkeletonTextCfg *)given->context;
+    const char *const stop = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = given->text,
+                                        // a text under REDDO2D_FILE_BYTES fits a size_t
+                                        .cap = (size_t)given->length, .byte = '\n');
     use->run->text = given->text;
-    use->run->length = given->length;
+    use->run->length = (stop != NULL) ? ((unsigned long long)(stop - given->text) + 1ULL) : 0ULL;
     use->run->owner = g_skeleton_owner;
-    use->run->past = s_kept.skeleton.animations[0].line;
+    use->run->past = EMBED_CALL(reddo2d_skeleton_line.tail, Reddo2dSkeletonLineCfg, .skeleton_read = &s_kept.skeleton);
     text_kept_used(use);
 }
 
@@ -184,13 +190,15 @@ void skeleton_text_used(const SkeletonTextCfg *args)
         text_kept_used(&use);
         return;
     }
-    // the statement of a skeleton comes first, and thus the first animation has a line before it
-    if (kept && (use.setup != 0) && (s_kept.skeleton.count.animations != 0u))
+    const unsigned int tail =
+        (kept && (use.setup != 0))
+            ? EMBED_CALL(reddo2d_skeleton_line.tail, Reddo2dSkeletonLineCfg, .skeleton_read = &s_kept.skeleton)
+            : 0u;
+    if (tail != 0u)
     {
         // the lines of a skeleton count from 1, and those of a document from 0
         (void)EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = args->key, .first = 0ULL,
-                         .last = (unsigned long long)s_kept.skeleton.animations[0].line - 2ULL,
-                         .each = text_setup_given, .context = &use);
+                         .last = (unsigned long long)tail - 1ULL, .each = text_setup_given, .context = &use);
         return;
     }
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = text_given, .context = &use);

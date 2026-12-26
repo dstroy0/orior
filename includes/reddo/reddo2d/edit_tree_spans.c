@@ -3,6 +3,7 @@
 // edit_tree_spans.c: the lines of a text that an edit of the tree needs, read through the caller. The records of the
 // skeleton name the lines, and no other line comes in
 #include "edit_tree_internal.h"
+#include "skeleton_line.h"
 
 void tree_spans_joined(TreeSpans *spans)
 {
@@ -57,29 +58,6 @@ int tree_spans_read(const Reddo2dEditTreeCfg *args, TreeSpans *spans)
     return spans->text != NULL;
 }
 
-// the last line of the text that a record outside of the animations has
-static unsigned int spans_last_line(const Reddo2dSkeleton *skeleton)
-{
-    const Reddo2dSkeletonCounts *const count = &skeleton->count;
-    // the records of a table are in the order of their lines, but the attachments go by their skins
-    const unsigned int lines[5] = {(count->bones != 0u) ? skeleton->bones[count->bones - 1u].line : 0u,
-                                   (count->slots != 0u) ? skeleton->slots[count->slots - 1u].line : 0u,
-                                   (count->constraints != 0u) ? skeleton->constraints[count->constraints - 1u].line
-                                                              : 0u,
-                                   (count->events != 0u) ? skeleton->events[count->events - 1u].line : 0u,
-                                   (count->skins != 0u) ? skeleton->skins[count->skins - 1u].end_line : 0u};
-    unsigned int last = 0u;
-    for (unsigned int at = 0u; at < 5u; at += 1u)
-    {
-        last = (lines[at] > last) ? lines[at] : last;
-    }
-    for (unsigned int at = 0u; at < count->attachments; at += 1u)
-    {
-        last = (skeleton->attachments[at].end_line > last) ? skeleton->attachments[at].end_line : last;
-    }
-    return last;
-}
-
 // 1 where the walk takes the whole block of the animation `at`
 static int spans_block_taken(const TreeNamesWalk *walk, unsigned int at)
 {
@@ -92,7 +70,7 @@ static int spans_block_taken(const TreeNamesWalk *walk, unsigned int at)
 static int spans_found(const TreeNamesWalk *walk, TreeSpans *spans)
 {
     const Reddo2dSkeleton *const skeleton = walk->names->args->skeleton_read;
-    const unsigned int last = spans_last_line(skeleton);
+    const unsigned int last = EMBED_CALL(reddo2d_skeleton_line.last, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton);
     unsigned int first = 1u;
     unsigned int count = 0u;
     int bodied = 0;

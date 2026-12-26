@@ -32,6 +32,10 @@ const char *reddo2d_skeleton_line_stop(const Reddo2dSkeletonLineCfg *args);
 // The skins that name the record `place` of the kind `kind`, a bit for each skin. A skin is under REDDO2D_SKINS, and
 // thus the shift stays inside the word
 unsigned long long reddo2d_skeleton_line_skins(const Reddo2dSkeletonLineCfg *args);
+// the last line of the text that a record outside of the animations has, 0 for none
+unsigned int reddo2d_skeleton_line_last(const Reddo2dSkeletonLineCfg *args);
+// The line of the first animation that has each record outside of the animations before it, 0 for none
+unsigned int reddo2d_skeleton_line_tail(const Reddo2dSkeletonLineCfg *args);
 
 struct Reddo2dSkeletonLineCfg
 {
@@ -55,8 +59,10 @@ typedef struct
     const char *(*passed)(const Reddo2dSkeletonLineCfg *args);
     const char *(*stop)(const Reddo2dSkeletonLineCfg *args);
     unsigned long long (*skins)(const Reddo2dSkeletonLineCfg *args);
+    unsigned int (*last)(const Reddo2dSkeletonLineCfg *args);
+    unsigned int (*tail)(const Reddo2dSkeletonLineCfg *args);
 } Reddo2dSkeletonLineNs;
-EMBED_TABLE_LAYOUT(Reddo2dSkeletonLineNs, found, named, record, target, passed, stop, skins);
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonLineNs, found, named, record, target, passed, stop, skins, last, tail);
 EMBED_TABLE_STORAGE Reddo2dSkeletonLineNs reddo2d_skeleton_line EMBED_UNUSED = {
     .found = reddo2d_skeleton_line_found,
     .named = reddo2d_skeleton_line_named,
@@ -65,6 +71,8 @@ EMBED_TABLE_STORAGE Reddo2dSkeletonLineNs reddo2d_skeleton_line EMBED_UNUSED = {
     .passed = reddo2d_skeleton_line_passed,
     .stop = reddo2d_skeleton_line_stop,
     .skins = reddo2d_skeleton_line_skins,
+    .last = reddo2d_skeleton_line_last,
+    .tail = reddo2d_skeleton_line_tail,
 };
 
 #endif

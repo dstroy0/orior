@@ -43,7 +43,8 @@ unsigned int skeleton_step_choose_put(const SkeletonStepCfg *args)
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_call_choose_skeleton_read_used,
                                       &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, args->read_out},
-        .run = &args->read_out->run});
+        .run = &args->read_out->run,
+        .setup = 1});
     R2dSkeletonChooseRead next =
         skeleton_work_choose_read_begun(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     if (args->read_out->grows)
@@ -60,7 +61,8 @@ unsigned int skeleton_step_choose_put(const SkeletonStepCfg *args)
             .use = skeleton_text_use,
             .context = &(SkeletonTextUse){skeleton_call_choose_skeleton_read_used,
                                           &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &next},
-            .run = &next.run});
+            .run = &next.run,
+            .setup = 1});
         next.run.drag = VIEW_DRAG_MOVED;
     }
     const unsigned int line = skeleton_read_run_put(&(SkeletonReadCfg){

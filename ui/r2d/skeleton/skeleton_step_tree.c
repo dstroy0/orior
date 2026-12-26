@@ -268,7 +268,8 @@ unsigned int skeleton_step_tree_copies_selected(const SkeletonStepCfg *args)
     skeleton_text_used(&(SkeletonTextCfg){.key = args->key,
                                           .use = r2d_skeleton_tree_edit_copied,
                                           .context = args->read_tree_edit_read,
-                                          .run = &args->read_tree_edit_read->run});
+                                          .run = &args->read_tree_edit_read->run,
+                                          .lined = 1});
     job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
     const unsigned int row = SKELETON_READ_FOUND(
         r2d_skeleton_tree_find.noded,
@@ -310,7 +311,8 @@ unsigned int skeleton_step_tree_selection_cleared(const SkeletonStepCfg *args)
                                               .context = &(SkeletonTextUse){skeleton_call_tree_animation_read_used,
                                                                             &(SkeletonCallCfg){.state = args->state},
                                                                             args->read_tree_edit_read},
-                                              .run = &args->read_tree_edit_read->run});
+                                              .run = &args->read_tree_edit_read->run,
+                                              .lined = 1});
     }
     skeleton_step_tree_deselected_called(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = NULL}});
@@ -328,7 +330,8 @@ unsigned int skeleton_step_tree_names_followed(const SkeletonStepCfg *args)
                            .context = &(SkeletonTextUse){skeleton_step_tree_names_read_used,
                                                          &(SkeletonStepCfg){.state = args->state, .owns = args->owns},
                                                          args->read_tree_edit_read},
-                           .run = &args->read_tree_edit_read->run});
+                           .run = &args->read_tree_edit_read->run,
+                           .lined = 1});
     skeleton_work_cursor_placed(&(SkeletonWorkCfg){
         .state = args->state, .key = args->key, .line_u64 = (args->line_u64 != 0ULL) ? args->line_u64 : 1ULL});
     // a new name changes the identity of its row, and each row keeps its state at its place

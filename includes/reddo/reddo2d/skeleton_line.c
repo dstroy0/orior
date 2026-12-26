@@ -128,3 +128,38 @@ unsigned int reddo2d_skeleton_line_target(const Reddo2dSkeletonLineCfg *args)
     }
     return found;
 }
+
+unsigned int reddo2d_skeleton_line_last(const Reddo2dSkeletonLineCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dSkeletonCounts *const count = &skeleton->count;
+    // the records of a table are in the order of their lines, but the attachments go by their skins
+    const unsigned int lines[5] = {(count->bones != 0u) ? skeleton->bones[count->bones - 1u].line : 0u,
+                                   (count->slots != 0u) ? skeleton->slots[count->slots - 1u].line : 0u,
+                                   (count->constraints != 0u) ? skeleton->constraints[count->constraints - 1u].line
+                                                              : 0u,
+                                   (count->events != 0u) ? skeleton->events[count->events - 1u].line : 0u,
+                                   (count->skins != 0u) ? skeleton->skins[count->skins - 1u].end_line : 0u};
+    unsigned int last = 0u;
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        last = (lines[at] > last) ? lines[at] : last;
+    }
+    for (unsigned int at = 0u; at < count->attachments; at += 1u)
+    {
+        last = (skeleton->attachments[at].end_line > last) ? skeleton->attachments[at].end_line : last;
+    }
+    return last;
+}
+
+unsigned int reddo2d_skeleton_line_tail(const Reddo2dSkeletonLineCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const unsigned int last = reddo2d_skeleton_line_last(args);
+    unsigned int at = 0u;
+    while ((at < skeleton->count.animations) && (skeleton->animations[at].line < last))
+    {
+        at += 1u;
+    }
+    return (at < skeleton->count.animations) ? skeleton->animations[at].line : 0u;
+}

@@ -16,7 +16,7 @@ unsigned int skeleton_step_mesh_linked_called(const SkeletonStepCfg *args)
     R2dSkeletonChangeAttachment read = {.type = REDDO2D_ATTACHMENT_LINKEDMESH,
                                         .line = args->state->tree->tree[args->state->picked->attachment_row].line};
     skeleton_text_used(&(SkeletonTextCfg){
-        .key = args->args->key, .use = r2d_skeleton_change.attachment, .context = &read, .run = &read.run});
+        .key = args->args->key, .use = r2d_skeleton_change.attachment, .context = &read, .run = &read.run, .setup = 1});
     const unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
     if (line != 0u)

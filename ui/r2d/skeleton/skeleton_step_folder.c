@@ -98,7 +98,8 @@ unsigned int skeleton_step_parent_slots_put_called(const SkeletonStepCfg *args)
             .use = skeleton_text_use,
             .context = &(SkeletonTextUse){skeleton_call_slot_parent_placed_used,
                                           &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
-            .run = &read.run});
+            .run = &read.run,
+            .setup = 1});
         const unsigned int placed =
             skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
         line = (placed != 0u) ? placed : line;
@@ -139,7 +140,8 @@ unsigned int skeleton_step_parent_grown_called(const SkeletonStepCfg *args)
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_call_bone_parent_grown_used,
                                       &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
-        .run = &read.run});
+        .run = &read.run,
+        .setup = 1});
     const unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
     if (line != 0u)
@@ -230,7 +232,8 @@ int skeleton_step_folder_written(const SkeletonStepCfg *args)
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_step_tree_names_read_used,
                                       &(SkeletonStepCfg){.state = args->state, .owns = args->owns}, &names},
-        .run = &names.run});
+        .run = &names.run,
+        .lined = 1});
     skeleton_work_cursor_placed(
         &(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = (line != 0ULL) ? line : 1ULL});
     job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
@@ -544,7 +547,8 @@ unsigned int skeleton_step_files_images_dropped(const SkeletonStepCfg *args)
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_call_files_images_made_used,
                                       &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &drop},
-        .run = &drop.change.run});
+        .run = &drop.change.run,
+        .setup = 1});
     unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &drop.change.run});
     g_platform_guard->buf_release(words, g_skeleton_owner);
