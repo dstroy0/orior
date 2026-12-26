@@ -135,4 +135,8 @@ const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args);
 
 const GuiPaneTable *window_floated_table(void);
 
+// Whether the pane of `table_read` is in sight. It is where its tool's window is the side's and the side is open. It is
+// also where its tool's pane is in the panel at the foot, or in the side at the right
+int window_table_displayed(const GuiWindowCtx *args);
+
 #endif

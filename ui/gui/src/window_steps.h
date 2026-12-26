@@ -22,4 +22,20 @@ void window_plugin_panels(const GuiWindowCtx *args);
 // drives the window
 void window_frame_telemetry(const GuiWindowCtx *args);
 
+// What the command line, the scripts, the servers and the terminal brought since the last pass, each shown where it is
+// new. A menu that rests under the pointer opens its own rows
+void window_answers_step(const GuiWindowCtx *args);
+
+// The panes of the tests and of the query runs and the explorer, each drawn anew where its list changed. `time_ms` is
+// the time of the pass
+void window_lists_step(const GuiWindowCtx *args);
+
+// The steps of the search, the quick open, the Database tool and the Git tools, and the lines that the editor shows
+// from them. `time_ms` is the time of the pass
+void window_tools_step(const GuiWindowCtx *args);
+
+// What the servers, the jobs, the containers, the debug sessions and the comms layer report on their
+// threads. The views and the panes take it. `time_ms` is the time of the pass
+void window_reports_step(const GuiWindowCtx *args);
+
 #endif

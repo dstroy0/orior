@@ -60,7 +60,6 @@ static void window_autohide_layout(const GuiWindowCtx *args);
 static void window_floated_part_set(const GuiWindowCtx *args);
 static void window_definitions_follow(const GuiWindowCtx *args);
 static void window_definitions_shown(const GuiWindowCtx *args);
-static int window_table_displayed(const GuiWindowCtx *args);
 static const char *window_displayed_key(const GuiWindowCtx *args);
 static void window_editor_frame_read(const GuiWindowCtx *args);
 static const char *window_beside_key(const GuiWindowCtx *args);
@@ -327,14 +326,6 @@ static void window_definitions_shown(const GuiWindowCtx *args)
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane_number = GUI_PANE_DEFINITIONS);
     EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
     gui_redraw.owe();
-}
-
-// Whether the pane of `table_read` is in sight. It is where its tool's window is the side's and the side is open. It is
-// also where its tool's pane is in the panel at the foot, or in the side at the right
-static int window_table_displayed(const GuiWindowCtx *args)
-{
-    return ((window_pane_table(args) == args->table_read) && !gui_chrome_record.state()->side_menu.panes->collapsed) ||
-           (window_foot_table(args) == args->table_read) || (window_right_table(args) == args->table_read);
 }
 
 EMBED_INLINE unsigned int window_columns(const GuiWindowCtx *args)
@@ -2119,34 +2110,7 @@ static void window_step_called(const GuiWindowCfg *args)
     // each command owes the frame that window_command_named gives it
     (void)reach_take(&(ReachCfg){.run = window_command_asked});
     gui_hands.glide();
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = cli_door_commands_step());
-    if (cli_scripts_marks_step())
-    {
-        gui_redraw.owe();
-    }
-    if (servers_problems_step())
-    {
-        const unsigned int problems = 1u << EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "problems");
-        const unsigned int marks = gui_chrome_record.state()->side_menu.marks_error & ~problems;
-        EMBED_CALL(gui_chrome_set.tools_error, GuiChromeCfg,
-                   .value = marks | ((servers_problems_counts().errors != 0u) ? problems : 0u));
-        gui_redraw.owe();
-    }
-    if (servers_panels_step())
-    {
-        EMBED_CALL(window_panels_take, GuiWindowCtx, .window_read = window);
-        gui_redraw.owe();
-    }
-    if (terminal_tabs_step())
-    {
-        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
-    }
-    EMBED_CALL(window_notebook_follow, GuiWindowCtx, .window = window);
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = notices_step());
-    if (menus_rest())
-    {
-        EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
-    }
+    EMBED_CALL(window_answers_step, GuiWindowCtx, .window_read = window);
     if (EMBED_ATOMIC_LOAD(&s_window_colored) != 0u)
     {
         EMBED_ATOMIC_STORE(&s_window_colored, 0u);
@@ -2161,33 +2125,8 @@ static void window_step_called(const GuiWindowCfg *args)
             gui_redraw.owe();
         }
     }
-    // a run of tests reported on its own thread: the pane drawn anew
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = EMBED_CALL(cli_tests_pane.changed, CliTestsPaneCfg, .at = 0u));
     const unsigned long long now_ms = clock_milliseconds();
-    // the query runs listed and the opened live runs read on their beats, and the side_menu's Runs mark goes with them
-    if (EMBED_CALL(cli_runs_pane.step, CliRunsPaneCfg, .root = command_line_root(), .now_ms = now_ms,
-                   .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
-                                           .table_read = gui_runs_pane_table())))
-    {
-        // the mark of the Runs tool is in signal while a run is live. Where a live run panicked, the mark is in the
-        // color of the error
-        unsigned int live = 0u;
-        unsigned int panicked = 0u;
-        EMBED_CALL(cli_runs_pane.marks, CliRunsPaneCfg, .live_out = &live, .panicked_out = &panicked);
-        const unsigned int runs = 1u << EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "runs");
-        const SideMenu *const side_menu = &gui_chrome_record.state()->side_menu;
-        EMBED_CALL(gui_chrome_set.tools_signal, GuiChromeCfg,
-                   .value = (side_menu->marks_signal & ~runs) | ((live != 0u) ? runs : 0u));
-        EMBED_CALL(gui_chrome_set.tools_error, GuiChromeCfg,
-                   .value = (side_menu->marks_error & ~runs) | (((live != 0u) && (panicked != 0u)) ? runs : 0u));
-        gui_redraw.owe();
-    }
-    // the explorer's folders listed again as the watch reports entries that came and went
-    if (cli_files_explorer_changed())
-    {
-        cli_files_explorer_refresh();
-        gui_redraw.owe();
-    }
+    EMBED_CALL(window_lists_step, GuiWindowCtx, .window_read = window, .time_ms = now_ms);
     // In the remote mode a far file's text that came opens its view. A save that the far imp refused goes out as a
     // failure's notice
     if (command_line_remote() && cli_remote_views_changed())
@@ -2206,101 +2145,9 @@ static void window_step_called(const GuiWindowCfg *args)
         }
         gui_redraw.owe();
     }
-    // The Search pane's query runs as its rest passes, or as the watch marks what it found stale. The Git pane's graph
-    // and the Changes read again the same way while each is in sight
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = EMBED_CALL(cli_search_pane.step, CliSearchPaneCfg, .root = command_line_root(), .now_ms = now_ms));
-    // the quick open's rows asked for again while the read of the tree runs
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = EMBED_CALL(cli_quick.again, CliQuickCfg, .now_ms = now_ms));
-    // A statement that the Database pane ran on its thread adopted as it ends. Its grid then opens over the editor. The
-    // grid reads the rows the view reaches
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .now_ms = now_ms));
-    static int s_db_running;
-    const int db_running = EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u);
-    if (s_db_running && !db_running)
-    {
-        EMBED_CALL(window_work.open, WorkCfg, .work = gui_work.view(), .table = gui_dbgrid_work_table(),
-                   .frame = &window->frame);
-        gui_redraw.owe();
-    }
-    s_db_running = db_running;
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = now_ms));
-    // Git Blame follows the displayed view
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = cli_line_history_step());
-    EMBED_CALL(gui_editor_set.history, GuiEditorSetCfg, .history = cli_line_history());
-    // the displayed file's path, which the editor's rows read their breakpoints by
-    static char s_editor_path[PATH_MAX_LEN];
-    unsigned long long editor_row = 0ULL;
-    EMBED_CALL(gui_editor_set.path, GuiEditorSetCfg,
-               .path = EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window,
-                                  .value_out = s_editor_path, .row_out = &editor_row)
-                           ? s_editor_path
-                           : NULL);
-    EMBED_CALL(window_margin_step, GuiWindowCtx, .window_read = window);
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = command_line_root(), .now_ms = now_ms,
-                                .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
-                                                 .table_read = gui_git_pane_table())));
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = command_line_root(),
-                                .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
-                                                 .table_read = gui_changes_pane_table())));
-    // a picker that ended runs its command, whose result shows as that of any command
-    if (cli_project_commands_step())
-    {
-        window_view_result_shown(&(GuiWindowCtx){.window = window});
-    }
+    EMBED_CALL(window_tools_step, GuiWindowCtx, .window_read = window, .time_ms = now_ms);
     EMBED_CALL(window_ground_step, GuiWindowCtx, .window = window);
-    // the edits that a server asked the window to write, taken and written into the tree's views
-    {
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        const int written = servers_edits_take(&(ServersEditsCfg){
-            .root = command_line_root(), .rows = window->rows, .columns = window->columns, .err_msg = &err_msg});
-        if (written < 0)
-        {
-            why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-step.language-server-s-edits", .name = why);
-        }
-        else if (written > 0)
-        {
-            EMBED_CALL(window_displayed, GuiWindowCtx, .window_read = window);
-        }
-    }
-    // what the jobs' runs reported on their threads, taken into the Run pane's rows, and the pane in the foot goes with
-    // its last row
-    if (EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL))
-    {
-        if (EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window) == gui_run_pane_table())
-        {
-            EMBED_CALL(gui_run_pane.follow, GuiPaneCfg, .table = gui_run_pane_table(),
-                       .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window),
-                       .frame = &window->frame);
-        }
-        gui_redraw.owe();
-    }
-    // the Profile pane's reports read as the profile run writes them
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = EMBED_CALL(cli_profile_pane.step, CliProfilePaneCfg, .now_ms = now_ms));
-    // the Review pane's pull request comments taken as a read or an act ends
-    EMBED_CALL(window_comments_step, GuiWindowCtx, .window_read = window);
-    // the Containers pane's list taken as a read or an act ends
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = EMBED_CALL(cli_containers_pane.step, CliContainersPaneCfg, .kind = 0u));
-    // the Debug pane's events read as its sessions' adapters report them
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = command_line_root(), .now_ms = now_ms));
-    // a session of Debug File with Its C followed until it reports its process, then its native code attached
-    if (cli_debug_commands_step())
-    {
-        EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window_read = window);
-    }
-    // the Comms pane listed again as the comms layer moves while in sight, and a send's answer taken in
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = command_line_root(), .now_ms = now_ms,
-                                .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
-                                                        .table_read = gui_comms_pane_table())));
+    EMBED_CALL(window_reports_step, GuiWindowCtx, .window_read = window, .time_ms = now_ms);
     // the split laid out again where the views of its halves moved
     EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
     // the definitions read again where the word under the cursor moved
