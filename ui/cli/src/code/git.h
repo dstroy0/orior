@@ -292,6 +292,14 @@ typedef struct CliGitChangesCfg CliGitChangesCfg;
 #define CLI_CHANGES_PUSH 7u
 #define CLI_CHANGES_ALL 8u
 #define CLI_CHANGES_ROLLBACK_MS 4000ULL
+// What cli_changes_act answers: a refusal, an act that a worker has now, or a roll back armed by its first press
+#define CLI_CHANGES_ACT_REFUSED 0
+#define CLI_CHANGES_ACT_BEGUN 1
+#define CLI_CHANGES_ACT_ARMED 2
+// What cli_changes_acted answers: no act ended, git did the act, or git refused it
+#define CLI_CHANGES_ACTED_NONE 0
+#define CLI_CHANGES_ACTED_DONE 1
+#define CLI_CHANGES_ACTED_REFUSED 2
 // the changes begun. `woken` wakes the thread of the view as the watch marks the changes stale
 void cli_changes_begin(const CliGitChangesCfg *args);
 // the changes marked stale, from any thread
@@ -337,11 +345,23 @@ void cli_changes_type(const CliGitChangesCfg *args);
 int cli_changes_key(const CliGitChangesCfg *args);
 // the message, copied with its end into `text_out`, sized for CLI_CHANGES_MESSAGE_MAX. The return is its bytes
 unsigned long long cli_changes_message(const CliGitChangesCfg *args);
-// the files taken, committed to the tree at `root` with the message. A file with lines left out goes in with the text
-// of the lines taken. Where `push`, the call pushes each repository that it committed to. Where git takes the commit,
-// the call clears the message, closes the open changes, and reads the changes again. The return is 1, or 0 where git
-// refuses or there is nothing to commit
-int cli_changes_commit(const CliGitChangesCfg *args);
+// The act `which` for the tree at `root`, given to a worker. One act goes on at a time. The answer is one of
+// CLI_CHANGES_ACT_*, and a refusal has its reason:
+//
+// - CLI_CHANGES_COMMIT and CLI_CHANGES_COMMIT_PUSH: the files taken, committed with the message. A file with lines left
+//   out goes in with the text of the lines taken. The second one also pushes each repository that it committed to
+// - CLI_CHANGES_PULL and CLI_CHANGES_PUSH: the branch pulled or pushed
+// - CLI_CHANGES_ROLLBACK: the files taken, rolled back to the last commit at `now_ms`. The first press arms it, and a
+//   second press within CLI_CHANGES_ROLLBACK_MS rolls
+int cli_changes_act(const CliGitChangesCfg *args);
+// whether an act goes on
+int cli_changes_acting(const CliGitChangesCfg *args);
+// The end of an act taken once, with which act it was into `which_out`. Where git did a commit, the call clears its
+// message and closes the open changes. It also asks for the changes. The answer is one of CLI_CHANGES_ACTED_*
+int cli_changes_acted(const CliGitChangesCfg *args);
+// the path of the file `at` that the last act rolled back or took whole, into `text_out`, sized PATH_MAX_LEN. The
+// return is 1, or 0 where there is none
+int cli_changes_acted_file(const CliGitChangesCfg *args);
 // the refusal of git to the last commit, pull, push or roll back, or why there was nothing to commit. The call copies
 // it with its end into `text_out` where that is not NULL, sized for CLI_CHANGES_REFUSAL_MAX. The return is its bytes,
 // 0 where git took the last
@@ -349,14 +369,6 @@ unsigned long long cli_changes_refusal(const CliGitChangesCfg *args);
 // how many commits the branch has that the remote it follows does not, into `ahead`, and the other way, into `behind`.
 // They are as the last read found them. The return is 1, or 0 where it follows no remote
 int cli_changes_sync(const CliGitChangesCfg *args);
-// the branch at `root` pulled, with the changes read again after. The return is 1, or 0 with the refusal located
-int cli_changes_pull(const CliGitChangesCfg *args);
-// the branch at `root` pushed, in the same way
-int cli_changes_push(const CliGitChangesCfg *args);
-// the files taken, rolled back to the last commit at `now_ms`. The return is 0 where the press arms the roll back, and
-// a second press within CLI_CHANGES_ROLLBACK_MS rolls it. The return is 1 where it rolled. The call refuses a file that
-// the last commit does not hold. The list stays located as it was until the next read
-int cli_changes_rollback(const CliGitChangesCfg *args);
 struct CliGitChangesCfg
 {
     const char *root;
@@ -368,11 +380,12 @@ struct CliGitChangesCfg
     unsigned long long *length_out;
     void (*woken)(void);
     int on;
-    int push;
     unsigned long long now_ms;
     unsigned int *ahead;
     unsigned int *behind;
     char *text_out;
+    unsigned int which;
+    unsigned int *which_out;
 };
 
 typedef struct
@@ -394,15 +407,15 @@ typedef struct
     void (*type)(const CliGitChangesCfg *args);
     int (*key)(const CliGitChangesCfg *args);
     unsigned long long (*message)(const CliGitChangesCfg *args);
-    int (*commit)(const CliGitChangesCfg *args);
+    int (*act)(const CliGitChangesCfg *args);
+    int (*acting)(const CliGitChangesCfg *args);
+    int (*acted)(const CliGitChangesCfg *args);
+    int (*acted_file)(const CliGitChangesCfg *args);
     unsigned long long (*refusal)(const CliGitChangesCfg *args);
     int (*sync)(const CliGitChangesCfg *args);
-    int (*pull)(const CliGitChangesCfg *args);
-    int (*push)(const CliGitChangesCfg *args);
-    int (*rollback)(const CliGitChangesCfg *args);
 } CliChangesNs;
 EMBED_TABLE_LAYOUT(CliChangesNs, begin, stale, step, ask, reading, read, rows, files, row, toggle, open, taken,
-                   take_all, menu, type, key, message, commit, refusal, sync, pull, push, rollback);
+                   take_all, menu, type, key, message, act, acting, acted, acted_file, refusal, sync);
 EMBED_TABLE_STORAGE CliChangesNs cli_changes EMBED_UNUSED = {
     .begin = cli_changes_begin,
     .stale = cli_changes_stale,
@@ -421,12 +434,12 @@ EMBED_TABLE_STORAGE CliChangesNs cli_changes EMBED_UNUSED = {
     .type = cli_changes_type,
     .key = cli_changes_key,
     .message = cli_changes_message,
-    .commit = cli_changes_commit,
+    .act = cli_changes_act,
+    .acting = cli_changes_acting,
+    .acted = cli_changes_acted,
+    .acted_file = cli_changes_acted_file,
     .refusal = cli_changes_refusal,
     .sync = cli_changes_sync,
-    .pull = cli_changes_pull,
-    .push = cli_changes_push,
-    .rollback = cli_changes_rollback,
 };
 
 // The Git pane as the window reads it (git_log.c). It shows the repository chosen among those of the tree, and the

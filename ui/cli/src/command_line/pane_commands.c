@@ -69,14 +69,29 @@ static int pane_noticed(const char *text)
     return 0;
 }
 
+// The act `which` of the changes begun, whose end cli_pane_commands_step tells. The first press of a roll back asks for
+// the second one. 1, or 0 with a notice of why nothing begins
+static int pane_act(const CliViewCommandsCfg *args, unsigned int which)
+{
+    if ((which == CLI_CHANGES_ROLLBACK) && (EMBED_CALL(cli_changes.taken, CliGitChangesCfg, .at = 0u) == 0u))
+    {
+        // with no file taken there is nothing to roll back
+        return 1;
+    }
+    const int answer =
+        EMBED_CALL(cli_changes.act, CliGitChangesCfg, .root = args->root, .which = which, .now_ms = args->now_ms);
+    if (answer == CLI_CHANGES_ACT_ARMED)
+    {
+        notice_post(&(NoticesCfg){.text = command_line_message("changes.armed"), .failed = 0});
+    }
+    return (answer != CLI_CHANGES_ACT_REFUSED) || pane_noticed(NULL);
+}
+
 // the files taken go into a commit after each open view is on the disk, and Commit and Push pushes it too
 static int pane_commit(const CliViewCommandsCfg *args, unsigned int which)
 {
     (void)cli_save_commands_all(0);
-    const int push = which == CLI_CHANGES_COMMIT_PUSH;
-    const int committed = EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = args->root, .push = push);
-    return pane_noticed(committed ? command_line_message(push ? "changes.committed-pushed" : "changes.committed")
-                                  : NULL);
+    return pane_act(args, which);
 }
 
 static int pane_refresh(const CliViewCommandsCfg *args, unsigned int which)
@@ -86,31 +101,19 @@ static int pane_refresh(const CliViewCommandsCfg *args, unsigned int which)
     return 1;
 }
 
-// The files taken go back to the last commit on the second run of the command. Each open view of one of them reads
-// again from the disk, and the changes read again
-static int pane_rollback(const CliViewCommandsCfg *args, unsigned int which)
+// Git rolled files back. Each open view of one of them reads again from the disk, and the notice counts them
+static int pane_rolled(void)
 {
-    (void)which;
-    const unsigned int taken = EMBED_CALL(cli_changes.taken, CliGitChangesCfg, .at = 0u);
-    if (!EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = args->root, .now_ms = args->now_ms))
+    char path[PATH_MAX_LEN];
+    unsigned int count = 0u;
+    while (EMBED_CALL(cli_changes.acted_file, CliGitChangesCfg, .at = count, .text_out = path))
     {
-        if (taken != 0u)
+        if (s_views.file_reread != NULL)
         {
-            notice_post(&(NoticesCfg){.text = command_line_message("changes.armed"), .failed = 0});
+            s_views.file_reread(s_views.context, path);
         }
-        return 1;
+        count += 1u;
     }
-    const unsigned int count = EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u);
-    for (unsigned int at = 0u; (s_views.file_reread != NULL) && (at < count); at += 1u)
-    {
-        CliChangedRow row;
-        if (EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = at, .row = &row) &&
-            (row.type == CLI_CHANGES_ROW_FILE) && row.taken)
-        {
-            s_views.file_reread(s_views.context, row.path);
-        }
-    }
-    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);
     if (EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = NULL) != 0ULL)
     {
         return pane_noticed(NULL);
@@ -118,27 +121,40 @@ static int pane_rollback(const CliViewCommandsCfg *args, unsigned int which)
     char words[64];
     VerbaLinea line = {words, sizeof(words), 0ULL};
     command_line_message_put(
-        &(MessageCfg){.id = (taken == 1u) ? "changes.rolled-file-back-last" : "changes.rolled-files-back-last",
+        &(MessageCfg){.id = (count == 1u) ? "changes.rolled-file-back-last" : "changes.rolled-files-back-last",
                       .out = &line,
                       .number_names = (const char *const[]){"taken"},
-                      .numbers = (const unsigned long long[]){(unsigned long long)taken},
+                      .numbers = (const unsigned long long[]){(unsigned long long)count},
                       .number_count = 1u});
     (void)mmgr_line_finish(&line);
     return pane_noticed(words);
 }
 
-static int pane_pull(const CliViewCommandsCfg *args, unsigned int which)
+int cli_pane_commands_step(void)
 {
-    (void)which;
-    const int pulled = EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = args->root);
-    return pane_noticed(pulled ? command_line_message("changes.pulled") : NULL);
-}
-
-static int pane_push(const CliViewCommandsCfg *args, unsigned int which)
-{
-    (void)which;
-    const int pushed = EMBED_CALL(cli_changes.push, CliGitChangesCfg, .root = args->root);
-    return pane_noticed(pushed ? command_line_message("changes.pushed") : NULL);
+    // the notice of each act that git did, in the order of the acts below
+    static const unsigned int s_acts[4] = {CLI_CHANGES_COMMIT, CLI_CHANGES_COMMIT_PUSH, CLI_CHANGES_PULL,
+                                           CLI_CHANGES_PUSH};
+    static const char *const s_ids[4] = {"changes.committed", "changes.committed-pushed", "changes.pulled",
+                                         "changes.pushed"};
+    unsigned int which = 0u;
+    const int acted = EMBED_CALL(cli_changes.acted, CliGitChangesCfg, .which_out = &which);
+    if (acted == CLI_CHANGES_ACTED_NONE)
+    {
+        return 0;
+    }
+    if (which == CLI_CHANGES_ROLLBACK)
+    {
+        (void)pane_rolled();
+        return 1;
+    }
+    unsigned int at = 0u;
+    while ((at < 3u) && (s_acts[at] != which))
+    {
+        at += 1u;
+    }
+    (void)pane_noticed((acted == CLI_CHANGES_ACTED_DONE) ? command_line_message(s_ids[at]) : NULL);
+    return 1;
 }
 
 // the commit takes each file where it leaves some out, else it leaves out each file
@@ -252,10 +268,10 @@ static int pane_snapshots(const CliViewCommandsCfg *args, unsigned int which)
 static const PaneCommand s_changes[] = {
     {"commit", CLI_CHANGES_COMMIT, pane_commit},
     {"commit-push", CLI_CHANGES_COMMIT_PUSH, pane_commit},
-    {"pull", CLI_CHANGES_PULL, pane_pull},
-    {"push", CLI_CHANGES_PUSH, pane_push},
+    {"pull", CLI_CHANGES_PULL, pane_act},
+    {"push", CLI_CHANGES_PUSH, pane_act},
     {"refresh-changes", CLI_CHANGES_READ, pane_refresh},
-    {"rollback", CLI_CHANGES_ROLLBACK, pane_rollback},
+    {"rollback", CLI_CHANGES_ROLLBACK, pane_act},
     {"take-all", CLI_CHANGES_ALL, pane_take_all},
 };
 static const PaneCommand s_search[] = {

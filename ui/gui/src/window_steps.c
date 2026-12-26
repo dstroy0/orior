@@ -242,6 +242,8 @@ void window_tools_step(const GuiWindowCtx *args)
                .on = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = command_line_root(), .now_ms = now_ms,
                                 .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                                  .table_read = gui_git_pane_table())));
+    // an act of git that ended asks for the changes, which the step after it gives to a worker
+    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = cli_pane_commands_step());
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
                .on = EMBED_CALL(cli_changes.step, CliGitChangesCfg, .root = command_line_root(),
                                 .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,

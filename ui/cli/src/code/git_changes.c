@@ -23,6 +23,7 @@
 #include "../../../../includes/base/job_ring/job_ring.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "git.h"
+#include "git_act.h"
 #include "git_work.h"
 
 #include "../../../../includes/develop/editor/document.h"
@@ -37,7 +38,7 @@
 // the max parts open at once, and the max paths out that the list's reads keep
 #define CHANGES_EMPTY command_line_message("git-changes.message-empty")
 #define CHANGES_NONE command_line_message("git-changes.no-file-chosen")
-#define CHANGES_OUT 4096ULL
+#define CHANGES_ACTING command_line_message("git-changes.git-still-runs")
 #define CHANGES_TEXT_MAX (1ULL << 20u)
 #define CHANGES_KEY "changes:"
 #define CHANGES_NONE_AT 0xffffffffu
@@ -150,7 +151,6 @@ typedef struct
     const char *text;
     unsigned long long size;
     const char *root;
-    int (*run)(const CliGitRootOutCountErrMsgCfg *args);
     ChangesPart *part;
     ChangesCount *count;
     unsigned int file;
@@ -280,42 +280,6 @@ EMBED_INLINE void refusal_put(const ChangesCtx *args)
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_changes.refusal, .offset = length, .src = &end, .bytes = 1ULL});
     s_changes.refusal_length = length;
-}
-
-// `size` bytes of `text` put after the refusal located, on a line of its own where one is, CLI_CHANGES_REFUSAL_MAX
-// - 1 bytes at max
-EMBED_INLINE void refusal_appended(const ChangesCtx *args)
-{
-    char joined[CLI_CHANGES_REFUSAL_MAX];
-    VerbaLinea line = {joined, sizeof(joined), 0ULL};
-    if (s_changes.refusal_length != 0ULL)
-    {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_changes.refusal, .dst = joined, .bytes = s_changes.refusal_length});
-        line.at = s_changes.refusal_length;
-        mmgr_line_ch(&line, '\n');
-    }
-    mmgr_line_put_n(&line, args->text, args->size);
-    (void)mmgr_line_finish(&line);
-    EMBED_CALL(refusal_put, ChangesCtx, .text = joined, .size = line.at);
-}
-
-// git `run` at `root`, pull or push: its words into a cell of this run alone, 1, or 0 with the refusal located
-EMBED_INLINE int remote_run(const ChangesCtx *args)
-{
-    s_changes.refusal_length = 0ULL;
-    char *const scratch = g_platform_guard->temporary_buf_alloc(CHANGES_OUT + ERR_MSG_MAX_LEN, g_git_owner);
-    if (scratch == NULL)
-    {
-        return 0;
-    }
-    VerbaLinea out = {scratch, CHANGES_OUT, 0ULL};
-    VerbaLinea err_msg = {scratch + CHANGES_OUT, ERR_MSG_MAX_LEN, 0ULL};
-    const int ran = args->run(&(CliGitRootOutCountErrMsgCfg){.root = args->root, .out = &out, .err_msg = &err_msg});
-    const unsigned long long refused = (!ran && mmgr_line_ok(&err_msg)) ? err_msg.at : 0ULL;
-    EMBED_CALL(refusal_put, ChangesCtx, .text = scratch + CHANGES_OUT, .size = refused);
-    g_platform_guard->buf_release(scratch, g_git_owner);
-    return ran;
 }
 
 // a change passed by the diff counted, with the lines it takes out and puts in
@@ -1733,17 +1697,28 @@ unsigned long long cli_changes_message(const CliGitChangesCfg *args)
     return job.out;
 }
 
-static int cli_changes_commit_run(const CliGitChangesCfg *args)
+// the reason `why` put as the refusal of an act, and the answer of the refusal
+static int act_refused(const char *why)
 {
-    s_changes.refusal_length = 0ULL;
-    const unsigned int taken = s_changes.taken;
-    if ((s_changes.message.length == 0ULL) || (taken == 0u))
+    EMBED_CALL(refusal_put, ChangesCtx, .text = why,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = why, .cap = ERR_MSG_MAX_LEN}));
+    return CLI_CHANGES_ACT_REFUSED;
+}
+
+// the act `args` begun, or refused where the pool has no cell for its words
+static int act_begun(const CliGitActCfg *args)
+{
+    return cli_git_act_begin(args) ? CLI_CHANGES_ACT_BEGUN
+                                   : act_refused(command_line_message("git-run.git-not-enough-memory"));
+}
+
+// a commit of the files taken, with a push after it where `which` is CLI_CHANGES_COMMIT_PUSH
+static int commit_begun(const CliGitChangesCfg *args)
+{
+    if ((s_changes.message.length == 0ULL) || (s_changes.taken == 0u))
     {
         // why nothing is to commit
-        const char *const why = (s_changes.message.length == 0ULL) ? CHANGES_EMPTY : CHANGES_NONE;
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = why, .cap = ERR_MSG_MAX_LEN});
-        EMBED_CALL(refusal_put, ChangesCtx, .text = why, .size = size);
-        return 0;
+        return act_refused((s_changes.message.length == 0ULL) ? CHANGES_EMPTY : CHANGES_NONE);
     }
     // the files taken whole and the files taken in part counted, with the bytes their paths and texts may take
     unsigned int whole = 0u;
@@ -1783,23 +1758,19 @@ static int cli_changes_commit_run(const CliGitChangesCfg *args)
         (void)EMBED_CALL(file_path, ChangesCtx, .file = at, .path_out = path);
         path_bytes += cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) + 1ULL;
     }
-    // the paths taken whole with their texts, the parts with their paths and texts, git's own words and the error
-    // line, for this commit alone
+    // the paths taken whole with their texts, and the parts with their paths and texts, for this call alone
     const unsigned long long paths_bytes = (unsigned long long)whole * sizeof(const char *);
     const unsigned long long parts_bytes = (unsigned long long)partial * sizeof(CliGitPart);
-    char *const scratch = g_platform_guard->temporary_buf_alloc(
-        paths_bytes + parts_bytes + texts + path_bytes + CHANGES_OUT + ERR_MSG_MAX_LEN, g_git_owner);
+    char *const scratch =
+        g_platform_guard->temporary_buf_alloc(paths_bytes + parts_bytes + texts + path_bytes, g_git_owner);
     if (scratch == NULL)
     {
-        return 0;
+        return act_refused(command_line_message("git-run.git-not-enough-memory"));
     }
     const char **const paths = (const char **)(void *)scratch;
     CliGitPart *const parts = (CliGitPart *)(void *)(scratch + paths_bytes);
     char *text_at = scratch + paths_bytes + parts_bytes;
     char *path_at = scratch + paths_bytes + parts_bytes + texts;
-    VerbaLinea out = {scratch + paths_bytes + parts_bytes + texts + path_bytes, CHANGES_OUT, 0ULL};
-    VerbaLinea err_msg = {scratch + paths_bytes + parts_bytes + texts + path_bytes + CHANGES_OUT, ERR_MSG_MAX_LEN,
-                          0ULL};
     unsigned int put = 0u;
     unsigned int put_parts = 0u;
     for (unsigned int at = 0u; at < s_changed.count; at += 1u)
@@ -1851,47 +1822,16 @@ static int cli_changes_commit_run(const CliGitChangesCfg *args)
     char message[CLI_CHANGES_MESSAGE_MAX];
     (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed = &s_changes.message, .dst = message,
                      .capacity = sizeof(message));
-    const int committed =
-        (partial != 0u)
-            ? EMBED_CALL(cli_git_root.commit_parts, CliGitRootCfg, .root = args->root, .out = &out, .message = message,
-                         .err_msg = &err_msg, .whole = paths, .full_files_count = whole, .parts = parts,
-                         .part_count = partial, .push = args->push)
-            : EMBED_CALL(cli_git_root_out_count.commit, CliGitRootOutCountCfg, .root = args->root, .out = &out,
-                         .count = taken, .message = message, .paths = paths, .err_msg = &err_msg, .push = args->push);
-    if (committed)
-    {
-        EMBED_CALL(text_typed.release, TypedCfg, .typed = &s_changes.message, .owner = g_git_owner);
-        EMBED_CALL(parts_released, ChangesCtx, .size = 0ULL);
-    }
-    // git's refusal
-    const unsigned long long refused = (!committed && mmgr_line_ok(&err_msg)) ? err_msg.at : 0ULL;
-    EMBED_CALL(refusal_put, ChangesCtx, .text = err_msg.out, .size = refused);
+    const int answer = act_begun(&(CliGitActCfg){.root = args->root,
+                                                 .which = args->which,
+                                                 .message = message,
+                                                 .paths = paths,
+                                                 .whole = whole,
+                                                 .parts = parts,
+                                                 .part_count = partial,
+                                                 .woken = s_woken});
     g_platform_guard->buf_release(scratch, g_git_owner);
-    if (committed)
-    {
-        EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);
-    }
-    return committed;
-}
-
-// One cli_changes_commit as a job: what the caller asks, and what the job gives back
-typedef struct
-{
-    const CliGitChangesCfg *args;
-    int out;
-} CliChangesCommitJob;
-
-static void cli_changes_commit_job(void *context)
-{
-    CliChangesCommitJob *const job = context;
-    job->out = cli_changes_commit_run(job->args);
-}
-
-int cli_changes_commit(const CliGitChangesCfg *args)
-{
-    CliChangesCommitJob job = {args, 0};
-    job_ring_run(&s_changes_jobs, cli_changes_commit_job, &job);
-    return job.out;
+    return answer;
 }
 
 static unsigned long long cli_changes_refusal_run(const CliGitChangesCfg *args)
@@ -1955,76 +1895,32 @@ int cli_changes_sync(const CliGitChangesCfg *args)
     return job.out;
 }
 
-static int cli_changes_pull_run(const CliGitChangesCfg *args)
+// a roll back of the files taken, armed by the first press and begun by a second one in its time
+static int rollback_begun(const CliGitChangesCfg *args)
 {
-    const int pulled =
-        EMBED_CALL(remote_run, ChangesCtx, .root = args->root, .run = cli_git_root_out_count_err_msg.pull);
-    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);
-    return pulled;
-}
-
-// One cli_changes_pull as a job: what the caller asks, and what the job gives back
-typedef struct
-{
-    const CliGitChangesCfg *args;
-    int out;
-} CliChangesPullJob;
-
-static void cli_changes_pull_job(void *context)
-{
-    CliChangesPullJob *const job = context;
-    job->out = cli_changes_pull_run(job->args);
-}
-
-int cli_changes_pull(const CliGitChangesCfg *args)
-{
-    CliChangesPullJob job = {args, 0};
-    job_ring_run(&s_changes_jobs, cli_changes_pull_job, &job);
-    return job.out;
-}
-
-static int cli_changes_push_run(const CliGitChangesCfg *args)
-{
-    const int pushed =
-        EMBED_CALL(remote_run, ChangesCtx, .root = args->root, .run = cli_git_root_out_count_err_msg.push);
-    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);
-    return pushed;
-}
-
-// One cli_changes_push as a job: what the caller asks, and what the job gives back
-typedef struct
-{
-    const CliGitChangesCfg *args;
-    int out;
-} CliChangesPushJob;
-
-static void cli_changes_push_job(void *context)
-{
-    CliChangesPushJob *const job = context;
-    job->out = cli_changes_push_run(job->args);
-}
-
-int cli_changes_push(const CliGitChangesCfg *args)
-{
-    CliChangesPushJob job = {args, 0};
-    job_ring_run(&s_changes_jobs, cli_changes_push_job, &job);
-    return job.out;
-}
-
-static int cli_changes_rollback_run(const CliGitChangesCfg *args)
-{
-    if (s_changes.taken == 0u)
-    {
-        return 0;
-    }
-    if ((s_changes.armed_ms == 0ULL) || (args->now_ms - s_changes.armed_ms > CLI_CHANGES_ROLLBACK_MS))
+    if ((s_changes.taken != 0u) &&
+        ((s_changes.armed_ms == 0ULL) || (args->now_ms - s_changes.armed_ms > CLI_CHANGES_ROLLBACK_MS)))
     {
         s_changes.armed_ms = args->now_ms;
-        return 0;
+        return CLI_CHANGES_ACT_ARMED;
     }
     s_changes.armed_ms = 0ULL;
-    s_changes.refusal_length = 0ULL;
-    for (unsigned int at = 0u; at < s_changed.count; at += 1u)
+    if (s_changes.taken == 0u)
+    {
+        return CLI_CHANGES_ACT_REFUSED;
+    }
+    // the paths of the files taken, for this call alone
+    const unsigned long long array_bytes = (unsigned long long)s_changes.taken * sizeof(const char *);
+    char *const scratch = g_platform_guard->temporary_buf_alloc(
+        array_bytes + ((unsigned long long)s_changes.taken * PATH_MAX_LEN), g_git_owner);
+    if (scratch == NULL)
+    {
+        return act_refused(command_line_message("git-run.git-not-enough-memory"));
+    }
+    const char **const paths = (const char **)(void *)scratch;
+    char *path_at = scratch + array_bytes;
+    unsigned int put = 0u;
+    for (unsigned int at = 0u; (at < s_changed.count) && (put < s_changes.taken); at += 1u)
     {
         unsigned char out = 0u;
         (void)g_platform_guard->movable_buf_read(
@@ -2033,38 +1929,118 @@ static int cli_changes_rollback_run(const CliGitChangesCfg *args)
         {
             continue;
         }
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        char path[PATH_MAX_LEN];
-        (void)EMBED_CALL(file_path, ChangesCtx, .file = at, .path_out = path);
-        const int rolled = EMBED_CALL(cli_git_root_err_msg_path.rollback, CliGitRootErrMsgPathCfg, .root = args->root,
-                                      .path = path, .err_msg = &err_msg);
-        const unsigned long long refused = (!rolled && mmgr_line_ok(&err_msg)) ? err_msg.at : 0ULL;
-        if (refused != 0ULL)
-        {
-            // the file's refusal put after the refusals before it on a line of its own
-            EMBED_CALL(refusal_appended, ChangesCtx, .text = why, .size = refused);
-        }
+        (void)EMBED_CALL(file_path, ChangesCtx, .file = at, .path_out = path_at);
+        paths[put] = path_at;
+        path_at += PATH_MAX_LEN;
+        put += 1u;
     }
-    return 1;
+    const int answer = act_begun(&(CliGitActCfg){
+        .root = args->root, .which = CLI_CHANGES_ROLLBACK, .paths = paths, .whole = put, .woken = s_woken});
+    g_platform_guard->buf_release(scratch, g_git_owner);
+    return answer;
 }
 
-// One cli_changes_rollback as a job: what the caller asks, and what the job gives back
+static int cli_changes_act_run(const CliGitChangesCfg *args)
+{
+    s_changes.refusal_length = 0ULL;
+    if (args->root == NULL)
+    {
+        return act_refused(command_line_message("root.no-folder-open"));
+    }
+    if (cli_git_act_going())
+    {
+        return act_refused(CHANGES_ACTING);
+    }
+    switch (args->which)
+    {
+    case CLI_CHANGES_COMMIT:
+    case CLI_CHANGES_COMMIT_PUSH:
+        return commit_begun(args);
+    case CLI_CHANGES_ROLLBACK:
+        return rollback_begun(args);
+    default:
+        return act_begun(&(CliGitActCfg){.root = args->root, .which = args->which, .woken = s_woken});
+    }
+}
+
+static int cli_changes_acted_run(const CliGitChangesCfg *args)
+{
+    if (!cli_git_act_ended())
+    {
+        return CLI_CHANGES_ACTED_NONE;
+    }
+    const unsigned int which = cli_git_act_which();
+    const int done = cli_git_act_done();
+    unsigned long long length = 0ULL;
+    const char *const why = cli_git_act_why(&length);
+    EMBED_CALL(refusal_put, ChangesCtx, .text = why, .size = length);
+    if (done && ((which == CLI_CHANGES_COMMIT) || (which == CLI_CHANGES_COMMIT_PUSH)))
+    {
+        // a message that the reader typed on in the course of the commit stays
+        char message[CLI_CHANGES_MESSAGE_MAX];
+        (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed = &s_changes.message, .dst = message,
+                         .capacity = sizeof(message));
+        if (cli_git_act_message_is(message))
+        {
+            EMBED_CALL(text_typed.release, TypedCfg, .typed = &s_changes.message, .owner = g_git_owner);
+        }
+        EMBED_CALL(parts_released, ChangesCtx, .size = 0ULL);
+        EMBED_CALL(rows_settled, ChangesCtx, .size = 0ULL);
+    }
+    s_read.asked = 1;
+    *args->which_out = which;
+    return done ? CLI_CHANGES_ACTED_DONE : CLI_CHANGES_ACTED_REFUSED;
+}
+
+static int cli_changes_acting_run(const CliGitChangesCfg *args)
+{
+    (void)args;
+    return cli_git_act_going();
+}
+
+static int cli_changes_acted_file_run(const CliGitChangesCfg *args)
+{
+    return cli_git_act_file(args->at, args->text_out);
+}
+
+// One call of an act as a job: the call, what the caller asks, and what the job gives back
 typedef struct
 {
+    int (*run)(const CliGitChangesCfg *args);
     const CliGitChangesCfg *args;
     int out;
-} CliChangesRollbackJob;
+} CliChangesActJob;
 
-static void cli_changes_rollback_job(void *context)
+static void cli_changes_act_job(void *context)
 {
-    CliChangesRollbackJob *const job = context;
-    job->out = cli_changes_rollback_run(job->args);
+    CliChangesActJob *const job = context;
+    job->out = job->run(job->args);
 }
 
-int cli_changes_rollback(const CliGitChangesCfg *args)
+int cli_changes_act(const CliGitChangesCfg *args)
 {
-    CliChangesRollbackJob job = {args, 0};
-    job_ring_run(&s_changes_jobs, cli_changes_rollback_job, &job);
+    CliChangesActJob job = {cli_changes_act_run, args, 0};
+    job_ring_run(&s_changes_jobs, cli_changes_act_job, &job);
+    return job.out;
+}
+
+int cli_changes_acting(const CliGitChangesCfg *args)
+{
+    CliChangesActJob job = {cli_changes_acting_run, args, 0};
+    job_ring_run(&s_changes_jobs, cli_changes_act_job, &job);
+    return job.out;
+}
+
+int cli_changes_acted(const CliGitChangesCfg *args)
+{
+    CliChangesActJob job = {cli_changes_acted_run, args, 0};
+    job_ring_run(&s_changes_jobs, cli_changes_act_job, &job);
+    return job.out;
+}
+
+int cli_changes_acted_file(const CliGitChangesCfg *args)
+{
+    CliChangesActJob job = {cli_changes_acted_file_run, args, 0};
+    job_ring_run(&s_changes_jobs, cli_changes_act_job, &job);
     return job.out;
 }

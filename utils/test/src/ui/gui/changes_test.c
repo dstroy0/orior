@@ -161,6 +161,41 @@ static int step_placed(const char *root)
     return placed;
 }
 
+// The act `which` at `now_ms` run to its end, and the changes then read again. 1 where git did it, and 0 where it did
+// not begin or git refused it
+static int act_done(const char *root, unsigned int which, unsigned long long now_ms)
+{
+    if (EMBED_CALL(cli_changes.act, CliGitChangesCfg, .root = root, .which = which, .now_ms = now_ms) !=
+        CLI_CHANGES_ACT_BEGUN)
+    {
+        return 0;
+    }
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    unsigned int ended = 0u;
+    int acted = CLI_CHANGES_ACTED_NONE;
+    while ((acted == CLI_CHANGES_ACTED_NONE) && (clock_milliseconds() < until))
+    {
+        acted = EMBED_CALL(cli_changes.acted, CliGitChangesCfg, .which_out = &ended);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = root);
+    return (acted == CLI_CHANGES_ACTED_DONE) && (ended == which);
+}
+
+// the steps of the commands of the panes run until one tells the end of an act, and the changes then read again
+static int act_told(const char *root)
+{
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    int told = 0;
+    while (!told && (clock_milliseconds() < until))
+    {
+        told = cli_pane_commands_step();
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = root);
+    return told;
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -302,7 +337,7 @@ int program_main(int word_count, char **words)
               "the repository has a committer");
     unsigned long long length = 0ULL;
     char refusal[CLI_CHANGES_REFUSAL_MAX];
-    cli_check(!EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_root) &&
+    cli_check(!act_done(s_root, CLI_CHANGES_COMMIT, 0ULL) &&
                   (EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal) != 0ULL) &&
                   cellul.eq(&(CatenaFinitaCfg){
                       .src = refusal, .cap = POOL_BYTES, .other = "The commit message is empty.", .other_cap = 29u}),
@@ -333,7 +368,7 @@ int program_main(int word_count, char **words)
                                                .name = "Mod+Enter",
                                                .command_run = command_ran,
                                                .context = s_root});
-    const int committed = keyed && (EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u) == 1u);
+    const int committed = keyed && act_told(s_root) && (EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u) == 1u);
     (void)EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal);
     cli_check(committed, committed ? "Ctrl+Enter in the message box commits the file taken" : refusal);
     cli_check((EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u) == 1u) && row_with_name("deep.txt", &deep) &&
@@ -370,10 +405,10 @@ int program_main(int word_count, char **words)
     file_written(s_root, "fresh.txt", "one more\n");
     EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = s_root);
     EMBED_CALL(cli_changes.type, CliGitChangesCfg, .text = "second", .size = 6ULL);
-    cli_check(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_root) &&
+    cli_check(act_done(s_root, CLI_CHANGES_COMMIT, 0ULL) &&
                   EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .ahead = &ahead, .behind = &behind) && (ahead == 1u),
               "a commit without a push is one ahead of the remote");
-    cli_check(EMBED_CALL(cli_changes.push, CliGitChangesCfg, .root = s_root) &&
+    cli_check(act_done(s_root, CLI_CHANGES_PUSH, 0ULL) &&
                   EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .ahead = &ahead, .behind = &behind) && (ahead == 0u),
               "Push sends the commit, the branch level again");
     char subject[256];
@@ -383,7 +418,7 @@ int program_main(int word_count, char **words)
     file_written(s_root, "fresh.txt", "one more again\n");
     EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = s_root);
     EMBED_CALL(cli_changes.type, CliGitChangesCfg, .text = "third", .size = 5ULL);
-    cli_check(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_root, .push = 1) &&
+    cli_check(act_done(s_root, CLI_CHANGES_COMMIT_PUSH, 0ULL) &&
                   EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .ahead = &ahead, .behind = &behind) && (ahead == 0u),
               "Commit and Push leaves nothing ahead");
     last_subject(s_remote, subject);
@@ -407,7 +442,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = s_root);
     cli_check(EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .ahead = &ahead, .behind = &behind) && (behind == 1u),
               "the commit from elsewhere is one behind");
-    cli_check(EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = s_root) &&
+    cli_check(act_done(s_root, CLI_CHANGES_PULL, 0ULL) &&
                   EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .ahead = &ahead, .behind = &behind) && (behind == 0u),
               "Pull brings the commit from elsewhere");
     last_subject(s_root, subject);
@@ -419,17 +454,14 @@ int program_main(int word_count, char **words)
     cli_check((EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u) == 2u) &&
                   (EMBED_CALL(cli_changes.taken, CliGitChangesCfg, .at = 0u) == 1u),
               "the changed file is taken, the file left out before located left out");
-    cli_check(!EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_root, .now_ms = 1000ULL),
-              "the first press arms the roll back");
-    cli_check(EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_root, .now_ms = 2000ULL),
-              "the second press inside the window rolls back");
+    cli_check(!act_done(s_root, CLI_CHANGES_ROLLBACK, 1000ULL), "the first press arms the roll back");
+    cli_check(act_done(s_root, CLI_CHANGES_ROLLBACK, 2000ULL), "the second press inside the window rolls back");
     EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = s_root);
     cli_check((EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u) == 1u) && row_with_name("deep.txt", &deep),
               "the file rolled back is as the last commit left it, the file left out located");
     file_written(s_root, "fresh.txt", "rolled again\n");
     EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = s_root);
-    cli_check(!EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_root, .now_ms = 10000ULL) &&
-                  !EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_root, .now_ms = 20000ULL),
+    cli_check(!act_done(s_root, CLI_CHANGES_ROLLBACK, 10000ULL) && !act_done(s_root, CLI_CHANGES_ROLLBACK, 20000ULL),
               "a second press past the window arms again");
     EMBED_CALL(cli_changes.take_all, CliGitChangesCfg, .on = 0);
     cli_check((EMBED_CALL(cli_changes.taken, CliGitChangesCfg, .at = 0u) == 0u) && row_with_name("fresh.txt", &fresh) &&
@@ -439,8 +471,8 @@ int program_main(int word_count, char **words)
     cli_check((EMBED_CALL(cli_changes.taken, CliGitChangesCfg, .at = 0u) == 2u) && row_with_name("deep.txt", &deep) &&
                   deep.taken,
               "the all box on takes every file");
-    EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_root, .now_ms = 30000ULL);
-    cli_check(EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_root, .now_ms = 31000ULL),
+    act_done(s_root, CLI_CHANGES_ROLLBACK, 30000ULL);
+    cli_check(act_done(s_root, CLI_CHANGES_ROLLBACK, 31000ULL),
               "the roll back of a file the last commit does not contain goes through");
     const unsigned long long refused = EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal);
     cli_check((cellul.len(&(CatenaFinitaCfg){.src = refusal, .cap = POOL_BYTES}) == refused) && (refused != 0ULL),
@@ -478,7 +510,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Commit", .tree = s_root);
     EMBED_CALL(cli_changes.type, CliGitChangesCfg, .text = "part", .size = 4ULL);
-    const int part_committed = EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_root);
+    const int part_committed = act_done(s_root, CLI_CHANGES_COMMIT, 0ULL);
     (void)EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal);
     cli_check(part_committed, part_committed ? "the commit takes the file in part and the other whole" : refusal);
     char head_text[64];
@@ -518,7 +550,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(cli_changes.type, CliGitChangesCfg, .text = "left", .size = 4ULL);
     file_written(s_root, "sub/deep.txt", "two\nthree\n");
     EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = s_root);
-    cli_check(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_root) &&
+    cli_check(act_done(s_root, CLI_CHANGES_COMMIT, 0ULL) &&
                   (EMBED_CALL(cli_changes.files, CliGitChangesCfg, .at = 0u) == 1u) &&
                   row_with_name("fresh.txt", &fresh),
               "the file left out is after the other's commit");

@@ -38,24 +38,48 @@ static const char *s_refusal;
 static unsigned int s_taken;
 static int s_armed;
 
-static int commit_given(const CliGitChangesCfg *args)
+// the act that a command began, 0 for none
+static unsigned int s_act;
+
+static int act_given(const CliGitChangesCfg *args)
 {
-    called(args->push ? "commit-push" : "commit");
-    return s_takes;
+    if ((args->which == CLI_CHANGES_ROLLBACK) && !s_armed)
+    {
+        s_armed = 1;
+        return CLI_CHANGES_ACT_ARMED;
+    }
+    if (s_act != 0u)
+    {
+        s_refusal = "git still runs";
+        return CLI_CHANGES_ACT_REFUSED;
+    }
+    called((args->which == CLI_CHANGES_COMMIT)        ? "commit"
+           : (args->which == CLI_CHANGES_COMMIT_PUSH) ? "commit-push"
+           : (args->which == CLI_CHANGES_PULL)        ? "pull"
+           : (args->which == CLI_CHANGES_PUSH)        ? "push"
+                                                      : "rollback");
+    s_act = args->which;
+    return CLI_CHANGES_ACT_BEGUN;
 }
 
-static int pull_given(const CliGitChangesCfg *args)
+static int acted_given(const CliGitChangesCfg *args)
 {
-    (void)args;
-    called("pull");
-    return s_takes;
+    const unsigned int which = s_act;
+    s_act = 0u;
+    *args->which_out = which;
+    return (which == 0u) ? CLI_CHANGES_ACTED_NONE : (s_takes ? CLI_CHANGES_ACTED_DONE : CLI_CHANGES_ACTED_REFUSED);
 }
 
-static int push_given(const CliGitChangesCfg *args)
+// the first files of the three, as many as the commit takes
+static int acted_file_given(const CliGitChangesCfg *args)
 {
-    (void)args;
-    called("push");
-    return s_takes;
+    static const char *const s_paths[3] = {"a.c", "b.c", "c.c"};
+    if (args->at >= s_taken)
+    {
+        return 0;
+    }
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->text_out, .src = s_paths[args->at], .cap = PATH_MAX_LEN});
+    return 1;
 }
 
 static void read_given(const CliGitChangesCfg *args)
@@ -79,24 +103,6 @@ static unsigned int taken_given(const CliGitChangesCfg *args)
 static void take_all_given(const CliGitChangesCfg *args)
 {
     called(args->on ? "take-all" : "take-none");
-}
-
-static int rollback_given(const CliGitChangesCfg *args)
-{
-    (void)args;
-    const int rolls = s_armed && (s_taken != 0u);
-    s_armed = 1;
-    return rolls;
-}
-
-// the row of a file for each of the three, with the first ones taken
-static int row_given(const CliGitChangesCfg *args)
-{
-    static const char *const s_paths[3] = {"a.c", "b.c", "c.c"};
-    args->row->type = CLI_CHANGES_ROW_FILE;
-    args->row->taken = args->at < s_taken;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->row->path, .src = s_paths[args->at], .cap = PATH_MAX_LEN});
-    return 1;
 }
 
 static unsigned long long refusal_given(const CliGitChangesCfg *args)
@@ -208,18 +214,14 @@ static void reread_given(void *context, const char *path)
     called(path);
 }
 
-static const CliChangesNs s_test_changes = {.commit = commit_given,
-                                            .pull = pull_given,
-                                            .push = push_given,
-                                            .read = read_given,
+static const CliChangesNs s_test_changes = {.act = act_given,
+                                            .acted = acted_given,
+                                            .acted_file = acted_file_given,
                                             .ask = read_given,
-                                            .rows = files_given,
                                             .files = files_given,
-                                            .row = row_given,
                                             .taken = taken_given,
                                             .take_all = take_all_given,
-                                            .refusal = refusal_given,
-                                            .rollback = rollback_given};
+                                            .refusal = refusal_given};
 static const CliSearchPaneNs s_test_search = {.option = option_given};
 static const CliGitLogNs s_test_log = {.option = repository_given};
 static const CliTestsPaneNs s_test_tests = {
@@ -259,6 +261,7 @@ void setUp(void)
     s_refusal = "";
     s_taken = 2u;
     s_armed = 0;
+    s_act = 0u;
     EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .file_reread = reread_given, .context = s_calls);
 }
 
@@ -288,18 +291,25 @@ static int ran(const char *name)
 
 void test_a_commit_saves_the_views_first_and_a_notice_says_what_came_of_it(void)
 {
+    TEST_ASSERT_FALSE(cli_pane_commands_step());
     TEST_ASSERT_EQUAL_INT(1, ran("commit"));
     TEST_ASSERT_EQUAL_STRING(" save-all commit", s_calls);
+    // the notice comes with the end of the act
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+    TEST_ASSERT_TRUE(cli_pane_commands_step());
     TEST_ASSERT_EQUAL_STRING(command_line_message("changes.committed"), s_notice);
+    TEST_ASSERT_FALSE(cli_pane_commands_step());
     s_calls[0] = '\0';
     TEST_ASSERT_EQUAL_INT(1, ran("commit-push"));
     TEST_ASSERT_EQUAL_STRING(" save-all commit-push", s_calls);
+    TEST_ASSERT_TRUE(cli_pane_commands_step());
     TEST_ASSERT_EQUAL_STRING(command_line_message("changes.committed-pushed"), s_notice);
     TEST_ASSERT_FALSE(s_failed);
     // the first line of a refusal is the notice of a failure
     s_takes = 0;
     s_refusal = "nothing to commit\nmore of it";
-    TEST_ASSERT_EQUAL_INT(0, ran("commit"));
+    TEST_ASSERT_EQUAL_INT(1, ran("commit"));
+    TEST_ASSERT_TRUE(cli_pane_commands_step());
     TEST_ASSERT_EQUAL_STRING("nothing to commit", s_notice);
     TEST_ASSERT_TRUE(s_failed);
 }
@@ -307,15 +317,21 @@ void test_a_commit_saves_the_views_first_and_a_notice_says_what_came_of_it(void)
 void test_a_pull_and_a_push_say_what_came_of_them(void)
 {
     TEST_ASSERT_EQUAL_INT(1, ran("pull"));
+    // one act goes on at a time
+    TEST_ASSERT_EQUAL_INT(0, ran("push"));
+    TEST_ASSERT_EQUAL_STRING("git still runs", s_notice);
+    s_refusal = "";
+    TEST_ASSERT_TRUE(cli_pane_commands_step());
     TEST_ASSERT_EQUAL_STRING(command_line_message("changes.pulled"), s_notice);
     TEST_ASSERT_EQUAL_INT(1, ran("push"));
+    TEST_ASSERT_TRUE(cli_pane_commands_step());
     TEST_ASSERT_EQUAL_STRING(command_line_message("changes.pushed"), s_notice);
     TEST_ASSERT_EQUAL_STRING(" pull push", s_calls);
     s_takes = 0;
     s_refusal = "no remote";
-    TEST_ASSERT_EQUAL_INT(0, ran("pull"));
+    TEST_ASSERT_EQUAL_INT(1, ran("pull"));
+    TEST_ASSERT_TRUE(cli_pane_commands_step());
     TEST_ASSERT_EQUAL_STRING("no remote", s_notice);
-    TEST_ASSERT_EQUAL_INT(0, ran("push"));
     // a row of the console with the name of a command of a pane is not that command
     int answer = -1;
     TEST_ASSERT_FALSE(cli_pane_commands_command(
@@ -329,13 +345,15 @@ void test_a_roll_back_waits_for_its_second_run_and_reads_the_views_again(void)
     TEST_ASSERT_EQUAL_STRING(command_line_message("changes.armed"), s_notice);
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     TEST_ASSERT_EQUAL_INT(1, ran("rollback"));
-    TEST_ASSERT_EQUAL_STRING(" a.c b.c read", s_calls);
+    TEST_ASSERT_TRUE(cli_pane_commands_step());
+    TEST_ASSERT_EQUAL_STRING(" rollback a.c b.c", s_calls);
     TEST_ASSERT_TRUE(
         cellul.has(&(CatenaFinitaCfg){.src = s_notice, .cap = sizeof(s_notice), .other = "2", .other_cap = 1u}));
     TEST_ASSERT_FALSE(s_failed);
     // git refused a file
     s_refusal = "cannot restore b.c";
-    TEST_ASSERT_EQUAL_INT(0, ran("rollback"));
+    TEST_ASSERT_EQUAL_INT(1, ran("rollback"));
+    TEST_ASSERT_TRUE(cli_pane_commands_step());
     TEST_ASSERT_EQUAL_STRING("cannot restore b.c", s_notice);
     // with no file taken there is no roll back to wait for
     s_taken = 0u;

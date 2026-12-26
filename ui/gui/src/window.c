@@ -1191,7 +1191,8 @@ static void window_step_called(const GuiWindowCfg *args)
     window->dots_blink = blink;
     // the free pages go back on a tick that runs for another reason
     EMBED_CALL(gui_memory.release, GuiMemoryCfg, .now_ms = now_ms);
-    EMBED_CALL(busy_running.work, BusyRunningCfg, .running = servers_problems_checking(),
+    EMBED_CALL(busy_running.work, BusyRunningCfg,
+               .running = servers_problems_checking() || EMBED_CALL(cli_changes.acting, CliGitChangesCfg, .at = 0u),
                .now_ms = clock_milliseconds());
 }
 

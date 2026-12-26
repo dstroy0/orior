@@ -127,6 +127,27 @@ static int step_placed(void)
     return placed;
 }
 
+// The act `which` at `now_ms` run to its end, and the changes then read again. 1 where git did it, and 0 where it did
+// not begin or git refused it
+static int act_done(unsigned int which, unsigned long long now_ms)
+{
+    if (EMBED_CALL(cli_changes.act, CliGitChangesCfg, .root = s_repo, .which = which, .now_ms = now_ms) !=
+        CLI_CHANGES_ACT_BEGUN)
+    {
+        return 0;
+    }
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    unsigned int ended = 0u;
+    int acted = CLI_CHANGES_ACTED_NONE;
+    while ((acted == CLI_CHANGES_ACTED_NONE) && (clock_milliseconds() < until))
+    {
+        acted = EMBED_CALL(cli_changes.acted, CliGitChangesCfg, .which_out = &ended);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = s_repo);
+    return (acted == CLI_CHANGES_ACTED_DONE) && (ended == which);
+}
+
 static unsigned int files_now(void)
 {
     return EMBED_CALL(cli_changes.files, CliGitChangesCfg, .root = s_repo);
@@ -302,14 +323,14 @@ void test_the_message_types_and_erases(void)
 void test_a_commit_with_no_message_or_no_file_says_why(void)
 {
     message_typed("");
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_repo));
+    TEST_ASSERT_FALSE(act_done(CLI_CHANGES_COMMIT, 0ULL));
     TEST_ASSERT_EQUAL_STRING("The commit message is empty.", refused());
     message_typed("change");
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = at);
     }
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_repo));
+    TEST_ASSERT_FALSE(act_done(CLI_CHANGES_COMMIT, 0ULL));
     TEST_ASSERT_EQUAL_STRING("Select a file to commit.", refused());
 }
 
@@ -317,7 +338,7 @@ void test_a_commit_takes_every_file_taken_and_leaves_the_rest(void)
 {
     message_typed("change");
     EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = file_row("new.txt"));
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_repo), refused());
+    TEST_ASSERT_TRUE_MESSAGE(act_done(CLI_CHANGES_COMMIT, 0ULL), refused());
     read_again();
     TEST_ASSERT_EQUAL_UINT(1u, files_now());
     TEST_ASSERT_EQUAL_UINT(file_row("new.txt"), 0u);
@@ -335,7 +356,7 @@ void test_a_commit_in_part_takes_the_lines_taken_and_leaves_the_rest_changed(voi
     }
     EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = last);
     message_typed("in part");
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_repo), refused());
+    TEST_ASSERT_TRUE_MESSAGE(act_done(CLI_CHANGES_COMMIT, 0ULL), refused());
     read_again();
     TEST_ASSERT_EQUAL_UINT(1u, files_now());
     TEST_ASSERT_EQUAL_CHAR('M', row_at(file_row("a.txt"))->state);
@@ -419,26 +440,24 @@ void test_a_branch_that_follows_no_remote_neither_pulls_nor_pushes(void)
         EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .root = s_repo, .ahead = &ahead, .behind = &behind));
     TEST_ASSERT_EQUAL_UINT(0u, ahead);
     TEST_ASSERT_EQUAL_UINT(0u, behind);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = s_repo));
+    TEST_ASSERT_FALSE(act_done(CLI_CHANGES_PULL, 0ULL));
     TEST_ASSERT_NOT_EQUAL_UINT8('\0', refused()[0]);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.push, CliGitChangesCfg, .root = s_repo));
+    TEST_ASSERT_FALSE(act_done(CLI_CHANGES_PUSH, 0ULL));
     TEST_ASSERT_NOT_EQUAL_UINT8('\0', refused()[0]);
 }
 
 void test_a_roll_back_arms_first_and_then_rolls_back_the_files_taken(void)
 {
     EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = file_row("new.txt"));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_repo, .now_ms = 1000ULL));
+    TEST_ASSERT_FALSE(act_done(CLI_CHANGES_ROLLBACK, 1000ULL));
     // past its time, the roll back arms again
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_repo,
-                                 .now_ms = 2000ULL + CLI_CHANGES_ROLLBACK_MS));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_repo,
-                                .now_ms = 2100ULL + CLI_CHANGES_ROLLBACK_MS));
+    TEST_ASSERT_FALSE(act_done(CLI_CHANGES_ROLLBACK, 2000ULL + CLI_CHANGES_ROLLBACK_MS));
+    TEST_ASSERT_TRUE(act_done(CLI_CHANGES_ROLLBACK, 2100ULL + CLI_CHANGES_ROLLBACK_MS));
     read_again();
     TEST_ASSERT_EQUAL_UINT(1u, files_now());
     // nothing taken: nothing to roll back
     EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = 0u);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_repo, .now_ms = 5000ULL));
+    TEST_ASSERT_FALSE(act_done(CLI_CHANGES_ROLLBACK, 5000ULL));
 }
 
 void test_a_files_menu_opens_with_its_rows_and_a_row_past_the_list_has_none(void)
@@ -529,24 +548,24 @@ void test_a_roll_back_that_git_refuses_says_why_for_each_file(void)
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = lock,
                                 .bytes = "", .size = 0ULL));
     EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = file_row("new.txt"));
-    (void)EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_repo, .now_ms = 1000ULL);
-    const int rolled = EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_repo, .now_ms = 1100ULL);
+    (void)act_done(CLI_CHANGES_ROLLBACK, 1000ULL);
+    const int rolled = act_done(CLI_CHANGES_ROLLBACK, 1100ULL);
     const char *const why = refused();
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = lock);
     TEST_ASSERT_TRUE(rolled);
     TEST_ASSERT_NOT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = why, .cap = CLI_CHANGES_REFUSAL_MAX, .byte = '\n'}));
     // with no file taken, nothing rolls back
     EMBED_CALL(cli_changes.take_all, CliGitChangesCfg, .root = s_repo, .on = 0);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_repo, .now_ms = 1200ULL));
+    TEST_ASSERT_FALSE(act_done(CLI_CHANGES_ROLLBACK, 1200ULL));
 }
 
 void test_a_commit_or_a_pull_with_no_cell_does_nothing(void)
 {
     message_typed("no cell");
     s_temporary_all = 1;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_repo));
+    TEST_ASSERT_FALSE(act_done(CLI_CHANGES_COMMIT, 0ULL));
     s_temporary_all = 1;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = s_repo));
+    TEST_ASSERT_FALSE(act_done(CLI_CHANGES_PULL, 0ULL));
     s_temporary_all = 0;
     // the part's cell refused as it opens
     movable_refused(1u);
@@ -632,14 +651,14 @@ void test_a_branch_that_follows_a_remote_counts_its_commits_and_pushes_and_pulls
         EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .root = s_repo, .ahead = &ahead, .behind = &behind));
     TEST_ASSERT_EQUAL_UINT(0u, ahead);
     message_typed("ahead");
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_repo), refused());
+    TEST_ASSERT_TRUE_MESSAGE(act_done(CLI_CHANGES_COMMIT, 0ULL), refused());
     read_again();
     (void)EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .root = s_repo, .ahead = &ahead, .behind = &behind);
     TEST_ASSERT_EQUAL_UINT(1u, ahead);
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_changes.push, CliGitChangesCfg, .root = s_repo), refused());
+    TEST_ASSERT_TRUE_MESSAGE(act_done(CLI_CHANGES_PUSH, 0ULL), refused());
     (void)EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .root = s_repo, .ahead = &ahead, .behind = &behind);
     TEST_ASSERT_EQUAL_UINT(0u, ahead);
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = s_repo), refused());
+    TEST_ASSERT_TRUE_MESSAGE(act_done(CLI_CHANGES_PULL, 0ULL), refused());
 }
 
 // ---- more of the parts ----
@@ -689,7 +708,7 @@ void test_a_part_whose_file_goes_from_the_tree_closes_and_the_commit_takes_the_f
     TEST_ASSERT_FALSE(gone->open);
     TEST_ASSERT_FALSE(gone->part);
     message_typed("a goes");
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_repo), refused());
+    TEST_ASSERT_TRUE_MESSAGE(act_done(CLI_CHANGES_COMMIT, 0ULL), refused());
     const char *const in_head[3] = {"cat-file", "-e", "HEAD:a.txt"};
     TEST_ASSERT_FALSE_MESSAGE(git_succeeds(in_head, 3u), "the commit takes a.txt out");
 }
@@ -702,4 +721,52 @@ void test_a_head_with_no_cell_opens_nothing_and_all_taken_with_no_list_does_noth
     EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = NULL);
     EMBED_CALL(cli_changes.take_all, CliGitChangesCfg, .root = s_repo, .on = 1);
     TEST_ASSERT_EQUAL_UINT(0u, taken_now());
+}
+
+void test_an_act_goes_on_while_the_window_does_and_no_second_one_begins(void)
+{
+    EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = woken_counted);
+    message_typed("first act");
+    TEST_ASSERT_EQUAL_INT(CLI_CHANGES_ACT_BEGUN,
+                          EMBED_CALL(cli_changes.act, CliGitChangesCfg, .root = s_repo, .which = CLI_CHANGES_COMMIT));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.acting, CliGitChangesCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_INT(CLI_CHANGES_ACT_REFUSED,
+                          EMBED_CALL(cli_changes.act, CliGitChangesCfg, .root = s_repo, .which = CLI_CHANGES_PUSH));
+    TEST_ASSERT_EQUAL_STRING(command_line_message("git-changes.git-still-runs"), refused());
+    // the message that the reader types on stays past the end of the commit
+    EMBED_CALL(cli_changes.type, CliGitChangesCfg, .text = " and more", .size = 9ULL);
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    unsigned int which = 0u;
+    int acted = CLI_CHANGES_ACTED_NONE;
+    while ((acted == CLI_CHANGES_ACTED_NONE) && (clock_milliseconds() < until))
+    {
+        acted = EMBED_CALL(cli_changes.acted, CliGitChangesCfg, .which_out = &which);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    TEST_ASSERT_EQUAL_INT_MESSAGE(CLI_CHANGES_ACTED_DONE, acted, refused());
+    TEST_ASSERT_EQUAL_UINT(CLI_CHANGES_COMMIT, which);
+    TEST_ASSERT_EQUAL_UINT(1u, s_woken_count);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.acting, CliGitChangesCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_INT(CLI_CHANGES_ACTED_NONE, EMBED_CALL(cli_changes.acted, CliGitChangesCfg, .which_out = &which));
+    char message[CLI_CHANGES_MESSAGE_MAX];
+    (void)EMBED_CALL(cli_changes.message, CliGitChangesCfg, .text_out = message);
+    TEST_ASSERT_EQUAL_STRING("first act and more", message);
+    // the end asks for the changes, and a worker reads them
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.reading, CliGitChangesCfg, .at = 0u));
+    TEST_ASSERT_TRUE(step_placed());
+    TEST_ASSERT_EQUAL_UINT(0u, files_now());
+    EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = NULL);
+}
+
+void test_a_roll_back_names_each_file_that_it_rolled(void)
+{
+    EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = file_row("new.txt"));
+    TEST_ASSERT_FALSE(act_done(CLI_CHANGES_ROLLBACK, 1000ULL));
+    TEST_ASSERT_TRUE_MESSAGE(act_done(CLI_CHANGES_ROLLBACK, 1100ULL), refused());
+    char path[PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.acted_file, CliGitChangesCfg, .at = 0u, .text_out = path));
+    TEST_ASSERT_EQUAL_STRING("a.txt", path);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.acted_file, CliGitChangesCfg, .at = 1u, .text_out = path));
+    TEST_ASSERT_EQUAL_STRING("gone.txt", path);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.acted_file, CliGitChangesCfg, .at = 2u, .text_out = path));
 }

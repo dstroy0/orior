@@ -732,6 +732,7 @@
     "git-branches.not-stash-name": "{name_read} is not a stash name",
     "git-branches.nothing-branch-requested-do": "{act} is nothing a branch is requested to do",
     "git-branches.nothing-stash-requested-do": "{act} is nothing a stash is requested to do",
+    "git-changes.git-still-runs": "Git still runs the last command.",
     "git-changes.message-empty": "The commit message is empty.",
     "git-changes.no-file-chosen": "Select a file to commit.",
     "git-clone.already-contains-files": "{target} is already there and contains files",

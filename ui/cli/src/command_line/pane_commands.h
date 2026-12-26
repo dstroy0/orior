@@ -19,6 +19,8 @@ typedef struct CliPaneCommandsCfg CliPaneCommandsCfg;
 // The command of `args` run where it is one of a pane, as cli_view_commands_command runs it. 1, or 0 where the name is
 // no command of a pane
 int cli_pane_commands_command(const CliViewCommandsCfg *args);
+// The end of a commit, a pull, a push or a roll back that a command began, told in a notice. 1 where one ended
+int cli_pane_commands_step(void);
 // The call of the program that draws the open views. A roll back reads the view of each of its files again with
 // `file_reread`, which takes `context` and can be NULL
 void cli_pane_commands_views(const CliPaneCommandsCfg *args);
