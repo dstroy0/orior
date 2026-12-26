@@ -39,6 +39,10 @@ typedef struct CliMergeCfg CliMergeCfg;
 #define CLI_MERGE_ROW_LINE 2u
 #define CLI_MERGE_NONE 0xffffffffu
 
+// the work of git that ended: the search for a file in conflict, or the stage of a file that the reader resolved
+#define CLI_MERGE_ENDED_FIND 1u
+#define CLI_MERGE_ENDED_STAGE 2u
+
 // A row of the view. For each column: its text and length, and its line's number from 0, CLI_MERGE_NONE where the
 // column holds no line on the row. A head row has git's name for each side in place of a line. Also the row's
 // conflict, how the reader settled it, and whether the reader writes it now
@@ -56,6 +60,14 @@ typedef struct
 // The file `path` of the tree at `root` opened, or with `path` NULL the first file that git holds in conflict. 1, or
 // 0 with why where the file cannot open or holds no conflict
 int cli_merge_open(const CliMergeCfg *args);
+// The same, with no wait for git on the thread of the window. A file that `path` names opens at once, and `open_out` is
+// then 1. With no path, a worker looks for the file, and `ended` opens it. 1, or 0 with why
+int cli_merge_begin(const CliMergeCfg *args);
+// 1 once as a work of git ended for the tree at `root`, with which one into `ended_out` and its file into `path_out`.
+// `done_out` is 1 where the view is open on the file, or where git staged it, else 0 with why. Then 1 while a work goes
+// on, or its end waits for that call
+int cli_merge_ended(const CliMergeCfg *args);
+int cli_merge_working(const CliMergeCfg *args);
 // the view closed, and its text let go
 void cli_merge_close(const CliMergeCfg *args);
 // the file's path under its tree into `path_out`, sized for PATH_MAX_LEN: 1, or 0 where no view is open
@@ -76,8 +88,8 @@ int cli_merge_key(const CliMergeCfg *args);
 void cli_merge_done(const CliMergeCfg *args);
 // the conflict that the reader writes now, CLI_MERGE_NONE for none
 unsigned int cli_merge_writing(const CliMergeCfg *args);
-// The result written to the file, with its line ends as the file had them, and the file staged as resolved. 1, or 0
-// with why where a conflict stays open, or the file or git refuses
+// The result written to the file, with its line ends as the file had them. A worker then stages the file as resolved,
+// and `ended` gives the end of that. 1, or 0 with why where a conflict stays open or the file refuses
 int cli_merge_resolve(const CliMergeCfg *args);
 
 struct CliMergeCfg
@@ -92,11 +104,17 @@ struct CliMergeCfg
     const char *name;
     const char *text;
     unsigned long long length;
+    int *open_out;
+    unsigned int *ended_out;
+    int *done_out;
 };
 
 typedef struct
 {
     int (*open)(const CliMergeCfg *args);
+    int (*begin)(const CliMergeCfg *args);
+    int (*ended)(const CliMergeCfg *args);
+    int (*working)(const CliMergeCfg *args);
     void (*close)(const CliMergeCfg *args);
     int (*path)(const CliMergeCfg *args);
     unsigned int (*rows)(const CliMergeCfg *args);
@@ -111,10 +129,13 @@ typedef struct
     unsigned int (*writing)(const CliMergeCfg *args);
     int (*resolve)(const CliMergeCfg *args);
 } CliMergeNs;
-EMBED_TABLE_LAYOUT(CliMergeNs, open, close, path, rows, row, conflicts, open_count, head, take, type, key, done,
-                   writing, resolve);
+EMBED_TABLE_LAYOUT(CliMergeNs, open, begin, ended, working, close, path, rows, row, conflicts, open_count, head, take,
+                   type, key, done, writing, resolve);
 EMBED_TABLE_STORAGE CliMergeNs cli_merge EMBED_UNUSED = {
     .open = cli_merge_open,
+    .begin = cli_merge_begin,
+    .ended = cli_merge_ended,
+    .working = cli_merge_working,
     .close = cli_merge_close,
     .path = cli_merge_path,
     .rows = cli_merge_rows,

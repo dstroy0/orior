@@ -534,7 +534,8 @@ EMBED_INLINE void mergeview_stepped(const MergeviewCtx *args)
     EMBED_CALL(mergeview_scrolled, MergeviewCtx, .work = args->work, .rows = 0);
 }
 
-// A press: the close tool closes, and Mark Resolved writes and stages the file where no conflict stays open. Previous
+// A press: the close tool closes, and Mark Resolved writes the file where no conflict stays open. The window closes the
+// view once git staged the file, and thus the view stays where git refuses. Previous
 // and Next step. A head's button settles its conflict, begins the reader's text, or ends it. A row does nothing
 static unsigned int mergeview_press(const WorkCfg *args)
 {
@@ -544,7 +545,8 @@ static unsigned int mergeview_press(const WorkCfg *args)
     }
     if (args->index == GUI_MERGEVIEW_RESOLVE)
     {
-        return args->command_run(args->context, "conflict-resolve", NULL, 0u) ? WORK_CLOSES : WORK_TAKEN;
+        (void)args->command_run(args->context, "conflict-resolve", NULL, 0u);
+        return WORK_TAKEN;
     }
     if ((args->index == GUI_MERGEVIEW_PREVIOUS) || (args->index == GUI_MERGEVIEW_NEXT))
     {

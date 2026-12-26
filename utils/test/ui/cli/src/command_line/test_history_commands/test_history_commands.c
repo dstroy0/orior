@@ -265,10 +265,27 @@ void test_a_commit_compares_with_the_file_or_a_second_commit(void)
     TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_NONE, cli_view_commands_over_taken());
 }
 
+// the end of the read of a file of a commit: what the step answered
+static int file_waited(void)
+{
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    int stepped = 0;
+    while (!stepped && cli_history_commands_waits() && (clock_milliseconds() < until))
+    {
+        stepped = cli_history_commands_step();
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    return stepped;
+}
+
 void test_a_file_of_a_commit_opens_from_a_file_of_its_own(void)
 {
     const char *const words[2] = {"src/a.c", "origin/main"};
+    TEST_ASSERT_FALSE(cli_history_commands_waits());
     TEST_ASSERT_EQUAL_INT(1, ran("commit-open", words, 2u));
+    // the worker reads the commit, and the step after its end opens the file
+    TEST_ASSERT_NULL(cli_view_opens_taken());
+    TEST_ASSERT_TRUE(file_waited());
     TEST_ASSERT_EQUAL_STRING("src/a.c", s_path);
     TEST_ASSERT_EQUAL_STRING("origin/main", s_id);
     TEST_ASSERT_NOT_NULL(cli_view_opens_taken());
@@ -276,7 +293,8 @@ void test_a_file_of_a_commit_opens_from_a_file_of_its_own(void)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(view_file_open(s_tree, "commit_origin_main_src_a.c", 20u, 80u, NULL, &err_msg) >= 0);
     s_reads = 0;
-    TEST_ASSERT_EQUAL_INT(0, ran("commit-open", words, 2u));
+    TEST_ASSERT_EQUAL_INT(1, ran("commit-open", words, 2u));
+    TEST_ASSERT_TRUE(file_waited());
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.cannot-open-file"), s_notice);
     TEST_ASSERT_NULL(cli_view_opens_taken());
 }

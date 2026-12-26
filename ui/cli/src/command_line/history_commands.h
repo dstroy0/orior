@@ -13,6 +13,10 @@
 // The command of `args` run where it is one of this module, as cli_view_commands_command runs it. 1, or 0 where the
 // name is no command of this module
 int cli_history_commands_command(const CliViewCommandsCfg *args);
+// The step of the window. It opens a file of a commit as the worker that read it ended. 1 where the window has a result
+// to show, else 0. Then 1 while such a read goes on
+int cli_history_commands_step(void);
+int cli_history_commands_waits(void);
 // what the commands asked of the window since the last call, CLI_HISTORY_WISH_* together, 0 for nothing
 unsigned int cli_history_commands_wish_taken(void);
 

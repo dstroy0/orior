@@ -9,6 +9,7 @@
 #include "../../../../includes/text/messages/messages.h"
 #include "git.h"
 #include "git_internal.h"
+#include "git_work.h"
 
 // A part of the file. Whether it is a conflict. Its first line and how many: a stretch's own, or a conflict's lines
 // of Yours. Then a conflict's lines of Theirs, and the lines of its marks before and after it, which hold git's names
@@ -50,6 +51,30 @@ static struct
     unsigned int written_used;
     unsigned int writing;
 } s_merge = {.writing = CLI_MERGE_NONE};
+
+// The work of git for the view, one at a time. A search for a file in conflict thus begins after the stage before it
+// ended. While `work` goes on, the worker alone uses `which`, `root`, `path`, `done`, `why` and `why_length`.
+//
+// The window's thread alone uses the rest. `here` is 1 where that thread ran the work, because no worker runs. `finds`
+// is 1 where a search of the tree at `find_root` waits, and `stages` is 1 where the stage of a file waits. `dropped`
+// is 1 where a file that a caller named opened after the search began
+static struct
+{
+    CliGitWork work;
+    unsigned int which;
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    int done;
+    char why[ERR_MSG_MAX_LEN];
+    unsigned long long why_length;
+    int here;
+    int finds;
+    char find_root[PATH_MAX_LEN];
+    int stages;
+    char stage_root[PATH_MAX_LEN];
+    char stage_path[PATH_MAX_LEN];
+    int dropped;
+} s_merge_git;
 
 typedef struct
 {
@@ -375,6 +400,99 @@ int cli_merge_open(const CliMergeCfg *args)
     return 1;
 }
 
+// the search or the stage, run by the thread that has the work
+static void merge_git_ran(void *context)
+{
+    (void)context;
+    VerbaLinea err_msg = {s_merge_git.why, sizeof(s_merge_git.why), 0ULL};
+    s_merge_git.done = (s_merge_git.which == CLI_MERGE_ENDED_FIND)
+                           ? merge_first_conflicted(s_merge_git.root, s_merge_git.path)
+                           : EMBED_CALL(cli_git_root_err_msg_path.resolve, CliGitRootErrMsgPathCfg,
+                                        .root = s_merge_git.root, .path = s_merge_git.path, .err_msg = &err_msg);
+    s_merge_git.why_length = mmgr_line_finish(&err_msg);
+}
+
+int cli_merge_working(const CliMergeCfg *args)
+{
+    (void)args;
+    return s_merge_git.work.going || s_merge_git.here;
+}
+
+// The work that waits given to a worker where none goes on, a stage before a search. Where no worker runs, this thread
+// runs it
+static void merge_git_begun(void)
+{
+    if (cli_merge_working(NULL) || (!s_merge_git.stages && !s_merge_git.finds))
+    {
+        return;
+    }
+    const int stage = s_merge_git.stages;
+    s_merge_git.which = stage ? CLI_MERGE_ENDED_STAGE : CLI_MERGE_ENDED_FIND;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_merge_git.root,
+                                         .src = stage ? s_merge_git.stage_root : s_merge_git.find_root,
+                                         .cap = sizeof(s_merge_git.root)});
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = s_merge_git.path, .src = stage ? s_merge_git.stage_path : "", .cap = sizeof(s_merge_git.path)});
+    s_merge_git.stages = 0;
+    s_merge_git.finds = stage ? s_merge_git.finds : 0;
+    s_merge_git.dropped = 0;
+    s_merge_git.work.run = merge_git_ran;
+    s_merge_git.work.context = NULL;
+    if (!cli_git_work_begin(&s_merge_git.work))
+    {
+        merge_git_ran(NULL);
+        s_merge_git.here = 1;
+    }
+}
+
+int cli_merge_begin(const CliMergeCfg *args)
+{
+    if ((args->path != NULL) && (args->path[0] != '\0'))
+    {
+        s_merge_git.finds = 0;
+        s_merge_git.dropped = 1;
+        *args->open_out = cli_merge_open(args);
+        return *args->open_out;
+    }
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_merge_git.find_root, .src = args->root, .cap = sizeof(s_merge_git.find_root)});
+    s_merge_git.finds = 1;
+    *args->open_out = 0;
+    merge_git_begun();
+    return 1;
+}
+
+int cli_merge_ended(const CliMergeCfg *args)
+{
+    if (!s_merge_git.here && !cli_git_work_ended(&s_merge_git.work))
+    {
+        return 0;
+    }
+    s_merge_git.here = 0;
+    const int find = s_merge_git.which == CLI_MERGE_ENDED_FIND;
+    const int stays =
+        (args->root != NULL) && (!find || (!s_merge_git.finds && !s_merge_git.dropped)) &&
+        cellul.eq(&(CatenaFinitaCfg){.src = s_merge_git.root, .other = args->root, .cap = sizeof(s_merge_git.root)});
+    if (stays)
+    {
+        *args->ended_out = s_merge_git.which;
+        *args->done_out = s_merge_git.done;
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = s_merge_git.path, .cap = PATH_MAX_LEN});
+        mmgr_line_put_n(args->err_msg, s_merge_git.why, s_merge_git.why_length);
+        if (find && s_merge_git.done)
+        {
+            *args->done_out = EMBED_CALL(cli_merge.open, CliMergeCfg, .root = s_merge_git.root,
+                                         .path = s_merge_git.path, .err_msg = args->err_msg);
+        }
+        else if (find)
+        {
+            mmgr_line_put(args->err_msg, command_line_message("merge-view.no-file-in-conflict"));
+        }
+    }
+    merge_git_begun();
+    return stays;
+}
+
 int cli_merge_path(const CliMergeCfg *args)
 {
     if (!s_merge.open)
@@ -690,6 +808,11 @@ int cli_merge_resolve(const CliMergeCfg *args)
                                                .number_count = 1u});
         return 0;
     }
+    if (s_merge_git.stages || (cli_merge_working(args) && (s_merge_git.which == CLI_MERGE_ENDED_STAGE)))
+    {
+        // the file has the result already, and git stages it now
+        return 1;
+    }
     // the result is no longer than the file's lines, the written texts, and a line end of two bytes for each line
     const unsigned long long capacity =
         s_merge.size + s_merge.written_used + (2ULL * (s_merge.lines + s_merge.written_used + 1ULL)) + 1ULL;
@@ -716,6 +839,11 @@ int cli_merge_resolve(const CliMergeCfg *args)
                                                .count = 1u});
         return 0;
     }
-    return EMBED_CALL(cli_git_root_err_msg_path.resolve, CliGitRootErrMsgPathCfg, .root = s_merge.root,
-                      .path = s_merge.path, .err_msg = args->err_msg);
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_merge_git.stage_root, .src = s_merge.root, .cap = sizeof(s_merge_git.stage_root)});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_merge_git.stage_path, .src = s_merge.path, .cap = sizeof(s_merge_git.stage_path)});
+    s_merge_git.stages = 1;
+    merge_git_begun();
+    return 1;
 }

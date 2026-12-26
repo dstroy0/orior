@@ -9,6 +9,7 @@
 
 #include "../code/diff_view.h"
 #include "../code/git.h"
+#include "../code/git_work.h"
 #include "../editor/history.h"
 
 #include "../../../../includes/base/system_calls/system_calls.h"
@@ -27,6 +28,33 @@
 #define HISTORY_ROWS 10u
 
 static unsigned int s_wish;
+
+// A file of a commit that a command asks for: the tree, the file and the commit. The file in orior's folder at `path`
+// takes the text
+typedef struct
+{
+    char root[PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
+    char id[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
+} HistoryFileAsk;
+
+// The read of such a file. While `work` goes on, the worker alone uses `ask`, `written`, `why` and `why_length`. The
+// window's thread alone uses the rest: the ask that takes the place of the one that goes on, and whether one waits.
+// `here` is 1 where the window's thread did the read, because no worker runs
+typedef struct
+{
+    CliGitWork work;
+    HistoryFileAsk ask;
+    int written;
+    char why[ERR_MSG_MAX_LEN];
+    unsigned long long why_length;
+    HistoryFileAsk next;
+    int waits;
+    int here;
+} HistoryFile;
+
+static HistoryFile s_file;
 
 static int history_is(const char *one, const char *other)
 {
@@ -118,37 +146,104 @@ static void history_name_put(VerbaLinea *line, const char *text)
     }
 }
 
+// the file as the commit left it, read from git and written to its own file, by the thread that has the work
+static void history_file_read(void *context)
+{
+    // Explicit cast reads the context as the file that the work names
+    HistoryFile *const file = (HistoryFile *)context;
+    VerbaLinea err_msg = {file->why, sizeof(file->why), 0ULL};
+    PlatformText text;
+    platform_text_begun(&text, HISTORY_TEXT_BYTES, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
+    const int read = (text.cell != NULL) &&
+                     EMBED_CALL(cli_git_root_file.text_at, CliGitRootFileCfg, .root = file->ask.root,
+                                .file = file->ask.file, .id = file->ask.id, .out = &text.line, .err_msg = &err_msg) &&
+                     mmgr_line_ok(&text.line);
+    const unsigned long long size = read ? mmgr_line_finish(&text.line) : 0ULL;
+    file->written =
+        read && EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = file->ask.path,
+                           .bytes = (size != 0ULL) ? platform_text_bytes(&text) : "", .size = size, .fresh = 1);
+    platform_text_ended(&text);
+    file->why_length = mmgr_line_finish(&err_msg);
+}
+
+// The file of the commit that waits given to a worker. Where no worker runs, this thread reads it
+static void history_file_begun(void)
+{
+    s_file.waits = 0;
+    s_file.ask = s_file.next;
+    s_file.work.run = history_file_read;
+    s_file.work.context = &s_file;
+    if (!cli_git_work_begin(&s_file.work))
+    {
+        history_file_read(&s_file);
+        s_file.here = 1;
+    }
+}
+
+int cli_history_commands_waits(void)
+{
+    return s_file.work.going || s_file.here;
+}
+
+int cli_history_commands_step(void)
+{
+    if (!s_file.here && !cli_git_work_ended(&s_file.work))
+    {
+        return 0;
+    }
+    s_file.here = 0;
+    if (s_file.waits)
+    {
+        // a later file took the place of this one
+        history_file_begun();
+        return 0;
+    }
+    if (s_file.written)
+    {
+        (void)cli_view_opens_own(s_file.ask.path);
+        return 1;
+    }
+    notice_post(&(NoticesCfg){
+        .text = (s_file.why_length != 0ULL) ? s_file.why : command_line_message("window-notice.cannot-open-file"),
+        .failed = 1});
+    return 1;
+}
+
 // The file of the first word as the commit of the second left it, in a file of its own in orior's folder. The editor
-// opens that file, and an edit of it changes no commit. The name of the file has the commit, then the path
+// opens that file, and an edit of it changes no commit. The name of the file has the commit, then the path. A worker
+// reads the commit, and cli_history_commands_step opens the file
 static int history_commit_file(const CliViewCommandsCfg *args)
 {
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     char home[PATH_MAX_LEN];
-    char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
+    HistoryFileAsk *const next = &s_file.next;
     if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
         return history_refused("history.no-home-folder");
     }
+    VerbaLinea line = {next->path, sizeof(next->path), 0ULL};
     mmgr_line_put(&line, home);
     mmgr_line_put(&line, "/commit_");
     history_name_put(&line, args->words[1]);
     mmgr_line_ch(&line, '_');
     history_name_put(&line, args->words[0]);
-    const int named = mmgr_line_finish(&line) != 0ULL;
-    PlatformText text;
-    platform_text_begun(&text, HISTORY_TEXT_BYTES, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
-    const int read = named && (text.cell != NULL) &&
-                     EMBED_CALL(cli_git_root_file.text_at, CliGitRootFileCfg, .root = command_line_root(),
-                                .file = args->words[0], .id = args->words[1], .out = &text.line, .err_msg = &err_msg) &&
-                     mmgr_line_ok(&text.line);
-    const unsigned long long size = read ? mmgr_line_finish(&text.line) : 0ULL;
-    const int written =
-        read && EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path,
-                           .bytes = (size != 0ULL) ? platform_text_bytes(&text) : "", .size = size, .fresh = 1);
-    platform_text_ended(&text);
-    return written ? cli_view_opens_own(path) : history_refused_why(&err_msg, why, "window-notice.cannot-open-file");
+    VerbaLinea root = {next->root, sizeof(next->root), 0ULL};
+    VerbaLinea file = {next->file, sizeof(next->file), 0ULL};
+    VerbaLinea id = {next->id, sizeof(next->id), 0ULL};
+    mmgr_line_put(&root, command_line_root());
+    mmgr_line_put(&file, args->words[0]);
+    mmgr_line_put(&id, args->words[1]);
+    const int fits = (mmgr_line_finish(&line) != 0ULL) && (mmgr_line_finish(&root) != 0ULL) &&
+                     (mmgr_line_finish(&file) != 0ULL) && (mmgr_line_finish(&id) != 0ULL);
+    if (!fits)
+    {
+        return history_refused("window-notice.cannot-open-file");
+    }
+    s_file.waits = 1;
+    if (!cli_history_commands_waits())
+    {
+        history_file_begun();
+    }
+    return 1;
 }
 
 // ---- Local History ----

@@ -10,6 +10,8 @@
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/program/command_line/command_line.h"
 #include "includes/program/command_line/saved_setting.h"
+#include "includes/text/messages/messages.h"
+#include "ui/cli/src/code/merge_view.h"
 #include "ui/cli/src/command_line/view_commands.h"
 #include "ui/cli/src/command_line/view_layout.h"
 #include "ui/cli/src/editor/quick.h"
@@ -76,8 +78,8 @@ void test_a_command_that_a_person_chose_asks_for_its_words(void)
     // a view shows the question once, and the command that asked stays for the words typed
     TEST_ASSERT_NULL(cli_view_commands_question_taken());
     TEST_ASSERT_EQUAL_STRING("checkers", cli_view_commands_question()->command);
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = "group-rename",
-                                        .given = "first"));
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = "group-rename", .given = "first"));
     TEST_ASSERT_EQUAL_STRING("first", cli_view_commands_question()->given);
 }
 
@@ -124,7 +126,23 @@ void test_a_view_with_nothing_to_show_does_not_open(void)
     int ran = 0;
     // the suite's folder has no merge, thus no file is in conflict
     TEST_ASSERT_TRUE(commanded("conflicts", NULL, &ran));
-    TEST_ASSERT_EQUAL_INT(0, ran);
+    TEST_ASSERT_EQUAL_INT(1, ran);
+    char path[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
+    unsigned int which = 0u;
+    int done = 1;
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    while (EMBED_CALL(cli_merge.working, CliMergeCfg, .at = 0u) && (clock_milliseconds() < until))
+    {
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        (void)EMBED_CALL(cli_merge.ended, CliMergeCfg, .root = s_home, .path_out = path, .err_msg = &err_msg,
+                         .ended_out = &which, .done_out = &done);
+        (void)mmgr_line_finish(&err_msg);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    TEST_ASSERT_EQUAL_UINT(CLI_MERGE_ENDED_FIND, which);
+    TEST_ASSERT_FALSE(done);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("merge-view.no-file-in-conflict"), why);
     TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_NONE, cli_view_commands_over_taken());
 }
 

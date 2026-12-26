@@ -9,6 +9,9 @@
 // The command of `args` run where it is one of this module, as cli_view_commands_command runs it. 1, or 0 where the
 // name is no command of this module
 int cli_compare_commands_command(const CliViewCommandsCfg *args);
+// The step of the window, for the tree at `root`. It takes what git ended for the merge view: the file in conflict that
+// the view then shows, or the file that the reader resolved. 1 where the window has a result to show, else 0
+int cli_compare_commands_step(const char *root);
 // The row at the top of the changes on display, which a command keeps there. The second call gives the row that has
 // that line now into `row_out`. It gives 1 once after a command laid the rows again, else 0
 void cli_compare_commands_row(unsigned int row);

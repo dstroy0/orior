@@ -113,11 +113,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_history_commands/test_history_commands.c");
   run_test(test_a_commit_compares_with_the_file_or_a_second_commit, "test_a_commit_compares_with_the_file_or_a_second_commit", 232);
-  run_test(test_a_file_of_a_commit_opens_from_a_file_of_its_own, "test_a_file_of_a_commit_opens_from_a_file_of_its_own", 268);
-  run_test(test_a_save_compares_by_its_stamp, "test_a_save_compares_by_its_stamp", 284);
-  run_test(test_a_save_goes_over_the_view_as_one_step, "test_a_save_goes_over_the_view_as_one_step", 296);
-  run_test(test_the_saves_of_the_file_go_in_a_menu, "test_the_saves_of_the_file_go_in_a_menu", 322);
-  run_test(test_the_clipboard_compares_with_the_file, "test_the_clipboard_compares_with_the_file", 350);
+  run_test(test_a_file_of_a_commit_opens_from_a_file_of_its_own, "test_a_file_of_a_commit_opens_from_a_file_of_its_own", 281);
+  run_test(test_a_save_compares_by_its_stamp, "test_a_save_compares_by_its_stamp", 302);
+  run_test(test_a_save_goes_over_the_view_as_one_step, "test_a_save_goes_over_the_view_as_one_step", 314);
+  run_test(test_the_saves_of_the_file_go_in_a_menu, "test_the_saves_of_the_file_go_in_a_menu", 340);
+  run_test(test_the_clipboard_compares_with_the_file, "test_the_clipboard_compares_with_the_file", 368);
 
   return UNITY_END();
 }

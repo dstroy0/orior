@@ -172,18 +172,20 @@ static int view_checkers(const CliViewCommandsCfg *args)
 }
 
 // A file that a merge left in conflict, in three columns over the editor. A word names the file under the tree. With
-// none, the view takes the first file that git holds in conflict
+// none, a worker finds the first file that git holds in conflict, and cli_compare_commands_step shows it
 static int view_conflicts(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if ((args->root == NULL) || !EMBED_CALL(cli_merge.open, CliMergeCfg, .root = args->root,
-                                            .path = (args->count != 0u) ? args->words[0] : NULL, .err_msg = &err_msg))
+    int open = 0;
+    if ((args->root == NULL) ||
+        !EMBED_CALL(cli_merge.begin, CliMergeCfg, .root = args->root,
+                    .path = (args->count != 0u) ? args->words[0] : NULL, .err_msg = &err_msg, .open_out = &open))
     {
         view_failed(&err_msg, "merge-view.no-file-in-conflict");
         return 0;
     }
-    s_view.over = CLI_VIEW_OVER_CONFLICTS;
+    s_view.over = open ? CLI_VIEW_OVER_CONFLICTS : s_view.over;
     return 1;
 }
 

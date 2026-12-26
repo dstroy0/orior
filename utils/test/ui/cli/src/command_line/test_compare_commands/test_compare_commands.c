@@ -76,9 +76,21 @@ static void done_given(const CliMergeCfg *args)
     s_ended = 1;
 }
 
-static int path_given(const CliMergeCfg *args)
+// what git ended, CLI_MERGE_ENDED_FIND, CLI_MERGE_ENDED_STAGE or 0 for nothing, and whether it did it
+static unsigned int s_git_ended;
+static int s_git_done;
+
+static int ended_given(const CliMergeCfg *args)
 {
+    if (s_git_ended == 0u)
+    {
+        return 0;
+    }
+    *args->ended_out = s_git_ended;
+    *args->done_out = s_git_done;
     kept(args->path_out, PATH_MAX_LEN, "notes.txt");
+    mmgr_line_put(args->err_msg, s_why);
+    s_git_ended = 0u;
     return 1;
 }
 
@@ -103,9 +115,9 @@ static const struct
     unsigned int (*conflicts)(const CliMergeCfg *args);
     void (*take)(const CliMergeCfg *args);
     void (*done)(const CliMergeCfg *args);
-    int (*path)(const CliMergeCfg *args);
     int (*resolve)(const CliMergeCfg *args);
-} s_test_merge = {conflicts_given, take_given, done_given, path_given, resolve_given};
+    int (*ended)(const CliMergeCfg *args);
+} s_test_merge = {conflicts_given, take_given, done_given, resolve_given, ended_given};
 
 #define notice_post notice_given
 #define cli_view_commands s_test_view
@@ -216,10 +228,40 @@ void test_the_file_that_is_resolved_is_named_once(void)
     TEST_ASSERT_EQUAL_STRING(command_line_message("merge-view.cannot-resolve"), s_notice);
     TEST_ASSERT_TRUE(s_notice_failed);
     TEST_ASSERT_FALSE(cli_compare_commands_resolved_taken(path));
+    // the command writes the file, and the window hears of it once git staged it
     s_writes = 1;
     TEST_ASSERT_EQUAL_INT(1, ran("conflict-resolve", NULL));
+    TEST_ASSERT_FALSE(cli_compare_commands_step("root"));
+    TEST_ASSERT_FALSE(cli_compare_commands_resolved_taken(path));
+    // git refuses the stage, and the window reads no file again
+    s_git_ended = CLI_MERGE_ENDED_STAGE;
+    s_git_done = 0;
+    s_why = "the index is locked";
+    TEST_ASSERT_TRUE(cli_compare_commands_step("root"));
+    TEST_ASSERT_EQUAL_STRING("the index is locked", s_notice);
+    TEST_ASSERT_TRUE(s_notice_failed);
+    TEST_ASSERT_FALSE(cli_compare_commands_resolved_taken(path));
+    s_git_ended = CLI_MERGE_ENDED_STAGE;
+    s_git_done = 1;
+    s_why = "";
+    TEST_ASSERT_TRUE(cli_compare_commands_step("root"));
     TEST_ASSERT_FALSE(s_notice_failed);
     TEST_ASSERT_TRUE(cli_compare_commands_resolved_taken(path));
     TEST_ASSERT_EQUAL_STRING("notes.txt", path);
     TEST_ASSERT_FALSE(cli_compare_commands_resolved_taken(path));
+}
+
+void test_a_file_in_conflict_that_git_finds_shows_over_the_editor(void)
+{
+    (void)cli_view_commands_over_taken();
+    s_git_ended = CLI_MERGE_ENDED_FIND;
+    s_git_done = 0;
+    s_why = "";
+    TEST_ASSERT_TRUE(cli_compare_commands_step("root"));
+    TEST_ASSERT_EQUAL_STRING(command_line_message("merge-view.no-file-in-conflict"), s_notice);
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_NONE, cli_view_commands_over_taken());
+    s_git_ended = CLI_MERGE_ENDED_FIND;
+    s_git_done = 1;
+    TEST_ASSERT_TRUE(cli_compare_commands_step("root"));
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_CONFLICTS, cli_view_commands_over_taken());
 }

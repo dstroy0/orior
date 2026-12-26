@@ -249,10 +249,12 @@ void window_tools_step(const GuiWindowCtx *args)
                                 .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                                  .table_read = gui_changes_pane_table())));
     // A picker that ended runs its command, whose result shows as that of any command. So does a declaration that
-    // waited for the tree's first reading, and a review that a worker read
+    // waited for the tree's first reading, a review that a worker read, and what git ended for the other commands
     const int picked = cli_project_commands_step();
     const int reviewed = EMBED_CALL(cli_view_commands.step, CliViewCommandsCfg, .root = command_line_root());
-    if (cli_symbol_commands_step() || picked || reviewed)
+    const int merged = cli_compare_commands_step(command_line_root());
+    const int committed = cli_history_commands_step();
+    if (cli_symbol_commands_step() || picked || reviewed || merged || committed)
     {
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window_read = window);
     }

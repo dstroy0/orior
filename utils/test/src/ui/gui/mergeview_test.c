@@ -98,6 +98,20 @@ static int command_ran(void *context, const char *name, const char *const *words
     return ran;
 }
 
+// The steps of the window until no git goes on for the merge, for 20 s at most. The answer is how many of them had a
+// result to show
+static unsigned int merge_waited(const char *root)
+{
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    unsigned int results = 0u;
+    while (EMBED_CALL(cli_merge.working, CliMergeCfg, .at = 0u) && (clock_milliseconds() < until))
+    {
+        results += cli_compare_commands_step(root) ? 1u : 0u;
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    return results;
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -144,6 +158,16 @@ int program_main(int word_count, char **words)
                   EMBED_CALL(cli_merge.path, CliMergeCfg, .path_out = path) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "notes.txt", .cap = PATH_MAX_LEN}),
               "with no file named, the view opens on the first file that git holds in conflict");
+    EMBED_CALL(cli_merge.close, CliMergeCfg, .at = 0u);
+    int open = 1;
+    why.at = 0ULL;
+    cli_check(EMBED_CALL(cli_merge.begin, CliMergeCfg, .root = s_root, .err_msg = &why, .open_out = &open) && !open &&
+                  !EMBED_CALL(cli_merge.path, CliMergeCfg, .path_out = path),
+              "a search for the file comes back at once, with no view open");
+    cli_check((merge_waited(s_root) == 1u) && (cli_view_commands_over_taken() == CLI_VIEW_OVER_CONFLICTS) &&
+                  EMBED_CALL(cli_merge.path, CliMergeCfg, .path_out = path) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "notes.txt", .cap = PATH_MAX_LEN}),
+              "the step after the search opens the file over the editor");
     cli_check((EMBED_CALL(cli_merge.conflicts, CliMergeCfg, .at = 0u) == 2u) &&
                   (EMBED_CALL(cli_merge.open_count, CliMergeCfg, .at = 0u) == 2u),
               "the file holds two conflicts, both open");
@@ -244,10 +268,15 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(cli_merge.writing, CliMergeCfg, .at = 0u) == CLI_MERGE_NONE) &&
                   (EMBED_CALL(cli_merge.open_count, CliMergeCfg, .at = 0u) == 0u),
               "Escape ends the reader's text, which the conflict keeps, and none stays open");
-    cli_check((gui_mergeview_work_table()->press(&resolve) == WORK_CLOSES) &&
-                  cli_compare_commands_resolved_taken(path) &&
+    cli_check((gui_mergeview_work_table()->press(&resolve) == WORK_TAKEN) && !cli_compare_commands_resolved_taken(path),
+              "Mark Resolved writes the file, and the view stays while git stages it");
+    // the search comes after the stage, and thus it does not find the file that the stage takes
+    cli_check(EMBED_CALL(cli_merge.begin, CliMergeCfg, .root = s_root, .err_msg = &why, .open_out = &open) &&
+                  (merge_waited(s_root) == 2u) && (cli_view_commands_over_taken() == CLI_VIEW_OVER_NONE),
+              "a search right after it finds no file in conflict");
+    cli_check(cli_compare_commands_resolved_taken(path) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "notes.txt", .cap = PATH_MAX_LEN}),
-              "Mark Resolved writes the file and closes the view");
+              "the file is resolved once git staged it");
     gui_mergeview_work_table()->close(&drawn);
     cli_check(file_reads(s_root, "notes.txt",
                          "one\ntwo main\nthree\nfour\nfive\nsix\nseven\neight\nnine both\nand more\nten\n"),

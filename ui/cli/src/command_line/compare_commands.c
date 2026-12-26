@@ -70,21 +70,30 @@ static int compare_done(const CliViewCommandsCfg *args)
     return 1;
 }
 
-// the result of the merge written to its file, and the file staged
+// `err_msg` as the notice of a refusal, or the message `id` where it is empty
+static void compare_refused(VerbaLinea *err_msg, const char *why, const char *id)
+{
+    const int known = mmgr_line_finish(err_msg) != 0ULL;
+    notice_post(&(NoticesCfg){.text = known ? why : command_line_message(id), .failed = 1});
+}
+
+// the result of the merge written to its file. A worker stages the file, and cli_compare_commands_step takes the end
 static int compare_resolved(const CliViewCommandsCfg *args)
 {
     (void)args;
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    char path[PATH_MAX_LEN] = "";
-    (void)EMBED_CALL(cli_merge.path, CliMergeCfg, .path_out = path);
     if (!EMBED_CALL(cli_merge.resolve, CliMergeCfg, .err_msg = &err_msg))
     {
-        notice_post(&(NoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("merge-view.cannot-resolve"),
-            .failed = 1});
+        compare_refused(&err_msg, why, "merge-view.cannot-resolve");
         return 0;
     }
+    return 1;
+}
+
+// the file `path` staged as resolved, for the window to read again, and the notice of it
+static void compare_staged(const char *path)
+{
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_resolved, .src = path, .cap = sizeof(s_resolved)});
     s_written = 1;
     char said[ERR_MSG_MAX_LEN];
@@ -95,6 +104,33 @@ static int compare_resolved(const CliViewCommandsCfg *args)
                                            .values = (const char *const[]){path},
                                            .count = 1u});
     notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : path});
+}
+
+int cli_compare_commands_step(const char *root)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    char path[PATH_MAX_LEN] = "";
+    unsigned int which = 0u;
+    int done = 0;
+    if (!EMBED_CALL(cli_merge.ended, CliMergeCfg, .root = root, .path_out = path, .err_msg = &err_msg,
+                    .ended_out = &which, .done_out = &done))
+    {
+        return 0;
+    }
+    const int find = which == CLI_MERGE_ENDED_FIND;
+    if (!done)
+    {
+        compare_refused(&err_msg, why, find ? "merge-view.no-file-in-conflict" : "merge-view.cannot-resolve");
+    }
+    else if (find)
+    {
+        cli_view_commands_over_set(CLI_VIEW_OVER_CONFLICTS);
+    }
+    else
+    {
+        compare_staged(path);
+    }
     return 1;
 }
 
