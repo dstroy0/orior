@@ -731,6 +731,90 @@ void test_a_save_after_a_save_that_goes_on_has_the_later_text(void)
     save_let_go();
 }
 
+// The worker waits in the first save until the case lets it go on, for SAVE_WAITED_MS at most. `s_save_waited_out` is 1
+// where the case did not let it go on in that time
+#define SAVE_WAITED_MS 3000ULL
+static embed_atomic_u32 s_save_goes_on;
+static embed_atomic_u32 s_save_waited_out;
+
+static void save_waited(const ViewWrittenCfg *args)
+{
+    (void)args;
+    const unsigned long long until = clock_milliseconds() + SAVE_WAITED_MS;
+    while ((EMBED_ATOMIC_LOAD(&s_save_goes_on) == 0u) && (clock_milliseconds() < until))
+    {
+        platform_paused(1u);
+    }
+    (void)EMBED_ATOMIC_ADD_32(&s_save_waited_out, (EMBED_ATOMIC_LOAD(&s_save_goes_on) == 0u) ? 1u : 0u);
+}
+
+void test_a_save_of_a_second_text_begins_while_the_first_goes_on(void)
+{
+    char path[PATH_MAX_LEN];
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    file_written("second.txt", "two\n", 4ULL, path);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "second", .path = path, .shared = 1,
+                                .out = &out, .err_msg = &err_msg));
+    (void)shape_indexed("second");
+    save_opened("one\n");
+    save_typed(0ULL, "A ");
+    EMBED_ATOMIC_STORE(&s_save_goes_on, 0u);
+    EMBED_ATOMIC_STORE(&s_save_waited_out, 0u);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.save_begin, CliPagesPathCfg, .key = "saved", .written = save_waited,
+                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.save_begin, CliPagesPathCfg, .key = "second", .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_UINT32(0u, EMBED_ATOMIC_LOAD(&s_save_waited_out));
+    TEST_ASSERT_EQUAL_INT(CLI_PAGES_SAVE_GOES_ON,
+                          EMBED_CALL(cli_pages_path.save_state, CliPagesPathCfg, .key = "saved", .err_msg = &err_msg));
+    EMBED_ATOMIC_STORE(&s_save_goes_on, 1u);
+    save_done();
+    save_file_is("A one\n");
+    EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "second");
+    save_let_go();
+}
+
+// more texts than the saves that go on have places for
+#define SAVE_TEXTS 10u
+
+void test_more_saves_than_places_each_write_their_own_file(void)
+{
+    static char s_keys[SAVE_TEXTS][16];
+    static char s_paths[SAVE_TEXTS][PATH_MAX_LEN];
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    for (unsigned int at = 0u; at < SAVE_TEXTS; at += 1u)
+    {
+        VerbaLinea key = {s_keys[at], sizeof(s_keys[at]), 0ULL};
+        mmgr_line_put(&key, "many");
+        mmgr_line_decimal(&key, at, 2u);
+        (void)mmgr_line_finish(&key);
+        VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+        file_written(s_keys[at], "one\n", 4ULL, s_paths[at]);
+        TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_keys[at], .path = s_paths[at],
+                                    .shared = 1, .out = &out, .err_msg = &err_msg));
+        (void)shape_indexed(s_keys[at]);
+        const Edit edit = {.from = {0ULL, 0ULL}, .to = {0ULL, 0ULL}, .text = s_keys[at], .length = 6ULL};
+        const Edit *const changes[1] = {&edit};
+        const unsigned int edits[1] = {1u};
+        TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_edit, CliPagesOutErrMsgCfg, .key = s_keys[at], .changes = changes,
+                                    .edits = edits, .count_u32 = 1u, .err_msg = &err_msg));
+    }
+    for (unsigned int at = 0u; at < SAVE_TEXTS; at += 1u)
+    {
+        TEST_ASSERT_TRUE(
+            EMBED_CALL(cli_pages_path.save_begin, CliPagesPathCfg, .key = s_keys[at], .err_msg = &err_msg));
+    }
+    for (unsigned int at = 0u; at < SAVE_TEXTS; at += 1u)
+    {
+        // the release waits for the save of its text
+        EMBED_CALL(cli_pages.release, CliPagesCfg, .key = s_keys[at]);
+        unsigned long long size = 0ULL;
+        TEST_ASSERT_TRUE(platform_file_read(s_paths[at], s_out, sizeof(s_out), &size));
+        TEST_ASSERT_EQUAL_UINT64(10ULL, size);
+        CLI_TEST_ASSERT_TEXT(s_keys[at], s_out, 6ULL);
+    }
+}
+
 void test_a_save_that_cannot_write_leaves_the_file_and_the_text(void)
 {
     char beside[PATH_MAX_LEN];

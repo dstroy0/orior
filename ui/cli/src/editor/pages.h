@@ -117,8 +117,9 @@ int cli_pages_find(const CliPagesOutErrMsgNeedleCfg *args);
 // answers, and the code writes its shape. 1, or 0 with the reason written (cli_pages.c)
 int cli_pages_save(const CliPagesPathCfg *args);
 // The save of the text begun, and its work left to a worker. The save is of the text as it is now, and an edit after it
-// stays an edit. A save that goes on ends first. A `written` that the caller gives runs on the worker, with the file
-// and the new file beside it, before the new one takes its place. 1, or 0 with the reason written (cli_pages.c)
+// stays an edit. A save of the text that goes on ends first. A `written` that the caller gives runs on the worker, with
+// the file and the new file beside it, before the new one takes its place. 1, or 0 with the reason written
+// (cli_pages.c)
 int cli_pages_save_begin(const CliPagesPathCfg *args);
 // How the save of the text stands. The first call after its work ends puts the new file in its place.
 // The call gives an end or a refusal once, and it writes the reason of a refusal (cli_pages.c)
