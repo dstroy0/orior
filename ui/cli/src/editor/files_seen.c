@@ -443,6 +443,6 @@ void files_warm(const FilesRootPathsCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = s_root,
                             .src = args->root,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
-    s_warmer = (Thread){seen_warm, s_root, PLATFORM_PRIORITY_IDLE};
+    s_warmer = (Thread){seen_warm, s_root, PLATFORM_PRIORITY_WORK};
     EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_warmer);
 }

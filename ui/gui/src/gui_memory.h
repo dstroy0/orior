@@ -19,10 +19,12 @@ unsigned long long gui_memory_bytes(void);
 void gui_memory_input(void);
 // The working set read. 1 where the readout shows a change, a tenth of a megabyte
 int gui_memory_read(void);
-// The free pages of the cellblock given back, and the telemetry of the pool logged, at most once in MEMORY_MS. The
-// release closes the cellblock and walks every free page. Thus it runs only where the working set grew by MEMORY_GROWN
-// after the last release. A working set that did not grow holds no pages that a take touched again. It also waits for
-// MEMORY_MS without input: a take in use touches its pages again, and each page given back faults in once more
+// The free pages of the cellblock given back, and the telemetry of the pool logged, at most once in MEMORY_MS. A
+// worker of a job ring makes the release, because the system can take seconds over the pages.
+//
+// The release runs only where the working set grew by MEMORY_GROWN after the last one. A working set that did not grow
+// holds no pages that a take touched again. It also waits for MEMORY_MS without input: a take in use touches its pages
+// again, and each page given back faults in once more
 void gui_memory_release(const GuiMemoryCfg *args);
 
 typedef struct

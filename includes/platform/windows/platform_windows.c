@@ -72,29 +72,11 @@ void platform_pages_decommitted(void *at, unsigned long long bytes)
     (void)VirtualFree(at, (SIZE_T)bytes, MEM_DECOMMIT);
 }
 
-typedef DWORD(WINAPI *PlatformPagesDiscard)(PVOID at, SIZE_T bytes);
-
-void platform_pages_discarded(void *at, unsigned long long bytes)
+void platform_pages_trimmed(void *at, unsigned long long bytes)
 {
-    // The discard of the system takes the pages out of the working set at once, where the system has it. Else the call
-    // marks the pages as not needed, and the system takes them as it trims. The search runs once, on the first call
-    static PlatformPagesDiscard s_discard;
-    static int s_sought;
-    if (!s_sought)
-    {
-        // Explicit cast takes the address of the procedure to the type of the call
-        s_discard =
-            (PlatformPagesDiscard)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "DiscardVirtualMemory");
-        s_sought = 1;
-    }
-    if (s_discard != NULL)
-    {
-        (void)s_discard(at, (SIZE_T)bytes);
-    }
-    else
-    {
-        (void)VirtualAlloc(at, (SIZE_T)bytes, MEM_RESET, PAGE_READWRITE);
-    }
+    // An unlock of pages that no lock holds takes them out of the working set. The call then fails with
+    // ERROR_NOT_LOCKED, and the trim needs no more
+    (void)VirtualUnlock(at, (SIZE_T)bytes);
 }
 
 // the threads that platform_thread_started keeps the records of. The mover is the single thread that the platform

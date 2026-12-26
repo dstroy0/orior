@@ -205,7 +205,7 @@ static void check_checkers_start(void)
     for (unsigned int at = 0u; !started && (at < SERVERS_CHECKING); at += 1u)
     {
         s_checker_index[at] = at;
-        s_checker[at] = (Thread){check_checker, &s_checker_index[at], PLATFORM_PRIORITY_GUEST};
+        s_checker[at] = (Thread){check_checker, &s_checker_index[at], PLATFORM_PRIORITY_WORK};
         (void)EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_checker[at]);
     }
 }

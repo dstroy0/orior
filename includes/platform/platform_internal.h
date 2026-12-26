@@ -40,7 +40,16 @@ void platform_pages_decommitted(void *at, unsigned long long bytes);
 
 // The bytes of the `bytes` pages at `at` given up, while the pages stay mapped. The system takes them back at once or
 // as it needs memory, and a later read finds 0 or the old bytes
+//
+// PLATFORM_PAGES_TRIM is 1 where the system has a trim in place of this call. A trim takes the pages out of the working
+// set and keeps their bytes. Thus it is safe on pages that another thread writes
+#if defined(_WIN32)
+#define PLATFORM_PAGES_TRIM 1
+void platform_pages_trimmed(void *at, unsigned long long bytes);
+#else
+#define PLATFORM_PAGES_TRIM 0
 void platform_pages_discarded(void *at, unsigned long long bytes);
+#endif
 
 // what a thread of the system runs: its call and the context of the call
 typedef struct

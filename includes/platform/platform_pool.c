@@ -151,8 +151,7 @@ static PlatformThread s_mover_thread;
 static void platform_mover_entered(void *context)
 {
     (void)context;
-    // The mover waits at the idle level between its moves. Thus the work of a reader comes first
-    platform_thread_priority(PLATFORM_PRIORITY_IDLE);
+    // The mover runs at the level of work, as each thread that passes through the pool does (platform.h)
     s_mover_run(s_mover_context);
     EMBED_ATOMIC_STORE(&s_mover_ended, 1u);
     platform_mover_woken();
@@ -162,14 +161,13 @@ static void platform_mover_entered(void *context)
 // the sorts that the mover started, which the readers of the telemetry take
 static embed_atomic_u32 s_mover_sorts = EMBED_ATOMIC_INIT(0u);
 
-// the mover at the level of work across a move, since a reader waits on the copy, and back at idle after it
+// the start and the end of a sort of the mover, each start counted
 static void platform_mover_moving(embed_bool moving)
 {
     if (moving)
     {
         (void)EMBED_ATOMIC_ADD_32(&s_mover_sorts, 1u);
     }
-    platform_thread_priority(moving ? PLATFORM_PRIORITY_WORK : PLATFORM_PRIORITY_IDLE);
 }
 
 unsigned long long platform_pool_sorts(void)
@@ -300,15 +298,29 @@ const SeriesCellularum *platform_pool_series(void)
 // the least that an idle span holds in whole pages before its pages go back
 #define PLATFORM_IDLE_RELEASED (64ULL << 10u)
 
-// The record of the idle walk: whether the walk passed the gap between the tiers yet. The gap comes first
+// the most idle spans that one release trims. A span past them goes with a later release
+#define PLATFORM_IDLE_SPANS 64u
+
+// The record of the idle walk: whether the walk passed the gap between the tiers yet. The gap comes first. Then the
+// spans of whole pages that the walk found, for the trim that comes after it
 typedef struct
 {
     int gap_passed;
+    unsigned int spans;
+    struct
+    {
+        void *at;
+        unsigned long long bytes;
+    } span[PLATFORM_IDLE_SPANS];
 } PlatformIdle;
 
 // The span from `from` to `to` cut to the whole pages inside it. Those pages go back where they hold
-// PLATFORM_IDLE_RELEASED bytes or more
-static void platform_idle_pages_released(unsigned long long from, unsigned long long to)
+// PLATFORM_IDLE_RELEASED bytes or more.
+//
+// The walk runs this with the pool closed, and each thread that asks for a cell waits until the pool opens. Where the
+// system trims pages and keeps their bytes, this only notes the span, and the trim comes with the pool open. A discard
+// clears the bytes. It must end before the pool opens, since a take can then write in the span
+static void platform_idle_pages_released(PlatformIdle *idle, unsigned long long from, unsigned long long to)
 {
     // The cut uses the system's page. madvise moves the length up to whole pages of the system. A cut to a smaller
     // page lets madvise clear the bytes after the span, and the live cells of the next tier are there.
@@ -317,8 +329,19 @@ static void platform_idle_pages_released(unsigned long long from, unsigned long 
     const unsigned long long end = to & ~(page - 1ULL);
     if ((end > first) && ((end - first) >= PLATFORM_IDLE_RELEASED))
     {
+#if PLATFORM_PAGES_TRIM
+        if (idle->spans < PLATFORM_IDLE_SPANS)
+        {
+            // Explicit cast takes the first page back as its address
+            idle->span[idle->spans].at = (void *)(uintptr_t)first;
+            idle->span[idle->spans].bytes = end - first;
+            idle->spans += 1u;
+        }
+#else
+        (void)idle;
         // Explicit cast takes the first page back as its address
         platform_pages_discarded((void *)(uintptr_t)first, end - first);
+#endif
     }
 }
 
@@ -335,7 +358,7 @@ static void platform_idle_each(void *context, void *at, size_t bytes)
     const unsigned long long to = from + (unsigned long long)bytes;
     if (idle->gap_passed)
     {
-        platform_idle_pages_released(from, to);
+        platform_idle_pages_released(idle, from, to);
         return;
     }
     idle->gap_passed = 1;
@@ -349,11 +372,11 @@ static void platform_idle_each(void *context, void *at, size_t bytes)
     // a build that tracks no marks reads them as 0, and its gap goes back whole
     if (!MMGR_ENABLE_HW_MEM_CAPACITY_CB || (high_from <= low_end))
     {
-        platform_idle_pages_released(from, to);
+        platform_idle_pages_released(idle, from, to);
         return;
     }
-    platform_idle_pages_released(from, low_end);
-    platform_idle_pages_released(high_from, to);
+    platform_idle_pages_released(idle, from, low_end);
+    platform_idle_pages_released(idle, high_from, to);
 }
 
 void platform_pool_idle_released(void)
@@ -362,8 +385,17 @@ void platform_pool_idle_released(void)
     {
         return;
     }
-    PlatformIdle idle = {0};
+    PlatformIdle idle;
+    idle.gap_passed = 0;
+    idle.spans = 0u;
     mmgr_series_cellularum_idle_each(&platform_site_platform_pool_ctx, platform_idle_each, &idle);
+#if PLATFORM_PAGES_TRIM
+    // The pool is open here, and a take can have a span already. The trim keeps the bytes, and so the take loses none
+    for (unsigned int at = 0u; at < idle.spans; at += 1u)
+    {
+        platform_pages_trimmed(idle.span[at].at, idle.span[at].bytes);
+    }
+#endif
 }
 
 int platform_open(unsigned long long bytes)

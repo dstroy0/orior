@@ -3474,7 +3474,7 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
             return 0;
         }
         EMBED_CALL(cli_test_runs_worker_line_internal.test_errors_start, CliTestRunsWorkerLineCtx, .worker = worker);
-        worker->thread = (Thread){python_worker, worker, PLATFORM_PRIORITY_GUEST, {0}, 0u};
+        worker->thread = (Thread){python_worker, worker, PLATFORM_PRIORITY_WORK, {0}, 0u};
         if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &worker->thread))
         {
             python_worker(worker);
@@ -3974,7 +3974,7 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
         return 0;
     }
     EMBED_CALL(cli_test_runs_worker_line_internal.test_errors_start, CliTestRunsWorkerLineCtx, .worker = worker);
-    worker->thread = (Thread){run_worker, worker, PLATFORM_PRIORITY_GUEST, {0}, 0u};
+    worker->thread = (Thread){run_worker, worker, PLATFORM_PRIORITY_WORK, {0}, 0u};
     if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &worker->thread))
     {
         run_worker(worker);

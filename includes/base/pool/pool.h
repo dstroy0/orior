@@ -59,8 +59,8 @@ extern "C"
     void pool_telemetry_log(void);
     // the pages of the cellblock that no cell holds, given back to the system. That is the gap between the tiers and
     // each region's room above its depth. The call cuts them to whole pages, and only where a span holds 64 KiB or
-    // more. The working set then reads the live cells, not every page that a take touched. The window's main thread
-    // calls it on its memory tick
+    // more. The working set then reads the live cells, not every page that a take touched. The call waits on
+    // the system. Thus a worker of a job ring makes it for the window (gui_memory.c)
     void pool_idle_released(void);
 
 #ifdef __cplusplus

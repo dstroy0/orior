@@ -702,7 +702,11 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
 
 // the levels that a thread or a program runs at. WORK is the default level. RUN is the level of a run that the reader
 // waits on. GUEST is the level of a guest that runs below the work of the reader. IDLE is the level of work that runs
-// only where nothing else asks to run
+// only where nothing else asks to run.
+//
+// GUEST and IDLE are for a program that this one starts. A thread of this program takes WORK or RUN. The threads share
+// the pool and the job rings, and the proofs of those need a fair scheduler. A busy system stops a thread of a lower
+// level for seconds. Where that thread is in a pass, each thread that waits for the pass stops with it
 #define PLATFORM_PRIORITY_WORK 0u
 #define PLATFORM_PRIORITY_RUN 1u
 #define PLATFORM_PRIORITY_GUEST 2u
