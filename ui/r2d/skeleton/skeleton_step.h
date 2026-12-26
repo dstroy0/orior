@@ -370,12 +370,11 @@ void skeleton_step_sheet_boxed_called(const SkeletonStepCfg *args);
 // of the box, and each key whose frame and row the box holds. The box keeps the frames of the first and the last key
 // that it holds
 void skeleton_step_keys_box_swept(const SkeletonStepCfg *args);
-// The keys of the take written by `write`: the selected keys `shift` seconds on, or scaled by `factor` from the time
-// `pivot` for a scale. `drag` is the step of undo of the replace. 1 where the text changed
-int skeleton_step_keys_body_written(const SkeletonStepCfg *args);
-// The keys of the take written by `write` with the selected keys `shift` seconds on, over the body in the text. `drag`
-// is the step of undo of the replace. 1 where the text changed. Then the selection holds the new lines of the selected
-// keys, and the Dopesheet and the Graph read again
+// The keys of the take put in place of those of its hold by `write`. The selected keys go `shift` seconds on, or a
+// scale by `factor` from the time `pivot` takes them. `drag` is the step of undo. 1 where the text changed. Then the
+// selection holds the new lines of the selected keys, and the Dopesheet and the Graph read again
+int skeleton_step_keys_replaced(const SkeletonStepCfg *args);
+// the same with the selected keys `shift` seconds on, for a write that is no scale
 int skeleton_step_keys_written(const SkeletonStepCfg *args);
 // The selected keys of the take scaled in time by `factor` from the time `pivot`, written as
 // skeleton_editor_keys_written writes them. 1 where the text changed
@@ -387,10 +386,6 @@ int skeleton_step_keys_edited(const SkeletonStepCfg *args);
 // The keys of the hold put back to the press, and the take of their timelines made for a write of it. The writes after
 // it join the step of undo of the drag. 1, or 0 where the text does not read
 int skeleton_step_keys_whole(const SkeletonStepCfg *args);
-// The keys of the take written with no shift over the body in the text, as the step of undo `drag`. The cursor of the
-// view then goes back to its line. Where it is after the body, it moves by the lines that the body gained or lost. 1
-// where the text changed
-int skeleton_step_keys_placed_written(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_sheet_swept` (skeleton_editor.h)
 int skeleton_step_sheet_swept_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_sheet_deleted` (skeleton_editor.h)

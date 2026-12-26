@@ -8,6 +8,7 @@
 #include "../../../../../ui/r2d/skeleton/skeleton_key_put.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_run.h"
 #include "../cli/cli_check.h"
+#include "skeleton_take_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -38,24 +39,15 @@ static Reddo2dPose s_pose;
 // 1 where a write of the take has the statement `said`
 static int writes(const char *said)
 {
-    R2dSkeletonTakeBody made = {NULL, 0u, 0u};
-    if (!EMBED_CALL(r2d_skeleton_take.written, R2dSkeletonTakeCfg, .take = &s_take, .write = REDDO2D_DOPESHEET_MOVED,
-                    .factor = 1.0, .body_out = &made, .owner = g_view_owner))
-    {
-        return 0;
-    }
-    const int has =
-        EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = made.cell, .cap = made.bytes, .other = said,
-                   .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = said, .cap = SAID_BYTES)) != 0;
-    g_platform_guard->buf_release(made.cell, g_view_owner);
-    return has;
+    return take_written(&s_take, 0.0) &&
+           (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_take_written, .cap = s_take_length, .other = said,
+                       .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = said, .cap = SAID_BYTES)) != 0);
 }
 
 // the take filled from the text again, with no key of a put
 static void take_begun(const Reddo2dSkeleton *skeleton)
 {
-    (void)EMBED_CALL(r2d_skeleton_take.filled, R2dSkeletonTakeCfg, .take = &s_take, .skeleton = skeleton,
-                     .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u), .owner = g_view_owner);
+    (void)take_filled(&s_take, skeleton, s_text, (unsigned int)(sizeof(s_text) - 1u), NULL, 0u);
 }
 
 static void puts_checked(const Reddo2dSkeleton *skeleton, void *context)

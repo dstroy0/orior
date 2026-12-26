@@ -137,64 +137,16 @@ unsigned int skeleton_call_animation_layered(const SkeletonCallCfg *args)
     return (row < args->state->tree->rows) ? args->state->tree->tree[row].layered : 0u;
 }
 
-void skeleton_call_keys_body_taken(const SkeletonCallCfg *args)
+int skeleton_call_take_filled(const SkeletonCallCfg *args)
 {
-    const EachTextLengthCfg *const text = (const EachTextLengthCfg *)args->context;
-    (void)EMBED_CALL(
-        r2d_skeleton_take.filled, R2dSkeletonTakeCfg, .take = args->owns->keys_take, .skeleton = args->skeleton,
-        .animation =
-            skeleton_read_animation_found(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton}),
-        .text = text->text,
-        // a text past an unsigned int does not read as a skeleton
-        .length = (text->length < 0xFFFFFFFFULL) ? (unsigned int)text->length : 0u,
-        .lines_read = args->state->key_picks->selection, .lines_count = args->state->key_picks->selections,
-        .owner = g_skeleton_owner);
-}
-
-void skeleton_call_keys_body_taken_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
-{
-    SkeletonCallCfg own = *(const SkeletonCallCfg *)call;
-    own.skeleton = skeleton;
-    own.context = context;
-    skeleton_call_keys_body_taken(&own);
-}
-
-void skeleton_call_keys_text_taken(const SkeletonCallCfg *args)
-{
-    // the context of the read is not const, and the use reads the text through it and writes nothing
-    skeleton_text_read(
-        &(SkeletonTextCfg){.key = args->state->editor->key,
-                           .text = args->args->text,
-                           .length = args->args->length,
-                           .use = skeleton_text_use,
-                           .context = &(SkeletonTextUse){skeleton_call_keys_body_taken_used,
-                                                         &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                         (void *)args->args}});
-}
-
-void skeleton_call_keys_text_taken_used(const EachTextLengthCfg *args)
-{
-    const SkeletonTextUse *const held = (const SkeletonTextUse *)args->context;
-    EachTextLengthCfg text = *args;
-    text.context = held->context;
-    SkeletonCallCfg own = *(const SkeletonCallCfg *)held->call;
-    own.args = &text;
-    skeleton_call_keys_text_taken(&own);
-}
-
-int skeleton_call_keys_whole_taken(const SkeletonCallCfg *args)
-{
-    args->owns->keys_take->count = 0u;
-    args->owns->keys_take->fps = 0.0;
-    if (args->state->play->span.frames == 0u)
-    {
-        return 0;
-    }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->state->editor->key,
-                     .each = skeleton_call_keys_text_taken_used,
-                     .context = &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                   .context = NULL});
-    return args->owns->keys_take->fps > 0.0;
+    R2dSkeletonTake *const take = args->owns->keys_take;
+    const unsigned int count = EMBED_CALL(r2d_skeleton_held.keys, R2dSkeletonHeldCfg, .entries_out = take->entries,
+                                          .entries_room = R2D_SKELETON_TAKE_KEYS, .lines_text_out = take->text,
+                                          .text_room = R2D_SKELETON_TAKE_BYTES, .length_out = &take->length);
+    take->count = (count != REDDO2D_NONE) ? count : 0u;
+    take->wrapped = 0;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = sizeof(take->carried));
+    return count != REDDO2D_NONE;
 }
 
 int skeleton_call_keys_taken(const SkeletonCallCfg *args)
@@ -202,23 +154,27 @@ int skeleton_call_keys_taken(const SkeletonCallCfg *args)
     R2dSkeletonTake *const take = args->owns->keys_take;
     take->count = 0u;
     take->fps = 0.0;
-    if ((args->state->play->span.frames == 0u) ||
-        (EMBED_CALL(r2d_skeleton_held.taken, R2dSkeletonHeldCfg, .key = args->state->editor->key,
-                    .animation = args->state->play->span.name, .timelines = 1,
-                    .lines_read = args->state->key_picks->selection, .lines_count = args->state->key_picks->selections,
-                    .fps_out = &take->fps, .least_out = &take->least, .duration_out = &take->duration) == 0u))
-    {
-        return 0;
-    }
-    take->count = EMBED_CALL(r2d_skeleton_held.keys, R2dSkeletonHeldCfg, .entries_out = take->entries,
-                             .entries_room = R2D_SKELETON_TAKE_KEYS, .lines_text_out = take->text,
-                             .text_room = R2D_SKELETON_TAKE_BYTES, .length_out = &take->length);
-    take->body = (Reddo2dDopesheetBody){.line = 0u};
-    take->lines = 0u;
-    take->wrapped = 0;
-    take->held = 1;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = sizeof(take->carried));
-    return take->count != 0u;
+    return (args->state->play->span.frames != 0u) &&
+           (EMBED_CALL(r2d_skeleton_held.taken, R2dSkeletonHeldCfg, .key = args->state->editor->key,
+                       .animation = args->state->play->span.name, .timelines = 1,
+                       .lines_read = args->state->key_picks->selection,
+                       .lines_count = args->state->key_picks->selections, .fps_out = &take->fps,
+                       .least_out = &take->least, .duration_out = &take->duration) != 0u) &&
+           skeleton_call_take_filled(args) && (take->count != 0u);
+}
+
+int skeleton_call_keys_picked(const SkeletonCallCfg *args)
+{
+    R2dSkeletonTake *const take = args->owns->keys_take;
+    take->count = 0u;
+    take->fps = 0.0;
+    return (args->state->play->span.frames != 0u) &&
+           EMBED_CALL(r2d_skeleton_held.picked, R2dSkeletonHeldCfg, .key = args->state->editor->key,
+                      .animation = args->state->play->span.name, .timelines = args->every, .kept = args->kept,
+                      .context = args->context, .lines_read = args->state->key_picks->selection,
+                      .lines_count = args->state->key_picks->selections, .fps_out = &take->fps,
+                      .least_out = &take->least, .duration_out = &take->duration) &&
+           skeleton_call_take_filled(args);
 }
 
 int skeleton_call_keys_held(const SkeletonCallCfg *args)

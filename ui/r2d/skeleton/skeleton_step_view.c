@@ -17,16 +17,23 @@ int skeleton_step_adjusted(const SkeletonStepCfg *args)
     }
     if (move.begun)
     {
-        take->count = 0u;
-        take->fps = 0.0;
         args->owns->adjust_kept->count = 0u;
+        if (!skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
+        {
+            return 0;
+        }
+        EMBED_CALL(r2d_skeleton_take.kept, R2dSkeletonTakeCfg, .take_read = take, .kept = args->owns->adjust_kept);
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key,
-                     .each = skeleton_call_adjust_text_read_used,
-                     .context = &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                   .context = &move});
-    return move.adjusted && skeleton_step_keys_placed_written(
-                                &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = args->drag});
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = editor->key,
+        .use = skeleton_text_use,
+        .context = &(SkeletonTextUse){skeleton_call_adjust_skeleton_used_used,
+                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &move}});
+    return move.adjusted && skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
+                                                                          .owns = args->owns,
+                                                                          .write = REDDO2D_DOPESHEET_MOVED,
+                                                                          .shift = 0.0,
+                                                                          .drag = args->drag});
 }
 
 unsigned int skeleton_step_choose_put(const SkeletonStepCfg *args)

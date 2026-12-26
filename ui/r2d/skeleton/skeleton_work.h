@@ -183,13 +183,8 @@ void skeleton_work_constraint_amounts_held(const SkeletonWorkCfg *args);
 int skeleton_work_constraint_pasted_change(const SkeletonWorkCfg *args);
 // the picked constraint made the selection alone
 void skeleton_work_constraint_picks_alone(const SkeletonWorkCfg *args);
-// The drag begun at the frame `x` and the value `y` of `args`, over the take at the press. The cursor of the text and
-// its place against the body go into the drag
+// The drag begun at the frame `x` and the value `y` of `args`, over the take at the press
 void skeleton_work_curve_drag_begun(const SkeletonWorkCfg *args);
-// The cursor of the text put back after a write of a drag of the Graph. It goes to the new line of the key that it was
-// on, or keeps its place against the body. Thus the Graph keeps its record. None where no drag of the Graph holds
-//
-void skeleton_work_curve_cursor_kept(const SkeletonWorkCfg *args);
 // Room in each half of the cell for `count` numbers. 1, or 0 where the pool gives no larger cell. The cell is on the
 // persistent tier, as a change lives from its drag to its key, over many frames
 int skeleton_work_deform_room_taken(const SkeletonWorkCfg *args);

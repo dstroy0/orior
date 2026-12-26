@@ -387,8 +387,7 @@ void skeleton_step_keys_box_swept(const SkeletonStepCfg *args)
     job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
 }
 
-// the keys of the take put in place of those of its hold, and the selection given their lines: 1 where the text changed
-static int step_keys_replaced(const SkeletonStepCfg *args)
+int skeleton_step_keys_replaced(const SkeletonStepCfg *args)
 {
     R2dSkeletonTake *const take = args->owns->keys_take;
     if (!EMBED_CALL(r2d_skeleton_held.replaced, R2dSkeletonHeldCfg, .entries = take->entries,
@@ -398,50 +397,15 @@ static int step_keys_replaced(const SkeletonStepCfg *args)
     {
         return 0;
     }
-    args->owns->key_picks->selections = EMBED_CALL(r2d_skeleton_take.lines, R2dSkeletonTakeCfg, .take_read = take,
-                                                   .lines_out = args->owns->key_picks->selection);
+    // the selected keys that the take does not have keep their selection, where the list has room for both
+    unsigned int *const lines = args->owns->key_picks->selection;
+    const unsigned int others = EMBED_CALL(r2d_skeleton_held.followed, R2dSkeletonHeldCfg, .lines_out = lines,
+                                           .lines_count = args->owns->key_picks->selections);
+    const unsigned int first = ((others + take->count) <= R2D_SKELETON_EDITOR_SHEET_KEYS) ? others : 0u;
+    args->owns->key_picks->selections =
+        first + EMBED_CALL(r2d_skeleton_take.lines, R2dSkeletonTakeCfg, .take_read = take, .lines_out = lines + first);
     job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
     job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
-    return 1;
-}
-
-int skeleton_step_keys_body_written(const SkeletonStepCfg *args)
-{
-    const SkeletonEditor *const editor = args->state->editor;
-    R2dSkeletonTake *const take = args->owns->keys_take;
-    if (take->held != 0)
-    {
-        return step_keys_replaced(args);
-    }
-    R2dSkeletonTakeBody made = {NULL, 0u, 0u};
-    if (!EMBED_CALL(r2d_skeleton_take.written, R2dSkeletonTakeCfg, .take = take, .write = args->write,
-                    .shift = args->shift, .pivot = args->pivot, .factor = args->factor,
-                    .shape = args->state->graph->graph_shape, .body_out = &made, .owner = g_skeleton_owner))
-    {
-        return 0;
-    }
-    const unsigned long long first = (unsigned long long)take->body.line - 1ULL;
-    const ViewInput replaced = {.type = VIEW_REPLACE,
-                                .text = made.cell,
-                                .length = made.bytes,
-                                .from = {first, 0ULL},
-                                .to = {first + take->lines, 0ULL},
-                                .drag = args->drag};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    const int taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = editor->key, .input = &replaced,
-                                 .err_msg = &err_msg) != 0;
-    g_platform_guard->buf_release(made.cell, g_skeleton_owner);
-    if (!taken)
-    {
-        return 0;
-    }
-    take->lines = made.lines;
-    skeleton_work_curve_cursor_kept(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    args->owns->key_picks->selections = EMBED_CALL(r2d_skeleton_take.lines, R2dSkeletonTakeCfg, .take_read = take,
-                                                   .lines_out = args->owns->key_picks->selection);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
-    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
     return 1;
 }
 
@@ -481,56 +445,24 @@ int skeleton_step_keys_whole(const SkeletonStepCfg *args)
 
 int skeleton_step_keys_written(const SkeletonStepCfg *args)
 {
-    return skeleton_step_keys_body_written(&(SkeletonStepCfg){.state = args->state,
-                                                              .owns = args->owns,
-                                                              .write = args->write,
-                                                              .shift = args->shift,
-                                                              .pivot = 0.0,
-                                                              .factor = 1.0,
-                                                              .drag = args->drag});
+    return skeleton_step_keys_replaced(&(SkeletonStepCfg){.state = args->state,
+                                                          .owns = args->owns,
+                                                          .write = args->write,
+                                                          .shift = args->shift,
+                                                          .pivot = 0.0,
+                                                          .factor = 1.0,
+                                                          .drag = args->drag});
 }
 
 int skeleton_step_keys_scaled(const SkeletonStepCfg *args)
 {
-    return skeleton_step_keys_body_written(&(SkeletonStepCfg){.state = args->state,
-                                                              .owns = args->owns,
-                                                              .write = REDDO2D_DOPESHEET_SCALED,
-                                                              .shift = 0.0,
-                                                              .pivot = args->pivot,
-                                                              .factor = args->factor,
-                                                              .drag = args->drag});
-}
-
-int skeleton_step_keys_placed_written(const SkeletonStepCfg *args)
-{
-    const SkeletonEditor *const editor = args->state->editor;
-    const R2dSkeletonTake *const take = args->owns->keys_take;
-    Position cursor = {0ULL, 0ULL};
-    const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = editor->key, .cursor = &cursor);
-    const unsigned long long end = (unsigned long long)take->body.line - 1ULL + take->lines;
-    const unsigned long long before = take->lines;
-    if (!skeleton_step_keys_body_written(&(SkeletonStepCfg){.state = args->state,
-                                                            .owns = args->owns,
-                                                            .write = REDDO2D_DOPESHEET_MOVED,
-                                                            .shift = 0.0,
-                                                            .pivot = 0.0,
-                                                            .factor = 1.0,
-                                                            .drag = args->drag}))
-    {
-        return 0;
-    }
-    // The replace puts the cursor after the body, and the cursor goes back to its line. A line after the body moves by
-    // the lines that the body gained or lost, and the body keeps at least one line
-    const unsigned long long row = (cursor.line >= end) ? (cursor.line + take->lines - before) : cursor.line;
-    const ViewInput placed_back = {.type = VIEW_POSITION, .row = row, .column = cursor.col};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    if (placed)
-    {
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = editor->key, .input = &placed_back,
-                         .err_msg = &err_msg);
-    }
-    return 1;
+    return skeleton_step_keys_replaced(&(SkeletonStepCfg){.state = args->state,
+                                                          .owns = args->owns,
+                                                          .write = REDDO2D_DOPESHEET_SCALED,
+                                                          .shift = 0.0,
+                                                          .pivot = args->pivot,
+                                                          .factor = args->factor,
+                                                          .drag = args->drag});
 }
 
 int skeleton_step_sheet_swept_called(const SkeletonStepCfg *args)
@@ -819,21 +751,27 @@ int skeleton_step_key_changes_called(const SkeletonStepCfg *args)
 int skeleton_step_keys_put(const SkeletonStepCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    R2dSkeletonTake *const take = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    take->count = 0u;
-    take->fps = 0.0;
     args->owns->sheet_drag->held = 0;
-    if ((editor->mode != R2D_SKELETON_EDITOR_ANIMATE) || (args->state->play->span.frames == 0u))
+    SkeletonKeysPut put = {.timelines = args->timelines,
+                           .lines = args->lines,
+                           .lines_count = args->lines_count,
+                           .place = skeleton_read_place(&(SkeletonReadCfg){.state = args->state})};
+    if ((editor->mode != R2D_SKELETON_EDITOR_ANIMATE) ||
+        !skeleton_call_keys_picked(&(SkeletonCallCfg){
+            .state = args->state, .owns = args->owns, .kept = skeleton_call_pose_kept, .context = &put}))
     {
         return 0;
     }
-    SkeletonKeysPut put = {args->timelines, args->lines, args->lines_count, 0};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key,
-                     .each = skeleton_call_pose_text_taken_used,
-                     .context = &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                   .context = &put});
-    return put.put && skeleton_step_keys_placed_written(
-                          &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = args->drag});
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = editor->key,
+        .use = skeleton_text_use,
+        .context = &(SkeletonTextUse){skeleton_call_pose_text_keyed_used,
+                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &put}});
+    return put.put && skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
+                                                                    .owns = args->owns,
+                                                                    .write = REDDO2D_DOPESHEET_MOVED,
+                                                                    .shift = 0.0,
+                                                                    .drag = args->drag});
 }
 
 int skeleton_step_key_shown(const SkeletonStepCfg *args)

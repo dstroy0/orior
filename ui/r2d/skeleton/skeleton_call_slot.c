@@ -402,11 +402,8 @@ void skeleton_call_separate_cleared(const SkeletonCallCfg *args)
 
 void skeleton_call_separate_skeleton_used(const SkeletonCallCfg *args)
 {
-    const EachTextLengthCfg *const text = (const EachTextLengthCfg *)args->context;
-    SeparatePress *const press = (SeparatePress *)text->context;
+    SeparatePress *const press = (SeparatePress *)args->context;
     R2dSkeletonTake *const take = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    skeleton_call_keys_body_taken(&(SkeletonCallCfg){
-        .state = args->state, .owns = args->owns, .skeleton = args->skeleton, .context = args->context});
     const unsigned int animation =
         skeleton_read_animation_found(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton});
     press->changed =
@@ -424,27 +421,20 @@ void skeleton_call_separate_skeleton_used_used(const void *call, const Reddo2dSk
     skeleton_call_separate_skeleton_used(&own);
 }
 
-void skeleton_call_separate_text_read(const SkeletonCallCfg *args)
+int skeleton_call_separate_kept(const void *context, const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
 {
-    // the context of the read is not const, and the use reads the text through it and writes nothing
-    skeleton_text_read(
-        &(SkeletonTextCfg){.key = args->state->editor->key,
-                           .text = args->args->text,
-                           .length = args->args->length,
-                           .use = skeleton_text_use,
-                           .context = &(SkeletonTextUse){skeleton_call_separate_skeleton_used_used,
-                                                         &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                         (void *)args->args}});
-}
-
-void skeleton_call_separate_text_read_used(const EachTextLengthCfg *args)
-{
-    const SkeletonTextUse *const held = (const SkeletonTextUse *)args->context;
-    EachTextLengthCfg text = *args;
-    text.context = held->context;
-    SkeletonCallCfg own = *(const SkeletonCallCfg *)held->call;
-    own.args = &text;
-    skeleton_call_separate_text_read(&own);
+    (void)skeleton;
+    const SeparatePress *const press = (const SeparatePress *)context;
+    const unsigned int kind = REDDO2D_SKELETON_KIND(key->target);
+    const unsigned int place = REDDO2D_SKELETON_INDEX(key->target);
+    const int colored = (kind == REDDO2D_SKELETON_SLOT) && (key->timeline >= REDDO2D_TIMELINE_RGBA) &&
+                        (key->timeline <= REDDO2D_TIMELINE_RGB2) && (place == press->slot);
+    const int moves =
+        (kind == REDDO2D_SKELETON_BONE) &&
+        (EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = key->timeline) == press->tool) &&
+        EMBED_CALL(r2d_skeleton_bits.held, R2dSkeletonBitsCfg, .bits_read = press->picks,
+                   .words = REDDO2D_POSE_BONE_WORDS, .at = place);
+    return colored || moves;
 }
 
 void skeleton_call_sequence_read(const SkeletonCallCfg *args)

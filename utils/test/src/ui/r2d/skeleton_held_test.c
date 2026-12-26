@@ -237,6 +237,85 @@ static void replace_checked(void)
     view_ended(key);
 }
 
+// whether the key `key` stands at the seconds at `context`
+static int time_kept(const void *context, const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
+{
+    (void)skeleton;
+    return key->time == *(const double *)context;
+}
+
+// A hold on the keys at `time` seconds of the view `key`, with their count in `count_out`: 1, or 0
+static int time_held(const char *key, double time, unsigned int *count_out, unsigned int *length_out)
+{
+    const int held = EMBED_CALL(r2d_skeleton_held.picked, R2dSkeletonHeldCfg, .key = key, .animation = "walk",
+                                .kept = time_kept, .context = &time);
+    *count_out = EMBED_CALL(r2d_skeleton_held.keys, R2dSkeletonHeldCfg, .entries_out = s_entries,
+                            .entries_room = CHECK_FRAMES + 1u, .lines_text_out = s_lines_text,
+                            .text_room = sizeof(s_lines_text), .length_out = length_out);
+    return held;
+}
+
+static void picked_checked(void)
+{
+    file_written("skel/picked.skeleton", s_hero);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/picked.skeleton", key_text);
+    unsigned int count = 0u;
+    unsigned int length = 0u;
+    cli_check(time_held(key, 0.7, &count, &length) && (count == 0u), "a hold on a time with no key is a hold too");
+    // a new key at a time of its own
+    static const char s_new[] = "b.rotate(deg 6)\n";
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_lines_text, .src = s_new, .bytes = sizeof(s_new) - 1u);
+    s_entries[0] = (Reddo2dDopesheetEntry){.time = 0.7,
+                                           .bezier = {0.0f, 0.0f, 1.0f, 1.0f},
+                                           // the statement is a few bytes
+                                           .bytes = (unsigned int)(sizeof(s_new) - 1u),
+                                           .lines = 1u,
+                                           .timeline = REDDO2D_TIMELINE_ROTATE,
+                                           .curves = 1u,
+                                           .values = {6.0f},
+                                           .span = 1.0};
+    const R2dSkeletonHeldCfg put = {.entries = s_entries,
+                                    .entries_count = 1u,
+                                    .lines_text = s_lines_text,
+                                    .write = REDDO2D_DOPESHEET_MOVED,
+                                    .factor = 1.0};
+    unsigned int selected[3] = {7u, 10u, 12u};
+    cli_check(r2d_skeleton_held.replaced(&put) && view_holds(key, "time 0.7\nb.rotate(deg 6)\ntime 1 curve") &&
+                  kept_stands(key),
+              "a new key goes in at a time with no key");
+    cli_check(
+        (EMBED_CALL(r2d_skeleton_held.followed, R2dSkeletonHeldCfg, .lines_out = selected, .lines_count = 3u) == 3u) &&
+            (selected[0] == 7u) && (selected[1] == 10u) && (selected[2] == 14u),
+        "the lines of the other keys follow the edit");
+    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    // two keys in place of one, then none
+    cli_check(time_held(key, 0.5, &count, &length) && (count == 1u), "a hold on a time has the key there");
+    s_entries[1] = s_entries[0];
+    s_entries[1].from = length;
+    s_entries[1].bytes = (unsigned int)(sizeof(s_new) - 1u);
+    s_entries[1].values[0] = 6.0f;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_lines_text + length, .src = s_new, .bytes = sizeof(s_new) - 1u);
+    R2dSkeletonHeldCfg both = put;
+    both.entries_count = 2u;
+    selected[1] = 10u;
+    selected[2] = 12u;
+    cli_check(r2d_skeleton_held.replaced(&both) &&
+                  view_holds(key, "time 0.5\na.rotate(deg 3)\nb.rotate(deg 6)\ntime 1 curve") && kept_stands(key),
+              "two keys can take the place of one");
+    cli_check(
+        (EMBED_CALL(r2d_skeleton_held.followed, R2dSkeletonHeldCfg, .lines_out = selected, .lines_count = 3u) == 2u) &&
+            (selected[0] == 7u) && (selected[1] == 13u),
+        "the line of a key of the hold leaves the list");
+    both.entries_count = 0u;
+    cli_check(r2d_skeleton_held.replaced(&both) && view_holds(key, "b.rotate(deg 2)\ntime 1 curve") && kept_stands(key),
+              "a key that the caller has no more goes out");
+    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    cli_check(view_holds(key, s_hero), "one undo gives the key back");
+    r2d_skeleton_held.released();
+    view_ended(key);
+}
+
 static void large_checked(void)
 {
     VerbaLinea out = mmgr_line_over(s_large, sizeof(s_large));
@@ -318,6 +397,7 @@ int program_main(int word_count, char **words)
     drag_checked();
     copy_checked();
     replace_checked();
+    picked_checked();
     large_checked();
     return room_ended(&room);
 }

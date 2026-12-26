@@ -171,9 +171,10 @@ int r2d_skeleton_key_put_colors(const R2dSkeletonKeyPutCfg *args)
             }
             Reddo2dDopesheetCfg key = key_begun(args);
             key.slot = slot;
-            key.timeline =
-                EMBED_CALL(r2d_skeleton_key_put_color_timeline, R2dSkeletonKeyPutCfg, .skeleton = args->skeleton,
-                           .animation = args->animation, .at = slot, .changed = part, .apart = args->faded[slot]);
+            key.timeline = EMBED_CALL(r2d_skeleton_key_put_color_timeline, R2dSkeletonKeyPutCfg,
+                                      .skeleton = (args->whole != NULL) ? args->whole : args->skeleton,
+                                      .animation = (args->whole != NULL) ? args->whole_animation : args->animation,
+                                      .at = slot, .changed = part, .apart = args->faded[slot]);
             key.numbers_read = numbers;
             kept = reddo2d_dopesheet.colored(&key);
         }

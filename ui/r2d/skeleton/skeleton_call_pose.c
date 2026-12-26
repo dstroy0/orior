@@ -246,49 +246,99 @@ void skeleton_call_exporter_followed(const SkeletonCallCfg *args)
     }
 }
 
+int skeleton_call_pose_kept(const void *context, const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
+{
+    const SkeletonKeysPut *const put = (const SkeletonKeysPut *)context;
+    return EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg, .seconds = key->time, .fps = skeleton->fps) ==
+           put->place;
+}
+
+// The skeleton `skeleton` with the keys of its animation `animation` at the place of `put` alone, into `made`. The keys
+// go into a temporary cell, which the caller gives back, and the animation into `alone`. NULL where the pool has no
+// room
+static Reddo2dKey *pose_frame_made(const Reddo2dSkeleton *skeleton, unsigned int animation, const SkeletonKeysPut *put,
+                                   unsigned int count, Reddo2dSkeleton *made, Reddo2dAnimation *alone)
+{
+    Reddo2dKey *const keys =
+        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(Reddo2dKey), g_skeleton_owner);
+    const Reddo2dAnimation *const held = &skeleton->animations[animation];
+    unsigned int taken = 0u;
+    for (unsigned int at = 0u; (keys != NULL) && (at < held->keys) && (taken < count); at += 1u)
+    {
+        const Reddo2dKey *const key = &skeleton->keys[held->first_key + at];
+        if (skeleton_call_pose_kept(put, skeleton, key))
+        {
+            keys[taken] = *key;
+            taken += 1u;
+        }
+    }
+    *alone = *held;
+    alone->first_key = 0u;
+    alone->keys = taken;
+    *made = *skeleton;
+    made->animations = alone;
+    made->count.animations = 1u;
+    made->keys = keys;
+    made->count.keys = taken;
+    return keys;
+}
+
 void skeleton_call_pose_text_keyed(const SkeletonCallCfg *args)
 {
-    const EachTextLengthCfg *const text = (const EachTextLengthCfg *)args->context;
-    SkeletonKeysPut *const put = (SkeletonKeysPut *)text->context;
+    SkeletonKeysPut *const put = (SkeletonKeysPut *)args->context;
     R2dSkeletonTake *const take = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    skeleton_call_keys_body_taken(&(SkeletonCallCfg){
-        .state = args->state, .owns = args->owns, .skeleton = args->skeleton, .context = args->context});
-    Reddo2dPose *const pose =
-        (take->fps > 0.0) ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner) : NULL;
-    if (pose == NULL)
-    {
-        return;
-    }
-    skeleton_work_posed(
-        &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton, .pose_out = pose});
     const unsigned int animation =
         skeleton_read_animation_found(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton});
-    unsigned int any = 0u;
-    const R2dSkeletonKeyPutCfg keys = {.take = take,
-                                       .skeleton = args->skeleton,
-                                       .animation = animation,
-                                       .frame = args->state->play->at,
-                                       .part = skeleton_read_part(&(SkeletonReadCfg){.state = args->state}),
-                                       .pose = pose,
-                                       .any = &any,
-                                       .timelines = put->timelines,
-                                       .places_read = put->lines,
-                                       .count = put->lines_count};
-    if (put->lines != NULL)
+    // a put of a key looks at the keys of its frame, which are those of the take
+    Reddo2dSkeleton frame;
+    Reddo2dAnimation alone;
+    Reddo2dKey *const keyed = (animation != REDDO2D_NONE)
+                                  ? pose_frame_made(args->skeleton, animation, put, take->count, &frame, &alone)
+                                  : NULL;
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner);
+    if ((pose != NULL) && (keyed != NULL))
     {
-        r2d_skeleton_key_put.lines(&keys);
+        skeleton_work_posed(
+            &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton, .pose_out = pose});
+        unsigned int any = 0u;
+        const R2dSkeletonKeyPutCfg keys = {.take = take,
+                                           .skeleton = &frame,
+                                           .animation = 0u,
+                                           .whole = args->skeleton,
+                                           .whole_animation = animation,
+                                           .frame = args->state->play->at,
+                                           .part = skeleton_read_part(&(SkeletonReadCfg){.state = args->state}),
+                                           .pose = pose,
+                                           .any = &any,
+                                           .timelines = put->timelines,
+                                           .places_read = put->lines,
+                                           .count = put->lines_count};
+        if (put->lines != NULL)
+        {
+            R2dSkeletonKeyPutCfg shown = keys;
+            shown.skeleton = args->skeleton;
+            shown.animation = animation;
+            r2d_skeleton_key_put.lines(&shown);
+        }
+        const int kept = r2d_skeleton_key_put.bones(&keys) &&
+                         skeleton_read_deform_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
+                         skeleton_read_visible_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
+                         skeleton_read_inherit_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
+                         skeleton_read_slot_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
+                         skeleton_read_drawn_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
+                         skeleton_read_event_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
+                         skeleton_read_constraint_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
+                         skeleton_read_sequence_put(&(SkeletonReadCfg){.state = args->state, .put = &keys});
+        put->put = kept && (any != 0u);
     }
-    const int kept = r2d_skeleton_key_put.bones(&keys) &&
-                     skeleton_read_deform_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
-                     skeleton_read_visible_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
-                     skeleton_read_inherit_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
-                     skeleton_read_slot_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
-                     skeleton_read_drawn_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
-                     skeleton_read_event_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
-                     skeleton_read_constraint_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
-                     skeleton_read_sequence_put(&(SkeletonReadCfg){.state = args->state, .put = &keys});
-    put->put = kept && (any != 0u);
-    g_platform_guard->buf_release(pose, g_skeleton_owner);
+    if (pose != NULL)
+    {
+        g_platform_guard->buf_release(pose, g_skeleton_owner);
+    }
+    if (keyed != NULL)
+    {
+        g_platform_guard->buf_release(keyed, g_skeleton_owner);
+    }
 }
 
 void skeleton_call_pose_text_keyed_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
@@ -297,29 +347,6 @@ void skeleton_call_pose_text_keyed_used(const void *call, const Reddo2dSkeleton 
     own.skeleton = skeleton;
     own.context = context;
     skeleton_call_pose_text_keyed(&own);
-}
-
-void skeleton_call_pose_text_taken(const SkeletonCallCfg *args)
-{
-    // the context of the read is not const, and the use reads the text through it and writes nothing
-    skeleton_text_read(
-        &(SkeletonTextCfg){.key = args->state->editor->key,
-                           .text = args->args->text,
-                           .length = args->args->length,
-                           .use = skeleton_text_use,
-                           .context = &(SkeletonTextUse){skeleton_call_pose_text_keyed_used,
-                                                         &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                         (void *)args->args}});
-}
-
-void skeleton_call_pose_text_taken_used(const EachTextLengthCfg *args)
-{
-    const SkeletonTextUse *const held = (const SkeletonTextUse *)args->context;
-    EachTextLengthCfg text = *args;
-    text.context = held->context;
-    SkeletonCallCfg own = *(const SkeletonCallCfg *)held->call;
-    own.args = &text;
-    skeleton_call_pose_text_taken(&own);
 }
 
 int skeleton_call_preview_animated_called(const SkeletonCallCfg *args)

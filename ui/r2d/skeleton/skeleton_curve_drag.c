@@ -103,15 +103,6 @@ void r2d_skeleton_curve_drag_begun(const R2dSkeletonCurveDragCfg *args)
     drag->shift = 0.0;
     drag->rise = 0.0f;
     drag->written = 0;
-    drag->placed = args->cursor != NULL;
-    const Position cursor = drag->placed ? *args->cursor : (Position){0ULL, 0ULL};
-    const unsigned long long end = (unsigned long long)take->body.line - 1ULL + take->lines;
-    // a line of a text that reads as a skeleton is far inside an unsigned int
-    drag->cursor_entry = EMBED_CALL(r2d_skeleton_take.found, R2dSkeletonTakeCfg, .take_read = take,
-                                    .line = (unsigned int)(cursor.line + 1ULL));
-    drag->after = cursor.line >= end;
-    drag->cursor_line = drag->after ? (cursor.line - end) : cursor.line;
-    drag->cursor_column = cursor.col;
 }
 
 void r2d_skeleton_curve_drag_anchored(const R2dSkeletonCurveDragCfg *args)
@@ -170,15 +161,4 @@ void r2d_skeleton_curve_drag_gripped(const R2dSkeletonCurveDragCfg *args)
     drag->origin[0] = key->handles[2u * args->side];
     drag->origin[1] = key->handles[(2u * args->side) + 1u];
     drag->handle = args->side;
-}
-
-unsigned long long r2d_skeleton_curve_drag_line(const R2dSkeletonCurveDragCfg *args)
-{
-    const R2dSkeletonTake *const take = args->take_read;
-    const R2dSkeletonCurveDrag *const drag = args->drag;
-    const unsigned long long first = (unsigned long long)take->body.line - 1ULL;
-    const int on_key = (drag->cursor_entry != REDDO2D_NONE) && (take->entries[drag->cursor_entry].line != REDDO2D_NONE);
-    return on_key        ? (first + take->entries[drag->cursor_entry].line)
-           : drag->after ? (first + take->lines + drag->cursor_line)
-                         : drag->cursor_line;
 }

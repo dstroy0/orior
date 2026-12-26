@@ -215,6 +215,58 @@ static void skeleton_make_store_curves(const SkeletonMakeCfg *args, R2dSkeletonG
                                           .context = &(SkeletonTextUse){store_used, args, curves}});
 }
 
+// The lines of the body of an animation from 1: the first, and the `end` after the last. Both are 0 for none
+typedef struct
+{
+    const char *name;
+    unsigned int first;
+    unsigned int end;
+} StoreBody;
+
+static void store_body_used(const Reddo2dSkeleton *skeleton, void *context)
+{
+    StoreBody *const body = (StoreBody *)context;
+    const unsigned int place =
+        EMBED_CALL(reddo2d_skeleton_line.named, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                   .kind = REDDO2D_SKELETON_ANIMATION, .name = body->name);
+    if (place != REDDO2D_NONE)
+    {
+        body->first = skeleton->animations[place].line + 1u;
+        body->end = skeleton->animations[place].end_line;
+    }
+}
+
+// The lines of the body of the active animation put onto `text`, each with its line end, and their places into `body`.
+// 1, or 0 where the text does not read
+static int store_body_taken(const SkeletonMakeCfg *args, StoreBody *body, PlatformText *text)
+{
+    const char *const key = args->state->editor->key;
+    *body = (StoreBody){.name = args->state->play->span.name};
+    if (args->state->play->span.frames != 0u)
+    {
+        skeleton_text_used(&(SkeletonTextCfg){.key = key, .use = store_body_used, .context = body});
+    }
+    // the lines of a skeleton count from 1, and those of a document from 0
+    const int read =
+        (body->first != 0u) &&
+        ((body->first == body->end) || EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = key,
+                                                  .first = (unsigned long long)body->first - 1ULL,
+                                                  .last = (unsigned long long)body->end - 2ULL, .out = &text->line));
+    if (read && (body->first != body->end))
+    {
+        mmgr_line_ch(&text->line, '\n');
+    }
+    return read && mmgr_line_ok(&text->line);
+}
+
+// the lines at `from` put in place of those of `to`: 1, or 0 with no room
+static int store_text_put(PlatformText *to, const PlatformText *from)
+{
+    platform_text_reset(to);
+    (void)mmgr_line_put_n(&to->line, from->cell, (size_t)platform_text_size(from));
+    return mmgr_line_ok(&to->line);
+}
+
 int skeleton_make_graph_stored(const SkeletonMakeCfg *args)
 {
     GraphStore *const store = args->owns->graph_store;
@@ -225,14 +277,18 @@ int skeleton_make_graph_stored(const SkeletonMakeCfg *args)
         skeleton_edit_store_matched(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
         return 1;
     }
-    if (!skeleton_call_keys_whole_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
+    if (!store->begun)
+    {
+        platform_text_begun(&store->text, REDDO2D_FILE_BYTES, platform_owner_place(g_skeleton_owner),
+                            PLATFORM_TIER_MOVABLE);
+        store->begun = 1;
+    }
+    platform_text_reset(&store->text);
+    StoreBody body;
+    if (!store_body_taken(args, &body, &store->text))
     {
         return 0;
     }
-    const R2dSkeletonTake *const take =
-        skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = store->text, .src = take->text, .bytes = take->length);
-    store->length = take->length;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = store->animation, .src = args->state->play->span.name,
                .cap = REDDO2D_CHAIN_BYTES);
     skeleton_make_store_curves(args, &store->curves);
@@ -243,54 +299,46 @@ int skeleton_make_graph_stored(const SkeletonMakeCfg *args)
 
 int skeleton_make_graph_swapped(const SkeletonMakeCfg *args)
 {
-    const SkeletonEditor *const editor = args->state->editor;
     GraphStore *const store = args->owns->graph_store;
     skeleton_edit_curve_released(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
-    const int same = store->held && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = store->animation,
-                                               .other = args->state->play->span.name, .cap = REDDO2D_CHAIN_BYTES);
-    if (!same || !skeleton_call_keys_whole_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
+    if (!store->held || !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = store->animation,
+                                    .other = args->state->play->span.name, .cap = REDDO2D_CHAIN_BYTES))
     {
         return 0;
     }
-    const R2dSkeletonTake *const take =
-        skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    // The curves of the body in the text go into a temporary cell before the write. The store takes them, and the
-    // body, only where the view takes the write
+    // The curves and the lines of the body in the text go into temporary cells before the write. The store takes them
+    // only where the view takes the write
     R2dSkeletonGraphCurves *const curves =
         g_platform_guard->temporary_buf_alloc(sizeof(R2dSkeletonGraphCurves), g_skeleton_owner);
-    char *const kept = g_platform_guard->temporary_buf_alloc((size_t)take->length + 1u, g_skeleton_owner);
-    int taken = (curves != NULL) && (kept != NULL);
+    PlatformText kept;
+    platform_text_begun(&kept, REDDO2D_FILE_BYTES, platform_owner_place(g_skeleton_owner), PLATFORM_TIER_TEMPORARY);
+    StoreBody body;
+    int taken = (curves != NULL) && (kept.cell != NULL) && store_body_taken(args, &body, &kept);
     if (taken)
     {
         skeleton_make_store_curves(args, curves);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = take->text, .bytes = take->length);
-        const unsigned long long first = (unsigned long long)take->body.line - 1ULL;
         const ViewInput replaced = {.type = VIEW_REPLACE,
-                                    .text = store->text,
-                                    .length = store->length,
-                                    .from = {first, 0ULL},
-                                    .to = {first + take->lines, 0ULL},
+                                    .text = platform_text_bytes(&store->text),
+                                    .length = platform_text_size(&store->text),
+                                    .from = {(unsigned long long)body.first - 1ULL, 0ULL},
+                                    .to = {(unsigned long long)body.end - 1ULL, 0ULL},
                                     .drag = VIEW_DRAG_NONE};
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-        const unsigned int length = take->length;
-        taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = editor->key, .input = &replaced,
-                           .err_msg = &err_msg) != 0;
+        taken = (replaced.text != NULL) &&
+                (EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->state->editor->key, .input = &replaced,
+                            .err_msg = &err_msg) != 0);
         if (taken)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = store->text, .src = kept, .bytes = length);
-            store->length = length;
+            store->held = store_text_put(&store->text, &kept);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &store->curves, .src = curves,
                        .bytes = sizeof(R2dSkeletonGraphCurves));
         }
     }
-    void *const cells[2] = {kept, curves};
-    for (unsigned int at = 0u; at < 2u; at += 1u)
+    platform_text_ended(&kept);
+    if (curves != NULL)
     {
-        if (cells[at] != NULL)
-        {
-            g_platform_guard->buf_release(cells[at], g_skeleton_owner);
-        }
+        g_platform_guard->buf_release(curves, g_skeleton_owner);
     }
     if (!taken)
     {

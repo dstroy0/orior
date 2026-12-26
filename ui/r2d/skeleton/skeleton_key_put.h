@@ -52,7 +52,10 @@ typedef struct R2dSkeletonKeyPutCfg R2dSkeletonKeyPutCfg;
 
 // Each put gives a key to each change with a bit in `bits_read` or `keying`, at the frame `frame` and the part `part`
 // after it. The keys go into the take `take` of the animation `animation` of `skeleton`. A put with a key sets `any` to
-// 1. The answer is 1, or 0 where the take has no room
+// 1. The answer is 1, or 0 where the take has no room.
+//
+// `skeleton` can have the keys of that frame alone. `whole` then has each key, with its animation `whole_animation`. It
+// is NULL where `skeleton` has them
 //
 // the local values of each bone in `pose`, on the timelines whose bits `timelines` holds for the bone
 int r2d_skeleton_key_put_bones(const R2dSkeletonKeyPutCfg *args);
@@ -94,6 +97,8 @@ struct R2dSkeletonKeyPutCfg
     R2dSkeletonTake *take;
     const Reddo2dSkeleton *skeleton;
     unsigned int animation;
+    const Reddo2dSkeleton *whole;
+    unsigned int whole_animation;
     unsigned int frame;
     unsigned int part;
     const Reddo2dPose *pose;

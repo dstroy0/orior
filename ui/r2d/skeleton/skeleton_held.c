@@ -12,6 +12,7 @@
 #include "../../../includes/develop/editor/view.h"
 #include "../../../includes/reddo/reddo2d/dopesheet_edit.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
+#include "../../../includes/reddo/reddo2d/statement.h"
 #include "skeleton_editor.h"
 #include "skeleton_sorted.h"
 #include "skeleton_text.h"
@@ -24,7 +25,7 @@
 //
 // `now` is the place of the last edit. Then come the animation, the view, and the serial of its text after the last
 // edit. `begun` is 1 after the first write into the text. `taken` is 1 while the hold has keys, and `made` once the
-// cells have their owner
+// cells have their owner. `puts` counts the edits that the text took
 typedef struct
 {
     PlatformArray places;
@@ -40,6 +41,7 @@ typedef struct
     int begun;
     int taken;
     int made;
+    unsigned int puts;
 } SkeletonHeld;
 
 // only the thread of the window reads and writes it
@@ -83,6 +85,7 @@ static void held_cells(int begins)
     s_held.taken = 0;
     s_held.begun = 0;
     s_held.now = 0u;
+    s_held.puts = 0u;
 }
 
 void r2d_skeleton_held_released(void)
@@ -124,8 +127,11 @@ static void held_found(const Reddo2dSkeleton *skeleton, void *context)
     {
         const unsigned int place = animation->first_key + at;
         const Reddo2dKey *const key = &skeleton->keys[place];
-        if (EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->lines_read,
-                       .count = args->lines_count, .bytes = sizeof(unsigned int), .name = key->line))
+        const int takes = (args->kept != NULL) ? args->kept(args->context, skeleton, key)
+                                               : EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg,
+                                                            .src = args->lines_read, .count = args->lines_count,
+                                                            .bytes = sizeof(unsigned int), .name = key->line);
+        if (takes)
         {
             found->whole = platform_array_appended(found->places, &place);
             least = (key->time < least) ? key->time : least;
@@ -139,7 +145,10 @@ static void held_found(const Reddo2dSkeleton *skeleton, void *context)
     {
         *args->duration_out = animation->duration;
     }
-    *args->least_out = least;
+    if (args->least_out != NULL)
+    {
+        *args->least_out = least;
+    }
 }
 
 // a line of the text of the view `context` as it is now
@@ -172,17 +181,21 @@ static int held_lines_taken(const char *key, unsigned int animation, const Platf
     return whole;
 }
 
-// room in the skeleton for the new keys of the hold, by the count that the read of a text takes: 1, or 0
-static int held_roomed(void)
+// room in the skeleton for the `length` bytes of keys at `text`, by the count that the read of a text takes: 1, or 0
+static int held_roomed(const char *text, unsigned int length)
 {
     Reddo2dSkeletonCounts more;
-    const char *const text = platform_text_bytes(&s_held.text);
     return (text != NULL) &&
-           (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text,
-                       // a text of keys is below REDDO2D_FILE_BYTES, which an unsigned int holds
-                       .length = (unsigned int)platform_text_size(&s_held.text),
+           (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
                        .counts_out = &more) == REDDO2D_READ) &&
            skeleton_text_roomed(s_held.key, &more);
+}
+
+// room in the skeleton for the keys of the hold with their lines: 1, or 0
+static int held_text_roomed(void)
+{
+    // a text of keys is below REDDO2D_FILE_BYTES, which an unsigned int holds
+    return held_roomed(platform_text_bytes(&s_held.text), (unsigned int)platform_text_size(&s_held.text));
 }
 
 // a new hold on the view of `args` with no key yet: 1, or 0 where no view has it
@@ -214,10 +227,25 @@ unsigned int r2d_skeleton_held_taken(const R2dSkeletonHeldCfg *args)
     {
         s_held.taken = held_lines_taken(args->key, found.animation, &s_held.places, &s_held.fresh, &s_held.text,
                                         args->timelines, &s_held.homes) &&
-                       held_roomed();
+                       held_text_roomed();
     }
     // the keys of a skeleton are below REDDO2D_KEY_GROUPS
     return s_held.taken ? (unsigned int)s_held.places.count : 0u;
+}
+
+int r2d_skeleton_held_picked(const R2dSkeletonHeldCfg *args)
+{
+    if (!held_opened(args))
+    {
+        r2d_skeleton_held_released();
+        return 0;
+    }
+    HeldFound found = {.args = args, .places = &s_held.places, .animation = REDDO2D_NONE};
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->key, .use = held_found, .context = &found});
+    s_held.animation = found.animation;
+    s_held.taken = found.whole && held_lines_taken(args->key, found.animation, &s_held.places, &s_held.fresh,
+                                                   &s_held.text, args->timelines, &s_held.homes);
+    return s_held.taken;
 }
 
 // the new keys of the caller put into the hold, with the skeleton of the text
@@ -241,7 +269,7 @@ unsigned int r2d_skeleton_held_given(const R2dSkeletonHeldCfg *args)
     }
     // the context of the read is not const, and the use reads the parameters through it and writes none of them
     skeleton_text_used(&(SkeletonTextCfg){.key = args->key, .use = held_filled, .context = (void *)args});
-    s_held.taken = s_held.taken && held_roomed();
+    s_held.taken = s_held.taken && held_text_roomed();
     // the new keys of a hold are below REDDO2D_KEY_GROUPS
     return s_held.taken ? (unsigned int)s_held.fresh.count : 0u;
 }
@@ -412,6 +440,7 @@ static int held_changed(const R2dSkeletonHeldCfg *args, Reddo2dSkeleton *skeleto
     DocumentMarks marks;
     s_held.taken = !written || document_marks(s_held.key, &marks);
     s_held.serial = (written && s_held.taken) ? marks.serial : s_held.serial;
+    s_held.puts += written ? 1u : 0u;
     return written;
 }
 
@@ -481,7 +510,7 @@ unsigned int r2d_skeleton_held_keys(const R2dSkeletonHeldCfg *args)
     if (!s_held.taken || (s_held.fresh.count > args->entries_room) || (bytes > args->text_room) ||
         ((bytes != 0ULL) && !platform_text_read(&s_held.text, 0ULL, args->lines_text_out, bytes)))
     {
-        return 0u;
+        return REDDO2D_NONE;
     }
     int whole = 1;
     // the count is at most the room of the caller, which an unsigned int holds
@@ -491,18 +520,20 @@ unsigned int r2d_skeleton_held_keys(const R2dSkeletonHeldCfg *args)
         whole = platform_array_read(&s_held.fresh, at, &args->entries_out[at]);
     }
     *args->length_out = (unsigned int)bytes;
-    return whole ? count : 0u;
+    return whole ? count : REDDO2D_NONE;
 }
 
 // The state of a replace. First come its parameters, the keys of the hold at the press, and the place of each with
-// their count. Then come the places of the keys that go out, and the keys that come in with their lines. `from` is the
-// place in the keys of the caller of each key that comes in
+// their count. `seen` is 1 for each of those that a key of the caller has the line of. Then come the places of the keys
+// that go out, and the keys that come in with their lines. `from` is the place in the keys of the caller of each key
+// that comes in
 typedef struct
 {
     const R2dSkeletonHeldCfg *args;
     const Reddo2dDopesheetEntry *press;
     const unsigned int *homes;
     unsigned int count;
+    unsigned int *seen;
     unsigned int *places;
     unsigned int gone;
     Reddo2dDopesheetEntry *fresh;
@@ -510,6 +541,22 @@ typedef struct
     unsigned int come;
     PlatformText text;
 } HeldReplace;
+
+// The place among the `count` keys at `press` of the key whose statement is at `line`, REDDO2D_NONE for none. The keys
+// lie in the order of the text
+static unsigned int held_press_found(const Reddo2dDopesheetEntry *press, unsigned int count, unsigned int line)
+{
+    unsigned int low = 0u;
+    unsigned int high = count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) >> 1u);
+        const int below = press[middle].statement < line;
+        low = below ? (middle + 1u) : low;
+        high = below ? high : middle;
+    }
+    return ((low < count) && (press[low].statement == line)) ? low : REDDO2D_NONE;
+}
 
 // whether the key `now` is still the key `press`, but for its selection and its line after a write
 static int held_same(const Reddo2dDopesheetEntry *press, const Reddo2dDopesheetEntry *now)
@@ -532,53 +579,109 @@ static double held_time(const R2dSkeletonHeldCfg *args, const Reddo2dDopesheetEn
     return (time > 0.0) ? time : 0.0;
 }
 
-// the keys of the caller that changed, or that the write changes, put into the lists of the replace
+// The key `at` of the caller put into the keys that come in, with its lines from `from` to before `to` of them
+static void held_piece_put(HeldReplace *replace, unsigned int at, unsigned int line, unsigned int from, unsigned int to,
+                           unsigned int lines)
+{
+    const R2dSkeletonHeldCfg *const args = replace->args;
+    const Reddo2dDopesheetEntry *const entry = &args->entries[at];
+    Reddo2dDopesheetEntry *const fresh = &replace->fresh[replace->come];
+    *fresh = *entry;
+    fresh->time = held_time(args, entry);
+    fresh->statement = line;
+    // a text of keys is below REDDO2D_FILE_BYTES, which an unsigned int holds
+    fresh->from = (unsigned int)platform_text_size(&replace->text);
+    fresh->bytes = to - from;
+    fresh->lines = lines;
+    fresh->lead = (from == entry->from) ? entry->lead : 0u;
+    (void)mmgr_line_put_n(&replace->text.line, args->lines_text + from, to - from);
+    replace->from[replace->come] = at;
+    replace->come += 1u;
+}
+
+// The key `at` of the caller put into the keys that come in, at the line `line` of the text. A key of the draw order
+// has a statement for each `slot` that moves, and each of them comes in as a key of its own
+static void held_entry_put(HeldReplace *replace, unsigned int at, unsigned int line)
+{
+    const Reddo2dDopesheetEntry *const entry = &replace->args->entries[at];
+    const char *const text = replace->args->lines_text;
+    const unsigned int end = entry->from + entry->bytes;
+    unsigned int from = entry->from;
+    unsigned int lines = 0u;
+    unsigned int statements = 0u;
+    for (unsigned int walk = from; (entry->timeline == REDDO2D_TIMELINE_DRAWORDER) && (walk < end);)
+    {
+        const StatementLine read = statement_line(text, end, walk);
+        const int states = (read.length != 0u) && (read.text[0] != ';');
+        if (states && (statements != 0u))
+        {
+            held_piece_put(replace, at, line, from, walk, lines);
+            from = walk;
+            lines = 0u;
+        }
+        statements += (unsigned int)states;
+        lines += 1u;
+        walk = read.next;
+    }
+    held_piece_put(replace, at, line, from, end, (statements != 0u) ? lines : entry->lines);
+}
+
+// the keys of the caller that changed, or that the write changes, put into the lists of the replace. A key of the hold
+// that the caller has no more goes out
 static void held_listed(HeldReplace *replace)
 {
     const R2dSkeletonHeldCfg *const args = replace->args;
     for (unsigned int at = 0u; at < args->entries_count; at += 1u)
     {
         const Reddo2dDopesheetEntry *const entry = &args->entries[at];
-        const int stood = at < replace->count;
+        // no statement of a key is at the line 0
+        const unsigned int home = held_press_found(replace->press, replace->count, entry->statement);
+        const int stood = home != REDDO2D_NONE;
+        const int first = stood && (replace->seen[home] == 0u);
         const int selected = entry->selected != 0u;
-        if (stood && !selected && held_same(&replace->press[at], entry))
-        {
-            continue;
-        }
         if (stood)
         {
-            replace->places[replace->gone] = replace->homes[at];
-            replace->gone += 1u;
+            replace->seen[home] = 1u;
         }
-        if (selected && (args->write == REDDO2D_DOPESHEET_DELETED))
+        if (first && !selected && held_same(&replace->press[home], entry))
         {
             continue;
         }
-        Reddo2dDopesheetEntry *const fresh = &replace->fresh[replace->come];
-        *fresh = *entry;
-        fresh->time = held_time(args, entry);
-        fresh->statement = stood ? entry->statement : REDDO2D_NONE;
-        // a text of keys is below REDDO2D_FILE_BYTES, which an unsigned int holds
-        fresh->from = (unsigned int)platform_text_size(&replace->text);
-        (void)mmgr_line_put_n(&replace->text.line, args->lines_text + entry->from, entry->bytes);
-        replace->from[replace->come] = at;
-        replace->come += 1u;
+        if (first)
+        {
+            replace->places[replace->gone] = replace->homes[home];
+            replace->gone += 1u;
+        }
+        if (!selected || (args->write != REDDO2D_DOPESHEET_DELETED))
+        {
+            held_entry_put(replace, at, stood ? entry->statement : REDDO2D_NONE);
+        }
+    }
+    for (unsigned int home = 0u; home < replace->count; home += 1u)
+    {
+        replace->places[replace->gone] = replace->homes[home];
+        // a key that the caller has adds nothing
+        replace->gone += (replace->seen[home] == 0u) ? 1u : 0u;
     }
 }
 
 int r2d_skeleton_held_replaced(const R2dSkeletonHeldCfg *args)
 {
-    Reddo2dSkeleton *const skeleton = held_skeleton();
-    if (skeleton == NULL)
+    if (held_skeleton() == NULL)
     {
         return 0;
     }
-    const size_t room = (size_t)args->entries_count + 1u;
+    // a key has a statement on one of its lines at the least, and each statement can come in
+    size_t room = s_held.homes.count + 1u;
+    for (unsigned int at = 0u; at < args->entries_count; at += 1u)
+    {
+        room += (args->entries[at].timeline == REDDO2D_TIMELINE_DRAWORDER) ? args->entries[at].lines : 1u;
+    }
     Reddo2dDopesheetEntry *const press = dopesheet_array_copied(&s_held.fresh, g_skeleton_owner);
     unsigned int *const homes = dopesheet_array_copied(&s_held.homes, g_skeleton_owner);
-    // the places that go, the keys that come, and then the lines of both
+    // the marks of the keys at the press, the places that go, the keys that come, and then the lines of both
     unsigned int *const lists =
-        g_platform_guard->temporary_buf_alloc(4u * room * sizeof(unsigned int), g_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc(5u * room * sizeof(unsigned int), g_skeleton_owner);
     Reddo2dDopesheetEntry *const fresh =
         g_platform_guard->temporary_buf_alloc(room * sizeof(Reddo2dDopesheetEntry), g_skeleton_owner);
     HeldReplace replace = {.args = args,
@@ -586,17 +689,24 @@ int r2d_skeleton_held_replaced(const R2dSkeletonHeldCfg *args)
                            .homes = homes,
                            // the keys of a hold are below REDDO2D_KEY_GROUPS
                            .count = (unsigned int)s_held.homes.count,
-                           .places = lists,
+                           .seen = lists,
+                           .places = lists + room,
                            .fresh = fresh,
-                           .from = lists + room};
+                           .from = lists + (2u * room)};
     platform_text_begun(&replace.text, REDDO2D_FILE_BYTES, platform_owner_place(g_skeleton_owner),
                         PLATFORM_TIER_TEMPORARY);
-    int written = (press != NULL) && (homes != NULL) && (lists != NULL) && (fresh != NULL) &&
-                  (replace.text.cell != NULL) && (args->entries_count >= replace.count);
+    int written =
+        (press != NULL) && (homes != NULL) && (lists != NULL) && (fresh != NULL) && (replace.text.cell != NULL);
     if (written)
     {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = replace.seen, .val = 0, .bytes = room * sizeof(unsigned int));
         held_listed(&replace);
-        unsigned int *const lines = lists + (2u * room);
+        unsigned int *const lines = lists + (3u * room);
+        // The tables take the keys of the first edit, and each later edit of the hold has room by it. A read into
+        // larger tables is right only while no edit is in the skeleton
+        const int roomed =
+            (s_held.puts != 0u) || held_roomed(replace.text.cell, (unsigned int)platform_text_size(&replace.text));
+        Reddo2dSkeleton *const skeleton = roomed ? held_skeleton() : NULL;
         // the places go to the edit in the order of the table
         const unsigned int sorted = EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = replace.places,
                                                .count = replace.gone, .owner = g_skeleton_owner);
@@ -610,15 +720,17 @@ int r2d_skeleton_held_replaced(const R2dSkeletonHeldCfg *args)
                              .write = (args->write == REDDO2D_DOPESHEET_DELETED) ? REDDO2D_DOPESHEET_DELETED
                                                                                  : REDDO2D_DOPESHEET_MOVED};
         s_held.begun = s_held.begun || (args->joins != 0);
-        written =
-            (sorted == replace.gone) && mmgr_line_ok(&replace.text.line) && held_changed(args, skeleton, &put, lines);
+        written = (skeleton != NULL) && (sorted == replace.gone) && mmgr_line_ok(&replace.text.line) &&
+                  held_changed(args, skeleton, &put, lines);
         for (unsigned int at = 0u; written && (at < args->entries_count); at += 1u)
         {
             args->entries[at].line = REDDO2D_NONE;
         }
         for (unsigned int at = 0u; written && (at < replace.come); at += 1u)
         {
-            args->entries[replace.from[at]].line = lines[replace.gone + at];
+            unsigned int *const line = &args->entries[replace.from[at]].line;
+            // a key of more statements has the line of the first
+            *line = (*line == REDDO2D_NONE) ? lines[replace.gone + at] : *line;
         }
     }
     platform_text_ended(&replace.text);
@@ -631,4 +743,34 @@ int r2d_skeleton_held_replaced(const R2dSkeletonHeldCfg *args)
         }
     }
     return written;
+}
+
+unsigned int r2d_skeleton_held_followed(const R2dSkeletonHeldCfg *args)
+{
+    if (s_held.puts != 1u)
+    {
+        return 0u;
+    }
+    Reddo2dDopesheetRun *const runs = dopesheet_array_copied(&s_held.net.runs, g_skeleton_owner);
+    Reddo2dDopesheetEntry *const press = dopesheet_array_copied(&s_held.fresh, g_skeleton_owner);
+    unsigned int stays = 0u;
+    for (unsigned int at = 0u; (runs != NULL) && (press != NULL) && (at < args->lines_count); at += 1u)
+    {
+        const unsigned int line = args->lines_out[at];
+        // the runs of an edit and the keys of a hold are below the lines of a text
+        const int held = held_press_found(press, (unsigned int)s_held.fresh.count, line) != REDDO2D_NONE;
+        // a line of the text is far inside an unsigned int
+        args->lines_out[stays] =
+            (unsigned int)held_row(runs, (unsigned int)s_held.net.runs.count, (unsigned long long)line - 1ULL) + 1u;
+        stays += held ? 0u : 1u;
+    }
+    void *const cells[2] = {press, runs};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        if (cells[at] != NULL)
+        {
+            g_platform_guard->buf_release(cells[at], g_skeleton_owner);
+        }
+    }
+    return stays;
 }

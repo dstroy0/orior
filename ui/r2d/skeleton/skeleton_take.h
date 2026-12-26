@@ -27,27 +27,23 @@ typedef struct
     float values[REDDO2D_CURVES];
 } R2dSkeletonTakeValue;
 
-// A take: the keys of the body of an animation and their count, and the body. Then the bytes of the body and the bytes
-// of each new key after them, and their length. Then the fps of the skeleton, the least time of a selected key, and the
-// lines of the body in the text now. An fps of 0 says that nothing filled the take.
+// A take: keys of an animation as a hold gives them (skeleton_held.h), in the order of their lines, and their count.
+// Then come the lines of the keys and those of each new key after them, and the length of both. Then come the fps of
+// the skeleton and the least time of a selected key. An fps of 0 says that nothing filled the take.
 //
-// `carried` is 1 for each key that Shift carries with the selected keys. Then comes 1 where Offset changed the keys,
-// and the time of the last key of the animation. Last, 1 for a take of the timelines of the selected keys alone, which
-// a hold gave (skeleton_held.h). Such a take has no body
+// `carried` is 1 for each key that Shift carries with the selected keys. Then comes 1 where Offset changed the keys.
+// Last is the time of the last key of the animation
 typedef struct
 {
     Reddo2dDopesheetEntry entries[R2D_SKELETON_TAKE_KEYS];
     unsigned int count;
-    Reddo2dDopesheetBody body;
     char text[R2D_SKELETON_TAKE_BYTES];
     unsigned int length;
     double fps;
     double least;
-    unsigned int lines;
     unsigned char carried[R2D_SKELETON_TAKE_KEYS];
     int wrapped;
     double duration;
-    int held;
 } R2dSkeletonTake;
 
 // the keys of a take at the press of a drag, their count, and the length of the bytes of the take
@@ -58,18 +54,6 @@ typedef struct
     unsigned int length;
 } R2dSkeletonTakeKept;
 
-// The body of a take as a write makes it: its temporary cell, which the caller gives back, its bytes and its lines
-typedef struct
-{
-    char *cell;
-    size_t bytes;
-    unsigned int lines;
-} R2dSkeletonTakeBody;
-
-// The take `take` filled with the body of the animation `animation` of `skeleton`, from the `length` bytes at `text`.
-// Each key with a line of the `lines_count` sorted lines at `lines_read` stands selected. 1, or 0 where the body has no
-// room, and the take is then empty
-int r2d_skeleton_take_filled(const R2dSkeletonTakeCfg *args);
 // the place in the take `take_read` of the key whose statement is at `line`, REDDO2D_NONE for none
 unsigned int r2d_skeleton_take_found(const R2dSkeletonTakeCfg *args);
 // Shift of Spine: each key of the take outside the selection, after the first selected key of its timeline, gets its
@@ -105,10 +89,6 @@ int r2d_skeleton_take_shaped(const R2dSkeletonTakeCfg *args);
 // `separate` is 1, and together where it is 0. The keys of the `slot` hold its color and its alpha the same way,
 // REDDO2D_NONE for no `slot`. 1 where a key changed
 int r2d_skeleton_take_separated(const R2dSkeletonTakeCfg *args);
-// The take `take` written by `write` into `body_out`: the selected keys `shift` seconds on, or a scale by `factor` from
-// the time `pivot`. `shape` is the handle mode of dopesheet.h. 1, or 0 where the pool or the write has no room, and the
-// cell has then gone back
-int r2d_skeleton_take_written(const R2dSkeletonTakeCfg *args);
 // The line in the text of each selected key of `take_read` after a write, into `lines_out` in the order of the take. A
 // key that the write deletes gives none, and so does a key that Shift carries. The answer is their count
 unsigned int r2d_skeleton_take_lines(const R2dSkeletonTakeCfg *args);
@@ -152,10 +132,6 @@ struct R2dSkeletonTakeCfg
     const unsigned long long *bones_read;
     unsigned int slot;
     unsigned int separate;
-    unsigned int write;
-    double factor;
-    unsigned int shape;
-    R2dSkeletonTakeBody *body_out;
     unsigned int value;
     R2dSkeletonTakeValue *value_out;
     const R2dSkeletonTakeValue *value_read;
@@ -164,7 +140,6 @@ struct R2dSkeletonTakeCfg
 
 typedef struct
 {
-    int (*filled)(const R2dSkeletonTakeCfg *args);
     unsigned int (*found)(const R2dSkeletonTakeCfg *args);
     void (*marked)(const R2dSkeletonTakeCfg *args);
     void (*carried)(const R2dSkeletonTakeCfg *args);
@@ -178,16 +153,14 @@ typedef struct
     int (*curved)(const R2dSkeletonTakeCfg *args);
     int (*shaped)(const R2dSkeletonTakeCfg *args);
     int (*separated)(const R2dSkeletonTakeCfg *args);
-    int (*written)(const R2dSkeletonTakeCfg *args);
     unsigned int (*lines)(const R2dSkeletonTakeCfg *args);
     int (*value_kept)(const R2dSkeletonTakeCfg *args);
     void (*value_back)(const R2dSkeletonTakeCfg *args);
     int (*value_put)(const R2dSkeletonTakeCfg *args);
 } R2dSkeletonTakeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTakeNs, filled, found, marked, carried, twinned, kept, restored, shift, factor, offset,
-                   adjusted, curved, shaped, separated, written, lines, value_kept, value_back, value_put);
+EMBED_TABLE_LAYOUT(R2dSkeletonTakeNs, found, marked, carried, twinned, kept, restored, shift, factor, offset, adjusted,
+                   curved, shaped, separated, lines, value_kept, value_back, value_put);
 EMBED_TABLE_STORAGE R2dSkeletonTakeNs r2d_skeleton_take EMBED_UNUSED = {
-    .filled = r2d_skeleton_take_filled,
     .found = r2d_skeleton_take_found,
     .marked = r2d_skeleton_take_marked,
     .carried = r2d_skeleton_take_carried,
@@ -201,7 +174,6 @@ EMBED_TABLE_STORAGE R2dSkeletonTakeNs r2d_skeleton_take EMBED_UNUSED = {
     .curved = r2d_skeleton_take_curved,
     .shaped = r2d_skeleton_take_shaped,
     .separated = r2d_skeleton_take_separated,
-    .written = r2d_skeleton_take_written,
     .lines = r2d_skeleton_take_lines,
     .value_kept = r2d_skeleton_take_value_kept,
     .value_back = r2d_skeleton_take_value_back,

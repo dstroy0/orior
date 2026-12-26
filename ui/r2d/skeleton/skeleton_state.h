@@ -630,15 +630,16 @@ typedef struct
     int written;
 } SheetBoxEdge;
 
-// The store of the Graph: the bytes of the kept body and their length, the name of its animation, and its curves.
-// Last comes whether the store holds
+// The store of the Graph: the lines of the kept body, the name of its animation, and its curves. The lines are on the
+// movable tier, since they stay from a Store to the next. Then comes whether the store holds. Last, 1 once the lines
+// have their owner
 typedef struct
 {
-    char text[R2D_SKELETON_TAKE_BYTES];
-    unsigned int length;
+    PlatformText text;
     char animation[REDDO2D_CHAIN_BYTES];
     R2dSkeletonGraphCurves curves;
     int held;
+    int begun;
 } GraphStore;
 
 // the Outline view of Spine: its camera, whether it shows the ghosts, and the time that its rectangle goes, 0 for none
@@ -1121,12 +1122,13 @@ typedef struct
 } SkeletonExports;
 
 // A put of keys: the bits of the timelines of each bone, then the sorted lines of keys that name the timelines and
-// their count. Last, 1 where each key went into the take
+// their count. Then comes the place of the keys on the timeline. Last, 1 where each key went into the take
 typedef struct
 {
     unsigned int *timelines;
     const unsigned int *lines;
     unsigned int lines_count;
+    unsigned int place;
     int put;
 } SkeletonKeysPut;
 

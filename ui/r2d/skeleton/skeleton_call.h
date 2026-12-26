@@ -46,6 +46,7 @@ typedef struct
     unsigned int bone;
     int every;
     int copies;
+    int (*kept)(const void *context, const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
     float x;
     float y;
     unsigned int lead;
@@ -61,14 +62,10 @@ void skeleton_call_toasted(const SkeletonCallCfg *args);
 unsigned int skeleton_call_tree_row_lined(const SkeletonCallCfg *args);
 // the work of `r2d_skeleton_editor_opened` (skeleton_editor.h)
 int skeleton_call_opened_called(const SkeletonCallCfg *args);
-// The keys of the take from the kept keys, or from a new take of the body at the first move. Then the selected keys
-// of the timeline of the tool on the bone take the change of the move
+// The keys of the take from the kept keys. Then the selected keys of the timeline of the tool on the bone take the
+// change of the move at `context`
 void skeleton_call_adjust_skeleton_used(const SkeletonCallCfg *args);
 void skeleton_call_adjust_skeleton_used_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
-// the skeleton of the text of the view read, and the keys of Adjust changed. The read gives the text on to the use,
-// which only reads it
-void skeleton_call_adjust_text_read(const SkeletonCallCfg *args);
-void skeleton_call_adjust_text_read_used(const EachTextLengthCfg *args);
 // The press of Create in `skeleton`. With Alt it finds the bone under the cursor. Else it makes the run of a new bone
 // under that bone
 void skeleton_call_bone_pressed(const SkeletonCallCfg *args);
@@ -206,20 +203,16 @@ R2dSkeletonFolds skeleton_call_folds_taken(const SkeletonCallCfg *args);
 unsigned int skeleton_call_fold_stepped_called(const SkeletonCallCfg *args);
 // the work of `r2d_skeleton_handle_pressed` (skeleton_editor.h)
 int skeleton_call_handle_pressed_called(const SkeletonCallCfg *args);
-// The take of the body of the active animation of `skeleton`, from the text that the read context `context` gives
-//
-void skeleton_call_keys_body_taken(const SkeletonCallCfg *args);
-void skeleton_call_keys_body_taken_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
-// the take of the body from the text of the view. The read gives the text on to the use, which only reads it
-void skeleton_call_keys_text_taken(const SkeletonCallCfg *args);
-void skeleton_call_keys_text_taken_used(const EachTextLengthCfg *args);
-// The take of the whole body of the active animation, with each key as the selection holds it. 1, or 0 where no
-// animation is active or the text does not read
-int skeleton_call_keys_whole_taken(const SkeletonCallCfg *args);
 // The take of the keys of the selection and of each other key of their timelines, which a hold gives (skeleton_held.h).
 // Each key with a line of the selection stands selected in the take. 1, or 0 where the selection is empty, the text
 // does not read or the take has no room
 int skeleton_call_keys_taken(const SkeletonCallCfg *args);
+// The take of each key of the active animation for which `kept` gives 1, which a hold gives. `kept` gets `context`
+// first. With `every` 1 each other key of their timelines comes too. A take with no key is one too. 1, or 0 where the
+// text does not read or the take has no room
+int skeleton_call_keys_picked(const SkeletonCallCfg *args);
+// the keys of the hold put into the take, with their lines: 1, or 0 where the take has no room
+int skeleton_call_take_filled(const SkeletonCallCfg *args);
 // The press takes hold of the keys of the selection for a move, a scale or a delete (skeleton_held.h). With `copies` 1
 // it holds them for a copy. The take gets no key. It gets the fps of the skeleton and the least time of those keys. 1,
 // or 0 for a selection with no key
@@ -308,13 +301,12 @@ void skeleton_call_exports_text_read_used(const EachTextLengthCfg *args);
 // The Export pane as the view shows it (skeleton_exporter.c). The preview of the pane goes after the text and the
 // settings on show
 void skeleton_call_exporter_followed(const SkeletonCallCfg *args);
-// The take of the body of the active animation of `skeleton`, then each key of the put into the take. The values of
-// each key come from a pose of the frame on show in a temporary cell, which goes back
+// whether the key `key` stands at the place of the SkeletonKeysPut at `context`
+int skeleton_call_pose_kept(const void *context, const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
+// Each key of the put at `context` put into the take, which has the keys of its frame. The values of each key come from
+// a pose of the frame on show in a temporary cell, which goes back
 void skeleton_call_pose_text_keyed(const SkeletonCallCfg *args);
 void skeleton_call_pose_text_keyed_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
-// the put of keys from the text of the view. The read gives the text on to the use, which only reads it
-void skeleton_call_pose_text_taken(const SkeletonCallCfg *args);
-void skeleton_call_pose_text_taken_used(const EachTextLengthCfg *args);
 // the handles of the selected path of `skeleton`
 void skeleton_call_position_handles_read(const SkeletonCallCfg *args);
 void skeleton_call_position_handles_read_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
@@ -351,13 +343,11 @@ unsigned int skeleton_call_select_found_called(const SkeletonCallCfg *args);
 void skeleton_call_selects_cleared(const SkeletonCallCfg *args);
 // each check of Separate turned off
 void skeleton_call_separate_cleared(const SkeletonCallCfg *args);
-// the take of the body of the active animation of `skeleton`, with the keys of each bone of the press changed
+// whether the key `key` is one that the SeparatePress at `context` puts apart or together
+int skeleton_call_separate_kept(const void *context, const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
+// the keys of the take, which are those of the press at `context`, put apart or together
 void skeleton_call_separate_skeleton_used(const SkeletonCallCfg *args);
 void skeleton_call_separate_skeleton_used_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
-// the skeleton of the text of the view read, and its keys changed. The read gives the text on to the use, which only
-// reads it
-void skeleton_call_separate_text_read(const SkeletonCallCfg *args);
-void skeleton_call_separate_text_read_used(const EachTextLengthCfg *args);
 // the selected attachment of `skeleton` into the read `context`
 void skeleton_call_sequence_read(const SkeletonCallCfg *args);
 void skeleton_call_sequence_read_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);

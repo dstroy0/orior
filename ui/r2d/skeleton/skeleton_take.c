@@ -11,12 +11,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
-// the bytes of a `time` of a write at most: its word, its time, and a curve with four handles
-#define TAKE_TIME 160u
-// the bytes of a curve of its own of a write at most: its words, four handles of 24 bytes for each curve, and the
-// states
-#define TAKE_CURVE (40u + (REDDO2D_CURVES * 4u * 24u))
-
 // A selected key for the sort of Shift: its timeline and its time. The timeline comes first, and a search of the sorted
 // records reads it as the name
 typedef struct
@@ -24,46 +18,6 @@ typedef struct
     unsigned int group;
     double time;
 } TakeFirst;
-
-int r2d_skeleton_take_filled(const R2dSkeletonTakeCfg *args)
-{
-    R2dSkeletonTake *const take = args->take;
-    const Reddo2dSkeleton *const skeleton = args->skeleton;
-    take->count = 0u;
-    take->fps = 0.0;
-    unsigned int count = 0u;
-    if ((args->animation == REDDO2D_NONE) ||
-        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
-                    .animation = args->animation, .text = args->text, .length = args->length, .body_out = &take->body,
-                    .entries_out = take->entries, .entries_room = R2D_SKELETON_TAKE_KEYS, .entries_count_out = &count,
-                    .owner = args->owner) != REDDO2D_READ) ||
-        (take->body.bytes > R2D_SKELETON_TAKE_BYTES))
-    {
-        return 0;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = take->text, .src = args->text + take->body.from,
-               .bytes = take->body.bytes);
-    double least = skeleton->animations[args->animation].duration;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        Reddo2dDopesheetEntry *const entry = &take->entries[at];
-        // a search gives 1 or 0
-        entry->selected = (unsigned int)EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg,
-                                                   .src = args->lines_read, .count = args->lines_count,
-                                                   .bytes = sizeof(unsigned int), .name = entry->statement);
-        least = ((entry->selected != 0u) && (entry->time < least)) ? entry->time : least;
-    }
-    take->count = count;
-    take->wrapped = 0;
-    take->duration = skeleton->animations[args->animation].duration;
-    take->held = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = sizeof(take->carried));
-    take->length = take->body.bytes;
-    take->fps = skeleton->fps;
-    take->least = least;
-    take->lines = take->body.lines;
-    return 1;
-}
 
 unsigned int r2d_skeleton_take_found(const R2dSkeletonTakeCfg *args)
 {
@@ -301,40 +255,6 @@ int r2d_skeleton_take_separated(const R2dSkeletonTakeCfg *args)
     return put && (take->length != length);
 }
 
-int r2d_skeleton_take_written(const R2dSkeletonTakeCfg *args)
-{
-    R2dSkeletonTake *const take = args->take;
-    size_t owned = 0u;
-    for (unsigned int at = 0u; at < take->count; at += 1u)
-    {
-        const Reddo2dDopesheetEntry *const entry = &take->entries[at];
-        // A key with a curve of its own or a state, in the text or now, adds 1, and each other key 0. An automatic key
-        // can give the key before it a curve of its own, and it adds 1 more
-        owned += (size_t)((entry->owned | entry->automatic | entry->separate | entry->said) != 0u) +
-                 (size_t)(entry->automatic != 0u);
-    }
-    // a key and its moved copy each put their curve of their own again
-    const size_t room =
-        (2u * (size_t)take->length) + (((2u * (size_t)take->count) + 1u) * TAKE_TIME) + (2u * owned * TAKE_CURVE);
-    char *const cell = g_platform_guard->temporary_buf_alloc(room, args->owner);
-    if (cell == NULL)
-    {
-        return 0;
-    }
-    VerbaLinea out = mmgr_line_over(cell, room);
-    unsigned int lines = 0u;
-    if (!EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &take->body, .text = take->text,
-                    .entries = take->entries, .entries_count = take->count, .write = args->write, .shift = args->shift,
-                    .pivot = args->pivot, .factor = args->factor, .shape = args->shape, .out = &out,
-                    .lines_out = &lines, .owner = args->owner))
-    {
-        g_platform_guard->buf_release(cell, args->owner);
-        return 0;
-    }
-    *args->body_out = (R2dSkeletonTakeBody){cell, out.at, lines};
-    return 1;
-}
-
 unsigned int r2d_skeleton_take_lines(const R2dSkeletonTakeCfg *args)
 {
     const R2dSkeletonTake *const take = args->take_read;
@@ -342,7 +262,7 @@ unsigned int r2d_skeleton_take_lines(const R2dSkeletonTakeCfg *args)
     for (unsigned int at = 0u; at < take->count; at += 1u)
     {
         const Reddo2dDopesheetEntry *const entry = &take->entries[at];
-        args->lines_out[count] = take->body.line + entry->line;
+        args->lines_out[count] = entry->line;
         // a selected key that the write keeps adds its new line, and a key that Shift carries adds nothing
         count += (unsigned int)((entry->selected != 0u) && (entry->line != REDDO2D_NONE) && (take->carried[at] == 0u));
     }

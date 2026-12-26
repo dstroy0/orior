@@ -7,6 +7,7 @@
 #include "../../../../../ui/r2d/skeleton/skeleton_run.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_take.h"
 #include "../cli/cli_check.h"
+#include "skeleton_take_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -47,9 +48,7 @@ typedef struct
 static void take_used(const Reddo2dSkeleton *skeleton, void *context)
 {
     TakeUse *const use = (TakeUse *)context;
-    use->filled = EMBED_CALL(r2d_skeleton_take.filled, R2dSkeletonTakeCfg, .take = &s_take, .skeleton = skeleton,
-                             .animation = 0u, .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u),
-                             .lines_read = use->lines, .lines_count = use->count, .owner = g_view_owner);
+    use->filled = take_filled(&s_take, skeleton, s_text, (unsigned int)(sizeof(s_text) - 1u), use->lines, use->count);
     if (use->separates)
     {
         const unsigned long long bones[REDDO2D_POSE_BONE_WORDS] = {1ULL};
@@ -72,17 +71,10 @@ static int filled(const unsigned int *lines, unsigned int count)
 // 1 where a write of the take, with the selected keys `shift` seconds on, makes the body `body`
 static int writes(double shift, const char *body)
 {
-    R2dSkeletonTakeBody made = {NULL, 0u, 0u};
-    if (!EMBED_CALL(r2d_skeleton_take.written, R2dSkeletonTakeCfg, .take = &s_take, .write = REDDO2D_DOPESHEET_MOVED,
-                    .shift = shift, .factor = 1.0, .body_out = &made, .owner = g_view_owner))
-    {
-        return 0;
-    }
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = TEXT_BYTES);
-    const int same = (made.bytes == length) && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = made.cell,
-                                                          .cap = made.bytes, .other = body, .other_len = length);
-    g_platform_guard->buf_release(made.cell, g_view_owner);
-    return same;
+    return take_written(&s_take, shift) && (s_take_length == length) &&
+           EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_take_written, .cap = s_take_length, .other = body,
+                      .other_len = length);
 }
 
 // the place in the take of the key at the line `line`

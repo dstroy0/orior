@@ -38,15 +38,8 @@ int skeleton_call_opened_called(const SkeletonCallCfg *args)
 
 void skeleton_call_adjust_skeleton_used(const SkeletonCallCfg *args)
 {
-    const EachTextLengthCfg *const text = (const EachTextLengthCfg *)args->context;
-    SkeletonAdjustMove *const move = (SkeletonAdjustMove *)text->context;
+    SkeletonAdjustMove *const move = (SkeletonAdjustMove *)args->context;
     R2dSkeletonTake *const take = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    if (move->begun)
-    {
-        skeleton_call_keys_body_taken(&(SkeletonCallCfg){
-            .state = args->state, .owns = args->owns, .skeleton = args->skeleton, .context = args->context});
-        EMBED_CALL(r2d_skeleton_take.kept, R2dSkeletonTakeCfg, .take_read = take, .kept = args->owns->adjust_kept);
-    }
     EMBED_CALL(r2d_skeleton_take.restored, R2dSkeletonTakeCfg, .take = take, .kept_read = args->owns->adjust_kept);
     const unsigned int animation =
         skeleton_read_animation_found(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton});
@@ -62,29 +55,6 @@ void skeleton_call_adjust_skeleton_used_used(const void *call, const Reddo2dSkel
     own.skeleton = skeleton;
     own.context = context;
     skeleton_call_adjust_skeleton_used(&own);
-}
-
-void skeleton_call_adjust_text_read(const SkeletonCallCfg *args)
-{
-    // the context of the read is not const, and the use reads the text through it and writes nothing
-    skeleton_text_read(
-        &(SkeletonTextCfg){.key = args->state->editor->key,
-                           .text = args->args->text,
-                           .length = args->args->length,
-                           .use = skeleton_text_use,
-                           .context = &(SkeletonTextUse){skeleton_call_adjust_skeleton_used_used,
-                                                         &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                         (void *)args->args}});
-}
-
-void skeleton_call_adjust_text_read_used(const EachTextLengthCfg *args)
-{
-    const SkeletonTextUse *const held = (const SkeletonTextUse *)args->context;
-    EachTextLengthCfg text = *args;
-    text.context = held->context;
-    SkeletonCallCfg own = *(const SkeletonCallCfg *)held->call;
-    own.args = &text;
-    skeleton_call_adjust_text_read(&own);
 }
 
 int skeleton_call_clip_copied_called(const SkeletonCallCfg *args)

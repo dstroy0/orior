@@ -334,15 +334,24 @@ int skeleton_step_visible_key(const SkeletonStepCfg *args)
 
 int skeleton_step_separate_written(const SkeletonStepCfg *args)
 {
-    R2dSkeletonTake *const take = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    take->count = 0u;
-    take->fps = 0.0;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->state->editor->key,
-                     .each = skeleton_call_separate_text_read_used,
-                     .context = &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                   .context = args->press_out});
-    return args->press_out->changed && skeleton_step_keys_placed_written(&(SkeletonStepCfg){
-                                           .state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+    if (!skeleton_call_keys_picked(&(SkeletonCallCfg){.state = args->state,
+                                                      .owns = args->owns,
+                                                      .every = 1,
+                                                      .kept = skeleton_call_separate_kept,
+                                                      .context = args->press_out}))
+    {
+        return 0;
+    }
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = args->state->editor->key,
+        .use = skeleton_text_use,
+        .context = &(SkeletonTextUse){skeleton_call_separate_skeleton_used_used,
+                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, args->press_out}});
+    return args->press_out->changed && skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
+                                                                                     .owns = args->owns,
+                                                                                     .write = REDDO2D_DOPESHEET_MOVED,
+                                                                                     .shift = 0.0,
+                                                                                     .drag = VIEW_DRAG_NONE});
 }
 
 int skeleton_step_slot_separated_called(const SkeletonStepCfg *args)
