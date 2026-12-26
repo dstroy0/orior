@@ -19,7 +19,16 @@
 //
 //   beside     khw_path_beside puts an extension in place of `.khw`, and after a path that has none.
 //
-//     round_related_check
+//   places     the destination of a ladder form leaves the second word at the first register, and
+//              that answers the relation at the second. A third source that gives the second word alone is none.
+//
+//   special    the register run of a lane form or a block form goes whole to its field of the .ksc. A load keeps its
+//              runs.
+//
+//   merged     the form that the part answers again keeps its encoding, and another form of its shape and relation
+//              leaves the machine. A new encoding of a stored shape leaves the stored form as it is.
+//
+//     round_related_check <the .khw of the part>
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -31,6 +40,9 @@
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
+
+// the .ksc beside the machine file that the command line names
+static char s_ksc_path[1024];
 
 static void check_that(int passed, const char *what)
 {
@@ -194,6 +206,108 @@ static void listed_checked(void)
     check_that((low == form.low) && (high == (form.high ^ 1ULL)), "listed: bit 64 turns in the high word");
 }
 
+// The two answers of one field of the ladder form that `form` holds, read alone. `first` is the answer with the field
+// at the first register, and `second` is the answer at the second. The return is the place that the field gets
+static unsigned int ladder_place(const KhwAnswered *form, unsigned long long first, unsigned long long second)
+{
+    static const unsigned int s_case[1][2] = {{3u, 5u}};
+    KhwAnswered read = *form;
+    KhwStaged stage;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+    stage.word[0][0] = 3u;
+    stage.word[0][1] = 5u;
+    khw_round_emptied();
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        (void)khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_case, 1u);
+        s_pool[at].outcome = RUN_ANSWERED;
+        s_pool[at].answered[0] = (at == 0u) ? first : second;
+    }
+    khw_ladder_registers_read(&read, s_pool, &stage);
+    khw_round_emptied();
+    return (read.runs == 1u) ? read.place[0] : KHW_RUNS;
+}
+
+// The fields of `IADD3 R7, -R0, R7, RZ`, a take that reads its words swapped, over the case (3, 5). It answers 2
+static void ladder_places_checked(void)
+{
+    KhwAnswered form;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+    form.low = 0x0000000700077210ULL;
+    form.high = 0x004fca0007ffe1ffULL;
+    form.anchor = (unsigned int)LADDER_TAKE;
+    form.frame = (unsigned int)FRAME_RELATION_COUNT;
+    form.wide = (unsigned int)WIDE_RELATION_COUNT;
+    form.swapped = 1;
+    form.runs = 1u;
+    form.first[0] = 16u;
+    form.last[0] = 23u;
+    khw_part_fields_begun(s_ksc_path);
+    check_that(ladder_place(&form, 5ULL, 2ULL) == 2u, "places: the field that writes the result is the destination");
+    form.first[0] = 64u;
+    form.last[0] = 71u;
+    check_that(ladder_place(&form, 5ULL, 7ULL) == KHW_PLACE_NONE,
+               "places: a third source that gives the second word at one register has no place");
+}
+
+static void special_register_checked(void)
+{
+    KhwAnswered form;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+    form.low = 0x0000000000077919ULL;
+    form.high = 0x000e280000002500ULL;
+    form.frame = (unsigned int)FRAME_BLOCK;
+    form.runs = 2u;
+    form.first[0] = 16u;
+    form.last[0] = 23u;
+    form.place[0] = 0u;
+    form.first[1] = 72u;
+    form.last[1] = 76u;
+    form.place[1] = KHW_PLACE_NONE;
+    KhwAnswered load = form;
+    load.frame = (unsigned int)FRAME_LOAD;
+    khw_special_register_whole(&form);
+    check_that((form.runs == 2u) && (form.first[1] == 72u) && (form.last[1] == 79u) &&
+                   (form.place[1] == KHW_PLACE_NONE) && (form.last[0] == 23u) && (form.place[0] == 0u) &&
+                   (khw_run_read(form.low, form.high, form.first[1], form.last[1]) == 37ULL),
+               "special: the run of the special register goes whole to its field, and names R37");
+    khw_special_register_whole(&load);
+    check_that((load.runs == 2u) && (load.last[1] == 76u), "special: a load keeps its runs");
+}
+
+// the instruction `text` stored in `machine` at the encoding of `low` and `high`, as an answer of frame.lane. The
+// return is the place of its form
+static unsigned int lane_taken(SassMachine *machine, const char *text, unsigned long long low, unsigned long long high)
+{
+    SassForm *taken = NULL;
+    if (!sass_machine_take_related(machine, text, low, high, "frame.lane", &taken) || (taken == NULL))
+    {
+        return SASS_MACHINE_FORMS;
+    }
+    VerbaLinea relation = mmgr_line_over(taken->relation, sizeof(taken->relation));
+    mmgr_line_put(&relation, "frame.lane");
+    (void)mmgr_line_finish(&relation);
+    return (unsigned int)(taken - machine->form);
+}
+
+static void merged_checked(void)
+{
+    static SassMachine s_merged;
+    const unsigned long long low = 0x0000000000077919ULL;
+    const unsigned long long asked = 0x000e240000002100ULL;
+    const unsigned long long other = 0x000e280000002100ULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_merged, .bytes = sizeof(s_merged), .val = 0);
+    check_that((lane_taken(&s_merged, "S2R R7", low, asked) == 0u) &&
+                   (lane_taken(&s_merged, "S2R R7, R0", low, other) == 1u) && (s_merged.forms == 2u),
+               "merged: two shapes of one relation are two forms");
+    check_that((lane_taken(&s_merged, "S2R R7, R33", low, asked) == 0u) && (s_merged.forms == 1u) &&
+                   (s_merged.form[0].high == asked) && (s_merged.form[0].operands == 2u),
+               "merged: the question that the part answers again stays, and the other form of its shape leaves");
+    check_that((lane_taken(&s_merged, "S2R R7, R0", low, other) == 0u) && (s_merged.forms == 1u) &&
+                   (s_merged.form[0].high == asked),
+               "merged: a new encoding of a stored shape leaves the stored form as it is");
+}
+
 // 1 where the path beside `machine_path` with the extension `.ksc` is `beside`
 static int path_is(const char *machine_path, const char *beside)
 {
@@ -205,12 +319,15 @@ static int path_is(const char *machine_path, const char *beside)
 
 int program_main(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
+    check_that(argc >= 2, "places: the .khw of the part is on the command line");
+    khw_path_beside((argc >= 2) ? argv[1] : "", ".ksc", s_ksc_path, sizeof(s_ksc_path));
     round_checked();
     probe_checked();
     head_checked();
     listed_checked();
+    ladder_places_checked();
+    special_register_checked();
+    merged_checked();
     check_that(path_is("table/sm_86.khw", "table/sm_86.ksc"), "beside: the extension goes in place of .khw");
     check_that(path_is("table/sm_86", "table/sm_86.ksc"), "beside: a path with no .khw takes the extension after it");
     check_that(path_is(".khw", ".khw.ksc"), "beside: a path of .khw alone keeps it");

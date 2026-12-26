@@ -218,6 +218,7 @@ chain_programs()
         "${CHAIN_FORMATS[@]}"
     chain_program stale_check "$CHECKS/lstar/parser/stale_check.c" "${CHAIN_TEACHER[@]}" "${CHAIN_FORMATS[@]}"
     chain_program round_related_check "$CHECKS/lstar/parser/round_related_check.c" "${CHAIN_TEACHER[@]}" \
+        "$NVIDIA/sass_machine/machine.c" "$NVIDIA/sass_machine/tokens.c" "$NVIDIA/sass_machine/branch_field.c" \
         "${CHAIN_FORMATS[@]}"
     chain_program machine_kept_check "$CHECKS/lstar/parser/machine_kept_check.c" \
         "$TOP/includes/file_defs/khw/khw_write/machine_kept.c" "${CHAIN_FORMATS[@]}"
@@ -374,13 +375,13 @@ chain_wanted standing_check && { "$OUT/standing_check" || exit 1; }
 chain_wanted machine_kept_check && { "$OUT/machine_kept_check" || exit 1; }
 chain_wanted relation_check && { "$OUT/relation_check" "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.khw" || exit 1; }
 chain_wanted stale_check && { "$OUT/stale_check" || exit 1; }
-chain_wanted round_related_check && { "$OUT/round_related_check" || exit 1; }
+chain_wanted round_related_check && { "$OUT/round_related_check" "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.khw" || exit 1; }
 chain_wanted tables_funnel_check && { "$OUT/tables_funnel_check" || exit 1; }
 chain_wanted tables_read_check && { "$OUT/tables_read_check" || exit 1; }
 chain_wanted constant_check && { "$OUT/constant_check" || exit 1; }
 chain_wanted record_identity_check && { "$OUT/record_identity_check" || exit 1; }
 chain_wanted naming_check && { "$OUT/naming_check" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/mnemonic_nvidia.tsv" || exit 1; }
-chain_wanted assemble_check && { "$OUT/assemble_check" || exit 1; }
+chain_wanted assemble_check && { "$OUT/assemble_check" "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.khw" || exit 1; }
 chain_wanted container_check && { "$OUT/container_check" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/elf64_nvidia.tsv" || exit 1; }
 chain_wanted cubin_listing_check && { "$OUT/cubin_listing_check" || exit 1; }
 chain_wanted address_check && { "$OUT/address_check" || exit 1; }

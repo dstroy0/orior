@@ -103,9 +103,12 @@ void khw_ladder_registers_read(KhwAnswered *ladder_form, const RunQuestion *ques
         {
             unsigned int place = KHW_PLACE_NONE;
             // the run that leaves the answer at the word that the own register of the kernel still holds wrote
-            // nothing. That is where this form writes its result, the place of the answer, past the words
-            if ((first_answer == (unsigned long long)stage->word[0][1]) ||
-                (second_answer == (unsigned long long)stage->word[0][1]))
+            // nothing. That is where this form writes its result, the place of the answer, past the words. The other
+            // register must then give the answer of the relation. A third source can also give that word, as R0 does
+            // in -R0 + R7 + RZ, and its other register gives another answer
+            const unsigned long long unwritten = (unsigned long long)stage->word[0][1];
+            if (((first_answer == unwritten) && (second_answer == answer)) ||
+                ((second_answer == unwritten) && (first_answer == answer)))
             {
                 place = s_ladder_words[ladder_form->anchor];
             }
@@ -341,6 +344,7 @@ void khw_frame_registers_read(KhwAnswered *form, const RunQuestion *questions, c
         }
     }
     *form = copy;
+    khw_special_register_whole(form);
     form->phase = khw_frame_whole(form) ? KHW_PHASE_CLASSIFIED : KHW_PHASE_VOID;
 }
 

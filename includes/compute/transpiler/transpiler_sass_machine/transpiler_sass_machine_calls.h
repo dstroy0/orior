@@ -190,9 +190,9 @@ extern "C"
     // it goes in a form of its own. Two relations of one shape are two forms of the protocol.
     //
     // A form at the encoding `low` and `high` that answers `relation` is the same question. The instruction replaces it
-    // at its place, though its shape is another. Where an earlier form of its shape takes the instruction, the same
-    // question leaves the machine, and the forms after it move up one place. The form goes through `taken`, and the
-    // caller fills its runs. The return is 1, or 0 where the machine is full, counted in machine->refused
+    // at its place, though its shape is another. Any other form of its shape that answers `relation` then leaves the
+    // machine, and the forms after it move up one place. The form goes through `taken`, and the caller fills its runs.
+    // The return is 1, or 0 where the machine is full, counted in machine->refused
     int sass_machine_take_related(SassMachine *machine, const char *text, unsigned long long low,
                                   unsigned long long high, const char *relation, SassForm **taken);
 

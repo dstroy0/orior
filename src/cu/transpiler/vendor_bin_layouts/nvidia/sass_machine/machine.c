@@ -172,12 +172,16 @@ int sass_machine_take_related(SassMachine *machine, const char *text, unsigned l
              (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = machine->form[number].relation,
                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = relation, .ci = EMBED_FALSE))))
         {
-            // the form of this shape stays. The same question at another form now prints this shape, and it leaves
-            // the machine. The forms after it move up one place
-            if ((place_taken != machine->forms) && (place_taken != number))
+            // The part answered the question at `place_taken` again, and it now prints this shape. That answer stays.
+            // The form here holds an earlier answer of the shape and the relation, and it leaves the machine. The
+            // forms after it move up one place, and the walk goes on at the form that took its place
+            if ((place_taken != machine->forms) && (place_taken != number) &&
+                (machine->form[number].relation[0] != '\0'))
             {
-                machine_form_out(machine, place_taken);
-                number -= (place_taken < number) ? 1u : 0u;
+                machine_form_out(machine, number);
+                place_taken -= (number < place_taken) ? 1u : 0u;
+                number -= 1u;
+                continue;
             }
             *taken = &machine->form[number];
             return 1;

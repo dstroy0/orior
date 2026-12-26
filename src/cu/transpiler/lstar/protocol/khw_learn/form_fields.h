@@ -16,5 +16,9 @@ int khw_run_immediate(const KhwAnswered *form, unsigned int run);
 // into `first` and `bits`, KHW_RUNS of each. The return is the count. It is 0 where `probed_form` is NULL, or where the
 // .ksc names no index or record register to probe with
 unsigned int khw_probe_fields(const KhwAnswered *probed_form, unsigned int *first, unsigned int *bits);
+// The run of a lane form or a block form that names the special register, whole. Each register run with no place takes
+// the narrowest field of the .ksc that covers it, where that field is as wide as a register. A form of another relation
+// keeps its runs, because a load holds its qualifiers in the same bits
+void khw_special_register_whole(KhwAnswered *form);
 
 #endif

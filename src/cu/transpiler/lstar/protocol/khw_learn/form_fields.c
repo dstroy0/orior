@@ -311,3 +311,27 @@ unsigned int khw_probe_fields(const KhwAnswered *probed_form, unsigned int *firs
     }
     return count;
 }
+
+// The turns show only the bits whose turn the reader of the vendor lets through. Thus the run of the special register
+// can end before its field does
+void khw_special_register_whole(KhwAnswered *form)
+{
+    if ((form->frame != (unsigned int)FRAME_LANE) && (form->frame != (unsigned int)FRAME_BLOCK))
+    {
+        return;
+    }
+    const unsigned int register_bits = khw_part_register_bits();
+    const KhwAnswered read = *form;
+    for (unsigned int run = 0u; run < read.runs; run += 1u)
+    {
+        char field[64];
+        unsigned int first = 0u;
+        unsigned int bits = 0u;
+        if ((read.type[run] == KHW_TYPE_REGISTER) && (read.place[run] == KHW_PLACE_NONE) &&
+            khw_field_covering(read.first[run], read.last[run], field, sizeof(field), &first, &bits) &&
+            (bits == register_bits))
+        {
+            khw_field_placed(form, first, first + bits - 1u, KHW_PLACE_NONE, KHW_TYPE_REGISTER);
+        }
+    }
+}

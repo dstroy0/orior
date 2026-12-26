@@ -13,7 +13,10 @@
 //            register in the run 73 to 76, and the block's in 72 to 79. `S2R R8, R37` goes into the block's form,
 //            and `S2R R8, R0` into the lane's.
 //
-//     assemble_check
+//   part     The texts that the ruleset of the part writes for an add, a subtract, the lane and the block assemble
+//            against its machine file. Each field holds its own register.
+//
+//     assemble_check <the .khw of the part>
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble.h"
 
@@ -96,10 +99,48 @@ static int check_special(const char *text, unsigned long long special)
            (((high >> 8u) & 0xffULL) == special);
 }
 
+// 1 where `text` assembles against the machine file of the part with these registers: `to` at bits 16 to 23, `left` at
+// 24 to 31, `right` at 32 to 39 and `third` at 64 to 71. `negated` is the bit 63, which negates the second source
+static int part_adds(const SassMachine *part, const char *text, unsigned long long to, unsigned long long left,
+                     unsigned long long right, unsigned long long third, unsigned long long negated)
+{
+    unsigned long long low = 0ULL;
+    unsigned long long high = 0ULL;
+    return sass_assemble(part, text, 0ULL, 0ULL, SASS_CONTROL_SAFE, &low, &high) && (((low >> 16u) & 0xffULL) == to) &&
+           (((low >> 24u) & 0xffULL) == left) && (((low >> 32u) & 0xffULL) == right) && ((high & 0xffULL) == third) &&
+           ((low >> 63u) == negated);
+}
+
+// 1 where `text` assembles against the machine file of the part, with `to` at bits 16 to 23 and `special` at bits 72 to
+// 79
+static int part_reads(const SassMachine *part, const char *text, unsigned long long to, unsigned long long special)
+{
+    unsigned long long low = 0ULL;
+    unsigned long long high = 0ULL;
+    return sass_assemble(part, text, 0ULL, 0ULL, SASS_CONTROL_SAFE, &low, &high) && (((low >> 16u) & 0xffULL) == to) &&
+           (((high >> 8u) & 0xffULL) == special);
+}
+
+// the texts that the ruleset of the part writes, against its machine file at `path`
+static void part_checked(const char *path)
+{
+    static SassMachine s_part;
+    const int read = sass_machine_read(&s_part, path);
+    check_that(read, "part: the machine file of the part reads");
+    if (!read)
+    {
+        return;
+    }
+    check_that(part_adds(&s_part, "IADD3 R12, R10, R11, RZ", 12ULL, 10ULL, 11ULL, 0xffULL, 0ULL),
+               "part: word_add assembles, with the zero register as its third source");
+    check_that(part_adds(&s_part, "IADD R12, R10, -R11", 12ULL, 10ULL, 11ULL, 0xffULL, 1ULL),
+               "part: word_sub assembles, with its second source negated");
+    check_that(part_reads(&s_part, "S2R R8, R33", 8ULL, 0x21ULL), "part: thread_idx_x assembles to the lane");
+    check_that(part_reads(&s_part, "S2R R8, R37", 8ULL, 0x25ULL), "part: block_idx_x assembles to the block");
+}
+
 int program_main(int count, char **words)
 {
-    (void)count;
-    (void)words;
     const int read = sass_machine_bytes_read(&s_machine, (const unsigned char *)s_machine_text,
                                              (unsigned long long)(sizeof(s_machine_text) - 1u), "assemble_check");
     check_that(read, "the machine of two learned forms is read");
@@ -111,6 +152,7 @@ int program_main(int count, char **words)
         check_that(check_round_trip("S2R R1, R37"), "fits: R1 fits the one bit of the destination run");
         check_that(check_refused("S2R R10, R37"), "fits: R10 does not fit the one bit of the destination run");
     }
+    part_checked((count >= 2) ? words[1] : "");
     const int special = sass_machine_bytes_read(&s_special, (const unsigned char *)s_special_text,
                                                 (unsigned long long)(sizeof(s_special_text) - 1u), "assemble_check");
     check_that(special, "the machine of the two special register reads is read");
