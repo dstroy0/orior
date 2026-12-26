@@ -364,16 +364,16 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
     if missed:
         return None, "  %s: the generator skips %s; rename each to test_<name>" % (name, ", ".join(missed))
     runner = os.path.join(suite_dir, GENERATED_RUNNER)
-    # Unity on Linux, with no C library, has no math of the system and reports through the platform's line. Its jump
-    # out of a failed or ignored test goes through the support code's own setjmp (cli_unity_jump.h), not <setjmp.h>.
-    # Windows and macOS keep their C library's
-    no_library = []
+    # Each line of the report goes to the system as Unity ends it, through the line of the platform. The buffer of a C
+    # library keeps the report to the end of the process, and an end before its flush leaves none
+    unity_words = ["-DUNITY_OUTPUT_CHAR(a)=cli_unity_output_char(a)", "-DUNITY_OUTPUT_CHAR_HEADER_DECLARATION=cli_unity_output_char(int)"]
+    # Unity on Linux, with no C library, has no math of the system. Its jump out of a failed or ignored test goes through
+    # the support code's own setjmp (cli_unity_jump.h), not <setjmp.h>. Windows and macOS keep their C library's
     if target.endswith("-linux-gnu") or target.endswith("-linux-musl"):
-        no_library = ["-DUNITY_EXCLUDE_SETJMP_H", "-DUNITY_EXCLUDE_MATH_H", "-DUNITY_OUTPUT_CHAR(a)=cli_unity_output_char(a)",
-                      "-DUNITY_OUTPUT_CHAR_HEADER_DECLARATION=cli_unity_output_char(int)",
-                      "-include", os.path.join(root, SUITES, "support", "cli_unity_jump.h"),
-                      "-DUNITY_TEST_PROTECT()=(cli_unity_setjmp(cli_unity_jump_frame()) == 0)",
-                      "-DUNITY_TEST_ABORT()=cli_unity_longjmp(cli_unity_jump_frame(), 1)"]
+        unity_words += ["-DUNITY_EXCLUDE_SETJMP_H", "-DUNITY_EXCLUDE_MATH_H",
+                        "-include", os.path.join(root, SUITES, "support", "cli_unity_jump.h"),
+                        "-DUNITY_TEST_PROTECT()=(cli_unity_setjmp(cli_unity_jump_frame()) == 0)",
+                        "-DUNITY_TEST_ABORT()=cli_unity_longjmp(cli_unity_jump_frame(), 1)"]
     # a suite of the window's links the window's archive ahead of the library, whose calls the window makes. It also
     # links the system's libraries that the window needs
     linked = [library]
@@ -381,7 +381,7 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
         linked = [window_archive(root, library), library, *window_libraries(target)]
     command = [os.environ.get("CC", "clang"), "--target=" + target, "-std=c11", *flags, *compile_words(root), *(r2d_words(root) if r2d_suite(root, suite_dir) else ()),
                # Unity's default includes <stdnoreturn.h>, whose `noreturn` macro breaks `__declspec(noreturn)` in the MSVC headers
-               "-I", os.path.join(unity, "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", *no_library, source, runner,
+               "-I", os.path.join(unity, "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", *unity_words, source, runner,
                os.path.join(unity, "src", "unity.c"), os.path.join(root, SUPPORT), *linked, *libraries]
     key = suite_key(root, suite_dir, keys, command) if keys is not None else None
     program = os.path.join(run, name + (("-" + key) if key else "") + suffix)
