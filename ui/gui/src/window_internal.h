@@ -224,6 +224,5 @@ typedef struct
     const TopMenuTool *top_tools;
     unsigned long long time_ms;
 } GuiWindowCtx;
-void window_text(const InputHandlerCfg *args);
 
 #endif

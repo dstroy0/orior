@@ -64,6 +64,20 @@ int window_own_item_disabled(const CommandLineItem *item);
 void window_own_frame_telemetry(const GuiWindowCtx *args);
 // the tool `at` of the bar pressed
 void window_own_bar_tool_pressed(const GuiWindowCtx *args);
+// the claim, the marks of the strip and the waits of the side pane follow the pointer at x, y: the WINDOW_CHROME_* bits
+unsigned int window_own_chrome_move(const GuiWindowCtx *args);
+// the button `x` of the reader's toolbar lit, -1 for none
+void window_own_reader_bar_point(const GuiWindowCtx *args);
+// the tool `at` of the bar, NULL past the last
+const TopMenuTool *window_own_top_tool(unsigned int at);
+// the frame laid out again for the sides on display
+void window_own_sides_positioned(const GuiWindowCtx *args);
+// the left edge of the preview dragged to x
+void window_own_preview_drag(const GuiWindowCtx *args);
+// the name in the rename box given to the symbol
+void window_own_rename_accepted(const GuiWindowCtx *args);
+// the reader's menus read again
+void window_own_reader_menus_read(const GuiWindowCtx *args);
 // the panes laid out as the CLI has them now
 void window_own_panes_follow(void);
 // the marks of the saved files taken, as a save ends
