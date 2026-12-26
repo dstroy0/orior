@@ -1722,11 +1722,11 @@ static void bone_parent_checked(Work *work, const WindowFrame *frame)
         (pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "goal")) == (int)WORK_EDITED) &&
             view_holds(key, "bone root x -6 y -6 length 4\n"
                             "bone root.goal x 8 y 8\n"
-                            "bone root.goal.reach x 0 y -6\n"
                             "bone root.goal.turn x -6 y -2 length 4\n"
+                            "bone root.goal.reach x 0 y -6\n"
                             "slot root.goal.turn.tag\n") &&
             (arm_picks() == 12ULL),
-        "two selected bones go under the new parent, and both stay the selection");
+        "two selected bones go under the new parent in their order, and both stay the selection");
     arm_undone(work, frame, key);
     cli_check(view_holds(key, s_joint), "one undo takes both back");
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);

@@ -568,7 +568,8 @@ unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args);
 // records that take each other's names are such an edit (skeleton_put_pieces.c)
 unsigned int reddo2d_skeleton_pieces_put(const Reddo2dSkeletonCfg *args);
 // A copy of `skeleton_read` laid in the cell `cell` as `skeleton`. The cell has the bytes that reddo2d_skeleton_bytes
-// gives for the counts of `skeleton_read`, and the tables of the copy have no more room
+// gives for the counts of `skeleton_read`, and the tables of the copy have no more room. With `counts`, the cell and
+// the tables have the room of those, each at the count of `skeleton_read` or more
 void reddo2d_skeleton_copied(const Reddo2dSkeletonCfg *args);
 // The place in the table of names of the thing that `name` names, REDDO2D_NONE where none has it
 unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args);

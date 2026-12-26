@@ -176,48 +176,6 @@ void skeleton_act_mesh_corners_put_used(const void *call, const Reddo2dSkeleton 
     skeleton_act_mesh_corners_put(&own);
 }
 
-void skeleton_act_mesh_text(const SkeletonActCfg *args)
-{
-    MeshEditRead read = {
-        .run = {.text = args->args_each_text_length_cfg->text, .length = args->args_each_text_length_cfg->length},
-        .line = args->state->tree->tree[args->state->picked->attachment_row].line};
-    skeleton_text_read(&(SkeletonTextCfg){
-        .key = args->state->editor->key,
-        .text = args->args_each_text_length_cfg->text,
-        .length = args->args_each_text_length_cfg->length,
-        .use = skeleton_text_use,
-        .context = &(SkeletonTextUse){skeleton_act_mesh_corners_put_used,
-                                      &(SkeletonActCfg){.state = args->state, .owns = args->owns}, &read}});
-    if (read.run.line != 0u)
-    {
-        unsigned long long length = 0ULL;
-        char *const whole = EMBED_CALL(r2d_skeleton_run.spliced, R2dSkeletonRunCfg, .run = &read.run,
-                                       .owner = g_skeleton_owner, .length_out = &length);
-        if (whole != NULL)
-        {
-            skeleton_act_pose_begun(&(SkeletonActCfg){
-                .state = args->state,
-                .owns = args->owns,
-                .args_each_text_length_cfg = &(EachTextLengthCfg){.text = whole, .length = length, .context = NULL}});
-            g_platform_guard->buf_release(whole, g_skeleton_owner);
-        }
-    }
-    if (read.run.cell != NULL)
-    {
-        g_platform_guard->buf_release(read.run.cell, g_skeleton_owner);
-    }
-}
-
-void skeleton_act_mesh_text_used(const EachTextLengthCfg *args)
-{
-    const SkeletonTextUse *const held = (const SkeletonTextUse *)args->context;
-    EachTextLengthCfg text = *args;
-    text.context = held->context;
-    SkeletonActCfg own = *(const SkeletonActCfg *)held->call;
-    own.args_each_text_length_cfg = &text;
-    skeleton_act_mesh_text(&own);
-}
-
 void skeleton_act_pose_kept_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
 {
     (void)context;
@@ -233,9 +191,27 @@ void skeleton_act_mesh_pose_begun(const SkeletonActCfg *args)
     if (skeleton_read_mesh_viewed(&(SkeletonReadCfg){.state = args->state}) &&
         skeleton_read_mesh_flat(&(SkeletonReadCfg){.state = args->state}))
     {
-        // the mesh lies flat on its image, which the bake takes from a text with the corners of the image
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = skeleton_act_mesh_text_used,
-                         .context = &(SkeletonTextUse){.call = &own, .context = NULL});
+        // the mesh lies flat on its image, in a copy of the skeleton that has the corners of the image
+        MeshEditRead read = {.line = args->state->tree->tree[args->state->picked->attachment_row].line};
+        skeleton_text_used(
+            &(SkeletonTextCfg){.key = key,
+                               .use = skeleton_text_use,
+                               .context = &(SkeletonTextUse){skeleton_act_mesh_corners_put_used, &own, &read},
+                               .run = &read.run,
+                               .lined = 1});
+        if (read.run.line != 0u)
+        {
+            (void)skeleton_text_pieces_used(
+                &(SkeletonTextCfg){.key = key,
+                                   .use = skeleton_text_use,
+                                   .context = &(SkeletonTextUse){skeleton_act_pose_kept_used, &own, NULL},
+                                   .run = &read.run});
+        }
+        EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &read.run);
+        if (read.run.cell != NULL)
+        {
+            g_platform_guard->buf_release(read.run.cell, g_skeleton_owner);
+        }
         return;
     }
     skeleton_text_used(&(SkeletonTextCfg){

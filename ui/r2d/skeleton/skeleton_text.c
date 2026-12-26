@@ -337,6 +337,60 @@ int skeleton_text_pieces_put(const char *key, const R2dSkeletonRun *run)
     return taken;
 }
 
+int skeleton_text_pieces_used(const SkeletonTextCfg *args)
+{
+    const R2dSkeletonRun *const run = args->run;
+    const Reddo2dSkeleton *const kept = skeleton_text_kept(args->key);
+    Reddo2dSkeletonCounts more;
+    // a run is under REDDO2D_FILE_BYTES, and it fits an unsigned int
+    if ((kept == NULL) || (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = run->cell,
+                                      .length = (unsigned int)run->bytes, .counts_out = &more) != REDDO2D_READ))
+    {
+        return 0;
+    }
+    Reddo2dSkeletonCounts counts = kept->count;
+    unsigned int *const rooms[] = {&counts.bones,       &counts.slots,  &counts.skins,   &counts.constraints,
+                                   &counts.attachments, &counts.shapes, &counts.numbers, &counts.links,
+                                   &counts.events,      &counts.keys,   &counts.tags,    &counts.animations,
+                                   &counts.names,       &counts.strings};
+    const unsigned int adds[] = {more.bones,  more.slots,      more.skins, more.constraints, more.attachments,
+                                 more.shapes, more.numbers,    more.links, more.events,      more.keys,
+                                 more.tags,   more.animations, more.names, more.strings};
+    _Static_assert(sizeof(counts) == ((sizeof(rooms) / sizeof(rooms[0])) * sizeof(unsigned int)),
+                   "skeleton_text.c: each count has its room");
+    for (unsigned int at = 0u; at < (sizeof(adds) / sizeof(adds[0])); at += 1u)
+    {
+        // the counts of two texts under REDDO2D_FILE_BYTES are far inside an unsigned int
+        *rooms[at] += adds[at];
+    }
+    // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
+    void *const cell = g_platform_guard->temporary_buf_alloc(
+        (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), g_skeleton_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    Reddo2dSkeleton copy;
+    EMBED_CALL(reddo2d_skeleton.copied, Reddo2dSkeletonCfg, .skeleton_read = kept, .counts = &counts, .cell = cell,
+               .skeleton = &copy);
+    Reddo2dSkeletonPiece *const pieces = dopesheet_array_copied(&run->pieces, g_skeleton_owner);
+    const int put = (pieces != NULL) && (EMBED_CALL(reddo2d_skeleton.pieces_put, Reddo2dSkeletonCfg, .skeleton = &copy,
+                                                    .pieces_read = pieces,
+                                                    // the pieces of a run are below the lines of its text
+                                                    .pieces_count = (unsigned int)run->pieces.count, .text = run->cell,
+                                                    .way = run->way, .owner = g_skeleton_owner) == REDDO2D_READ);
+    if (pieces != NULL)
+    {
+        g_platform_guard->buf_release(pieces, g_skeleton_owner);
+    }
+    if (put)
+    {
+        args->use(&copy, args->context);
+    }
+    g_platform_guard->buf_release(cell, g_skeleton_owner);
+    return put;
+}
+
 int skeleton_text_lines(const Reddo2dSkeletonLinesCfg *args)
 {
     // the lines of a skeleton count from 1, and those of a document from 0

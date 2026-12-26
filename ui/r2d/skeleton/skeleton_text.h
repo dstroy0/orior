@@ -56,6 +56,9 @@ int skeleton_text_replaced(const char *key, const ViewInput *input);
 // as one edit. 1, or 0 where the view refuses a piece. The next use reads the text where the skeleton does not take
 // them
 int skeleton_text_pieces_put(const char *key, const R2dSkeletonRun *run);
+// `use` called with `context` and a copy of the skeleton of the view `key` that has the pieces of the run `run`. The
+// text and the skeleton that r2d keeps stay as they are. 1, or 0 with no call where the copy does not take the pieces
+int skeleton_text_pieces_used(const SkeletonTextCfg *args);
 // the lines of the text of the view whose key is the context of `args`: 1, or 0 where they do not read
 int skeleton_text_lines(const Reddo2dSkeletonLinesCfg *args);
 // the skeleton that r2d keeps stands for no text, and the next use reads its text

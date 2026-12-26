@@ -166,11 +166,10 @@ int skeleton_act_mesh_changed(const SkeletonActCfg *args);
 // The text of the read with the corners of the image in place of its mesh, given to the pose bake
 void skeleton_act_mesh_corners_put(const SkeletonActCfg *args);
 void skeleton_act_mesh_corners_put_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
-// the text of the view given to the pose bake, as Edit Mesh shows it
-void skeleton_act_mesh_text(const SkeletonActCfg *args);
-void skeleton_act_mesh_text_used(const EachTextLengthCfg *args);
+// the skeleton of the view given to the pose bake
 void skeleton_act_pose_kept_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
-// the pose bake of the viewport begun from the skeleton that r2d keeps, or from the text of a mesh that lies flat
+// The pose bake of the viewport begun from the skeleton that r2d keeps. In Edit Mesh, a mesh that lies flat gives a
+// copy of it with the corners of the image
 void skeleton_act_mesh_pose_begun(const SkeletonActCfg *args);
 // the change `change` of the statement of the picked mesh of the tree. 1 where the text changed
 int skeleton_act_mesh_head_changed(const SkeletonActCfg *args);

@@ -577,8 +577,8 @@ void reddo2d_skeleton_copied(const Reddo2dSkeletonCfg *args)
 {
     const Reddo2dSkeleton *const from = args->skeleton_read;
     Reddo2dSkeleton tables;
-    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &from->count, .cell = args->cell,
-               .skeleton = &tables);
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg,
+               .counts = (args->counts != NULL) ? args->counts : &from->count, .cell = args->cell, .skeleton = &tables);
     const struct
     {
         void *to;
