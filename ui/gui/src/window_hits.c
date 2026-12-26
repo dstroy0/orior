@@ -95,6 +95,7 @@
 #include "git.h"
 #include "gui_chrome.h"
 #include "gui_hits.h"
+#include "gui_work.h"
 #include "gutter.h"
 #include "hover.h"
 #include "mergeview.h"
@@ -312,9 +313,8 @@ void window_hit_read(const GuiWindowCtx *args)
         return;
     }
     // the view over the editor takes every pixel of the editor and the map while it is there
-    const unsigned int work = EMBED_CALL(window_work.hit, WorkCfg,
-                                         .work_read = EMBED_CALL(window_work_read, GuiWindowCtx, .window_read = window),
-                                         .frame = &window->frame, .x = x, .y = y);
+    const unsigned int work =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = gui_work.here(), .frame = &window->frame, .x = x, .y = y);
     if (work != WORK_OUTSIDE)
     {
         input->hit = GUI_HIT_WORK;
@@ -435,4 +435,14 @@ unsigned int window_pointer_shape(const GuiWindowCtx *args)
     };
     const unsigned int shape = (hit.hit <= GUI_HIT_REFERENCE_PEEK) ? s_hit_shapes[hit.hit] : POINTER_ARROW;
     return ((shape == POINTER_ARROW) && EMBED_CALL(window_busy.state, BusyCfg)->displayed) ? POINTER_BUSY : shape;
+}
+
+// The press a terminal's part names, its place among the terminal's hits, which go in the order the window's go. It is
+// 0 for a press on none of the terminal's parts
+unsigned int window_terminal_hit(const GuiWindowCtx *args)
+{
+    const unsigned int hit = args->hit->hit;
+    return ((hit >= GUI_HIT_TERMINAL) && (hit <= GUI_HIT_TERMINAL_PANEL))
+               ? (TERMINAL_HIT_PANE + (hit - GUI_HIT_TERMINAL))
+               : 0u;
 }

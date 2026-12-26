@@ -133,6 +133,6 @@ unsigned int window_foot_pane_number(const GuiWindowCtx *args);
 
 const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args);
 
-const GuiPaneTable *window_floated_table(const GuiWindowCtx *args);
+const GuiPaneTable *window_floated_table(void);
 
 #endif

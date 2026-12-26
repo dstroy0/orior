@@ -110,6 +110,7 @@
 #include "gui_press.h"
 #include "gui_redraw.h"
 #include "gui_scroll.h"
+#include "gui_work.h"
 #include "gutter.h"
 #include "mergeview.h"
 #include "notebook.h"
@@ -130,10 +131,12 @@
 #include "window_bars.h"
 #include "window_draw.h"
 #include "window_floated.h"
+#include "window_floated_input.h"
 #include "window_frame.h"
 #include "window_hits.h"
 #include "window_internal.h"
 #include "window_menus.h"
+#include "window_own.h"
 #include "window_panes.h"
 #include "window_pointer.h"
 #include "window_settings.h"
@@ -149,16 +152,12 @@ static const TopMenuTool s_top_menu_tools[] = {
 };
 static const unsigned int s_top_menu_tools_count = sizeof(s_top_menu_tools) / sizeof(s_top_menu_tools[0]);
 
-static void window_floated_set(const GuiWindowCtx *args);
-static void window_floated_layout(const GuiWindowCtx *args);
 // The view over the editor and the preview in the floated window (window.c). First the host of the views
 // over the main window's editor: the window's host, or a host with no view while the view floats. Then the part `at`,
 // one of CLI_VIEW_FLOATED_*, set floated, with CLI_VIEW_FLOATED_TOOL for none. Last, the part's frame, its draw and its
 // input
-static Work *window_work_here(const GuiWindowCtx *args);
 static void window_autohide_layout(const GuiWindowCtx *args);
 static void window_floated_part_set(const GuiWindowCtx *args);
-static void window_floated_part_input(const GuiWindowCtx *args);
 // the main window's answer to a key and to typed text, as the floated window passes them on (window.c)
 static void window_key(const InputHandlerCfg *args);
 static void window_definitions_follow(const GuiWindowCtx *args);
@@ -248,7 +247,6 @@ static void window_hand_track(const GuiWindowCtx *args);
 static int window_pointer_drive(const GuiWindowCtx *args);
 static void window_pointer_track(const GuiWindowCtx *args);
 static void window_menus_away(const GuiWindowCtx *args);
-static unsigned int window_terminal_hit(const GuiWindowCtx *args);
 static void window_view_scroll(const GuiWindowCtx *args);
 static void window_key_take(const GuiWindowCtx *args);
 static void window_tabs_follow(const GuiWindowCtx *args);
@@ -677,8 +675,7 @@ static void window_pane_read_event(const GuiWindowCtx *args)
     const GuiPaneTable *const tables[5] = {
         EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = args->window),
         EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window),
-        EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = args->window),
-        EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = args->window),
+        EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = args->window), window_floated_table(),
         EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = args->window)};
     const int displayed = editor_view_displayed();
     // the view displayed is among the views: its key and path copied out of the views table
@@ -1519,7 +1516,7 @@ static int window_command_run(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     int ran = 0;
     cli_cursor_commands_compares(EMBED_CALL(window_work_compares, GuiWindowCtx, .at = 0u));
-    cli_compare_commands_row(window->work.scroll);
+    cli_compare_commands_row(gui_work.view()->scroll);
     const int known =
         EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = args->name, .words = args->words,
                    .count = args->count, .root = command_line_root(), .now_ms = clock_milliseconds(), .ran_out = &ran,
@@ -1682,299 +1679,11 @@ static void window_comments_step(const GuiWindowCtx *args)
     gui_redraw.owe();
 }
 
-// The floated tool's system window on the view's thread. View, Open Tool Window in a Window, moves
-// one tool's pane out of the main window into a window of its own. The pane keeps its state, and draws through its
-// table into this window's raster. Each input goes to the pane as the main window sends it to the side's pane.
-//
-// A row that opens a file opens it in the main window. The close mark or the system's close puts the tool back in the
-// main window. The view opens and closes the system window as the tool floats and goes back (thread.c)
-
-// The floated window's frame made again, as its size, its scale or its tool changes. The terminal's screens pass their
-// columns and rows on where the frame moved them
-static void window_floated_layout(const GuiWindowCtx *args)
-{
-    EMBED_CALL(gui_floated.layout, GuiFloatedCfg, .part = 1);
-    if (window_floated_terminal())
-    {
-        EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
-    }
-}
-
-// the tool `at` in a window of its own, or none where `at` is cli_view_tools_count
-static void window_floated_set(const GuiWindowCtx *args)
-{
-    EMBED_CALL(cli_view_panes_table.float_tool, CliViewPanesCfg, .at = args->at);
-    window_panes_follow(args);
-}
-
-static void window_floated_resize_called(const GuiWindowWidthCfg *args)
-{
-    WindowWindow *const window = args->window;
-    const unsigned int width = args->width;
-    const unsigned int height = args->height;
-    // the zoom of the main window over the scale that the system draws this window at
-    const int system = (window->system_scale > 0) ? window->system_scale : SCALE_ONE;
-    EMBED_CALL(gui_floated.size, GuiFloatedCfg, .width = width, .height = height,
-               .scale = (args->system_scale * window->frame.scale) / system);
-    gui_floated.owe();
-    EMBED_CALL(window_floated_layout, GuiWindowCtx, .window = window);
-    (void)EMBED_CALL(gui_floated_raster.fit, FloatedRasterCfg, .width = width, .height = height,
-                     .width_max = window->display_width, .height_max = window->display_height);
-}
-
-static void window_floated_close_called(const GuiWindowCfg *args)
-{
-    EMBED_CALL(window_floated_set, GuiWindowCtx, .window = args->window, .at = cli_view_tools_count);
-}
-
-// The terminal's place under the pointer, with a drag's choice in the screen that the drag began in. `on` is 1 for the
-// release that ends the drag. The terminal reads again where its choice moved
-EMBED_INLINE void window_floated_terminal_pointed(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    unsigned long long row = 0ULL;
-    unsigned long long column = 0ULL;
-    const unsigned int view = gui_floated.state()->dragged - 1u;
-    (void)EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .frame = &gui_floated.state()->frame, .view = view,
-                     .x = args->x, .y = args->y, .row = &row, .column = &column);
-    const TerminalTabsPressCfg pointed = {TERMINAL_HIT_PANE, view, row, column, 1u, 0, args->on};
-    if (terminal_tabs_pointer(&pointed))
-    {
-        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
-    }
-}
-
-static void window_floated_move(const InputHandlerCfg *args)
-{
-    WindowWindow *const window = args->window;
-    if (gui_floated.state()->dragged != 0u)
-    {
-        EMBED_CALL(window_floated_terminal_pointed, GuiWindowCtx, .window = window, .x = args->input->x,
-                   .y = args->input->y, .on = 0);
-    }
-    (void)EMBED_CALL(gui_pane.move, GuiPaneCfg,
-                     .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
-                     .pane_number = window_floated_pane_number(), .frame = &gui_floated.state()->frame,
-                     .x = args->input->x, .y = args->input->y);
-    // the close mark brightens and dims as the pointer comes and goes
-    gui_floated.owe();
-}
-
-// the release of the left button that ends a drag in a terminal's screen
-static void window_floated_release(const InputHandlerCfg *args)
-{
-    WindowWindow *const window = args->window;
-    if ((gui_floated.state()->dragged != 0u) && (args->input->button != BUTTON_RIGHT))
-    {
-        EMBED_CALL(window_floated_terminal_pointed, GuiWindowCtx, .window = window, .x = args->input->x,
-                   .y = args->input->y, .on = 1);
-        EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = 0u);
-    }
-}
-
-// A press on the terminal is the terminal's: a tab, its close, a new tab, a split, or a screen, which takes the keys. A
-// press on a screen begins a drag of its choice
-EMBED_INLINE void window_floated_terminal_press(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    GuiWindowHit hit = {WINDOW_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
-    hit.hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .frame = &gui_floated.state()->frame, .x = args->x,
-                         .y = args->y, .index = &hit.index, .row = &hit.row, .column = &hit.column);
-    const unsigned int terminal_hit = EMBED_CALL(window_terminal_hit, GuiWindowCtx, .hit = &hit);
-    if (terminal_hit == 0u)
-    {
-        return;
-    }
-    const TerminalTabsPressCfg pressed = {terminal_hit, hit.index, hit.row, hit.column, 1u, 0, 0};
-    terminal_tabs_press(&pressed);
-    (void)terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = terminal_hit, .index = hit.index});
-    EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = (hit.hit == GUI_HIT_TERMINAL) ? (hit.index + 1u) : 0u);
-    EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
-}
-
-// A press of the left button: on the close mark the tool goes back to the main window. On the pane's head it runs the
-// head's action, and on a row it presses the row. A row that opens a file opens it in the main window
-static void window_floated_press(const InputHandlerCfg *args)
-{
-    WindowWindow *const window = args->window;
-    const GuiPaneTable *const table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window);
-    const int terminal = window_floated_terminal();
-    if ((args->input->button != BUTTON_LEFT) ||
-        ((table == NULL) && !terminal && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL)))
-    {
-        return;
-    }
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window_floated_close_rect(),
-                   .x = args->input->x, .y = args->input->y))
-    {
-        EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = cli_view_tools_count);
-        return;
-    }
-    gui_floated.owe();
-    if (terminal)
-    {
-        EMBED_CALL(window_floated_terminal_press, GuiWindowCtx, .window = window, .x = args->input->x,
-                   .y = args->input->y);
-        return;
-    }
-    const WindowFrame *const frame = &gui_floated.state()->frame;
-    const unsigned int pane_number = window_floated_pane_number();
-    // a press anywhere first takes the keys from the pane's field, and a press on the field gives them back
-    EMBED_CALL(gui_pane_record.keys_set, GuiPaneCfg, .pane_number = pane_number, .keys_on = 0);
-    const unsigned int action = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = pane_number,
-                                           .frame = frame, .x = args->input->x, .y = args->input->y);
-    gui_redraw.owe();
-    if (action != 0u)
-    {
-        EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = pane_number, .which = action,
-                   .root = command_line_root(), .save_all = window_save_all, .file_reread = window_file_reread,
-                   .command_run = window_pane_command, .context = window);
-        return;
-    }
-    unsigned int row = 0u;
-    if (!EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_number = pane_number, .frame = frame,
-                    .x = args->input->x, .y = args->input->y, .row_pointer = &row))
-    {
-        return;
-    }
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
-    if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = row, .frame = frame, .pane_number = pane_number,
-                   .x = args->input->x, .y = args->input->y, .root = command_line_root(), .open_out = &open))
-    {
-        EMBED_CALL(window_pane_opened, GuiWindowCtx, .window = window, .open = &open);
-    }
-}
-
-// the wheel over a terminal's screen scrolls it, and over the pane it scrolls the pane's rows
-static void window_floated_wheel(const InputHandlerCfg *args)
-{
-    WindowWindow *const window = args->window;
-    unsigned int view = 0u;
-    if (window_floated_terminal() &&
-        (EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .frame = &gui_floated.state()->frame, .x = args->input->x,
-                    .y = args->input->y, .index = &view) == GUI_HIT_TERMINAL))
-    {
-        terminal_tabs_wheel(&(TerminalTabsCfg){.view = view, .notches = args->input->rows});
-        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
-        return;
-    }
-    if (EMBED_CALL(gui_pane.wheel, GuiPaneCfg,
-                   .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
-                   .pane_number = window_floated_pane_number(), .frame = &gui_floated.state()->frame,
-                   .rows = args->input->rows))
-    {
-        gui_floated.owe();
-    }
-}
-
-// the terminal takes the key while it has the keys, and else the pane's field while it has them
-static void window_floated_key(const InputHandlerCfg *args)
-{
-    WindowWindow *const window = args->window;
-    const char *terminal_command = NULL;
-    const int terminal = window_floated_terminal();
-    if (terminal && terminal_tabs_key(&(TerminalTabsCfg){.name = args->input->name, .command_out = &terminal_command}))
-    {
-        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
-        return;
-    }
-    // a key of a command of the panel's menu runs that command as the window runs any command
-    if (terminal_command != NULL)
-    {
-        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = terminal_command);
-        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
-        return;
-    }
-    if (EMBED_CALL(gui_pane.key, GuiPaneCfg,
-                   .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
-                   .pane_number = window_floated_pane_number(), .name = args->input->name, .root = command_line_root(),
-                   .save_all = window_save_all, .command_run = window_pane_command, .context = window))
-    {
-        gui_floated.owe();
-    }
-}
-
-// the terminal takes the text while it has the keys, and else the pane's field while it has them
-static void window_floated_text(const InputHandlerCfg *args)
-{
-    WindowWindow *const window = args->window;
-    if (window_floated_terminal() &&
-        terminal_tabs_text(&(TerminalTabsCfg){.bytes = args->input->text, .length = args->input->size}))
-    {
-        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
-        return;
-    }
-    if (EMBED_CALL(gui_pane.text, GuiPaneCfg,
-                   .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
-                   .pane_number = window_floated_pane_number(), .text = args->input->text, .length = args->input->size,
-                   .root = command_line_root()))
-    {
-        gui_floated.owe();
-    }
-}
-
-// the pointer gone off the window: no row is under it, and the close mark dims
-static void window_floated_leave(const InputHandlerCfg *args)
-{
-    const unsigned int pane_number = window_floated_pane_number();
-    EMBED_CALL(gui_pane_record.pointed_set, GuiPaneCfg, .pane_number = pane_number, .pointed_row = GUI_PANE_NONE);
-    gui_floated.owe();
-}
-
-static void window_floated_focus(const InputHandlerCfg *args)
-{
-    gui_floated.owe();
-}
-
-static void window_floated_blur(const InputHandlerCfg *args)
-{
-    gui_floated.owe();
-}
-
-static const InputHandlers s_floated_handlers = {{[INPUT_MOVED] = window_floated_move,
-                                                  [INPUT_DOWN] = window_floated_press,
-                                                  [INPUT_UP] = window_floated_release,
-                                                  [INPUT_WHEEL] = window_floated_wheel,
-                                                  [INPUT_KEY] = window_floated_key,
-                                                  [INPUT_TEXT] = window_floated_text,
-                                                  [INPUT_LEFT] = window_floated_leave,
-                                                  [INPUT_FOCUS] = window_floated_focus,
-                                                  [INPUT_BLUR] = window_floated_blur}};
-
-// The input of the floated tool, or of the floated view or preview. A press on the close mark is the floated window's
-// own, whatever floats in it
-static void window_floated_input_called(const GuiWindowInputTypeCfg *args)
-{
-    WindowWindow *const window = args->window;
-    const Input *const input = args->input;
-    if (!EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = window))
-    {
-        return;
-    }
-    const int closes = (input->type == INPUT_DOWN) && (input->button == BUTTON_LEFT) &&
-                       EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window_floated_close_rect(),
-                                  .x = input->x, .y = input->y);
-    if ((cli_view_panes()->part != CLI_VIEW_FLOATED_TOOL) && !closes)
-    {
-        EMBED_CALL(window_floated_part_input, GuiWindowCtx, .window = window, .input = input);
-    }
-    else
-    {
-        EMBED_CALL(input_event.handle, InputEventCfg, .handlers = &s_floated_handlers, .window = window,
-                   .input = input);
-    }
-    // the pointer is on a surface of its own: its move draws nothing on the main window's frame
-    (void)EMBED_CALL(gui_window_pointer_table.surface, GuiWindowPointerCfg, .pointer = gui_floated.pointer(),
-                     .input = args->input,
-                     .hit = EMBED_CALL(gui_window_floated.hit, GuiWindowInputCfg, .window_read = args->window,
-                                       .input = args->input));
-}
-
 // Each call that reads the terminal's frames takes them as it begins, and gives them back as it ends
 void gui_window_floated_resize(const GuiWindowWidthCfg *args)
 {
     window_frames_taken();
-    window_floated_resize_called(args);
+    window_floated_resize(args);
     window_frames_given();
 }
 
@@ -1989,28 +1698,25 @@ void gui_window_floated_draw(const GuiWindowCfg *args)
 void gui_window_floated_close(const GuiWindowCfg *args)
 {
     window_frames_taken();
-    window_floated_close_called(args);
+    (void)args;
+    window_floated_close();
     window_frames_given();
 }
 
 void gui_window_floated_input(const GuiWindowInputTypeCfg *args)
 {
     window_frames_taken();
-    window_floated_input_called(args);
+    if (EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = args->window))
+    {
+        EMBED_CALL(window_floated_input, GuiWindowCtx, .input = args->input);
+        // the pointer is on a surface of its own: its move draws nothing on the main window's frame
+        (void)EMBED_CALL(gui_window_pointer_table.surface, GuiWindowPointerCfg, .pointer = gui_floated.pointer(),
+                         .input = args->input,
+                         .hit = EMBED_CALL(gui_window_floated.hit, GuiWindowInputCfg, .window_read = args->window,
+                                           .input = args->input));
+    }
     window_frames_given();
 }
-
-// The view over the editor or the preview in the floated window, as View, Float names it. The
-// main window then shows the text, or the editor with no preview beside it. The floated window draws the view or the
-// preview in its client under its title row, which names the tab on display.
-//
-// The view stays the one view of the work host. Each view that opens over the editor opens in the floated window
-// while the view floats. Each input goes to the view or to the preview as the main window sends it to them. A key or
-// typed text that the view passes goes on to the main window. Thus undo and the keys of the text work there. The
-// close mark or the system's close puts the view or the preview back in the main window (window.c)
-
-// the host of the main window's editor while the view floats, which holds no view
-static Work s_work_away;
 
 int gui_window_floated_open(const GuiWindowCfg *args)
 {
@@ -2018,226 +1724,11 @@ int gui_window_floated_open(const GuiWindowCfg *args)
     return (cli_view_panes()->floated != SIDE_MENU_NONE) || (cli_view_panes()->part != CLI_VIEW_FLOATED_TOOL);
 }
 
-static Work *window_work_here(const GuiWindowCtx *args)
-{
-    return (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &s_work_away : &args->window->work;
-}
-
-const Work *window_work_read(const GuiWindowCtx *args)
-{
-    return (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &s_work_away : &args->window_read->work;
-}
-
 // the part `at` in a window of its own, or none where `at` is CLI_VIEW_FLOATED_TOOL
 static void window_floated_part_set(const GuiWindowCtx *args)
 {
     EMBED_CALL(cli_view_panes_table.part, CliViewPanesCfg, .part = args->at, .now_ms = clock_milliseconds());
     window_panes_follow(args);
-}
-
-// The answer of the view to an input. Where the view moved the cursor of the tab's view, or changed its text, the
-// window takes the tab's view anew
-EMBED_INLINE void window_floated_part_answered(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    if ((args->at == WORK_CURSOR) || (args->at == WORK_EDITED))
-    {
-        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = args->at == WORK_EDITED);
-    }
-    gui_redraw.owe();
-    gui_floated.owe();
-}
-
-// a move of the pointer while a press on the view holds goes to the view
-static void window_floated_part_move(const InputHandlerCfg *args)
-{
-    WindowWindow *const window = args->window;
-    if ((gui_floated.state()->dragged != 0u) && (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK))
-    {
-        EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window,
-                   .at = EMBED_CALL(window_work.moved, WorkCfg, .work = &args->window->work,
-                                    .frame = &gui_floated.state()->frame, .x = args->input->x, .y = args->input->y,
-                                    .mods = args->input->mods));
-    }
-    // the close mark brightens and dims as the pointer comes and goes
-    gui_floated.owe();
-}
-
-// a press on the preview opens a link as the main window opens it
-EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const WindowFrame *const frame = &gui_floated.state()->frame;
-    CliPreviewOpen open;
-    const unsigned int target =
-        EMBED_CALL(gui_preview.press, GuiPreviewCfg, .frame = frame, .x = args->x, .y = args->y, .open_out = &open);
-    if (target == CLI_PREVIEW_OPEN_FILE)
-    {
-        const Position place = {open.line, 0ULL};
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path,
-                   .place = open.placed ? &place : NULL);
-    }
-    else if (target == CLI_PREVIEW_OPEN_PLACE)
-    {
-        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0);
-    }
-    gui_redraw.owe();
-    gui_floated.owe();
-}
-
-// A press of the right button on the view, where the view takes it, holds the view until the release of the right
-// button. Each move goes to the view
-EMBED_INLINE void window_floated_part_right_press(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const unsigned int index =
-        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &args->window->work, .frame = &gui_floated.state()->frame,
-                   .x = args->input->x, .y = args->input->y);
-    const unsigned int answer =
-        EMBED_CALL(window_work.right_press, WorkCfg, .work = &args->window->work, .frame = &gui_floated.state()->frame,
-                   .index = index, .x = args->input->x, .y = args->input->y, .mods = args->input->mods, .clicks = 1u);
-    if (answer != WORK_PASSED)
-    {
-        EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = GUI_FLOATED_HELD_RIGHT);
-        EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = answer);
-    }
-}
-
-// A press of the left button on the view holds it until the release, and each move goes to it. A press on the preview
-// goes to the preview
-static void window_floated_part_press(const InputHandlerCfg *args)
-{
-    WindowWindow *const window = args->window;
-    if ((args->input->button == BUTTON_RIGHT) && (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) &&
-        (gui_floated.state()->dragged == 0u))
-    {
-        EMBED_CALL(window_floated_part_right_press, GuiWindowCtx, .window = window, .input = args->input);
-        return;
-    }
-    if (args->input->button != BUTTON_LEFT)
-    {
-        return;
-    }
-    if (cli_view_panes()->part == CLI_VIEW_FLOATED_PREVIEW)
-    {
-        EMBED_CALL(window_floated_preview_press, GuiWindowCtx, .window = window, .x = args->input->x,
-                   .y = args->input->y);
-        return;
-    }
-    EMBED_CALL(gui_press.count, GuiPressCfg, .x = args->input->x, .y = args->input->y);
-    const unsigned int index =
-        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &args->window->work, .frame = &gui_floated.state()->frame,
-                   .x = args->input->x, .y = args->input->y);
-    if (index == WORK_OUTSIDE)
-    {
-        return;
-    }
-    const int answer =
-        EMBED_CALL(window_work.press, WorkCfg, .work = &args->window->work, .frame = &gui_floated.state()->frame,
-                   .index = index, .x = args->input->x, .y = args->input->y, .mods = args->input->mods,
-                   .clicks = gui_press.state()->clicks, .command_run = window_pane_command, .context = window);
-    EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = 1u);
-    // an answer is one of the five of work.h, and not negative
-    EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = (unsigned int)answer);
-}
-
-// The release of the button that holds the view ends the hold. The release of another button does nothing
-static void window_floated_part_release(const InputHandlerCfg *args)
-{
-    const unsigned int held = (args->input->button == BUTTON_RIGHT) ? GUI_FLOATED_HELD_RIGHT : 1u;
-    if (gui_floated.state()->dragged != held)
-    {
-        return;
-    }
-    if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
-    {
-        EMBED_CALL(window_work.released, WorkCfg, .work = &args->window->work, .frame = &gui_floated.state()->frame,
-                   .x = args->input->x, .y = args->input->y);
-    }
-    EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = 0u);
-}
-
-// the wheel turns the rows of the view, or the items of the preview with the view beside them led along
-static void window_floated_part_wheel(const InputHandlerCfg *args)
-{
-    WindowWindow *const window = args->window;
-    if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
-    {
-        if (EMBED_CALL(window_work.wheel, WorkCfg, .work = &args->window->work, .frame = &gui_floated.state()->frame,
-                       .x = args->input->x, .y = args->input->y, .rows = args->input->rows))
-        {
-            gui_floated.owe();
-        }
-        return;
-    }
-    if (EMBED_CALL(gui_preview.wheel, GuiPreviewCfg, .frame = &gui_floated.state()->frame, .rows = args->input->rows))
-    {
-        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0);
-        gui_floated.owe();
-    }
-}
-
-// the view takes its keys, and each key that it passes goes on to the main window
-static void window_floated_part_key(const InputHandlerCfg *args)
-{
-    WindowWindow *const window = args->window;
-    const int answer = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
-                           ? EMBED_CALL(window_work.key, WorkCfg, .work = &args->window->work,
-                                        .frame = &gui_floated.state()->frame, .name = args->input->name)
-                           : 0;
-    if (answer != 0)
-    {
-        // an answer is one of the five of work.h, and not negative
-        EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = (unsigned int)answer);
-        return;
-    }
-    window_key(args);
-}
-
-// the view takes its typed text, and text that it passes goes on to the main window
-static void window_floated_part_text(const InputHandlerCfg *args)
-{
-    WindowWindow *const window = args->window;
-    const int answer =
-        (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
-            ? EMBED_CALL(window_work.text, WorkCfg, .work = &args->window->work, .frame = &gui_floated.state()->frame,
-                         .text = args->input->text, .length = args->input->size)
-            : 0;
-    if (answer != 0)
-    {
-        // an answer is one of the five of work.h, and not negative
-        EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = (unsigned int)answer);
-        return;
-    }
-    window_text(args);
-}
-
-// the pointer gone off the window: the close mark dims
-static void window_floated_part_leave(const InputHandlerCfg *args)
-{
-    gui_floated.owe();
-}
-
-static void window_floated_part_focus(const InputHandlerCfg *args)
-{
-    gui_floated.owe();
-}
-
-static const InputHandlers s_part_handlers = {{[INPUT_MOVED] = window_floated_part_move,
-                                               [INPUT_DOWN] = window_floated_part_press,
-                                               [INPUT_UP] = window_floated_part_release,
-                                               [INPUT_WHEEL] = window_floated_part_wheel,
-                                               [INPUT_KEY] = window_floated_part_key,
-                                               [INPUT_TEXT] = window_floated_part_text,
-                                               [INPUT_LEFT] = window_floated_part_leave,
-                                               [INPUT_FOCUS] = window_floated_part_focus,
-                                               [INPUT_BLUR] = window_floated_part_focus}};
-
-// the input of the floated view or preview
-static void window_floated_part_input(const GuiWindowCtx *args)
-{
-    EMBED_CALL(input_event.handle, InputEventCfg, .handlers = &s_part_handlers, .window = args->window,
-               .input = args->input);
 }
 
 static void window_group_press(const GuiWindowCtx *args)
@@ -2513,10 +2004,10 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case GUI_HIT_WORK: {
         // a press that opens a menu, as the notebook's kernel text does, places the menu where it now is
         const unsigned int levels = menus_levels();
-        const int answer = EMBED_CALL(
-            window_work.press, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-            .frame = &window->frame, .index = hit->index, .x = hit->x, .y = hit->y, .mods = args->input->mods,
-            .clicks = gui_press.state()->clicks, .command_run = window_pane_command, .context = window);
+        const int answer =
+            EMBED_CALL(window_work.press, WorkCfg, .work = gui_work.here(), .frame = &window->frame,
+                       .index = hit->index, .x = hit->x, .y = hit->y, .mods = args->input->mods,
+                       .clicks = gui_press.state()->clicks, .command_run = window_pane_command, .context = window);
         // the press holds the view until the release: each move goes to it. A view that moved the cursor of the tab's
         // view, or changed its text, has the view taken anew
         EMBED_CALL(gui_press.work_hold, GuiPressCfg, .right = 0);
@@ -2713,8 +2204,8 @@ static void window_wheel(const InputHandlerCfg *args)
         return;
     }
     // over the view that is over the editor, its rows
-    if (EMBED_CALL(window_work.wheel, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                   .frame = &window->frame, .x = args->input->x, .y = args->input->y, .rows = args->input->rows))
+    if (EMBED_CALL(window_work.wheel, WorkCfg, .work = gui_work.here(), .frame = &window->frame, .x = args->input->x,
+                   .y = args->input->y, .rows = args->input->rows))
     {
         gui_redraw.owe();
         return;
@@ -2765,8 +2256,7 @@ EMBED_INLINE void window_work_right_press(const GuiWindowCtx *args)
         return;
     }
     const unsigned int answer =
-        EMBED_CALL(window_work.right_press, WorkCfg,
-                   .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window), .frame = &window->frame,
+        EMBED_CALL(window_work.right_press, WorkCfg, .work = gui_work.here(), .frame = &window->frame,
                    .index = pressed.index, .x = pressed.x, .y = pressed.y, .mods = args->input->mods, .clicks = 1u);
     if (answer == WORK_PASSED)
     {
@@ -3187,8 +2677,7 @@ static void window_press(const InputHandlerCfg *args)
     {
         return;
     }
-    if (!EMBED_CALL(window_work.is_open, WorkCfg,
-                    .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window)) &&
+    if (!EMBED_CALL(window_work.is_open, WorkCfg, .work_read = gui_work.here()) &&
         (EMBED_CALL(window_editor_bar_press, GuiWindowCtx, .window = window, .on = 0, .x = input->x, .y = input->y) ||
          EMBED_CALL(window_editor_bar_press, GuiWindowCtx, .window = window, .on = 1, .x = input->x, .y = input->y)))
     {
@@ -3196,8 +2685,7 @@ static void window_press(const InputHandlerCfg *args)
     }
     // A press on the second split gives it the keys first. The editor then takes that half, and the press goes on to
     // the editor there
-    if (!EMBED_CALL(window_work.is_open, WorkCfg,
-                    .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window)) &&
+    if (!EMBED_CALL(window_work.is_open, WorkCfg, .work_read = gui_work.here()) &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.split, .x = input->x,
                    .y = input->y))
     {
@@ -3376,8 +2864,8 @@ static void window_move(const InputHandlerCfg *args)
     if (gui_press.state()->work_dragged)
     {
         const unsigned int answer =
-            EMBED_CALL(window_work.moved, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                       .frame = &window->frame, .x = args->input->x, .y = args->input->y, .mods = args->input->mods);
+            EMBED_CALL(window_work.moved, WorkCfg, .work = gui_work.here(), .frame = &window->frame,
+                       .x = args->input->x, .y = args->input->y, .mods = args->input->mods);
         if ((answer == WORK_CURSOR) || (answer == WORK_EDITED))
         {
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == WORK_EDITED);
@@ -3565,8 +3053,7 @@ static void window_release(const InputHandlerCfg *args)
         if (gui_press.state()->work_right)
         {
             gui_press.work_release();
-            EMBED_CALL(window_work.released, WorkCfg,
-                       .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window), .frame = &window->frame,
+            EMBED_CALL(window_work.released, WorkCfg, .work = gui_work.here(), .frame = &window->frame,
                        .x = args->input->x, .y = args->input->y);
             gui_redraw.owe();
         }
@@ -3581,8 +3068,8 @@ static void window_release(const InputHandlerCfg *args)
     if (gui_press.state()->work_dragged && !gui_press.state()->work_right)
     {
         gui_press.work_release();
-        EMBED_CALL(window_work.released, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                   .frame = &window->frame, .x = args->input->x, .y = args->input->y);
+        EMBED_CALL(window_work.released, WorkCfg, .work = gui_work.here(), .frame = &window->frame, .x = args->input->x,
+                   .y = args->input->y);
     }
     // the window saves the share that the drag of the preview's edge left once, at the release
     if (previewed)
@@ -3781,9 +3268,8 @@ static void window_menu(const InputHandlerCfg *args)
     }
     else if (asked.hit == GUI_HIT_WORK)
     {
-        built = EMBED_CALL(window_work.menu, WorkCfg,
-                           .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                           .frame = &window->frame, .index = asked.index, .x = x, .y = y);
+        built = EMBED_CALL(window_work.menu, WorkCfg, .work_read = gui_work.here(), .frame = &window->frame,
+                           .index = asked.index, .x = x, .y = y);
     }
     else if ((asked.hit == GUI_HIT_PANE_ROW) || (asked.hit == GUI_HIT_PANE_ACTION) ||
              ((asked.hit == WINDOW_HIT_NONE) &&
@@ -3850,9 +3336,8 @@ void window_text(const InputHandlerCfg *args)
     }
     // The view over the editor takes the text while it is there. A view that moved the cursor of the tab's view, or
     // changed its text, has the view taken anew
-    const int answer =
-        EMBED_CALL(window_work.text, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                   .frame = &window->frame, .text = args->input->text, .length = args->input->size);
+    const int answer = EMBED_CALL(window_work.text, WorkCfg, .work = gui_work.here(), .frame = &window->frame,
+                                  .text = args->input->text, .length = args->input->size);
     if ((answer == (int)WORK_CURSOR) || (answer == (int)WORK_EDITED))
     {
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == (int)WORK_EDITED);
@@ -3973,19 +3458,19 @@ static void window_notebook_follow(const GuiWindowCtx *args)
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     const int modeled =
         (key != NULL) && EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key);
-    const int shown = args->window->work.open == gui_notebook_work_table();
+    const int shown = gui_work.view()->open == gui_notebook_work_table();
     const int same = shown && modeled &&
                      cellul.eq(&(CatenaFinitaCfg){.src = gui_notebook_shown(), .other = key, .cap = NAME_MAX_LEN});
-    if (modeled && !same && ((args->window->work.open == NULL) || shown))
+    if (modeled && !same && ((gui_work.view()->open == NULL) || shown))
     {
         gui_notebook_show(key);
-        EMBED_CALL(window_work.open, WorkCfg, .work = &args->window->work, .table = gui_notebook_work_table(),
+        EMBED_CALL(window_work.open, WorkCfg, .work = gui_work.view(), .table = gui_notebook_work_table(),
                    .frame = &window->frame);
         gui_redraw.owe();
     }
     else if (!modeled && shown)
     {
-        EMBED_CALL(window_work.close, WorkCfg, .work = &args->window->work, .frame = &window->frame);
+        EMBED_CALL(window_work.close, WorkCfg, .work = gui_work.view(), .frame = &window->frame);
         gui_redraw.owe();
     }
 }
@@ -4258,16 +3743,6 @@ static void window_menus_away(const GuiWindowCtx *args)
     }
 }
 
-// The press a terminal's part names, its place among the terminal's hits, which go in the order the window's go. It is
-// 0 for a press on none of the terminal's parts
-static unsigned int window_terminal_hit(const GuiWindowCtx *args)
-{
-    const unsigned int hit = args->hit->hit;
-    return ((hit >= GUI_HIT_TERMINAL) && (hit <= GUI_HIT_TERMINAL_PANEL))
-               ? (TERMINAL_HIT_PANE + (hit - GUI_HIT_TERMINAL))
-               : 0u;
-}
-
 // the view displayed scrolled to put the line `row` of `hit` at its top
 static void window_view_scroll(const GuiWindowCtx *args)
 {
@@ -4477,9 +3952,9 @@ static void window_tab_wish_done(const GuiWindowCtx *args)
 static void window_compare_done(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    if (cli_compare_commands_laid() && (window->work.open == gui_diffview_work_table()))
+    if (cli_compare_commands_laid() && (gui_work.view()->open == gui_diffview_work_table()))
     {
-        (void)EMBED_CALL(window_work.key, WorkCfg, .work = &window->work,
+        (void)EMBED_CALL(window_work.key, WorkCfg, .work = gui_work.view(),
                          .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &gui_floated.state()->frame
                                                                                     : &window->frame,
                          .name = "diff-space");
@@ -4487,9 +3962,9 @@ static void window_compare_done(const GuiWindowCtx *args)
     char path[PATH_MAX_LEN];
     if (cli_compare_commands_resolved_taken(path))
     {
-        if (window->work.open == gui_mergeview_work_table())
+        if (gui_work.view()->open == gui_mergeview_work_table())
         {
-            EMBED_CALL(window_work.close, WorkCfg, .work = &window->work, .frame = &window->frame);
+            EMBED_CALL(window_work.close, WorkCfg, .work = gui_work.view(), .frame = &window->frame);
         }
         window_file_reread(window, path);
     }
@@ -4503,7 +3978,7 @@ static void window_cursor_wish_done(const GuiWindowCtx *args)
     const unsigned int wish = cli_cursor_commands_wish_taken();
     if ((wish & (CLI_CURSOR_WISH_NEXT | CLI_CURSOR_WISH_PREVIOUS)) != 0u)
     {
-        (void)EMBED_CALL(window_work.key, WorkCfg, .work = &window->work,
+        (void)EMBED_CALL(window_work.key, WorkCfg, .work = gui_work.view(),
                          .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &gui_floated.state()->frame
                                                                                     : &window->frame,
                          .name = ((wish & CLI_CURSOR_WISH_NEXT) != 0u) ? "next-change" : "previous-change");
@@ -4676,7 +4151,7 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     const unsigned int over = cli_view_commands_over_taken();
     if (over != CLI_VIEW_OVER_NONE)
     {
-        EMBED_CALL(window_work.open, WorkCfg, .work = &args->window->work, .table = s_over[over](),
+        EMBED_CALL(window_work.open, WorkCfg, .work = gui_work.view(), .table = s_over[over](),
                    .frame = &window->frame);
     }
     gui_redraw.owe();
@@ -5388,8 +4863,7 @@ static void window_key_take(const GuiWindowCtx *args)
     // A notebook over the editor takes its own keys first, as Shift+Enter runs a cell. Then the catalog's item of the
     // keys runs, where the window has a branch for its command. The keys of every other command go to the cell in the
     // edit, as its view undoes, copies and pastes
-    const int notebook =
-        EMBED_CALL(window_work_here, GuiWindowCtx, .window = window)->open == gui_notebook_work_table();
+    const int notebook = gui_work.here()->open == gui_notebook_work_table();
     if (notebook &&
         EMBED_CALL(cli_notebook_edit_key.key, CliNotebookEditKeyCfg, .key = gui_notebook_shown(), .pressed = name))
     {
@@ -5403,8 +4877,7 @@ static void window_key_take(const GuiWindowCtx *args)
     // The view over the editor takes its keys, and Escape closes it where the view passes Escape. A view that moved the
     // cursor of the tab's view, or changed its text, has the view taken anew
     const int answer =
-        EMBED_CALL(window_work.key, WorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window = window),
-                   .frame = &window->frame, .name = name);
+        EMBED_CALL(window_work.key, WorkCfg, .work = gui_work.here(), .frame = &window->frame, .name = name);
     if ((answer == (int)WORK_CURSOR) || (answer == (int)WORK_EDITED))
     {
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == (int)WORK_EDITED);
@@ -5792,7 +5265,7 @@ static void window_step_called(const GuiWindowCfg *args)
     const int db_running = EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u);
     if (s_db_running && !db_running)
     {
-        EMBED_CALL(window_work.open, WorkCfg, .work = &args->window->work, .table = gui_dbgrid_work_table(),
+        EMBED_CALL(window_work.open, WorkCfg, .work = gui_work.view(), .table = gui_dbgrid_work_table(),
                    .frame = &window->frame);
         gui_redraw.owe();
     }
@@ -5967,8 +5440,7 @@ EMBED_INLINE void window_view_begun(const GuiWindowCtx *args)
     // view's own caret takes it last
     gui_caret.take();
     // the scrollbars of the editor have places only where the editor draws, and the row's only while the row is whole
-    if (!EMBED_CALL(window_work.is_open, WorkCfg,
-                    .work_read = EMBED_CALL(window_work_read, GuiWindowCtx, .window_read = args->window)))
+    if (!EMBED_CALL(window_work.is_open, WorkCfg, .work_read = gui_work.here()))
     {
         EMBED_CALL(window_editor_bar_layout, GuiWindowCtx, .window_read = args->window, .on = 0);
         EMBED_CALL(window_editor_bar_layout, GuiWindowCtx, .window_read = args->window, .on = 1);
@@ -6432,8 +5904,8 @@ EMBED_INLINE int window_displayed_changes(const GuiWindowCtx *args)
 static int window_work_compares(const GuiWindowCtx *args)
 {
     (void)args;
-    return (s_window != NULL) &&
-           ((s_window->work.open == gui_diffview_work_table()) || (s_window->work.open == gui_mergeview_work_table()));
+    return (s_window != NULL) && ((gui_work.view()->open == gui_diffview_work_table()) ||
+                                  (gui_work.view()->open == gui_mergeview_work_table()));
 }
 
 // The reader's menus.json read again, as the window starts and as it comes back to the front. Where the reader's menus
@@ -6725,4 +6197,80 @@ static int window_setting_on(const GuiWindowCtx *args)
 {
     return (args->value != NULL) && (EMBED_CALL(window_is, GuiWindowCtx, .name = args->value, .key = "true") ||
                                      EMBED_CALL(window_is, GuiWindowCtx, .name = args->value, .key = "on"));
+}
+
+// What the other files ask of the window (window_own.h). Each call works on the window that began last
+void window_own_view_take(const GuiWindowCtx *args)
+{
+    GuiWindowCtx own = *args;
+    own.window = s_window;
+    window_view_take(&own);
+}
+
+void window_own_terminal_take(const GuiWindowCtx *args)
+{
+    GuiWindowCtx own = *args;
+    own.window = s_window;
+    window_terminal_take(&own);
+}
+
+void window_own_terminal(const GuiWindowCtx *args)
+{
+    GuiWindowCtx own = *args;
+    own.window = s_window;
+    window_terminal(&own);
+}
+
+int window_own_command_run(const GuiWindowCtx *args)
+{
+    GuiWindowCtx own = *args;
+    own.window = s_window;
+    return window_command_run(&own);
+}
+
+void window_own_file_open(const GuiWindowCtx *args)
+{
+    GuiWindowCtx own = *args;
+    own.window = s_window;
+    window_file_open(&own);
+}
+
+void window_own_pane_opened(const GuiWindowCtx *args)
+{
+    GuiWindowCtx own = *args;
+    own.window = s_window;
+    window_pane_opened(&own);
+}
+
+void window_own_panes_follow(void)
+{
+    EMBED_CALL(window_panes_follow, GuiWindowCtx, .window = s_window);
+}
+
+void window_own_key(const InputHandlerCfg *args)
+{
+    EMBED_CALL(window_key, InputHandlerCfg, .window = s_window, .input = args->input);
+}
+
+void window_own_text(const InputHandlerCfg *args)
+{
+    EMBED_CALL(window_text, InputHandlerCfg, .window = s_window, .input = args->input);
+}
+
+void window_own_save_all(void *context)
+{
+    (void)context;
+    window_save_all(s_window);
+}
+
+void window_own_file_reread(void *context, const char *path)
+{
+    (void)context;
+    window_file_reread(s_window, path);
+}
+
+int window_own_pane_command(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    (void)context;
+    return window_pane_command(s_window, name, words, count);
 }

@@ -53,6 +53,7 @@
 #include "../../../../../ui/gui/src/gui_chrome.h"
 #include "../../../../../ui/gui/src/gui_palette.h"
 #include "../../../../../ui/gui/src/gui_preferences.h"
+#include "../../../../../ui/gui/src/gui_work.h"
 #include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/reference_peek.h"
 #include "../../../../../ui/gui/src/run.h"
@@ -5333,7 +5334,7 @@ static void floated_parts_checked(void)
     cli_check(asked("float", "work") && (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) &&
                   EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window),
               "float work floats the view over the editor");
-    EMBED_CALL(window_work.open, WorkCfg, .work = &s_window.work, .table = &s_floated_view, .frame = &s_window.frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = gui_work.view(), .table = &s_floated_view, .frame = &s_window.frame);
     EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
                .system_scale = SCALE_ONE);
     EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = &s_window);
@@ -5374,14 +5375,14 @@ static void floated_parts_checked(void)
               "a right drag in the floated window goes to the view, and only the right release ends it");
     cli_check(asked("float", "work") && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL) &&
                   !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window) &&
-                  (s_window.work.open == &s_floated_view),
+                  (gui_work.view()->open == &s_floated_view),
               "float work again puts the view back over the editor");
     right_drag_checked();
     cli_check(asked("float", "work") && asked("float", "explorer") &&
                   (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL) && (cli_view_panes()->floated >= 0) &&
                   asked("float", "explorer") && !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window),
               "a tool that floats takes the floated window from the view");
-    EMBED_CALL(window_work.close, WorkCfg, .work = &s_window.work, .frame = &s_window.frame);
+    EMBED_CALL(window_work.close, WorkCfg, .work = gui_work.view(), .frame = &s_window.frame);
     const unsigned int preview_was = EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL);
     cli_check(asked("float", "preview") && (cli_view_panes()->part == CLI_VIEW_FLOATED_PREVIEW) &&
                   (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) != CLI_PREVIEW_OFF),
@@ -5451,9 +5452,9 @@ static void review_comments_checked(void)
                   asked_words("comment-resolve", open_words, 2u) &&
                   EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = before, .comment_out = &comment) && !comment.done,
               "Resolve takes done and open, and with no word turns the comment over");
-    cli_check(asked("comment-changes", id) && EMBED_CALL(window_work.is_open, WorkCfg, .work_read = &s_window.work),
+    cli_check(asked("comment-changes", id) && EMBED_CALL(window_work.is_open, WorkCfg, .work_read = gui_work.view()),
               "Show Changes opens the file's changes over the editor");
-    EMBED_CALL(window_work.close, WorkCfg, .work = &s_window.work, .frame = &s_window.frame);
+    EMBED_CALL(window_work.close, WorkCfg, .work = gui_work.view(), .frame = &s_window.frame);
     stepped();
     cli_check(asked("comment-delete", id) && (EMBED_CALL(cli_comments.count, CliCommentsCfg, .at = 0u) == before),
               "Delete deletes the comment");

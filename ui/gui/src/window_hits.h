@@ -6,11 +6,12 @@
 #define GUI_WINDOW_HITS_H
 #include "window_internal.h"
 
-// the host of the main window's editor: the one that holds no view while the view floats, else the window's
-const Work *window_work_read(const GuiWindowCtx *args);
-
 void window_hit_read(const GuiWindowCtx *args);
 
 unsigned int window_pointer_shape(const GuiWindowCtx *args);
+
+// The press a terminal's part names, its place among the terminal's hits, which go in the order the window's go. It is
+// 0 for a press on none of the terminal's parts
+unsigned int window_terminal_hit(const GuiWindowCtx *args);
 
 #endif

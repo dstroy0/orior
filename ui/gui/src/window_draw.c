@@ -4,6 +4,7 @@
 #include "window_draw.h"
 #include "gui_chrome.h"
 #include "gui_preferences.h"
+#include "gui_work.h"
 #include "window_bars.h"
 #include "window_frame.h"
 #include "window_hits.h"
@@ -98,7 +99,7 @@ void window_view_draw(const GuiWindowCtx *args)
     Raster *const raster = args->window_read->raster;
     // The view over the editor drawn in its place, else the editor. The displayed file's diagnostics get a line under
     // them on the rows drawn, and the map goes beside it
-    const Work *const work = EMBED_CALL(window_work_read, GuiWindowCtx, .window_read = args->window_read);
+    const Work *const work = gui_work.here();
     if (EMBED_CALL(window_work.is_open, WorkCfg, .work_read = work))
     {
         EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .palette = palette);

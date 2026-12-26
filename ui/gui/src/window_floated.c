@@ -3,6 +3,7 @@
 // window_floated.c: the frame, the hits and the draw of the floated window (window_floated.h)
 #include "window_floated.h"
 #include "floated_raster.h"
+#include "gui_work.h"
 #include "window_settings.h"
 
 // The client's size that the window opens at, in the page's pixels. Then the close mark's box and its two diagonals'
@@ -217,7 +218,7 @@ static void window_floated_part_draw(const GuiWindowCtx *args)
     EMBED_CALL(window_floated_part_title, GuiWindowCtx, .window_read = window);
     if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
     {
-        EMBED_CALL(window_work.draw, WorkCfg, .work_read = &window->work, .frame = &s_floated.frame, .raster = raster,
+        EMBED_CALL(window_work.draw, WorkCfg, .work_read = gui_work.view(), .frame = &s_floated.frame, .raster = raster,
                    .palette = window->palette);
         return;
     }
@@ -229,7 +230,7 @@ void window_floated_draw(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
     Raster *const raster = EMBED_CALL(gui_floated_raster.raster, FloatedRasterCfg);
-    const GuiPaneTable *const table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window);
+    const GuiPaneTable *const table = window_floated_table();
     const int terminal = window_floated_terminal();
     const int part = cli_view_panes()->part != CLI_VIEW_FLOATED_TOOL;
     // a floated tool is among the tools, and the draw below names it by its place

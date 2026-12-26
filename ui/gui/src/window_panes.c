@@ -203,9 +203,8 @@ const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args)
 }
 
 // the table of the tool in the floated window, NULL where no tool floats
-const GuiPaneTable *window_floated_table(const GuiWindowCtx *args)
+const GuiPaneTable *window_floated_table(void)
 {
-    (void)args;
     const int at = cli_view_panes()->floated;
     // the floated tool is among the tools
     return (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = cli_view_tools[at].name) : NULL;
