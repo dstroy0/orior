@@ -4,6 +4,7 @@
 #include "window_keys.h"
 #include "gui_preferences.h"
 #include "gui_work.h"
+#include "window_commands.h"
 #include "window_file_opens.h"
 #include "window_frame.h"
 #include "window_menu_choices.h"
@@ -76,7 +77,8 @@ static int window_keyed_run(const GuiWindowCtx *args)
         return 0;
     }
     EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 1);
-    const int ran = EMBED_CALL(window_own_command_run, GuiWindowCtx, .name = item.command, .item = &item, .keyed = 1);
+    const int ran = EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = item.command,
+                               .item = &item, .keyed = 1);
     EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
     return ran != 0;
 }
@@ -148,7 +150,8 @@ void window_key_take(const GuiWindowCtx *args)
                 const unsigned int count = EMBED_CALL(window_words_split, GuiWindowCtx, .name = typed,
                                                       .value_out = copied, .words_out = words, .byte = ' ');
                 EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 1);
-                (void)EMBED_CALL(window_own_command_run, GuiWindowCtx, .name = command, .words = words, .count = count);
+                (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = command,
+                                 .words = words, .count = count);
                 EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
             }
         }
@@ -232,7 +235,7 @@ void window_key_take(const GuiWindowCtx *args)
     }
     if (terminal_command != NULL)
     {
-        (void)EMBED_CALL(window_own_command_run, GuiWindowCtx, .name = terminal_command);
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = terminal_command);
         EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
         return;
     }
@@ -293,22 +296,22 @@ void window_key_take(const GuiWindowCtx *args)
     }
     // the displayed pane's field, the side's, the foot's, the right's or the Definitions pane's, takes the key while it
     // has the keys
-    if (EMBED_CALL(
-            gui_pane.key, GuiPaneCfg, .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
-            .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window), .name = name,
-            .root = command_line_root(), .save_all = window_own_save_all, .command_run = window_own_pane_command) ||
+    if (EMBED_CALL(gui_pane.key, GuiPaneCfg,
+                   .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
+                   .pane_number = EMBED_CALL(window_pane_number, GuiWindowCtx, .window_read = window), .name = name,
+                   .root = command_line_root(), .save_all = window_own_save_all, .command_run = window_pane_command) ||
         EMBED_CALL(
             gui_pane.key, GuiPaneCfg, .table = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
             .pane_number = EMBED_CALL(window_foot_pane_number, GuiWindowCtx, .window_read = window), .name = name,
-            .root = command_line_root(), .save_all = window_own_save_all, .command_run = window_own_pane_command) ||
+            .root = command_line_root(), .save_all = window_own_save_all, .command_run = window_pane_command) ||
         EMBED_CALL(
             gui_pane.key, GuiPaneCfg, .table = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window),
             .pane_number = EMBED_CALL(window_right_pane_number, GuiWindowCtx, .window_read = window), .name = name,
-            .root = command_line_root(), .save_all = window_own_save_all, .command_run = window_own_pane_command) ||
+            .root = command_line_root(), .save_all = window_own_save_all, .command_run = window_pane_command) ||
         EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
                    .pane_number = GUI_PANE_DEFINITIONS, .name = name, .root = command_line_root(),
-                   .save_all = window_own_save_all, .command_run = window_own_pane_command))
+                   .save_all = window_own_save_all, .command_run = window_pane_command))
     {
         gui_redraw.owe();
         return;
@@ -324,7 +327,8 @@ void window_key_take(const GuiWindowCtx *args)
     if (macro != NULL)
     {
         const char *const words[1] = {macro};
-        (void)EMBED_CALL(window_own_command_run, GuiWindowCtx, .name = "macro-play", .words = words, .count = 1u);
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = "macro-play",
+                         .words = words, .count = 1u);
         return;
     }
     // the change peek takes Escape while it is, ahead of the panels

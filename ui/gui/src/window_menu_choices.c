@@ -3,6 +3,7 @@
 // window_menu_choices.c: what a choice of a menu or of the quick open runs, and the close of the open menus
 // (window_menu_choices.h)
 #include "window_menu_choices.h"
+#include "window_commands.h"
 #include "window_file_opens.h"
 #include "window_hits.h"
 #include "window_own.h"
@@ -54,8 +55,8 @@ void window_menu_chosen(const GuiWindowCtx *args)
                                        : 0u;
         // a person chose the row, and a command that needs its words asks for them
         EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 1);
-        (void)EMBED_CALL(window_own_command_run, GuiWindowCtx, .name = args->item->command, .item = args->item,
-                         .words = words, .count = count);
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(),
+                         .name = args->item->command, .item = args->item, .words = words, .count = count);
         EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
     }
 }
@@ -73,7 +74,7 @@ void window_quick_chosen(const GuiWindowCtx *args)
     {
         // a person chose the command, and a command that needs its words asks for them
         EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 1);
-        (void)EMBED_CALL(window_own_command_run, GuiWindowCtx, .name = choice->command);
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = choice->command);
         EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
     }
 }

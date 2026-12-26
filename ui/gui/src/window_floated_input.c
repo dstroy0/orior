@@ -4,6 +4,7 @@
 #include "window_floated_input.h"
 #include "floated_raster.h"
 #include "gui_work.h"
+#include "window_commands.h"
 #include "window_file_opens.h"
 #include "window_floated.h"
 #include "window_hits.h"
@@ -146,7 +147,7 @@ static void window_floated_press(const InputHandlerCfg *args)
     {
         EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = pane_number, .which = action,
                    .root = command_line_root(), .save_all = window_own_save_all, .file_reread = window_file_reread,
-                   .command_run = window_own_pane_command);
+                   .command_run = window_pane_command);
         return;
     }
     unsigned int row = 0u;
@@ -196,13 +197,13 @@ static void window_floated_key(const InputHandlerCfg *args)
     // a key of a command of the panel's menu runs that command as the window runs any command
     if (terminal_command != NULL)
     {
-        (void)EMBED_CALL(window_own_command_run, GuiWindowCtx, .name = terminal_command);
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = terminal_command);
         EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
         return;
     }
     if (EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = window_floated_table(),
                    .pane_number = window_floated_pane_number(), .name = args->input->name, .root = command_line_root(),
-                   .save_all = window_own_save_all, .command_run = window_own_pane_command))
+                   .save_all = window_own_save_all, .command_run = window_pane_command))
     {
         gui_floated.owe();
     }
@@ -356,7 +357,7 @@ static void window_floated_part_press(const InputHandlerCfg *args)
     const int answer =
         EMBED_CALL(window_work.press, WorkCfg, .work = gui_work.view(), .frame = &gui_floated.state()->frame,
                    .index = index, .x = args->input->x, .y = args->input->y, .mods = args->input->mods,
-                   .clicks = gui_press.state()->clicks, .command_run = window_own_pane_command);
+                   .clicks = gui_press.state()->clicks, .command_run = window_pane_command);
     EMBED_CALL(gui_floated.drag, GuiFloatedCfg, .dragged = 1u);
     // an answer is one of the five of work.h, and not negative
     EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .at = (unsigned int)answer);

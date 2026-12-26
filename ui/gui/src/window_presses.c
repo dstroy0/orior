@@ -5,6 +5,7 @@
 #include "gui_chrome.h"
 #include "gui_work.h"
 #include "window_bars.h"
+#include "window_commands.h"
 #include "window_file_opens.h"
 #include "window_frame.h"
 #include "window_hits.h"
@@ -48,7 +49,7 @@ static void window_change_peek_pressed(const GuiWindowCtx *args)
     }
     if ((args->at == GUI_CHANGE_PEEK_PREVIOUS) || (args->at == GUI_CHANGE_PEEK_NEXT))
     {
-        (void)EMBED_CALL(window_own_command_run, GuiWindowCtx,
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(),
                          .name = (args->at == GUI_CHANGE_PEEK_NEXT) ? "next-change" : "previous-change");
         return;
     }
@@ -195,7 +196,7 @@ static void window_pressed(const GuiWindowCtx *args)
     case GUI_HIT_BAR_TOOL:
         // the place of a tool of the bar is far inside what an int represents
         EMBED_CALL(gui_chrome.top_tool_press, WindowChromeCfg, .at = (int)hit->index, .time_ms = clock_milliseconds());
-        EMBED_CALL(window_own_bar_tool_pressed, GuiWindowCtx, .at = hit->index);
+        EMBED_CALL(window_bar_tool_pressed, GuiWindowCtx, .window_read = window_own_read(), .at = hit->index);
         break;
     case GUI_HIT_READER_TOOL: {
         // the reader's button runs its item as a menu's row does, where the reader can choose it now
@@ -220,7 +221,7 @@ static void window_pressed(const GuiWindowCtx *args)
         EMBED_CALL(window_own_editing, GuiWindowCtx, .on = 0);
         EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = pane_number, .which = hit->index,
                    .root = command_line_root(), .save_all = window_own_save_all, .file_reread = window_file_reread,
-                   .command_run = window_own_pane_command);
+                   .command_run = window_pane_command);
         gui_redraw.owe();
         break;
     }
@@ -231,7 +232,7 @@ static void window_pressed(const GuiWindowCtx *args)
                    .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
                    .pane_number = GUI_PANE_DEFINITIONS, .which = hit->index, .root = command_line_root(),
                    .save_all = window_own_save_all, .file_reread = window_file_reread,
-                   .command_run = window_own_pane_command);
+                   .command_run = window_pane_command);
         gui_redraw.owe();
         break;
     case GUI_HIT_PANE_ROW:
@@ -284,7 +285,7 @@ static void window_pressed(const GuiWindowCtx *args)
         const unsigned int levels = menus_levels();
         const int answer = EMBED_CALL(window_work.press, WorkCfg, .work = gui_work.here(), .frame = &window->frame,
                                       .index = hit->index, .x = hit->x, .y = hit->y, .mods = args->input->mods,
-                                      .clicks = gui_press.state()->clicks, .command_run = window_own_pane_command);
+                                      .clicks = gui_press.state()->clicks, .command_run = window_pane_command);
         // the press holds the view until the release: each move goes to it. A view that moved the cursor of the tab's
         // view, or changed its text, has the view taken anew
         EMBED_CALL(gui_press.work_hold, GuiPressCfg, .right = 0);

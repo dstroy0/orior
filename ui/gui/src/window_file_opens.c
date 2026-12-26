@@ -3,6 +3,7 @@
 // window_file_opens.c: the files that the window opens, and the view that comes on display with each
 // (window_file_opens.h)
 #include "window_file_opens.h"
+#include "window_commands.h"
 #include "window_frame.h"
 #include "window_own.h"
 #include "window_results.h"
@@ -94,7 +95,8 @@ void window_pane_opened(const GuiWindowCtx *args)
     if (open->conflicted)
     {
         const char *const words[1] = {open->path};
-        (void)EMBED_CALL(window_own_command_run, GuiWindowCtx, .name = "conflicts", .words = words, .count = 1u);
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = "conflicts",
+                         .words = words, .count = 1u);
         return;
     }
     EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = args->window_read, .name = open->path,

@@ -5,6 +5,7 @@
 #include "window_view_inputs.h"
 #include "window_file_opens.h"
 #include "window_own.h"
+#include "window_steps.h"
 
 // `view_input` passed to the view displayed, its frame built anew; `edited` where it can edit the text
 void window_view_input(const GuiWindowCtx *args)
@@ -24,7 +25,7 @@ void window_view_input(const GuiWindowCtx *args)
     EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = args->edited);
     if (args->edited)
     {
-        EMBED_CALL(window_own_frame_telemetry, GuiWindowCtx, .key = "edit");
+        EMBED_CALL(window_frame_telemetry, GuiWindowCtx, .window_read = window_own_read(), .key = "edit");
     }
 }
 

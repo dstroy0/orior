@@ -8,8 +8,6 @@
 
 // the claim of the edges begun where `on`, or ended
 void window_own_autohide(const GuiWindowCtx *args);
-// the command `name` run with its words: 1 where it ran
-int window_own_command_run(const GuiWindowCtx *args);
 // the keys given to the editor where `on`, or taken from it
 void window_own_editing(const GuiWindowCtx *args);
 // the docks of the tools and the icons of the strip taken from the CLI
@@ -50,10 +48,6 @@ void window_own_tab_bead_press(const GuiWindowCtx *args);
 void window_own_beads_release(void);
 // the window, to read alone, NULL where none is open
 const WindowWindow *window_own_read(void);
-// the frame of the view on display written to the log under `key`
-void window_own_frame_telemetry(const GuiWindowCtx *args);
-// the tool `at` of the bar pressed
-void window_own_bar_tool_pressed(const GuiWindowCtx *args);
 // the claim, the marks of the strip and the waits of the side pane follow the pointer at x, y: the WINDOW_CHROME_* bits
 unsigned int window_own_chrome_move(const GuiWindowCtx *args);
 // the button `x` of the reader's toolbar lit, -1 for none
@@ -79,8 +73,7 @@ const char *window_own_displayed_key(void);
 // a key and a typed text, each taken as the main window takes its own
 void window_own_key(const InputHandlerCfg *args);
 void window_own_text(const InputHandlerCfg *args);
-// The calls that a pane makes back: each file saved, a file read again, and a command run. No call reads the context
+// each file saved, as a pane asks it. The call does not read the context
 void window_own_save_all(void *context);
-int window_own_pane_command(void *context, const char *name, const char *const *words, unsigned int count);
 
 #endif
