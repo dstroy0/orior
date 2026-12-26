@@ -57,6 +57,9 @@ extern "C"
     // in-use count moved since the last line gets `cells owner <name> <in use> <peak>`, and each owner whose passes
     // through the turnstiles moved gets `cells touches <name> <passes>`
     void pool_telemetry_log(void);
+    // The movable cells moved down into the free runs below them. The free bytes are then the gap between the tiers,
+    // which pool_idle_released gives back. The call can take long, and a worker of a job ring makes it for the window
+    void pool_compacted(void);
     // the pages of the cellblock that no cell holds, given back to the system. That is the gap between the tiers and
     // each region's room above its depth. The call cuts them to whole pages, and only where a span holds 64 KiB or
     // more. The working set then reads the live cells, not every page that a take touched. The call waits on

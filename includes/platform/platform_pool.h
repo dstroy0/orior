@@ -28,6 +28,11 @@ const SeriesCellularum *platform_pool_series(void);
 // the sorts of the cellblock that the mover started since the program began
 unsigned long long platform_pool_sorts(void);
 
+// The movable cells of the cellblock moved down into the free runs below them, until no run takes one. The mover does
+// that only where nothing passes through the cellblock for three of its readings. A program that passes through it at
+// each frame thus calls this itself. The call opens the cellblock and yields between two moves
+void platform_pool_compacted(void);
+
 // The pages of the cellblock that no cell holds given back to the system. They are the gap between the tiers and the
 // room of each region above its depth, cut to whole pages. The call gives back only a span of 64 KiB or more. The
 // working set then

@@ -4,9 +4,9 @@
 #include "unity.h"
 #include "embed_types.h"
 #include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/pool/pool.h"
 #include "includes/develop/code/symbols.h"
 #include "includes/program/plugins/plugins.h"
-#include "includes/base/pool/pool.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "ui/cli/src/editor/files.h"
@@ -35,6 +35,7 @@ extern void test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_gre
 extern void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run(void);
 extern void test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole(void);
 extern void test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero(void);
+extern void test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes(void);
 extern void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void);
 
 
@@ -145,6 +146,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes");
       UNITY_PRINT_EOL();
       return 0;
@@ -173,7 +176,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run, "test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run", 265);
   run_test(test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole, "test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole", 289);
   run_test(test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero, "test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero", 339);
-  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 382);
+  run_test(test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes, "test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes", 391);
+  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 434);
 
   return UNITY_END();
 }

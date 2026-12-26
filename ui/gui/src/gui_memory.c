@@ -17,7 +17,8 @@ static struct
     int releasing;
 } s_memory;
 
-// The release of the free pages, as the one job of a worker. The system can take seconds over it. Where the pool closed
+// The release of the free pages, as the one job of a worker. The worker compacts the pool first, because the holes
+// between the cells go back only as part of the gap. The system can take seconds over the pages. Where the pool closed
 // first, the process ends. The answer is then 0, and the worker ends
 static int gui_memory_release_ran(void *job)
 {
@@ -27,6 +28,7 @@ static int gui_memory_release_ran(void *job)
     {
         return 0;
     }
+    pool_compacted();
     pool_idle_released();
     platform_pool_pass_left(&pass);
     return 1;

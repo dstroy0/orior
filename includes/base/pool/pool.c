@@ -172,6 +172,11 @@ int pool_made(unsigned long long bytes)
     return emptied;
 }
 
+void pool_compacted(void)
+{
+    platform_pool_compacted();
+}
+
 void pool_idle_released(void)
 {
     platform_pool_idle_released();

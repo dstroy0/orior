@@ -15,9 +15,9 @@
 // pool does not start again once the case sets the option
 #include "embed_types.h"
 #include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/pool/pool.h"
 #include "includes/develop/code/symbols.h"
 #include "includes/program/plugins/plugins.h"
-#include "includes/base/pool/pool.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "ui/cli/src/editor/files.h"
@@ -377,6 +377,58 @@ void test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_eleme
         platform_array_ended(&array);
     }
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
+}
+
+// the cells of the compaction, and the byte that cell `at` holds at each place
+#define COMPACT_CELLS 600u
+static const CarcerMovableEntry *s_compact[COMPACT_CELLS];
+
+static unsigned long long compact_bytes(unsigned int at)
+{
+    return 900ULL + ((unsigned long long)(at % 7u) * 64ULL);
+}
+
+void test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes(void)
+{
+    static char s_cell[2048];
+    const SeriesCellularum *const pool = platform_pool_series();
+    for (unsigned int at = 0u; at < COMPACT_CELLS; at += 1u)
+    {
+        s_compact[at] = g_platform_guard->movable_buf_alloc(compact_bytes(at), g_code_owner);
+        TEST_ASSERT_NOT_NULL(s_compact[at]);
+        memor.set(&(MemoriaCfg){.dst = s_cell, .val = (int)('a' + (at % 26u)), .bytes = compact_bytes(at)});
+        TEST_ASSERT_TRUE(g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = s_compact[at], .src = s_cell, .bytes = compact_bytes(at)}));
+    }
+    // three cells of four go, and leave their holes
+    unsigned long long left = 0ULL;
+    for (unsigned int at = 0u; at < COMPACT_CELLS; at += 1u)
+    {
+        if ((at % 4u) != 3u)
+        {
+            TEST_ASSERT_TRUE(g_platform_guard->movable_buf_release(s_compact[at], g_code_owner));
+            s_compact[at] = NULL;
+        }
+        else
+        {
+            left += compact_bytes(at);
+        }
+    }
+    const unsigned long long before = (unsigned long long)mmgr_series_cellularum_persistent_end(pool);
+    pool_compacted();
+    const unsigned long long after = (unsigned long long)mmgr_series_cellularum_persistent_end(pool);
+    // the end of the tier comes down by more than the bytes of the cells that stay
+    TEST_ASSERT_TRUE((before - after) > left);
+    for (unsigned int at = 3u; at < COMPACT_CELLS; at += 4u)
+    {
+        TEST_ASSERT_TRUE(g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_compact[at], .dst = s_cell, .bytes = compact_bytes(at)}));
+        for (unsigned long long byte = 0ULL; byte < compact_bytes(at); byte += 1ULL)
+        {
+            TEST_ASSERT_EQUAL_CHAR('a' + (at % 26u), s_cell[byte]);
+        }
+        TEST_ASSERT_TRUE(g_platform_guard->movable_buf_release(s_compact[at], g_code_owner));
+    }
 }
 
 void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)

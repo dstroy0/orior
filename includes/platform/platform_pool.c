@@ -379,6 +379,18 @@ static void platform_idle_each(void *context, void *at, size_t bytes)
     platform_idle_pages_released(idle, high_from, to);
 }
 
+void platform_pool_compacted(void)
+{
+    if (s_pool_bytes == 0ULL)
+    {
+        return;
+    }
+    while (mmgr_movable_buf_move(&platform_site_platform_pool_ctx))
+    {
+        platform_thread_yield();
+    }
+}
+
 void platform_pool_idle_released(void)
 {
     if (s_pool_bytes == 0ULL)
