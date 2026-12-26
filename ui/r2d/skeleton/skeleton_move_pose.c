@@ -6,34 +6,34 @@
 int skeleton_move_playback_released_called(const SkeletonMoveCfg *args)
 {
     const int answer = skeleton_act_playback_released_called(
-        &(SkeletonActCfg){.state = args->state, .own_playback = args->own_playback, .args = args->args});
+        &(SkeletonActCfg){.state = args->state, .owns = args->owns, .args = args->args});
     return answer;
 }
 
 int skeleton_move_play_new_found(const SkeletonMoveCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    if ((args->own_play->animation_new[0] == '\0') || (editor->head.refusal_length != 0u))
+    if ((args->owns->play->animation_new[0] == '\0') || (editor->head.refusal_length != 0u))
     {
         return 0;
     }
     unsigned int ordinal = 0u;
     const unsigned int row = SKELETON_READ_FOUND(r2d_skeleton_tree_find.animation,
-                                                 .name = args->own_play->animation_new, .ordinal_out = &ordinal);
+                                                 .name = args->owns->play->animation_new, .ordinal_out = &ordinal);
     R2dSheetSpan span = {0};
     const int framed = (row < args->state->tree->rows) &&
                        EMBED_CALL(r2d_sheets.span, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
                                   .at = ordinal, .span_out = &span) &&
-                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = span.name, .other = args->own_play->animation_new,
-                                  .cap = REDDO2D_CHAIN_BYTES);
+                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = span.name,
+                                  .other = args->owns->play->animation_new, .cap = REDDO2D_CHAIN_BYTES);
     if (!framed)
     {
         return 0;
     }
-    args->own_play->animation_new[0] = '\0';
+    args->owns->play->animation_new[0] = '\0';
     job_ring_run(args->state->jobs->ring, args->state->jobs->animated, &(R2dSkeletonEditorCfg){.at = row});
     // the row is that of an animation, and the job read its span
-    return args->own_play->span.frames != 0u;
+    return args->owns->play->span.frames != 0u;
 }
 
 const R2dSkeletonEditorCfg *skeleton_move_highlight_pointer(const SkeletonMoveCfg *args)
@@ -50,9 +50,9 @@ void skeleton_move_highlight_followed(const SkeletonMoveCfg *args)
 {
     if (!skeleton_read_highlight_wanted(&(SkeletonReadCfg){.state = args->state}))
     {
-        skeleton_work_highlight_cleared(&(SkeletonWorkCfg){.state = args->state, .own_highlight = args->own_highlight});
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &args->own_highlight->look, .val = 0,
-                   .bytes = sizeof(args->own_highlight->look));
+        skeleton_work_highlight_cleared(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &args->owns->highlight->look, .val = 0,
+                   .bytes = sizeof(args->owns->highlight->look));
         return;
     }
     const R2dSkeletonEditorCfg *const pointer = skeleton_move_highlight_pointer(args);
@@ -69,58 +69,49 @@ void skeleton_move_highlight_followed(const SkeletonMoveCfg *args)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = look.picks, .src = picks, .bytes = sizeof(look.picks));
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &look, .other = &args->own_highlight->look, .bytes = sizeof(look)) ==
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &look, .other = &args->owns->highlight->look, .bytes = sizeof(look)) ==
         0)
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->own_highlight->look, .src = &look, .bytes = sizeof(look));
-    args->own_highlight->hovered = REDDO2D_NONE;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->owns->highlight->look, .src = &look, .bytes = sizeof(look));
+    args->owns->highlight->hovered = REDDO2D_NONE;
     unsigned long long slots[R2D_SKELETON_SLOT_WORDS];
     const int near =
         (pointer != NULL) &&
-        EMBED_CALL(r2d_skeleton_highlight.near, R2dSkeletonHighlightCfg, .outlines_read = args->own_viewport->outlines,
-                   .count = args->own_viewport->outline_count, .places_read = args->own_viewport->outline_places,
-                   .x = pointer->x, .y = pointer->y);
+        EMBED_CALL(r2d_skeleton_highlight.near, R2dSkeletonHighlightCfg,
+                   .outlines_read = args->owns->viewport->outlines, .count = args->owns->viewport->outline_count,
+                   .places_read = args->owns->viewport->outline_places, .x = pointer->x, .y = pointer->y);
     const int picked =
         EMBED_CALL(r2d_skeleton_highlight.chosen, R2dSkeletonHighlightCfg,
-                   .outlines_read = args->own_viewport->outlines, .count = args->own_viewport->outline_count,
+                   .outlines_read = args->owns->viewport->outlines, .count = args->owns->viewport->outline_count,
                    .lead = look.lead, .hovered = REDDO2D_NONE, .picks_read = picks, .slots_out = slots);
     // the pose bake opens only for an image that can show its edge
-    const Reddo2dSkeleton *const skeleton = &args->own_viewport->pose_sheet.skeleton;
+    const Reddo2dSkeleton *const skeleton = &args->owns->viewport->pose_sheet.skeleton;
     Reddo2dPose *const pose =
-        ((near || picked) && skeleton_act_pose_sheet_opened(&(SkeletonActCfg){.state = args->state,
-                                                                              .own_mesh_text = args->own_mesh_text,
-                                                                              .own_physics = args->own_physics,
-                                                                              .own_viewport = args->own_viewport}))
+        ((near || picked) &&
+         skeleton_act_pose_sheet_opened(&(SkeletonActCfg){.state = args->state, .owns = args->owns}))
             ? skeleton_work_pose_made(
-                  &(SkeletonWorkCfg){.state = args->state, .own_physics = args->own_physics, .skeleton = skeleton})
+                  &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = skeleton})
             : NULL;
     if (pose == NULL)
     {
-        skeleton_work_highlight_cleared(&(SkeletonWorkCfg){.state = args->state, .own_highlight = args->own_highlight});
+        skeleton_work_highlight_cleared(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
         return;
     }
-    args->own_highlight->sheeted = 1;
+    args->owns->highlight->sheeted = 1;
     skeleton_read_hidden_posed(&(SkeletonReadCfg){.state = args->state, .pose_out = pose});
-    args->own_highlight->hovered =
+    args->owns->highlight->hovered =
         near ? skeleton_read_image_found(&(SkeletonReadCfg){
                    .state = args->state, .skeleton = skeleton, .pose = pose, .x = pointer->x, .y = pointer->y})
              : REDDO2D_NONE;
-    const int painted = skeleton_act_highlight_drawn(&(SkeletonActCfg){.state = args->state,
-                                                                       .own_highlight = args->own_highlight,
-                                                                       .own_viewport = args->own_viewport,
-                                                                       .pose_out = pose});
+    const int painted =
+        skeleton_act_highlight_drawn(&(SkeletonActCfg){.state = args->state, .owns = args->owns, .pose_out = pose});
     g_platform_guard->buf_release(pose, g_skeleton_owner);
     // the edges drew in the pose bake, and the frame on show draws there again
-    if (painted && args->own_viewport->posed)
+    if (painted && args->owns->viewport->posed)
     {
-        args->own_viewport->posed =
-            skeleton_act_pose_sheet_drawn(&(SkeletonActCfg){.state = args->state,
-                                                            .own_highlight = args->own_highlight,
-                                                            .own_physics = args->own_physics,
-                                                            .own_picture = args->own_picture,
-                                                            .own_picture_pixels = args->own_picture_pixels,
-                                                            .own_viewport = args->own_viewport});
+        args->owns->viewport->posed =
+            skeleton_act_pose_sheet_drawn(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
     }
 }

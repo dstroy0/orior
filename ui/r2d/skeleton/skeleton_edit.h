@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_edit.h: the changes of the panes of skeleton_editor.c. Each call reads the records
-// through `state`. It writes no record but those that its caller gives it in the members `own_`. The
+// through `state`. It writes a record through `owns` alone. The
 // calls hold no state
 #ifndef R2D_SKELETON_EDIT_H
 #define R2D_SKELETON_EDIT_H
@@ -11,37 +11,7 @@
 typedef struct
 {
     const SkeletonState *state;
-    SkeletonBone *own_bone;
-    SheetBoxEdge *own_box_edge;
-    SkeletonChanges *own_changes;
-    SkeletonChoose *own_choose;
-    Reddo2dEditVertices *own_compensate_made;
-    R2dSkeletonCurveDrag *own_curve_drag;
-    SkeletonDeform *own_deform;
-    Reddo2dEditVertices *own_deform_taken;
-    SkeletonSheet *own_dopesheet;
-    SkeletonEvent *own_event;
-    SkeletonField *own_field;
-    SkeletonGhosts *own_ghosts;
-    SkeletonGraph *own_graph;
-    SkeletonHidden *own_hidden;
-    R2dSkeletonPhysics *own_physics;
-    SkeletonPicked *own_picked;
-    SkeletonPicks *own_picks;
-    SkeletonPicture *own_picture;
-    Color *own_picture_pixels;
-    SkeletonRegionDrag *own_region_drag;
-    SkeletonRowSets *own_row_sets;
-    SkeletonShape *own_shape;
-    SheetDrag *own_sheet_drag;
-    SkeletonTimeline *own_timeline;
-    R2dSkeletonVertexOrder *own_transforms_order;
-    SkeletonTree *own_tree;
-    SkeletonTreeEdit *own_tree_edit;
-    SkeletonVertexDrag *own_vertex_drag;
-    R2dSkeletonVertexWrite *own_vertex_write;
-    SkeletonViewport *own_viewport;
-    R2dSkeletonWires *own_wires;
+    const SkeletonOwn *owns;
     R2dSkeletonChangeKeys *write_out;
     unsigned int lead;
     int inherits;

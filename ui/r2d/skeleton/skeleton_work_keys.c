@@ -11,16 +11,16 @@ Reddo2dSelectBox skeleton_work_box(const SkeletonWorkCfg *args)
 
 void skeleton_work_camera_cleared(const SkeletonWorkCfg *args)
 {
-    args->own_camera->zoom = 0.0f;
-    args->own_outline->camera.zoom = 0.0f;
-    EMBED_CALL(r2d_skeleton_glide.ended, R2dSkeletonGlideCfg, .glide = args->own_glide);
+    args->owns->camera->zoom = 0.0f;
+    args->owns->outline->camera.zoom = 0.0f;
+    EMBED_CALL(r2d_skeleton_glide.ended, R2dSkeletonGlideCfg, .glide = args->owns->glide);
 }
 
 void skeleton_work_camera_followed(const SkeletonWorkCfg *args)
 {
     // the place of the box of a skeleton is far inside the range of a float
-    args->own_camera->left = (float)args->skeleton->x;
-    args->own_camera->top = (float)args->skeleton->y;
+    args->owns->camera->left = (float)args->skeleton->x;
+    args->owns->camera->top = (float)args->skeleton->y;
 }
 
 void skeleton_work_camera_put(const SkeletonWorkCfg *args)
@@ -30,7 +30,7 @@ void skeleton_work_camera_put(const SkeletonWorkCfg *args)
     const float width = (float)head->width;
     const float height = (float)head->height;
     R2dSkeletonCamera *const camera =
-        (args->at == R2D_SKELETON_CAMERA_OUTLINE) ? &args->own_outline->camera : args->own_camera;
+        (args->at == R2D_SKELETON_CAMERA_OUTLINE) ? &args->owns->outline->camera : args->owns->camera;
     camera->zoom = arith_max_f32(args->zoom, 0.0f);
     camera->x = arith_clamp_f32(args->x, -CAMERA_PAST * width, (1.0f + CAMERA_PAST) * width);
     camera->y = arith_clamp_f32(args->y, -CAMERA_PAST * height, (1.0f + CAMERA_PAST) * height);
@@ -39,21 +39,16 @@ void skeleton_work_camera_put(const SkeletonWorkCfg *args)
 int skeleton_work_camera_glided(const SkeletonWorkCfg *args)
 {
     // the last step ends the glide, and so its camera and its zoom come first
-    const unsigned int at = args->own_glide->at;
-    const float zoom = args->own_glide->zoom;
+    const unsigned int at = args->owns->glide->at;
+    const float zoom = args->owns->glide->zoom;
     float place[2];
-    if (!EMBED_CALL(r2d_skeleton_glide.stepped, R2dSkeletonGlideCfg, .glide = args->own_glide, .now_ms = args->now_ms,
+    if (!EMBED_CALL(r2d_skeleton_glide.stepped, R2dSkeletonGlideCfg, .glide = args->owns->glide, .now_ms = args->now_ms,
                     .place_out = place))
     {
         return 0;
     }
-    skeleton_work_camera_put(&(SkeletonWorkCfg){.state = args->state,
-                                                .own_camera = args->own_camera,
-                                                .own_outline = args->own_outline,
-                                                .at = at,
-                                                .zoom = zoom,
-                                                .x = place[0],
-                                                .y = place[1]});
+    skeleton_work_camera_put(&(SkeletonWorkCfg){
+        .state = args->state, .owns = args->owns, .at = at, .zoom = zoom, .x = place[0], .y = place[1]});
     return 1;
 }
 
@@ -63,7 +58,7 @@ void skeleton_work_curve_drag_begun(const SkeletonWorkCfg *args)
     const int placed =
         EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->state->editor->key, .cursor = &cursor);
     EMBED_CALL(r2d_skeleton_curve_drag.begun, R2dSkeletonCurveDragCfg, .take_read = args->take,
-               .drag_out = args->own_curve_drag, .x = args->args->x, .y = args->args->y,
+               .drag_out = args->owns->curve_drag, .x = args->args->x, .y = args->args->y,
                .cursor = placed ? &cursor : NULL);
 }
 
@@ -74,9 +69,9 @@ void skeleton_work_curve_cursor_kept(const SkeletonWorkCfg *args)
     {
         return;
     }
-    const unsigned long long row = EMBED_CALL(r2d_skeleton_curve_drag.line, R2dSkeletonCurveDragCfg, .drag = drag,
-                                              .take_read = skeleton_work_keys_take(&(SkeletonWorkCfg){
-                                                  .state = args->state, .own_keys_take = args->own_keys_take}));
+    const unsigned long long row =
+        EMBED_CALL(r2d_skeleton_curve_drag.line, R2dSkeletonCurveDragCfg, .drag = drag,
+                   .take_read = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns}));
     const ViewInput placed = {.type = VIEW_POSITION, .row = row, .column = drag->cursor_column};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
@@ -86,7 +81,7 @@ void skeleton_work_curve_cursor_kept(const SkeletonWorkCfg *args)
 
 void skeleton_work_favor_based(const SkeletonWorkCfg *args)
 {
-    FavorSlider *const favor = args->own_favor;
+    FavorSlider *const favor = args->owns->favor;
     favor->count = EMBED_CALL(r2d_skeleton_favor_keys.keyed, R2dSkeletonFavorKeysCfg, .rows = args->state->graph->graph,
                               .rows_count = args->state->graph->graph_rows, .keys = args->state->graph->graph_keys,
                               .store = args->state->graph_store->held ? &args->state->graph_store->curves : NULL,
@@ -97,8 +92,8 @@ void skeleton_work_favor_based(const SkeletonWorkCfg *args)
 
 void skeleton_work_favor_released(const SkeletonWorkCfg *args)
 {
-    args->own_favor->held = 0;
-    args->own_favor->written = 0;
+    args->owns->favor->held = 0;
+    args->owns->favor->written = 0;
 }
 
 int skeleton_work_filter_passed(const SkeletonWorkCfg *args)
@@ -111,7 +106,7 @@ int skeleton_work_filter_passed(const SkeletonWorkCfg *args)
 
 R2dSkeletonTake *skeleton_work_keys_take(const SkeletonWorkCfg *args)
 {
-    return args->own_keys_take;
+    return args->owns->keys_take;
 }
 
 void skeleton_work_key_states(const SkeletonWorkCfg *args)
@@ -167,9 +162,10 @@ unsigned int skeleton_work_sheet_places_found(const SkeletonWorkCfg *args)
 
 unsigned int skeleton_work_sheet_selected_named(const SkeletonWorkCfg *args)
 {
-    return EMBED_CALL(r2d_skeleton_key_mark.selected, R2dSkeletonKeyMarkCfg, .names_read = args->state->dopesheet->names,
-                      .names = args->state->dopesheet->name_count, .lines_read = args->state->key_picks->selection, .lines = args->state->key_picks->selections,
-                      .selected_out = args->own_sheet_selected, .owner = g_skeleton_owner);
+    return EMBED_CALL(r2d_skeleton_key_mark.selected, R2dSkeletonKeyMarkCfg,
+                      .names_read = args->state->dopesheet->names, .names = args->state->dopesheet->name_count,
+                      .lines_read = args->state->key_picks->selection, .lines = args->state->key_picks->selections,
+                      .selected_out = args->owns->sheet_selected, .owner = g_skeleton_owner);
 }
 
 void skeleton_work_sheet_record_put(const SkeletonWorkCfg *args)
@@ -185,7 +181,7 @@ void skeleton_work_sheet_record_put(const SkeletonWorkCfg *args)
 
 void skeleton_work_timeline_released(const SkeletonWorkCfg *args)
 {
-    (*args->own_timeline) = (SkeletonTimeline){.hold = R2D_SKELETON_TIMELINE_FREE};
+    (*args->owns->timeline) = (SkeletonTimeline){.hold = R2D_SKELETON_TIMELINE_FREE};
 }
 
 unsigned int skeleton_work_timeline_place(const SkeletonWorkCfg *args)

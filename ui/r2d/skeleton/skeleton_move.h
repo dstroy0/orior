@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_move.h: the changes of the panes of skeleton_editor.c. Each call reads the records
-// through `state`. It writes no record but those that its caller gives it in the members `own_`. The
+// through `state`. It writes a record through `owns` alone. The
 // calls hold no state
 #ifndef R2D_SKELETON_MOVE_H
 #define R2D_SKELETON_MOVE_H
@@ -11,93 +11,7 @@
 typedef struct
 {
     const SkeletonState *state;
-    R2dSkeletonTakeKept *own_adjust_kept;
-    SkeletonBone *own_bone;
-    char *own_bone_length;
-    char (*own_bone_lengths)[R2D_SKELETON_FIELD_BYTES];
-    R2dSkeletonBonesSet *own_bone_set;
-    R2dSkeletonPickedDrag *own_bones;
-    Reddo2dEditVertices *own_bones_vertices;
-    SkeletonChanges *own_changes;
-    R2dSkeletonTakeClip *own_clipboard;
-    SkeletonCompensate *own_compensate;
-    Reddo2dEditVertices *own_compensate_made;
-    SkeletonConstraint *own_constraint;
-    R2dSkeletonConstraintPicks *own_constraint_picks;
-    R2dSkeletonCurveDrag *own_curve_drag;
-    SkeletonDeform *own_deform;
-    SkeletonSheet *own_dopesheet;
-    SkeletonDrawn *own_drawn;
-    SkeletonEvent *own_event;
-    SkeletonField *own_field;
-    SkeletonGhosts *own_ghosts;
-    SkeletonGraph *own_graph;
-    SkeletonHighlight *own_highlight;
-    SkeletonInherit *own_inherit;
-    SkeletonKeyPicks *own_key_picks;
-    R2dSkeletonTake *own_keys_take;
-    unsigned int *own_keys_under;
-    Reddo2dEditMesh *own_mesh_made;
-    Reddo2dEditMesh *own_mesh_text;
-    SkeletonPathNew *own_new;
-    SkeletonOrigin *own_origin;
-    unsigned int *own_paths_sources;
-    R2dSkeletonPhysics *own_physics;
-    SkeletonPicked *own_picked;
-    SkeletonPicks *own_picks;
-    SkeletonPicture *own_picture;
-    Color *own_picture_pixels;
-    SkeletonPlay *own_play;
-    SkeletonPlayback *own_playback;
-    unsigned int *own_pose_shown;
-    SkeletonPosition *own_position;
-    SkeletonPreview *own_preview;
-    SkeletonRegionDrag *own_region_drag;
-    SkeletonReplace *own_replace;
-    SkeletonSequence *own_sequence;
-    SkeletonShape *own_shape;
-    SheetDrag *own_sheet_drag;
-    SkeletonDrag *own_drag;
-    R2dSkeletonBonesSet *own_drag_set;
-    SkeletonMeshEdit *own_mesh_edit;
-    char *own_slider_text;
-    SkeletonSlot *own_slot;
-    SkeletonSoft *own_soft;
-    R2dSkeletonSplitPane *own_split;
-    char *own_split_text;
-    SkeletonTint *own_tint;
-    char (*own_tint_words)[R2D_SKELETON_FIELD_BYTES];
-    R2dSkeletonToastShown *own_toast;
-    SkeletonTransforms *own_transforms;
-    R2dSkeletonVertexOrder *own_transforms_order;
-    SkeletonTree *own_tree;
-    SkeletonTreeEdit *own_tree_edit;
-    SkeletonValues *own_values;
-    R2dSkeletonBonesSet *own_values_set;
-    SkeletonVertexDrag *own_vertex_drag;
-    R2dSkeletonVertexWrite *own_vertex_write;
-    Reddo2dPoseValues *own_vertices_pressed;
-    Reddo2dEditVertices *own_vertices_taken;
-    SkeletonViewport *own_viewport;
-    SkeletonVisible *own_visible;
-    SkeletonWeights *own_weights;
-    char (*own_weights_copied_names)[REDDO2D_CHAIN_BYTES];
-    Reddo2dEditMesh *own_weights_kept;
-    int *own_weights_leads;
-    unsigned int *own_weights_lines;
-    R2dSkeletonWeightsLock *own_weights_locks;
-    Reddo2dEditWeights *own_weights_made;
-    char (*own_weights_names)[REDDO2D_CHAIN_BYTES];
-    Reddo2dEditWeights *own_weights_other;
-    SkeletonWeightsOthers *own_weights_others;
-    Reddo2dEditVertices *own_weights_set;
-    Reddo2dEditVertices *own_weights_set_made;
-    SkeletonWeightsStroke *own_weights_stroked;
-    Reddo2dEditWeights *own_weights_table;
-    SkeletonWeightsTool *own_weights_tool;
-    unsigned int *own_weights_welds;
-    R2dSkeletonWeightsWork *own_weights_work;
-    R2dSkeletonWires *own_wires;
+    const SkeletonOwn *owns;
     R2dSkeletonFieldOwner own;
     R2dSkeletonFieldStep step;
     const char *name;

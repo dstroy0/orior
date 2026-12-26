@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_act.h: the changes of the panes of skeleton_editor.c. Each call reads the records
-// through `state`. It writes no record but those that its caller gives it in the members `own_`. The
+// through `state`. It writes a record through `owns` alone. The
 // calls hold no state
 #ifndef R2D_SKELETON_ACT_H
 #define R2D_SKELETON_ACT_H
@@ -11,73 +11,7 @@
 typedef struct
 {
     const SkeletonState *state;
-    char (*own_bone_lengths)[R2D_SKELETON_FIELD_BYTES];
-    R2dSkeletonPickedDrag *own_bones;
-    Reddo2dEditVertices *own_bones_vertices;
-    BoneColor *own_color;
-    char *own_color_text;
-    R2dSkeletonConstraintPicks *own_constraint_picks;
-    R2dSkeletonConstraintPicks *own_constraint_picks_last;
-    SkeletonSheet *own_dopesheet;
-    SkeletonDrawn *own_drawn;
-    R2dSkeletonGhost *own_ghost_list;
-    SkeletonGhosts *own_ghosts;
-    R2dSkeletonGhost *own_ghosts_spare;
-    SkeletonGraph *own_graph;
-    SkeletonHidden *own_hidden;
-    SkeletonHighlight *own_highlight;
-    SkeletonKeyPicks *own_key_picks;
-    unsigned int *own_keys_under;
-    float *own_mesh_borders;
-    Reddo2dEditMesh *own_mesh_made;
-    Reddo2dEditMesh *own_mesh_text;
-    SkeletonPathNew *own_new;
-    R2dSkeletonPanesShown *own_panes;
-    Reddo2dEditVertices *own_paths_made;
-    unsigned int *own_paths_sources;
-    Reddo2dEditVertices *own_paths_taken;
-    R2dSkeletonPhysics *own_physics;
-    SkeletonPicked *own_picked;
-    SkeletonPicks *own_picks;
-    SkeletonPicture *own_picture;
-    Color *own_picture_pixels;
-    SkeletonPlay *own_play;
-    SkeletonPlayback *own_playback;
-    SkeletonPreview *own_preview;
-    SkeletonRegionDrag *own_region_drag;
-    SkeletonShape *own_shape;
-    R2dSkeletonKeySelected *own_sheet_selected;
-    SkeletonMeshEdit *own_mesh_edit;
-    SkeletonSlot *own_slot;
-    SkeletonSoft *own_soft;
-    R2dSkeletonSplitPane *own_split;
-    char *own_split_text;
-    unsigned int *own_sync_count;
-    unsigned long long *own_sync_curves;
-    R2dSkeletonToastShown *own_toast;
-    SkeletonTransforms *own_transforms;
-    Reddo2dEditDrag *own_transforms_alone;
-    R2dSkeletonVertexOrder *own_transforms_order;
-    R2dSkeletonBonesSet *own_transforms_set;
-    Reddo2dEditVertices *own_transforms_vertices;
-    SkeletonTree *own_tree;
-    SkeletonVertexDrag *own_vertex_drag;
-    R2dSkeletonVertexWrite *own_vertex_write;
-    SkeletonViewport *own_viewport;
-    SkeletonWeights *own_weights;
-    char (*own_weights_copied_names)[REDDO2D_CHAIN_BYTES];
-    Reddo2dEditMesh *own_weights_kept;
-    unsigned int *own_weights_lines;
-    R2dSkeletonWeightsLock *own_weights_locks;
-    Reddo2dEditWeights *own_weights_made;
-    char (*own_weights_names)[REDDO2D_CHAIN_BYTES];
-    Reddo2dEditWeights *own_weights_other;
-    SkeletonWeightsOthers *own_weights_others;
-    Reddo2dEditVertices *own_weights_set;
-    Reddo2dEditVertices *own_weights_set_made;
-    Reddo2dEditWeights *own_weights_table;
-    unsigned int *own_weights_welds;
-    R2dSkeletonWires *own_wires;
+    const SkeletonOwn *owns;
     const char *key;
     void (*use)(const Reddo2dSkeleton *skeleton, void *context);
     R2dSkeletonAttachmentMove *read_out;

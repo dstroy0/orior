@@ -135,22 +135,22 @@ unsigned int skeleton_act_attachment_parent_put(const SkeletonActCfg *args)
 void skeleton_act_picks_emptied(const SkeletonActCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->own_picks->bone_picks, .val = 0u,
-               .bytes = sizeof(args->own_picks->bone_picks));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->own_picks->slot_picks, .val = 0u,
-               .bytes = sizeof(args->own_picks->slot_picks));
-    args->own_picks->pick_bones = editor->head.bones;
-    args->own_picks->pick_next = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->picks->bone_picks, .val = 0u,
+               .bytes = sizeof(args->owns->picks->bone_picks));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->picks->slot_picks, .val = 0u,
+               .bytes = sizeof(args->owns->picks->slot_picks));
+    args->owns->picks->pick_bones = editor->head.bones;
+    args->owns->picks->pick_next = 0u;
 }
 
 void skeleton_act_picks_put(const SkeletonActCfg *args)
 {
-    skeleton_act_picks_emptied(&(SkeletonActCfg){.state = args->state, .own_picks = args->own_picks});
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->own_picks->bone_picks, .src = args->picks,
-               .bytes = sizeof(args->own_picks->bone_picks));
+    skeleton_act_picks_emptied(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->picks->bone_picks, .src = args->picks,
+               .bytes = sizeof(args->owns->picks->bone_picks));
     // the lines of a skeleton count from 1, and the line of the cursor from 0
-    args->own_picks->pick_cursor = args->line_u64 - 1ULL;
-    args->own_picks->pick_next = skeleton_read_bone_count(&(SkeletonReadCfg){.state = args->state});
+    args->owns->picks->pick_cursor = args->line_u64 - 1ULL;
+    args->owns->picks->pick_next = skeleton_read_bone_count(&(SkeletonReadCfg){.state = args->state});
 }
 
 unsigned int skeleton_act_resize_answered_called(const SkeletonActCfg *args)
@@ -159,23 +159,17 @@ unsigned int skeleton_act_resize_answered_called(const SkeletonActCfg *args)
     {
         return 0u;
     }
-    const Reddo2dEditCfg change = {.image_width = args->own_picked->resize_size[0],
-                                   .image_height = args->own_picked->resize_size[1],
+    const Reddo2dEditCfg change = {.image_width = args->owns->picked->resize_size[0],
+                                   .image_height = args->owns->picked->resize_size[1],
                                    .options = (args->args->at != 0u) ? REDDO2D_MESH_CONTENTS : 0u};
-    const unsigned int line =
-        skeleton_act_mesh_line_changed(&(SkeletonActCfg){.state = args->state,
-                                                         .own_mesh_made = args->own_mesh_made,
-                                                         .own_mesh_text = args->own_mesh_text,
-                                                         .own_physics = args->own_physics,
-                                                         .own_weights_kept = args->own_weights_kept,
-                                                         .own_weights_made = args->own_weights_made,
-                                                         .own_weights_other = args->own_weights_other,
-                                                         .key = args->args->key,
-                                                         .line = args->own_picked->resize_line,
-                                                         .change_out = reddo2d_edit_mesh.resized,
-                                                         .args_read = &change,
-                                                         .drag = VIEW_DRAG_NONE});
-    args->own_picked->resize_line = 0u;
+    const unsigned int line = skeleton_act_mesh_line_changed(&(SkeletonActCfg){.state = args->state,
+                                                                               .owns = args->owns,
+                                                                               .key = args->args->key,
+                                                                               .line = args->owns->picked->resize_line,
+                                                                               .change_out = reddo2d_edit_mesh.resized,
+                                                                               .args_read = &change,
+                                                                               .drag = VIEW_DRAG_NONE});
+    args->owns->picked->resize_line = 0u;
     if (line != 0u)
     {
         // the rows take their new lines, and the next mesh with a larger image has its question
@@ -187,18 +181,18 @@ unsigned int skeleton_act_resize_answered_called(const SkeletonActCfg *args)
 void skeleton_act_skin_states(const SkeletonActCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    for (unsigned int row = 0u; row < args->own_tree->rows; row += 1u)
+    for (unsigned int row = 0u; row < args->owns->tree->rows; row += 1u)
     {
         const unsigned int shown =
-            (args->own_tree->tree_places[row] == editor->skin) ? R2D_SKELETON_TREE_DOT_ON : R2D_SKELETON_TREE_DOT_OFF;
+            (args->owns->tree->tree_places[row] == editor->skin) ? R2D_SKELETON_TREE_DOT_ON : R2D_SKELETON_TREE_DOT_OFF;
         // the skin icon of a bone or a constraint stays
-        const unsigned int kept = (args->own_tree->tree[row].dot == R2D_SKELETON_TREE_DOT_SKIN)
+        const unsigned int kept = (args->owns->tree->tree[row].dot == R2D_SKELETON_TREE_DOT_SKIN)
                                       ? R2D_SKELETON_TREE_DOT_SKIN
                                       : R2D_SKELETON_TREE_DOT_NONE;
-        args->own_tree->tree[row].dot = r2d_skeleton_pins.dotted(&args->own_tree->tree[row]) ? shown : kept;
-        if (args->own_tree->tree[row].kind == REDDO2D_TREE_ANIMATION)
+        args->owns->tree->tree[row].dot = r2d_skeleton_pins.dotted(&args->owns->tree->tree[row]) ? shown : kept;
+        if (args->owns->tree->tree[row].kind == REDDO2D_TREE_ANIMATION)
         {
-            args->own_tree->tree[row].dot =
+            args->owns->tree->tree[row].dot =
                 skeleton_read_animation_shown(&(SkeletonReadCfg){.state = args->state, .row = row})
                     ? R2D_SKELETON_TREE_DOT_ON
                     : R2D_SKELETON_TREE_DOT_OFF;

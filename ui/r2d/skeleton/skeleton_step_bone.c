@@ -9,17 +9,14 @@ unsigned long long skeleton_step_bone_created_called(const SkeletonStepCfg *args
     {
         return 0ULL;
     }
-    args->own_bone->cursor = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state});
-    args->own_bone->slotted = 0;
+    args->owns->bone->cursor = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state});
+    args->owns->bone->slotted = 0;
     SkeletonBoneRead read = {.args = args->args, .bone = REDDO2D_NONE};
     skeleton_text_used(&(SkeletonTextCfg){
         .key = args->args->key,
         .use = skeleton_text_use,
-        .context =
-            &(SkeletonTextUse){
-                skeleton_call_bone_pressed_used,
-                &(SkeletonCallCfg){.state = args->state, .own_bone = args->own_bone, .own_physics = args->own_physics},
-                &read},
+        .context = &(SkeletonTextUse){skeleton_call_bone_pressed_used,
+                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
         .run = &read.run});
     if ((args->args->keep & R2D_SKELETON_CREATE_AGAIN) != 0u)
     {
@@ -27,37 +24,14 @@ unsigned long long skeleton_step_bone_created_called(const SkeletonStepCfg *args
         {
             return 0ULL;
         }
-        skeleton_work_bone_begun(&(SkeletonWorkCfg){
-            .state = args->state, .own_bone = args->own_bone, .args = args->args, .held = BONE_RECREATED});
-        args->own_bone->line = args->own_bone->cursor;
-        args->own_bone->moved = 1;
+        skeleton_work_bone_begun(
+            &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .args = args->args, .held = BONE_RECREATED});
+        args->owns->bone->line = args->owns->bone->cursor;
+        args->owns->bone->moved = 1;
         // the press alone puts the bone there with no length
-        (void)skeleton_step_bone_dragged(&(SkeletonStepCfg){.state = args->state,
-                                                            .own_bone = args->own_bone,
-                                                            .own_bone_set = args->own_bone_set,
-                                                            .own_changes = args->own_changes,
-                                                            .own_compensate = args->own_compensate,
-                                                            .own_compensate_made = args->own_compensate_made,
-                                                            .own_constraint = args->own_constraint,
-                                                            .own_deform = args->own_deform,
-                                                            .own_drawn = args->own_drawn,
-                                                            .own_event = args->own_event,
-                                                            .own_highlight = args->own_highlight,
-                                                            .own_inherit = args->own_inherit,
-                                                            .own_key_picks = args->own_key_picks,
-                                                            .own_keys_take = args->own_keys_take,
-                                                            .own_mesh_text = args->own_mesh_text,
-                                                            .own_physics = args->own_physics,
-                                                            .own_picks = args->own_picks,
-                                                            .own_picture = args->own_picture,
-                                                            .own_picture_pixels = args->own_picture_pixels,
-                                                            .own_sequence = args->own_sequence,
-                                                            .own_sheet_drag = args->own_sheet_drag,
-                                                            .own_slot = args->own_slot,
-                                                            .own_viewport = args->own_viewport,
-                                                            .own_visible = args->own_visible,
-                                                            .args = args->args});
-        return args->own_bone->cursor;
+        (void)skeleton_step_bone_dragged(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = args->args});
+        return args->owns->bone->cursor;
     }
     read.run.drag = VIEW_DRAG_BEGUN;
     const unsigned int line =
@@ -67,155 +41,104 @@ unsigned long long skeleton_step_bone_created_called(const SkeletonStepCfg *args
         return 0ULL;
     }
     skeleton_work_bone_begun(&(SkeletonWorkCfg){.state = args->state,
-                                                .own_bone = args->own_bone,
+                                                .owns = args->owns,
                                                 .args = args->args,
-                                                .held = args->own_bone->slotted ? BONE_RECREATED : BONE_CREATED});
-    args->own_bone->written = 1;
-    args->own_bone->line = line;
+                                                .held = args->owns->bone->slotted ? BONE_RECREATED : BONE_CREATED});
+    args->owns->bone->written = 1;
+    args->owns->bone->line = line;
     const int keeps = ((args->args->keep & R2D_SKELETON_CREATE_KEEPS) != 0u) && (read.bone != REDDO2D_NONE);
-    args->own_bone->cursor = keeps ? args->own_bone->cursor : line;
+    args->owns->bone->cursor = keeps ? args->owns->bone->cursor : line;
     skeleton_work_cursor_placed(
-        &(SkeletonWorkCfg){.state = args->state, .key = args->args->key, .line_u64 = args->own_bone->cursor});
-    if (args->own_bone->slotted)
+        &(SkeletonWorkCfg){.state = args->state, .key = args->args->key, .line_u64 = args->owns->bone->cursor});
+    if (args->owns->bone->slotted)
     {
         // the press alone puts the bone there with no length, and its attachments stay in their place
-        args->own_bone->moved = 1;
-        (void)skeleton_step_bone_dragged(&(SkeletonStepCfg){.state = args->state,
-                                                            .own_bone = args->own_bone,
-                                                            .own_bone_set = args->own_bone_set,
-                                                            .own_changes = args->own_changes,
-                                                            .own_compensate = args->own_compensate,
-                                                            .own_compensate_made = args->own_compensate_made,
-                                                            .own_constraint = args->own_constraint,
-                                                            .own_deform = args->own_deform,
-                                                            .own_drawn = args->own_drawn,
-                                                            .own_event = args->own_event,
-                                                            .own_highlight = args->own_highlight,
-                                                            .own_inherit = args->own_inherit,
-                                                            .own_key_picks = args->own_key_picks,
-                                                            .own_keys_take = args->own_keys_take,
-                                                            .own_mesh_text = args->own_mesh_text,
-                                                            .own_physics = args->own_physics,
-                                                            .own_picks = args->own_picks,
-                                                            .own_picture = args->own_picture,
-                                                            .own_picture_pixels = args->own_picture_pixels,
-                                                            .own_sequence = args->own_sequence,
-                                                            .own_sheet_drag = args->own_sheet_drag,
-                                                            .own_slot = args->own_slot,
-                                                            .own_viewport = args->own_viewport,
-                                                            .own_visible = args->own_visible,
-                                                            .args = args->args});
+        args->owns->bone->moved = 1;
+        (void)skeleton_step_bone_dragged(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = args->args});
     }
-    return args->own_bone->cursor;
+    return args->owns->bone->cursor;
 }
 
 int skeleton_step_bone_dragged(const SkeletonStepCfg *args)
 {
-    args->own_bone->pointer.x = args->args->x;
-    args->own_bone->pointer.y = args->args->y;
+    args->owns->bone->pointer.x = args->args->x;
+    args->owns->bone->pointer.y = args->args->y;
     // a move that stays at the press writes nothing until the drag writes once
-    args->own_bone->moved = args->own_bone->moved || (args->args->x != args->own_bone->from[0]) ||
-                            (args->args->y != args->own_bone->from[1]);
-    if (!args->own_bone->moved)
+    args->owns->bone->moved = args->owns->bone->moved || (args->args->x != args->owns->bone->from[0]) ||
+                              (args->args->y != args->owns->bone->from[1]);
+    if (!args->owns->bone->moved)
     {
         return 0;
     }
     SkeletonBoneRead read = {.args = args->args, .bone = REDDO2D_NONE};
-    const unsigned int drag = args->own_bone->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+    const unsigned int drag = args->owns->bone->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
     int taken = 0;
-    if (args->own_bone->held == BONE_STRETCHED)
+    if (args->owns->bone->held == BONE_STRETCHED)
     {
-        skeleton_text_used(
-            &(SkeletonTextCfg){.key = args->args->key,
-                               .use = skeleton_text_use,
-                               .context = &(SkeletonTextUse){skeleton_call_bone_stretched_used,
-                                                             &(SkeletonCallCfg){.state = args->state,
-                                                                                .own_bone = args->own_bone,
-                                                                                .own_physics = args->own_physics},
-                                                             &read},
-                               .run = &read.run});
+        skeleton_text_used(&(SkeletonTextCfg){
+            .key = args->args->key,
+            .use = skeleton_text_use,
+            .context = &(SkeletonTextUse){skeleton_call_bone_stretched_used,
+                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
+            .run = &read.run});
         read.run.drag = drag;
         taken = skeleton_read_run_put(
                     &(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run}) != 0u;
     }
     else
     {
-        skeleton_text_used(
-            &(SkeletonTextCfg){.key = args->args->key,
-                               .use = skeleton_text_use,
-                               .context = &(SkeletonTextUse){skeleton_call_bone_drawn_used,
-                                                             &(SkeletonCallCfg){.state = args->state,
-                                                                                .own_bone = args->own_bone,
-                                                                                .own_physics = args->own_physics},
-                                                             &read},
-                               .run = &read.run});
+        skeleton_text_used(&(SkeletonTextCfg){
+            .key = args->args->key,
+            .use = skeleton_text_use,
+            .context = &(SkeletonTextUse){skeleton_call_bone_drawn_used,
+                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
+            .run = &read.run});
         if (read.changed == 0u)
         {
             return 0;
         }
-        const int again = args->own_bone->held == BONE_RECREATED;
+        const int again = args->owns->bone->held == BONE_RECREATED;
         if (again)
         {
-            skeleton_work_compensate_forced(
-                &(SkeletonWorkCfg){.state = args->state, .own_compensate = args->own_compensate});
-            args->own_bone_set->count = 0u;
-            args->own_bone_set->items = 0u;
-            args->own_bone_set->rode = args->own_bone->slotted ? args->own_bone->rode : NULL;
+            skeleton_work_compensate_forced(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
+            args->owns->bone_set->count = 0u;
+            args->owns->bone_set->items = 0u;
+            args->owns->bone_set->rode = args->owns->bone->slotted ? args->owns->bone->rode : NULL;
             // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
-            args->own_bone_set->line = (unsigned int)args->own_bone->line;
-            const Reddo2dPoseValues *const local = &args->own_bone->local[read.bone];
+            args->owns->bone_set->line = (unsigned int)args->owns->bone->line;
+            const Reddo2dPoseValues *const local = &args->owns->bone->local[read.bone];
             // each move writes the text of the press again, and a value that is as it was there needs no write
             const unsigned int kept =
                 ((read.values.rotation == local->rotation) ? REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) : 0u) |
                 ((read.values.length == local->length) ? REDDO2D_EDIT_BIT(REDDO2D_BONE_LENGTH) : 0u);
             skeleton_work_bones_put(&(SkeletonWorkCfg){.state = args->state,
-                                                       .set_out = args->own_bone_set,
+                                                       .set_out = args->owns->bone_set,
                                                        .bone = read.bone,
                                                        .from_read = local,
                                                        .values = &read.values,
                                                        .changed_u32 = read.changed & ~kept});
         }
-        if (!again ||
-            !skeleton_step_editor_compensate_moved(&(SkeletonStepCfg){.state = args->state,
-                                                                      .own_changes = args->own_changes,
-                                                                      .own_compensate = args->own_compensate,
-                                                                      .own_compensate_made = args->own_compensate_made,
-                                                                      .own_constraint = args->own_constraint,
-                                                                      .own_deform = args->own_deform,
-                                                                      .own_drawn = args->own_drawn,
-                                                                      .own_event = args->own_event,
-                                                                      .own_highlight = args->own_highlight,
-                                                                      .own_inherit = args->own_inherit,
-                                                                      .own_key_picks = args->own_key_picks,
-                                                                      .own_keys_take = args->own_keys_take,
-                                                                      .own_mesh_text = args->own_mesh_text,
-                                                                      .own_physics = args->own_physics,
-                                                                      .own_picks = args->own_picks,
-                                                                      .own_picture = args->own_picture,
-                                                                      .own_picture_pixels = args->own_picture_pixels,
-                                                                      .own_sequence = args->own_sequence,
-                                                                      .own_sheet_drag = args->own_sheet_drag,
-                                                                      .own_slot = args->own_slot,
-                                                                      .own_viewport = args->own_viewport,
-                                                                      .own_visible = args->own_visible,
-                                                                      .key = args->args->key,
-                                                                      .set = args->own_bone_set,
-                                                                      .drag = drag,
-                                                                      .changes = &taken}))
+        if (!again || !skeleton_step_editor_compensate_moved(&(SkeletonStepCfg){.state = args->state,
+                                                                                .owns = args->owns,
+                                                                                .key = args->args->key,
+                                                                                .set = args->owns->bone_set,
+                                                                                .drag = drag,
+                                                                                .changes = &taken}))
         {
             taken = skeleton_work_line_written(&(SkeletonWorkCfg){.state = args->state,
                                                                   .key = args->args->key,
-                                                                  .line_u64 = args->own_bone->line - 1ULL,
+                                                                  .line_u64 = args->owns->bone->line - 1ULL,
                                                                   .values = &read.values,
                                                                   .changed_u32 = read.changed,
                                                                   .drag = drag});
         }
     }
-    args->own_bone->written = args->own_bone->written || taken;
+    args->owns->bone->written = args->owns->bone->written || taken;
     if (taken)
     {
         skeleton_work_cursor_placed(
-            &(SkeletonWorkCfg){.state = args->state, .key = args->args->key, .line_u64 = args->own_bone->cursor});
+            &(SkeletonWorkCfg){.state = args->state, .key = args->args->key, .line_u64 = args->owns->bone->cursor});
     }
     return taken;
 }
@@ -227,7 +150,7 @@ int skeleton_step_color_put(const SkeletonStepCfg *args)
         // the text has no part in `Ghosting`
         skeleton_work_ghosts_colored(
             &(SkeletonWorkCfg){.state = args->state,
-                               .own_ghosts = args->own_ghosts,
+                               .owns = args->owns,
                                .at = args->state->color->pane - R2D_SKELETON_BONE_PANE_GHOST_COLOR,
                                .color = (args->color << 8u) | args->alpha});
         return 0;
@@ -237,27 +160,7 @@ int skeleton_step_color_put(const SkeletonStepCfg *args)
         const int dark = args->state->color->pane == R2D_SKELETON_BONE_PANE_DARK;
         return skeleton_step_slot_colored(
             &(SkeletonStepCfg){.state = args->state,
-                               .own_changes = args->own_changes,
-                               .own_constraint = args->own_constraint,
-                               .own_deform = args->own_deform,
-                               .own_drawn = args->own_drawn,
-                               .own_event = args->own_event,
-                               .own_ghosts = args->own_ghosts,
-                               .own_inherit = args->own_inherit,
-                               .own_key_picks = args->own_key_picks,
-                               .own_keys_take = args->own_keys_take,
-                               .own_physics = args->own_physics,
-                               .own_picks = args->own_picks,
-                               .own_picture = args->own_picture,
-                               .own_sequence = args->own_sequence,
-                               .own_shape = args->own_shape,
-                               .own_sheet_drag = args->own_sheet_drag,
-                               .own_slot = args->own_slot,
-                               .own_tint_words = args->own_tint_words,
-                               .own_tree = args->own_tree,
-                               .own_viewport = args->own_viewport,
-                               .own_visible = args->own_visible,
-                               .own_wires = args->own_wires,
+                               .owns = args->owns,
                                .color = dark ? args->color : ((args->color << 8u) | args->alpha),
                                .dark = dark,
                                .drag = args->drag});
@@ -267,7 +170,7 @@ int skeleton_step_color_put(const SkeletonStepCfg *args)
                .count = COLOR_DIGITS_ALPHA, .text_out = digits);
     // the gray of Spine is the default, and has no key
     return skeleton_step_bone_key_put(&(SkeletonStepCfg){.state = args->state,
-                                                         .own_picks = args->own_picks,
+                                                         .owns = args->owns,
                                                          .key_word = "color",
                                                          .word = (args->color == 0x989898u) ? NULL : digits,
                                                          .drag = args->drag});
@@ -287,27 +190,7 @@ int skeleton_step_bone_color_typed(const SkeletonStepCfg *args)
         return 0;
     }
     return skeleton_step_color_put(&(SkeletonStepCfg){.state = args->state,
-                                                      .own_changes = args->own_changes,
-                                                      .own_constraint = args->own_constraint,
-                                                      .own_deform = args->own_deform,
-                                                      .own_drawn = args->own_drawn,
-                                                      .own_event = args->own_event,
-                                                      .own_ghosts = args->own_ghosts,
-                                                      .own_inherit = args->own_inherit,
-                                                      .own_key_picks = args->own_key_picks,
-                                                      .own_keys_take = args->own_keys_take,
-                                                      .own_physics = args->own_physics,
-                                                      .own_picks = args->own_picks,
-                                                      .own_picture = args->own_picture,
-                                                      .own_sequence = args->own_sequence,
-                                                      .own_shape = args->own_shape,
-                                                      .own_sheet_drag = args->own_sheet_drag,
-                                                      .own_slot = args->own_slot,
-                                                      .own_tint_words = args->own_tint_words,
-                                                      .own_tree = args->own_tree,
-                                                      .own_viewport = args->own_viewport,
-                                                      .own_visible = args->own_visible,
-                                                      .own_wires = args->own_wires,
+                                                      .owns = args->owns,
                                                       .color = color >> 8u,
                                                       .alpha = color & 0xffu,
                                                       .drag = VIEW_DRAG_NONE});
@@ -317,64 +200,42 @@ int skeleton_step_bone_color_dragged_called(const SkeletonStepCfg *args)
 {
     const float across = arith_max_f32(arith_min_f32(args->args->x, 1.0f), 0.0f);
     const float down = arith_max_f32(arith_min_f32(args->args->y, 1.0f), 0.0f);
-    const unsigned int before = EMBED_CALL(r2d_skeleton_color.rgb, R2dSkeletonColorCfg, .pick = args->own_color->pick);
-    const unsigned int alpha = args->own_color->pick.alpha;
-    if (args->own_color->held == R2D_SKELETON_BONE_COLOR_ALPHA)
+    const unsigned int before =
+        EMBED_CALL(r2d_skeleton_color.rgb, R2dSkeletonColorCfg, .pick = args->owns->color->pick);
+    const unsigned int alpha = args->owns->color->pick.alpha;
+    if (args->owns->color->held == R2D_SKELETON_BONE_COLOR_ALPHA)
     {
         // a share from 0 to 1 gives a byte. The top of the bar is a whole alpha
-        args->own_color->pick.alpha = (unsigned int)arith_round_f32((1.0f - down) * 255.0f);
+        args->owns->color->pick.alpha = (unsigned int)arith_round_f32((1.0f - down) * 255.0f);
     }
-    else if (args->own_color->held == R2D_SKELETON_BONE_COLOR_HUE)
+    else if (args->owns->color->held == R2D_SKELETON_BONE_COLOR_HUE)
     {
-        args->own_color->pick.hue = down;
+        args->owns->color->pick.hue = down;
     }
     else
     {
-        args->own_color->pick.saturation = across;
-        args->own_color->pick.value = 1.0f - down;
+        args->owns->color->pick.saturation = across;
+        args->owns->color->pick.value = 1.0f - down;
     }
-    const unsigned int color = EMBED_CALL(r2d_skeleton_color.rgb, R2dSkeletonColorCfg, .pick = args->own_color->pick);
-    if ((color == before) && (args->own_color->pick.alpha == alpha))
+    const unsigned int color = EMBED_CALL(r2d_skeleton_color.rgb, R2dSkeletonColorCfg, .pick = args->owns->color->pick);
+    if ((color == before) && (args->owns->color->pick.alpha == alpha))
     {
         return 0;
     }
     const int changed = skeleton_step_color_put(
         &(SkeletonStepCfg){.state = args->state,
-                           .own_changes = args->own_changes,
-                           .own_constraint = args->own_constraint,
-                           .own_deform = args->own_deform,
-                           .own_drawn = args->own_drawn,
-                           .own_event = args->own_event,
-                           .own_ghosts = args->own_ghosts,
-                           .own_inherit = args->own_inherit,
-                           .own_key_picks = args->own_key_picks,
-                           .own_keys_take = args->own_keys_take,
-                           .own_physics = args->own_physics,
-                           .own_picks = args->own_picks,
-                           .own_picture = args->own_picture,
-                           .own_sequence = args->own_sequence,
-                           .own_shape = args->own_shape,
-                           .own_sheet_drag = args->own_sheet_drag,
-                           .own_slot = args->own_slot,
-                           .own_tint_words = args->own_tint_words,
-                           .own_tree = args->own_tree,
-                           .own_viewport = args->own_viewport,
-                           .own_visible = args->own_visible,
-                           .own_wires = args->own_wires,
+                           .owns = args->owns,
                            .color = color,
-                           .alpha = args->own_color->pick.alpha,
-                           .drag = args->own_color->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
-    args->own_color->written = args->own_color->written || changed;
+                           .alpha = args->owns->color->pick.alpha,
+                           .drag = args->owns->color->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+    args->owns->color->written = args->owns->color->written || changed;
     return changed;
 }
 
 int skeleton_step_bone_key_put(const SkeletonStepCfg *args)
 {
-    return skeleton_act_bone_key_put(&(SkeletonActCfg){.state = args->state,
-                                                       .own_picks = args->own_picks,
-                                                       .key_word = args->key_word,
-                                                       .word = args->word,
-                                                       .drag = args->drag});
+    return skeleton_act_bone_key_put(&(SkeletonActCfg){
+        .state = args->state, .owns = args->owns, .key_word = args->key_word, .word = args->word, .drag = args->drag});
 }
 
 int skeleton_step_bone_keys_turned_called(const SkeletonStepCfg *args)
@@ -383,8 +244,7 @@ int skeleton_step_bone_keys_turned_called(const SkeletonStepCfg *args)
                                                                     REDDO2D_EDIT_REFLECTION};
     const unsigned int lead = skeleton_read_bone_lead(&(SkeletonReadCfg){.state = args->state});
     R2dSkeletonBoneShown shown;
-    skeleton_work_bone_keys_shown(
-        &(SkeletonWorkCfg){.state = args->state, .own_bone_length = args->own_bone_length, .shown_out = &shown});
+    skeleton_work_bone_keys_shown(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .shown_out = &shown});
     if ((lead == REDDO2D_NONE) || (args->args->at >= R2D_SKELETON_BONE_TURNS) ||
         (((shown.locked >> args->args->at) & 1u) != 0u))
     {
@@ -398,14 +258,14 @@ int skeleton_step_bone_keys_turned_called(const SkeletonStepCfg *args)
         const int name = args->args->at == R2D_SKELETON_BONE_NAME;
         const char *const word = name ? (on ? "true" : NULL) : (on ? NULL : "false");
         return skeleton_step_bone_key_put(&(SkeletonStepCfg){.state = args->state,
-                                                             .own_picks = args->own_picks,
+                                                             .owns = args->owns,
                                                              .key_word = name ? "name" : "select",
                                                              .word = word,
                                                              .drag = VIEW_DRAG_NONE});
     }
     R2dSkeletonChangeKeys write = {.key_word = "inherit"};
     skeleton_edit_bone_keys_picked(&(SkeletonEditCfg){
-        .state = args->state, .own_picks = args->own_picks, .write_out = &write, .lead = lead, .inherits = inherits});
+        .state = args->state, .owns = args->owns, .write_out = &write, .lead = lead, .inherits = inherits});
     const unsigned int check = s_checks[args->args->at];
     unsigned int codes[REDDO2D_BONES] = {0u};
     for (unsigned int at = 0u; at < (*args->state->bone_keys_count); at += 1u)
@@ -419,25 +279,8 @@ int skeleton_step_bone_keys_turned_called(const SkeletonStepCfg *args)
         codes[at] = EMBED_CALL(reddo2d_edit_bone.coded, Reddo2dEditCfg, .options = next);
     }
     return (args->state->editor->mode == R2D_SKELETON_EDITOR_ANIMATE)
-               ? skeleton_step_inherit_changed(&(SkeletonStepCfg){.state = args->state,
-                                                                  .own_changes = args->own_changes,
-                                                                  .own_constraint = args->own_constraint,
-                                                                  .own_deform = args->own_deform,
-                                                                  .own_drawn = args->own_drawn,
-                                                                  .own_event = args->own_event,
-                                                                  .own_inherit = args->own_inherit,
-                                                                  .own_key_picks = args->own_key_picks,
-                                                                  .own_keys_take = args->own_keys_take,
-                                                                  .own_physics = args->own_physics,
-                                                                  .own_picture = args->own_picture,
-                                                                  .own_sequence = args->own_sequence,
-                                                                  .own_sheet_drag = args->own_sheet_drag,
-                                                                  .own_slot = args->own_slot,
-                                                                  .own_viewport = args->own_viewport,
-                                                                  .own_visible = args->own_visible,
-                                                                  .picks = write.picks,
-                                                                  .codes = codes,
-                                                                  .keys = 0})
+               ? skeleton_step_inherit_changed(&(SkeletonStepCfg){
+                     .state = args->state, .owns = args->owns, .picks = write.picks, .codes = codes, .keys = 0})
                : skeleton_act_bone_keys_put(&(SkeletonActCfg){.state = args->state, .write_out = &write});
 }
 
@@ -450,33 +293,16 @@ int skeleton_step_bone_keys_keyed_called(const SkeletonStepCfg *args)
         return 0;
     }
     R2dSkeletonChangeKeys write = {.key_word = NULL};
-    skeleton_edit_bone_keys_picked(&(SkeletonEditCfg){
-        .state = args->state, .own_picks = args->own_picks, .write_out = &write, .lead = lead, .inherits = 1});
+    skeleton_edit_bone_keys_picked(
+        &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .write_out = &write, .lead = lead, .inherits = 1});
     unsigned int codes[REDDO2D_BONES] = {0u};
     for (unsigned int at = 0u; at < (*args->state->bone_keys_count); at += 1u)
     {
         codes[at] = skeleton_read_inherit_shown(
             &(SkeletonReadCfg){.state = args->state, .bone = at, .setup = args->state->bone_keys[at].inherit});
     }
-    return skeleton_step_inherit_changed(&(SkeletonStepCfg){.state = args->state,
-                                                            .own_changes = args->own_changes,
-                                                            .own_constraint = args->own_constraint,
-                                                            .own_deform = args->own_deform,
-                                                            .own_drawn = args->own_drawn,
-                                                            .own_event = args->own_event,
-                                                            .own_inherit = args->own_inherit,
-                                                            .own_key_picks = args->own_key_picks,
-                                                            .own_keys_take = args->own_keys_take,
-                                                            .own_physics = args->own_physics,
-                                                            .own_picture = args->own_picture,
-                                                            .own_sequence = args->own_sequence,
-                                                            .own_sheet_drag = args->own_sheet_drag,
-                                                            .own_slot = args->own_slot,
-                                                            .own_viewport = args->own_viewport,
-                                                            .own_visible = args->own_visible,
-                                                            .picks = write.picks,
-                                                            .codes = codes,
-                                                            .keys = 1});
+    return skeleton_step_inherit_changed(
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .picks = write.picks, .codes = codes, .keys = 1});
 }
 
 int skeleton_step_bone_length_typed(const SkeletonStepCfg *args)
@@ -488,11 +314,8 @@ int skeleton_step_bone_length_typed(const SkeletonStepCfg *args)
     {
         return 0;
     }
-    return skeleton_act_bone_length_put(&(SkeletonActCfg){.state = args->state,
-                                                          .own_bone_lengths = args->own_bone_lengths,
-                                                          .own_picks = args->own_picks,
-                                                          .act = act,
-                                                          .operand = number});
+    return skeleton_act_bone_length_put(
+        &(SkeletonActCfg){.state = args->state, .owns = args->owns, .act = act, .operand = number});
 }
 
 void skeleton_step_bone_row_picked(const SkeletonStepCfg *args)
@@ -510,54 +333,14 @@ int skeleton_step_bones_changed(const SkeletonStepCfg *args)
 {
     int taken = 0;
     return skeleton_step_editor_compensate_moved(&(SkeletonStepCfg){.state = args->state,
-                                                                    .own_changes = args->own_changes,
-                                                                    .own_compensate = args->own_compensate,
-                                                                    .own_compensate_made = args->own_compensate_made,
-                                                                    .own_constraint = args->own_constraint,
-                                                                    .own_deform = args->own_deform,
-                                                                    .own_drawn = args->own_drawn,
-                                                                    .own_event = args->own_event,
-                                                                    .own_highlight = args->own_highlight,
-                                                                    .own_inherit = args->own_inherit,
-                                                                    .own_key_picks = args->own_key_picks,
-                                                                    .own_keys_take = args->own_keys_take,
-                                                                    .own_mesh_text = args->own_mesh_text,
-                                                                    .own_physics = args->own_physics,
-                                                                    .own_picks = args->own_picks,
-                                                                    .own_picture = args->own_picture,
-                                                                    .own_picture_pixels = args->own_picture_pixels,
-                                                                    .own_sequence = args->own_sequence,
-                                                                    .own_sheet_drag = args->own_sheet_drag,
-                                                                    .own_slot = args->own_slot,
-                                                                    .own_viewport = args->own_viewport,
-                                                                    .own_visible = args->own_visible,
+                                                                    .owns = args->owns,
                                                                     .key = args->key,
                                                                     .set = args->set,
                                                                     .drag = args->drag,
                                                                     .changes = &taken})
                ? taken
-               : skeleton_step_bones_written(&(SkeletonStepCfg){.state = args->state,
-                                                                .own_changes = args->own_changes,
-                                                                .own_constraint = args->own_constraint,
-                                                                .own_deform = args->own_deform,
-                                                                .own_drawn = args->own_drawn,
-                                                                .own_event = args->own_event,
-                                                                .own_highlight = args->own_highlight,
-                                                                .own_inherit = args->own_inherit,
-                                                                .own_key_picks = args->own_key_picks,
-                                                                .own_keys_take = args->own_keys_take,
-                                                                .own_mesh_text = args->own_mesh_text,
-                                                                .own_physics = args->own_physics,
-                                                                .own_picture = args->own_picture,
-                                                                .own_picture_pixels = args->own_picture_pixels,
-                                                                .own_sequence = args->own_sequence,
-                                                                .own_sheet_drag = args->own_sheet_drag,
-                                                                .own_slot = args->own_slot,
-                                                                .own_viewport = args->own_viewport,
-                                                                .own_visible = args->own_visible,
-                                                                .key = args->key,
-                                                                .set = args->set,
-                                                                .drag = args->drag});
+               : skeleton_step_bones_written(&(SkeletonStepCfg){
+                     .state = args->state, .owns = args->owns, .key = args->key, .set = args->set, .drag = args->drag});
 }
 
 int skeleton_step_bones_written(const SkeletonStepCfg *args)
@@ -565,24 +348,7 @@ int skeleton_step_bones_written(const SkeletonStepCfg *args)
     if (args->state->editor->mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
         return skeleton_step_chain_keyed(&(SkeletonStepCfg){.state = args->state,
-                                                            .own_changes = args->own_changes,
-                                                            .own_constraint = args->own_constraint,
-                                                            .own_deform = args->own_deform,
-                                                            .own_drawn = args->own_drawn,
-                                                            .own_event = args->own_event,
-                                                            .own_highlight = args->own_highlight,
-                                                            .own_inherit = args->own_inherit,
-                                                            .own_key_picks = args->own_key_picks,
-                                                            .own_keys_take = args->own_keys_take,
-                                                            .own_mesh_text = args->own_mesh_text,
-                                                            .own_physics = args->own_physics,
-                                                            .own_picture = args->own_picture,
-                                                            .own_picture_pixels = args->own_picture_pixels,
-                                                            .own_sequence = args->own_sequence,
-                                                            .own_sheet_drag = args->own_sheet_drag,
-                                                            .own_slot = args->own_slot,
-                                                            .own_viewport = args->own_viewport,
-                                                            .own_visible = args->own_visible,
+                                                            .owns = args->owns,
                                                             .bones = args->set->bones,
                                                             .count = args->set->count,
                                                             .values_read = args->set->values,
@@ -611,40 +377,22 @@ void skeleton_step_compensate_keyed(const SkeletonStepCfg *args)
     for (unsigned int at = 0u; at < args->skeleton->count.bones; at += 1u)
     {
         // a value that a move before this one changed goes with it, also where it is back at the press
-        args->own_compensate->touched[at] |= args->changed[at];
-        if (args->own_compensate->touched[at] != 0u)
+        args->owns->compensate->touched[at] |= args->changed[at];
+        if (args->owns->compensate->touched[at] != 0u)
         {
             bones[count] = at;
-            bits[count] = args->own_compensate->touched[at];
+            bits[count] = args->owns->compensate->touched[at];
             values[count] = args->to->bones[at].local;
             count += 1u;
         }
     }
-    args->read_out_out->keyed =
-        skeleton_step_chain_keyed(&(SkeletonStepCfg){.state = args->state,
-                                                     .own_changes = args->own_changes,
-                                                     .own_constraint = args->own_constraint,
-                                                     .own_deform = args->own_deform,
-                                                     .own_drawn = args->own_drawn,
-                                                     .own_event = args->own_event,
-                                                     .own_highlight = args->own_highlight,
-                                                     .own_inherit = args->own_inherit,
-                                                     .own_key_picks = args->own_key_picks,
-                                                     .own_keys_take = args->own_keys_take,
-                                                     .own_mesh_text = args->own_mesh_text,
-                                                     .own_physics = args->own_physics,
-                                                     .own_picture = args->own_picture,
-                                                     .own_picture_pixels = args->own_picture_pixels,
-                                                     .own_sequence = args->own_sequence,
-                                                     .own_sheet_drag = args->own_sheet_drag,
-                                                     .own_slot = args->own_slot,
-                                                     .own_viewport = args->own_viewport,
-                                                     .own_visible = args->own_visible,
-                                                     .bones = bones,
-                                                     .count = count,
-                                                     .values_read = values,
-                                                     .changed = bits,
-                                                     .drag = args->read_out_out->drag});
+    args->read_out_out->keyed = skeleton_step_chain_keyed(&(SkeletonStepCfg){.state = args->state,
+                                                                             .owns = args->owns,
+                                                                             .bones = bones,
+                                                                             .count = count,
+                                                                             .values_read = values,
+                                                                             .changed = bits,
+                                                                             .drag = args->read_out_out->drag});
 }
 
 void skeleton_step_compensate_moved(const SkeletonStepCfg *args)
@@ -656,10 +404,10 @@ void skeleton_step_compensate_moved(const SkeletonStepCfg *args)
         return;
     }
     skeleton_work_posed(&(SkeletonWorkCfg){
-        .state = args->state, .own_physics = args->own_physics, .skeleton = args->skeleton, .pose_out = &poses[0]});
+        .state = args->state, .owns = args->owns, .skeleton = args->skeleton, .pose_out = &poses[0]});
     for (unsigned int at = 0u; at < args->skeleton->count.bones; at += 1u)
     {
-        poses[0].bones[at].local = args->own_compensate->local[at];
+        poses[0].bones[at].local = args->owns->compensate->local[at];
     }
     skeleton_read_deform_press_posed(&(SkeletonReadCfg){.state = args->state, .pose_out = &poses[0]});
     const R2dSkeletonBonesSet *const set = read->set;
@@ -676,37 +424,17 @@ void skeleton_step_compensate_moved(const SkeletonStepCfg *args)
     const unsigned int options = EMBED_CALL(
         reddo2d_edit_compensation.posed, Reddo2dEditCfg, .poses = poses, .vertex_picks = picks, .values_read = values,
         .options = skeleton_read_compensate_options(&(SkeletonReadCfg){.state = args->state}), .changed_out = changed);
-    args->own_compensate->applied = options;
+    args->owns->compensate->applied = options;
     if (args->state->editor->mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
         skeleton_edit_compensate_deformed(&(SkeletonEditCfg){.state = args->state,
-                                                             .own_changes = args->own_changes,
-                                                             .own_compensate_made = args->own_compensate_made,
-                                                             .own_deform = args->own_deform,
+                                                             .owns = args->owns,
                                                              .read = read,
                                                              .skeleton = args->skeleton,
                                                              .poses = poses,
                                                              .picks = picks});
         skeleton_step_compensate_keyed(&(SkeletonStepCfg){.state = args->state,
-                                                          .own_changes = args->own_changes,
-                                                          .own_compensate = args->own_compensate,
-                                                          .own_constraint = args->own_constraint,
-                                                          .own_deform = args->own_deform,
-                                                          .own_drawn = args->own_drawn,
-                                                          .own_event = args->own_event,
-                                                          .own_highlight = args->own_highlight,
-                                                          .own_inherit = args->own_inherit,
-                                                          .own_key_picks = args->own_key_picks,
-                                                          .own_keys_take = args->own_keys_take,
-                                                          .own_mesh_text = args->own_mesh_text,
-                                                          .own_physics = args->own_physics,
-                                                          .own_picture = args->own_picture,
-                                                          .own_picture_pixels = args->own_picture_pixels,
-                                                          .own_sequence = args->own_sequence,
-                                                          .own_sheet_drag = args->own_sheet_drag,
-                                                          .own_slot = args->own_slot,
-                                                          .own_viewport = args->own_viewport,
-                                                          .own_visible = args->own_visible,
+                                                          .owns = args->owns,
                                                           .read_out_out = read,
                                                           .skeleton = args->skeleton,
                                                           .to = &poses[1],
@@ -717,7 +445,7 @@ void skeleton_step_compensate_moved(const SkeletonStepCfg *args)
         EMBED_CALL(r2d_skeleton_bone_change.compensated, R2dSkeletonBoneChangeCfg, .skeleton_read = args->skeleton,
                    .run = &read->run, .pose = poses, .set_read = set, .picks_read = picks, .changed_read = changed,
                    .options = skeleton_read_compensate_options(&(SkeletonReadCfg){.state = args->state}),
-                   .vertices_out = args->own_compensate_made);
+                   .vertices_out = args->owns->compensate_made);
     }
     read->made = 1;
     g_platform_guard->buf_release(poses, g_skeleton_owner);
@@ -738,78 +466,51 @@ int skeleton_step_editor_compensate_moved(const SkeletonStepCfg *args)
         return 0;
     }
     const int selected = skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state});
-    if (!args->own_compensate->held)
+    if (!args->owns->compensate->held)
     {
-        skeleton_work_compensate_dropped(
-            &(SkeletonWorkCfg){.state = args->state, .own_compensate = args->own_compensate});
-        args->own_compensate->put = 0;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = args->own_compensate->touched, .val = 0,
-                   .bytes = sizeof(args->own_compensate->touched));
-        (void)EMBED_CALL(
-            document_key.text_each, DocumentKeyCfg, .key = args->key, .each = skeleton_call_compensate_text_kept_used,
-            .context = &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = args->state,
-                                                                     .own_compensate = args->own_compensate,
-                                                                     .own_deform = args->own_deform,
-                                                                     .own_physics = args->own_physics},
-                                          .context = NULL});
+        skeleton_work_compensate_dropped(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
+        args->owns->compensate->put = 0;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->compensate->touched, .val = 0,
+                   .bytes = sizeof(args->owns->compensate->touched));
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key,
+                         .each = skeleton_call_compensate_text_kept_used,
+                         .context = &(SkeletonTextUse){
+                             .call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, .context = NULL});
     }
     // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
-    const size_t bytes = (size_t)args->own_compensate->length;
+    const size_t bytes = (size_t)args->owns->compensate->length;
     char *const text =
-        args->own_compensate->held ? g_platform_guard->temporary_buf_alloc(bytes, g_skeleton_owner) : NULL;
+        args->owns->compensate->held ? g_platform_guard->temporary_buf_alloc(bytes, g_skeleton_owner) : NULL;
     if (text == NULL)
     {
         return 0;
     }
     CompensateRead read = {.set = args->set, .drag = args->drag};
     read.run.text = text;
-    read.run.length = args->own_compensate->length;
+    read.run.length = args->owns->compensate->length;
     read.run.drag = args->drag;
     read.run.owner = g_skeleton_owner;
     if (g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = args->own_compensate->cell, .offset = 0u, .dst = text, .bytes = bytes}))
+            &(CarcerMovableCfg){.cell = args->owns->compensate->cell, .offset = 0u, .dst = text, .bytes = bytes}))
     {
-        (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = text, .length = args->own_compensate->length,
-                         .use = skeleton_text_use,
+        (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = text,
+                         .length = args->owns->compensate->length, .use = skeleton_text_use,
                          .context =
                              &(SkeletonTextUse){skeleton_step_compensate_moved_used,
-                                                &(SkeletonStepCfg){.state = args->state,
-                                                                   .own_changes = args->own_changes,
-                                                                   .own_compensate = args->own_compensate,
-                                                                   .own_compensate_made = args->own_compensate_made,
-                                                                   .own_constraint = args->own_constraint,
-                                                                   .own_deform = args->own_deform,
-                                                                   .own_drawn = args->own_drawn,
-                                                                   .own_event = args->own_event,
-                                                                   .own_highlight = args->own_highlight,
-                                                                   .own_inherit = args->own_inherit,
-                                                                   .own_key_picks = args->own_key_picks,
-                                                                   .own_keys_take = args->own_keys_take,
-                                                                   .own_mesh_text = args->own_mesh_text,
-                                                                   .own_physics = args->own_physics,
-                                                                   .own_picture = args->own_picture,
-                                                                   .own_picture_pixels = args->own_picture_pixels,
-                                                                   .own_sequence = args->own_sequence,
-                                                                   .own_sheet_drag = args->own_sheet_drag,
-                                                                   .own_slot = args->own_slot,
-                                                                   .own_viewport = args->own_viewport,
-                                                                   .own_visible = args->own_visible},
-                                                &read},
+                                                &(SkeletonStepCfg){.state = args->state, .owns = args->owns}, &read},
                          .owner = g_skeleton_owner);
     }
     if (read.made)
     {
         const int animate = args->state->editor->mode == R2D_SKELETON_EDITOR_ANIMATE;
-        *args->changes =
-            animate ? read.keyed
-                    : skeleton_work_compensate_run_put(&(SkeletonWorkCfg){.state = args->state,
-                                                                          .own_compensate = args->own_compensate,
-                                                                          .key = args->key,
-                                                                          .read_out_out = &read});
+        *args->changes = animate
+                             ? read.keyed
+                             : skeleton_work_compensate_run_put(&(SkeletonWorkCfg){
+                                   .state = args->state, .owns = args->owns, .key = args->key, .read_out_out = &read});
         if (selected && !animate && *args->changes)
         {
             // the statement can have a new line, and the selection stays with it
-            args->own_picks->pick_cursor = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state}) - 1ULL;
+            args->owns->picks->pick_cursor = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state}) - 1ULL;
         }
     }
     g_platform_guard->buf_release(text, g_skeleton_owner);
@@ -820,67 +521,18 @@ int skeleton_step_drag_moved(const SkeletonStepCfg *args)
 {
     if (skeleton_read_bone_held(&(SkeletonReadCfg){.state = args->state}))
     {
-        return skeleton_step_bone_dragged(&(SkeletonStepCfg){.state = args->state,
-                                                             .own_bone = args->own_bone,
-                                                             .own_bone_set = args->own_bone_set,
-                                                             .own_changes = args->own_changes,
-                                                             .own_compensate = args->own_compensate,
-                                                             .own_compensate_made = args->own_compensate_made,
-                                                             .own_constraint = args->own_constraint,
-                                                             .own_deform = args->own_deform,
-                                                             .own_drawn = args->own_drawn,
-                                                             .own_event = args->own_event,
-                                                             .own_highlight = args->own_highlight,
-                                                             .own_inherit = args->own_inherit,
-                                                             .own_key_picks = args->own_key_picks,
-                                                             .own_keys_take = args->own_keys_take,
-                                                             .own_mesh_text = args->own_mesh_text,
-                                                             .own_physics = args->own_physics,
-                                                             .own_picks = args->own_picks,
-                                                             .own_picture = args->own_picture,
-                                                             .own_picture_pixels = args->own_picture_pixels,
-                                                             .own_sequence = args->own_sequence,
-                                                             .own_sheet_drag = args->own_sheet_drag,
-                                                             .own_slot = args->own_slot,
-                                                             .own_viewport = args->own_viewport,
-                                                             .own_visible = args->own_visible,
-                                                             .args = args->args});
+        return skeleton_step_bone_dragged(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = args->args});
     }
     if (skeleton_read_position_held(&(SkeletonReadCfg){.state = args->state}))
     {
-        return skeleton_step_position_dragged(&(SkeletonStepCfg){.state = args->state,
-                                                                 .own_changes = args->own_changes,
-                                                                 .own_constraint = args->own_constraint,
-                                                                 .own_deform = args->own_deform,
-                                                                 .own_drawn = args->own_drawn,
-                                                                 .own_event = args->own_event,
-                                                                 .own_ghosts = args->own_ghosts,
-                                                                 .own_inherit = args->own_inherit,
-                                                                 .own_key_picks = args->own_key_picks,
-                                                                 .own_keys_take = args->own_keys_take,
-                                                                 .own_physics = args->own_physics,
-                                                                 .own_picture = args->own_picture,
-                                                                 .own_position = args->own_position,
-                                                                 .own_sequence = args->own_sequence,
-                                                                 .own_shape = args->own_shape,
-                                                                 .own_sheet_drag = args->own_sheet_drag,
-                                                                 .own_slot = args->own_slot,
-                                                                 .own_viewport = args->own_viewport,
-                                                                 .own_visible = args->own_visible,
-                                                                 .own_wires = args->own_wires,
-                                                                 .args = args->args});
+        return skeleton_step_position_dragged(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = args->args});
     }
     if (skeleton_read_mesh_held(&(SkeletonReadCfg){.state = args->state}))
     {
         return skeleton_step_mesh_dragged(&(SkeletonStepCfg){.state = args->state,
-                                                             .own_mesh_made = args->own_mesh_made,
-                                                             .own_mesh_text = args->own_mesh_text,
-                                                             .own_physics = args->own_physics,
-                                                             .own_mesh_edit = args->own_mesh_edit,
-                                                             .own_tree = args->own_tree,
-                                                             .own_weights_kept = args->own_weights_kept,
-                                                             .own_weights_made = args->own_weights_made,
-                                                             .own_weights_other = args->own_weights_other,
+                                                             .owns = args->owns,
                                                              .x = args->args->x,
                                                              .y = args->args->y,
                                                              .grip = args->args->grip,
@@ -888,18 +540,13 @@ int skeleton_step_drag_moved(const SkeletonStepCfg *args)
     }
     if (skeleton_read_paths_new_held(&(SkeletonReadCfg){.state = args->state}))
     {
-        return skeleton_act_paths_new_dragged(&(SkeletonActCfg){.state = args->state,
-                                                                .own_new = args->own_new,
-                                                                .own_physics = args->own_physics,
-                                                                .own_shape = args->own_shape,
-                                                                .key = args->args->key,
-                                                                .x = args->args->x,
-                                                                .y = args->args->y});
+        return skeleton_act_paths_new_dragged(&(SkeletonActCfg){
+            .state = args->state, .owns = args->owns, .key = args->args->key, .x = args->args->x, .y = args->args->y});
     }
     if (skeleton_read_origin_held(&(SkeletonReadCfg){.state = args->state}))
     {
         skeleton_work_origin_dragged(&(SkeletonWorkCfg){.state = args->state,
-                                                        .own_origin = args->own_origin,
+                                                        .owns = args->owns,
                                                         .x = args->args->x,
                                                         .y = args->args->y,
                                                         .grip = args->args->grip});
@@ -908,32 +555,12 @@ int skeleton_step_drag_moved(const SkeletonStepCfg *args)
     if (skeleton_read_region_held(&(SkeletonReadCfg){.state = args->state}))
     {
         return skeleton_work_region_dragged(
-            &(SkeletonWorkCfg){.state = args->state, .own_region_drag = args->own_region_drag, .args = args->args});
+            &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .args = args->args});
     }
     if (skeleton_read_vertices_held(&(SkeletonReadCfg){.state = args->state}))
     {
         return skeleton_step_vertices_dragged(&(SkeletonStepCfg){.state = args->state,
-                                                                 .own_changes = args->own_changes,
-                                                                 .own_constraint = args->own_constraint,
-                                                                 .own_deform = args->own_deform,
-                                                                 .own_drawn = args->own_drawn,
-                                                                 .own_event = args->own_event,
-                                                                 .own_highlight = args->own_highlight,
-                                                                 .own_inherit = args->own_inherit,
-                                                                 .own_key_picks = args->own_key_picks,
-                                                                 .own_keys_take = args->own_keys_take,
-                                                                 .own_mesh_text = args->own_mesh_text,
-                                                                 .own_origin = args->own_origin,
-                                                                 .own_physics = args->own_physics,
-                                                                 .own_picture = args->own_picture,
-                                                                 .own_picture_pixels = args->own_picture_pixels,
-                                                                 .own_sequence = args->own_sequence,
-                                                                 .own_sheet_drag = args->own_sheet_drag,
-                                                                 .own_slot = args->own_slot,
-                                                                 .own_vertex_drag = args->own_vertex_drag,
-                                                                 .own_vertex_write = args->own_vertex_write,
-                                                                 .own_viewport = args->own_viewport,
-                                                                 .own_visible = args->own_visible,
+                                                                 .owns = args->owns,
                                                                  .key = args->args->key,
                                                                  .x = args->args->x,
                                                                  .y = args->args->y,
@@ -941,18 +568,18 @@ int skeleton_step_drag_moved(const SkeletonStepCfg *args)
     }
     // a move that stays at the press writes nothing until the drag writes once
     const int still =
-        !args->own_drag->written && (args->args->x == args->own_drag->x) && (args->args->y == args->own_drag->y);
-    if (!args->own_drag->held || still)
+        !args->owns->drag->written && (args->args->x == args->owns->drag->x) && (args->args->y == args->owns->drag->y);
+    if (!args->owns->drag->held || still)
     {
         return 0;
     }
     Reddo2dPoseValues values;
     const unsigned int changed =
-        EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &args->own_drag->drag, .x = args->args->x,
+        EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &args->owns->drag->drag, .x = args->args->x,
                    .y = args->args->y, .grip = args->args->grip, .keep = args->args->keep, .values_out = &values);
-    const unsigned int drag = args->own_drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
-    R2dSkeletonBonesSet *const set = args->own_drag_set;
-    const int chained = args->own_drag->chained;
+    const unsigned int drag = args->owns->drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+    R2dSkeletonBonesSet *const set = args->owns->drag_set;
+    const int chained = args->owns->drag->chained;
     if (chained)
     {
         skeleton_read_chain_dragged(
@@ -961,73 +588,26 @@ int skeleton_step_drag_moved(const SkeletonStepCfg *args)
     else
     {
         skeleton_work_bones_moved(&(SkeletonWorkCfg){.state = args->state,
-                                                     .own_bones = args->own_bones,
+                                                     .owns = args->owns,
                                                      .set_out = set,
-                                                     .move = &(R2dSkeletonPickedMove){.drag = &args->own_drag->drag,
+                                                     .move = &(R2dSkeletonPickedMove){.drag = &args->owns->drag->drag,
                                                                                       .values = &values,
                                                                                       .changed = changed,
                                                                                       .grip = args->args->grip,
                                                                                       .keep = args->args->keep}});
     }
     const int animate = args->state->editor->mode == R2D_SKELETON_EDITOR_ANIMATE;
-    const int adjusted = animate && !chained &&
-                         skeleton_step_adjusted(&(SkeletonStepCfg){.state = args->state,
-                                                                   .own_adjust_kept = args->own_adjust_kept,
-                                                                   .own_key_picks = args->own_key_picks,
-                                                                   .own_keys_take = args->own_keys_take,
-                                                                   .set = set,
-                                                                   .drag = drag});
+    const int adjusted =
+        animate && !chained &&
+        skeleton_step_adjusted(&(SkeletonStepCfg){.state = args->state, .owns = args->owns, .set = set, .drag = drag});
     // the turns of a chain reach the pointer with each bone under the one before it, and take no Compensation
     const int taken =
         adjusted ||
-        (chained ? skeleton_step_bones_written(&(SkeletonStepCfg){.state = args->state,
-                                                                  .own_changes = args->own_changes,
-                                                                  .own_constraint = args->own_constraint,
-                                                                  .own_deform = args->own_deform,
-                                                                  .own_drawn = args->own_drawn,
-                                                                  .own_event = args->own_event,
-                                                                  .own_highlight = args->own_highlight,
-                                                                  .own_inherit = args->own_inherit,
-                                                                  .own_key_picks = args->own_key_picks,
-                                                                  .own_keys_take = args->own_keys_take,
-                                                                  .own_mesh_text = args->own_mesh_text,
-                                                                  .own_physics = args->own_physics,
-                                                                  .own_picture = args->own_picture,
-                                                                  .own_picture_pixels = args->own_picture_pixels,
-                                                                  .own_sequence = args->own_sequence,
-                                                                  .own_sheet_drag = args->own_sheet_drag,
-                                                                  .own_slot = args->own_slot,
-                                                                  .own_viewport = args->own_viewport,
-                                                                  .own_visible = args->own_visible,
-                                                                  .key = args->args->key,
-                                                                  .set = set,
-                                                                  .drag = drag})
-                 : skeleton_step_bones_changed(&(SkeletonStepCfg){.state = args->state,
-                                                                  .own_changes = args->own_changes,
-                                                                  .own_compensate = args->own_compensate,
-                                                                  .own_compensate_made = args->own_compensate_made,
-                                                                  .own_constraint = args->own_constraint,
-                                                                  .own_deform = args->own_deform,
-                                                                  .own_drawn = args->own_drawn,
-                                                                  .own_event = args->own_event,
-                                                                  .own_highlight = args->own_highlight,
-                                                                  .own_inherit = args->own_inherit,
-                                                                  .own_key_picks = args->own_key_picks,
-                                                                  .own_keys_take = args->own_keys_take,
-                                                                  .own_mesh_text = args->own_mesh_text,
-                                                                  .own_physics = args->own_physics,
-                                                                  .own_picks = args->own_picks,
-                                                                  .own_picture = args->own_picture,
-                                                                  .own_picture_pixels = args->own_picture_pixels,
-                                                                  .own_sequence = args->own_sequence,
-                                                                  .own_sheet_drag = args->own_sheet_drag,
-                                                                  .own_slot = args->own_slot,
-                                                                  .own_viewport = args->own_viewport,
-                                                                  .own_visible = args->own_visible,
-                                                                  .key = args->args->key,
-                                                                  .set = set,
-                                                                  .drag = drag}));
-    args->own_drag->written = args->own_drag->written || taken;
+        (chained ? skeleton_step_bones_written(&(SkeletonStepCfg){
+                       .state = args->state, .owns = args->owns, .key = args->args->key, .set = set, .drag = drag})
+                 : skeleton_step_bones_changed(&(SkeletonStepCfg){
+                       .state = args->state, .owns = args->owns, .key = args->args->key, .set = set, .drag = drag}));
+    args->owns->drag->written = args->owns->drag->written || taken;
     // the bones on show follow each move of animate mode, also where no key takes it
     return animate || taken;
 }
@@ -1035,67 +615,47 @@ int skeleton_step_drag_moved(const SkeletonStepCfg *args)
 void skeleton_step_bones_cleared_called(const SkeletonStepCfg *args)
 {
     (void)args->args;
-    skeleton_act_picks_emptied(&(SkeletonActCfg){.state = args->state, .own_picks = args->own_picks});
-    skeleton_edit_rows_emptied(&(SkeletonEditCfg){.state = args->state, .own_tree = args->own_tree});
-    skeleton_edit_shape_cleared(&(SkeletonEditCfg){.state = args->state, .own_shape = args->own_shape});
+    skeleton_act_picks_emptied(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
+    skeleton_edit_rows_emptied(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
+    skeleton_edit_shape_cleared(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
 }
 
 void skeleton_step_bones_boxed_called(const SkeletonStepCfg *args)
 {
-    args->own_picks->bone_boxing = 1;
-    args->own_picks->box_adds = args->args->adds;
-    args->own_picks->box_grip = args->args->grip;
-    args->own_picks->box_flips = args->args->flips;
-    args->own_picks->bone_box[0] = args->args->x;
-    args->own_picks->bone_box[1] = args->args->y;
-    args->own_picks->bone_box[2] = args->args->x;
-    args->own_picks->bone_box[3] = args->args->y;
+    args->owns->picks->bone_boxing = 1;
+    args->owns->picks->box_adds = args->args->adds;
+    args->owns->picks->box_grip = args->args->grip;
+    args->owns->picks->box_flips = args->args->flips;
+    args->owns->picks->bone_box[0] = args->args->x;
+    args->owns->picks->bone_box[1] = args->args->y;
+    args->owns->picks->bone_box[2] = args->args->x;
+    args->owns->picks->bone_box[3] = args->args->y;
 }
 
 int skeleton_step_chain_keyed(const SkeletonStepCfg *args)
 {
-    args->own_changes->change_at = (args->own_changes->change_count != 0u)
-                                       ? args->own_changes->change_at
-                                       : skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
-    args->own_changes->change_serial += 1ULL;
+    args->owns->changes->change_at = (args->owns->changes->change_count != 0u)
+                                         ? args->owns->changes->change_at
+                                         : skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
+    args->owns->changes->change_serial += 1ULL;
     unsigned int tools[REDDO2D_BONES] = {0u};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const unsigned int bone = args->bones[at];
-        args->own_changes->change_count += (args->own_changes->changed[bone] == 0u) ? 1u : 0u;
-        args->own_changes->changes[bone] = args->values_read[at];
-        args->own_changes->changed[bone] |= args->changed[at];
+        args->owns->changes->change_count += (args->owns->changes->changed[bone] == 0u) ? 1u : 0u;
+        args->owns->changes->changes[bone] = args->values_read[at];
+        args->owns->changes->changed[bone] |= args->changed[at];
         tools[bone] = skeleton_read_pose_timelines(
             &(SkeletonReadCfg){.state = args->state, .bone = bone, .changed = args->changed[at]});
     }
-    const int written = (args->state->tools->auto_key != 0) &&
-                        skeleton_step_pose_keyed(&(SkeletonStepCfg){.state = args->state,
-                                                                    .own_changes = args->own_changes,
-                                                                    .own_constraint = args->own_constraint,
-                                                                    .own_deform = args->own_deform,
-                                                                    .own_drawn = args->own_drawn,
-                                                                    .own_event = args->own_event,
-                                                                    .own_inherit = args->own_inherit,
-                                                                    .own_key_picks = args->own_key_picks,
-                                                                    .own_keys_take = args->own_keys_take,
-                                                                    .own_physics = args->own_physics,
-                                                                    .own_picture = args->own_picture,
-                                                                    .own_sequence = args->own_sequence,
-                                                                    .own_sheet_drag = args->own_sheet_drag,
-                                                                    .own_slot = args->own_slot,
-                                                                    .own_viewport = args->own_viewport,
-                                                                    .own_visible = args->own_visible,
-                                                                    .timelines = tools,
-                                                                    .lines = NULL,
-                                                                    .lines_count = 0u,
-                                                                    .drag = args->drag});
-    skeleton_act_pose_bones_posed(&(SkeletonActCfg){.state = args->state,
-                                                    .own_highlight = args->own_highlight,
-                                                    .own_mesh_text = args->own_mesh_text,
-                                                    .own_physics = args->own_physics,
-                                                    .own_picture = args->own_picture,
-                                                    .own_picture_pixels = args->own_picture_pixels,
-                                                    .own_viewport = args->own_viewport});
+    const int written =
+        (args->state->tools->auto_key != 0) && skeleton_step_pose_keyed(&(SkeletonStepCfg){.state = args->state,
+                                                                                           .owns = args->owns,
+                                                                                           .timelines = tools,
+                                                                                           .lines = NULL,
+                                                                                           .lines_count = 0u,
+                                                                                           .drag = args->drag});
+    skeleton_act_pose_bones_posed(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
     return written;
 }
 
@@ -1110,25 +670,24 @@ int skeleton_step_bone_keys_separated_called(const SkeletonStepCfg *args)
     const unsigned int bit = 1u << args->args->tool;
     SeparatePress press = {.slot = REDDO2D_NONE,
                            .tool = args->args->tool,
-                           .separate = ((args->own_separate->tools[lead] & bit) == 0u) ? 1u : 0u};
+                           .separate = ((args->owns->separate->tools[lead] & bit) == 0u) ? 1u : 0u};
     for (unsigned int bone = 0u; bone < skeleton_read_bone_count(&(SkeletonReadCfg){.state = args->state}); bone += 1u)
     {
-        const int takes = (bone == lead) || skeleton_edit_bone_picked(&(SkeletonEditCfg){
-                                                .state = args->state, .own_picks = args->own_picks, .bone = bone});
+        const int takes =
+            (bone == lead) ||
+            skeleton_edit_bone_picked(&(SkeletonEditCfg){.state = args->state, .owns = args->owns, .bone = bone});
         // a truth is 1 or 0
         press.picks[bone / 64u] |= (unsigned long long)takes << (bone % 64u);
     }
-    const int written = skeleton_step_separate_written(&(SkeletonStepCfg){.state = args->state,
-                                                                          .own_key_picks = args->own_key_picks,
-                                                                          .own_keys_take = args->own_keys_take,
-                                                                          .press_out = &press});
+    const int written = skeleton_step_separate_written(
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .press_out = &press});
     // a write that the view refuses leaves each check as it was
     if (written || !press.changed)
     {
-        const R2dSkeletonSeparate before = (*args->own_separate);
+        const R2dSkeletonSeparate before = (*args->owns->separate);
         EMBED_CALL(r2d_skeleton_separate.turned, R2dSkeletonSeparateCfg, .before_read = &before,
                    .picks_read = press.picks, .tool = press.tool, .separate = press.separate,
-                   .after_out = args->own_separate);
+                   .after_out = args->owns->separate);
     }
     return written;
 }
@@ -1137,7 +696,7 @@ int skeleton_step_values_put(const SkeletonStepCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     const int setup = editor->mode == R2D_SKELETON_EDITOR_SETUP;
-    ValuesRead read = {.line = args->own_values->line,
+    ValuesRead read = {.line = args->owns->values->line,
                        .puts = 1,
                        .at = args->at,
                        .number = skeleton_work_values_shown(&(SkeletonWorkCfg){
@@ -1148,21 +707,13 @@ int skeleton_step_values_put(const SkeletonStepCfg *args)
                        .act = args->act,
                        .operand = args->operand,
                        .continues = args->continues};
-    if (args->own_values->present)
+    if (args->owns->values->present)
     {
         skeleton_text_used(&(SkeletonTextCfg){
             .key = editor->key,
             .use = skeleton_text_use,
             .context = &(SkeletonTextUse){skeleton_call_values_posed_used,
-                                          &(SkeletonCallCfg){.state = args->state,
-                                                             .own_bones = args->own_bones,
-                                                             .own_bones_vertices = args->own_bones_vertices,
-                                                             .own_deform = args->own_deform,
-                                                             .own_physics = args->own_physics,
-                                                             .own_values = args->own_values,
-                                                             .own_values_set = args->own_values_set,
-                                                             .own_vertices_taken = args->own_vertices_taken},
-                                          &read}});
+                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read}});
     }
     if (!read.found)
     {
@@ -1173,76 +724,31 @@ int skeleton_step_values_put(const SkeletonStepCfg *args)
     {
         // the bones on show follow the change of animate mode, also where no key takes it
         changed = skeleton_step_bones_changed(&(SkeletonStepCfg){.state = args->state,
-                                                                 .own_changes = args->own_changes,
-                                                                 .own_compensate = args->own_compensate,
-                                                                 .own_compensate_made = args->own_compensate_made,
-                                                                 .own_constraint = args->own_constraint,
-                                                                 .own_deform = args->own_deform,
-                                                                 .own_drawn = args->own_drawn,
-                                                                 .own_event = args->own_event,
-                                                                 .own_highlight = args->own_highlight,
-                                                                 .own_inherit = args->own_inherit,
-                                                                 .own_key_picks = args->own_key_picks,
-                                                                 .own_keys_take = args->own_keys_take,
-                                                                 .own_mesh_text = args->own_mesh_text,
-                                                                 .own_physics = args->own_physics,
-                                                                 .own_picks = args->own_picks,
-                                                                 .own_picture = args->own_picture,
-                                                                 .own_picture_pixels = args->own_picture_pixels,
-                                                                 .own_sequence = args->own_sequence,
-                                                                 .own_sheet_drag = args->own_sheet_drag,
-                                                                 .own_slot = args->own_slot,
-                                                                 .own_viewport = args->own_viewport,
-                                                                 .own_visible = args->own_visible,
+                                                                 .owns = args->owns,
                                                                  .key = editor->key,
-                                                                 .set = args->own_values_set,
+                                                                 .set = args->owns->values_set,
                                                                  .drag = args->drag}) ||
                   !setup;
         // the drag of a field keeps its press until the release
-        if (args->own_values->held == 0u)
+        if (args->owns->values->held == 0u)
         {
-            skeleton_work_compensate_released(
-                &(SkeletonWorkCfg){.state = args->state, .own_compensate = args->own_compensate});
+            skeleton_work_compensate_released(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
         }
     }
     else if (read.kind == VALUES_VERTICES)
     {
         changed = skeleton_step_vertices_number_put(&(SkeletonStepCfg){
             .state = args->state,
-            .own_changes = args->own_changes,
-            .own_constraint = args->own_constraint,
-            .own_deform = args->own_deform,
-            .own_drawn = args->own_drawn,
-            .own_event = args->own_event,
-            .own_highlight = args->own_highlight,
-            .own_inherit = args->own_inherit,
-            .own_key_picks = args->own_key_picks,
-            .own_keys_take = args->own_keys_take,
-            .own_mesh_text = args->own_mesh_text,
-            .own_origin = args->own_origin,
-            .own_physics = args->own_physics,
-            .own_picture = args->own_picture,
-            .own_picture_pixels = args->own_picture_pixels,
-            .own_region_drag = args->own_region_drag,
-            .own_sequence = args->own_sequence,
-            .own_shape = args->own_shape,
-            .own_sheet_drag = args->own_sheet_drag,
-            .own_slot = args->own_slot,
-            .own_vertex_drag = args->own_vertex_drag,
-            .own_vertex_write = args->own_vertex_write,
-            .own_vertices_pressed = args->own_vertices_pressed,
-            .own_viewport = args->own_viewport,
-            .own_visible = args->own_visible,
+            .owns = args->owns,
             .key = editor->key,
             .tool = EMBED_CALL(r2d_skeleton_value_field.tool, R2dSkeletonValueFieldCfg, .at = args->at),
             .from_read = &read.drag,
             .to_pose_values = &read.values,
             .continues = args->continues});
         // the drag of a field keeps its press until the release
-        if (args->own_values->held == 0u)
+        if (args->owns->values->held == 0u)
         {
-            skeleton_edit_vertices_released(&(SkeletonEditCfg){
-                .state = args->state, .own_shape = args->own_shape, .own_vertex_drag = args->own_vertex_drag});
+            skeleton_edit_vertices_released(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
         }
     }
     else
@@ -1256,14 +762,7 @@ int skeleton_step_values_put(const SkeletonStepCfg *args)
                                                                 .changed_u32 = read.changed,
                                                                 .drag = args->drag});
     }
-    (void)skeleton_call_values_followed(&(SkeletonCallCfg){.state = args->state,
-                                                           .own_bones = args->own_bones,
-                                                           .own_bones_vertices = args->own_bones_vertices,
-                                                           .own_deform = args->own_deform,
-                                                           .own_physics = args->own_physics,
-                                                           .own_values = args->own_values,
-                                                           .own_values_set = args->own_values_set,
-                                                           .own_vertices_taken = args->own_vertices_taken});
+    (void)skeleton_call_values_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
     return changed;
 }
 
@@ -1274,45 +773,14 @@ int skeleton_step_value_typed(const SkeletonStepCfg *args)
         return 0;
     }
     const float value =
-        args->own_values->numbers
+        args->owns->values->numbers
             .number[skeleton_read_values_axes(&(SkeletonReadCfg){.state = args->state, .at = args->at})][args->at];
     char act = '=';
     float number = 0.0f;
     return EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
                       .act_out = &act, .number_out = &number) &&
            skeleton_step_values_put(&(SkeletonStepCfg){.state = args->state,
-                                                       .own_bones = args->own_bones,
-                                                       .own_bones_vertices = args->own_bones_vertices,
-                                                       .own_changes = args->own_changes,
-                                                       .own_compensate = args->own_compensate,
-                                                       .own_compensate_made = args->own_compensate_made,
-                                                       .own_constraint = args->own_constraint,
-                                                       .own_deform = args->own_deform,
-                                                       .own_drawn = args->own_drawn,
-                                                       .own_event = args->own_event,
-                                                       .own_highlight = args->own_highlight,
-                                                       .own_inherit = args->own_inherit,
-                                                       .own_key_picks = args->own_key_picks,
-                                                       .own_keys_take = args->own_keys_take,
-                                                       .own_mesh_text = args->own_mesh_text,
-                                                       .own_origin = args->own_origin,
-                                                       .own_physics = args->own_physics,
-                                                       .own_picks = args->own_picks,
-                                                       .own_picture = args->own_picture,
-                                                       .own_picture_pixels = args->own_picture_pixels,
-                                                       .own_region_drag = args->own_region_drag,
-                                                       .own_sequence = args->own_sequence,
-                                                       .own_shape = args->own_shape,
-                                                       .own_sheet_drag = args->own_sheet_drag,
-                                                       .own_slot = args->own_slot,
-                                                       .own_values = args->own_values,
-                                                       .own_values_set = args->own_values_set,
-                                                       .own_vertex_drag = args->own_vertex_drag,
-                                                       .own_vertex_write = args->own_vertex_write,
-                                                       .own_vertices_pressed = args->own_vertices_pressed,
-                                                       .own_vertices_taken = args->own_vertices_taken,
-                                                       .own_viewport = args->own_viewport,
-                                                       .own_visible = args->own_visible,
+                                                       .owns = args->owns,
                                                        .at = args->at,
                                                        .act = act,
                                                        .operand = number,
@@ -1331,42 +799,11 @@ int skeleton_step_value_stepped(const SkeletonStepCfg *args)
                        (args->fine ? VALUES_FINE : 1.0f);
     return skeleton_step_values_put(
         &(SkeletonStepCfg){.state = args->state,
-                           .own_bones = args->own_bones,
-                           .own_bones_vertices = args->own_bones_vertices,
-                           .own_changes = args->own_changes,
-                           .own_compensate = args->own_compensate,
-                           .own_compensate_made = args->own_compensate_made,
-                           .own_constraint = args->own_constraint,
-                           .own_deform = args->own_deform,
-                           .own_drawn = args->own_drawn,
-                           .own_event = args->own_event,
-                           .own_highlight = args->own_highlight,
-                           .own_inherit = args->own_inherit,
-                           .own_key_picks = args->own_key_picks,
-                           .own_keys_take = args->own_keys_take,
-                           .own_mesh_text = args->own_mesh_text,
-                           .own_origin = args->own_origin,
-                           .own_physics = args->own_physics,
-                           .own_picks = args->own_picks,
-                           .own_picture = args->own_picture,
-                           .own_picture_pixels = args->own_picture_pixels,
-                           .own_region_drag = args->own_region_drag,
-                           .own_sequence = args->own_sequence,
-                           .own_shape = args->own_shape,
-                           .own_sheet_drag = args->own_sheet_drag,
-                           .own_slot = args->own_slot,
-                           .own_values = args->own_values,
-                           .own_values_set = args->own_values_set,
-                           .own_vertex_drag = args->own_vertex_drag,
-                           .own_vertex_write = args->own_vertex_write,
-                           .own_vertices_pressed = args->own_vertices_pressed,
-                           .own_vertices_taken = args->own_vertices_taken,
-                           .own_viewport = args->own_viewport,
-                           .own_visible = args->own_visible,
+                           .owns = args->owns,
                            .at = args->at,
                            .act = '+',
                            .operand = args->steps * step,
-                           .base = args->own_values->numbers.number[skeleton_read_values_axes(
+                           .base = args->owns->values->numbers.number[skeleton_read_values_axes(
                                &(SkeletonReadCfg){.state = args->state, .at = args->at})][args->at],
                            .drag = VIEW_DRAG_NONE,
                            .continues = 0});
@@ -1374,31 +811,20 @@ int skeleton_step_value_stepped(const SkeletonStepCfg *args)
 
 void skeleton_step_value_pressed_called(const SkeletonStepCfg *args)
 {
-    args->own_values->held = 0u;
+    args->owns->values->held = 0u;
     if (skeleton_read_value_text(&(SkeletonReadCfg){.state = args->state, .at = args->args->at}) == NULL)
     {
         return;
     }
     skeleton_step_field_opened_called(
         &(SkeletonStepCfg){.state = args->state,
-                           .own_bone_length = args->own_bone_length,
-                           .own_constraint = args->own_constraint,
-                           .own_event = args->own_event,
-                           .own_field = args->own_field,
-                           .own_physics = args->own_physics,
-                           .own_picks = args->own_picks,
-                           .own_sequence = args->own_sequence,
-                           .own_slider_text = args->own_slider_text,
-                           .own_slot = args->own_slot,
-                           .own_split_text = args->own_split_text,
-                           .own_tint = args->own_tint,
-                           .own_tree = args->own_tree,
+                           .owns = args->owns,
                            .args = &(R2dSkeletonEditorCfg){.at = R2D_SKELETON_FIELD_VALUES + args->args->at}});
-    args->own_values->held = args->args->at + 1u;
-    args->own_values->from = args->args->y;
-    args->own_values->base = args->own_values->numbers.number[skeleton_read_values_axes(
+    args->owns->values->held = args->args->at + 1u;
+    args->owns->values->from = args->args->y;
+    args->owns->values->base = args->owns->values->numbers.number[skeleton_read_values_axes(
         &(SkeletonReadCfg){.state = args->state, .at = args->args->at})][args->args->at];
-    args->own_values->steps = 0.0f;
-    args->own_values->moved = 0;
-    args->own_values->written = 0;
+    args->owns->values->steps = 0.0f;
+    args->owns->values->moved = 0;
+    args->owns->values->written = 0;
 }

@@ -9,10 +9,7 @@ int skeleton_step_constraint_written(const SkeletonStepCfg *args)
     const int held = EMBED_CALL(r2d_skeleton_constraint_rule.worded, R2dSkeletonConstraintRuleCfg, .rule = args->rule,
                                 .value = args->value, .text_out = word);
     return skeleton_step_line_word_put(&(SkeletonStepCfg){.state = args->state,
-                                                          .own_ghosts = args->own_ghosts,
-                                                          .own_physics = args->own_physics,
-                                                          .own_shape = args->own_shape,
-                                                          .own_wires = args->own_wires,
+                                                          .owns = args->owns,
                                                           .key = args->state->editor->key,
                                                           .line = args->state->constraint->read.line,
                                                           .key_word = args->rule->word,
@@ -23,29 +20,14 @@ int skeleton_step_constraint_written(const SkeletonStepCfg *args)
 int skeleton_step_constraint_held_put(const SkeletonStepCfg *args)
 {
     // a change of another frame went with that frame
-    args->own_changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
-    args->own_constraint->changed[args->constraint] |= args->bits;
-    args->own_constraint->serial += 1ULL;
+    args->owns->changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
+    args->owns->constraint->changed[args->constraint] |= args->bits;
+    args->owns->constraint->serial += 1ULL;
     if (args->keys || (args->state->tools->auto_key != 0))
     {
-        args->own_constraint->keying[args->constraint] |= args->bits;
-        return skeleton_step_visible_key(&(SkeletonStepCfg){.state = args->state,
-                                                            .own_changes = args->own_changes,
-                                                            .own_constraint = args->own_constraint,
-                                                            .own_deform = args->own_deform,
-                                                            .own_drawn = args->own_drawn,
-                                                            .own_event = args->own_event,
-                                                            .own_inherit = args->own_inherit,
-                                                            .own_key_picks = args->own_key_picks,
-                                                            .own_keys_take = args->own_keys_take,
-                                                            .own_physics = args->own_physics,
-                                                            .own_picture = args->own_picture,
-                                                            .own_sequence = args->own_sequence,
-                                                            .own_sheet_drag = args->own_sheet_drag,
-                                                            .own_slot = args->own_slot,
-                                                            .own_viewport = args->own_viewport,
-                                                            .own_visible = args->own_visible,
-                                                            .drag = args->drag});
+        args->owns->constraint->keying[args->constraint] |= args->bits;
+        return skeleton_step_visible_key(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = args->drag});
     }
     job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
     return 0;
@@ -54,24 +36,10 @@ int skeleton_step_constraint_held_put(const SkeletonStepCfg *args)
 int skeleton_step_constraint_changed(const SkeletonStepCfg *args)
 {
     skeleton_work_constraint_amounts_held(
-        &(SkeletonWorkCfg){.state = args->state, .own_constraint = args->own_constraint, .bits = args->bits});
+        &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .bits = args->bits});
     return skeleton_step_constraint_held_put(&(SkeletonStepCfg){.state = args->state,
-                                                                .own_changes = args->own_changes,
-                                                                .own_constraint = args->own_constraint,
-                                                                .own_deform = args->own_deform,
-                                                                .own_drawn = args->own_drawn,
-                                                                .own_event = args->own_event,
-                                                                .own_inherit = args->own_inherit,
-                                                                .own_key_picks = args->own_key_picks,
-                                                                .own_keys_take = args->own_keys_take,
-                                                                .own_physics = args->own_physics,
-                                                                .own_picture = args->own_picture,
-                                                                .own_sequence = args->own_sequence,
-                                                                .own_sheet_drag = args->own_sheet_drag,
-                                                                .own_slot = args->own_slot,
-                                                                .own_viewport = args->own_viewport,
-                                                                .own_visible = args->own_visible,
-                                                                .constraint = args->own_constraint->read.constraint,
+                                                                .owns = args->owns,
+                                                                .constraint = args->owns->constraint->read.constraint,
                                                                 .bits = args->bits,
                                                                 .keys = args->keys,
                                                                 .drag = VIEW_DRAG_NONE});
@@ -86,10 +54,7 @@ int skeleton_step_constraint_positioned(const SkeletonStepCfg *args)
         statement_value_put(&out, args->value);
         (void)mmgr_line_finish(&out);
         return skeleton_step_line_word_put(&(SkeletonStepCfg){.state = args->state,
-                                                              .own_ghosts = args->own_ghosts,
-                                                              .own_physics = args->own_physics,
-                                                              .own_shape = args->own_shape,
-                                                              .own_wires = args->own_wires,
+                                                              .owns = args->owns,
                                                               .key = args->state->editor->key,
                                                               .line = args->line,
                                                               .key_word = "position",
@@ -102,23 +67,9 @@ int skeleton_step_constraint_positioned(const SkeletonStepCfg *args)
         return 0;
     }
     // a position is a few lengths of a path, far inside the range of a float
-    args->own_constraint->change[args->constraint][REDDO2D_PATH_POSITION] = (float)args->value;
+    args->owns->constraint->change[args->constraint][REDDO2D_PATH_POSITION] = (float)args->value;
     return skeleton_step_constraint_held_put(&(SkeletonStepCfg){.state = args->state,
-                                                                .own_changes = args->own_changes,
-                                                                .own_constraint = args->own_constraint,
-                                                                .own_deform = args->own_deform,
-                                                                .own_drawn = args->own_drawn,
-                                                                .own_event = args->own_event,
-                                                                .own_inherit = args->own_inherit,
-                                                                .own_key_picks = args->own_key_picks,
-                                                                .own_keys_take = args->own_keys_take,
-                                                                .own_physics = args->own_physics,
-                                                                .own_picture = args->own_picture,
-                                                                .own_sequence = args->own_sequence,
-                                                                .own_sheet_drag = args->own_sheet_drag,
-                                                                .own_slot = args->own_slot,
-                                                                .own_viewport = args->own_viewport,
-                                                                .own_visible = args->own_visible,
+                                                                .owns = args->owns,
                                                                 .constraint = args->constraint,
                                                                 .bits = R2D_CONSTRAINT_BIT(REDDO2D_TIMELINE_POSITION),
                                                                 .keys = 0,
@@ -127,61 +78,42 @@ int skeleton_step_constraint_positioned(const SkeletonStepCfg *args)
 
 int skeleton_step_constraint_put(const SkeletonStepCfg *args)
 {
-    const R2dSkeletonConstraintRule *const rule = args->own_constraint->rows[args->at];
-    R2dSkeletonConstraintRead *const read = &args->own_constraint->read;
+    const R2dSkeletonConstraintRule *const rule = args->owns->constraint->rows[args->at];
+    R2dSkeletonConstraintRead *const read = &args->owns->constraint->read;
     if ((args->value == read->values[rule->value]) ||
         skeleton_read_constraint_locked(&(SkeletonReadCfg){.state = args->state, .rule = rule}))
     {
         return 0;
     }
-    const int links = args->own_constraint->linked && ((rule->flags & R2D_CONSTRAINT_LINKED) != 0u);
+    const int links = args->owns->constraint->linked && ((rule->flags & R2D_CONSTRAINT_LINKED) != 0u);
     if (args->state->editor->mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
-        for (unsigned int row = 0u; row < args->own_constraint->row_count; row += 1u)
+        for (unsigned int row = 0u; row < args->owns->constraint->row_count; row += 1u)
         {
-            const R2dSkeletonConstraintRule *const other = args->own_constraint->rows[row];
+            const R2dSkeletonConstraintRule *const other = args->owns->constraint->rows[row];
             const int takes = (row == args->at) || (links && ((other->flags & R2D_CONSTRAINT_LINKED) != 0u));
             read->values[other->value] = takes ? args->value : read->values[other->value];
         }
-        return skeleton_step_constraint_changed(&(SkeletonStepCfg){.state = args->state,
-                                                                   .own_changes = args->own_changes,
-                                                                   .own_constraint = args->own_constraint,
-                                                                   .own_deform = args->own_deform,
-                                                                   .own_drawn = args->own_drawn,
-                                                                   .own_event = args->own_event,
-                                                                   .own_inherit = args->own_inherit,
-                                                                   .own_key_picks = args->own_key_picks,
-                                                                   .own_keys_take = args->own_keys_take,
-                                                                   .own_physics = args->own_physics,
-                                                                   .own_picture = args->own_picture,
-                                                                   .own_sequence = args->own_sequence,
-                                                                   .own_sheet_drag = args->own_sheet_drag,
-                                                                   .own_slot = args->own_slot,
-                                                                   .own_viewport = args->own_viewport,
-                                                                   .own_visible = args->own_visible,
-                                                                   .bits = R2D_CONSTRAINT_BIT(rule->timeline),
-                                                                   .keys = 0});
+        return skeleton_step_constraint_changed(&(SkeletonStepCfg){
+            .state = args->state, .owns = args->owns, .bits = R2D_CONSTRAINT_BIT(rule->timeline), .keys = 0});
     }
     double values[R2D_SKELETON_CONSTRAINT_ROWS];
     const unsigned int puts =
         EMBED_CALL(r2d_skeleton_constraint_rule.linked, R2dSkeletonConstraintRuleCfg,
-                   .rules_read = args->own_constraint->rows, .rules = args->own_constraint->row_count,
+                   .rules_read = args->owns->constraint->rows, .rules = args->owns->constraint->row_count,
                    .read_from = read, .at = args->at, .links = links, .value = args->value, .values_out = values);
     int written = 0;
     // each write reads the rows again, and thus the walk takes the rows of now
     const R2dSkeletonConstraintRule *rows[R2D_SKELETON_CONSTRAINT_ROWS];
-    const unsigned int count = args->own_constraint->row_count;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = args->own_constraint->rows, .bytes = sizeof(rows));
+    const unsigned int count = args->owns->constraint->row_count;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = args->owns->constraint->rows, .bytes = sizeof(rows));
     for (unsigned int row = 0u; row < count; row += 1u)
     {
         if (((puts >> row) & 1u) != 0u)
         {
             written |= skeleton_step_constraint_written(
                 &(SkeletonStepCfg){.state = args->state,
-                                   .own_ghosts = args->own_ghosts,
-                                   .own_physics = args->own_physics,
-                                   .own_shape = args->own_shape,
-                                   .own_wires = args->own_wires,
+                                   .owns = args->owns,
                                    .rule = rows[row],
                                    .value = values[row],
                                    .drag = written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
@@ -201,73 +133,33 @@ int skeleton_step_constraint_typed(const SkeletonStepCfg *args)
                                       .kind = skeleton_read_files_kind(&(SkeletonReadCfg){.state = args->state}),
                                       .path = args->text});
     }
-    if (skeleton_call_sequence_offered(&(SkeletonCallCfg){.state = args->state, .own_sequence = args->own_sequence}))
+    if (skeleton_call_sequence_offered(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
     {
-        return skeleton_step_sequence_typed(&(SkeletonStepCfg){.state = args->state,
-                                                               .own_changes = args->own_changes,
-                                                               .own_constraint = args->own_constraint,
-                                                               .own_deform = args->own_deform,
-                                                               .own_drawn = args->own_drawn,
-                                                               .own_event = args->own_event,
-                                                               .own_ghosts = args->own_ghosts,
-                                                               .own_inherit = args->own_inherit,
-                                                               .own_key_picks = args->own_key_picks,
-                                                               .own_keys_take = args->own_keys_take,
-                                                               .own_physics = args->own_physics,
-                                                               .own_picture = args->own_picture,
-                                                               .own_sequence = args->own_sequence,
-                                                               .own_shape = args->own_shape,
-                                                               .own_sheet_drag = args->own_sheet_drag,
-                                                               .own_slot = args->own_slot,
-                                                               .own_viewport = args->own_viewport,
-                                                               .own_visible = args->own_visible,
-                                                               .own_wires = args->own_wires,
-                                                               .at = args->at,
-                                                               .text = args->text,
-                                                               .length = args->length});
+        return skeleton_step_sequence_typed(&(SkeletonStepCfg){
+            .state = args->state, .owns = args->owns, .at = args->at, .text = args->text, .length = args->length});
     }
     char act = '=';
     float operand = 0.0f;
-    if ((skeleton_call_constraint_text(&(SkeletonCallCfg){.state = args->state,
-                                                          .own_constraint = args->own_constraint,
-                                                          .own_physics = args->own_physics,
-                                                          .own_sequence = args->own_sequence,
-                                                          .at = args->at}) == NULL) ||
+    if ((skeleton_call_constraint_text(&(SkeletonCallCfg){.state = args->state, .owns = args->owns, .at = args->at}) ==
+         NULL) ||
         !EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
                     .act_out = &act, .number_out = &operand))
     {
         return 0;
     }
-    const R2dSkeletonConstraintRule *const rule = args->own_constraint->rows[args->at];
+    const R2dSkeletonConstraintRule *const rule = args->owns->constraint->rows[args->at];
     const double scale = EMBED_CALL(r2d_skeleton_constraint_rule.scale, R2dSkeletonConstraintRuleCfg, .rule = rule,
-                                    .read_from = &args->own_constraint->read);
+                                    .read_from = &args->owns->constraint->read);
     // a value of a constraint is far inside the range of a float
-    const float held = (float)(args->own_constraint->read.values[rule->value] * scale);
+    const float held = (float)(args->owns->constraint->read.values[rule->value] * scale);
     const double number = (double)EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act,
                                              .number = held, .operand = operand);
     return skeleton_step_constraint_put(&(SkeletonStepCfg){
         .state = args->state,
-        .own_changes = args->own_changes,
-        .own_constraint = args->own_constraint,
-        .own_deform = args->own_deform,
-        .own_drawn = args->own_drawn,
-        .own_event = args->own_event,
-        .own_ghosts = args->own_ghosts,
-        .own_inherit = args->own_inherit,
-        .own_key_picks = args->own_key_picks,
-        .own_keys_take = args->own_keys_take,
-        .own_physics = args->own_physics,
-        .own_picture = args->own_picture,
-        .own_sequence = args->own_sequence,
-        .own_shape = args->own_shape,
-        .own_sheet_drag = args->own_sheet_drag,
-        .own_slot = args->own_slot,
-        .own_viewport = args->own_viewport,
-        .own_visible = args->own_visible,
-        .own_wires = args->own_wires,
+        .owns = args->owns,
         .at = args->at,
         .value = EMBED_CALL(r2d_skeleton_constraint_rule.bounded, R2dSkeletonConstraintRuleCfg, .rule = rule,
-                            .read_from = &args->own_constraint->read, .value = number)});
+                            .read_from = &args->owns->constraint->read, .value = number)});
 }
 
 int skeleton_step_constraint_stepped(const SkeletonStepCfg *args)
@@ -276,65 +168,27 @@ int skeleton_step_constraint_stepped(const SkeletonStepCfg *args)
     {
         return 0;
     }
-    if (skeleton_call_sequence_offered(&(SkeletonCallCfg){.state = args->state, .own_sequence = args->own_sequence}))
+    if (skeleton_call_sequence_offered(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
     {
-        return skeleton_step_sequence_stepped(&(SkeletonStepCfg){.state = args->state,
-                                                                 .own_changes = args->own_changes,
-                                                                 .own_constraint = args->own_constraint,
-                                                                 .own_deform = args->own_deform,
-                                                                 .own_drawn = args->own_drawn,
-                                                                 .own_event = args->own_event,
-                                                                 .own_ghosts = args->own_ghosts,
-                                                                 .own_inherit = args->own_inherit,
-                                                                 .own_key_picks = args->own_key_picks,
-                                                                 .own_keys_take = args->own_keys_take,
-                                                                 .own_physics = args->own_physics,
-                                                                 .own_picture = args->own_picture,
-                                                                 .own_sequence = args->own_sequence,
-                                                                 .own_shape = args->own_shape,
-                                                                 .own_sheet_drag = args->own_sheet_drag,
-                                                                 .own_slot = args->own_slot,
-                                                                 .own_viewport = args->own_viewport,
-                                                                 .own_visible = args->own_visible,
-                                                                 .own_wires = args->own_wires,
-                                                                 .at = args->at,
-                                                                 .steps = args->steps});
+        return skeleton_step_sequence_stepped(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .at = args->at, .steps = args->steps});
     }
-    if (skeleton_call_constraint_text(&(SkeletonCallCfg){.state = args->state,
-                                                         .own_constraint = args->own_constraint,
-                                                         .own_physics = args->own_physics,
-                                                         .own_sequence = args->own_sequence,
-                                                         .at = args->at}) == NULL)
+    if (skeleton_call_constraint_text(&(SkeletonCallCfg){.state = args->state, .owns = args->owns, .at = args->at}) ==
+        NULL)
     {
         return 0;
     }
-    const R2dSkeletonConstraintRule *const rule = args->own_constraint->rows[args->at];
+    const R2dSkeletonConstraintRule *const rule = args->owns->constraint->rows[args->at];
     const double scale = EMBED_CALL(r2d_skeleton_constraint_rule.scale, R2dSkeletonConstraintRuleCfg, .rule = rule,
-                                    .read_from = &args->own_constraint->read);
-    const double number = (args->own_constraint->read.values[rule->value] * scale) + ((double)args->steps * rule->step);
+                                    .read_from = &args->owns->constraint->read);
+    const double number =
+        (args->owns->constraint->read.values[rule->value] * scale) + ((double)args->steps * rule->step);
     return skeleton_step_constraint_put(&(SkeletonStepCfg){
         .state = args->state,
-        .own_changes = args->own_changes,
-        .own_constraint = args->own_constraint,
-        .own_deform = args->own_deform,
-        .own_drawn = args->own_drawn,
-        .own_event = args->own_event,
-        .own_ghosts = args->own_ghosts,
-        .own_inherit = args->own_inherit,
-        .own_key_picks = args->own_key_picks,
-        .own_keys_take = args->own_keys_take,
-        .own_physics = args->own_physics,
-        .own_picture = args->own_picture,
-        .own_sequence = args->own_sequence,
-        .own_shape = args->own_shape,
-        .own_sheet_drag = args->own_sheet_drag,
-        .own_slot = args->own_slot,
-        .own_viewport = args->own_viewport,
-        .own_visible = args->own_visible,
-        .own_wires = args->own_wires,
+        .owns = args->owns,
         .at = args->at,
         .value = EMBED_CALL(r2d_skeleton_constraint_rule.bounded, R2dSkeletonConstraintRuleCfg, .rule = rule,
-                            .read_from = &args->own_constraint->read, .value = number)});
+                            .read_from = &args->owns->constraint->read, .value = number)});
 }
 
 int skeleton_step_constraint_match(const SkeletonStepCfg *args)
@@ -353,10 +207,7 @@ int skeleton_step_constraint_match(const SkeletonStepCfg *args)
         {
             written |= skeleton_step_constraint_written(
                 &(SkeletonStepCfg){.state = args->state,
-                                   .own_ghosts = args->own_ghosts,
-                                   .own_physics = args->own_physics,
-                                   .own_shape = args->own_shape,
-                                   .own_wires = args->own_wires,
+                                   .owns = args->owns,
                                    .rule = rows[row],
                                    .value = value,
                                    .drag = written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
@@ -377,71 +228,45 @@ int skeleton_step_constraint_pressed_called(const SkeletonStepCfg *args)
         }
         return 0;
     }
-    if (skeleton_call_sequence_offered(&(SkeletonCallCfg){.state = args->state, .own_sequence = args->own_sequence}))
+    if (skeleton_call_sequence_offered(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
     {
-        return skeleton_step_sequence_pressed(&(SkeletonStepCfg){.state = args->state,
-                                                                 .own_changes = args->own_changes,
-                                                                 .own_constraint = args->own_constraint,
-                                                                 .own_deform = args->own_deform,
-                                                                 .own_drawn = args->own_drawn,
-                                                                 .own_event = args->own_event,
-                                                                 .own_ghosts = args->own_ghosts,
-                                                                 .own_inherit = args->own_inherit,
-                                                                 .own_key_picks = args->own_key_picks,
-                                                                 .own_keys_take = args->own_keys_take,
-                                                                 .own_physics = args->own_physics,
-                                                                 .own_picture = args->own_picture,
-                                                                 .own_sequence = args->own_sequence,
-                                                                 .own_shape = args->own_shape,
-                                                                 .own_sheet_drag = args->own_sheet_drag,
-                                                                 .own_slot = args->own_slot,
-                                                                 .own_viewport = args->own_viewport,
-                                                                 .own_visible = args->own_visible,
-                                                                 .own_wires = args->own_wires,
-                                                                 .at = args->args->at,
-                                                                 .word_u32 = args->args->to});
+        return skeleton_step_sequence_pressed(&(SkeletonStepCfg){
+            .state = args->state, .owns = args->owns, .at = args->args->at, .word_u32 = args->args->to});
     }
-    skeleton_call_constraint_followed(&(SkeletonCallCfg){
-        .state = args->state, .own_constraint = args->own_constraint, .own_physics = args->own_physics});
-    if (args->args->at >= args->own_constraint->row_count)
+    skeleton_call_constraint_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
+    if (args->args->at >= args->owns->constraint->row_count)
     {
         return 0;
     }
-    const R2dSkeletonConstraintRule *const rule = args->own_constraint->rows[args->args->at];
+    const R2dSkeletonConstraintRule *const rule = args->owns->constraint->rows[args->args->at];
     if (rule->type == R2D_SKELETON_CONSTRAINT_LINK)
     {
-        args->own_constraint->linked = !args->own_constraint->linked;
+        args->owns->constraint->linked = !args->owns->constraint->linked;
         return 0;
     }
     if (rule->type == R2D_SKELETON_CONSTRAINT_SWITCH)
     {
-        args->own_physics->checks ^= 1u << rule->value;
-        skeleton_step_physics_rested(&(SkeletonStepCfg){.state = args->state,
-                                                        .own_physics = args->own_physics,
-                                                        .own_preview = args->own_preview,
-                                                        .constraint = REDDO2D_NONE});
+        args->owns->physics->checks ^= 1u << rule->value;
+        skeleton_step_physics_rested(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .constraint = REDDO2D_NONE});
         return 0;
     }
     if (rule->type == R2D_SKELETON_CONSTRAINT_KEY)
     {
         if (rule->value == R2D_CONSTRAINT_RESET_ALL)
         {
-            skeleton_step_physics_rested(&(SkeletonStepCfg){.state = args->state,
-                                                            .own_physics = args->own_physics,
-                                                            .own_preview = args->own_preview,
-                                                            .constraint = REDDO2D_NONE});
+            skeleton_step_physics_rested(
+                &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .constraint = REDDO2D_NONE});
             return 0;
         }
         // Reset takes each selected constraint
         const unsigned long long picks = skeleton_read_constraint_picks(&(SkeletonReadCfg){.state = args->state});
-        for (unsigned int at = 0u; at < args->own_physics->constraints; at += 1u)
+        for (unsigned int at = 0u; at < args->owns->physics->constraints; at += 1u)
         {
             if (((picks >> (at % 64u)) & 1ULL) != 0ULL)
             {
-                skeleton_step_physics_rested(&(SkeletonStepCfg){.state = args->state,
-                                                                .own_physics = args->own_physics,
-                                                                .own_preview = args->own_preview,
-                                                                .constraint = at});
+                skeleton_step_physics_rested(
+                    &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .constraint = at});
             }
         }
         return 0;
@@ -452,75 +277,34 @@ int skeleton_step_constraint_pressed_called(const SkeletonStepCfg *args)
     }
     if (rule->type == R2D_SKELETON_CONSTRAINT_ACT)
     {
-        return skeleton_step_constraint_match(&(SkeletonStepCfg){.state = args->state,
-                                                                 .own_ghosts = args->own_ghosts,
-                                                                 .own_physics = args->own_physics,
-                                                                 .own_shape = args->own_shape,
-                                                                 .own_wires = args->own_wires});
+        return skeleton_step_constraint_match(&(SkeletonStepCfg){.state = args->state, .owns = args->owns});
     }
     if ((rule->type == R2D_SKELETON_CONSTRAINT_WORDS) && (args->args->to < R2D_SKELETON_CONSTRAINT_CHOICES) &&
         (EMBED_CALL(r2d_skeleton_constraint_rule.words, R2dSkeletonConstraintRuleCfg, .rule = rule,
                     .text = 1)[args->args->to] != NULL))
     {
         // a place of a word is a small whole number
-        return skeleton_step_constraint_put(&(SkeletonStepCfg){.state = args->state,
-                                                               .own_changes = args->own_changes,
-                                                               .own_constraint = args->own_constraint,
-                                                               .own_deform = args->own_deform,
-                                                               .own_drawn = args->own_drawn,
-                                                               .own_event = args->own_event,
-                                                               .own_ghosts = args->own_ghosts,
-                                                               .own_inherit = args->own_inherit,
-                                                               .own_key_picks = args->own_key_picks,
-                                                               .own_keys_take = args->own_keys_take,
-                                                               .own_physics = args->own_physics,
-                                                               .own_picture = args->own_picture,
-                                                               .own_sequence = args->own_sequence,
-                                                               .own_shape = args->own_shape,
-                                                               .own_sheet_drag = args->own_sheet_drag,
-                                                               .own_slot = args->own_slot,
-                                                               .own_viewport = args->own_viewport,
-                                                               .own_visible = args->own_visible,
-                                                               .own_wires = args->own_wires,
-                                                               .at = args->args->at,
-                                                               .value = (double)args->args->to});
+        return skeleton_step_constraint_put(&(SkeletonStepCfg){
+            .state = args->state, .owns = args->owns, .at = args->args->at, .value = (double)args->args->to});
     }
     return (rule->type == R2D_SKELETON_CONSTRAINT_CHECK) &&
            skeleton_step_constraint_put(
                &(SkeletonStepCfg){.state = args->state,
-                                  .own_changes = args->own_changes,
-                                  .own_constraint = args->own_constraint,
-                                  .own_deform = args->own_deform,
-                                  .own_drawn = args->own_drawn,
-                                  .own_event = args->own_event,
-                                  .own_ghosts = args->own_ghosts,
-                                  .own_inherit = args->own_inherit,
-                                  .own_key_picks = args->own_key_picks,
-                                  .own_keys_take = args->own_keys_take,
-                                  .own_physics = args->own_physics,
-                                  .own_picture = args->own_picture,
-                                  .own_sequence = args->own_sequence,
-                                  .own_shape = args->own_shape,
-                                  .own_sheet_drag = args->own_sheet_drag,
-                                  .own_slot = args->own_slot,
-                                  .own_viewport = args->own_viewport,
-                                  .own_visible = args->own_visible,
-                                  .own_wires = args->own_wires,
+                                  .owns = args->owns,
                                   .at = args->args->at,
-                                  .value = (args->own_constraint->read.values[rule->value] != 0.0) ? 0.0 : 1.0});
+                                  .value = (args->owns->constraint->read.values[rule->value] != 0.0) ? 0.0 : 1.0});
 }
 
 unsigned long long skeleton_step_constraint_named_called(const SkeletonStepCfg *args)
 {
-    skeleton_call_constraint_followed(&(SkeletonCallCfg){
-        .state = args->state, .own_constraint = args->own_constraint, .own_physics = args->own_physics});
-    const R2dSkeletonConstraintRead *const read = &args->own_constraint->read;
-    if ((args->args->at >= args->own_constraint->row_count) ||
-        (args->own_constraint->rows[args->args->at]->type != R2D_SKELETON_CONSTRAINT_NAME))
+    skeleton_call_constraint_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
+    const R2dSkeletonConstraintRead *const read = &args->owns->constraint->read;
+    if ((args->args->at >= args->owns->constraint->row_count) ||
+        (args->owns->constraint->rows[args->args->at]->type != R2D_SKELETON_CONSTRAINT_NAME))
     {
         return 0ULL;
     }
-    const unsigned int name = args->own_constraint->rows[args->args->at]->value;
+    const unsigned int name = args->owns->constraint->rows[args->args->at]->value;
     if (name == R2D_CONSTRAINT_TARGET)
     {
         return read->target_line;
@@ -531,16 +315,13 @@ unsigned long long skeleton_step_constraint_named_called(const SkeletonStepCfg *
     }
     // each bone of the constraint becomes the selection, and the cursor goes to the first of them
     const unsigned int bones = (read->kind == REDDO2D_CONSTRAINT_IK) ? 1u : read->links;
-    skeleton_step_bones_cleared_called(&(SkeletonStepCfg){.state = args->state,
-                                                          .own_picks = args->own_picks,
-                                                          .own_shape = args->own_shape,
-                                                          .own_tree = args->own_tree,
-                                                          .args = &(R2dSkeletonEditorCfg){.key = NULL}});
+    skeleton_step_bones_cleared_called(
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.key = NULL}});
     for (unsigned int at = 0u; (at < bones) && (at < REDDO2D_BONES); at += 1u)
     {
         (void)skeleton_act_bones_picked_called(&(SkeletonActCfg){
             .state = args->state,
-            .own_picks = args->own_picks,
+            .owns = args->owns,
             .args = &(R2dSkeletonEditorCfg){.line = read->bone_lines[bones - 1u - at], .adds = at != 0u}});
     }
     return (bones != 0u) ? read->bone_lines[0] : 0ULL;
@@ -548,84 +329,38 @@ unsigned long long skeleton_step_constraint_named_called(const SkeletonStepCfg *
 
 int skeleton_step_constraint_keyed_called(const SkeletonStepCfg *args)
 {
-    if (skeleton_call_sequence_offered(&(SkeletonCallCfg){.state = args->state, .own_sequence = args->own_sequence}))
+    if (skeleton_call_sequence_offered(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
     {
-        return skeleton_step_sequence_key(&(SkeletonStepCfg){.state = args->state,
-                                                             .own_changes = args->own_changes,
-                                                             .own_constraint = args->own_constraint,
-                                                             .own_deform = args->own_deform,
-                                                             .own_drawn = args->own_drawn,
-                                                             .own_event = args->own_event,
-                                                             .own_inherit = args->own_inherit,
-                                                             .own_key_picks = args->own_key_picks,
-                                                             .own_keys_take = args->own_keys_take,
-                                                             .own_physics = args->own_physics,
-                                                             .own_picture = args->own_picture,
-                                                             .own_sequence = args->own_sequence,
-                                                             .own_sheet_drag = args->own_sheet_drag,
-                                                             .own_slot = args->own_slot,
-                                                             .own_viewport = args->own_viewport,
-                                                             .own_visible = args->own_visible,
-                                                             .at = args->args->at});
+        return skeleton_step_sequence_key(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .at = args->args->at});
     }
-    skeleton_call_constraint_followed(&(SkeletonCallCfg){
-        .state = args->state, .own_constraint = args->own_constraint, .own_physics = args->own_physics});
-    if ((args->args->at >= args->own_constraint->row_count) ||
-        (skeleton_read_constraint_state(&(SkeletonReadCfg){
-             .state = args->state, .rule = args->own_constraint->rows[args->args->at]}) == R2D_SKELETON_EDITOR_KEY_OFF))
+    skeleton_call_constraint_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
+    if ((args->args->at >= args->owns->constraint->row_count) ||
+        (skeleton_read_constraint_state(
+             &(SkeletonReadCfg){.state = args->state, .rule = args->owns->constraint->rows[args->args->at]}) ==
+         R2D_SKELETON_EDITOR_KEY_OFF))
     {
         return 0;
     }
-    const R2dSkeletonConstraintRule *const rule = args->own_constraint->rows[args->args->at];
+    const R2dSkeletonConstraintRule *const rule = args->owns->constraint->rows[args->args->at];
     if ((rule->timeline == REDDO2D_TIMELINE_RESET) && (rule->value == R2D_CONSTRAINT_RESET_ALL))
     {
         // a reset has no value, and one put of keys takes the key of each constraint
-        const unsigned long long physics = args->own_constraint->read.physics;
+        const unsigned long long physics = args->owns->constraint->read.physics;
         for (unsigned int at = 0u; at < REDDO2D_CONSTRAINTS; at += 1u)
         {
             const unsigned int bit =
                 (((physics >> (at % 64u)) & 1ULL) != 0ULL) ? R2D_CONSTRAINT_BIT(rule->timeline) : 0u;
-            args->own_constraint->changed[at] |= bit;
-            args->own_constraint->keying[at] |= bit;
+            args->owns->constraint->changed[at] |= bit;
+            args->owns->constraint->keying[at] |= bit;
         }
-        args->own_changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
-        args->own_constraint->serial += 1ULL;
-        return skeleton_step_visible_key(&(SkeletonStepCfg){.state = args->state,
-                                                            .own_changes = args->own_changes,
-                                                            .own_constraint = args->own_constraint,
-                                                            .own_deform = args->own_deform,
-                                                            .own_drawn = args->own_drawn,
-                                                            .own_event = args->own_event,
-                                                            .own_inherit = args->own_inherit,
-                                                            .own_key_picks = args->own_key_picks,
-                                                            .own_keys_take = args->own_keys_take,
-                                                            .own_physics = args->own_physics,
-                                                            .own_picture = args->own_picture,
-                                                            .own_sequence = args->own_sequence,
-                                                            .own_sheet_drag = args->own_sheet_drag,
-                                                            .own_slot = args->own_slot,
-                                                            .own_viewport = args->own_viewport,
-                                                            .own_visible = args->own_visible,
-                                                            .drag = VIEW_DRAG_NONE});
+        args->owns->changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
+        args->owns->constraint->serial += 1ULL;
+        return skeleton_step_visible_key(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
     }
-    return skeleton_step_constraint_changed(&(SkeletonStepCfg){.state = args->state,
-                                                               .own_changes = args->own_changes,
-                                                               .own_constraint = args->own_constraint,
-                                                               .own_deform = args->own_deform,
-                                                               .own_drawn = args->own_drawn,
-                                                               .own_event = args->own_event,
-                                                               .own_inherit = args->own_inherit,
-                                                               .own_key_picks = args->own_key_picks,
-                                                               .own_keys_take = args->own_keys_take,
-                                                               .own_physics = args->own_physics,
-                                                               .own_picture = args->own_picture,
-                                                               .own_sequence = args->own_sequence,
-                                                               .own_sheet_drag = args->own_sheet_drag,
-                                                               .own_slot = args->own_slot,
-                                                               .own_viewport = args->own_viewport,
-                                                               .own_visible = args->own_visible,
-                                                               .bits = R2D_CONSTRAINT_BIT(rule->timeline),
-                                                               .keys = 1});
+    return skeleton_step_constraint_changed(&(SkeletonStepCfg){
+        .state = args->state, .owns = args->owns, .bits = R2D_CONSTRAINT_BIT(rule->timeline), .keys = 1});
 }
 
 int skeleton_step_constraint_pasted_setup(const SkeletonStepCfg *args)
@@ -653,10 +388,7 @@ int skeleton_step_constraint_pasted_setup(const SkeletonStepCfg *args)
         {
             now_written |= skeleton_step_constraint_written(
                 &(SkeletonStepCfg){.state = args->state,
-                                   .own_ghosts = args->own_ghosts,
-                                   .own_physics = args->own_physics,
-                                   .own_shape = args->own_shape,
-                                   .own_wires = args->own_wires,
+                                   .owns = args->owns,
                                    .rule = rule,
                                    .value = value,
                                    .drag = now_written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
@@ -669,10 +401,7 @@ int skeleton_step_constraint_pasted_setup(const SkeletonStepCfg *args)
         {
             now_written |= skeleton_step_line_word_put(
                 &(SkeletonStepCfg){.state = args->state,
-                                   .own_ghosts = args->own_ghosts,
-                                   .own_physics = args->own_physics,
-                                   .own_shape = args->own_shape,
-                                   .own_wires = args->own_wires,
+                                   .owns = args->owns,
                                    .key = args->state->editor->key,
                                    .line = args->state->constraint->read.line,
                                    .key_word = EMBED_CALL(r2d_skeleton_constraint_rule.global_word,
@@ -693,7 +422,7 @@ unsigned int skeleton_step_constraint_pasted_called(const SkeletonStepCfg *args)
     }
     const SkeletonEditor *const editor = args->state->editor;
     const int setup = editor->mode == R2D_SKELETON_EDITOR_SETUP;
-    const unsigned int picked = args->own_picked->constraint_picked;
+    const unsigned int picked = args->owns->picked->constraint_picked;
     const unsigned long long picks = skeleton_read_constraint_picks(&(SkeletonReadCfg){.state = args->state});
     unsigned int takes = 0u;
     int written = 0;
@@ -704,51 +433,31 @@ unsigned int skeleton_step_constraint_pasted_called(const SkeletonStepCfg *args)
             continue;
         }
         // the read follows the picked constraint, and each selected one has its turn there
-        args->own_picked->constraint_picked = at;
-        skeleton_call_constraint_followed(&(SkeletonCallCfg){
-            .state = args->state, .own_constraint = args->own_constraint, .own_physics = args->own_physics});
-        if (args->own_constraint->read.found && (args->own_constraint->read.kind == args->state->copied->kind))
+        args->owns->picked->constraint_picked = at;
+        skeleton_call_constraint_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
+        if (args->owns->constraint->read.found && (args->owns->constraint->read.kind == args->state->copied->kind))
         {
-            written = setup ? skeleton_step_constraint_pasted_setup(&(SkeletonStepCfg){.state = args->state,
-                                                                                       .own_ghosts = args->own_ghosts,
-                                                                                       .own_physics = args->own_physics,
-                                                                                       .own_shape = args->own_shape,
-                                                                                       .own_wires = args->own_wires,
-                                                                                       .written = written})
+            written = setup ? skeleton_step_constraint_pasted_setup(
+                                  &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .written = written})
                             : (skeleton_work_constraint_pasted_change(
-                                   &(SkeletonWorkCfg){.state = args->state, .own_constraint = args->own_constraint}) ||
+                                   &(SkeletonWorkCfg){.state = args->state, .owns = args->owns}) ||
                                written);
             takes += 1u;
         }
     }
-    args->own_picked->constraint_picked = picked;
+    args->owns->picked->constraint_picked = picked;
     skeleton_call_toasted(&(SkeletonCallCfg){
         .state = args->state,
-        .own_toast = args->own_toast,
+        .owns = args->owns,
         .toast = &(R2dSkeletonToast){.action = "Paste", .things = {"Constraints", NULL}, .counts = {takes, 0u}}});
     if (!setup && written)
     {
         // each change then takes its key in one step of undo
-        args->own_changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
-        args->own_constraint->serial += 1ULL;
+        args->owns->changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
+        args->owns->constraint->serial += 1ULL;
         written = (args->state->tools->auto_key != 0) &&
-                  skeleton_step_visible_key(&(SkeletonStepCfg){.state = args->state,
-                                                               .own_changes = args->own_changes,
-                                                               .own_constraint = args->own_constraint,
-                                                               .own_deform = args->own_deform,
-                                                               .own_drawn = args->own_drawn,
-                                                               .own_event = args->own_event,
-                                                               .own_inherit = args->own_inherit,
-                                                               .own_key_picks = args->own_key_picks,
-                                                               .own_keys_take = args->own_keys_take,
-                                                               .own_physics = args->own_physics,
-                                                               .own_picture = args->own_picture,
-                                                               .own_sequence = args->own_sequence,
-                                                               .own_sheet_drag = args->own_sheet_drag,
-                                                               .own_slot = args->own_slot,
-                                                               .own_viewport = args->own_viewport,
-                                                               .own_visible = args->own_visible,
-                                                               .drag = VIEW_DRAG_NONE});
+                  skeleton_step_visible_key(
+                      &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
         job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
     }
     return written ? R2D_SKELETON_PASTE_WRITTEN : R2D_SKELETON_PASTE_TAKEN;
@@ -756,24 +465,20 @@ unsigned int skeleton_step_constraint_pasted_called(const SkeletonStepCfg *args)
 
 int skeleton_step_constraint_globaled_called(const SkeletonStepCfg *args)
 {
-    skeleton_call_constraint_followed(&(SkeletonCallCfg){
-        .state = args->state, .own_constraint = args->own_constraint, .own_physics = args->own_physics});
-    if ((args->args->at >= args->own_constraint->row_count) ||
+    skeleton_call_constraint_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
+    if ((args->args->at >= args->owns->constraint->row_count) ||
         (args->state->editor->mode != R2D_SKELETON_EDITOR_SETUP) ||
-        ((args->own_constraint->rows[args->args->at]->flags & R2D_CONSTRAINT_GLOBAL) == 0u))
+        ((args->owns->constraint->rows[args->args->at]->flags & R2D_CONSTRAINT_GLOBAL) == 0u))
     {
         return 0;
     }
-    const unsigned int own = args->own_constraint->rows[args->args->at]->value - REDDO2D_PHYSICS_INERTIA;
-    const int on = args->own_constraint->read.values[REDDO2D_PHYSICS_INERTIA_GLOBAL + own] != 0.0;
+    const unsigned int own = args->owns->constraint->rows[args->args->at]->value - REDDO2D_PHYSICS_INERTIA;
+    const int on = args->owns->constraint->read.values[REDDO2D_PHYSICS_INERTIA_GLOBAL + own] != 0.0;
     return skeleton_step_line_word_put(&(SkeletonStepCfg){
         .state = args->state,
-        .own_ghosts = args->own_ghosts,
-        .own_physics = args->own_physics,
-        .own_shape = args->own_shape,
-        .own_wires = args->own_wires,
+        .owns = args->owns,
         .key = args->state->editor->key,
-        .line = args->own_constraint->read.line,
+        .line = args->owns->constraint->read.line,
         .key_word = EMBED_CALL(r2d_skeleton_constraint_rule.global_word, R2dSkeletonConstraintRuleCfg, .at = own),
         .word = on ? NULL : "true",
         .drag = VIEW_DRAG_NONE});
@@ -781,33 +486,33 @@ int skeleton_step_constraint_globaled_called(const SkeletonStepCfg *args)
 
 int skeleton_step_constraint_ordered_called(const SkeletonStepCfg *args)
 {
-    const int folder = (args->args->at < args->own_tree->rows) &&
-                       (args->own_tree->tree[args->args->at].records == REDDO2D_TREE_CONSTRAINT) &&
-                       (args->own_tree->tree[args->args->at].kind == REDDO2D_TREE_FOLDER);
-    if (!folder && ((args->args->at >= args->own_tree->rows) ||
-                    (args->own_tree->tree[args->args->at].kind != REDDO2D_TREE_CONSTRAINT)))
+    const int folder = (args->args->at < args->owns->tree->rows) &&
+                       (args->owns->tree->tree[args->args->at].records == REDDO2D_TREE_CONSTRAINT) &&
+                       (args->owns->tree->tree[args->args->at].kind == REDDO2D_TREE_FOLDER);
+    if (!folder && ((args->args->at >= args->owns->tree->rows) ||
+                    (args->owns->tree->tree[args->args->at].kind != REDDO2D_TREE_CONSTRAINT)))
     {
         return 0;
     }
     // the nodes of the drag: the constraint, or each constraint of the folder
     unsigned int nodes[REDDO2D_CONSTRAINTS];
     unsigned int count = 0u;
-    for (unsigned int row = args->args->at;
-         (row < args->own_tree->rows) && (count < REDDO2D_CONSTRAINTS) &&
-         ((row == args->args->at) || (args->own_tree->tree[row].depth > args->own_tree->tree[args->args->at].depth));
+    for (unsigned int row = args->args->at; (row < args->owns->tree->rows) && (count < REDDO2D_CONSTRAINTS) &&
+                                            ((row == args->args->at) || (args->owns->tree->tree[row].depth >
+                                                                         args->owns->tree->tree[args->args->at].depth));
          row += 1u)
     {
         nodes[count] = skeleton_read_tree_row_node(&(SkeletonReadCfg){.state = args->state, .row = row});
-        count += (args->own_tree->tree[row].kind == REDDO2D_TREE_CONSTRAINT) ? 1u : 0u;
+        count += (args->owns->tree->tree[row].kind == REDDO2D_TREE_CONSTRAINT) ? 1u : 0u;
     }
     // the constraint after the gap is the first one from its row on, past the rows of folders
     unsigned int gap = args->args->to;
-    while ((gap < args->own_tree->rows) && (args->own_tree->tree[gap].kind == REDDO2D_TREE_FOLDER))
+    while ((gap < args->owns->tree->rows) && (args->owns->tree->tree[gap].kind == REDDO2D_TREE_FOLDER))
     {
         gap += 1u;
     }
-    const int inside = (gap < args->own_tree->rows) && (args->own_tree->tree[gap].kind == REDDO2D_TREE_CONSTRAINT);
-    const unsigned int before = inside ? args->own_tree->tree_places[gap] : REDDO2D_NONE;
+    const int inside = (gap < args->owns->tree->rows) && (args->owns->tree->tree[gap].kind == REDDO2D_TREE_CONSTRAINT);
+    const unsigned int before = inside ? args->owns->tree->tree_places[gap] : REDDO2D_NONE;
     unsigned int own = 0u;
     while ((own < count) && (REDDO2D_SKELETON_INDEX(nodes[own]) != before))
     {
@@ -839,12 +544,7 @@ int skeleton_step_constraint_ordered_called(const SkeletonStepCfg *args)
                 moved;
     }
     return skeleton_step_folder_dragged(&(SkeletonStepCfg){.state = args->state,
-                                                           .own_constraint_picks = args->own_constraint_picks,
-                                                           .own_picked = args->own_picked,
-                                                           .own_picks = args->own_picks,
-                                                           .own_play = args->own_play,
-                                                           .own_shape = args->own_shape,
-                                                           .own_tree = args->own_tree,
+                                                           .owns = args->owns,
                                                            .key = args->args->key,
                                                            .nodes = nodes,
                                                            .count = count,
@@ -861,20 +561,15 @@ int skeleton_step_constraint_settled_called(const SkeletonStepCfg *args)
     if (folder)
     {
         skeleton_read_folder_path(
-            &(SkeletonReadCfg){.state = args->state, .row = args->own_picked->folder_row, .path_out = path});
+            &(SkeletonReadCfg){.state = args->state, .row = args->owns->picked->folder_row, .path_out = path});
     }
     R2dSkeletonChangeOrder ordered = {.moved = REDDO2D_NONE, .before = REDDO2D_NONE, .folder = folder ? path : NULL};
     const int changed = skeleton_step_ordered_put(
         &(SkeletonStepCfg){.state = args->state, .key = args->args->key, .ordered = &ordered});
     if (folder && changed)
     {
-        skeleton_step_folder_path_picked(&(SkeletonStepCfg){.state = args->state,
-                                                            .own_picked = args->own_picked,
-                                                            .own_picks = args->own_picks,
-                                                            .own_shape = args->own_shape,
-                                                            .own_tree = args->own_tree,
-                                                            .records = REDDO2D_TREE_CONSTRAINT,
-                                                            .path = path});
+        skeleton_step_folder_path_picked(&(SkeletonStepCfg){
+            .state = args->state, .owns = args->owns, .records = REDDO2D_TREE_CONSTRAINT, .path = path});
     }
     return changed;
 }

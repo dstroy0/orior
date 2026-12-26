@@ -26,28 +26,27 @@ int skeleton_work_line_written(const SkeletonWorkCfg *args)
 
 void skeleton_work_cursor_hold(const SkeletonWorkCfg *args)
 {
-    (*args->own_cursor_held) = 0;
-    (*args->own_cursor_line) =
+    (*args->owns->cursor_held) = 0;
+    (*args->owns->cursor_line) =
         args->held_i32 ? skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state}) : 0ULL;
-    (*args->own_cursor_held) = args->held_i32;
+    (*args->owns->cursor_held) = args->held_i32;
 }
 
 void skeleton_work_wire_kept(const SkeletonWorkCfg *args)
 {
     EMBED_CALL(r2d_skeleton_wire.kept, R2dSkeletonWireCfg, .skeleton_read = args->skeleton, .attachment = args->at,
-               .wires_out = args->own_wires);
+               .wires_out = args->owns->wires);
 }
 
 void skeleton_work_wires_read(const SkeletonWorkCfg *args)
 {
-    skeleton_work_ghosts_read(
-        &(SkeletonWorkCfg){.state = args->state, .own_ghosts = args->own_ghosts, .skeleton = args->skeleton});
-    args->own_wires->count = 0u;
-    args->own_wires->places = 0u;
+    skeleton_work_ghosts_read(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
+    args->owns->wires->count = 0u;
+    args->owns->wires->places = 0u;
     if (args->selected != REDDO2D_NONE)
     {
         skeleton_work_wire_kept(&(SkeletonWorkCfg){
-            .state = args->state, .own_wires = args->own_wires, .skeleton = args->skeleton, .at = args->selected});
+            .state = args->state, .owns = args->owns, .skeleton = args->skeleton, .at = args->selected});
     }
     for (unsigned int at = 0u; at < args->skeleton->count.attachments; at += 1u)
     {
@@ -57,8 +56,8 @@ void skeleton_work_wires_read(const SkeletonWorkCfg *args)
         if ((at != args->selected) &&
             (picked || (args->skeleton->attachments[at].value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0)))
         {
-            skeleton_work_wire_kept(&(SkeletonWorkCfg){
-                .state = args->state, .own_wires = args->own_wires, .skeleton = args->skeleton, .at = at});
+            skeleton_work_wire_kept(
+                &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton, .at = at});
         }
     }
 }
@@ -71,7 +70,7 @@ unsigned int skeleton_work_wire_shared(const SkeletonWorkCfg *args)
 
 unsigned int *skeleton_work_trace_setting(const SkeletonWorkCfg *args)
 {
-    Reddo2dEditTrace *const trace = &args->own_mesh_edit->trace;
+    Reddo2dEditTrace *const trace = &args->owns->mesh_edit->trace;
     unsigned int *const settings[R2D_SKELETON_TRACE_SETTINGS] = {&trace->detail, &trace->concavity, &trace->refinement,
                                                                  &trace->alpha, &trace->padding};
     return settings[args->at];
@@ -80,7 +79,7 @@ unsigned int *skeleton_work_trace_setting(const SkeletonWorkCfg *args)
 unsigned int skeleton_work_tags_read(const SkeletonWorkCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    *args->tags_out = args->own_options_tags;
+    *args->tags_out = args->owns->options_tags;
     const int boned = skeleton_read_option_on(&(SkeletonReadCfg){
         .state = args->state, .kind = R2D_SKELETON_OPTION_BONES, .column = R2D_SKELETON_OPTION_NAME});
     const int named =
@@ -121,7 +120,7 @@ unsigned int skeleton_work_tags_read(const SkeletonWorkCfg *args)
             skeleton_read_bone_viewed(&(SkeletonReadCfg){.state = args->state, .bone = place}))
         {
             const Reddo2dBakeBone *const bone = &args->state->viewport->bones[place];
-            args->own_options_tags[count] =
+            args->owns->options_tags[count] =
                 (R2dSkeletonTag){.row = row, .x = (bone->x0 + bone->x1) * 0.5f, .y = (bone->y0 + bone->y1) * 0.5f};
             count += 1u;
         }
@@ -135,7 +134,7 @@ unsigned int skeleton_work_tags_read(const SkeletonWorkCfg *args)
             EMBED_CALL(r2d_skeleton_frame_outline.middle, R2dSkeletonFrameOutlineCfg,
                        .outline_read = &args->state->viewport->outlines[outline_of[slot] - 1u], .places_read = args->state->viewport->outline_places,
                        .middle_out = middle);
-            args->own_options_tags[count] = (R2dSkeletonTag){.row = row, .x = middle[0], .y = middle[1]};
+            args->owns->options_tags[count] = (R2dSkeletonTag){.row = row, .x = middle[0], .y = middle[1]};
             // one tag for each `slot`
             outline_of[slot] = 0u;
             count += 1u;

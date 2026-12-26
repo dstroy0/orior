@@ -14,12 +14,7 @@ int skeleton_move_slot_blended_called(const SkeletonMoveCfg *args)
     }
     return skeleton_step_slots_written(
         &(SkeletonStepCfg){.state = args->state,
-                           .own_ghosts = args->own_ghosts,
-                           .own_physics = args->own_physics,
-                           .own_picks = args->own_picks,
-                           .own_shape = args->own_shape,
-                           .own_tree = args->own_tree,
-                           .own_wires = args->own_wires,
+                           .owns = args->owns,
                            .key_word = "blend",
                            .word = (args->args->at != REDDO2D_BLEND_NORMAL) ? s_slot_blends[args->args->at] : NULL,
                            .tinted = 0,

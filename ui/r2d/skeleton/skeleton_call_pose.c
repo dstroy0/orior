@@ -27,9 +27,9 @@ void skeleton_call_playback_slid_called(const SkeletonCallCfg *args)
     const unsigned int most = speeds ? R2D_SKELETON_PLAYBACK_SPEED_MOST : R2D_SKELETON_PLAYBACK_FPS_MOST;
     const unsigned int low = (args->args_read->to < most) ? args->args_read->to : most;
     const unsigned int number = (low > 1u) ? low : 1u;
-    args->own_playback->slider = args->args_read->at + 1u;
-    args->own_playback->speed = speeds ? number : args->own_playback->speed;
-    args->own_playback->fps = speeds ? args->own_playback->fps : number;
+    args->owns->playback->slider = args->args_read->at + 1u;
+    args->owns->playback->speed = speeds ? number : args->owns->playback->speed;
+    args->owns->playback->fps = speeds ? args->owns->playback->fps : number;
 }
 
 unsigned int skeleton_call_physics_mode(const SkeletonCallCfg *args)
@@ -53,7 +53,7 @@ int skeleton_call_physics_waits(const SkeletonCallCfg *args)
 int skeleton_call_physics_ticked(const SkeletonCallCfg *args)
 {
     return !skeleton_call_physics_waits(args) && EMBED_CALL(r2d_skeleton_physics.ticked, R2dSkeletonPhysicsCfg,
-                                                            .state = args->own_physics, .now_ms = args->now_ms);
+                                                            .state = args->owns->physics, .now_ms = args->now_ms);
 }
 
 unsigned long long skeleton_call_physics_deadline(const SkeletonCallCfg *args)
@@ -88,10 +88,10 @@ void skeleton_call_ghosts_slid_called(const SkeletonCallCfg *args)
     {
         return;
     }
-    args->own_ghosts->slider = args->args_read->at + 1u;
+    args->owns->ghosts->slider = args->args_read->at + 1u;
     skeleton_work_ghosts_number_put(
         &(SkeletonWorkCfg){.state = args->state,
-                           .own_ghosts = args->own_ghosts,
+                           .owns = args->owns,
                            .at = args->args_read->at,
                            .number_f32 = EMBED_CALL(r2d_skeleton_ghost.slid, R2dSkeletonGhostCfg,
                                                     .slider = args->args_read->at, .number = args->args_read->place)});
@@ -102,7 +102,7 @@ void skeleton_call_metrics_counted(const SkeletonCallCfg *args)
     (void)args->context;
     const SkeletonEditor *const editor = args->state->editor;
     Reddo2dPose *const pose = skeleton_work_pose_made(
-        &(SkeletonWorkCfg){.state = args->state, .own_physics = args->own_physics, .skeleton = args->skeleton});
+        &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
     if (pose == NULL)
     {
         return;
@@ -115,8 +115,8 @@ void skeleton_call_metrics_counted(const SkeletonCallCfg *args)
                      .animation = animated ? skeleton_read_animation_found(
                                                  &(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton})
                                            : REDDO2D_NONE,
-                     .slots_read = args->own_metrics->key.slots, .owner = g_skeleton_owner,
-                     .counts_out = args->own_metrics->shown.counts, .picked_out = args->own_metrics->shown.picked);
+                     .slots_read = args->owns->metrics->key.slots, .owner = g_skeleton_owner,
+                     .counts_out = args->owns->metrics->shown.counts, .picked_out = args->owns->metrics->shown.picked);
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
@@ -144,29 +144,25 @@ void skeleton_call_metrics_followed(const SkeletonCallCfg *args)
         key.slots[word] = args->state->picks->slot_picks[word];
         any |= key.slots[word];
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &args->own_metrics->key, .bytes = sizeof(key)) == 0)
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &args->owns->metrics->key, .bytes = sizeof(key)) == 0)
     {
         return;
     }
-    args->own_metrics->key = key;
-    args->own_metrics->shown = (R2dSkeletonMetricsShown){.picks = any != 0ULL};
+    args->owns->metrics->key = key;
+    args->owns->metrics->shown = (R2dSkeletonMetricsShown){.picks = any != 0ULL};
     if (args->state->viewport->pose_sheet.pose_bake.cell != NULL)
     {
         skeleton_call_metrics_counted(&(SkeletonCallCfg){.state = args->state,
-                                                         .own_metrics = args->own_metrics,
-                                                         .own_physics = args->own_physics,
+                                                         .owns = args->owns,
                                                          .skeleton = &args->state->viewport->pose_sheet.skeleton,
                                                          .context = NULL});
         return;
     }
-    skeleton_text_used(
-        &(SkeletonTextCfg){.key = editor->key,
-                           .use = skeleton_text_use,
-                           .context = &(SkeletonTextUse){skeleton_call_metrics_counted_used,
-                                                         &(SkeletonCallCfg){.state = args->state,
-                                                                            .own_metrics = args->own_metrics,
-                                                                            .own_physics = args->own_physics},
-                                                         NULL}});
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = editor->key,
+        .use = skeleton_text_use,
+        .context = &(SkeletonTextUse){skeleton_call_metrics_counted_used,
+                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, NULL}});
 }
 
 void skeleton_call_exports_skeleton_used(const SkeletonCallCfg *args)
@@ -174,7 +170,7 @@ void skeleton_call_exports_skeleton_used(const SkeletonCallCfg *args)
     const EachTextLengthCfg *const text = (const EachTextLengthCfg *)args->context;
     SkeletonExports *const exports = (SkeletonExports *)text->context;
     Reddo2dPose *const pose = skeleton_work_pose_made(
-        &(SkeletonWorkCfg){.state = args->state, .own_physics = args->own_physics, .skeleton = args->skeleton});
+        &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
     for (unsigned int bone = 0u; (pose != NULL) && (bone < args->skeleton->count.bones); bone += 1u)
     {
         // the place of the box of a skeleton is far inside the range of a float
@@ -210,10 +206,9 @@ void skeleton_call_exports_text_read(const SkeletonCallCfg *args)
 {
     (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->args->text, .length = args->args->length,
                      .use = skeleton_text_use,
-                     .context =
-                         &(SkeletonTextUse){skeleton_call_exports_skeleton_used_used,
-                                            &(SkeletonCallCfg){.state = args->state, .own_physics = args->own_physics},
-                                            (void *)args->args},
+                     .context = &(SkeletonTextUse){skeleton_call_exports_skeleton_used_used,
+                                                   &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
+                                                   (void *)args->args},
                      .owner = g_skeleton_owner);
 }
 
@@ -243,9 +238,8 @@ void skeleton_call_exporter_followed(const SkeletonCallCfg *args)
         SkeletonExports exports = {.key = editor->key, .preview = 1};
         (void)EMBED_CALL(
             document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = skeleton_call_exports_text_read_used,
-            .context =
-                &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = args->state, .own_physics = args->own_physics},
-                                   .context = &exports});
+            .context = &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
+                                          .context = &exports});
     }
 }
 
@@ -253,20 +247,17 @@ void skeleton_call_pose_text_keyed(const SkeletonCallCfg *args)
 {
     const EachTextLengthCfg *const text = (const EachTextLengthCfg *)args->context;
     SkeletonKeysPut *const put = (SkeletonKeysPut *)text->context;
-    R2dSkeletonTake *const take =
-        skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .own_keys_take = args->own_keys_take});
-    skeleton_call_keys_body_taken(&(SkeletonCallCfg){.state = args->state,
-                                                     .own_keys_take = args->own_keys_take,
-                                                     .skeleton = args->skeleton,
-                                                     .context = args->context});
+    R2dSkeletonTake *const take = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
+    skeleton_call_keys_body_taken(&(SkeletonCallCfg){
+        .state = args->state, .owns = args->owns, .skeleton = args->skeleton, .context = args->context});
     Reddo2dPose *const pose =
         (take->fps > 0.0) ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner) : NULL;
     if (pose == NULL)
     {
         return;
     }
-    skeleton_work_posed(&(SkeletonWorkCfg){
-        .state = args->state, .own_physics = args->own_physics, .skeleton = args->skeleton, .pose_out = pose});
+    skeleton_work_posed(
+        &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton, .pose_out = pose});
     const unsigned int animation =
         skeleton_read_animation_found(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton});
     unsigned int any = 0u;
@@ -311,9 +302,7 @@ void skeleton_call_pose_text_taken(const SkeletonCallCfg *args)
     (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->args->text, .length = args->args->length,
                      .use = skeleton_text_use,
                      .context = &(SkeletonTextUse){skeleton_call_pose_text_keyed_used,
-                                                   &(SkeletonCallCfg){.state = args->state,
-                                                                      .own_keys_take = args->own_keys_take,
-                                                                      .own_physics = args->own_physics},
+                                                   &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
                                                    (void *)args->args},
                      .owner = g_skeleton_owner);
 }
@@ -330,7 +319,7 @@ void skeleton_call_pose_text_taken_used(const EachTextLengthCfg *args)
 
 int skeleton_call_preview_animated_called(const SkeletonCallCfg *args)
 {
-    SkeletonPreview *const preview = args->own_preview;
+    SkeletonPreview *const preview = args->owns->preview;
     const unsigned int track = preview->track;
     if (!preview->ready)
     {
@@ -355,7 +344,7 @@ int skeleton_call_preview_animated_called(const SkeletonCallCfg *args)
 
 int skeleton_call_preview_valued_called(const SkeletonCallCfg *args)
 {
-    SkeletonPreview *const preview = args->own_preview;
+    SkeletonPreview *const preview = args->owns->preview;
     static const float s_most[R2D_SKELETON_PREVIEW_SLIDERS] = {R2D_SKELETON_PREVIEW_SPEED_MOST,
                                                                R2D_SKELETON_PREVIEW_MIX_MOST, 1.0f};
     if (args->args_read->at >= R2D_SKELETON_PREVIEW_SLIDERS)
@@ -373,7 +362,7 @@ int skeleton_call_preview_valued_called(const SkeletonCallCfg *args)
 
 void skeleton_call_preview_sheet_begun(const SkeletonCallCfg *args)
 {
-    SkeletonPreview *const preview = args->own_preview;
+    SkeletonPreview *const preview = args->owns->preview;
     char folder[PATH_MAX_LEN];
     skeleton_read_folder(&(SkeletonReadCfg){.state = args->state, .folder = folder});
     unsigned int line = 0u;
@@ -402,37 +391,35 @@ void skeleton_call_preview_sheet_begun_used(const EachTextLengthCfg *args)
 
 void skeleton_call_preview_read(const SkeletonCallCfg *args)
 {
-    SkeletonPreview *const preview = args->own_preview;
+    SkeletonPreview *const preview = args->owns->preview;
     const SkeletonEditor *const editor = args->state->editor;
     const int same =
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = preview->key, .other = editor->key, .cap = NAME_MAX_LEN);
     if ((preview->sheet.pose_bake.cell != NULL) && same && (preview->puts == editor->head.puts))
     {
-        if (preview->ready && (args->own_skins->previewed != args->own_skins->serial))
+        if (preview->ready && (args->owns->skins->previewed != args->owns->skins->serial))
         {
-            skeleton_work_preview_posed(&(SkeletonWorkCfg){
-                .state = args->state, .own_preview = args->own_preview, .own_skins = args->own_skins});
+            skeleton_work_preview_posed(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
         }
         return;
     }
     // the names stay for the new skeleton, as the end of the pose bake ends the old one
     EMBED_CALL(r2d_skeleton_preview_name.kept, R2dSkeletonPreviewNameCfg, .state_read = &preview->state,
                .skeleton_read = preview->ready ? &preview->sheet.skeleton : NULL, .names = preview->names);
-    skeleton_work_preview_sheet_ended(&(SkeletonWorkCfg){.state = args->state, .own_preview = args->own_preview});
+    skeleton_work_preview_sheet_ended(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     preview->puts = editor->head.puts;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = preview->key, .src = editor->key, .cap = NAME_MAX_LEN);
-    (void)EMBED_CALL(
-        document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = skeleton_call_preview_sheet_begun_used,
-        .context = &(SkeletonTextUse){
-            .call = &(SkeletonCallCfg){.state = args->state, .own_preview = args->own_preview}, .context = NULL});
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key,
+                     .each = skeleton_call_preview_sheet_begun_used,
+                     .context = &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
+                                                   .context = NULL});
     if (!preview->ready)
     {
         return;
     }
     EMBED_CALL(r2d_skeleton_preview_name.found, R2dSkeletonPreviewNameCfg, .state = &preview->state,
                .skeleton_read = &preview->sheet.skeleton, .names_read = preview->names);
-    skeleton_work_preview_posed(
-        &(SkeletonWorkCfg){.state = args->state, .own_preview = args->own_preview, .own_skins = args->own_skins});
+    skeleton_work_preview_posed(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     EMBED_CALL(r2d_skeleton_physics.rested, R2dSkeletonPhysicsCfg, .physics = &preview->physics,
                .constraint = REDDO2D_NONE);
     preview->first = 0u;
@@ -440,13 +427,12 @@ void skeleton_call_preview_read(const SkeletonCallCfg *args)
 
 int skeleton_call_previewed(const SkeletonCallCfg *args)
 {
-    SkeletonPreview *const preview = args->own_preview;
+    SkeletonPreview *const preview = args->owns->preview;
     if (!args->state->panes->pane[R2D_SKELETON_PANE_PREVIEW].open || (args->now_ms < preview->due_ms))
     {
         return 0;
     }
-    skeleton_call_preview_read(
-        &(SkeletonCallCfg){.state = args->state, .own_preview = args->own_preview, .own_skins = args->own_skins});
+    skeleton_call_preview_read(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
     if (!preview->ready)
     {
         return 0;

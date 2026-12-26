@@ -5,16 +5,13 @@
 
 int skeleton_move_graph_curved_called(const SkeletonMoveCfg *args)
 {
-    skeleton_edit_curve_released(
-        &(SkeletonEditCfg){.state = args->state, .own_curve_drag = args->own_curve_drag, .own_graph = args->own_graph});
-    return skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .own_keys_take = args->own_keys_take}) &&
+    skeleton_edit_curve_released(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
+    return skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}) &&
            EMBED_CALL(r2d_skeleton_take.curved, R2dSkeletonTakeCfg,
-                      .take = skeleton_work_keys_take(
-                          &(SkeletonWorkCfg){.state = args->state, .own_keys_take = args->own_keys_take}),
+                      .take = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns}),
                       .curve = args->args->curve) &&
            skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
-                                                         .own_key_picks = args->own_key_picks,
-                                                         .own_keys_take = args->own_keys_take,
+                                                         .owns = args->owns,
                                                          .write = REDDO2D_DOPESHEET_MOVED,
                                                          .shift = 0.0,
                                                          .drag = VIEW_DRAG_NONE});
@@ -22,16 +19,13 @@ int skeleton_move_graph_curved_called(const SkeletonMoveCfg *args)
 
 int skeleton_move_graph_shaped_called(const SkeletonMoveCfg *args)
 {
-    skeleton_edit_curve_released(
-        &(SkeletonEditCfg){.state = args->state, .own_curve_drag = args->own_curve_drag, .own_graph = args->own_graph});
-    return skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .own_keys_take = args->own_keys_take}) &&
+    skeleton_edit_curve_released(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
+    return skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}) &&
            EMBED_CALL(r2d_skeleton_take.shaped, R2dSkeletonTakeCfg,
-                      .take = skeleton_work_keys_take(
-                          &(SkeletonWorkCfg){.state = args->state, .own_keys_take = args->own_keys_take}),
+                      .take = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns}),
                       .preset = args->args->preset, .owner = g_skeleton_owner) &&
            skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
-                                                         .own_key_picks = args->own_key_picks,
-                                                         .own_keys_take = args->own_keys_take,
+                                                         .owns = args->owns,
                                                          .write = REDDO2D_DOPESHEET_MOVED,
                                                          .shift = 0.0,
                                                          .drag = VIEW_DRAG_NONE});
@@ -40,87 +34,72 @@ int skeleton_move_graph_shaped_called(const SkeletonMoveCfg *args)
 void skeleton_move_span_found(const SkeletonMoveCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    if (skeleton_move_play_new_found(&(SkeletonMoveCfg){.state = args->state, .own_play = args->own_play}))
+    if (skeleton_move_play_new_found(&(SkeletonMoveCfg){.state = args->state, .owns = args->owns}))
     {
         return;
     }
     // a text that the bake refuses keeps the active animation for the next text that bakes
-    if ((args->own_play->span.frames == 0u) || (editor->head.refusal_length != 0u))
+    if ((args->owns->play->span.frames == 0u) || (editor->head.refusal_length != 0u))
     {
         return;
     }
     char name[REDDO2D_CHAIN_BYTES];
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = args->own_play->span.name, .cap = REDDO2D_CHAIN_BYTES);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = args->owns->play->span.name,
+               .cap = REDDO2D_CHAIN_BYTES);
     unsigned int ordinal = 0u;
     const unsigned int row =
         SKELETON_READ_FOUND(r2d_skeleton_tree_find.animation, .name = name, .ordinal_out = &ordinal);
-    skeleton_act_play_span_read(&(SkeletonActCfg){.state = args->state,
-                                                  .own_play = args->own_play,
-                                                  .at = (row < args->state->tree->rows) ? ordinal : REDDO2D_NONE});
-    const int kept =
-        (args->own_play->span.frames != 0u) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->own_play->span.name,
-                                                          .other = name, .cap = REDDO2D_CHAIN_BYTES);
-    args->own_play->span = kept ? args->own_play->span : (R2dSheetSpan){0};
-    args->own_play->playing = kept ? args->own_play->playing : 0;
-    args->own_play->loop_ends[0] = kept ? args->own_play->loop_ends[0] : REDDO2D_NONE;
-    args->own_play->loop_ends[1] = kept ? args->own_play->loop_ends[1] : REDDO2D_NONE;
-    args->own_play->at = kept ? args->own_play->at : 0u;
-    args->own_playback->part = kept ? args->own_playback->part : 0.0f;
+    skeleton_act_play_span_read(&(SkeletonActCfg){
+        .state = args->state, .owns = args->owns, .at = (row < args->state->tree->rows) ? ordinal : REDDO2D_NONE});
+    const int kept = (args->owns->play->span.frames != 0u) &&
+                     EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->owns->play->span.name, .other = name,
+                                .cap = REDDO2D_CHAIN_BYTES);
+    args->owns->play->span = kept ? args->owns->play->span : (R2dSheetSpan){0};
+    args->owns->play->playing = kept ? args->owns->play->playing : 0;
+    args->owns->play->loop_ends[0] = kept ? args->owns->play->loop_ends[0] : REDDO2D_NONE;
+    args->owns->play->loop_ends[1] = kept ? args->owns->play->loop_ends[1] : REDDO2D_NONE;
+    args->owns->play->at = kept ? args->owns->play->at : 0u;
+    args->owns->playback->part = kept ? args->owns->playback->part : 0.0f;
 }
 
 int skeleton_move_key_shown_called(const SkeletonMoveCfg *args)
 {
     (void)args->args;
-    return skeleton_step_key_shown(&(SkeletonStepCfg){.state = args->state,
-                                                      .own_changes = args->own_changes,
-                                                      .own_constraint = args->own_constraint,
-                                                      .own_deform = args->own_deform,
-                                                      .own_drawn = args->own_drawn,
-                                                      .own_event = args->own_event,
-                                                      .own_inherit = args->own_inherit,
-                                                      .own_key_picks = args->own_key_picks,
-                                                      .own_keys_take = args->own_keys_take,
-                                                      .own_physics = args->own_physics,
-                                                      .own_picture = args->own_picture,
-                                                      .own_pose_shown = args->own_pose_shown,
-                                                      .own_sequence = args->own_sequence,
-                                                      .own_sheet_drag = args->own_sheet_drag,
-                                                      .own_slot = args->own_slot,
-                                                      .own_viewport = args->own_viewport,
-                                                      .own_visible = args->own_visible,
-                                                      .drag = VIEW_DRAG_NONE});
+    return skeleton_step_key_shown(
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
 }
 
 int skeleton_move_sheet_framed_called(const SkeletonMoveCfg *args)
 {
-    return skeleton_step_sheet_framed_called(&(SkeletonStepCfg){
-        .state = args->state, .own_play = args->own_play, .own_playback = args->own_playback, .args = args->args});
+    return skeleton_step_sheet_framed_called(
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .args = args->args});
 }
 
 void skeleton_move_sheet_scrolled_called(const SkeletonMoveCfg *args)
 {
-    const unsigned int last = (args->own_dopesheet->sheet_rows != 0u) ? (args->own_dopesheet->sheet_rows - 1u) : 0u;
-    args->own_dopesheet->sheet_first = (args->args->at < last) ? args->args->at : last;
+    const unsigned int last = (args->owns->dopesheet->sheet_rows != 0u) ? (args->owns->dopesheet->sheet_rows - 1u) : 0u;
+    args->owns->dopesheet->sheet_first = (args->args->at < last) ? args->args->at : last;
 }
 
 int skeleton_move_sheet_panned_called(const SkeletonMoveCfg *args)
 {
-    if (!args->own_dopesheet->sheet_hold)
+    if (!args->owns->dopesheet->sheet_hold)
     {
         return 0;
     }
-    const float from = args->own_dopesheet->sheet_held[0] -
-                       ((args->args->x - args->own_dopesheet->sheet_pressed[0]) * args->own_dopesheet->sheet_held[1]);
+    const float from =
+        args->owns->dopesheet->sheet_held[0] -
+        ((args->args->x - args->owns->dopesheet->sheet_pressed[0]) * args->owns->dopesheet->sheet_held[1]);
     R2dSkeletonSheetViewCfg read = skeleton_read_sheet_view_read(&(SkeletonReadCfg){.state = args->state});
-    read.view = (R2dSkeletonSheetView){.from = from, .across = args->own_dopesheet->sheet_held[1]};
-    args->own_dopesheet->sheet_view[0] = r2d_skeleton_sheet_view.shown(&read).from;
+    read.view = (R2dSkeletonSheetView){.from = from, .across = args->owns->dopesheet->sheet_held[1]};
+    args->owns->dopesheet->sheet_view[0] = r2d_skeleton_sheet_view.shown(&read).from;
     // a move of the pointer is a few hundred rows at most, far inside an int
-    const int rows = (int)arith_round_f32(args->args->y - args->own_dopesheet->sheet_pressed[1]);
-    const long long first = (long long)args->own_dopesheet->sheet_first_held - (long long)rows;
+    const int rows = (int)arith_round_f32(args->args->y - args->owns->dopesheet->sheet_pressed[1]);
+    const long long first = (long long)args->owns->dopesheet->sheet_first_held - (long long)rows;
     // the first row lies between 0 and the last row, inside an unsigned int
     skeleton_move_sheet_scrolled_called(
         &(SkeletonMoveCfg){.state = args->state,
-                           .own_dopesheet = args->own_dopesheet,
+                           .owns = args->owns,
                            .args = &(R2dSkeletonEditorCfg){.at = (first < 0LL) ? 0u : (unsigned int)first}});
     return 1;
 }
@@ -139,12 +118,11 @@ int skeleton_move_animation_dotted_called(const SkeletonMoveCfg *args)
         return 1;
     }
     // with no active animation, the viewport shows the setup pose and the Dopesheet has no row
-    args->own_play->span = (R2dSheetSpan){0};
-    args->own_play->loop_ends[0] = REDDO2D_NONE;
-    args->own_play->loop_ends[1] = REDDO2D_NONE;
+    args->owns->play->span = (R2dSheetSpan){0};
+    args->owns->play->loop_ends[0] = REDDO2D_NONE;
+    args->owns->play->loop_ends[1] = REDDO2D_NONE;
     job_ring_run(args->state->jobs->ring, args->state->jobs->changes_cleared, NULL);
     job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
-    skeleton_move_position_put(&(SkeletonMoveCfg){
-        .state = args->state, .own_play = args->own_play, .own_playback = args->own_playback, .at = 0u, .part = 0u});
+    skeleton_move_position_put(&(SkeletonMoveCfg){.state = args->state, .owns = args->owns, .at = 0u, .part = 0u});
     return 1;
 }

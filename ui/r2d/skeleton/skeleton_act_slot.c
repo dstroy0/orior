@@ -5,18 +5,18 @@
 
 void skeleton_act_constraint_picks_followed(const SkeletonActCfg *args)
 {
-    (*args->own_constraint_picks_last) = (*args->own_constraint_picks);
+    (*args->owns->constraint_picks_last) = (*args->owns->constraint_picks);
     EMBED_CALL(r2d_skeleton_constraint_picks.followed, R2dSkeletonConstraintPicksCfg, .skeleton_read = args->skeleton,
-               .picks_read = args->own_constraint_picks_last, .picks_out = args->own_constraint_picks);
+               .picks_read = args->owns->constraint_picks_last, .picks_out = args->owns->constraint_picks);
 }
 
 void skeleton_act_deform_states(const SkeletonActCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     const int animate = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->span.frames != 0u);
-    for (unsigned int row = 0u; row < args->own_tree->rows; row += 1u)
+    for (unsigned int row = 0u; row < args->owns->tree->rows; row += 1u)
     {
-        const unsigned int shape = args->own_tree->tree_shapes[row];
+        const unsigned int shape = args->owns->tree->tree_shapes[row];
         const int keyed = skeleton_read_mark_held(&(SkeletonReadCfg){
             .state = args->state,
             .mark = R2D_SKELETON_DEFORM_MARK(shape, skeleton_read_place(&(SkeletonReadCfg){.state = args->state}))});
@@ -26,14 +26,14 @@ void skeleton_act_deform_states(const SkeletonActCfg *args)
                        .words = R2D_SKELETON_DEFORM_WORDS, .at = shape)
                 ? R2D_SKELETON_EDITOR_KEY_CHANGED
                 : held;
-        args->own_tree->tree[row].key_state =
+        args->owns->tree->tree[row].key_state =
             (animate && (shape != REDDO2D_NONE)) ? state : R2D_SKELETON_EDITOR_KEY_OFF;
     }
 }
 
 void skeleton_act_drawn_laid(const SkeletonActCfg *args)
 {
-    SkeletonDrawn *const drawn = args->own_drawn;
+    SkeletonDrawn *const drawn = args->owns->drawn;
     if (drawn->row >= args->state->tree->rows)
     {
         return;
@@ -62,23 +62,22 @@ void skeleton_act_drawn_laid(const SkeletonActCfg *args)
 
 void skeleton_act_slot_shown(const SkeletonActCfg *args)
 {
-    skeleton_call_slot_followed(
-        &(SkeletonCallCfg){.state = args->state, .own_physics = args->own_physics, .own_slot = args->own_slot});
+    skeleton_call_slot_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
     *args->shown_out_slot_shown = (R2dSkeletonSlotShown){0};
     const unsigned int slot = args->state->picked->slot_picked;
-    if (slot >= args->own_slot->count)
+    if (slot >= args->owns->slot->count)
     {
         return;
     }
     args->shown_out_slot_shown->offered = 1;
     args->shown_out_slot_shown->color =
-        EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg, .channels = args->own_slot->now[slot],
+        EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg, .channels = args->owns->slot->now[slot],
                    .count = R2D_SKELETON_SLOT_LIGHTS);
     args->shown_out_slot_shown->dark = EMBED_CALL(r2d_skeleton_color.packed, R2dSkeletonColorCfg,
-                                                  .channels = &args->own_slot->now[slot][R2D_SKELETON_SLOT_LIGHTS],
+                                                  .channels = &args->owns->slot->now[slot][R2D_SKELETON_SLOT_LIGHTS],
                                                   .count = R2D_SKELETON_SLOT_CHANNELS - R2D_SKELETON_SLOT_LIGHTS);
-    args->shown_out_slot_shown->tinted = args->own_slot->tinted[slot] != 0u;
-    args->shown_out_slot_shown->blend = args->own_slot->blend[slot];
+    args->shown_out_slot_shown->tinted = args->owns->slot->tinted[slot] != 0u;
+    args->shown_out_slot_shown->blend = args->owns->slot->blend[slot];
     const int animates = skeleton_read_inherit_animates(&(SkeletonReadCfg){.state = args->state});
     const int separate =
         animates && skeleton_read_separate_faded(&(SkeletonReadCfg){.state = args->state, .slot = slot});
@@ -99,10 +98,10 @@ void skeleton_act_visible_states(const SkeletonActCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     const int animate = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (args->state->play->span.frames != 0u);
-    for (unsigned int row = 0u; row < args->own_tree->rows; row += 1u)
+    for (unsigned int row = 0u; row < args->owns->tree->rows; row += 1u)
     {
-        R2dSkeletonTreeRow *const held = &args->own_tree->tree[row];
-        const unsigned int place = args->own_tree->tree_places[row];
+        R2dSkeletonTreeRow *const held = &args->owns->tree->tree[row];
+        const unsigned int place = args->owns->tree->tree_places[row];
         const int attached = (held->kind == REDDO2D_TREE_ATTACHMENT) && (place < REDDO2D_ATTACHMENTS) &&
                              (args->state->visible->slot_of[place] < args->state->visible->slots);
         const int shown =

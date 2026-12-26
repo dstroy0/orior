@@ -11,7 +11,7 @@ unsigned int skeleton_call_tree_row_lined(const SkeletonCallCfg *args)
 void skeleton_call_choose_skeleton_read(const SkeletonCallCfg *args)
 {
     Reddo2dPose *const pose = skeleton_work_pose_made(
-        &(SkeletonWorkCfg){.state = args->state, .own_physics = args->own_physics, .skeleton = args->skeleton});
+        &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
     if (pose == NULL)
     {
         return;
@@ -38,7 +38,7 @@ int skeleton_call_files_browsing_called(const SkeletonCallCfg *args)
     {
         return 0;
     }
-    (*args->own_files_browsing) = kind;
+    (*args->owns->files_browsing) = kind;
     return 1;
 }
 
@@ -64,10 +64,10 @@ unsigned int skeleton_call_tree_row_one(const SkeletonCallCfg *args)
 
 void skeleton_call_row_sets_emptied(const SkeletonCallCfg *args)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->own_row_sets, .val = 0, .bytes = sizeof((*args->own_row_sets)));
-    args->own_row_sets->node = REDDO2D_NONE;
-    args->own_row_sets->cursor = REDDO2D_NONE;
-    args->own_row_sets->held = REDDO2D_NONE;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->row_sets, .val = 0, .bytes = sizeof((*args->owns->row_sets)));
+    args->owns->row_sets->node = REDDO2D_NONE;
+    args->owns->row_sets->cursor = REDDO2D_NONE;
+    args->owns->row_sets->held = REDDO2D_NONE;
 }
 
 void skeleton_call_tree_animation_read(const SkeletonCallCfg *args)
@@ -244,11 +244,10 @@ void skeleton_call_files_images_made(const SkeletonCallCfg *args)
     R2dSkeletonChangeImages *const change = &drop->change;
     if (drop->row == REDDO2D_NONE)
     {
-        Reddo2dPose *const pose =
-            (args->skeleton->count.bones != 0u)
-                ? skeleton_work_pose_made(&(SkeletonWorkCfg){
-                      .state = args->state, .own_physics = args->own_physics, .skeleton = args->skeleton})
-                : NULL;
+        Reddo2dPose *const pose = (args->skeleton->count.bones != 0u)
+                                      ? skeleton_work_pose_made(&(SkeletonWorkCfg){
+                                            .state = args->state, .owns = args->owns, .skeleton = args->skeleton})
+                                      : NULL;
         if (pose != NULL)
         {
             change->bone = 0u;
@@ -297,7 +296,7 @@ void skeleton_call_replace_missing_read(const SkeletonCallCfg *args)
     char folder[PATH_MAX_LEN];
     skeleton_read_folder(&(SkeletonReadCfg){.state = args->state, .folder = folder});
     (void)EMBED_CALL(reddo2d_art.missing, Reddo2dArtCfg, .folder = folder, .skeleton_read = args->skeleton,
-                     .missing_out = args->own_replace->missing, .owner = g_skeleton_owner);
+                     .missing_out = args->owns->replace->missing, .owner = g_skeleton_owner);
 }
 
 void skeleton_call_replace_missing_read_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
@@ -325,15 +324,14 @@ void skeleton_call_replace_read_used(const void *call, const Reddo2dSkeleton *sk
 
 void skeleton_call_replace_missing_found(const SkeletonCallCfg *args)
 {
-    if (((args->own_replace->settings.options >> R2D_SKELETON_REPLACE_MISSING) & 1u) != 0u)
+    if (((args->owns->replace->settings.options >> R2D_SKELETON_REPLACE_MISSING) & 1u) != 0u)
     {
         R2dSkeletonTreeEditRead read = {.action = R2D_SKELETON_TREE_NONE};
         skeleton_text_used(&(SkeletonTextCfg){
             .key = args->state->editor->key,
             .use = skeleton_text_use,
-            .context =
-                &(SkeletonTextUse){skeleton_call_replace_missing_read_used,
-                                   &(SkeletonCallCfg){.state = args->state, .own_replace = args->own_replace}, &read},
+            .context = &(SkeletonTextUse){skeleton_call_replace_missing_read_used,
+                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
             .run = &read.run});
     }
 }
@@ -341,7 +339,7 @@ void skeleton_call_replace_missing_found(const SkeletonCallCfg *args)
 int skeleton_call_rows_held_called(const SkeletonCallCfg *args)
 {
     const int graph = skeleton_read_foot(&(SkeletonReadCfg){.state = args->state}) == R2D_SKELETON_EDITOR_GRAPH;
-    args->own_row_sets->held = REDDO2D_NONE;
+    args->owns->row_sets->held = REDDO2D_NONE;
     if (args->args_read->at >= (graph ? args->state->graph->graph_rows : args->state->dopesheet->sheet_rows))
     {
         return 0;
@@ -350,10 +348,10 @@ int skeleton_call_rows_held_called(const SkeletonCallCfg *args)
     const unsigned int target =
         graph ? args->state->graph->graph[args->args_read->at].target : args->state->dopesheet->sheet[args->args_read->at].target;
     const int bone = (kind == REDDO2D_DOPESHEET_RECORD) && (REDDO2D_SKELETON_KIND(target) == REDDO2D_SKELETON_BONE);
-    args->own_row_sets->held = bone ? target : REDDO2D_NONE;
-    args->own_row_sets->held_line =
-        graph ? args->state->graph->graph[args->args_read->at].item : args->state->dopesheet->sheet[args->args_read->at].item;
-    args->own_row_sets->held_moved = 0;
+    args->owns->row_sets->held = bone ? target : REDDO2D_NONE;
+    args->owns->row_sets->held_line = graph ? args->state->graph->graph[args->args_read->at].item
+                                            : args->state->dopesheet->sheet[args->args_read->at].item;
+    args->owns->row_sets->held_moved = 0;
     return bone;
 }
 
@@ -387,7 +385,7 @@ void skeleton_call_selects_read(const SkeletonCallCfg *args)
 
 void skeleton_call_selects_followed(const SkeletonCallCfg *args)
 {
-    SkeletonSelects *const selects = args->own_selects;
+    SkeletonSelects *const selects = args->owns->selects;
     // a box on now selects at its release
     if (args->state->picks->bone_boxing)
     {
@@ -414,7 +412,7 @@ void skeleton_call_selects_followed(const SkeletonCallCfg *args)
 
 void skeleton_call_selects_cleared(const SkeletonCallCfg *args)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->own_selects, .val = 0, .bytes = sizeof((*args->own_selects)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->selects, .val = 0, .bytes = sizeof((*args->owns->selects)));
 }
 
 void skeleton_call_lists_scrolled_called(const SkeletonCallCfg *args)
@@ -426,10 +424,11 @@ void skeleton_call_lists_scrolled_called(const SkeletonCallCfg *args)
     const unsigned int count =
         skeleton_read_lists_shown(&(SkeletonReadCfg){.state = args->state}).count[args->args_read->at];
     // a turn of the wheel is a few rows, far inside an int
-    const long long first = (long long)args->own_skins->first[args->args_read->at] + (long long)args->args_read->rows;
+    const long long first = (long long)args->owns->skins->first[args->args_read->at] + (long long)args->args_read->rows;
     const long long last = (count > 0u) ? (long long)(count - 1u) : 0LL;
     // the first entry lies from 0 to the last one
-    args->own_skins->first[args->args_read->at] = (unsigned int)((first < 0LL) ? 0LL : ((first > last) ? last : first));
+    args->owns->skins->first[args->args_read->at] =
+        (unsigned int)((first < 0LL) ? 0LL : ((first > last) ? last : first));
 }
 
 unsigned int skeleton_call_skin_new_written(const SkeletonCallCfg *args)
