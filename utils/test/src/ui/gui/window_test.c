@@ -139,9 +139,23 @@ static struct
     unsigned long long ended_ms;
 } s_stepped;
 
+// A step of this many milliseconds writes a note with the processor time of the process in it. A long step with little
+// processor time is a wait on the system, and one with much of it is work of the program
+#define STEP_LONG_MS 2000ULL
+
+// the processor time that the process used so far, in milliseconds, 0 where the system does not say
+static unsigned long long processor_ms(void)
+{
+    ProcessMemory measured;
+    return EMBED_CALL(pid_internal.process_memory, PidCtx, .pid = process_own(), .memory = &measured)
+               ? (measured.processor_us / 1000ULL)
+               : 0ULL;
+}
+
 // the window stepped once and its tick run, as the view's thread runs them
 static void stepped(void)
 {
+    const unsigned long long processor_from_ms = processor_ms();
     const unsigned long long from_ms = clock_milliseconds();
     EMBED_CALL(gui_window_table.step, GuiWindowCfg, .window = &s_window);
     const unsigned long long stepped_ms = clock_milliseconds();
@@ -155,6 +169,19 @@ static void stepped(void)
     s_stepped.tick_ms = (tick_ms > s_stepped.tick_ms) ? tick_ms : s_stepped.tick_ms;
     s_stepped.between_ms = (between_ms > s_stepped.between_ms) ? between_ms : s_stepped.between_ms;
     s_stepped.ended_ms = ended_ms;
+    if ((ended_ms - from_ms) >= STEP_LONG_MS)
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  long step ");
+        mmgr_line_decimal(&engine_note.line, step_ms, 1u);
+        mmgr_line_put(&engine_note.line, " ms, tick ");
+        mmgr_line_decimal(&engine_note.line, tick_ms, 1u);
+        mmgr_line_put(&engine_note.line, " ms, processor ");
+        mmgr_line_decimal(&engine_note.line, processor_ms() - processor_from_ms, 1u);
+        mmgr_line_put(&engine_note.line, " ms\n");
+        engine_note_written(&engine_note);
+    }
 }
 
 // The longest time between two wakes of the thread that waits PULSE_MS at a time while an ask runs. The thread touches

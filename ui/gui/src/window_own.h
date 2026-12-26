@@ -50,6 +50,8 @@ void window_own_tool_toggle(const GuiWindowCtx *args);
 int window_own_trust_ask(const GuiWindowCtx *args);
 // the view on display taken anew, with its text changed where `edited`
 void window_own_view_take(const GuiWindowCtx *args);
+// the row of the tabs moved to show the tabs from `pixels`, between its ends
+void window_own_tabs_slide(const GuiWindowCtx *args);
 // the panes laid out as the CLI has them now
 void window_own_panes_follow(void);
 // the marks of the saved files taken, as a save ends

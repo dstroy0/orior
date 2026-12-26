@@ -39,6 +39,14 @@ void gui_press_over(const GuiPressCfg *args)
 void gui_press_grip(const GuiPressCfg *args)
 {
     s_press.grip = args->grip;
+    s_press.terminal_height = 0u;
+}
+
+int gui_press_height(const GuiPressCfg *args)
+{
+    const int moved = args->height != s_press.terminal_height;
+    s_press.terminal_height = args->height;
+    return moved;
 }
 
 void gui_press_column(const GuiPressCfg *args)

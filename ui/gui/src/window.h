@@ -139,7 +139,6 @@ typedef struct WindowWindow
     int recolored;
     unsigned int terminal_columns[2];
     unsigned int terminal_rows[2];
-    unsigned int terminal_height;
 } WindowWindow;
 
 // The window begun: its glyphs read, its palette the dark scheme, and its parts empty. Returns 1, or 0 with the reason

@@ -140,6 +140,7 @@
 #include "window_panes.h"
 #include "window_pointer.h"
 #include "window_results.h"
+#include "window_scrolls.h"
 #include "window_settings.h"
 #include "window_texts.h"
 #include "wordmark.h"
@@ -176,9 +177,7 @@ static void window_frames_taken(void);
 static void window_frames_given(void);
 static void window_terminal_take(const GuiWindowCtx *args);
 static void window_pane_read_event(const GuiWindowCtx *args);
-static void window_scroll_units(const GuiWindowCtx *args);
 static void window_view_take(const GuiWindowCtx *args);
-static void window_scroll_to(const GuiWindowCtx *args);
 static void window_view_resize(const GuiWindowCtx *args);
 static void window_autohide(const GuiWindowCtx *args);
 static void window_terminal(const GuiWindowCtx *args);
@@ -713,20 +712,6 @@ static void window_pane_read_event(const GuiWindowCtx *args)
 
 // every view with changes not saved saved, as a pane's action asks before it runs the tree's code
 
-EMBED_INLINE void window_scroll_damage(const GuiWindowCtx *args);
-
-// a line's height and a cell's width of the editor's code, in pixels at the frame's scale, into `line_out` and
-// `cell_out`
-static void window_scroll_units(const GuiWindowCtx *args)
-{
-    const WindowWindow *const window = args->window_read;
-    const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                                       .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
-    *args->line_out =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = window->frame.scale);
-    *args->cell_out = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
-}
-
 // The displayed view's frame and map taken anew in place of those it gave back, and its names table's count read.
 // Then the displayed pane's data where the view's change reaches it. `edited` is 1 where the text changed, which the
 // map's lines show no more. A take where the view only scrolled, `on` 1, marks the scroll's part of the frame changed.
@@ -905,73 +890,13 @@ static void window_view_take(const GuiWindowCtx *args)
     EMBED_CALL(window_beside_take, GuiWindowCtx, .window = window);
     if (args->on)
     {
-        EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window_read = window);
         EMBED_CALL(gui_redraw.damage_add, GuiRedrawCfg, .rect = window->frame.split);
     }
     else
     {
         gui_redraw.owe();
     }
-}
-
-// The part of the frame a scroll changes: the editor's text and gutter, its two scrollbars and the map's column
-EMBED_INLINE void window_scroll_damage(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const WindowFrame *const frame = &window->frame;
-    const Rect area = {frame->editor.x, frame->editor.y, frame->editor.width + frame->editor_bar.width,
-                       frame->editor.height + frame->editor_bar_across.height};
-    EMBED_CALL(gui_redraw.damage_add, GuiRedrawCfg, .rect = area);
-    EMBED_CALL(gui_redraw.damage_add, GuiRedrawCfg, .rect = frame->map);
-}
-
-// The scroll sent toward `down` and `across` pixels, with the part of the frame it changes. `on` 1 eases it there
-static void window_scroll_to(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    int line = 0;
-    float cell = 0.0f;
-    EMBED_CALL(window_scroll_units, GuiWindowCtx, .window_read = window, .line_out = &line, .cell_out = &cell);
-    EMBED_CALL(gui_scroll.to, GuiScrollCfg, .line = line, .cell = cell, .columns = window->columns, .on = args->on,
-               .down = args->down, .across = args->across);
-    EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
-}
-
-// One step of the autoscroll and of the scroll at a frame. A thumb's drag puts the view at its line first. Then the
-// scroll moves, and the window takes the view's frame anew where the view moved. The editor draws the part of a line
-// past them
-EMBED_INLINE void window_scroll_step(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    int line = 0;
-    float cell = 0.0f;
-    EMBED_CALL(window_scroll_units, GuiWindowCtx, .window_read = window, .line_out = &line, .cell_out = &cell);
-    if (EMBED_CALL(gui_autoscroll.step, GuiScrollCfg, .line = line, .cell = cell, .columns = window->columns))
-    {
-        EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
-    }
-    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    if (!gui_scroll.state()->moving || (key == NULL) ||
-        (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) || (line <= 0) || (cell <= 0.0f))
-    {
-        gui_scroll.stop();
-        return;
-    }
-    if (EMBED_CALL(gui_scroll.drag_send, GuiScrollCfg, .key = key))
-    {
-        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 1);
-        if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
-        {
-            return;
-        }
-    }
-    unsigned long long left = 0ULL;
-    if (EMBED_CALL(gui_scroll.step, GuiScrollCfg, .key = key, .line = line, .cell = cell, .left_out = &left))
-    {
-        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 1);
-    }
-    EMBED_CALL(gui_scroll.placed, GuiScrollCfg, .line = line, .cell = cell, .left = left);
-    EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
 }
 
 // The editor's size goes to the view displayed, and the count of titles the bar shows goes to the menus, where either
@@ -1281,7 +1206,7 @@ static void window_tick_called(const GuiWindowCfg *args)
 {
     // the autoscroll moves the scroll first, then the editor's scroll steps once a frame, whatever turned or dragged it
     // since the last
-    EMBED_CALL(window_scroll_step, GuiWindowCtx, .window = args->window);
+    EMBED_CALL(window_scroll_step, GuiWindowCtx, .window_read = args->window);
     const unsigned long long now_ms = clock_milliseconds();
     cli_save_commands_step(now_ms);
     window_saved_done(args->window);
@@ -1992,7 +1917,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         break;
     case GUI_HIT_TAB_CLOSE:
         cli_tab_commands_close(hit->index);
-        window_tab_wish_done(args);
+        EMBED_CALL(window_tab_wish_done, GuiWindowCtx, .window_read = window);
         gui_redraw.owe();
         break;
     case GUI_HIT_TAB_GROUP:
@@ -2231,7 +2156,7 @@ static void window_wheel(const InputHandlerCfg *args)
             ((double)args->input->wheel_across + (sideways ? (double)args->input->wheel_down : 0.0)) * notch;
         EMBED_CALL(gui_scroll.wheel, GuiScrollCfg, .line = line, .cell = cell, .columns = window->columns, .down = down,
                    .across = across, .on = sideways);
-        EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window_read = window);
     }
 }
 
@@ -2295,33 +2220,6 @@ EMBED_INLINE void window_middle_press(const GuiWindowCtx *args)
     }
 }
 
-// The terminal's height for its top edge dragged to y, in the page's pixels. It stays between its least and its max
-// as the frame lays it out, and goes to the terminal where it moved
-EMBED_INLINE void window_terminal_drag(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const WindowFrame *const frame = &window->frame;
-    const int foot = frame->terminal.y + frame->terminal.height;
-    const int scale = (frame->scale > 0) ? frame->scale : SCALE_ONE;
-    // a height in the frame's pixels comes back to the page's at the scale
-    const int asked = ((foot - args->y) * SCALE_ONE) / scale;
-    // the window's height in the page's pixels, of which the panel takes no more than its share and what leaves the
-    // views their least
-    const int window_height = ((int)frame->height * SCALE_ONE) / scale;
-    const int share = (window_height * TERMINAL_MAX_PERCENT) / 100;
-    const int leaves = window_height - TERMINAL_SHELL_MIN;
-    const int max = (share < leaves) ? share : leaves;
-    const int bounded = (asked < max) ? asked : max;
-    const int height = (bounded > TERMINAL_MIN) ? bounded : TERMINAL_MIN;
-    // the height is not negative
-    if ((unsigned int)height != window->terminal_height)
-    {
-        window->terminal_height = (unsigned int)height;
-        terminal_tabs_height(&(TerminalTabsCfg){.height = (unsigned int)height});
-        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
-    }
-}
-
 // The preview's share of the editor's width for its left edge dragged to x, in thousandths of the editor and the
 // preview together. The frame keeps each side its least width. The editor and the preview take their new sizes at once
 EMBED_INLINE void window_preview_drag(const GuiWindowCtx *args)
@@ -2352,101 +2250,6 @@ EMBED_INLINE void window_preview_drag(const GuiWindowCtx *args)
     }
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
     gui_redraw.owe();
-}
-
-// The view's first line `row` put down, or `on` across its first cell column. A thumb's drag, `edited` 1, puts the view
-// there at the next frame. An arrow and the track ease the scroll there
-EMBED_INLINE void window_editor_bar_send(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    int line = 0;
-    float cell = 0.0f;
-    EMBED_CALL(window_scroll_units, GuiWindowCtx, .window_read = window, .line_out = &line, .cell_out = &cell);
-    if (args->on)
-    {
-        // across the scroll counts from the grid's first cell column, and the column is where it goes
-        EMBED_CALL(window_scroll_to, GuiWindowCtx, .window = window, .on = !args->edited,
-                   .down = gui_scroll.state()->down_to, .across = (double)args->row * (double)cell);
-        return;
-    }
-    if (args->edited)
-    {
-        // a thumb's drag puts the view at its line at the next frame
-        EMBED_CALL(gui_scroll.dragged, GuiScrollCfg, .row = args->row);
-        EMBED_CALL(window_scroll_to, GuiWindowCtx, .window = window, .on = 1, .down = gui_scroll.state()->down_to,
-                   .across = gui_scroll.state()->across_to);
-        return;
-    }
-    // an arrow and the track move where the scroll goes down by the lines between the top and their line
-    const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
-    const double from = (frame != NULL) ? (double)frame->top : 0.0;
-    EMBED_CALL(window_scroll_to, GuiWindowCtx, .window = window, .on = 1,
-               .down = gui_scroll.state()->down_to + (((double)args->row - from) * (double)line),
-               .across = gui_scroll.state()->across_to);
-}
-
-// A press at x, y on the editor's scrollbar down, `on` 0, or across, 1. An arrow moves the view one line or one cell,
-// and the track a view's length. The thumb begins a drag, kept where the press took it. It returns 1 where the press
-// was on the scrollbar
-EMBED_INLINE int window_editor_bar_press(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    unsigned long long total = 0ULL;
-    unsigned long long displayed = 0ULL;
-    unsigned long long first = 0ULL;
-    EMBED_CALL(window_editor_bar_numbers, GuiWindowCtx, .window_read = window, .on = args->on, .total_out = &total,
-               .displayed_out = &displayed, .first_out = &first);
-    const unsigned int hit =
-        EMBED_CALL(window_bars.press, WindowBarsCfg, .bar = args->on ? WINDOW_BARS_ACROSS : WINDOW_BARS_DOWN,
-                   .total = total, .displayed = displayed, .first = first, .x = args->x, .y = args->y);
-    if (hit == SCROLLBAR_NONE)
-    {
-        return 0;
-    }
-    if (hit == SCROLLBAR_THUMB)
-    {
-        gui_redraw.owe();
-        return 1;
-    }
-    const unsigned long long page = (displayed != 0ULL) ? displayed : 1ULL;
-    unsigned long long moved;
-    if (hit == SCROLLBAR_UP)
-    {
-        moved = (first > 0ULL) ? first - 1ULL : 0ULL;
-    }
-    else if (hit == SCROLLBAR_DOWN)
-    {
-        moved = first + 1ULL;
-    }
-    else if (hit == SCROLLBAR_ABOVE)
-    {
-        moved = (first > page) ? first - page : 0ULL;
-    }
-    else
-    {
-        moved = first + page;
-    }
-    EMBED_CALL(window_editor_bar_send, GuiWindowCtx, .window = window, .on = args->on, .row = moved);
-    return 1;
-}
-
-// the thumb of the scrollbar a press took dragged to x, y, the view's first line or cell column where it puts it
-EMBED_INLINE void window_editor_bar_drag(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const int across = window_bars.dragged() == WINDOW_BARS_ACROSS;
-    unsigned long long total = 0ULL;
-    unsigned long long displayed = 0ULL;
-    unsigned long long first = 0ULL;
-    EMBED_CALL(window_editor_bar_numbers, GuiWindowCtx, .window_read = window, .on = across, .total_out = &total,
-               .displayed_out = &displayed, .first_out = &first);
-    unsigned long long wanted = first;
-    EMBED_CALL(window_bars.drag, WindowBarsCfg, .total = total, .displayed = displayed, .x = args->x, .y = args->y,
-               .first_out = &wanted);
-    if (wanted != first)
-    {
-        EMBED_CALL(window_editor_bar_send, GuiWindowCtx, .window = window, .on = across, .row = wanted, .edited = 1);
-    }
 }
 
 // the tabs row moved to show the side_menu from `pixels`, retained between the side_menu's start and its end less the
@@ -2503,60 +2306,6 @@ static void window_tabs_follow(const GuiWindowCtx *args)
         }
     }
     EMBED_CALL(window_tabs_slide, GuiWindowCtx, .window = window, .pixels = left);
-}
-
-// A press at x, y on the tabs row's scrollbar. An arrow moves the row by GUI_TABS_STEP pixels, the track by the row's
-// width, and the thumb begins a drag. It returns 1 where the press was on the scrollbar
-EMBED_INLINE int window_tabs_bar_press(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    unsigned long long whole = 0ULL;
-    unsigned long long width = 0ULL;
-    unsigned long long left = 0ULL;
-    EMBED_CALL(window_tabs_bar_numbers, GuiWindowCtx, .window_read = window, .total_out = &whole,
-               .displayed_out = &width, .first_out = &left);
-    if (window->frame.tabs_share < FIXED_ONE)
-    {
-        return 0;
-    }
-    const unsigned int hit = EMBED_CALL(window_bars.press, WindowBarsCfg, .bar = WINDOW_BARS_TABS, .total = whole,
-                                        .displayed = width, .first = left, .x = args->x, .y = args->y);
-    if (hit == SCROLLBAR_NONE)
-    {
-        return 0;
-    }
-    if (hit == SCROLLBAR_THUMB)
-    {
-        gui_redraw.owe();
-        return 1;
-    }
-    const long long step =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TABS_STEP, .scale = window->frame.scale);
-    // the row's width is pixels on the screen, and it fits in a long long
-    const long long page = (long long)width;
-    const long long from = (long long)left;
-    const long long moved = (hit == SCROLLBAR_UP)      ? from - step
-                            : (hit == SCROLLBAR_DOWN)  ? from + step
-                            : (hit == SCROLLBAR_ABOVE) ? from - page
-                                                       : from + page;
-    EMBED_CALL(window_tabs_slide, GuiWindowCtx, .window = window, .pixels = moved);
-    return 1;
-}
-
-// the tabs row's thumb dragged to x, the row moved to show the side_menu where the thumb puts it
-EMBED_INLINE void window_tabs_bar_drag(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    unsigned long long whole = 0ULL;
-    unsigned long long width = 0ULL;
-    unsigned long long left = 0ULL;
-    EMBED_CALL(window_tabs_bar_numbers, GuiWindowCtx, .window_read = window, .total_out = &whole,
-               .displayed_out = &width, .first_out = &left);
-    unsigned long long wanted = left;
-    EMBED_CALL(window_bars.drag, WindowBarsCfg, .total = whole, .displayed = width, .x = args->x, .y = args->y,
-               .first_out = &wanted);
-    // the side_menu is pixels on the screen, and the place fits in a long long
-    EMBED_CALL(window_tabs_slide, GuiWindowCtx, .window = window, .pixels = (long long)wanted);
 }
 
 // the tip gone, as a press, a key, the pointer's leave or the focus's loss takes it
@@ -2636,7 +2385,6 @@ static void window_press(const InputHandlerCfg *args)
     if (EMBED_CALL(window_terminal_grip, GuiWindowCtx, .window_read = window, .x = input->x, .y = input->y))
     {
         EMBED_CALL(gui_press.grip, GuiPressCfg, .grip = GUI_PRESS_GRIP_TERMINAL);
-        window->terminal_height = 0u;
         return;
     }
     if (EMBED_CALL(window_preview_grip, GuiWindowCtx, .window_read = window, .x = input->x, .y = input->y))
@@ -2670,13 +2418,15 @@ static void window_press(const InputHandlerCfg *args)
     }
     // A press on the tabs row's scrollbar moves the row over the side_menu of tabs. A press on either of the editor's
     // scrollbars moves the view over the file's grid. Neither press goes anywhere else
-    if (EMBED_CALL(window_tabs_bar_press, GuiWindowCtx, .window = window, .x = input->x, .y = input->y))
+    if (EMBED_CALL(window_tabs_bar_press, GuiWindowCtx, .window_read = window, .x = input->x, .y = input->y))
     {
         return;
     }
     if (!EMBED_CALL(window_work.is_open, WorkCfg, .work_read = gui_work.here()) &&
-        (EMBED_CALL(window_editor_bar_press, GuiWindowCtx, .window = window, .on = 0, .x = input->x, .y = input->y) ||
-         EMBED_CALL(window_editor_bar_press, GuiWindowCtx, .window = window, .on = 1, .x = input->x, .y = input->y)))
+        (EMBED_CALL(window_editor_bar_press, GuiWindowCtx, .window_read = window, .on = 0, .x = input->x,
+                    .y = input->y) ||
+         EMBED_CALL(window_editor_bar_press, GuiWindowCtx, .window_read = window, .on = 1, .x = input->x,
+                    .y = input->y)))
     {
         return;
     }
@@ -2839,17 +2589,18 @@ static void window_move(const InputHandlerCfg *args)
     }
     if (window_bars.dragged() == WINDOW_BARS_TABS)
     {
-        EMBED_CALL(window_tabs_bar_drag, GuiWindowCtx, .window = window, .x = args->input->x, .y = args->input->y);
+        EMBED_CALL(window_tabs_bar_drag, GuiWindowCtx, .window_read = window, .x = args->input->x, .y = args->input->y);
         return;
     }
     if (window_bars.dragged() != WINDOW_BARS_NONE)
     {
-        EMBED_CALL(window_editor_bar_drag, GuiWindowCtx, .window = window, .x = args->input->x, .y = args->input->y);
+        EMBED_CALL(window_editor_bar_drag, GuiWindowCtx, .window_read = window, .x = args->input->x,
+                   .y = args->input->y);
         return;
     }
     if (gui_press.state()->grip == GUI_PRESS_GRIP_TERMINAL)
     {
-        EMBED_CALL(window_terminal_drag, GuiWindowCtx, .window = window, .y = args->input->y);
+        EMBED_CALL(window_terminal_drag, GuiWindowCtx, .window_read = window, .y = args->input->y);
         return;
     }
     if (gui_press.state()->grip == GUI_PRESS_GRIP_PREVIEW)
@@ -5844,6 +5595,7 @@ WINDOW_OWN(terminal)
 WINDOW_OWN(terminal_take)
 WINDOW_OWN(theme_wish_done)
 WINDOW_OWN(tool_toggle)
+WINDOW_OWN(tabs_slide)
 WINDOW_OWN(view_take)
 
 int window_own_command_run(const GuiWindowCtx *args)

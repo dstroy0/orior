@@ -38,6 +38,8 @@ typedef struct
 // Then whether a press on a view of the work holds it: each move goes to it, until the release. Then whether the right
 // button holds it, and whether the menu of the right press that the view took is still to come. That menu goes nowhere.
 //
+// Then the height that the drag of the terminal's top edge last gave it, 0 for none yet.
+//
 // Last, the presses in a row, the time until which the next one counts with them, and the place of the last one
 typedef struct
 {
@@ -49,6 +51,7 @@ typedef struct
     int work_dragged;
     int work_right;
     int work_menu_skipped;
+    unsigned int terminal_height;
     unsigned int clicks;
     unsigned long long double_click_deadline_ms;
     int clicked_x;
@@ -56,7 +59,7 @@ typedef struct
 } GuiPress;
 
 // What a pixel is on, and whether that is the text of the editor or a screen of the terminal, one past it. Then a
-// pixel, an edge, a column, and whether the right button holds
+// pixel, an edge, a column, whether the right button holds, and a height
 struct GuiPressCfg
 {
     const GuiWindowHit *hit;
@@ -67,6 +70,7 @@ struct GuiPressCfg
     unsigned int grip;
     unsigned int column;
     int right;
+    unsigned int height;
 };
 
 const GuiPress *gui_press_state(void);
@@ -79,6 +83,8 @@ void gui_press_begin(const GuiPressCfg *args);
 void gui_press_over(const GuiPressCfg *args);
 // the edge `grip` gripped, or let go with GUI_PRESS_GRIP_NONE
 void gui_press_grip(const GuiPressCfg *args);
+// the height `height` that the drag of the terminal's top edge gives: 1 where it differs from the last one
+int gui_press_height(const GuiPressCfg *args);
 // the table column line `column` gripped, or let go with 0
 void gui_press_column(const GuiPressCfg *args);
 // The press holds a view of the work until the release. The menu of a press of the right button is then still to come
@@ -97,6 +103,7 @@ typedef struct
     void (*begin)(const GuiPressCfg *args);
     void (*over)(const GuiPressCfg *args);
     void (*grip)(const GuiPressCfg *args);
+    int (*height)(const GuiPressCfg *args);
     void (*column)(const GuiPressCfg *args);
     void (*work_hold)(const GuiPressCfg *args);
     void (*work_release)(void);
@@ -104,14 +111,15 @@ typedef struct
     void (*editor_end)(void);
     void (*terminal_end)(void);
 } GuiPressNs;
-EMBED_TABLE_LAYOUT(GuiPressNs, state, count, begin, over, grip, column, work_hold, work_release, menu_take, editor_end,
-                   terminal_end);
+EMBED_TABLE_LAYOUT(GuiPressNs, state, count, begin, over, grip, height, column, work_hold, work_release, menu_take,
+                   editor_end, terminal_end);
 EMBED_TABLE_STORAGE GuiPressNs gui_press EMBED_UNUSED = {
     .state = gui_press_state,
     .count = gui_press_count,
     .begin = gui_press_begin,
     .over = gui_press_over,
     .grip = gui_press_grip,
+    .height = gui_press_height,
     .column = gui_press_column,
     .work_hold = gui_press_work_hold,
     .work_release = gui_press_work_release,
