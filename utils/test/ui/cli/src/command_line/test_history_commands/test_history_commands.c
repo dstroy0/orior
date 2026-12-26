@@ -33,6 +33,8 @@ static char s_other[64];
 static char s_text[64];
 static unsigned long long s_at;
 static int s_opens;
+// 1 where the diff view waits for git
+static int s_waits;
 static const char *s_why;
 // the text of a save, of a file of a commit and of the clipboard, and the saves of the file
 static const char *s_given;
@@ -80,6 +82,7 @@ static int compare_given(const CliDiffViewSourceErrMsgCfg *args)
     name_kept(s_other, sizeof(s_other), args->other_id);
     text_kept(s_text, sizeof(s_text), args->text, args->size);
     mmgr_line_put(args->err_msg, s_why);
+    *args->open_out = s_opens && !s_waits;
     return s_opens;
 }
 
@@ -127,7 +130,7 @@ static const struct
 } s_test_view = {ask_given};
 static const struct
 {
-    int (*open)(const CliDiffViewSourceErrMsgCfg *args);
+    int (*begin)(const CliDiffViewSourceErrMsgCfg *args);
 } s_test_diff = {compare_given};
 static const struct
 {
@@ -205,8 +208,8 @@ void tearDown(void)
 static int ran(const char *name, const char *const *words, unsigned int count)
 {
     int answer = -1;
-    (void)cli_history_commands_command(&(CliViewCommandsCfg){
-        .name = name, .words = words, .count = count, .root = s_tree, .ran_out = &answer});
+    (void)cli_history_commands_command(
+        &(CliViewCommandsCfg){.name = name, .words = words, .count = count, .root = s_tree, .ran_out = &answer});
     return answer;
 }
 
@@ -248,6 +251,11 @@ void test_a_commit_compares_with_the_file_or_a_second_commit(void)
     TEST_ASSERT_EQUAL_STRING("a.c", s_path);
     TEST_ASSERT_EQUAL_STRING("1234", s_id);
     (void)cli_view_commands_over_taken();
+    // a comparison that waits for git opens nothing yet
+    s_waits = 1;
+    TEST_ASSERT_EQUAL_INT(1, ran("commit-compare", words, 2u));
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_NONE, cli_view_commands_over_taken());
+    s_waits = 0;
     s_opens = 0;
     TEST_ASSERT_EQUAL_INT(0, ran("commit-compare", words, 2u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.compare-failed"), s_notice);

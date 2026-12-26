@@ -200,8 +200,10 @@ static int file_compare(const CliViewCommandsCfg *args)
     }
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = args->root,
-                   .source = CLI_DIFF_VIEW_FILES, .path = other, .other_path = file_first(args), .err_msg = &err_msg))
+    int open = 0;
+    if (EMBED_CALL(cli_diff_view_source_err_msg.begin, CliDiffViewSourceErrMsgCfg, .root = args->root,
+                   .source = CLI_DIFF_VIEW_FILES, .path = other, .other_path = file_first(args), .err_msg = &err_msg,
+                   .open_out = &open))
     {
         cli_view_commands_over_set(CLI_VIEW_OVER_CHANGES);
     }

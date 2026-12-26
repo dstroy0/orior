@@ -13,6 +13,7 @@ extern void test_the_steps_wrap_and_follow_the_row_in_view(void);
 extern void test_a_file_the_last_commit_lacks_puts_every_line_in(void);
 extern void test_a_file_that_does_not_differ_positions_no_row(void);
 extern void test_commits_parents_the_clipboard_and_files_pair_their_texts(void);
+extern void test_a_worker_reads_git_and_the_last_ask_is_the_comparison_that_opens(void);
 extern void test_white_space_set_aside_positions_lines_level_and_saves_its_setting(void);
 extern void test_texts_too_far_apart_answer_their_sentence(void);
 
@@ -94,6 +95,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_commits_parents_the_clipboard_and_files_pair_their_texts");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_worker_reads_git_and_the_last_ask_is_the_comparison_that_opens");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_white_space_set_aside_positions_lines_level_and_saves_its_setting");
       UNITY_PRINT_EOL();
       UnityPrint("  test_texts_too_far_apart_answer_their_sentence");
@@ -109,8 +112,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_the_last_commit_lacks_puts_every_line_in, "test_a_file_the_last_commit_lacks_puts_every_line_in", 224);
   run_test(test_a_file_that_does_not_differ_positions_no_row, "test_a_file_that_does_not_differ_positions_no_row", 236);
   run_test(test_commits_parents_the_clipboard_and_files_pair_their_texts, "test_commits_parents_the_clipboard_and_files_pair_their_texts", 246);
-  run_test(test_white_space_set_aside_positions_lines_level_and_saves_its_setting, "test_white_space_set_aside_positions_lines_level_and_saves_its_setting", 297);
-  run_test(test_texts_too_far_apart_answer_their_sentence, "test_texts_too_far_apart_answer_their_sentence", 338);
+  run_test(test_a_worker_reads_git_and_the_last_ask_is_the_comparison_that_opens, "test_a_worker_reads_git_and_the_last_ask_is_the_comparison_that_opens", 326);
+  run_test(test_white_space_set_aside_positions_lines_level_and_saves_its_setting, "test_white_space_set_aside_positions_lines_level_and_saves_its_setting", 372);
+  run_test(test_texts_too_far_apart_answer_their_sentence, "test_texts_too_far_apart_answer_their_sentence", 412);
 
   return UNITY_END();
 }

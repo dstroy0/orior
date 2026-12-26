@@ -13,6 +13,7 @@
 #include "../editor/files.h"
 #include "../editor/history.h"
 #include "git.h"
+#include "git_work.h"
 
 // no line on a row's side, and the max bytes of the where sentence with its end
 #define CLI_DIFF_VIEW_NONE 0xffffffffu
@@ -232,6 +233,9 @@ void cli_diff_view_option_get(const CliDiffViewOptionOnCfg *args)
     cli_diff_view_jobs_run(cli_diff_view_option_get_job, &job);
 }
 
+// the lines of the open view compared again, and its rows laid again (below). 1, or 0 where the cells cannot meet it
+static int cli_diff_view_compared_again(void);
+
 static unsigned int cli_diff_view_option_toggle_run(const CliDiffViewOptionOnCfg *args)
 {
     CliDiffView *const view = &s_cli_diff_view;
@@ -264,41 +268,7 @@ static unsigned int cli_diff_view_option_toggle_run(const CliDiffViewOptionOnCfg
                                                                      .bytes = sizeof(positioned)});
     }
     const unsigned int right_at = (args->at < view->rows) ? positioned.right_at : 0u;
-    err_msg.at = 0ULL;
-    // the view's sources copied out before the open releases them: the texts into this call's bytes, the clipboard's
-    // text into a cell of this call
-    char root[PATH_MAX_LEN];
-    char path[PATH_MAX_LEN];
-    char other_path[PATH_MAX_LEN];
-    char id[NAME_MAX_LEN];
-    char other_id[NAME_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = root, .src = view->root, .bytes = sizeof(root)});
-    memor.cpy(&(MemoriaCfg){.dst = path, .src = view->path, .bytes = sizeof(path)});
-    memor.cpy(&(MemoriaCfg){.dst = other_path, .src = view->other_path, .bytes = sizeof(other_path)});
-    memor.cpy(&(MemoriaCfg){.dst = id, .src = view->id, .bytes = sizeof(id)});
-    memor.cpy(&(MemoriaCfg){.dst = other_id, .src = view->other_id, .bytes = sizeof(other_id)});
-    const int has_other_path = view->has_other_path;
-    const int has_id = view->has_id;
-    const int has_other_id = view->has_other_id;
-    const unsigned long long size = view->size;
-    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_diff_view_owner);
-    if (text == NULL)
-    {
-        return 0u;
-    }
-    if ((size != 0ULL) && (view->text_cell != NULL))
-    {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = view->text_cell, .offset = 0ULL, .dst = text, .bytes = size});
-    }
-    text[size] = '\0';
-    const int opened =
-        EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = root, .source = view->source,
-                   .path = path, .other_path = has_other_path ? other_path : NULL, .id = has_id ? id : NULL,
-                   .other_id = has_other_id ? other_id : NULL, .at_ms = view->at_ms, .text = text, .size = size,
-                   .err_msg = &err_msg);
-    g_platform_guard->buf_release(text, g_diff_view_owner);
-    if (!opened)
+    if (!cli_diff_view_compared_again())
     {
         return 0u;
     }
@@ -709,6 +679,50 @@ typedef struct
     char keyed[PATH_MAX_LEN + sizeof(DIFF_VIEW_KEY)];
 } DiffViewSide;
 
+// What git reads for a comparison. The older of two commits is `id` where `older` is 1. The left and the right side of
+// the sides sentence come next, each a commit or a parent, empty where the source has none. Then the text of each side
+// that git has, the older side first, `size` bytes in a movable cell. `read` is 1 where git has the text, and an empty
+// text has no cell
+typedef struct
+{
+    int older;
+    char left[DIFF_VIEW_SIDE_MAX];
+    char right[DIFF_VIEW_SIDE_MAX];
+    const CarcerMovableEntry *text_cell[2];
+    unsigned long long size[2];
+    int read[2];
+} DiffViewGit;
+
+// A comparison that a caller asks for: its source, the tree, the file, and the commits
+typedef struct
+{
+    unsigned int source;
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char id[NAME_MAX_LEN];
+    char other_id[NAME_MAX_LEN];
+} DiffViewAsk;
+
+// The read of git for a comparison. While `work` goes on, the worker alone uses `ask`, `git`, `gathered`, `why` and
+// `why_length`. The window's thread alone uses the rest: the ask that takes the place of the one that goes on, and
+// whether one waits. `here` is 1 where the window's thread did the read, because no worker runs. `passed` is 1 where a
+// comparison that needs no git opened after the ask
+typedef struct
+{
+    CliGitWork work;
+    DiffViewAsk ask;
+    DiffViewGit git;
+    int gathered;
+    char why[ERR_MSG_MAX_LEN];
+    unsigned long long why_length;
+    DiffViewAsk next;
+    int waits;
+    int here;
+    int passed;
+} DiffViewRead;
+
+static DiffViewRead s_diff_read;
+
 // The changes that the diff passes: four numbers each, the newer text's first line and the line after its last, then
 // the older's. Also how many, and how many fit
 typedef struct
@@ -740,6 +754,9 @@ typedef struct
     CliDiffViewSide *side_out;
     unsigned long long *offset;
     const CarcerMovableEntry *cell;
+    DiffViewGit *git_out;
+    const DiffViewGit *git;
+    unsigned int at;
 } DiffViewCtx;
 
 // the movable cell `cell` of the view released where one is
@@ -872,7 +889,7 @@ EMBED_INLINE void stamp_put(const DiffViewCtx *args)
 }
 
 // the bar's label, the sides sentence and the sentence for texts that do not differ, written for `source` and `path`.
-// Each ends with a 0, one after another, into `out`. Also whether commit `id` is the older of two, into `on`
+// Each ends with a 0, one after another, into `out`. The commits in them come from `git`
 EMBED_INLINE void sentences_written(const DiffViewCtx *args)
 {
     const CliDiffViewSourceErrMsgCfg *const source = args->source;
@@ -894,23 +911,17 @@ EMBED_INLINE void sentences_written(const DiffViewCtx *args)
     switch (source->source)
     {
     case CLI_DIFF_VIEW_HEAD:
-        sides = args->on ? "diff-view-open.last-commit-then-working" : "diff-view-open.not-in-last-commit";
+        sides = "diff-view-open.last-commit-then-working";
         same = "diff-view-open.no-changes-since-commit";
         break;
     case CLI_DIFF_VIEW_COMMIT:
-        EMBED_CALL(commit_by, DiffViewCtx, .out = &left_line, .root = source->root, .id = source->id);
+        mmgr_line_put(&left_line, args->git->left);
         sides = "diff-view-open.commit-then-working";
         break;
     case CLI_DIFF_VIEW_COMMITS:
-        EMBED_CALL(commit_by, DiffViewCtx, .out = &left_line, .root = source->root,
-                   .id = args->on ? source->id : source->other_id);
-        EMBED_CALL(commit_by, DiffViewCtx, .out = &right_line, .root = source->root,
-                   .id = args->on ? source->other_id : source->id);
-        sides = "diff-view-open.then";
-        break;
     case CLI_DIFF_VIEW_PARENT:
-        EMBED_CALL(parent_put, DiffViewCtx, .out = &left_line, .root = source->root, .id = source->id);
-        EMBED_CALL(commit_by, DiffViewCtx, .out = &right_line, .root = source->root, .id = source->id);
+        mmgr_line_put(&left_line, args->git->left);
+        mmgr_line_put(&right_line, args->git->right);
         sides = "diff-view-open.then";
         break;
     case CLI_DIFF_VIEW_CLIPBOARD:
@@ -1026,20 +1037,18 @@ EMBED_INLINE void file_side(const DiffViewCtx *args)
     side->size = 0ULL;
 }
 
-// the side of a text that git or the history reads, with `file` the source that it reads it for. That is the file as
-// the last commit has it, as commit `id` has it, or as its first parent has it. Else the open view's snapshot. It goes
-// into a cell of the read alone. Returns 1 where the code read it, or 0 with the side absent and the reason in
+// The text of git for the side `at` of a comparison, read into a movable cell of `git_out`. The source `file` says
+// which: the file as the last commit has it, as commit `id` has it, or as its first parent has it. 1, or 0 with why in
 // `err_msg`, which may be NULL
-EMBED_INLINE int read_side(const DiffViewCtx *args)
+static int git_text_read(const DiffViewCtx *args)
 {
-    DiffViewSide *const side = args->side;
-    side->absent = 1;
-    side->scratch = g_platform_guard->temporary_buf_alloc(DIFF_VIEW_TEXT_MAX, g_diff_view_owner);
-    if (side->scratch == NULL)
+    DiffViewGit *const git = args->git_out;
+    char *const scratch = g_platform_guard->temporary_buf_alloc(DIFF_VIEW_TEXT_MAX, g_diff_view_owner);
+    if (scratch == NULL)
     {
         return 0;
     }
-    VerbaLinea out = {side->scratch, DIFF_VIEW_TEXT_MAX, 0ULL};
+    VerbaLinea out = {scratch, DIFF_VIEW_TEXT_MAX, 0ULL};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea quiet = {why, sizeof(why), 0ULL};
     VerbaLinea *const err_msg = (args->err_msg != NULL) ? args->err_msg : &quiet;
@@ -1054,16 +1063,129 @@ EMBED_INLINE int read_side(const DiffViewCtx *args)
         read = EMBED_CALL(cli_git_root_file.text_before, CliGitRootFileCfg, .root = args->root, .file = args->path,
                           .out = &out, .err_msg = err_msg, .id = args->id);
         break;
-    case CLI_DIFF_VIEW_SNAPSHOT:
-        read = EMBED_CALL(cli_history.read, CliHistoryCfg, .root = args->root, .path = args->path, .err_msg = err_msg,
-                          .out = &out, .at = s_cli_diff_view.at_ms);
-        break;
     default:
         read = EMBED_CALL(cli_git_root_file.text_at, CliGitRootFileCfg, .root = args->root, .file = args->path,
                           .out = &out, .err_msg = err_msg, .id = args->id);
         break;
     }
-    if (!read || !mmgr_line_ok(&out))
+    read = read && mmgr_line_ok(&out);
+    if (read && (out.at != 0ULL))
+    {
+        const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(out.at, g_diff_view_owner);
+        read = (cell != NULL) &&
+               g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = scratch, .bytes = out.at});
+        git->text_cell[args->at] = cell;
+        git->size[args->at] = out.at;
+    }
+    git->read[args->at] = read;
+    g_platform_guard->buf_release(scratch, g_diff_view_owner);
+    return read;
+}
+
+// the cells of `git_out` given back, and nothing read in it
+static void git_released(const DiffViewCtx *args)
+{
+    EMBED_CALL(cell_released, DiffViewCtx, .cell = args->git_out->text_cell[0]);
+    EMBED_CALL(cell_released, DiffViewCtx, .cell = args->git_out->text_cell[1]);
+    memor.set(&(MemoriaCfg){.dst = args->git_out, .val = 0, .bytes = sizeof(*args->git_out)});
+}
+
+// whether git reads a part of a comparison of the source `source`
+EMBED_INLINE int git_reads(unsigned int source)
+{
+    return (source == CLI_DIFF_VIEW_HEAD) || (source == CLI_DIFF_VIEW_COMMIT) || (source == CLI_DIFF_VIEW_COMMITS) ||
+           (source == CLI_DIFF_VIEW_PARENT);
+}
+
+// All that git has for the comparison `source` of the file `path`, read into `git_out`, which has nothing read. It uses
+// no state of the view, and thus a worker can run it. 1, or 0 with why in `err_msg` where the comparison cannot open
+static int git_gathered(const DiffViewCtx *args)
+{
+    const CliDiffViewSourceErrMsgCfg *const source = args->source;
+    DiffViewGit *const git = args->git_out;
+    VerbaLinea left = {git->left, sizeof(git->left), 0ULL};
+    VerbaLinea right = {git->right, sizeof(git->right), 0ULL};
+    int gathered = 1;
+    switch (source->source)
+    {
+    case CLI_DIFF_VIEW_HEAD:
+        // a file that the last commit does not have still opens, with no line on the left
+        (void)EMBED_CALL(git_text_read, DiffViewCtx, .git_out = git, .at = 0u, .root = source->root, .path = args->path,
+                         .file = CLI_DIFF_VIEW_HEAD);
+        break;
+    case CLI_DIFF_VIEW_COMMIT:
+        gathered =
+            EMBED_CALL(git_text_read, DiffViewCtx, .git_out = git, .at = 0u, .root = source->root, .path = args->path,
+                       .id = source->id, .file = CLI_DIFF_VIEW_COMMIT, .err_msg = args->err_msg);
+        EMBED_CALL(commit_by, DiffViewCtx, .out = &left, .root = source->root, .id = source->id);
+        break;
+    case CLI_DIFF_VIEW_COMMITS: {
+        git->older =
+            EMBED_CALL(commit_older, DiffViewCtx, .root = source->root, .id = source->id, .other = source->other_id);
+        const char *const older = git->older ? source->id : source->other_id;
+        const char *const newer = git->older ? source->other_id : source->id;
+        gathered =
+            EMBED_CALL(git_text_read, DiffViewCtx, .git_out = git, .at = 0u, .root = source->root, .path = args->path,
+                       .id = older, .file = CLI_DIFF_VIEW_COMMIT, .err_msg = args->err_msg) &&
+            EMBED_CALL(git_text_read, DiffViewCtx, .git_out = git, .at = 1u, .root = source->root, .path = args->path,
+                       .id = newer, .file = CLI_DIFF_VIEW_COMMIT, .err_msg = args->err_msg);
+        EMBED_CALL(commit_by, DiffViewCtx, .out = &left, .root = source->root, .id = older);
+        EMBED_CALL(commit_by, DiffViewCtx, .out = &right, .root = source->root, .id = newer);
+        break;
+    }
+    case CLI_DIFF_VIEW_PARENT:
+        // a file that one of the two does not have still opens, with no line on that side
+        (void)EMBED_CALL(git_text_read, DiffViewCtx, .git_out = git, .at = 0u, .root = source->root, .path = args->path,
+                         .id = source->id, .file = CLI_DIFF_VIEW_PARENT);
+        (void)EMBED_CALL(git_text_read, DiffViewCtx, .git_out = git, .at = 1u, .root = source->root, .path = args->path,
+                         .id = source->id, .file = CLI_DIFF_VIEW_COMMIT);
+        EMBED_CALL(parent_put, DiffViewCtx, .out = &left, .root = source->root, .id = source->id);
+        EMBED_CALL(commit_by, DiffViewCtx, .out = &right, .root = source->root, .id = source->id);
+        break;
+    default:
+        break;
+    }
+    (void)mmgr_line_finish(&left);
+    (void)mmgr_line_finish(&right);
+    return gathered;
+}
+
+// the side `at` of the texts that git gave, copied out of its movable cell into a cell of the read alone. 1, or 0 with
+// the side absent where git has no text for it
+EMBED_INLINE int git_side(const DiffViewCtx *args)
+{
+    DiffViewSide *const side = args->side;
+    const unsigned long long size = args->git->size[args->at];
+    side->absent = 1;
+    side->scratch =
+        args->git->read[args->at] ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_diff_view_owner) : NULL;
+    if (side->scratch == NULL)
+    {
+        return 0;
+    }
+    if (size != 0ULL)
+    {
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = args->git->text_cell[args->at], .dst = side->scratch, .bytes = size});
+    }
+    side->absent = 0;
+    side->text = side->scratch;
+    side->size = size;
+    return 1;
+}
+
+// the side of the open view's snapshot, read from the history into a cell of the read alone. 1, or 0 with the side
+// absent and why in `err_msg`
+EMBED_INLINE int snapshot_side(const DiffViewCtx *args)
+{
+    DiffViewSide *const side = args->side;
+    side->absent = 1;
+    side->scratch = g_platform_guard->temporary_buf_alloc(DIFF_VIEW_TEXT_MAX, g_diff_view_owner);
+    VerbaLinea out = {side->scratch, DIFF_VIEW_TEXT_MAX, 0ULL};
+    if ((side->scratch == NULL) ||
+        !EMBED_CALL(cli_history.read, CliHistoryCfg, .root = args->root, .path = args->path, .err_msg = args->err_msg,
+                    .out = &out, .at = s_cli_diff_view.at_ms) ||
+        !mmgr_line_ok(&out))
     {
         return 0;
     }
@@ -1200,8 +1322,8 @@ EMBED_INLINE void side_written(const DiffViewCtx *args)
     *args->offset = at + (((2ULL * from->used) + 7ULL) & ~7ULL);
 }
 
-// the two sides read for the view's source: the older into `side[0]` and the newer into `side[1]`. The field `on` says
-// whether the last commit holds the file. 1, or 0 with why in `err_msg`
+// the two sides read for the view's source: the older into `side[0]` and the newer into `side[1]`. The texts of the
+// commits are in `git`. 1, or 0 with why in `err_msg`
 EMBED_INLINE int sides_read(const DiffViewCtx *args)
 {
     const CliDiffView *const view = &s_cli_diff_view;
@@ -1210,26 +1332,18 @@ EMBED_INLINE int sides_read(const DiffViewCtx *args)
     switch (view->source)
     {
     case CLI_DIFF_VIEW_HEAD:
-        (void)EMBED_CALL(read_side, DiffViewCtx, .side = older, .root = view->root, .path = view->path,
-                         .file = CLI_DIFF_VIEW_HEAD);
+        (void)EMBED_CALL(git_side, DiffViewCtx, .side = older, .git = args->git, .at = 0u);
         EMBED_CALL(file_side, DiffViewCtx, .side = newer, .root = view->root, .path = view->path);
         return 1;
     case CLI_DIFF_VIEW_COMMIT:
         EMBED_CALL(file_side, DiffViewCtx, .side = newer, .root = view->root, .path = view->path);
-        return EMBED_CALL(read_side, DiffViewCtx, .side = older, .root = view->root, .path = view->path, .id = view->id,
-                          .file = CLI_DIFF_VIEW_COMMIT, .err_msg = args->err_msg);
+        return EMBED_CALL(git_side, DiffViewCtx, .side = older, .git = args->git, .at = 0u);
     case CLI_DIFF_VIEW_COMMITS:
-        return EMBED_CALL(read_side, DiffViewCtx, .side = older, .root = view->root, .path = view->path,
-                          .id = args->on ? view->id : view->other_id, .file = CLI_DIFF_VIEW_COMMIT,
-                          .err_msg = args->err_msg) &&
-               EMBED_CALL(read_side, DiffViewCtx, .side = newer, .root = view->root, .path = view->path,
-                          .id = args->on ? view->other_id : view->id, .file = CLI_DIFF_VIEW_COMMIT,
-                          .err_msg = args->err_msg);
+        return EMBED_CALL(git_side, DiffViewCtx, .side = older, .git = args->git, .at = 0u) &&
+               EMBED_CALL(git_side, DiffViewCtx, .side = newer, .git = args->git, .at = 1u);
     case CLI_DIFF_VIEW_PARENT:
-        (void)EMBED_CALL(read_side, DiffViewCtx, .side = older, .root = view->root, .path = view->path, .id = view->id,
-                         .file = CLI_DIFF_VIEW_PARENT);
-        if (!EMBED_CALL(read_side, DiffViewCtx, .side = newer, .root = view->root, .path = view->path, .id = view->id,
-                        .file = CLI_DIFF_VIEW_COMMIT))
+        (void)EMBED_CALL(git_side, DiffViewCtx, .side = older, .git = args->git, .at = 0u);
+        if (!EMBED_CALL(git_side, DiffViewCtx, .side = newer, .git = args->git, .at = 1u))
         {
             newer->absent = 0;
             newer->text = "";
@@ -1246,8 +1360,8 @@ EMBED_INLINE int sides_read(const DiffViewCtx *args)
         return 1;
     default:
         EMBED_CALL(file_side, DiffViewCtx, .side = newer, .root = view->root, .path = view->path);
-        return EMBED_CALL(read_side, DiffViewCtx, .side = older, .root = view->root, .path = view->path,
-                          .file = CLI_DIFF_VIEW_SNAPSHOT, .err_msg = args->err_msg);
+        return EMBED_CALL(snapshot_side, DiffViewCtx, .side = older, .root = view->root, .path = view->path,
+                          .err_msg = args->err_msg);
     }
 }
 
@@ -1274,7 +1388,7 @@ EMBED_INLINE int lines_positioned(const DiffViewCtx *args)
 {
     DiffViewSide sides[2];
     memor.set(&(MemoriaCfg){.dst = sides, .val = 0, .bytes = sizeof(sides)});
-    const int read = EMBED_CALL(sides_read, DiffViewCtx, .side = sides, .err_msg = args->err_msg, .on = args->on);
+    const int read = EMBED_CALL(sides_read, DiffViewCtx, .side = sides, .err_msg = args->err_msg, .git = args->git);
     int fits = read;
     for (unsigned int at = 0u; fits && (at < 2u); at += 1u)
     {
@@ -1507,61 +1621,117 @@ EMBED_INLINE int compared(const DiffViewCtx *args)
     return positioned;
 }
 
-static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
+// the lines of the side `side` of the open view, read out of the view's cell into `lines` in a cell of the read alone,
+// into `cell_out`. 1, or 0 where the cells cannot meet it
+EMBED_INLINE int side_taken(const CliDiffViewSide *side, Lines *lines, unsigned char **cell_out)
 {
-    // the file: the one asked for, else the displayed view's
-    const int displayed = editor_view_displayed();
-    // the view displayed is among the views. The code copies its path out of the views table
-    char displayed_path[PATH_MAX_LEN];
-    const int displayed_named = (args->path == NULL) && (displayed >= 0) &&
-                                view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
-    const char *const path = (args->path != NULL) ? args->path : (displayed_named ? displayed_path : NULL);
-    if ((args->root == NULL) || (path == NULL) ||
-        ((args->source == CLI_DIFF_VIEW_FILES) && (args->other_path == NULL)) ||
-        (((args->source == CLI_DIFF_VIEW_COMMIT) || (args->source == CLI_DIFF_VIEW_COMMITS) ||
-          (args->source == CLI_DIFF_VIEW_PARENT)) &&
-         (args->id == NULL)) ||
-        ((args->source == CLI_DIFF_VIEW_COMMITS) && (args->other_id == NULL)))
+    const unsigned long long numbers = 8ULL * side->lines;
+    unsigned char *const cell =
+        g_platform_guard->temporary_buf_alloc((2ULL * numbers) + (2ULL * side->used) + 2ULL, g_diff_view_owner);
+    *cell_out = cell;
+    if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, command_line_message("diff-view-open.open-file-compare"));
+        return 0;
+    }
+    *lines = (Lines){0};
+    lines->start = (unsigned long long *)(void *)cell;
+    lines->length = lines->start + side->lines;
+    lines->unit = (unsigned short *)(void *)(lines->length + side->lines);
+    lines->lines = side->lines;
+    lines->lines_max = side->lines;
+    lines->used = side->used;
+    lines->units_max = side->used;
+    const CarcerMovableCfg parts[3] = {
+        {.cell = s_cli_diff_view.lines_cell, .offset = side->start_at, .dst = lines->start, .bytes = numbers},
+        {.cell = s_cli_diff_view.lines_cell, .offset = side->length_at, .dst = lines->length, .bytes = numbers},
+        {.cell = s_cli_diff_view.lines_cell, .offset = side->unit_at, .dst = lines->unit, .bytes = 2ULL * side->used}};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        if (parts[at].bytes != 0ULL)
+        {
+            (void)g_platform_guard->movable_buf_read(&parts[at]);
+        }
+    }
+    return 1;
+}
+
+static int cli_diff_view_compared_again(void)
+{
+    CliDiffView *const view = &s_cli_diff_view;
+    Lines positioned[2];
+    unsigned char *cells[2] = {NULL, NULL};
+    int laid =
+        side_taken(&view->left, &positioned[0], &cells[0]) && side_taken(&view->right, &positioned[1], &cells[1]);
+    if (laid)
+    {
+        EMBED_CALL(cell_released, DiffViewCtx, .cell = view->rows_cell);
+        view->rows_cell = NULL;
+        view->change_row_at = 0ULL;
+        view->rows = 0u;
+        view->changes = 0u;
+        view->change_at = 0u;
+        view->released += 1ULL;
+        laid = EMBED_CALL(compared, DiffViewCtx, .lines = positioned);
+    }
+    g_platform_guard->buf_release(cells[0], g_diff_view_owner);
+    g_platform_guard->buf_release(cells[1], g_diff_view_owner);
+    if (!laid)
+    {
         EMBED_CALL(view_released, DiffViewCtx, .on = 0);
         return 0;
     }
-    // which of two commits is the older
-    const int on = (args->source != CLI_DIFF_VIEW_COMMITS) ||
-                   EMBED_CALL(commit_older, DiffViewCtx, .root = args->root, .id = args->id, .other = args->other_id);
+    cli_diff_view_where_written(&(CliDiffViewAtRowLengthCfg){.at = 0u});
+    return 1;
+}
+
+// The file that `args` compares: the one that it names, else the file of the view on display, copied into `named`. NULL
+// where it names none, or where it has no tree or lacks a file or a commit that its source needs
+static const char *diff_view_path(const CliDiffViewSourceErrMsgCfg *args, char *named)
+{
+    const int displayed = editor_view_displayed();
+    const char *path = args->path;
+    if ((path == NULL) && (displayed >= 0) &&
+        view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = named}))
+    {
+        path = named;
+    }
+    const int commits = args->source == CLI_DIFF_VIEW_COMMITS;
+    const int commit = commits || (args->source == CLI_DIFF_VIEW_COMMIT) || (args->source == CLI_DIFF_VIEW_PARENT);
+    const int whole = (args->root != NULL) && ((args->source != CLI_DIFF_VIEW_FILES) || (args->other_path != NULL)) &&
+                      (!commit || (args->id != NULL)) && (!commits || (args->other_id != NULL));
+    return whole ? path : NULL;
+}
+
+// the view opened from `source` on the file `path`, with the parts of git in `git`. 1, or 0 with why in the source's
+// `err_msg`, and no view is open
+EMBED_INLINE int view_opened(const DiffViewCtx *args)
+{
+    const CliDiffViewSourceErrMsgCfg *const source = args->source;
     char *const scratch = g_platform_guard->temporary_buf_alloc(DIFF_VIEW_SENTENCE_MAX, g_diff_view_owner);
     if (scratch == NULL)
     {
-        mmgr_line_put(args->err_msg, command_line_message("diff-view-open.not-enough-memory-sentences"));
+        mmgr_line_put(source->err_msg, command_line_message("diff-view-open.not-enough-memory-sentences"));
         return 0;
     }
     VerbaLinea sentences = {scratch, DIFF_VIEW_SENTENCE_MAX, 0ULL};
-    EMBED_CALL(sentences_written, DiffViewCtx, .source = args, .path = path, .out = &sentences, .on = on);
+    EMBED_CALL(sentences_written, DiffViewCtx, .source = source, .path = args->path, .out = &sentences,
+               .git = args->git);
     const int copied = mmgr_line_ok(&sentences) &&
-                       EMBED_CALL(sources_copied, DiffViewCtx, .source = args, .path = path, .out = &sentences);
+                       EMBED_CALL(sources_copied, DiffViewCtx, .source = source, .path = args->path, .out = &sentences);
     g_platform_guard->buf_release(scratch, g_diff_view_owner);
     // the two sides' lines in cells of this call, compared, then retained in the view's lines cell
     Lines positioned[2];
     memor.set(&(MemoriaCfg){.dst = positioned, .val = 0, .bytes = sizeof(positioned)});
     unsigned char *cells[2] = {NULL, NULL};
     const int opened = copied &&
-                       EMBED_CALL(lines_positioned, DiffViewCtx, .err_msg = args->err_msg, .on = on,
+                       EMBED_CALL(lines_positioned, DiffViewCtx, .err_msg = source->err_msg, .git = args->git,
                                   .lines = positioned, .cell_out = cells) &&
-                       EMBED_CALL(compared, DiffViewCtx, .on = on, .lines = positioned) &&
+                       EMBED_CALL(compared, DiffViewCtx, .lines = positioned) &&
                        EMBED_CALL(lines_stored, DiffViewCtx, .lines = positioned);
     g_platform_guard->buf_release(cells[0], g_diff_view_owner);
     g_platform_guard->buf_release(cells[1], g_diff_view_owner);
     if (!opened)
     {
-        if (copied && (args->err_msg->at == 0ULL))
-        {
-            command_line_message_put(&(MessageCfg){.id = "diff-view-open.not-enough-memory-changes",
-                                                   .out = args->err_msg,
-                                                   .names = (const char *const[]){"path"},
-                                                   .values = (const char *const[]){s_cli_diff_view.path},
-                                                   .count = 1u});
-        }
         EMBED_CALL(view_released, DiffViewCtx, .on = 0);
         return 0;
     }
@@ -1578,24 +1748,173 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
     return 1;
 }
 
+// the view opened from `args`, with the parts of git in `git`. Where `git` is NULL, this thread reads them. 1, or 0
+// with why
+static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args, const DiffViewGit *git)
+{
+    char named[PATH_MAX_LEN];
+    const char *const path = diff_view_path(args, named);
+    if (path == NULL)
+    {
+        mmgr_line_put(args->err_msg, command_line_message("diff-view-open.open-file-compare"));
+        EMBED_CALL(view_released, DiffViewCtx, .on = 0);
+        return 0;
+    }
+    DiffViewGit own;
+    memor.set(&(MemoriaCfg){.dst = &own, .val = 0, .bytes = sizeof(own)});
+    const int gathered = (git != NULL) || EMBED_CALL(git_gathered, DiffViewCtx, .source = args, .path = path,
+                                                     .git_out = &own, .err_msg = args->err_msg);
+    const int opened = gathered && EMBED_CALL(view_opened, DiffViewCtx, .source = args, .path = path,
+                                              .git = (git != NULL) ? git : &own);
+    EMBED_CALL(git_released, DiffViewCtx, .git_out = &own);
+    if (!gathered)
+    {
+        EMBED_CALL(view_released, DiffViewCtx, .on = 0);
+    }
+    if (!opened && (args->err_msg->at == 0ULL))
+    {
+        command_line_message_put(&(MessageCfg){.id = "diff-view-open.not-enough-memory-changes",
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
+    }
+    return opened;
+}
+
 // One cli_diff_view_open as a job: what the caller asks, and what the job gives back
 typedef struct
 {
     const CliDiffViewSourceErrMsgCfg *args;
+    const DiffViewGit *git;
     int out;
 } CliDiffViewOpenJob;
 
 static void cli_diff_view_open_job(void *context)
 {
     CliDiffViewOpenJob *const job = context;
-    job->out = cli_diff_view_open_run(job->args);
+    job->out = cli_diff_view_open_run(job->args, job->git);
 }
 
 int cli_diff_view_open(const CliDiffViewSourceErrMsgCfg *args)
 {
-    CliDiffViewOpenJob job = {args, 0};
+    CliDiffViewOpenJob job = {args, NULL, 0};
     cli_diff_view_jobs_run(cli_diff_view_open_job, &job);
     return job.out;
+}
+
+// the ask of the read as a source, with why into `err_msg`
+static CliDiffViewSourceErrMsgCfg diff_ask_source(const DiffViewAsk *ask, VerbaLinea *err_msg)
+{
+    return (CliDiffViewSourceErrMsgCfg){.root = ask->root,
+                                        .source = ask->source,
+                                        .path = ask->path,
+                                        .id = ask->id,
+                                        .other_id = ask->other_id,
+                                        .err_msg = err_msg};
+}
+
+// the parts of git for the ask, read by the thread that runs the work
+static void diff_git_gathered(void *context)
+{
+    // Explicit cast reads the context as the read that the work names
+    DiffViewRead *const read = (DiffViewRead *)context;
+    VerbaLinea why = {read->why, sizeof(read->why), 0ULL};
+    const CliDiffViewSourceErrMsgCfg source = diff_ask_source(&read->ask, &why);
+    read->gathered = EMBED_CALL(git_gathered, DiffViewCtx, .source = &source, .path = read->ask.path,
+                                .git_out = &read->git, .err_msg = &why);
+    read->why_length = mmgr_line_finish(&why);
+}
+
+// The ask that waits given to a worker. Where no worker runs, this thread reads the parts of git
+static void diff_git_begun(void)
+{
+    s_diff_read.waits = 0;
+    s_diff_read.passed = 0;
+    s_diff_read.ask = s_diff_read.next;
+    s_diff_read.work.run = diff_git_gathered;
+    s_diff_read.work.context = &s_diff_read;
+    if (!cli_git_work_begin(&s_diff_read.work))
+    {
+        diff_git_gathered(&s_diff_read);
+        s_diff_read.here = 1;
+    }
+}
+
+int cli_diff_view_reading(const CliDiffViewSourceErrMsgCfg *args)
+{
+    (void)args;
+    return s_diff_read.work.going || s_diff_read.here;
+}
+
+int cli_diff_view_begin(const CliDiffViewSourceErrMsgCfg *args)
+{
+    char named[PATH_MAX_LEN];
+    const char *const path = diff_view_path(args, named);
+    DiffViewAsk *const next = &s_diff_read.next;
+    int fits = git_reads(args->source) && (path != NULL);
+    if (fits)
+    {
+        next->source = args->source;
+        const char *const from[4] = {args->root, path, args->id, args->other_id};
+        VerbaLinea into[4] = {{next->root, sizeof(next->root), 0ULL},
+                              {next->path, sizeof(next->path), 0ULL},
+                              {next->id, sizeof(next->id), 0ULL},
+                              {next->other_id, sizeof(next->other_id), 0ULL}};
+        for (unsigned int at = 0u; at < 4u; at += 1u)
+        {
+            mmgr_line_put(&into[at], (from[at] != NULL) ? from[at] : "");
+            fits = fits && mmgr_line_ok(&into[at]);
+            (void)mmgr_line_finish(&into[at]);
+        }
+    }
+    if (!fits)
+    {
+        // no git to wait for: the comparison opens here, and one that waits for git does not take its place
+        s_diff_read.waits = 0;
+        s_diff_read.passed = 1;
+        *args->open_out = cli_diff_view_open(args);
+        return *args->open_out;
+    }
+    *args->open_out = 0;
+    s_diff_read.waits = 1;
+    if (!cli_diff_view_reading(args))
+    {
+        diff_git_begun();
+    }
+    return 1;
+}
+
+int cli_diff_view_ended(const CliDiffViewSourceErrMsgCfg *args)
+{
+    if (!s_diff_read.here && !cli_git_work_ended(&s_diff_read.work))
+    {
+        return 0;
+    }
+    s_diff_read.here = 0;
+    const int stays =
+        !s_diff_read.waits && !s_diff_read.passed && (args->root != NULL) &&
+        cellul.eq(&(CatenaFinitaCfg){.src = s_diff_read.ask.root, .other = args->root, .cap = PATH_MAX_LEN});
+    if (stays && s_diff_read.gathered)
+    {
+        const CliDiffViewSourceErrMsgCfg source = diff_ask_source(&s_diff_read.ask, args->err_msg);
+        CliDiffViewOpenJob job = {&source, &s_diff_read.git, 0};
+        cli_diff_view_jobs_run(cli_diff_view_open_job, &job);
+        *args->open_out = job.out;
+    }
+    else if (stays)
+    {
+        cli_diff_view_close(args);
+        mmgr_line_put_n(args->err_msg, s_diff_read.why, s_diff_read.why_length);
+        *args->open_out = 0;
+    }
+    EMBED_CALL(git_released, DiffViewCtx, .git_out = &s_diff_read.git);
+    if (s_diff_read.waits)
+    {
+        // a later ask took the place of this one
+        diff_git_begun();
+    }
+    return stays;
 }
 
 static void cli_diff_view_close_run(const CliDiffViewSourceErrMsgCfg *args)

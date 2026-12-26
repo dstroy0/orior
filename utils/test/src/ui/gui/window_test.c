@@ -1502,6 +1502,17 @@ static void displayed_waited(unsigned int part)
              (clock_milliseconds() < until));
 }
 
+// The window stepped until no comparison waits for git, for 20 s at most. A worker reads git, and a step opens the
+// comparison over the editor
+static void comparison_waited(void)
+{
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    while (cli_diff_view_reading(&(CliDiffViewSourceErrMsgCfg){.root = NULL}) && (clock_milliseconds() < until))
+    {
+        stepped_for(WINDOW_SCROLL_STEP_MAX_MS);
+    }
+}
+
 // The explorer stays while the pointer works in it. With the claim on, a rest in the left band brings the side_menu
 // and the side. A pointer that moves from the side_menu onto the side's rows arms no hide.
 static void explorer_stays_checked(void)
@@ -5514,7 +5525,9 @@ static void review_comments_checked(void)
                   asked_words("comment-resolve", open_words, 2u) &&
                   EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = before, .comment_out = &comment) && !comment.done,
               "Resolve takes done and open, and with no word turns the comment over");
-    cli_check(asked("comment-changes", id) && EMBED_CALL(window_work.is_open, WorkCfg, .work_read = gui_work.view()),
+    const int changes = asked("comment-changes", id);
+    comparison_waited();
+    cli_check(changes && EMBED_CALL(window_work.is_open, WorkCfg, .work_read = gui_work.view()),
               "Show Changes opens the file's changes over the editor");
     EMBED_CALL(window_work.close, WorkCfg, .work = gui_work.view(), .frame = &s_window.frame);
     stepped();

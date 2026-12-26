@@ -101,6 +101,15 @@ typedef struct
 // file, `id` a commit and `other_id` a second. `size` bytes of `text` are the clipboard's, and `at_ms` is the
 // snapshot's milliseconds. 1, or 0 with why in `err_msg`, with the old view closed either way
 int cli_diff_view_open(const CliDiffViewSourceErrMsgCfg *args);
+// The same, with no wait for git on the thread of the window, which alone calls these three. A worker reads what the
+// source needs of git, and `ended` then opens the view. A source that needs no git opens at once. 1 with `open_out` 1
+// where the view is open, or 0 where a worker reads. 0 with why where the view cannot open.
+//
+// `ended` is 1 once, as the read of the last ask ended for the tree at `root`. `open_out` is then 1 where the view is
+// open, or 0 with why in `err_msg`. `reading` is 1 from a begin that gave a worker its read until `ended` takes it
+int cli_diff_view_begin(const CliDiffViewSourceErrMsgCfg *args);
+int cli_diff_view_ended(const CliDiffViewSourceErrMsgCfg *args);
+int cli_diff_view_reading(const CliDiffViewSourceErrMsgCfg *args);
 // the view closed, with its cells released
 void cli_diff_view_close(const CliDiffViewSourceErrMsgCfg *args);
 struct CliDiffViewSourceErrMsgCfg
@@ -115,16 +124,23 @@ struct CliDiffViewSourceErrMsgCfg
     const char *text;
     unsigned long long size;
     VerbaLinea *err_msg;
+    int *open_out;
 };
 
 typedef struct
 {
     int (*open)(const CliDiffViewSourceErrMsgCfg *args);
+    int (*begin)(const CliDiffViewSourceErrMsgCfg *args);
+    int (*ended)(const CliDiffViewSourceErrMsgCfg *args);
+    int (*reading)(const CliDiffViewSourceErrMsgCfg *args);
     void (*close)(const CliDiffViewSourceErrMsgCfg *args);
 } CliDiffViewSourceErrMsgNs;
-EMBED_TABLE_LAYOUT(CliDiffViewSourceErrMsgNs, open, close);
+EMBED_TABLE_LAYOUT(CliDiffViewSourceErrMsgNs, open, begin, ended, reading, close);
 EMBED_TABLE_STORAGE CliDiffViewSourceErrMsgNs cli_diff_view_source_err_msg EMBED_UNUSED = {
     .open = cli_diff_view_open,
+    .begin = cli_diff_view_begin,
+    .ended = cli_diff_view_ended,
+    .reading = cli_diff_view_reading,
     .close = cli_diff_view_close,
 };
 
@@ -133,8 +149,8 @@ void cli_diff_view_option_begin(const CliDiffViewOptionOnCfg *args);
 // whether `option` is on, into `on_out`, and whether its box takes a press, into `enabled_out`. White space's box takes
 // a press while structure is off. Structure's never does in this view
 void cli_diff_view_option_get(const CliDiffViewOptionOnCfg *args);
-// `option` turned, where its box takes a press. The call saves its setting in orior's folder, and opens the view again
-// from the same sources. It returns the row that is where the row `at` was
+// `option` turned, where its box takes a press. The call saves its setting in orior's folder, and compares the lines of
+// the open view again. It returns the row that is where the row `at` was
 unsigned int cli_diff_view_option_toggle(const CliDiffViewOptionOnCfg *args);
 struct CliDiffViewOptionOnCfg
 {

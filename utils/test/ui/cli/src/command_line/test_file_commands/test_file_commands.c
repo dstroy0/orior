@@ -26,7 +26,8 @@ static char s_calls[1024];
 
 static void called(const char *word, const char *what)
 {
-    VerbaLinea line = {s_calls, sizeof(s_calls), cellul.len(&(CatenaFinitaCfg){.src = s_calls, .cap = sizeof(s_calls)})};
+    VerbaLinea line = {s_calls, sizeof(s_calls),
+                       cellul.len(&(CatenaFinitaCfg){.src = s_calls, .cap = sizeof(s_calls)})};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     if (what != NULL)
@@ -108,7 +109,8 @@ static int compare_given(const CliDiffViewSourceErrMsgCfg *args)
     {
         mmgr_line_put(args->err_msg, s_why);
     }
-    return s_takes;
+    *args->open_out = s_takes;
+    return *args->open_out;
 }
 
 static int named(const char *one, const char *other)
@@ -144,7 +146,7 @@ static const struct
 } s_log = {message_given, toggle_given};
 static const struct
 {
-    int (*open)(const CliDiffViewSourceErrMsgCfg *args);
+    int (*begin)(const CliDiffViewSourceErrMsgCfg *args);
 } s_compare = {compare_given};
 static const struct
 {

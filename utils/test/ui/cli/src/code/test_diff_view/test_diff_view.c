@@ -294,6 +294,81 @@ void test_commits_parents_the_clipboard_and_files_pair_their_texts(void)
     TEST_ASSERT_EQUAL_UINT(0u, rows());
 }
 
+// what begin answered for `source` on a.txt, with whether the view opened at once into `open`
+static int begun(unsigned int source, const char *id, const char *other_id, int *open)
+{
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    const int answer = EMBED_CALL(cli_diff_view_source_err_msg.begin, CliDiffViewSourceErrMsgCfg, .root = s_root,
+                                  .source = source, .path = "a.txt", .other_path = "b.txt", .id = id,
+                                  .other_id = other_id, .err_msg = &err_msg, .open_out = open);
+    (void)mmgr_line_finish(&err_msg);
+    return answer;
+}
+
+// The end of the reads that go on, for the tree at `root`. It gives what ended answered. Whether the view is open goes
+// into `open`, and why into s_error
+static int waited(const char *root, int *open)
+{
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    int ended = 0;
+    while (!ended && EMBED_CALL(cli_diff_view_source_err_msg.reading, CliDiffViewSourceErrMsgCfg, .root = NULL) &&
+           (clock_milliseconds() < until))
+    {
+        VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+        ended = EMBED_CALL(cli_diff_view_source_err_msg.ended, CliDiffViewSourceErrMsgCfg, .root = root,
+                           .err_msg = &err_msg, .open_out = open);
+        (void)mmgr_line_finish(&err_msg);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    return ended;
+}
+
+void test_a_worker_reads_git_and_the_last_ask_is_the_comparison_that_opens(void)
+{
+    int open = 1;
+    char sides[256];
+    repository_created("diff_view_worker", "one\n");
+    last_id(s_first);
+    cli_unity_file(s_root, "a.txt", "two\n");
+    TEST_ASSERT_TRUE(git_ran("commit", "-q", "-am", "second"));
+    last_id(s_second);
+    cli_unity_file(s_root, "a.txt", "three\n");
+    cli_unity_file(s_root, "b.txt", "three\nmore\n");
+    // the call comes back with no view open, and the end of the read opens it
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_diff_view_source_err_msg.reading, CliDiffViewSourceErrMsgCfg, .root = NULL));
+    TEST_ASSERT_TRUE(begun(CLI_DIFF_VIEW_HEAD, NULL, NULL, &open));
+    TEST_ASSERT_FALSE(open);
+    TEST_ASSERT_EQUAL_UINT(0u, rows());
+    TEST_ASSERT_TRUE(waited(s_root, &open));
+    TEST_ASSERT_TRUE(open);
+    row_is(0u, CLI_CHANGED, "two", "three");
+    // an ask after the first takes its place
+    TEST_ASSERT_TRUE(begun(CLI_DIFF_VIEW_COMMIT, s_first, NULL, &open));
+    TEST_ASSERT_TRUE(begun(CLI_DIFF_VIEW_COMMITS, s_second, s_first, &open));
+    TEST_ASSERT_TRUE(waited(s_root, &open));
+    TEST_ASSERT_TRUE(open);
+    row_is(0u, CLI_CHANGED, "one", "two");
+    commit_sides(sides, s_first, s_second);
+    bar_is(CLI_DIFF_VIEW_BAR_SIDES, sides);
+    // a comparison that needs no git opens at once, and the read that goes on does not take its place
+    TEST_ASSERT_TRUE(begun(CLI_DIFF_VIEW_HEAD, NULL, NULL, &open));
+    TEST_ASSERT_TRUE(begun(CLI_DIFF_VIEW_FILES, NULL, NULL, &open));
+    TEST_ASSERT_TRUE(open);
+    TEST_ASSERT_FALSE(waited(s_root, &open));
+    bar_is(CLI_DIFF_VIEW_BAR_LABEL, "a.txt \xc2\xb7 b.txt");
+    // a read for a tree that the window left opens nothing
+    TEST_ASSERT_TRUE(begun(CLI_DIFF_VIEW_HEAD, NULL, NULL, &open));
+    TEST_ASSERT_FALSE(waited("another", &open));
+    bar_is(CLI_DIFF_VIEW_BAR_LABEL, "a.txt \xc2\xb7 b.txt");
+    // a commit that git does not have gives why, and no view stays open
+    TEST_ASSERT_TRUE(begun(CLI_DIFF_VIEW_COMMIT, "1234567890123456789012345678901234567890", NULL, &open));
+    TEST_ASSERT_TRUE(waited(s_root, &open));
+    TEST_ASSERT_FALSE(open);
+    TEST_ASSERT_NOT_EQUAL(0, s_error[0]);
+    TEST_ASSERT_EQUAL_UINT(0u, rows());
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_diff_view_source_err_msg.reading, CliDiffViewSourceErrMsgCfg, .root = NULL));
+}
+
 void test_white_space_set_aside_positions_lines_level_and_saves_its_setting(void)
 {
     cli_unity_folder("diff_view_home", s_home);
@@ -320,8 +395,7 @@ void test_white_space_set_aside_positions_lines_level_and_saves_its_setting(void
     TEST_ASSERT_TRUE(on);
     TEST_ASSERT_EQUAL_UINT(0u, rows());
     empty_is("No changes since the last commit.");
-    StateEntries entries =
-        state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_diff_view_owner});
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_diff_view_owner});
     TEST_ASSERT_NOT_NULL(entries.cell);
     char space[32];
     TEST_ASSERT_EQUAL_STRING("aside",

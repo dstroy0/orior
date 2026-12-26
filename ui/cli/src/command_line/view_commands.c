@@ -208,7 +208,8 @@ static int view_review(const CliViewCommandsCfg *args)
     return 1;
 }
 
-int cli_view_commands_step(const CliViewCommandsCfg *args)
+// the review that a worker read, over the editor. 1 as it ended, with a notice where no review opened
+static int view_review_ended(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -229,21 +230,48 @@ int cli_view_commands_step(const CliViewCommandsCfg *args)
     return 1;
 }
 
-// the file's changes against the last commit side by side over the editor, the file of the view on display with no word
-static int view_changes(const CliViewCommandsCfg *args)
+// the comparison that waited for git, over the editor. 1 as it ended, with a notice where no comparison opened
+static int view_changes_ended(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = args->root,
-                   .source = CLI_DIFF_VIEW_HEAD, .path = (args->count != 0u) ? args->words[0] : NULL,
-                   .err_msg = &err_msg))
+    int open = 0;
+    if (!EMBED_CALL(cli_diff_view_source_err_msg.ended, CliDiffViewSourceErrMsgCfg, .root = args->root,
+                    .err_msg = &err_msg, .open_out = &open))
+    {
+        return 0;
+    }
+    if (open)
     {
         s_view.over = CLI_VIEW_OVER_CHANGES;
     }
     else
     {
+        view_failed(&err_msg, "window-notice.compare-failed");
+    }
+    return 1;
+}
+
+int cli_view_commands_step(const CliViewCommandsCfg *args)
+{
+    const int reviewed = view_review_ended(args);
+    return view_changes_ended(args) || reviewed;
+}
+
+// The file's changes against the last commit side by side over the editor, the file of the view on display with no
+// word. A worker reads the last commit, and cli_view_commands_step opens the comparison
+static int view_changes(const CliViewCommandsCfg *args)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    int open = 0;
+    if (!EMBED_CALL(cli_diff_view_source_err_msg.begin, CliDiffViewSourceErrMsgCfg, .root = args->root,
+                    .source = CLI_DIFF_VIEW_HEAD, .path = (args->count != 0u) ? args->words[0] : NULL,
+                    .err_msg = &err_msg, .open_out = &open))
+    {
         view_failed(&err_msg, NULL);
     }
+    s_view.over = open ? CLI_VIEW_OVER_CHANGES : s_view.over;
     return 1;
 }
 

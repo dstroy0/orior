@@ -48,7 +48,8 @@ static int history_refused_why(VerbaLinea *err_msg, const char *why, const char 
     return 0;
 }
 
-// the comparison of `args` in the diff view, which the window opens over the editor. 1, or 0 with a notice
+// The comparison of `args` in the diff view, which the window opens over the editor. Where a worker reads git for it,
+// cli_view_commands_step opens it. 1, or 0 with a notice
 static int history_compared(const CliDiffViewSourceErrMsgCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
@@ -56,11 +57,16 @@ static int history_compared(const CliDiffViewSourceErrMsgCfg *args)
     CliDiffViewSourceErrMsgCfg source = *args;
     source.root = command_line_root();
     source.err_msg = &err_msg;
-    if (!cli_diff_view_source_err_msg.open(&source))
+    int open = 0;
+    source.open_out = &open;
+    if (!cli_diff_view_source_err_msg.begin(&source))
     {
         return history_refused_why(&err_msg, why, "window-notice.compare-failed");
     }
-    cli_view_commands_over_set(CLI_VIEW_OVER_CHANGES);
+    if (open)
+    {
+        cli_view_commands_over_set(CLI_VIEW_OVER_CHANGES);
+    }
     return 1;
 }
 

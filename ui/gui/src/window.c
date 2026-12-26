@@ -1194,6 +1194,7 @@ static void window_step_called(const GuiWindowCfg *args)
     EMBED_CALL(busy_running.work, BusyRunningCfg,
                .running = servers_problems_checking() || cli_symbol_commands_waits() ||
                           EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = NULL) ||
+                          EMBED_CALL(cli_diff_view_source_err_msg.reading, CliDiffViewSourceErrMsgCfg, .root = NULL) ||
                           EMBED_CALL(cli_changes.acting, CliGitChangesCfg, .at = 0u),
                .now_ms = clock_milliseconds());
 }
