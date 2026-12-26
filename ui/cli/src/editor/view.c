@@ -46,16 +46,12 @@
 
 // the cells that the cursor stands past its line's end at max
 #define CLI_VIEW_PAST_MAX 1024ULL
-// A step: its first and last edits, how many, the type of edit it holds and the time of its last write. Then where
-// the cursor and the anchor were before it and after it. Last come the cell of the other cursors before the step and
-// the cell after it, with the count of each. A cell is NULL where the view has one cursor alone
+// The record of a step of undo as a view keeps it (undo_steps.h). After the step come where the cursor and the anchor
+// were before it and after it. Last come the cell of the other cursors before the step and the cell after it, with the
+// count of each. A cell is NULL where the view has one cursor alone
 typedef struct
 {
-    const CarcerMovableEntry *first;
-    const CarcerMovableEntry *last;
-    unsigned int edits;
-    unsigned int type;
-    unsigned long long at_ms;
+    UndoStep step;
     Position cursor_before;
     Position anchor_before;
     Position cursor_after;
@@ -64,6 +60,8 @@ typedef struct
     unsigned int cursors_before;
     unsigned int cursors_after;
 } CliViewStep;
+_Static_assert(sizeof(CliViewStep) <= (UNDO_RECORD_WORDS * sizeof(unsigned long long)),
+               "CliViewStep is over the words of a record of undo_steps.h");
 // The cursors that an edit of the view carries while the view runs one input at each of its cursors. They are the
 // list, the count, and the edits written in the run. Last, whether the first of them began a step. NULL and 0 where no
 // run is on
@@ -77,31 +75,21 @@ typedef struct
 
 // the rows that one line wraps to at max. The last of them holds the rest of a line that needs more
 #define CLI_VIEW_WRAP_ROWS 256u
-// The size of the views table, the max edits a step holds before it closes, and the types of edit. Then the lines the
-// pair search reads about the cursor each way, and the work state for the state the first of them starts in. Last,
-// the max pairs and quotes a language has, and the work state for its pattern of a line that opens a block
+// The size of the views table and the types of edit. Then the lines the pair search reads about the cursor each way,
+// and the work state for the state the first of them starts in. Last, the max pairs and quotes a language has, and the
+// work state for its pattern of a line that opens a block
 #define CLI_VIEWS 64u
 // the columns a frame cuts its rows at while nothing gave the view its size
 #define CLI_VIEW_UNSIZED_COLUMNS 256ULL
-#define CLI_VIEW_STEP_EDITS 256u
-// The max of each list a view keeps. The view takes each list's movable cell once at its max, but for the steps' cell,
-// which grows with its steps
+// The max of each list a view keeps. The view takes each list's movable cell once at its max
 #define CLI_VIEW_FOLDS 65536u
-#define CLI_VIEW_STEPS 4096u
-// the steps the steps' cell holds when a view's first edit takes it; it doubles from there up to CLI_VIEW_STEPS
-#define CLI_VIEW_STEPS_FIRST 16u
 #define CLI_VIEW_UNITS_MIN 256ULL
 #define CLI_VIEW_FIND_UNITS 65536ULL
-#define CLI_VIEW_TYPE_NONE 0u
+// the types of an edit that join by time. UNDO_ALONE, UNDO_DRAG and UNDO_DRAGGED are beside them
 #define CLI_VIEW_TYPE_TYPE 1u
 #define CLI_VIEW_TYPE_SPACE 2u
 #define CLI_VIEW_TYPE_DELETE 3u
 #define CLI_VIEW_TYPE_DELETE_FORWARD 4u
-// The first write of a drag begins a step of its own. Each later write of the same drag joins that step, with no
-// bound of time or of count. Thus one undo takes back the whole drag. The type 5 is the step of a served edit
-// (view.c)
-#define CLI_VIEW_TYPE_DRAG 6u
-#define CLI_VIEW_TYPE_DRAGGED 7u
 
 // The state that more than one file reads. The file that defines each one describes it
 static const CarcerMovableEntry *s_views;
@@ -113,9 +101,7 @@ static const ViewWatcher *s_view_replaces_watcher;
 static void cli_view_run(void (*run)(void *context), void *context);
 static int view_cell_taken(const CarcerMovableEntry **cell, unsigned long long bytes);
 static int view_record_used(const ViewCtx *args);
-static void view_step_edits_released(const ViewCtx *args);
 static CliView *view_get(const ViewCtx *args);
-static void view_steps_cut(const ViewCtx *args);
 static unsigned long long view_displayed_up(const ViewCtx *args);
 static unsigned long long view_displayed_down(const ViewCtx *args);
 static unsigned long long view_down(const ViewCtx *args);
@@ -350,34 +336,18 @@ static int view_record_key(const ViewCtx *args)
     return 1;
 }
 
-// the edits of the step at `at` given back, their cells released from the first to the last; a save point among them
-// goes
-static void view_step_edits_released(const ViewCtx *args)
+// the cell of the other cursors of the step `record` given back, as the step goes
+static void view_step_released(const void *record)
 {
-    CliViewStep step = {0};
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = args->view->step,
-                            .offset = (unsigned long long)args->at_u32 * sizeof(step),
-                            .dst = &step,
-                            .bytes = sizeof(step)});
-    for (const CarcerMovableEntry *edit = step.first; edit != NULL;)
-    {
-        CliViewEditRetained retained = {0};
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = edit, .offset = 0ULL, .dst = &retained, .bytes = sizeof(retained)});
-        args->view->save_point_lost = args->view->save_point_lost || (edit == args->view->save_point);
-        args->view->saving_point_lost = args->view->saving_point_lost || (edit == args->view->saving_point);
-        (void)g_platform_guard->movable_buf_release(edit, g_views_owner);
-        edit = retained.after;
-    }
-    (void)g_platform_guard->movable_buf_release(step.cursors, g_views_owner);
+    const CliViewStep *const step = record;
+    (void)g_platform_guard->movable_buf_release(step->cursors, g_views_owner);
 }
 
 // a view's cells given back as it closes or opens anew: its steps, folds, query, replace text and matches, and its line
 // cell
 static void view_cells_released(const ViewCtx *args)
 {
-    (void)g_platform_guard->movable_buf_release(args->view->step, g_views_owner);
+    EMBED_CALL(undo_steps.end, UndoStepsCfg, .steps = &args->view->undo);
     (void)g_platform_guard->movable_buf_release(args->view->fold, g_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->find_query, g_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->replace_text, g_views_owner);
@@ -423,16 +393,6 @@ static CliView *view_get(const ViewCtx *args)
                                                                  .bytes = sizeof(CliView)});
     args->copy->place = at;
     return args->copy;
-}
-
-static void view_steps_cut(const ViewCtx *args)
-{
-    for (unsigned int at = args->from_u32; at < args->view->steps; at += 1u)
-    {
-        EMBED_CALL(view_step_edits_released, ViewCtx, .view = args->view, .at_u32 = at);
-    }
-    args->view->steps = (args->from_u32 < args->view->steps) ? args->from_u32 : args->view->steps;
-    args->view->done = (args->view->done < args->view->steps) ? args->view->done : args->view->steps;
 }
 
 // A language's plugin sought among the plugins: its id, and the view that gets its pairs, quotes and pattern
@@ -637,7 +597,6 @@ static int cli_view_open_run(const ViewCfg *args)
     unsigned int place = CLI_VIEWS;
     if (view != NULL)
     {
-        EMBED_CALL(view_steps_cut, ViewCtx, .view = view, .from_u32 = 0u);
         EMBED_CALL(view_cells_released, ViewCtx, .view = view);
         place = view->place;
     }
@@ -656,6 +615,8 @@ static int cli_view_open_run(const ViewCfg *args)
     memor.set(&(MemoriaCfg){.dst = view, .val = 0, .bytes = sizeof(*view)});
     view->place = place;
     view->used = 1;
+    EMBED_CALL(undo_steps.begin, UndoStepsCfg, .steps = &view->undo, .size = sizeof(CliViewStep),
+               .owner = g_views_owner, .released = view_step_released);
     VerbaLinea named = {view->key, sizeof(view->key), 0ULL};
     mmgr_line_put(&named, key);
     (void)mmgr_line_finish(&named);
@@ -729,7 +690,6 @@ static void cli_view_close_run(const ViewCfg *args)
     if (view != NULL)
     {
         EMBED_CALL(cli_vim_view.close, CliVimCfg, .key = view->key);
-        EMBED_CALL(view_steps_cut, ViewCtx, .view = view, .from_u32 = 0u);
         EMBED_CALL(view_cells_released, ViewCtx, .view = view);
         // The views after it move up a place, and the table stays in the order the views opened. A view's place is far
         // inside what an int counts
@@ -2644,7 +2604,7 @@ EMBED_INLINE int view_replace_one(const ViewCtx *args)
         if ((from.line == current[0]) && (to.line == current[0]) && (from.col == current[1]) && (to.col == current[2]))
         {
             written = EMBED_CALL(view_edit, ViewCtx, .view = view, .from = from, .to = to, .text = args->text,
-                                 .length = args->length, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
+                                 .length = args->length, .type = UNDO_ALONE, .err_msg = args->err_msg);
             view->find_stale = 1;
         }
         g_platform_guard->buf_release(match, g_views_owner);
@@ -3054,14 +3014,12 @@ static void view_cursors_carry(const ViewCtx *args)
 EMBED_INLINE void view_cursors_step_record(const ViewCtx *args)
 {
     const CliView *const view = args->view;
-    if (view->done == 0u)
+    if (view->undo.done == 0u)
     {
         return;
     }
-    const unsigned long long step_at = (unsigned long long)(view->done - 1u) * sizeof(CliViewStep);
-    CliViewStep step = {0};
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = view->step, .offset = step_at, .dst = &step, .bytes = sizeof(step)});
+    CliViewStep step;
+    EMBED_CALL(undo_steps.read, UndoStepsCfg, .steps = &args->view->undo, .at = view->undo.done - 1u, .record = &step);
     if (args->selected)
     {
         step.cursor_before = args->cursors[0].cursor;
@@ -3102,8 +3060,8 @@ EMBED_INLINE void view_cursors_step_record(const ViewCtx *args)
     step.cursors = cell;
     step.cursors_before = (cell != NULL) ? before : 0u;
     step.cursors_after = (cell != NULL) ? after : 0u;
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = view->step, .offset = step_at, .src = &step, .bytes = sizeof(CliViewStep)});
+    EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = &args->view->undo, .at = view->undo.done - 1u,
+               .record_read = &step);
 }
 
 static int view_cursors_each(const ViewCtx *args)
@@ -3508,7 +3466,7 @@ static int view_matches_replace(const ViewCtx *args)
         written =
             EMBED_CALL(view_edit, ViewCtx, .view = view, .from = (Position){match[at - 1ULL][0], match[at - 1ULL][1]},
                        .to = (Position){match[at - 1ULL][0], match[at - 1ULL][2]}, .text = args->text,
-                       .length = args->length, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
+                       .length = args->length, .type = UNDO_ALONE, .err_msg = args->err_msg);
     }
     const ViewCarried carried = s_view_carried;
     s_view_carried = (ViewCarried){NULL, 0u, 0u, 0};
@@ -3621,102 +3579,12 @@ static CliViewEdit *view_edit_cell(const ViewCtx *args)
     return made;
 }
 
-// The edit made, published as its step keeps it. It is a movable cell of the record, the text put in and the text
-// taken out, each with its zero. The edit before it is `before`. Returns the cell, or NULL where no cell is there
-EMBED_INLINE const CarcerMovableEntry *view_edit_published(const ViewCtx *args)
-{
-    const CliViewEditRetained retained = {args->made_read->from,
-                                          args->made_read->to,
-                                          args->made_read->end,
-                                          args->made_read->append_length,
-                                          args->made_read->consumed_length,
-                                          args->before,
-                                          NULL};
-    const unsigned long long put_at = sizeof(retained);
-    const unsigned long long consumed_at = put_at + args->made_read->append_length + 1ULL;
-    const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc(consumed_at + args->made_read->consumed_length + 1ULL, g_views_owner);
-    if (cell == NULL)
-    {
-        return NULL;
-    }
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &retained, .bytes = sizeof(CliViewEditRetained)});
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = cell, .offset = put_at, .src = args->made_read->put, .bytes = args->made_read->append_length + 1ULL});
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell,
-                                                                  .offset = consumed_at,
-                                                                  .src = args->made_read->consumed,
-                                                                  .bytes = args->made_read->consumed_length + 1ULL});
-    return cell;
-}
-
-// This function makes room in the steps' cell for one more step. It gives 1, or 0 where it cannot take a cell. The cell
-// starts at CLI_VIEW_STEPS_FIRST steps and doubles when it is full, up to CLI_VIEW_STEPS. A step on the stack carries
-// each step to the new cell, and then the old cell goes back. At CLI_VIEW_STEPS, the oldest step goes and the steps
-// after it move down. A save point at the text as it opened goes with the oldest step.
-EMBED_INLINE int view_steps_room(const ViewCtx *args)
-{
-    CliView *const view = args->view;
-    if ((view->steps == view->steps_capacity) && (view->steps_capacity < CLI_VIEW_STEPS))
-    {
-        const unsigned int doubled = (view->steps_capacity == 0u) ? CLI_VIEW_STEPS_FIRST : (view->steps_capacity * 2u);
-        const unsigned int capacity = (doubled < CLI_VIEW_STEPS) ? doubled : CLI_VIEW_STEPS;
-        const CarcerMovableEntry *const grown =
-            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * sizeof(CliViewStep), g_views_owner);
-        if (grown == NULL)
-        {
-            return 0;
-        }
-        for (unsigned int at = 0u; at < view->steps; at += 1u)
-        {
-            CliViewStep carried = {0};
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = view->step,
-                                    .offset = (unsigned long long)at * sizeof(carried),
-                                    .dst = &carried,
-                                    .bytes = sizeof(carried)});
-            (void)g_platform_guard->movable_buf_write(
-                &(CarcerMovableCfg){.cell = grown,
-                                    .offset = (unsigned long long)at * sizeof(carried),
-                                    .src = &carried,
-                                    .bytes = sizeof(carried)});
-        }
-        (void)g_platform_guard->movable_buf_release(view->step, g_views_owner);
-        view->step = grown;
-        view->steps_capacity = capacity;
-    }
-    if (view->steps < CLI_VIEW_STEPS)
-    {
-        return 1;
-    }
-    view->save_point_lost = view->save_point_lost || (view->save_point == NULL);
-    view->saving_point_lost = view->saving_point_lost || (view->saving_point == NULL);
-    EMBED_CALL(view_step_edits_released, ViewCtx, .view = view, .at_u32 = 0u);
-    for (unsigned int at = 1u; at < view->steps; at += 1u)
-    {
-        CliViewStep moved = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = view->step,
-                                                                     .offset = (unsigned long long)at * sizeof(moved),
-                                                                     .dst = &moved,
-                                                                     .bytes = sizeof(moved)});
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = view->step,
-                                .offset = (unsigned long long)(at - 1u) * sizeof(CliViewStep),
-                                .src = &moved,
-                                .bytes = sizeof(CliViewStep)});
-    }
-    view->steps -= 1u;
-    return 1;
-}
-
 // The edit in its cell written to the text, `append_length` bytes at its `put`, and put on record in a step of `type`.
 // It joins the last step where it is of the same type and came within VIEW_JOINED milliseconds. A later write of a
 // drag joins the step of its drag. The cursor and the anchor go after the text written. Returns 1, or 0 with why given
 // and the cell given back
 static int view_edit_cell_write(const ViewCtx *args)
 {
-    unsigned int type = args->type;
     if (args->view->sealed)
     {
         command_line_message_put(&(MessageCfg){.id = "document-store.no-text-stored-under",
@@ -3742,72 +3610,36 @@ static int view_edit_cell_write(const ViewCtx *args)
                                  .bytes = args->made->append_length);
     // the view's other cursors carried through the edit
     EMBED_CALL(view_cursors_carry, ViewCtx, .view = args->view, .made_read = args->made);
-    // the step the edit joins or begins
-    const unsigned long long now = clock_milliseconds();
-    EMBED_CALL(view_steps_cut, ViewCtx, .view = args->view, .from_u32 = args->view->done);
+    // The step the edit joins or begins. An edit after the first of one input run at each cursor joins the step of that
+    // input, whatever its type
     CliViewStep step;
-    memor.set(&(MemoriaCfg){.dst = &step, .val = 0, .bytes = sizeof(step)});
-    if (args->view->steps != 0u)
-    {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = args->view->step,
-                                .offset = (unsigned long long)(args->view->steps - 1u) * sizeof(step),
-                                .dst = &step,
-                                .bytes = sizeof(step)});
-    }
-    // An edit after the first of one input run at each cursor joins the step of that input, whatever its type. A later
-    // write of a drag joins the step of the drag
-    const int dragged =
-        (type == CLI_VIEW_TYPE_DRAGGED) && ((step.type == CLI_VIEW_TYPE_DRAG) || (step.type == CLI_VIEW_TYPE_DRAGGED));
-    const int typed = (type != CLI_VIEW_TYPE_NONE) && (type != CLI_VIEW_TYPE_DRAG) && (step.type == type) &&
-                      (now - step.at_ms <= VIEW_JOINED) && (step.edits < CLI_VIEW_STEP_EDITS);
-    const int joined = (args->view->steps != 0u) && ((s_view_carried.edits != 0u) || dragged || typed);
+    int joined = 0;
+    const unsigned int added =
+        EMBED_CALL(undo_steps.added, UndoStepsCfg, .steps = &args->view->undo, .record = &step,
+                   .from = args->made->from, .to = args->made->to, .end = args->made->end, .put = args->made->put,
+                   .put_length = args->made->append_length, .taken = args->made->consumed,
+                   .taken_length = args->made->consumed_length, .type = args->type, .joins = s_view_carried.edits != 0u,
+                   .now_ms = clock_milliseconds(), .join_ms = VIEW_JOINED, .joined_out = &joined);
     s_view_carried.begun = s_view_carried.begun || ((s_view_carried.cursor != NULL) && !joined);
-    if (!joined && !view_steps_room(args))
+    if (added != UNDO_DONE)
     {
         g_platform_guard->buf_release(args->made, g_views_owner);
-        mmgr_line_put(args->err_msg, command_line_message("view-write.not-enough-memory-undo"));
-        return 0;
-    }
-    const CarcerMovableEntry *const retained =
-        EMBED_CALL(view_edit_published, ViewCtx, .made_read = args->made, .before = joined ? step.last : NULL);
-    if (retained == NULL)
-    {
-        g_platform_guard->buf_release(args->made, g_views_owner);
-        mmgr_line_put(args->err_msg, command_line_message("pages-edit.not-enough-memory-edit"));
+        mmgr_line_put(args->err_msg,
+                      command_line_message((added == UNDO_NO_STEP) ? "view-write.not-enough-memory-undo"
+                                                                   : "pages-edit.not-enough-memory-edit"));
         return 0;
     }
     if (!joined)
     {
-        memor.set(&(MemoriaCfg){.dst = &step, .val = 0, .bytes = sizeof(step)});
-        step.type = type;
         step.cursor_before = args->view->cursor;
         step.anchor_before = args->view->anchor;
-        args->view->steps += 1u;
     }
-    if (step.last != NULL)
-    {
-        CliViewEditRetained last = {0};
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = step.last, .offset = 0ULL, .dst = &last, .bytes = sizeof(last)});
-        last.after = retained;
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = step.last, .offset = 0ULL, .src = &last, .bytes = sizeof(CliViewEditRetained)});
-    }
-    step.first = (step.first != NULL) ? step.first : retained;
-    step.last = retained;
-    step.edits += 1u;
-    step.at_ms = now;
     s_view_carried.edits += (s_view_carried.cursor != NULL) ? 1u : 0u;
-    args->view->done = args->view->steps;
     EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = args->made->end, .extend = 0, .saved = 0);
     step.cursor_after = args->view->cursor;
     step.anchor_after = args->view->anchor;
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = args->view->step,
-                            .offset = (unsigned long long)(args->view->steps - 1u) * sizeof(CliViewStep),
-                            .src = &step,
-                            .bytes = sizeof(CliViewStep)});
+    EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = &args->view->undo, .at = args->view->undo.steps - 1u,
+               .record_read = &step);
     g_platform_guard->buf_release(args->made, g_views_owner);
     return 1;
 }
@@ -3830,95 +3662,58 @@ static int view_edit(const ViewCtx *args)
                       .err_msg = args->err_msg);
 }
 
-// the last step done undone, its edits written back from the last to the first; and the first step undone done again
-static int view_undone(const ViewCtx *args)
+// one edit of an undo or a redo written into the view, whose call is the context
+static int view_undo_write(const UndoWriteCfg *write)
 {
-    if (args->view->done == 0u)
+    const ViewCtx *const args = write->context;
+    const Edit edit = {write->from, write->to, write->text, write->length};
+    const Edit *const edits[1] = {&edit};
+    const unsigned int counts[1] = {1u};
+    return EMBED_CALL(view_write, ViewCtx, .view = args->view, .edits = edits, .counts = counts,
+                      .err_msg = args->err_msg);
+}
+
+// The cursors put as the step `step` has them, those after it where `after` is 1. `answer` tells how the step went. 1,
+// or 0 with why given where it did not go
+static int view_step_settled(const ViewCtx *args, const CliViewStep *step, unsigned int answer, int after)
+{
+    if (answer == UNDO_NONE)
     {
         return 1;
     }
-    CliViewStep step = {0};
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = args->view->step,
-                            .offset = (unsigned long long)(args->view->done - 1u) * sizeof(step),
-                            .dst = &step,
-                            .bytes = sizeof(step)});
-    for (const CarcerMovableEntry *edit = step.last; edit != NULL;)
+    if (answer != UNDO_DONE)
     {
-        CliViewEditRetained retained = {0};
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = edit, .offset = 0ULL, .dst = &retained, .bytes = sizeof(retained)});
-        char *const consumed = EMBED_CALL(view_edit_text_copy, ViewCtx, .entry = edit, .retained = &retained, .put = 0);
-        if (consumed == NULL)
-        {
-            mmgr_line_put(args->err_msg, command_line_message("view-write.not-enough-memory-text"));
-            return 0;
-        }
-        const Edit back = {retained.from, retained.end, consumed, retained.consumed_length};
-        const Edit *const edits[1] = {&back};
-        const unsigned int counts[1] = {1u};
-        const int written = EMBED_CALL(view_write, ViewCtx, .view = args->view, .edits = edits, .counts = counts,
-                                       .err_msg = args->err_msg);
-        g_platform_guard->buf_release(consumed, g_views_owner);
-        if (!written)
-        {
-            return 0;
-        }
-        edit = retained.before;
+        // the write of a refused edit gave its reason
+        mmgr_line_put(args->err_msg,
+                      (answer == UNDO_NO_EDIT) ? command_line_message("view-write.not-enough-memory-text") : "");
+        return 0;
     }
-    args->view->done -= 1u;
-    args->view->cursor = step.cursor_before;
-    args->view->anchor = step.anchor_before;
+    args->view->cursor = after ? step->cursor_after : step->cursor_before;
+    args->view->anchor = after ? step->anchor_after : step->anchor_before;
     args->view->goal_saved = 0;
-    EMBED_CALL(view_cursors_step_put, ViewCtx, .view = args->view, .entry = step.cursors,
-               .from_u32 = step.cursors_before, .count_u32 = step.cursors_after, .after = 0);
+    EMBED_CALL(view_cursors_step_put, ViewCtx, .view = args->view, .entry = step->cursors,
+               .from_u32 = step->cursors_before, .count_u32 = step->cursors_after, .after = after);
     view_follow(args);
     return 1;
 }
 
+// the last step done undone, its edits written back from the last to the first; and the first step undone done again
+static int view_undone(const ViewCtx *args)
+{
+    ViewCtx call = *args;
+    CliViewStep step;
+    const unsigned int answer = EMBED_CALL(undo_steps.undone, UndoStepsCfg, .steps = &args->view->undo, .record = &step,
+                                           .write = view_undo_write, .context = &call);
+    return view_step_settled(args, &step, answer, 0);
+}
+
 static int view_redone(const ViewCtx *args)
 {
-    if (args->view->done >= args->view->steps)
-    {
-        return 1;
-    }
-    CliViewStep step = {0};
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = args->view->step,
-                            .offset = (unsigned long long)args->view->done * sizeof(step),
-                            .dst = &step,
-                            .bytes = sizeof(step)});
-    for (const CarcerMovableEntry *edit = step.first; edit != NULL;)
-    {
-        CliViewEditRetained retained = {0};
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = edit, .offset = 0ULL, .dst = &retained, .bytes = sizeof(retained)});
-        char *const put = EMBED_CALL(view_edit_text_copy, ViewCtx, .entry = edit, .retained = &retained, .put = 1);
-        if (put == NULL)
-        {
-            mmgr_line_put(args->err_msg, command_line_message("view-write.not-enough-memory-text"));
-            return 0;
-        }
-        const Edit again = {retained.from, retained.to, put, retained.append_length};
-        const Edit *const edits[1] = {&again};
-        const unsigned int counts[1] = {1u};
-        const int written = EMBED_CALL(view_write, ViewCtx, .view = args->view, .edits = edits, .counts = counts,
-                                       .err_msg = args->err_msg);
-        g_platform_guard->buf_release(put, g_views_owner);
-        if (!written)
-        {
-            return 0;
-        }
-        edit = retained.after;
-    }
-    args->view->done += 1u;
-    args->view->cursor = step.cursor_after;
-    args->view->anchor = step.anchor_after;
-    args->view->goal_saved = 0;
-    EMBED_CALL(view_cursors_step_put, ViewCtx, .view = args->view, .entry = step.cursors,
-               .from_u32 = step.cursors_before, .count_u32 = step.cursors_after, .after = 1);
-    view_follow(args);
-    return 1;
+    ViewCtx call = *args;
+    CliViewStep step;
+    const unsigned int answer = EMBED_CALL(undo_steps.redone, UndoStepsCfg, .steps = &args->view->undo, .record = &step,
+                                           .write = view_undo_write, .context = &call);
+    return view_step_settled(args, &step, answer, 1);
 }
 
 // the selection written over with `length` bytes of `text`, or the text put at the cursor where no selection is
@@ -3939,21 +3734,15 @@ static void view_settle(const ViewCtx *args)
     args->view->cursor = cursor;
     args->view->anchor = anchor;
     args->view->goal_saved = 0;
-    if (args->view->done != 0u)
+    if (args->view->undo.done != 0u)
     {
-        CliViewStep step = {0};
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = args->view->step,
-                                .offset = (unsigned long long)(args->view->done - 1u) * sizeof(step),
-                                .dst = &step,
-                                .bytes = sizeof(step)});
+        CliViewStep step;
+        EMBED_CALL(undo_steps.read, UndoStepsCfg, .steps = &args->view->undo, .at = args->view->undo.done - 1u,
+                   .record = &step);
         step.cursor_after = cursor;
         step.anchor_after = anchor;
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = args->view->step,
-                                .offset = (unsigned long long)(args->view->done - 1u) * sizeof(CliViewStep),
-                                .src = &step,
-                                .bytes = sizeof(CliViewStep)});
+        EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = &args->view->undo, .at = args->view->undo.done - 1u,
+                   .record_read = &step);
     }
     view_follow(args);
 }
@@ -4115,7 +3904,7 @@ static int view_newline(const ViewCtx *args)
         mmgr_line_ch(&line, '\n');
         mmgr_line_put_n(&line, text + 1, prefix_bytes);
         if (!EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = (Position){to.line, to.col + gap},
-                        .text = text, .length = line.at, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg))
+                        .text = text, .length = line.at, .type = UNDO_ALONE, .err_msg = args->err_msg))
         {
             return 0;
         }
@@ -4124,7 +3913,7 @@ static int view_newline(const ViewCtx *args)
         return 1;
     }
     return EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = to, .text = text, .length = line.at,
-                      .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
+                      .type = UNDO_ALONE, .err_msg = args->err_msg);
 }
 
 // The character before the cursor taken out, or the selection. A pair's opener before the cursor and its closer after
@@ -4277,7 +4066,7 @@ EMBED_INLINE int view_character_wrap(const ViewCtx *args)
     EMBED_CALL(view_span_write, ViewCtx, .view = args->view, .from = from, .to = args->to, .out = &wrapped);
     EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &wrapped, .character = args->character);
     const int written = EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = args->to, .text = cell,
-                                   .length = wrapped.at, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
+                                   .length = wrapped.at, .type = UNDO_ALONE, .err_msg = args->err_msg);
     g_platform_guard->buf_release(cell, g_views_owner);
     if (!written)
     {
@@ -4496,7 +4285,7 @@ static int view_cell_replace(const ViewCtx *args)
         EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = cursor_transferred, .extend = 1, .saved = 0);
         return 1;
     }
-    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = args->made, .type = CLI_VIEW_TYPE_NONE,
+    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = args->made, .type = UNDO_ALONE,
                     .err_msg = args->err_msg))
     {
         return 0;
@@ -4715,7 +4504,7 @@ static int view_lines_move(const ViewCtx *args)
                              args->view->cursor.col};
     const Position anchor = {args->up ? args->view->anchor.line - 1ULL : args->view->anchor.line + 1ULL,
                              args->view->anchor.col};
-    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = CLI_VIEW_TYPE_NONE,
+    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = UNDO_ALONE,
                     .err_msg = args->err_msg))
     {
         return 0;
@@ -4756,7 +4545,7 @@ static int view_lines_copy(const ViewCtx *args)
                              args->view->cursor.col};
     const Position anchor = {args->view->anchor.line + (((args->view->anchor.line > last) || !args->up) ? by : 0ULL),
                              args->view->anchor.col};
-    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = CLI_VIEW_TYPE_NONE,
+    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = UNDO_ALONE,
                     .err_msg = args->err_msg))
     {
         return 0;
@@ -4782,7 +4571,7 @@ static int view_lines_delete(const ViewCtx *args)
     const Position to = follows ? (Position){last + 1ULL, 0ULL}
                                 : (Position){last, EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = last)};
     if (!EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = to, .text = "", .length = 0ULL,
-                    .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg))
+                    .type = UNDO_ALONE, .err_msg = args->err_msg))
     {
         return 0;
     }
@@ -4843,7 +4632,7 @@ static int view_lines_indent(const ViewCtx *args)
     {
         return 1;
     }
-    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = CLI_VIEW_TYPE_NONE,
+    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = UNDO_ALONE,
                     .err_msg = args->err_msg))
     {
         return 0;
@@ -4937,7 +4726,7 @@ static int view_lines_comment(const ViewCtx *args)
     {
         return 1;
     }
-    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = CLI_VIEW_TYPE_NONE,
+    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = UNDO_ALONE,
                     .err_msg = args->err_msg))
     {
         return 0;
@@ -4998,7 +4787,7 @@ static int view_block_comment(const ViewCtx *args)
     const Position start = EMBED_CALL(view_position_end, ViewCtx, .from = from, .text = put, .bytes = saved_from);
     const Position end =
         EMBED_CALL(view_position_end, ViewCtx, .from = from, .text = put, .bytes = saved_from + saved_bytes);
-    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = CLI_VIEW_TYPE_NONE,
+    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = UNDO_ALONE,
                     .err_msg = args->err_msg))
     {
         return 0;
@@ -5041,7 +4830,7 @@ static int view_line_insert(const ViewCtx *args)
         at += 1ULL;
     }
     made->append_length = at;
-    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = CLI_VIEW_TYPE_NONE,
+    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = UNDO_ALONE,
                     .err_msg = args->err_msg))
     {
         return 0;
@@ -5229,7 +5018,7 @@ EMBED_INLINE int view_case_change(const ViewCtx *args)
     const Position anchor = args->view->anchor;
     const Position end =
         EMBED_CALL(view_position_end, ViewCtx, .from = from, .text = made->put, .bytes = made->append_length);
-    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = CLI_VIEW_TYPE_NONE,
+    if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = UNDO_ALONE,
                     .err_msg = args->err_msg))
     {
         return 0;
@@ -5658,7 +5447,7 @@ EMBED_INLINE int view_pasted(const ViewCtx *args)
     EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &put, .units = units, .count = count);
     clipboard_units_close(&(ClipboardUnitsCtx){.count = 0ULL});
     made->append_length = mmgr_line_finish(&put);
-    return EMBED_CALL(view_edit_cell_write, ViewCtx, .view = view, .made = made, .type = CLI_VIEW_TYPE_NONE,
+    return EMBED_CALL(view_edit_cell_write, ViewCtx, .view = view, .made = made, .type = UNDO_ALONE,
                       .err_msg = args->err_msg);
 }
 
@@ -5753,8 +5542,8 @@ static int view_paste_one(const ViewCtx *args)
         length = end - start;
         length -= ((length != 0ULL) && (piece[length - 1ULL] == '\r')) ? 1ULL : 0ULL;
     }
-    return EMBED_CALL(view_type, ViewCtx, .view = args->view, .text = piece, .length = length,
-                      .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
+    return EMBED_CALL(view_type, ViewCtx, .view = args->view, .text = piece, .length = length, .type = UNDO_ALONE,
+                      .err_msg = args->err_msg);
 }
 
 // The clipboard's text put at each cursor as one step, as VS Code spreads it. A line end at the end of the text does
@@ -6062,7 +5851,7 @@ EMBED_INLINE int view_input_text(const ViewCtx *args)
                                                            .text = input->text, .size = input->length) == 1ULL);
     const int blank =
         (input->length != 0ULL) && ((input->text[0] == ' ') || (input->text[0] == '\t') || (input->text[0] == '\n'));
-    unsigned int type = CLI_VIEW_TYPE_NONE;
+    unsigned int type = UNDO_ALONE;
     if (one)
     {
         type = blank ? CLI_VIEW_TYPE_SPACE : CLI_VIEW_TYPE_TYPE;
@@ -6255,16 +6044,16 @@ static int view_input_taken(const ViewCtx *args)
         const Position from = {view->cursor.line, view->cursor.col - back};
         reserved =
             EMBED_CALL(view_edit, ViewCtx, .view = view, .from = from, .to = view->cursor, .text = args->input->text,
-                       .length = args->input->length, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
+                       .length = args->input->length, .type = UNDO_ALONE, .err_msg = args->err_msg);
         break;
     }
     case VIEW_REPLACE: {
         // The text written over the span as one step of its own, as a rename writes a name. A later write of a drag
         // joins the step that the first write of its drag began
         const unsigned int drag = args->input->drag;
-        const unsigned int type = (drag == VIEW_DRAG_MOVED)   ? CLI_VIEW_TYPE_DRAGGED
-                                  : (drag == VIEW_DRAG_BEGUN) ? CLI_VIEW_TYPE_DRAG
-                                                              : CLI_VIEW_TYPE_NONE;
+        const unsigned int type = (drag == VIEW_DRAG_MOVED)   ? UNDO_DRAGGED
+                                  : (drag == VIEW_DRAG_BEGUN) ? UNDO_DRAG
+                                                              : UNDO_ALONE;
         reserved = EMBED_CALL(view_edit, ViewCtx, .view = view, .from = args->input->from, .to = args->input->to,
                               .text = args->input->text, .length = args->input->length, .type = type,
                               .err_msg = args->err_msg);
@@ -7418,14 +7207,7 @@ static void cli_view_saved_run(const ViewCfg *args)
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     if (view != NULL)
     {
-        CliViewStep step = {0};
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = view->step,
-                                .offset = (unsigned long long)(view->done - 1u) * sizeof(step),
-                                .dst = &step,
-                                .bytes = sizeof(step)});
-        view->save_point = step.last;
-        view->save_point_lost = 0;
+        EMBED_CALL(undo_steps.saved, UndoStepsCfg, .steps = &view->undo);
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_views,
                                 .offset = (unsigned long long)view->place * sizeof(CliView),
@@ -7460,7 +7242,7 @@ static void cli_view_unsaved_run(const ViewCfg *args)
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     if (view != NULL)
     {
-        view->save_point_lost = 1;
+        view->undo.save_point_lost = 1;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_views,
                                 .offset = (unsigned long long)view->place * sizeof(CliView),
@@ -7493,13 +7275,7 @@ static int cli_view_modified_run(const ViewCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
-    CliViewStep step = {0};
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = view->step,
-                            .offset = (unsigned long long)(view->done - 1u) * sizeof(step),
-                            .dst = &step,
-                            .bytes = sizeof(step)});
-    return (view != NULL) && (view->save_point_lost || (step.last != view->save_point));
+    return (view != NULL) && undo_steps_changed(&view->undo);
 }
 
 // One call of view_modified as a job of the views: its arguments, and its result as the job ends
@@ -7612,18 +7388,12 @@ static ViewSaveState cli_view_save_begin_run(const ViewSaveCfg *args)
     if (!EMBED_CALL(cli_pages_path.save_begin, CliPagesPathCfg, .key = args->key, .err_msg = args->err_msg,
                     .written = args->written, .context = args->context))
     {
-        view->save_point_lost = 1;
+        view->undo.save_point_lost = 1;
         EMBED_CALL(view_record_put, ViewCtx, .view = view);
         return VIEW_SAVE_REFUSED;
     }
-    CliViewStep step = {0};
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = view->step,
-                            .offset = (unsigned long long)(view->done - 1u) * sizeof(step),
-                            .dst = &step,
-                            .bytes = sizeof(step)});
-    view->saving_point = step.last;
-    view->saving_point_lost = 0;
+    view->undo.saving_point = undo_steps_point(&view->undo);
+    view->undo.saving_point_lost = 0;
     EMBED_CALL(view_record_put, ViewCtx, .view = view);
     return VIEW_SAVE_GOES_ON;
 }
@@ -7643,12 +7413,12 @@ static ViewSaveState cli_view_save_state_run(const ViewSaveCfg *args)
     case CLI_PAGES_SAVE_GOES_ON:
         return VIEW_SAVE_GOES_ON;
     case CLI_PAGES_SAVE_DONE:
-        view->save_point = view->saving_point;
-        view->save_point_lost = view->saving_point_lost;
+        view->undo.save_point = view->undo.saving_point;
+        view->undo.save_point_lost = view->undo.saving_point_lost;
         EMBED_CALL(view_record_put, ViewCtx, .view = view);
         return VIEW_SAVE_DONE;
     case CLI_PAGES_SAVE_REFUSED:
-        view->save_point_lost = 1;
+        view->undo.save_point_lost = 1;
         EMBED_CALL(view_record_put, ViewCtx, .view = view);
         return VIEW_SAVE_REFUSED;
     case CLI_PAGES_SAVE_NONE:
@@ -7967,7 +7737,7 @@ static int cli_view_edits_apply_run(const CliViewEditsCfg *args)
     EMBED_CALL(view_folds_refresh, ViewCtx, .view = view);
     int written = 1;
     // the place of the step the edits share, past the steps while none began it
-    unsigned int step_at = CLI_VIEW_STEPS;
+    unsigned int step_at = UNDO_STEPS_MOST;
     for (unsigned int at = args->count; written && (at > 0u); at -= 1u)
     {
         const Edit *const edit = &args->edit[at - 1u];
@@ -7984,42 +7754,26 @@ static int cli_view_edits_apply_run(const CliViewEditsCfg *args)
         made->append_length = edit->length;
         // the first edit begins a step of its own, and each after it joins that step
         written = EMBED_CALL(view_edit_cell_write, ViewCtx, .view = view, .made = made,
-                             .type = (step_at == CLI_VIEW_STEPS) ? CLI_VIEW_TYPE_NONE : CLI_VIEW_TYPE_EDITS,
+                             .type = (step_at == UNDO_STEPS_MOST) ? UNDO_ALONE : CLI_VIEW_TYPE_EDITS,
                              .err_msg = args->err_msg);
-        if (written && (step_at == CLI_VIEW_STEPS))
+        if (written && (step_at == UNDO_STEPS_MOST))
         {
-            step_at = view->steps - 1u;
-            CliViewStep step = {0};
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = view->step,
-                                    .offset = (unsigned long long)step_at * sizeof(step),
-                                    .dst = &step,
-                                    .bytes = sizeof(step)});
-            step.type = CLI_VIEW_TYPE_EDITS;
-            (void)g_platform_guard->movable_buf_write(
-                &(CarcerMovableCfg){.cell = view->step,
-                                    .offset = (unsigned long long)step_at * sizeof(CliViewStep),
-                                    .src = &step,
-                                    .bytes = sizeof(CliViewStep)});
+            step_at = view->undo.steps - 1u;
+            CliViewStep step;
+            EMBED_CALL(undo_steps.read, UndoStepsCfg, .steps = &view->undo, .at = step_at, .record = &step);
+            step.step.type = CLI_VIEW_TYPE_EDITS;
+            EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = &view->undo, .at = step_at, .record_read = &step);
         }
     }
-    if (step_at != CLI_VIEW_STEPS)
+    if (step_at != UNDO_STEPS_MOST)
     {
-        CliViewStep step = {0};
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = view->step,
-                                .offset = (unsigned long long)step_at * sizeof(step),
-                                .dst = &step,
-                                .bytes = sizeof(step)});
-        step.type = CLI_VIEW_TYPE_NONE;
+        CliViewStep step;
+        EMBED_CALL(undo_steps.read, UndoStepsCfg, .steps = &view->undo, .at = step_at, .record = &step);
+        step.step.type = UNDO_ALONE;
         EMBED_CALL(view_move, ViewCtx, .view = view, .place = args->edit[0].from, .extend = 0, .saved = 0);
         step.cursor_after = view->cursor;
         step.anchor_after = view->anchor;
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = view->step,
-                                .offset = (unsigned long long)step_at * sizeof(CliViewStep),
-                                .src = &step,
-                                .bytes = sizeof(CliViewStep)});
+        EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = &view->undo, .at = step_at, .record_read = &step);
     }
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_views,
@@ -8246,9 +8000,8 @@ static int cli_view_vim_edit_run(const CliViewVimCfg *args)
     {
         return 0;
     }
-    const int edited =
-        EMBED_CALL(view_edit, ViewCtx, .view = view, .from = args->from, .to = args->to, .text = args->text,
-                   .length = args->length, .type = CLI_VIEW_TYPE_NONE, .err_msg = err_msg);
+    const int edited = EMBED_CALL(view_edit, ViewCtx, .view = view, .from = args->from, .to = args->to,
+                                  .text = args->text, .length = args->length, .type = UNDO_ALONE, .err_msg = err_msg);
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_views,
                             .offset = (unsigned long long)view->place * sizeof(CliView),

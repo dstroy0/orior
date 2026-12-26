@@ -50,22 +50,6 @@ void *view_cell_copy(const ViewCtx *args)
     return copy;
 }
 
-// A kept edit's text put in, where `put` is 1, else the text it took out, copied with its zero into a temporary cell.
-// Returns the cell, or NULL where no cell is there to take. The caller gives it back
-char *view_edit_text_copy(const ViewCtx *args)
-{
-    const unsigned long long length = args->put ? args->retained->append_length : args->retained->consumed_length;
-    const unsigned long long offset =
-        sizeof(*args->retained) + (args->put ? 0ULL : args->retained->append_length + 1ULL);
-    char *const copy = g_platform_guard->temporary_buf_alloc(length + 1ULL, g_views_owner);
-    if (copy != NULL)
-    {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = args->entry, .offset = offset, .dst = copy, .bytes = length + 1ULL});
-    }
-    return copy;
-}
-
 // The units of the line read last copied into a temporary cell with a zero unit after them, NULL where no cell is
 // there. The caller gives the copy back
 unsigned short *view_units_copy(const ViewCtx *args)

@@ -7,6 +7,7 @@
 #include "../../../../includes/base/job_ring/job_ring.h"
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/develop/code/symbols.h"
+#include "../../../../includes/develop/editor/undo_steps.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/develop/servers/servers_internal.h"
 #include "../../../../includes/program/command_line/command_line.h"
@@ -52,20 +53,6 @@ typedef struct
     char *consumed;
     unsigned long long consumed_length;
 } CliViewEdit;
-
-// An edit as its step keeps it, one movable cell with its texts after it. It holds the span it replaced, and where the
-// text it put in ends. Then the lengths of that text and of the text it took out, and the step's edits before and
-// after it. The text put in follows the record, with its zero, and the text taken out follows that
-typedef struct
-{
-    Position from;
-    Position to;
-    Position end;
-    unsigned long long append_length;
-    unsigned long long consumed_length;
-    const CarcerMovableEntry *before;
-    const CarcerMovableEntry *after;
-} CliViewEditRetained;
 
 // One cursor of a view: its place and its anchor. Then come the cells it keeps as it moves up and down, and whether it
 // keeps them
@@ -203,14 +190,7 @@ typedef struct
     const CarcerMovableEntry *column_set;
     unsigned int column_count;
     unsigned long long seq;
-    const CarcerMovableEntry *step;
-    unsigned int steps;
-    unsigned int steps_capacity;
-    unsigned int done;
-    const CarcerMovableEntry *save_point;
-    int save_point_lost;
-    const CarcerMovableEntry *saving_point;
-    int saving_point_lost;
+    UndoSteps undo;
     const CarcerMovableEntry *fold;
     unsigned int folds;
     unsigned int folds_capacity;
@@ -403,7 +383,6 @@ typedef struct ViewCtx
     unsigned int at_u32;
     int index;
     char *key_out;
-    const CliViewEditRetained *retained;
     int put;
     const CliViewEdit *made_read;
     ViewPairRead *read;

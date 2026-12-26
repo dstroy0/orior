@@ -32,8 +32,6 @@
 
 void *view_cell_copy(const ViewCtx *args);
 
-char *view_edit_text_copy(const ViewCtx *args);
-
 unsigned short *view_units_copy(const ViewCtx *args);
 
 // the first character of the string node `node` as a unit, 0 where the node is no string or it is empty
