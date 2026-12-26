@@ -91,6 +91,7 @@
 #include "explorer.h"
 #include "git.h"
 #include "gui_chrome.h"
+#include "gui_memory.h"
 #include "gutter.h"
 #include "mergeview.h"
 #include "notebook.h"
@@ -233,7 +234,7 @@ WindowStatus window_status_read(const GuiWindowCtx *args)
                           named && EMBED_CALL(editor_document.crlf, DocumentCfg, .key = key),
                           (displayed != NULL) ? displayed->indent_tabs : -1,
                           (displayed != NULL) ? displayed->indent_size : 4u,
-                          args->window_read->memory_bytes,
+                          gui_memory.bytes(),
                           noticed ? s_status_notice : "",
                           command_line_notice_failed(),
                           notices_focused(),

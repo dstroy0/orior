@@ -125,11 +125,57 @@ static void window_ask_run(void *context)
     EMBED_ATOMIC_STORE(&ask->done, 1u);
 }
 
+// The steps since an ask began, and the longest step, the longest tick and the longest time between two steps, in
+// milliseconds. The note of an ask with no answer gives them. A long step is a wait in the window, and a long time
+// between two steps is a thread that the system did not run
+static struct
+{
+    unsigned long long steps;
+    unsigned long long step_ms;
+    unsigned long long tick_ms;
+    unsigned long long between_ms;
+    unsigned long long ended_ms;
+} s_stepped;
+
 // the window stepped once and its tick run, as the view's thread runs them
 static void stepped(void)
 {
+    const unsigned long long from_ms = clock_milliseconds();
     EMBED_CALL(gui_window_table.step, GuiWindowCfg, .window = &s_window);
+    const unsigned long long stepped_ms = clock_milliseconds();
     EMBED_CALL(gui_window_table.tick, GuiWindowCfg, .window = &s_window);
+    const unsigned long long ended_ms = clock_milliseconds();
+    const unsigned long long step_ms = stepped_ms - from_ms;
+    const unsigned long long tick_ms = ended_ms - stepped_ms;
+    const unsigned long long between_ms = (s_stepped.ended_ms != 0ULL) ? (from_ms - s_stepped.ended_ms) : 0ULL;
+    s_stepped.steps += 1ULL;
+    s_stepped.step_ms = (step_ms > s_stepped.step_ms) ? step_ms : s_stepped.step_ms;
+    s_stepped.tick_ms = (tick_ms > s_stepped.tick_ms) ? tick_ms : s_stepped.tick_ms;
+    s_stepped.between_ms = (between_ms > s_stepped.between_ms) ? between_ms : s_stepped.between_ms;
+    s_stepped.ended_ms = ended_ms;
+}
+
+// The longest time between two wakes of the thread that waits PULSE_MS at a time while an ask runs. The thread touches
+// no part of the window. Thus a long time here is a process that the system did not run, and not a wait of the window
+#define PULSE_MS 5ULL
+static unsigned long long s_pulse_longest_ms;
+static embed_atomic_u32 s_pulse_ended;
+
+static void pulse_run(void *context)
+{
+    (void)context;
+    Wake pause = WAKE_INIT;
+    unsigned long long longest_ms = 0ULL;
+    unsigned long long last_ms = clock_milliseconds();
+    while (EMBED_ATOMIC_LOAD(&s_ask.done) == 0u)
+    {
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = PULSE_MS);
+        const unsigned long long now_ms = clock_milliseconds();
+        longest_ms = ((now_ms - last_ms) > longest_ms) ? (now_ms - last_ms) : longest_ms;
+        last_ms = now_ms;
+    }
+    s_pulse_longest_ms = longest_ms;
+    EMBED_ATOMIC_STORE(&s_pulse_ended, 1u);
 }
 
 // Ask the command `command` with its `words`, `count` of them, of the window through the interface. Step the window
@@ -137,11 +183,20 @@ static void stepped(void)
 static int asked_words(const char *command, const char *const *words, unsigned int count)
 {
     s_ask = (WindowAsk){.command = command, .words = words, .count = count};
+    memor.set(&(MemoriaCfg){.dst = &s_stepped, .val = 0, .bytes = sizeof(s_stepped)});
     static Thread s_thread;
     s_thread = (Thread){window_ask_run, &s_ask, PLATFORM_PRIORITY_WORK};
     if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_thread))
     {
         return 0;
+    }
+    static Thread s_pulse;
+    s_pulse = (Thread){pulse_run, NULL, PLATFORM_PRIORITY_WORK};
+    EMBED_ATOMIC_STORE(&s_pulse_ended, 0u);
+    s_pulse_longest_ms = 0ULL;
+    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_pulse))
+    {
+        EMBED_ATOMIC_STORE(&s_pulse_ended, 1u);
     }
     Wake pause = WAKE_INIT;
     const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
@@ -150,7 +205,7 @@ static int asked_words(const char *command, const char *const *words, unsigned i
         stepped();
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 1ULL);
     }
-    while (EMBED_ATOMIC_LOAD(&s_ask.done) == 0u)
+    while ((EMBED_ATOMIC_LOAD(&s_ask.done) == 0u) || (EMBED_ATOMIC_LOAD(&s_pulse_ended) == 0u))
     {
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 1ULL);
     }
@@ -174,7 +229,17 @@ static int asked_words(const char *command, const char *const *words, unsigned i
             mmgr_line_decimal(&engine_note.line, (unsigned long long)mmgr_series_cellularum_temporary_top(record), 1u);
             mmgr_line_put(&engine_note.line, " fragmentation ");
             mmgr_line_decimal(&engine_note.line, (unsigned long long)mmgr_series_cellularum_fragmentation(record), 1u);
-            mmgr_line_ch(&engine_note.line, '\n');
+            mmgr_line_put(&engine_note.line, "; steps ");
+            mmgr_line_decimal(&engine_note.line, s_stepped.steps, 1u);
+            mmgr_line_put(&engine_note.line, ", longest step ");
+            mmgr_line_decimal(&engine_note.line, s_stepped.step_ms, 1u);
+            mmgr_line_put(&engine_note.line, " ms, tick ");
+            mmgr_line_decimal(&engine_note.line, s_stepped.tick_ms, 1u);
+            mmgr_line_put(&engine_note.line, " ms, between steps ");
+            mmgr_line_decimal(&engine_note.line, s_stepped.between_ms, 1u);
+            mmgr_line_put(&engine_note.line, " ms, pulse ");
+            mmgr_line_decimal(&engine_note.line, s_pulse_longest_ms, 1u);
+            mmgr_line_put(&engine_note.line, " ms\n");
             engine_note_written(&engine_note);
         }
     }
@@ -1627,10 +1692,10 @@ static void table_checked(void)
     // a press at the top of the window brings the bar, and the line of a column goes down the whole editor
     const int row_y = s_window.frame.editor.y + (s_window.frame.editor.height / 2);
     pressed_with(cell_x(first_x, cell, 8), row_y, BUTTON_LEFT);
-    cli_check(s_window.column_drag == 2u, "a press on the second column's line grips it");
+    cli_check(gui_press.state()->column_drag == 2u, "a press on the second column's line grips it");
     moved(cell_x(first_x, cell, 10), row_y);
     released_with(cell_x(first_x, cell, 10), row_y, BUTTON_LEFT);
-    cli_check((s_window.column_drag == 0u) && (column_offset_waited(2u, 11ULL, 3000ULL) == 11ULL),
+    cli_check((gui_press.state()->column_drag == 0u) && (column_offset_waited(2u, 11ULL, 3000ULL) == 11ULL),
               "the line let go leaves the third column's offset at cell 11");
 }
 
@@ -5063,7 +5128,7 @@ static void hover_checked(void)
         // the panels' own record of the pointer and of the hover's ask, and the window's drag
         const unsigned long long now_ms = clock_milliseconds();
         mmgr_line_put(&engine_note.line, ", dragging ");
-        mmgr_line_decimal_signed(&engine_note.line, s_window.dragging);
+        mmgr_line_decimal_signed(&engine_note.line, gui_press.state()->dragging);
         servers_panels_hover_noted(&engine_note.line, now_ms);
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
@@ -5243,17 +5308,19 @@ static void right_drag_checked(void)
     right_input(INPUT_MENU, x, y);
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_MOVED, .x = x + 30, .y = y});
-    cli_check((s_floated_seen.right_presses == 2u) && (s_floated_seen.moved == x + 30) && s_window.work_dragged &&
-                  s_window.work_right && (menus_levels() == 0u) && !s_window.work_menu_skipped,
+    cli_check((s_floated_seen.right_presses == 2u) && (s_floated_seen.moved == x + 30) &&
+                  gui_press.state()->work_dragged && gui_press.state()->work_right && (menus_levels() == 0u) &&
+                  !gui_press.state()->work_menu_skipped,
               "a right press on a view that takes it holds the view, its menu opens nothing, and a move goes to it");
     right_input(INPUT_UP, x + 30, y);
-    cli_check((s_floated_seen.releases == releases + 1u) && !s_window.work_dragged && !s_window.work_right,
+    cli_check((s_floated_seen.releases == releases + 1u) && !gui_press.state()->work_dragged &&
+                  !gui_press.state()->work_right,
               "the release of the right button ends the hold");
     right_input(INPUT_DOWN, x, y);
     right_input(INPUT_UP, x, y);
     right_input(INPUT_MENU, x, y);
     cli_check((s_floated_seen.right_presses == 3u) && (s_floated_seen.releases == releases + 2u) &&
-                  (menus_levels() == 0u) && !s_window.work_menu_skipped && !s_window.work_dragged,
+                  (menus_levels() == 0u) && !gui_press.state()->work_menu_skipped && !gui_press.state()->work_dragged,
               "with the menu after the release, as Windows gives it, the menu opens nothing too");
 }
 

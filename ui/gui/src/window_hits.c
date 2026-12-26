@@ -376,20 +376,20 @@ unsigned int window_pointer_shape(const GuiWindowCtx *args)
     {
         return border;
     }
-    if (window->column_drag != 0u)
+    if (gui_press.state()->column_drag != 0u)
     {
         return POINTER_RESIZE_EW;
     }
-    if (window->dragging)
+    if (gui_press.state()->dragging)
     {
         return POINTER_TEXT;
     }
-    if (window->terminal_gripped ||
+    if ((gui_press.state()->grip == GUI_PRESS_GRIP_TERMINAL) ||
         EMBED_CALL(window_terminal_grip, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y))
     {
         return POINTER_RESIZE_NS;
     }
-    if (window->preview_gripped ||
+    if ((gui_press.state()->grip == GUI_PRESS_GRIP_PREVIEW) ||
         EMBED_CALL(window_preview_grip, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y))
     {
         return POINTER_RESIZE_EW;

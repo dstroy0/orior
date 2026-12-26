@@ -29,6 +29,7 @@
 #include "editor.h"
 #include "embed_dispatch_layout.h"
 #include "gui_hands.h"
+#include "gui_press.h"
 #include "gui_scroll.h"
 #include "hover.h"
 #include "minimap.h"
@@ -56,19 +57,6 @@ typedef struct GuiWindowInputTypeCfg GuiWindowInputTypeCfg;
 typedef struct GuiWindowReducedCfg GuiWindowReducedCfg;
 typedef struct GuiWindowPointerCfg GuiWindowPointerCfg;
 typedef struct GuiWindowDisplayedCfg GuiWindowDisplayedCfg;
-
-// What a pixel of the main window is on, a CLI_HIT_*, with the level and the place among its rows of what it is on.
-// Then the row and the cell it is on in the editor or a terminal's pane, and the pixel itself
-typedef struct
-{
-    unsigned int hit;
-    unsigned int level;
-    unsigned int index;
-    unsigned long long row;
-    unsigned long long column;
-    int x;
-    int y;
-} GuiWindowHit;
 
 // The window. It holds its frame, and its two framebuffers: the raster the frame draws into, and the one on display.
 // They flip as a frame goes up, and the one on display is NULL before any. Then the palette.
@@ -152,13 +140,8 @@ typedef struct WindowWindow
     // whether an operator sign goes on the next line, the Edit menu's switch, saved as its setting
     int operator_next_line;
     int closing;
-    unsigned long long memory_bytes;
-    unsigned long long memory_due_ms;
     // the half blink of the state dots at the last step. A dot that blinks draws again at the next half
     unsigned long long dots_blink;
-    // the least working set after the last release of the cellblock's free pages, and when the last input came
-    unsigned long long memory_released_bytes;
-    unsigned long long input_ms;
     int view_displayed;
     unsigned int rows;
     unsigned int columns;
@@ -180,34 +163,14 @@ typedef struct WindowWindow
     char tokens_key[PATH_MAX_LEN];
     unsigned int terminal_columns[2];
     unsigned int terminal_rows[2];
-    int terminal_gripped;
-    int preview_gripped;
-    // Whether a press on a view of the work holds it: each move goes to it, until the release. Then whether the right
-    // button holds it, and whether the menu of the right press that the view took is still to come. That menu goes
-    // nowhere
-    int work_dragged;
-    int work_right;
-    int work_menu_skipped;
     unsigned int terminal_height;
-    GuiWindowHit moved;
-    int dragging;
-    // the table column line gripped, counted from one, 0 for none: the drag sets the width of the column before it
-    unsigned int column_drag;
-    unsigned int terminal_dragged;
-    unsigned int clicks;
-    unsigned long long double_click_deadline_ms;
-    int clicked_x;
-    int clicked_y;
     int pending;
     // the view that shows over the editor, none while its table is NULL
     Work work;
 } WindowWindow;
 
-// The double-click window and the pixels a press may move and still count. The caret's blink shows the caret for the
-// first half of its period and hides it for the second. After a key, the caret shows through the input rest before
-// its blink begins.
-#define GUI_DOUBLE_CLICK_MS 500ULL
-#define GUI_CLICK_ADJACENT 4
+// The blink of the caret shows the caret for the first half of its period and hides it for the second. After a key, the
+// caret shows through the input rest before its blink begins
 #define GUI_CARET_BLINK_PERIOD_MS 1060ULL
 #define GUI_CARET_INPUT_REST_MS 300ULL
 
