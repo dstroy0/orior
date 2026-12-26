@@ -232,21 +232,28 @@ unsigned int reddo2d_dopesheet_taken(const Reddo2dDopesheetCfg *args)
     return answer;
 }
 
-void dopesheet_number_put(VerbaLinea *out, double number)
+double dopesheet_number_kept(double number)
 {
     const double away = (number < 0.0) ? -0.5 : 0.5;
     // a handle of a curve and a time are far inside a long long at their places
-    const double kept =
-        ((double)(long long)((number * REDDO2D_DOPESHEET_TICKS) + away) / REDDO2D_DOPESHEET_TICKS) + 0.0;
-    mmgr_line_general(out, kept, 15u, 0u, EMBED_FALSE);
+    return ((double)(long long)((number * REDDO2D_DOPESHEET_TICKS) + away) / REDDO2D_DOPESHEET_TICKS) + 0.0;
 }
 
-// the `time` of the kept time `tick` onto `out`, with the curve of the key `entry` where it is not linear
-static void dopesheet_time_put(VerbaLinea *out, long long tick, const Reddo2dDopesheetEntry *entry)
+void dopesheet_number_put(VerbaLinea *out, double number)
+{
+    mmgr_line_general(out, dopesheet_number_kept(number), 15u, 0u, EMBED_FALSE);
+}
+
+void dopesheet_time_put(VerbaLinea *out, long long tick, const Reddo2dDopesheetEntry *entry)
 {
     mmgr_line_put(out, "time ");
     // a kept time is far inside the places of a double
     dopesheet_number_put(out, (double)tick / REDDO2D_DOPESHEET_TICKS);
+    dopesheet_time_curve_put(out, entry);
+}
+
+void dopesheet_time_curve_put(VerbaLinea *out, const Reddo2dDopesheetEntry *entry)
+{
     if (entry->curve == REDDO2D_CURVE_STEPPED)
     {
         mmgr_line_put(out, " curve stepped");
@@ -319,38 +326,43 @@ static int dopesheet_nexts_found(const Reddo2dDopesheetCfg *args, DopesheetPlace
     return sorted != REDDO2D_NONE;
 }
 
-// The `count` places of a move or a scale, with each handle of a bezier key kept at its seconds from its key. The
-// handle mode Shape of Spine keeps them so. A handle stays inside the new step of its key. A key whose step
-// stays, and a key with no next key, keep their handles
+int dopesheet_shape_kept(Reddo2dDopesheetEntry *entry, double step)
+{
+    const double change = step - entry->span;
+    const int changed = (change > 1e-9) || (change < -1e-9);
+    // a key of a timeline with no curve has no handles, and the curve of its `time` is not its own
+    if (!changed || (entry->curves == 0u) || !(step > 0.0) || !(entry->span > 0.0) || !dopesheet_curve_bezier(entry) ||
+        (entry->timeline == REDDO2D_TIMELINE_DEFORM))
+    {
+        return 0;
+    }
+    dopesheet_curve_made(entry);
+    // the old step over the new one, far inside a float for steps of a frame or more
+    const float ratio = (float)(entry->span / step);
+    for (unsigned int curve = 0u; curve < entry->curves; curve += 1u)
+    {
+        float *const handles = entry->handles[curve];
+        const float out = handles[0] * ratio;
+        const float in = (1.0f - handles[2]) * ratio;
+        handles[0] = (out < 1.0f) ? out : 1.0f;
+        handles[2] = 1.0f - ((in < 1.0f) ? in : 1.0f);
+    }
+    return 1;
+}
+
+// The `count` places of a move or a scale in the handle mode Shape. Each handle of a bezier key keeps its seconds from
+// its key
 static void dopesheet_shapes_kept(const Reddo2dDopesheetCfg *args, const DopesheetPlace *places, unsigned int count)
 {
     const int moves = (args->write == REDDO2D_DOPESHEET_MOVED) || (args->write == REDDO2D_DOPESHEET_SCALED);
     for (unsigned int at = 0u; (args->shape != 0u) && moves && (at < count); at += 1u)
     {
         const DopesheetPlace *const place = &places[at];
-        Reddo2dDopesheetEntry *const entry = &args->entries[place->at];
         // kept times are far inside the places of a double
         const double step = (place->next != REDDO2D_NONE)
                                 ? ((double)(places[place->next].tick - place->tick) / REDDO2D_DOPESHEET_TICKS)
                                 : 0.0;
-        const double change = step - entry->span;
-        const int changed = (change > 1e-9) || (change < -1e-9);
-        if (!changed || !(step > 0.0) || !(entry->span > 0.0) || !dopesheet_curve_bezier(entry) ||
-            (entry->timeline == REDDO2D_TIMELINE_DEFORM))
-        {
-            continue;
-        }
-        dopesheet_curve_made(entry);
-        // the old step over the new one, far inside a float for steps of a frame or more
-        const float ratio = (float)(entry->span / step);
-        for (unsigned int curve = 0u; curve < entry->curves; curve += 1u)
-        {
-            float *const handles = entry->handles[curve];
-            const float out = handles[0] * ratio;
-            const float in = (1.0f - handles[2]) * ratio;
-            handles[0] = (out < 1.0f) ? out : 1.0f;
-            handles[2] = 1.0f - ((in < 1.0f) ? in : 1.0f);
-        }
+        (void)dopesheet_shape_kept(&args->entries[place->at], step);
     }
 }
 
@@ -378,34 +390,25 @@ static void dopesheet_automatics_placed(const Reddo2dDopesheetCfg *args, const D
     }
 }
 
-// The lines of the key at the place `at` of the write onto `out`. A key with no curve of its own and no state, in the
-// text or now, goes as the text had it. Another key puts its statement with its curve and its states again, and the
-// other lines as the text had them
-static void dopesheet_key_put(const Reddo2dDopesheetCfg *args, const DopesheetPlace *places, unsigned int at)
+void dopesheet_key_put(VerbaLinea *out, const char *text, const Reddo2dDopesheetEntry *entry, double time,
+                       const Reddo2dDopesheetEntry *next, double next_time)
 {
-    const DopesheetPlace *const place = &places[at];
-    const Reddo2dDopesheetEntry *const entry = &args->entries[place->at];
-    VerbaLinea *const out = args->out;
     if ((entry->owned | entry->automatic | entry->separate | entry->said) == 0u)
     {
-        (void)mmgr_line_put_n(out, args->text + entry->from, entry->bytes);
+        (void)mmgr_line_put_n(out, text + entry->from, entry->bytes);
         return;
     }
     const unsigned int end = entry->from + entry->bytes;
     unsigned int walk = entry->from;
     for (unsigned int lead = 0u; lead < entry->lead; lead += 1u)
     {
-        walk = statement_line(args->text, end, walk).next;
+        walk = statement_line(text, end, walk).next;
     }
-    const StatementLine statement = statement_line(args->text, end, walk);
+    const StatementLine statement = statement_line(text, end, walk);
     // the lines before the statement and its blanks lie inside the key, after its first byte
-    (void)mmgr_line_put_n(out, args->text + entry->from, (unsigned int)(statement.text - (args->text + entry->from)));
-    const DopesheetPlace *const next = (place->next != REDDO2D_NONE) ? &places[place->next] : NULL;
-    // a kept time is far inside the places of a double
-    dopesheet_curve_put(out, statement, entry, (double)place->tick / REDDO2D_DOPESHEET_TICKS,
-                        (next != NULL) ? &args->entries[next->at] : NULL,
-                        (next != NULL) ? ((double)next->tick / REDDO2D_DOPESHEET_TICKS) : 0.0);
-    (void)mmgr_line_put_n(out, args->text + statement.next, end - statement.next);
+    (void)mmgr_line_put_n(out, text + entry->from, (unsigned int)(statement.text - (text + entry->from)));
+    dopesheet_curve_put(out, statement, entry, time, next, next_time);
+    (void)mmgr_line_put_n(out, text + statement.next, end - statement.next);
 }
 
 int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args)
@@ -448,7 +451,11 @@ int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args)
             line += 1u;
             last = places[at].tick;
         }
-        dopesheet_key_put(args, places, at);
+        const DopesheetPlace *const next = (places[at].next != REDDO2D_NONE) ? &places[places[at].next] : NULL;
+        // a kept time is far inside the places of a double
+        dopesheet_key_put(out, args->text, entry, (double)places[at].tick / REDDO2D_DOPESHEET_TICKS,
+                          (next != NULL) ? &args->entries[next->at] : NULL,
+                          (next != NULL) ? ((double)next->tick / REDDO2D_DOPESHEET_TICKS) : 0.0);
         entry->line = ((places[at].copy != 0u) || (entry->line == REDDO2D_NONE)) ? (line + entry->lead) : entry->line;
         line += entry->lines;
     }

@@ -380,6 +380,13 @@ int skeleton_step_keys_written(const SkeletonStepCfg *args);
 // The selected keys of the take scaled in time by `factor` from the time `pivot`, written as
 // skeleton_editor_keys_written writes them. 1 where the text changed
 int skeleton_step_keys_scaled(const SkeletonStepCfg *args);
+// The keys of the hold as they stood at the press, then changed by `write` with `shift`, `pivot` and `factor`
+// (skeleton_held.h). The selection takes their new lines, and the Dopesheet and the Graph read again. 1, or 0 where the
+// text does not take the edit
+int skeleton_step_keys_edited(const SkeletonStepCfg *args);
+// The keys of the hold put back to the press, and the take of the whole animation made for a write of it. The writes
+// after it join the step of undo of the drag. 1, or 0 where the text does not read
+int skeleton_step_keys_whole(const SkeletonStepCfg *args);
 // The keys of the take written with no shift over the body in the text, as the step of undo `drag`. The cursor of the
 // view then goes back to its line. Where it is after the body, it moves by the lines that the body gained or lost. 1
 // where the text changed

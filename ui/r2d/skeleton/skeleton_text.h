@@ -26,6 +26,13 @@ void skeleton_text_used(const SkeletonTextCfg *args);
 void skeleton_text_read(const SkeletonTextCfg *args);
 // the use of a SkeletonTextUse at `context`, for a read that gives a skeleton and a context alone
 void skeleton_text_use(const Reddo2dSkeleton *skeleton, void *context);
+// The skeleton that r2d keeps, for a change of its records in place. NULL where it does not stand for the text of the
+// view `key` as it is now, or where a use of it goes on. The caller changes the text in the same way, and says so next
+Reddo2dSkeleton *skeleton_text_kept(const char *key);
+// The skeleton that r2d keeps stands for the text of the view `key` as it is now, and no read of that text comes
+void skeleton_text_followed(const char *key);
+// the skeleton that r2d keeps stands for no text, and the next use reads its text
+void skeleton_text_lost(void);
 
 struct SkeletonTextCfg
 {

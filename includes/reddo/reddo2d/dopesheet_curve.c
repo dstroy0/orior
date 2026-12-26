@@ -162,6 +162,22 @@ int reddo2d_dopesheet_curved(const Reddo2dDopesheetCfg *args)
     return 1;
 }
 
+void dopesheet_curve_numbers(const Reddo2dDopesheetEntry *entry, unsigned int curve, double time,
+                             const Reddo2dDopesheetEntry *next, double next_time, double *numbers)
+{
+    const double span = (next != NULL) ? (next_time - time) : entry->span;
+    const float *const handles = entry->handles[curve];
+    const float value = entry->values[curve];
+    // a deform key ends its step at 1, and a key with no next key keeps the rise of its take
+    const float end = (next == NULL)                                 ? (value + entry->rise[curve])
+                      : (entry->timeline == REDDO2D_TIMELINE_DEFORM) ? 1.0f
+                                                                     : next->values[curve];
+    numbers[0] = time + ((double)handles[0] * span);
+    numbers[1] = (double)(value + handles[1]);
+    numbers[2] = time + ((double)handles[2] * span);
+    numbers[3] = (double)(end + handles[3]);
+}
+
 void dopesheet_curve_put(VerbaLinea *out, StatementLine statement, const Reddo2dDopesheetEntry *entry, double time,
                          const Reddo2dDopesheetEntry *next, double next_time)
 {
@@ -176,18 +192,11 @@ void dopesheet_curve_put(VerbaLinea *out, StatementLine statement, const Reddo2d
         mmgr_line_put(out, " curve ");
         mmgr_line_put(out, s_curve_words[own]);
     }
-    const double span = (next != NULL) ? (next_time - time) : entry->span;
     const int bezier = (entry->owned != 0u) && (own == REDDO2D_CURVE_BEZIER);
     for (unsigned int curve = 0u; bezier && (curve < entry->curves); curve += 1u)
     {
-        const float *const handles = entry->handles[curve];
-        const float value = entry->values[curve];
-        // a deform key ends its step at 1, and a key with no next key keeps the rise of its take
-        const float end = (next == NULL)                                 ? (value + entry->rise[curve])
-                          : (entry->timeline == REDDO2D_TIMELINE_DEFORM) ? 1.0f
-                                                                         : next->values[curve];
-        const double numbers[4] = {time + ((double)handles[0] * span), (double)(value + handles[1]),
-                                   time + ((double)handles[2] * span), (double)(end + handles[3])};
+        double numbers[4];
+        dopesheet_curve_numbers(entry, curve, time, next, next_time, numbers);
         for (unsigned int at = 0u; at < 4u; at += 1u)
         {
             mmgr_line_ch(out, ' ');

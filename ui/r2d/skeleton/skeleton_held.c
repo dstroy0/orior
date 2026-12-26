@@ -1,0 +1,286 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_held.c: the keys that a press of the Dopesheet holds, and the edits of a drag of them.
+//
+// The press gives the place of each of its keys in the skeleton that r2d keeps. Each edit of the drag goes out of that
+// skeleton before the next one goes in, and thus the places stay those of the press. The text goes from the one edit to
+// the other in one step, with the lines alone that differ between them
+#include "skeleton_held.h"
+
+#include "../../../includes/develop/editor/view.h"
+#include "../../../includes/reddo/reddo2d/dopesheet_edit.h"
+#include "../../../includes/reddo/reddo2d/skeleton_line.h"
+#include "skeleton_editor.h"
+#include "skeleton_sorted.h"
+#include "skeleton_text.h"
+
+#include "cellularum_laboro/cellularum_laboro.h"
+
+// The hold of a press: the places of its keys, the last edit and the next one, and the change of the text between them.
+// `now` is the place of the last edit. Then come the animation, the view, and the serial of its text after the last
+// edit. `begun` is 1 after the first write into the text. `taken` is 1 while the hold has keys, and `made` once the
+// cells have their owner
+typedef struct
+{
+    PlatformArray places;
+    Reddo2dDopesheetEdit edits[2];
+    Reddo2dDopesheetEdit net;
+    unsigned int now;
+    unsigned int animation;
+    char key[ERR_MSG_MAX_LEN];
+    unsigned long long serial;
+    int begun;
+    int taken;
+    int made;
+} SkeletonHeld;
+
+// only the thread of the window reads and writes it
+static SkeletonHeld s_held;
+
+// The cells of the hold given back, and begun again for a press where `begins`
+static void held_cells(int begins)
+{
+    Reddo2dDopesheetEdit *const edits[3] = {&s_held.edits[0], &s_held.edits[1], &s_held.net};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        const Reddo2dDopesheetEditCfg cell = {.edit = edits[at], .owner = g_skeleton_owner};
+        if (s_held.made)
+        {
+            reddo2d_dopesheet_edit.ended(&cell);
+        }
+        if (begins)
+        {
+            reddo2d_dopesheet_edit.begun(&cell);
+        }
+    }
+    if (s_held.made)
+    {
+        platform_array_ended(&s_held.places);
+    }
+    if (begins)
+    {
+        platform_array_begun(&s_held.places, sizeof(unsigned int), platform_owner_place(g_skeleton_owner),
+                             PLATFORM_TIER_MOVABLE);
+    }
+    s_held.made = begins;
+    s_held.taken = 0;
+    s_held.begun = 0;
+    s_held.now = 0u;
+}
+
+void r2d_skeleton_held_released(void)
+{
+    held_cells(0);
+}
+
+// the keys of the press found in the skeleton of the text, in one pass of the keys of the animation
+static void held_found(const Reddo2dSkeleton *skeleton, void *context)
+{
+    const R2dSkeletonHeldCfg *const args = (const R2dSkeletonHeldCfg *)context;
+    const unsigned int found =
+        EMBED_CALL(reddo2d_skeleton_line.named, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                   .kind = REDDO2D_SKELETON_ANIMATION, .name = args->animation);
+    if (found == REDDO2D_NONE)
+    {
+        return;
+    }
+    const Reddo2dAnimation *const animation = &skeleton->animations[found];
+    double least = animation->duration;
+    int whole = 1;
+    for (unsigned int at = 0u; whole && (at < animation->keys); at += 1u)
+    {
+        const unsigned int place = animation->first_key + at;
+        const Reddo2dKey *const key = &skeleton->keys[place];
+        if (EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->lines_read,
+                       .count = args->lines_count, .bytes = sizeof(unsigned int), .name = key->line))
+        {
+            whole = platform_array_appended(&s_held.places, &place);
+            least = (key->time < least) ? key->time : least;
+        }
+    }
+    s_held.animation = found;
+    s_held.taken = whole && (s_held.places.count != 0ULL);
+    *args->fps_out = skeleton->fps;
+    *args->least_out = least;
+}
+
+unsigned int r2d_skeleton_held_taken(const R2dSkeletonHeldCfg *args)
+{
+    DocumentMarks marks;
+    held_cells(1);
+    if ((args->lines_count == 0u) || !document_marks(args->key, &marks))
+    {
+        return 0u;
+    }
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_held.key, .src = args->key, .cap = sizeof(s_held.key));
+    s_held.serial = marks.serial;
+    // the context of the read is not const, and the use reads the parameters through it and writes none of them
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->key, .use = held_found, .context = (void *)args});
+    // the keys of a skeleton are below REDDO2D_KEY_GROUPS
+    return s_held.taken ? (unsigned int)s_held.places.count : 0u;
+}
+
+// The line of the text at the press. The last edit has the lines that it took out, and the view has each other line
+static int held_line_read(const Reddo2dDopesheetLinesCfg *args)
+{
+    const Reddo2dDopesheetEdit *const edit = (const Reddo2dDopesheetEdit *)args->context;
+    const unsigned int line = EMBED_CALL(reddo2d_dopesheet_edit.before, Reddo2dDopesheetEditCfg, .edit_read = edit,
+                                         .line = args->first, .out = args->out, .owner = g_skeleton_owner);
+    // the lines of a skeleton count from 1, and those of a document from 0
+    return (line == 0u) || EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = s_held.key,
+                                      .first = (unsigned long long)line - 1ULL, .last = (unsigned long long)line - 1ULL,
+                                      .out = args->out);
+}
+
+// one input given to the view of the hold: 1, or 0 where the view refuses it
+static int held_view_put(const ViewInput *input)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_held.key, .input = input, .err_msg = &err_msg) !=
+           0;
+}
+
+// The line `row` of the view, counted from 0, after the `count` runs at `runs`. A line that goes out gives the first
+// line of its run
+static unsigned long long held_row(const Reddo2dDopesheetRun *runs, unsigned int count, unsigned long long row)
+{
+    unsigned long long now = row;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned long long first = (unsigned long long)runs[at].line - 1ULL;
+        const unsigned long long end = first + runs[at].out;
+        const int inside = (row >= first) && (row < end) && (runs[at].in != runs[at].out);
+        // a run after the row adds nothing, and the sum wraps below 0 as unsigned and back
+        now += (row >= end) ? ((unsigned long long)runs[at].in - runs[at].out) : 0ULL;
+        now -= inside ? (row - first) : 0ULL;
+    }
+    return now;
+}
+
+// The runs of the change written into the view from the last to the first, so that the line of each stays true. Then
+// the cursor goes back to its line. 1, or 0 where a cell fails or the view refuses a run
+static int held_written(void)
+{
+    // the runs of an edit are below the lines of its text
+    const unsigned int count = (unsigned int)s_held.net.runs.count;
+    if (count == 0u)
+    {
+        return 1;
+    }
+    const size_t bytes = (size_t)platform_text_size(&s_held.net.text);
+    Reddo2dDopesheetRun *const runs = dopesheet_array_copied(&s_held.net.runs, g_skeleton_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes + 1u, g_skeleton_owner);
+    int whole =
+        (runs != NULL) && (text != NULL) && ((bytes == 0u) || platform_text_read(&s_held.net.text, 0ULL, text, bytes));
+    Position cursor = {0ULL, 0ULL};
+    const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_held.key, .cursor = &cursor);
+    for (unsigned int left = count; whole && (left > 0u); left -= 1u)
+    {
+        const Reddo2dDopesheetRun *const run = &runs[left - 1u];
+        const unsigned long long first = (unsigned long long)run->line - 1ULL;
+        const ViewInput replaced = {.type = VIEW_REPLACE,
+                                    .text = text + run->to,
+                                    .length = run->put,
+                                    .from = {first, 0ULL},
+                                    .to = {first + run->out, 0ULL},
+                                    .drag = s_held.begun ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN};
+        whole = held_view_put(&replaced);
+        s_held.begun = s_held.begun || whole;
+    }
+    if (whole && placed)
+    {
+        (void)held_view_put(
+            &(ViewInput){.type = VIEW_POSITION, .row = held_row(runs, count, cursor.line), .column = cursor.col});
+    }
+    if (text != NULL)
+    {
+        g_platform_guard->buf_release(text, g_skeleton_owner);
+    }
+    if (runs != NULL)
+    {
+        g_platform_guard->buf_release(runs, g_skeleton_owner);
+    }
+    return whole;
+}
+
+// The edit of `args` in the skeleton `skeleton` and in the text, with the places of the keys of the hold at `places`.
+// The lines of the keys go into `lines`. 1, or 0 where the edit does not take the text, and the skeleton is then as it
+// was
+static int held_changed(const R2dSkeletonHeldCfg *args, Reddo2dSkeleton *skeleton, const unsigned int *places,
+                        unsigned int *lines)
+{
+    Reddo2dDopesheetEdit *const before = &s_held.edits[s_held.now];
+    Reddo2dDopesheetEdit *const after = &s_held.edits[s_held.now ^ 1u];
+    if (!EMBED_CALL(reddo2d_dopesheet_edit.applied, Reddo2dDopesheetEditCfg, .edit_read = before, .skeleton = skeleton,
+                    .owner = g_skeleton_owner, .back = 1))
+    {
+        skeleton_text_lost();
+        return 0;
+    }
+    after->near_line = before->near_line;
+    after->near_tick = before->near_tick;
+    const int made =
+        EMBED_CALL(reddo2d_dopesheet_edit.made, Reddo2dDopesheetEditCfg, .edit = after, .owner = g_skeleton_owner,
+                   .skeleton_read = skeleton, .animation = s_held.animation, .places_read = places,
+                   .places_count = (unsigned int)s_held.places.count, .lines_out = lines, .write = args->write,
+                   .shift = args->shift, .pivot = args->pivot, .factor = args->factor, .shape = args->shape,
+                   .lines = held_line_read, .context = before) &&
+        EMBED_CALL(reddo2d_dopesheet_edit.netted, Reddo2dDopesheetEditCfg, .edit_before = before, .edit_read = after,
+                   .net = &s_held.net, .owner = g_skeleton_owner);
+    const int put = EMBED_CALL(reddo2d_dopesheet_edit.applied, Reddo2dDopesheetEditCfg,
+                               .edit_read = made ? after : before, .skeleton = skeleton, .owner = g_skeleton_owner);
+    const int written = made && put && held_written();
+    s_held.now ^= made ? 1u : 0u;
+    // the skeleton and the text are one while each step goes well. A text whose start is past its last key does not
+    // read, and the next use then reads it and says so
+    const Reddo2dAnimation *const animation = &skeleton->animations[s_held.animation];
+    if (!put || (made && !written) || (animation->start > animation->duration))
+    {
+        skeleton_text_lost();
+    }
+    else if (written)
+    {
+        skeleton_text_followed(s_held.key);
+    }
+    return written;
+}
+
+int r2d_skeleton_held_edited(const R2dSkeletonHeldCfg *args)
+{
+    DocumentMarks marks;
+    const int same = s_held.taken && document_marks(s_held.key, &marks) && (marks.serial == s_held.serial);
+    Reddo2dSkeleton *const skeleton = same ? skeleton_text_kept(s_held.key) : NULL;
+    if (skeleton == NULL)
+    {
+        return 0;
+    }
+    // the keys of a skeleton are below REDDO2D_KEY_GROUPS
+    const unsigned int count = (unsigned int)s_held.places.count;
+    unsigned int *const places = dopesheet_array_copied(&s_held.places, g_skeleton_owner);
+    unsigned int *const lines =
+        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(unsigned int), g_skeleton_owner);
+    const int written = (places != NULL) && (lines != NULL) && held_changed(args, skeleton, places, lines);
+    if (written)
+    {
+        unsigned int stands = 0u;
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            args->lines_out[stands] = lines[at];
+            // a key with a line adds it, and a deleted key adds nothing
+            stands += (lines[at] != REDDO2D_NONE) ? 1u : 0u;
+        }
+        *args->lines_count_out = stands;
+        s_held.taken = document_marks(s_held.key, &marks);
+        s_held.serial = marks.serial;
+    }
+    if (lines != NULL)
+    {
+        g_platform_guard->buf_release(lines, g_skeleton_owner);
+    }
+    if (places != NULL)
+    {
+        g_platform_guard->buf_release(places, g_skeleton_owner);
+    }
+    return written;
+}

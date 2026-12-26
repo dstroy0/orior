@@ -1,0 +1,195 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_held_test.c: the check of the keys that a press of the Dopesheet holds. An edit writes the lines that change
+// into the view, and the cursor stays on its line. The skeleton that r2d keeps then stands for the text with no read of
+// it, and it equals a fresh read. A key that comes onto another key takes its place, and the drag gives that key back.
+// A text that changes under the hold takes no edit. An animation of 60,000 keys takes an edit of one key
+#include "../../../../../ui/r2d/skeleton/skeleton_held.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_text.h"
+#include "skeleton_editor_check.h"
+
+#include "memoria_operor/memoria_operor.h"
+
+static const char s_hero[] = "skeleton hero\nfps 10\nbone a\nbone b\nanimation walk\n"
+                             "time 0\na.rotate(deg 1)\nb.rotate(deg 2)\n"
+                             "time 0.5\na.rotate(deg 3)\n"
+                             "time 1 curve stepped\nb.rotate(deg 4)\n"
+                             "time 2\na.rotate(deg 5)\nend\n";
+static const char s_moved[] = "skeleton hero\nfps 10\nbone a\nbone b\nanimation walk\n"
+                              "time 0\nb.rotate(deg 2)\n"
+                              "time 0.3\na.rotate(deg 1)\n"
+                              "time 0.5\na.rotate(deg 3)\n"
+                              "time 1 curve stepped\nb.rotate(deg 4)\n"
+                              "time 2\na.rotate(deg 5)\nend\n";
+static const char s_covered[] = "skeleton hero\nfps 10\nbone a\nbone b\nanimation walk\n"
+                                "time 0\nb.rotate(deg 2)\n"
+                                "time 0.5\na.rotate(deg 1)\n"
+                                "time 1 curve stepped\nb.rotate(deg 4)\n"
+                                "time 2\na.rotate(deg 5)\nend\n";
+static const char s_deleted[] = "skeleton hero\nfps 10\nbone a\nbone b\nanimation walk\n"
+                                "time 0\nb.rotate(deg 2)\n"
+                                "time 0.5\na.rotate(deg 3)\n"
+                                "time 1 curve stepped\nb.rotate(deg 4)\n"
+                                "time 2\na.rotate(deg 5)\nend\n";
+
+// The keys of the large animation: a key of each bone at each frame. Its text is below the size that a view opens in
+// pages
+#define CHECK_BONES 100u
+#define CHECK_FRAMES 600u
+#define CHECK_LARGE (1u << 20u)
+static char s_large[CHECK_LARGE];
+
+// what a use of the skeleton saw: whether its keys and its animation are those of a fresh read of the text
+typedef struct
+{
+    const Reddo2dSkeleton *kept;
+    int same;
+} CheckSame;
+
+static void fresh_used(const Reddo2dSkeleton *skeleton, void *context)
+{
+    CheckSame *const same = (CheckSame *)context;
+    const Reddo2dSkeleton *const kept = same->kept;
+    same->same = (kept->count.keys == skeleton->count.keys) &&
+                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = kept->keys, .other = skeleton->keys,
+                             .bytes = (size_t)kept->count.keys * sizeof(Reddo2dKey)) == 0) &&
+                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = kept->animations, .other = skeleton->animations,
+                             .bytes = (size_t)kept->count.animations * sizeof(Reddo2dAnimation)) == 0);
+}
+
+static void kept_used(const EachTextLengthCfg *args)
+{
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
+                     .use = fresh_used, .context = args->context, .owner = g_skeleton_owner);
+}
+
+// 1 where the skeleton that r2d keeps stands for the text of the view `key` now, and equals a fresh read of it
+static int kept_stands(const char *key)
+{
+    CheckSame same = {.kept = skeleton_text_kept(key), .same = 0};
+    if (same.kept != NULL)
+    {
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = kept_used, .context = &same);
+    }
+    return same.same;
+}
+
+// a hold on the keys at the `count` lines at `lines` of the view `key`: their count
+static unsigned int keys_held(const char *key, const unsigned int *lines, unsigned int count)
+{
+    double fps = 0.0;
+    double least = 0.0;
+    return EMBED_CALL(r2d_skeleton_held.taken, R2dSkeletonHeldCfg, .key = key, .animation = "walk", .lines_read = lines,
+                      .lines_count = count, .fps_out = &fps, .least_out = &least);
+}
+
+// The keys of the hold changed by `write` with a shift of `shift` seconds. The answer is the line of the first of them.
+// It is 0 where no edit was, and REDDO2D_NONE where the edit deletes them
+static unsigned int keys_edited(unsigned int write, double shift)
+{
+    unsigned int lines[4] = {0u};
+    unsigned int count = 0u;
+    const int written = EMBED_CALL(r2d_skeleton_held.edited, R2dSkeletonHeldCfg, .write = write, .shift = shift,
+                                   .factor = 1.0, .lines_out = lines, .lines_count_out = &count);
+    return !written ? 0u : ((count != 0u) ? lines[0] : REDDO2D_NONE);
+}
+
+static unsigned long long cursor_line(const char *key)
+{
+    Position cursor = {0ULL, 0ULL};
+    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    return cursor.line;
+}
+
+static void drag_checked(void)
+{
+    file_written("skel/held.skeleton", s_hero);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/held.skeleton", key_text);
+    const unsigned int first = 7u;
+    // the cursor is on the stepped key at 1 second
+    view_input(key, &(ViewInput){.type = VIEW_POSITION, .row = 11ULL, .column = 2ULL});
+    cli_check(keys_held(key, &first, 1u) == 1u, "a press holds the key of its line");
+    cli_check((keys_edited(REDDO2D_DOPESHEET_MOVED, 0.3) == 9u) && view_holds(key, s_moved),
+              "a move puts the key under a time of its own");
+    cli_check(kept_stands(key), "the skeleton stands for the new text with no read of it");
+    cli_check(cursor_line(key) == 12ULL, "the cursor stays on its key");
+    cli_check((keys_edited(REDDO2D_DOPESHEET_MOVED, 0.5) == 9u) && view_holds(key, s_covered) && kept_stands(key),
+              "a key that comes onto another key of its timeline takes its place");
+    cli_check((keys_edited(REDDO2D_DOPESHEET_MOVED, 0.3) == 9u) && view_holds(key, s_moved) && kept_stands(key),
+              "the other key comes back as the drag goes on");
+    cli_check((keys_edited(REDDO2D_DOPESHEET_MOVED, 0.0) == 7u) && view_holds(key, s_hero) && kept_stands(key),
+              "a drag back to the press leaves the text as it was");
+    cli_check(keys_edited(REDDO2D_DOPESHEET_MOVED, 0.5) == 9u, "the drag goes on after that");
+    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    cli_check(view_holds(key, s_hero), "one undo takes back the whole drag");
+    cli_check((keys_edited(REDDO2D_DOPESHEET_MOVED, 0.3) == 0u) && view_holds(key, s_hero),
+              "a text that changed under the hold takes no edit");
+    cli_check((keys_held(key, &first, 1u) == 1u) && (keys_edited(REDDO2D_DOPESHEET_DELETED, 0.0) == REDDO2D_NONE) &&
+                  view_holds(key, s_deleted) && kept_stands(key),
+              "a delete takes the lines of the key out");
+    r2d_skeleton_held.released();
+    cli_check(keys_edited(REDDO2D_DOPESHEET_MOVED, 0.3) == 0u, "a hold that is let go takes no edit");
+    const unsigned int none = 1u;
+    cli_check(keys_held(key, &none, 1u) == 0u, "a line with no key holds nothing");
+    view_ended(key);
+}
+
+static void large_checked(void)
+{
+    VerbaLinea out = mmgr_line_over(s_large, sizeof(s_large));
+    mmgr_line_put(&out, "skeleton large\nfps 10\n");
+    for (unsigned int bone = 0u; bone < CHECK_BONES; bone += 1u)
+    {
+        mmgr_line_put(&out, "bone b");
+        mmgr_line_general(&out, (double)bone, 6u, 0u, EMBED_FALSE);
+        mmgr_line_ch(&out, '\n');
+    }
+    mmgr_line_put(&out, "animation walk\n");
+    for (unsigned int frame = 0u; frame < CHECK_FRAMES; frame += 1u)
+    {
+        mmgr_line_put(&out, "time ");
+        mmgr_line_general(&out, (double)frame / 10.0, 7u, 0u, EMBED_FALSE);
+        mmgr_line_ch(&out, '\n');
+        for (unsigned int bone = 0u; bone < CHECK_BONES; bone += 1u)
+        {
+            mmgr_line_put(&out, "b");
+            mmgr_line_general(&out, (double)bone, 6u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out, ".rotate(1)\n");
+        }
+    }
+    mmgr_line_put(&out, "end\n");
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/large.skeleton", .joined = path);
+    cli_check(mmgr_line_ok(&out) && EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
+                                               .path = path, .bytes = s_large, .size = out.at),
+              "the text of 60,000 keys goes into its file");
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/large.skeleton", key_text);
+    // the key of the bone 3 at the frame 300
+    const unsigned int line = 2u + CHECK_BONES + 1u + (300u * (CHECK_BONES + 1u)) + 2u + 3u;
+    cli_check(keys_held(key, &line, 1u) == 1u, "a press holds one key of 60,000");
+    int moved = 1;
+    for (unsigned int move = 1u; move <= 20u; move += 1u)
+    {
+        const unsigned int now = keys_edited(REDDO2D_DOPESHEET_MOVED, ((double)move / 10.0) + 0.05);
+        moved = moved && (now != 0u) && (now != REDDO2D_NONE);
+    }
+    cli_check(moved && kept_stands(key), "a drag moves one key of 60,000 between the frames, and the skeleton follows");
+    r2d_skeleton_held.released();
+    view_ended(key);
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    static CheckRoom room;
+    if (!room_begun(&room, "skeleton_held_tree"))
+    {
+        return cli_on_check();
+    }
+    drag_checked();
+    large_checked();
+    return room_ended(&room);
+}

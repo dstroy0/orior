@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_call_keys.c: the calls of the view on the keys of the Dopesheet and the Graph
 #include "skeleton_call.h"
+#include "skeleton_held.h"
 
 int skeleton_call_sheet_edged_called(const SkeletonCallCfg *args)
 {
@@ -11,7 +12,7 @@ int skeleton_call_sheet_edged_called(const SkeletonCallCfg *args)
     // a box of one frame has no width to scale
     if ((box >= args->state->dopesheet->sheet_box_count) ||
         !(args->state->dopesheet->sheet_boxes[box][2] > args->state->dopesheet->sheet_boxes[box][0]) ||
-        !skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
+        !skeleton_call_keys_held(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
     {
         return 0;
     }
@@ -204,15 +205,33 @@ int skeleton_call_keys_taken(const SkeletonCallCfg *args)
            (args->owns->keys_take->count != 0u);
 }
 
+int skeleton_call_keys_held(const SkeletonCallCfg *args)
+{
+    R2dSkeletonTake *const take = args->owns->keys_take;
+    take->count = 0u;
+    take->fps = 0.0;
+    take->wrapped = 0;
+    return (args->state->play->span.frames != 0u) &&
+           (EMBED_CALL(r2d_skeleton_held.taken, R2dSkeletonHeldCfg, .key = args->state->editor->key,
+                       .animation = args->state->play->span.name, .lines_read = args->state->key_picks->selection,
+                       .lines_count = args->state->key_picks->selections, .fps_out = &take->fps,
+                       .least_out = &take->least) != 0u);
+}
+
 int skeleton_call_sheet_held_called(const SkeletonCallCfg *args)
 {
+    const int copies = args->args_read->copies != 0;
+    const SkeletonCallCfg own = {.state = args->state, .owns = args->owns};
     args->owns->sheet_drag->held = 0;
-    if (!skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
+    if (copies ? !skeleton_call_keys_taken(&own) : !skeleton_call_keys_held(&own))
     {
         return 0;
     }
     (*args->owns->sheet_drag) =
-        (SheetDrag){.place = args->args_read->place, .held = 1, .copies = args->args_read->copies};
-    skeleton_work_drag_kept(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
+        (SheetDrag){.place = args->args_read->place, .held = 1, .copies = copies, .whole = copies};
+    if (copies)
+    {
+        skeleton_work_drag_kept(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
+    }
     return 1;
 }

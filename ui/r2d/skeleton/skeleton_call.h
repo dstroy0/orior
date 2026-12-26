@@ -217,6 +217,9 @@ int skeleton_call_keys_whole_taken(const SkeletonCallCfg *args);
 // selection stands selected in the take. 1, or 0 where the selection is empty or the text does not read
 //
 int skeleton_call_keys_taken(const SkeletonCallCfg *args);
+// The press takes hold of the keys of the selection for a move, a scale or a delete (skeleton_held.h). The take gets no
+// key. It gets the fps of the skeleton and the least time of those keys. 1, or 0 for a selection with no key
+int skeleton_call_keys_held(const SkeletonCallCfg *args);
 // the work of `r2d_skeleton_sheet_held` (skeleton_editor.h)
 int skeleton_call_sheet_held_called(const SkeletonCallCfg *args);
 // The statements of the press, for the skin of the read. A read with none takes the active skin of `skeleton`

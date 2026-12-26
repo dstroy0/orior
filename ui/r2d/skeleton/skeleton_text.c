@@ -124,3 +124,23 @@ void skeleton_text_use(const Reddo2dSkeleton *skeleton, void *context)
     const SkeletonTextUse *const held = (const SkeletonTextUse *)context;
     held->use(held->call, skeleton, held->context);
 }
+
+Reddo2dSkeleton *skeleton_text_kept(const char *key)
+{
+    DocumentMarks marks;
+    const int kept =
+        document_marks(key, &marks) && (s_kept.serial == marks.serial) && s_kept.reads && (s_kept.uses == 0u);
+    return kept ? &s_kept.skeleton : NULL;
+}
+
+void skeleton_text_followed(const char *key)
+{
+    DocumentMarks marks;
+    s_kept.serial = document_marks(key, &marks) ? marks.serial : 0ULL;
+}
+
+void skeleton_text_lost(void)
+{
+    s_kept.serial = 0ULL;
+    s_kept.reads = 0;
+}

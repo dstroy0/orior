@@ -11,6 +11,27 @@
 // the number `number` onto `out` at REDDO2D_DOPESHEET_TICKS places after the point, with no sign of a rounded 0
 // (dopesheet_write.c)
 void dopesheet_number_put(VerbaLinea *out, double number);
+// the number `number` as its digits in the text give it back (dopesheet_write.c)
+double dopesheet_number_kept(double number);
+// the `time` of the kept time `tick` onto `out`, with the curve of the key `entry` where it is not linear
+// (dopesheet_write.c)
+void dopesheet_time_put(VerbaLinea *out, long long tick, const Reddo2dDopesheetEntry *entry);
+// the words of that `time` after its time, with its line end (dopesheet_write.c)
+void dopesheet_time_curve_put(VerbaLinea *out, const Reddo2dDopesheetEntry *entry);
+// The handles of the bezier key `entry` kept at their seconds from their keys, where its step is now `step` seconds.
+// The handle mode Shape of Spine keeps them so. A handle stays inside the new step. 1 where they changed. It is 0 for a
+// key whose step stays and for a key with no next key, whose `step` is 0 (dopesheet_write.c)
+int dopesheet_shape_kept(Reddo2dDopesheetEntry *entry, double step);
+// The lines of the key `entry` onto `out`, from their place in `text`. The key is at the time `time`, and `next` is the
+// next key of its timeline at `next_time`, NULL where none is. A key with no curve of its own and no state, in the text
+// or now, goes as the text had it. Another key puts its statement with its curve and its states again, and the other
+// lines as the text had them (dopesheet_write.c)
+void dopesheet_key_put(VerbaLinea *out, const char *text, const Reddo2dDopesheetEntry *entry, double time,
+                       const Reddo2dDopesheetEntry *next, double next_time);
+// The four numbers of the curve `curve` of the key `entry` in the text into `numbers`: cx1, cy1, cx2 and cy2. The times
+// and `next` are those of the put below (dopesheet_curve.c)
+void dopesheet_curve_numbers(const Reddo2dDopesheetEntry *entry, unsigned int curve, double time,
+                             const Reddo2dDopesheetEntry *next, double next_time, double *numbers);
 // The curve of its own of the key `key` of `skeleton` put on `entry`, with the timeline and the values of the key.
 // `next` is the next key of its timeline, NULL where none is. Each handle goes against its key (dopesheet_curve.c)
 void dopesheet_curve_taken(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key, const Reddo2dKey *next,

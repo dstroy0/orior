@@ -1,0 +1,166 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// dopesheet_edit.h: an edit of the keys of an animation, in its skeleton and in its text. The edit holds the lines that
+// change and the records of the keys near them, before and after. No other line of the text goes into it, and no read
+// of another key comes (dopesheet_edit.c, dopesheet_edit_put.c)
+//
+// A drag makes each edit from the skeleton as it was at the press. The edit before it goes back first, and thus a key
+// that the drag passes keeps its curve and its place
+#ifndef REDDO2D_DOPESHEET_EDIT_H
+#define REDDO2D_DOPESHEET_EDIT_H
+#include "../../platform/platform_pool.h"
+#include "dopesheet.h"
+#include "embed_dispatch_layout.h"
+
+typedef struct Reddo2dDopesheetEditCfg Reddo2dDopesheetEditCfg;
+
+// A read of the lines from `first` to `last` of the text, counted from 1, onto `out`. A line end follows each line but
+// the last
+typedef struct
+{
+    const void *context;
+    unsigned int first;
+    unsigned int last;
+    VerbaLinea *out;
+} Reddo2dDopesheetLinesCfg;
+
+// A run of lines that changes. `line` is its first line from 1 in the text before the edit. `out` lines go out there
+// and `in` lines come in. Then come the place and the bytes of the lines that go out, in the text of the edit. Those of
+// the lines that come in follow. Each line there has its line end
+typedef struct
+{
+    unsigned int line;
+    unsigned int out;
+    unsigned int in;
+    unsigned int from;
+    unsigned int bytes;
+    unsigned int to;
+    unsigned int put;
+} Reddo2dDopesheetRun;
+
+// A run of the table of keys that changes. `out` records from `place` go out there and `in` records come in, no more
+// than go out. `from` is the place in the keys of the edit of the records that go out, and those that come in follow
+typedef struct
+{
+    unsigned int place;
+    unsigned int out;
+    unsigned int in;
+    unsigned int from;
+} Reddo2dDopesheetSegment;
+
+// a `time` whose curve changes: its kept time, and its curve and its bezier before the edit and after it
+typedef struct
+{
+    long long tick;
+    unsigned int curve[2];
+    float bezier[2][4];
+} Reddo2dDopesheetTurn;
+
+// An edit: its runs, its segments, the records of the segments, its turns, and its text. Then come the animation, the
+// place of its first key before the edit, and 1 once a make gave the edit. Each table is on the movable tier, since an
+// edit of a drag outlasts the call that makes it.
+//
+// Last come the line and the kept time of the last `time` that a make found, 0 for none. The next make of the same drag
+// starts its walk of the text there
+typedef struct
+{
+    PlatformArray runs;
+    PlatformArray segments;
+    PlatformArray keys;
+    PlatformArray turns;
+    PlatformText text;
+    unsigned int animation;
+    unsigned int first_key;
+    int made;
+    unsigned int near_line;
+    long long near_tick;
+} Reddo2dDopesheetEdit;
+
+// the edit begun with no change, on cells of `owner`, before its first use
+void reddo2d_dopesheet_edit_begun(const Reddo2dDopesheetEditCfg *args);
+// the cells of the edit given back
+void reddo2d_dopesheet_edit_ended(const Reddo2dDopesheetEditCfg *args);
+// The edit `edit` made from `skeleton_read`, which stands for the text that `lines` reads with `context`. The keys at
+// the `places_count` places of `places_read`, in their order, are keys of the animation `animation`. `write` moves
+// them, scales them or deletes them, as the write of dopesheet.h does with `shift`, `pivot`, `factor` and `shape`.
+//
+// A key that comes onto another key of its timeline takes its place, as in Spine. The line of the statement of each key
+// after the edit goes into `lines_out`, REDDO2D_NONE for a key that the edit deletes.
+//
+// The answer is 1. It is 0 where a cell or a read fails, and for a text that this edit does not take. That is a text
+// with two times that a write keeps as one, and a move of an event key with a string
+int reddo2d_dopesheet_edit_made(const Reddo2dDopesheetEditCfg *args);
+// The edit `edit` put into `skeleton`: 1, or 0 where a cell fails, and the skeleton is then as it was. With `back` 1
+// the edit goes out of the skeleton again
+int reddo2d_dopesheet_edit_applied(const Reddo2dDopesheetEditCfg *args);
+// The change of a text with the edit `edit_before` in it to that text with `edit_read` in its place. Its runs go into
+// `net`, with their lines in the text as it is now. A run whose lines stay the same does not go into it. 1, or 0 where
+// a cell fails
+int reddo2d_dopesheet_edit_netted(const Reddo2dDopesheetEditCfg *args);
+// The line `line` of the text before the edit `edit_read`, found in the text with the edit in it. Where the edit took
+// the line out, it goes onto `out` with no line end, and the answer is 0. Else the answer is its line now. An edit
+// before its make leaves each line where it is
+unsigned int reddo2d_dopesheet_edit_before(const Reddo2dDopesheetEditCfg *args);
+
+struct Reddo2dDopesheetEditCfg
+{
+    Reddo2dDopesheetEdit *edit;
+    const Reddo2dDopesheetEdit *edit_read;
+    const Reddo2dDopesheetEdit *edit_before;
+    Reddo2dDopesheetEdit *net;
+    const CellOwner *owner;
+    const Reddo2dSkeleton *skeleton_read;
+    Reddo2dSkeleton *skeleton;
+    unsigned int animation;
+    const unsigned int *places_read;
+    unsigned int places_count;
+    unsigned int *lines_out;
+    unsigned int write;
+    double shift;
+    double pivot;
+    double factor;
+    unsigned int shape;
+    int (*lines)(const Reddo2dDopesheetLinesCfg *args);
+    const void *context;
+    int back;
+    unsigned int line;
+    VerbaLinea *out;
+};
+
+typedef struct
+{
+    void (*begun)(const Reddo2dDopesheetEditCfg *args);
+    void (*ended)(const Reddo2dDopesheetEditCfg *args);
+    int (*made)(const Reddo2dDopesheetEditCfg *args);
+    int (*applied)(const Reddo2dDopesheetEditCfg *args);
+    int (*netted)(const Reddo2dDopesheetEditCfg *args);
+    unsigned int (*before)(const Reddo2dDopesheetEditCfg *args);
+} Reddo2dDopesheetEditNs;
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetEditNs, begun, ended, made, applied, netted, before);
+EMBED_TABLE_STORAGE Reddo2dDopesheetEditNs reddo2d_dopesheet_edit EMBED_UNUSED = {
+    .begun = reddo2d_dopesheet_edit_begun,
+    .ended = reddo2d_dopesheet_edit_ended,
+    .made = reddo2d_dopesheet_edit_made,
+    .applied = reddo2d_dopesheet_edit_applied,
+    .netted = reddo2d_dopesheet_edit_netted,
+    .before = reddo2d_dopesheet_edit_before,
+};
+
+// What the edit adds to the lines and the bytes before a line. `at` is the first line after a run, and `lines` and
+// `bytes` are the sums of each run up to it. They wrap below 0 as unsigned, and a sum with a place wraps back. The
+// sources of the edit alone use this and the calls below (dopesheet_edit_put.c)
+typedef struct
+{
+    unsigned int at;
+    unsigned int lines;
+    unsigned int bytes;
+} DopesheetShift;
+
+// the last of the `count` shifts that is at or before the line `line`, and no shift where none is
+DopesheetShift dopesheet_shift_found(const DopesheetShift *shifts, unsigned int count, unsigned int line);
+// the turn of the kept time `tick` among the `count` turns, in the order of their times. NULL where none is
+const Reddo2dDopesheetTurn *dopesheet_turn_found(const Reddo2dDopesheetTurn *turns, unsigned int count, long long tick);
+// a temporary cell of `owner` with a copy of each element of `array`, NULL where the pool has no room
+void *dopesheet_array_copied(const PlatformArray *array, const CellOwner *owner);
+
+#endif

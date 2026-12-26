@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_edit_keys.c: the edits of the keys of the Dopesheet and the Graph
 #include "skeleton_edit.h"
+#include "skeleton_held.h"
 
 void skeleton_edit_box_kept(const SkeletonEditCfg *args)
 {
@@ -121,6 +122,7 @@ void skeleton_edit_keys_released(const SkeletonEditCfg *args)
 {
     skeleton_edit_box_kept(&(SkeletonEditCfg){.state = args->state, .owns = args->owns, .now_ms = args->now_ms});
     skeleton_edit_box_edge_released(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
+    r2d_skeleton_held.released();
     args->owns->sheet_drag->held = 0;
     args->owns->sheet_drag->written = 0;
     args->owns->dopesheet->boxing = 0;

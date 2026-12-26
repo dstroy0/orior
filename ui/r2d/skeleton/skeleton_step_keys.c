@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_step_keys.c: the changes of the keys of the Dopesheet and the Graph
+#include "skeleton_held.h"
 #include "skeleton_step.h"
 
 // the timeline of both of each tool
@@ -20,12 +21,18 @@ int skeleton_step_box_edge_moved(const SkeletonStepCfg *args)
     {
         return 0;
     }
-    const int written =
-        skeleton_step_keys_scaled(&(SkeletonStepCfg){.state = args->state,
-                                                     .owns = args->owns,
-                                                     .pivot = edge->pivot / take->fps,
-                                                     .factor = factor,
-                                                     .drag = edge->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+    SkeletonStepCfg scaled = {.state = args->state,
+                              .owns = args->owns,
+                              .write = REDDO2D_DOPESHEET_SCALED,
+                              .pivot = edge->pivot / take->fps,
+                              .factor = factor};
+    // a take of the whole animation has keys, and one of a hold has none
+    int written = (take->count == 0u) && skeleton_step_keys_edited(&scaled);
+    if (!written && ((take->count != 0u) || skeleton_step_keys_whole(&scaled)))
+    {
+        scaled.drag = edge->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+        written = skeleton_step_keys_scaled(&scaled);
+    }
     edge->factor = written ? factor : edge->factor;
     edge->written = edge->written || written;
     return written;
@@ -416,6 +423,40 @@ int skeleton_step_keys_body_written(const SkeletonStepCfg *args)
     return 1;
 }
 
+int skeleton_step_keys_edited(const SkeletonStepCfg *args)
+{
+    unsigned int count = 0u;
+    if (!EMBED_CALL(r2d_skeleton_held.edited, R2dSkeletonHeldCfg, .write = args->write, .shift = args->shift,
+                    .pivot = args->pivot, .factor = args->factor, .shape = args->state->graph->graph_shape,
+                    .lines_out = args->owns->key_picks->selection, .lines_count_out = &count))
+    {
+        return 0;
+    }
+    args->owns->key_picks->selections = count;
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+    return 1;
+}
+
+int skeleton_step_keys_whole(const SkeletonStepCfg *args)
+{
+    unsigned int count = 0u;
+    // a move by nothing puts each key of the hold back to its place at the press
+    if (EMBED_CALL(r2d_skeleton_held.edited, R2dSkeletonHeldCfg, .write = REDDO2D_DOPESHEET_MOVED, .factor = 1.0,
+                   .lines_out = args->owns->key_picks->selection, .lines_count_out = &count))
+    {
+        args->owns->key_picks->selections = count;
+        job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
+    }
+    r2d_skeleton_held.released();
+    if (!skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
+    {
+        return 0;
+    }
+    skeleton_work_drag_kept(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
+    return 1;
+}
+
 int skeleton_step_keys_written(const SkeletonStepCfg *args)
 {
     return skeleton_step_keys_body_written(&(SkeletonStepCfg){.state = args->state,
@@ -509,6 +550,23 @@ int skeleton_step_sheet_swept_called(const SkeletonStepCfg *args)
     {
         return 0;
     }
+    const SkeletonStepCfg moved = {
+        .state = args->state, .owns = args->owns, .write = write, .shift = shift, .factor = 1.0};
+    const int edited = !drag->whole && !carries && !offsets && skeleton_step_keys_edited(&moved);
+    if (edited)
+    {
+        drag->shift = shift;
+        drag->written = 1;
+        // a move of the keys ends the kept boxes
+        args->owns->dopesheet->sheet_box_count = 0u;
+        return 1;
+    }
+    // Shift and Offset write the whole animation, and the rest of the drag does then
+    if (!drag->whole && !skeleton_step_keys_whole(&moved))
+    {
+        return 0;
+    }
+    drag->whole = 1;
     skeleton_call_offset_restored(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
     EMBED_CALL(r2d_skeleton_take.carried, R2dSkeletonTakeCfg, .take = take, .carries = carries);
     const int put = !offsets || skeleton_call_offset_wrapped(
@@ -537,15 +595,18 @@ int skeleton_step_sheet_deleted_called(const SkeletonStepCfg *args)
             &(SkeletonActCfg){.state = args->state, .owns = args->owns, .at = args->args->at, .adds = 0});
     }
     args->owns->sheet_drag->held = 0;
-    if (!skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
+    if (!skeleton_call_keys_held(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
     {
         return 0;
     }
-    const int written = skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
-                                                                      .owns = args->owns,
-                                                                      .write = REDDO2D_DOPESHEET_DELETED,
-                                                                      .shift = 0.0,
-                                                                      .drag = VIEW_DRAG_NONE});
+    const SkeletonStepCfg deleted = {.state = args->state,
+                                     .owns = args->owns,
+                                     .write = REDDO2D_DOPESHEET_DELETED,
+                                     .factor = 1.0,
+                                     .drag = VIEW_DRAG_NONE};
+    const int written = skeleton_step_keys_edited(&deleted) ||
+                        (skeleton_step_keys_whole(&deleted) && skeleton_step_keys_written(&deleted));
+    r2d_skeleton_held.released();
     args->owns->key_picks->selections = written ? 0u : args->owns->key_picks->selections;
     args->owns->dopesheet->sheet_box_count = written ? 0u : args->owns->dopesheet->sheet_box_count;
     job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, NULL);
