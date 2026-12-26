@@ -65,10 +65,14 @@ extern "C"
 // a header helper placed out of line: MSVC takes noinline on an inline function, and an unused plain static warns
 #define ENGINE_NOINLINE_HELPER __declspec(noinline) static inline
 #elif defined(__GNUC__)
-// a PE image's linker names its base __ImageBase, as MSVC's does, and an ELF image's names its header __ehdr_start
+// a PE image's linker names its base __ImageBase, as MSVC's does, and an ELF image's names its header __ehdr_start. The
+// linker of macOS names the header of a Mach-O image __dso_handle
 #if defined(_WIN32)
 extern const char __ImageBase;
 #define ENGINE_IMAGE_BASE ((const void *)&__ImageBase)
+#elif defined(__APPLE__)
+extern const char __dso_handle;
+#define ENGINE_IMAGE_BASE ((const void *)&__dso_handle)
 #else
 extern const char __ehdr_start;
 #define ENGINE_IMAGE_BASE ((const void *)&__ehdr_start)
