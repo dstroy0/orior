@@ -787,21 +787,6 @@ static void palette_ray_channels(const OriorExactInteger *lightness, const Orior
     palette_channels(&lab, channel);
 }
 
-// The reach: of 2^PALETTE_HALVINGS steps out along the ray from the gray `lightness`, the step that Gamut.search ends
-// on. Gamut.reach_valid proves that sRGB holds it, and that it holds no step past it or the step is the last
-static unsigned int palette_reach(const OriorExactInteger *lightness, const OriorExactInteger *across,
-                                  const OriorExactInteger *down, const OriorExactInteger *top)
-{
-    OriorExactInteger channel[3];
-    unsigned int low = 0u;
-    for (unsigned int bit = 1u << (PALETTE_HALVINGS - 1u); bit != 0u; bit >>= 1u)
-    {
-        palette_ray_channels(lightness, across, down, low + bit, channel);
-        low = palette_held(channel, top) ? (low + bit) : low;
-    }
-    return low;
-}
-
 // The most steps of the ray whose chroma is `room` at the most, in units of 2^-16. The chroma of step c is
 // c sqrt(G) 2^-400. Thus the test is c^2 G <= room^2 2^768, one exact product with the constant G
 static unsigned int palette_room_steps(unsigned int room)
@@ -821,8 +806,29 @@ static unsigned int palette_room_steps(unsigned int room)
     return low;
 }
 
+// A near number: a signed integer of 128 bits that is an exact one cut to its high bits, for the tests of the search.
+//
+// A root of a cone is near at the scale 2^PALETTE_NEAR_BITS for a root of 2^PALETTE_NEAR_ROOT. Each root of the shell
+// is under 2^PALETTE_NEAR_ROOT, and thus a product of two near roots is under 2^120. A slope, what a root gains in one
+// step, has PALETTE_HALVINGS bits more. A channel is near at PALETTE_NEAR_CHANNEL bits cut
+__extension__ typedef __int128 PaletteNear;
+#define PALETTE_NEAR_BITS 60u
+#define PALETTE_NEAR_ROOT 434u
+#define PALETTE_NEAR_SLOPE (PALETTE_NEAR_ROOT - PALETTE_NEAR_BITS - PALETTE_HALVINGS)
+#define PALETTE_NEAR_CHANNEL ((3u * PALETTE_NEAR_ROOT) - PALETTE_NEAR_BITS)
+
+// The bounds of the error of a near channel and of a near weighed light:
+//
+// - A near slope is less than 1 from the slope. Thus a near root is less than 2 from the root, with its own cut.
+// - The square is then less than 5 from the square, and the cube less than 8 from the cube.
+// - The coefficients of a channel have a sum of magnitudes under 7.7 10^10. Eight times that is under 2^40.
+// - The weights have the sum 10^4, and 10^4 times that error is under 2^54.
+#define PALETTE_NEAR_ERROR ((PaletteNear)1 << 40u)
+#define PALETTE_NEAR_LIGHT_ERROR ((PaletteNear)1 << 54u)
+
 // The terms of a color on the shell. They are the direction of its hue and the top of its lab. They are also its share
-// of the reach as share_top / share_bottom, and the most steps of its room
+// of the reach as share_top / share_bottom, and the most steps of its room. Then the near numbers of the tests: the
+// slope of each root, the coefficients of the channels, and the top
 typedef struct
 {
     OriorExactInteger across;
@@ -831,17 +837,150 @@ typedef struct
     embed_u64 share_top;
     embed_u64 share_bottom;
     unsigned int room_steps;
+    PaletteNear slope[3];
+    PaletteNear coefficient[3][3];
+    PaletteNear near_top;
 } PaletteShell;
 
-// The lightness `lightness` in units of 2^-20 as an exact lab lightness at the scale of the shell. The call gives the
-// radius there in steps: the share of the reach, and the room at the most. The reach is under 2^20 and share_top
-// under 2^44. Thus their product fits in 64 bits
-static unsigned int palette_shell_radius(const PaletteShell *shell, unsigned int lightness,
-                                         OriorExactInteger *exact_lightness)
+// `value` over 2^`cut`, its fraction left out, under 2^127 in magnitude
+static PaletteNear palette_near(const OriorExactInteger *value, unsigned int cut)
 {
-    orior_exact_from_i64((embed_i64)lightness, exact_lightness);
-    palette_shifted(exact_lightness, PALETTE_SHELL_BITS - PALETTE_HALVINGS);
-    const embed_u64 reach = palette_reach(exact_lightness, &shell->across, &shell->down, &shell->top);
+    const unsigned int word = cut / 32u;
+    const unsigned int bit = cut % 32u;
+    PaletteNear near = 0;
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        const embed_u64 low = ((word + at) < ORIOR_EXACT_LIMBS) ? value->limb[word + at] : 0u;
+        const embed_u64 high = ((word + at + 1u) < ORIOR_EXACT_LIMBS) ? value->limb[word + at + 1u] : 0u;
+        // the low 32 bits of the two limbs from the bit on are one limb of the answer
+        near |= (PaletteNear)(((low | (high << 32u)) >> bit) & 0xffffffffULL) << (32u * at);
+    }
+    return (value->sign < 0) ? -near : near;
+}
+
+// the direction and the top of the shell put in for the angle `angle` in units of 2^-32 of a turn, with its near
+// numbers
+static void palette_shell_begun(PaletteShell *shell, embed_u32 angle)
+{
+    OriorExactInteger scale;
+    palette_direction(angle, &shell->across, &shell->down);
+    orior_exact_from_i64(1, &scale);
+    palette_shifted(&scale, PALETTE_SHELL_BITS);
+    palette_top(&scale, &shell->top);
+    shell->near_top = palette_near(&shell->top, PALETTE_NEAR_CHANNEL);
+    for (unsigned int row = 0u; row < 3u; row += 1u)
+    {
+        OriorExactInteger gained;
+        OriorExactInteger term;
+        palette_times(&s_palette_root[row][0], &shell->across, &gained);
+        palette_times(&s_palette_root[row][1], &shell->down, &term);
+        palette_plus(&gained, &term, &gained);
+        shell->slope[row] = palette_near(&gained, PALETTE_NEAR_SLOPE);
+        for (unsigned int column = 0u; column < 3u; column += 1u)
+        {
+            shell->coefficient[row][column] = palette_near(&s_palette_channel[row][column], 0u);
+        }
+    }
+}
+
+// The exact channels of step `step` of the ray from the gray `lightness`, in units of 2^-20
+static void palette_shell_channels(const PaletteShell *shell, unsigned int lightness, unsigned int step,
+                                   OriorExactInteger *channel)
+{
+    OriorExactInteger exact_lightness;
+    orior_exact_from_i64((embed_i64)lightness, &exact_lightness);
+    palette_shifted(&exact_lightness, PALETTE_SHELL_BITS - PALETTE_HALVINGS);
+    palette_ray_channels(&exact_lightness, &shell->across, &shell->down, step, channel);
+}
+
+// The near channels of the same color. The lightness times 10^10 is exact at the scale of a near root. The shifts of
+// the negative numbers go to the lower integer
+static void palette_shell_near(const PaletteShell *shell, unsigned int lightness, unsigned int step,
+                               PaletteNear *channel)
+{
+    PaletteNear cone[3];
+    const PaletteNear lit = ((PaletteNear)lightness * 10000000000LL)
+                            << (PALETTE_NEAR_BITS + PALETTE_SHELL_BITS - PALETTE_HALVINGS - PALETTE_NEAR_ROOT);
+    for (unsigned int row = 0u; row < 3u; row += 1u)
+    {
+        const PaletteNear root = lit + (((PaletteNear)step * shell->slope[row]) >> PALETTE_HALVINGS);
+        cone[row] = (((root * root) >> PALETTE_NEAR_BITS) * root) >> PALETTE_NEAR_BITS;
+    }
+    for (unsigned int row = 0u; row < 3u; row += 1u)
+    {
+        channel[row] = (shell->coefficient[row][0] * cone[0]) + (shell->coefficient[row][1] * cone[1]) +
+                       (shell->coefficient[row][2] * cone[2]);
+    }
+}
+
+// Whether sRGB holds step `step` of the ray from the gray `lightness`, as palette_held tells it of the exact channels.
+// A near channel that is farther than its error from 0 and from the top is on the side of the exact one. Where one is
+// not, the exact channels decide
+static int palette_shell_held(const PaletteShell *shell, unsigned int lightness, unsigned int step)
+{
+    PaletteNear near[3];
+    palette_shell_near(shell, lightness, step, near);
+    int held = 1;
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        if ((near[at] < -PALETTE_NEAR_ERROR) || (near[at] > (shell->near_top + PALETTE_NEAR_ERROR)))
+        {
+            return 0;
+        }
+        held = held && (near[at] > PALETTE_NEAR_ERROR) && (near[at] < (shell->near_top - PALETTE_NEAR_ERROR));
+    }
+    if (held)
+    {
+        return 1;
+    }
+    OriorExactInteger channel[3];
+    palette_shell_channels(shell, lightness, step, channel);
+    return palette_held(channel, &shell->top);
+}
+
+// Whether the weighed light of step `step` of the ray from the gray `lightness` is less than `wanted` 2^-48. Where the
+// near light is not farther than its error from `near_wanted`, the exact light decides
+static int palette_shell_dimmer(const PaletteShell *shell, unsigned int lightness, unsigned int step,
+                                const OriorExactInteger *wanted, PaletteNear near_wanted)
+{
+    static const embed_i64 s_weight[3] = {2126LL, 7152LL, 722LL};
+    PaletteNear near[3];
+    palette_shell_near(shell, lightness, step, near);
+    PaletteNear light = 0;
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        const PaletteNear cut = (near[at] < 0) ? 0 : ((near[at] > shell->near_top) ? shell->near_top : near[at]);
+        light += s_weight[at] * cut;
+    }
+    if ((light < (near_wanted - PALETTE_NEAR_LIGHT_ERROR)) || (light > (near_wanted + PALETTE_NEAR_LIGHT_ERROR)))
+    {
+        return light < near_wanted;
+    }
+    OriorExactInteger channel[3];
+    OriorExactInteger weighed;
+    palette_shell_channels(shell, lightness, step, channel);
+    palette_weighed_light(channel, &shell->top, &weighed);
+    palette_shifted(&weighed, 48u);
+    return orior_exact_compare(&weighed, wanted) < 0;
+}
+
+// The reach: of 2^PALETTE_HALVINGS steps out along the ray from the gray `lightness`, the step that Gamut.search ends
+// on. Gamut.reach_valid proves that sRGB holds it, and that it holds no step past it or the step is the last
+static unsigned int palette_reach(const PaletteShell *shell, unsigned int lightness)
+{
+    unsigned int low = 0u;
+    for (unsigned int bit = 1u << (PALETTE_HALVINGS - 1u); bit != 0u; bit >>= 1u)
+    {
+        low = palette_shell_held(shell, lightness, low + bit) ? (low + bit) : low;
+    }
+    return low;
+}
+
+// The radius at the lightness `lightness`, in steps: the share of the reach, and the room at the most. The reach is
+// under 2^20 and share_top under 2^44. Thus their product fits in 64 bits
+static unsigned int palette_shell_radius(const PaletteShell *shell, unsigned int lightness)
+{
+    const embed_u64 reach = palette_reach(shell, lightness);
     const embed_u64 shared = (reach * shell->share_top) / shell->share_bottom;
     // the radius is at most the room, which is under 2^20
     return (shared < shell->room_steps) ? (unsigned int)shared : shell->room_steps;
@@ -856,11 +995,7 @@ static Color palette_shell(unsigned int depth, unsigned int hue, embed_u64 share
 {
     static const OriorExactInteger light_whole = PALETTE_EXACT(10000ULL, 1);
     PaletteShell shell;
-    OriorExactInteger scale;
-    palette_direction((embed_u32)hue << 16u, &shell.across, &shell.down);
-    orior_exact_from_i64(1, &scale);
-    palette_shifted(&scale, PALETTE_SHELL_BITS);
-    palette_top(&scale, &shell.top);
+    palette_shell_begun(&shell, (embed_u32)hue << 16u);
     shell.share_top = share_top;
     shell.share_bottom = share_bottom;
     shell.room_steps = palette_room_steps(room);
@@ -869,36 +1004,35 @@ static Color palette_shell(unsigned int depth, unsigned int hue, embed_u64 share
     orior_exact_from_i64((embed_i64)depth * (embed_i64)depth * (embed_i64)depth, &wanted);
     palette_times(&wanted, &light_whole, &wanted);
     palette_times(&wanted, &shell.top, &wanted);
-    OriorExactInteger lightness;
-    OriorExactInteger channel[3];
-    OriorExactInteger weighed;
+    const PaletteNear near_wanted = palette_near(&wanted, PALETTE_NEAR_CHANNEL + 48u);
     unsigned int low = 0u;
     unsigned int high = 1u << PALETTE_HALVINGS;
     for (unsigned int step = 0u; step < PALETTE_HALVINGS; step += 1u)
     {
         const unsigned int middle = (low + high) / 2u;
-        const unsigned int radius = palette_shell_radius(&shell, middle, &lightness);
-        palette_ray_channels(&lightness, &shell.across, &shell.down, radius, channel);
-        palette_weighed_light(channel, &shell.top, &weighed);
-        palette_shifted(&weighed, 48u);
-        low = (orior_exact_compare(&weighed, &wanted) < 0) ? middle : low;
-        high = (orior_exact_compare(&weighed, &wanted) < 0) ? high : middle;
+        const unsigned int radius = palette_shell_radius(&shell, middle);
+        const int dimmer = palette_shell_dimmer(&shell, middle, radius, &wanted, near_wanted);
+        low = dimmer ? middle : low;
+        high = dimmer ? high : middle;
     }
-    unsigned int most = palette_shell_radius(&shell, low, &lightness);
-    palette_ray_channels(&lightness, &shell.across, &shell.down, most, channel);
-    if (!palette_held(channel, &shell.top))
+    unsigned int placed = palette_shell_radius(&shell, low);
+    if (!palette_shell_held(&shell, low, placed))
     {
         // the gray at step 0 is in sRGB (Gamut.gray_inGamut), and step `most` is not
         unsigned int least = 0u;
+        unsigned int most = placed;
         while ((most - least) > 1u)
         {
             const unsigned int middle = (least + most) / 2u;
-            palette_ray_channels(&lightness, &shell.across, &shell.down, middle, channel);
-            least = palette_held(channel, &shell.top) ? middle : least;
-            most = palette_held(channel, &shell.top) ? most : middle;
+            const int held = palette_shell_held(&shell, low, middle);
+            least = held ? middle : least;
+            most = held ? most : middle;
         }
-        palette_ray_channels(&lightness, &shell.across, &shell.down, least, channel);
+        placed = least;
     }
+    // the color itself comes from the exact channels
+    OriorExactInteger channel[3];
+    palette_shell_channels(&shell, low, placed, channel);
     return palette_encoded_color(channel, &shell.top, alpha_of);
 }
 
@@ -1035,18 +1169,9 @@ float window_palette_reach(float lightness, float hue)
     const double scaled = ((double)lightness * 1048576.0) + 0.5;
     // a lightness from 0 to 1 is a whole number from 0 to 2^20 in its units
     const unsigned int units = (scaled <= 0.0) ? 0u : ((scaled >= 1048576.0) ? 1048576u : (unsigned int)scaled);
-    OriorExactInteger across;
-    OriorExactInteger down;
-    OriorExactInteger scale;
-    OriorExactInteger top;
-    OriorExactInteger exact_lightness;
-    palette_direction(angle, &across, &down);
-    orior_exact_from_i64(1, &scale);
-    palette_shifted(&scale, PALETTE_SHELL_BITS);
-    palette_top(&scale, &top);
-    orior_exact_from_i64((embed_i64)units, &exact_lightness);
-    palette_shifted(&exact_lightness, PALETTE_SHELL_BITS - PALETTE_HALVINGS);
-    const unsigned int reach = palette_reach(&exact_lightness, &across, &down, &top);
+    PaletteShell shell;
+    palette_shell_begun(&shell, angle);
+    const unsigned int reach = palette_reach(&shell, units);
     // a chroma of sRGB is under 0.5, which a float holds
     return (float)((double)reach * PALETTE_REACH_STEP);
 }

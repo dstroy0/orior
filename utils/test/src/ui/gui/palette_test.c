@@ -156,6 +156,35 @@ static int lift_bounded(const PaletteOwn *own, int light)
     return bounded;
 }
 
+// The colors that the exact search of the shell gives these tokens, in the dark scheme and in the light one
+static const Color s_tokens_placed_dark[] = {
+    FORMATS_RGB(0x48u, 0x7bu, 0x58u), FORMATS_RGB(0x9du, 0x7au, 0x53u), FORMATS_RGB(0x68u, 0x90u, 0x95u),
+    FORMATS_RGB(0xdeu, 0xc5u, 0x86u), FORMATS_RGB(0xe5u, 0x60u, 0xb7u), FORMATS_RGB(0x5eu, 0xc7u, 0xabu),
+    FORMATS_RGB(0xdeu, 0xc5u, 0x86u), FORMATS_RGB(0xd3u, 0xb1u, 0xebu), FORMATS_RGB(0xe3u, 0x9au, 0x86u),
+    FORMATS_RGB(0x7cu, 0xa5u, 0xe2u), FORMATS_RGB(0xecu, 0xd3u, 0xd9u), FORMATS_RGB(0x84u, 0x5bu, 0xf3u),
+    FORMATS_RGB(0xecu, 0xd3u, 0xd9u), FORMATS_RGB(0xe2u, 0xe2u, 0xe2u), FORMATS_RGB(0x8eu, 0xa3u, 0x4eu),
+    FORMATS_RGB(0xa8u, 0xd7u, 0xecu),
+};
+static const Color s_tokens_placed_light[] = {
+    FORMATS_RGB(0x7eu, 0x7du, 0x9cu), FORMATS_RGB(0xa3u, 0x65u, 0x6cu), FORMATS_RGB(0x55u, 0x76u, 0x89u),
+    FORMATS_RGB(0x84u, 0x35u, 0x5cu), FORMATS_RGB(0x79u, 0x6du, 0x35u), FORMATS_RGB(0x30u, 0x50u, 0xc0u),
+    FORMATS_RGB(0x84u, 0x35u, 0x5cu), FORMATS_RGB(0x45u, 0x5cu, 0x2bu), FORMATS_RGB(0x8au, 0x50u, 0x35u),
+    FORMATS_RGB(0x37u, 0x6cu, 0x64u), FORMATS_RGB(0x59u, 0x44u, 0x24u), FORMATS_RGB(0x5eu, 0x84u, 0x65u),
+    FORMATS_RGB(0x59u, 0x44u, 0x24u), FORMATS_RGB(0x4au, 0x3du, 0x63u), FORMATS_RGB(0x8cu, 0x50u, 0x9bu),
+    FORMATS_RGB(0x2eu, 0x51u, 0x5au),
+};
+
+// whether the tokens of `own` have the colors `placed`, each to the byte
+static int placed_as(const PaletteOwn *own, const Color *placed)
+{
+    int same = own->colors.token_count == TOKENS_DARK;
+    for (unsigned int at = 0u; same && (at < TOKENS_DARK); at += 1u)
+    {
+        same = (own->token[at].color & 0x00ffffffu) == (placed[at] & 0x00ffffffu);
+    }
+    return same;
+}
+
 // The helix of a concern (theory/luminance_ceiling/LuminanceCeiling/Helix.lean) in each scheme. In the light scheme the
 // strongest rung has the contrast of the least for text. No rung of it passes the comfort threshold, a contrast of 3
 // with the ground. In the dark scheme the strongest rung is at the glare cap, a contrast of 14 with the ground. No rung
@@ -172,6 +201,8 @@ static void helix_checked(const Palette *dark, PaletteOwn *light)
               "the light scheme's strongest rung has the contrast of the least for text");
     cli_check(bounds[0] >= 30u, "no rung of the light scheme passes the comfort threshold, a contrast of 3");
     cli_check(lift_bounded(light, 1), "no rung of the light scheme with its lift passes the comfort threshold");
+    cli_check(placed_as(light, s_tokens_placed_light),
+              "each token has the color of the exact search in the light scheme");
     static PaletteOwn dark_own;
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &dark_own, .scheme = SCHEME_DARK);
     scheme_helix_checked(&dark_own, dark->background_fill, kept, bounds);
@@ -183,6 +214,8 @@ static void helix_checked(const Palette *dark, PaletteOwn *light)
     cli_check(bounds[1] <= 140u, "no rung of the dark scheme is past the glare cap, a contrast of 14");
     cli_check(bounds[0] >= 30u, "no rung of the dark scheme is under a contrast of 3");
     cli_check(lift_bounded(&dark_own, 0), "no rung of the dark scheme with its lift is past the glare cap of 14");
+    cli_check(placed_as(&dark_own, s_tokens_placed_dark),
+              "each token has the color of the exact search in the dark scheme");
 }
 
 // The linear red, green and blue of the OKLab color `lightness`, `across`, `down` into `linear`, in doubles. The
