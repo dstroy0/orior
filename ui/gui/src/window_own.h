@@ -28,6 +28,8 @@ void window_own_tool_toggle(const GuiWindowCtx *args);
 void window_own_tabs_slide(const GuiWindowCtx *args);
 // the bar shown for a press at x, y in the top band while the claim has the bar away: 1 where it shows
 int window_own_top_band(const GuiWindowCtx *args);
+// A call of the window begins, and the outermost call reads the frames of its views (gui_frames.h)
+void window_own_frames_taken(void);
 // the window, to read alone, NULL where none is open
 const WindowWindow *window_own_read(void);
 // the claim, the marks of the strip and the waits of the side pane follow the pointer at x, y: the WINDOW_CHROME_* bits

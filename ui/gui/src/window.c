@@ -37,6 +37,7 @@
 #include "window_moves.h"
 #include "window_own.h"
 #include "window_pane_events.h"
+#include "window_preferences_calls.h"
 #include "window_presses.h"
 #include "window_scrolls.h"
 #include "window_setting_values.h"
@@ -66,7 +67,6 @@ static void window_floated_part_set(const GuiWindowCtx *args);
 static void window_definitions_follow(const GuiWindowCtx *args);
 static void window_definitions_shown(const GuiWindowCtx *args);
 static void window_split_follow(const GuiWindowCtx *args);
-static void window_frames_taken(void);
 static void window_autohide(const GuiWindowCtx *args);
 static void window_terminal(const GuiWindowCtx *args);
 static void window_side(const GuiWindowCtx *args);
@@ -74,7 +74,6 @@ static void window_sides_positioned(const GuiWindowCtx *args);
 static void window_motion_layout(const GuiWindowCtx *args);
 static void window_settings_layout(const GuiWindowCtx *args);
 // Preferences begun over the window's glyphs, palette and chrome. 1, or 0 where its lattice has no place
-static int window_preferences_begin(const GuiWindowCtx *args);
 // the step of the models of the notebooks, and the view that follows the tab on display
 static void window_notebook_follow(const GuiWindowCtx *args);
 static void window_plugin_chrome(const GuiWindowCtx *args);
@@ -174,8 +173,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .box = GUI_RENAME_REMOTE);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .box = GUI_RENAME_WORDS);
-    if (!EMBED_CALL(window_preferences_begin, GuiWindowCtx, .window = args->window) ||
-        !EMBED_CALL(gui_dialog_window.init, DialogWindowCfg))
+    if (!window_preferences_begin() || !EMBED_CALL(gui_dialog_window.init, DialogWindowCfg))
     {
         mmgr_line_put(err_msg, command_line_message("window.lattice-no-slot-left"));
         return 0;
@@ -203,7 +201,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
 
 int gui_window_begin(const GuiWindowWokenCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     const int answer = window_begin_called(args);
     gui_frames.given();
     return answer;
@@ -307,7 +305,7 @@ static void window_definitions_shown(const GuiWindowCtx *args)
 
 // A call of the window begins: the outermost call reads the frames of the editor, of the terminal's panes and of the
 // second split
-static void window_frames_taken(void)
+void window_own_frames_taken(void)
 {
     if (s_window != NULL)
     {
@@ -354,7 +352,7 @@ static void window_autohide_layout(const GuiWindowCtx *args)
 
 void gui_window_autohide_layout(const GuiWindowAutohideCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     window_autohide_layout_called(args);
     gui_frames.given();
 }
@@ -497,7 +495,7 @@ static int window_resize_called(const GuiWindowWidthCfg *args)
 
 int gui_window_resize(const GuiWindowWidthCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     const int answer = window_resize_called(args);
     gui_frames.given();
     return answer;
@@ -545,7 +543,7 @@ void gui_window_motion_wish(const GuiWindowReducedCfg *args)
 
 void gui_window_scheme_wish(const GuiWindowReducedCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     WindowWindow *const window = args->window;
     if (cli_theme_commands_system(args->light))
     {
@@ -562,7 +560,7 @@ static void window_show_called(const GuiWindowDisplayedCfg *args)
 
 void gui_window_show(const GuiWindowDisplayedCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     window_show_called(args);
     gui_frames.given();
 }
@@ -618,7 +616,7 @@ static void window_tick_called(const GuiWindowCfg *args)
 
 void gui_window_tick(const GuiWindowCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     window_tick_called(args);
     gui_frames.given();
 }
@@ -631,7 +629,7 @@ static void window_flip_called(const GuiWindowCfg *args)
 
 void gui_window_flip(const GuiWindowCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     window_flip_called(args);
     gui_frames.given();
 }
@@ -648,7 +646,7 @@ static Rect window_caret_draw_called(const GuiWindowCfg *args)
 
 Rect gui_window_caret_draw(const GuiWindowCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     const Rect answer = window_caret_draw_called(args);
     gui_frames.given();
     return answer;
@@ -664,7 +662,7 @@ static Rect window_busy_draw_called(const GuiWindowCfg *args)
 
 Rect gui_window_busy_draw(const GuiWindowCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     const Rect answer = window_busy_draw_called(args);
     gui_frames.given();
     return answer;
@@ -672,7 +670,7 @@ Rect gui_window_busy_draw(const GuiWindowCfg *args)
 
 unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     const unsigned long long answer = window_timeout_ms_called(args);
     gui_frames.given();
     return answer;
@@ -681,14 +679,14 @@ unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args)
 // Each call that reads the terminal's frames takes them as it begins, and gives them back as it ends
 void gui_window_floated_resize(const GuiWindowWidthCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     window_floated_resize(args);
     gui_frames.given();
 }
 
 void gui_window_floated_draw(const GuiWindowCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     gui_floated.drawn();
     EMBED_CALL(window_floated_draw, GuiWindowCtx, .window_read = args->window);
     gui_frames.given();
@@ -696,7 +694,7 @@ void gui_window_floated_draw(const GuiWindowCfg *args)
 
 void gui_window_floated_close(const GuiWindowCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     (void)args;
     window_floated_close();
     gui_frames.given();
@@ -704,7 +702,7 @@ void gui_window_floated_close(const GuiWindowCfg *args)
 
 void gui_window_floated_input(const GuiWindowInputTypeCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     if (EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = args->window))
     {
         EMBED_CALL(window_floated_input, GuiWindowCtx, .input = args->input);
@@ -863,22 +861,8 @@ static void window_input_called(const GuiWindowInputTypeCfg *args)
 
 void gui_window_input(const GuiWindowInputTypeCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     window_input_called(args);
-    gui_frames.given();
-}
-
-static void window_preferences_input_called(const GuiWindowInputTypeCfg *args)
-{
-    // the main window draws its border again as the focus goes to Preferences
-    EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = (args->input->type == INPUT_FOCUS));
-    EMBED_CALL(gui_preferences.input, WindowPreferencesViewCfg, .input = args->input);
-}
-
-void gui_window_preferences_input(const GuiWindowInputTypeCfg *args)
-{
-    window_frames_taken();
-    window_preferences_input_called(args);
     gui_frames.given();
 }
 
@@ -944,7 +928,7 @@ static void window_pointer_track(const GuiWindowCtx *args)
 
 int gui_window_pointer_surface(const GuiWindowPointerCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     const int answer = window_pointer_surface_called(args);
     gui_frames.given();
     return answer;
@@ -1004,140 +988,6 @@ static void window_settings_layout(const GuiWindowCtx *args)
         window_preferences_layout(args);
     }
     gui_redraw.owe();
-}
-
-// the window of a call of Preferences
-EMBED_INLINE WindowWindow *window_of_preferences(const WindowPreferencesViewCfg *args)
-{
-    // Explicit cast reads the context as the window that window_preferences_begin gave
-    return (WindowWindow *)args->view->context;
-}
-
-static void window_program_applied(const WindowPreferencesViewCfg *args)
-{
-    EMBED_CALL(window_setting_apply, GuiWindowCtx, .window_read = window_of_preferences(args), .key = args->key,
-               .value = args->value);
-}
-
-static int window_program_run(const WindowPreferencesViewCfg *args)
-{
-    return EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_of_preferences(args), .name = args->name,
-                      .words = args->words, .count = args->count);
-}
-
-static void window_program_layout(const WindowPreferencesViewCfg *args)
-{
-    EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window_of_preferences(args), .on = args->on);
-}
-
-// the color of `change` put into the chosen theme, where a theme is the chosen one
-static int window_program_colored(const WindowPreferencesViewCfg *args)
-{
-    WindowWindow *const window = window_of_preferences(args);
-    if (cli_theme_commands_displayed() == NULL)
-    {
-        return 0;
-    }
-    EMBED_CALL(window_theme_colored, GuiWindowCtx, .window_read = window, .change = args->change);
-    return 1;
-}
-
-// the token `name` of the plugin `key` made `color` in the palette of the window, where the displayed file is of that
-// plugin
-static void window_program_tokened(const WindowPreferencesViewCfg *args)
-{
-    WindowWindow *const window = window_of_preferences(args);
-    if (!EMBED_CALL(gui_palette.token_set, GuiPaletteCfg, .id = args->key, .name = args->name, .color = args->color))
-    {
-        return;
-    }
-    EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
-}
-
-static const WindowPreferencesProgram s_window_program = {
-    .applied = window_program_applied,
-    .run = window_program_run,
-    .layout = window_program_layout,
-    .colored = window_program_colored,
-    .tokened = window_program_tokened,
-    .command = "preferences",
-    .rights = &gui_plugin_rights,
-};
-
-static int window_preferences_begin(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    return EMBED_CALL(gui_preferences_record.begin, GuiPreferencesCfg, .palette_own = gui_palette.own(),
-                      .program = &s_window_program, .context = window);
-}
-
-static void window_preferences_resize_called(const GuiWindowWidthCfg *args)
-{
-    EMBED_CALL(gui_preferences.resize, WindowPreferencesViewCfg, .width = args->width, .height = args->height,
-               .system_scale = args->system_scale);
-}
-
-void gui_window_preferences_resize(const GuiWindowWidthCfg *args)
-{
-    window_frames_taken();
-    window_preferences_resize_called(args);
-    gui_frames.given();
-}
-
-void gui_window_preferences_hits(const GuiWindowHitsCfg *args)
-{
-    window_frames_taken();
-    window_preferences_hits_called(args);
-    gui_frames.given();
-}
-
-unsigned int gui_window_preferences_hit(const GuiWindowInputCfg *args)
-{
-    window_frames_taken();
-    const unsigned int answer = window_preferences_hit_called(args);
-    gui_frames.given();
-    return answer;
-}
-
-static void window_preferences_draw_called(const GuiWindowCfg *args)
-{
-    (void)args;
-    EMBED_CALL(gui_preferences.draw, WindowPreferencesViewCfg);
-}
-
-void gui_window_preferences_draw(const GuiWindowCfg *args)
-{
-    window_frames_taken();
-    window_preferences_draw_called(args);
-    gui_frames.given();
-}
-
-static void window_preferences_close_called(const GuiWindowCfg *args)
-{
-    if (gui_preferences_record.state()->preferences.displayed)
-    {
-        EMBED_CALL(window_preferences_toggle, GuiWindowCtx, .window_read = args->window);
-    }
-}
-
-void gui_window_preferences_close(const GuiWindowCfg *args)
-{
-    window_frames_taken();
-    window_preferences_close_called(args);
-    gui_frames.given();
-}
-
-static void window_preferences_given_called(const GuiWindowCfg *args)
-{
-    (void)args;
-    EMBED_CALL(gui_preferences.given, WindowPreferencesViewCfg);
-}
-
-void gui_window_preferences_given(const GuiWindowCfg *args)
-{
-    window_frames_taken();
-    window_preferences_given_called(args);
-    gui_frames.given();
 }
 
 // The keys, the start and the step of the window, and the frame that it draws.
@@ -1229,7 +1079,7 @@ static void window_start_called(const GuiWindowCfg *args)
 
 void gui_window_start(const GuiWindowCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     window_start_called(args);
     gui_frames.given();
 }
@@ -1349,7 +1199,7 @@ static void window_step_called(const GuiWindowCfg *args)
 
 void gui_window_step(const GuiWindowCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     window_step_called(args);
     gui_frames.given();
 }
@@ -1413,7 +1263,7 @@ static void window_draw_called(const GuiWindowCfg *args)
 
 void gui_window_draw(const GuiWindowCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     window_draw_called(args);
     gui_frames.given();
 }
@@ -1446,7 +1296,7 @@ static Rect window_damage_draw_called(const GuiWindowCfg *args)
 
 Rect gui_window_damage_draw(const GuiWindowCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     const Rect answer = window_damage_draw_called(args);
     gui_frames.given();
     return answer;
@@ -1454,14 +1304,14 @@ Rect gui_window_damage_draw(const GuiWindowCfg *args)
 
 void gui_window_hits(const GuiWindowHitsCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     window_hits_called(args);
     gui_frames.given();
 }
 
 unsigned int gui_window_hit(const GuiWindowInputCfg *args)
 {
-    window_frames_taken();
+    window_own_frames_taken();
     const unsigned int answer = window_hit_called(args);
     gui_frames.given();
     return answer;
