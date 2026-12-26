@@ -29,9 +29,15 @@ void cli_save_commands_begin(void);
 // the setting `key` applied with the text `value`. 1, or 0 where it is no setting of the saves
 int cli_save_commands_setting(const char *key, const char *value);
 const CliSaveSettings *cli_save_commands_settings(void);
-// Every view with changes not saved written to its file. Auto save gives `rested` 1, and each text then goes as it is.
+// Every view with changes not saved written to its file, whole as the call ends. Auto save gives `rested` 1, and each
+// text then goes as it is.
 // 1, or 0 with a notice where one did not save
 int cli_save_commands_all(int rested);
+// The clock of the next step that the saves need, 0 for none. A save that goes on needs one, and so does the end of the
+// rest of auto save
+unsigned long long cli_save_commands_due_ms(unsigned long long now_ms);
+// each save that goes on ended, with the wait for its work
+void cli_save_commands_ended(void);
 // The text of the notebook under `key` put into its view, where the view does not hold it. 1, or 0 with a notice
 int cli_save_commands_notebook(const char *key);
 // An edit of a view at `now_ms`, from which the rest of auto save runs. Then the views saved where that rest is over.

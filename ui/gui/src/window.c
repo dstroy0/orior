@@ -233,6 +233,7 @@ void gui_window_end(const GuiWindowCfg *args)
 {
     (void)args;
     window_frames_given();
+    cli_save_commands_ended();
     view_session_save(&(ViewAtCfg){.root = command_line_root()});
     terminal_tabs_end();
     cli_build_snapshots_waited();
@@ -1214,6 +1215,8 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
         EMBED_CALL(cli_quick.deadline_ms, CliQuickCfg, .at = 0u),
         // the Database tool's grid reads the rows the view reaches
         EMBED_CALL(cli_db_grid_step.deadline_ms, CliDbGridStepCfg, .now_ms = now_ms),
+        // a save that goes on, or the end of the rest of auto save
+        cli_save_commands_due_ms(now_ms),
     };
     _Static_assert((sizeof(deadlines) / sizeof(deadlines[0])) == GUI_WINDOW_WAKES,
                    "each deadline of the window needs its name in gui_window_wake_names");

@@ -191,11 +191,11 @@ void gui_window_tick(const GuiWindowCfg *args);
 unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args);
 // The deadlines the window waits on, each one's name for the telemetry, and the place of the one that set the last
 // wait. It is GUI_WINDOW_WAKES where none did
-#define GUI_WINDOW_WAKES 27u
+#define GUI_WINDOW_WAKES 28u
 static const char *const gui_window_wake_names[GUI_WINDOW_WAKES] = {
-    "autohide", "scroll", "slide",    "ground",  "preferences", "dialog",   "wordmark", "caret", "sides",
-    "busy",     "panels", "terminal", "notices", "menus",       "runs",     "search",   "git",   "preview",
-    "comms",    "debug",  "profile",  "tip",     "bead",        "overseer", "glide",    "quick", "grid",
+    "autohide", "scroll",   "slide",   "ground",   "preferences", "dialog", "wordmark", "caret",   "sides", "busy",
+    "panels",   "terminal", "notices", "menus",    "runs",        "search", "git",      "preview", "comms", "debug",
+    "profile",  "tip",      "bead",    "overseer", "glide",       "quick",  "grid",     "save",
 };
 // The bar's tools, left to right, and how many. Then the place of each among them. The window gives the count to its
 // frame and the list to the bar's draw

@@ -88,8 +88,8 @@ static int notebook_given(const CliNotebookCellsSaveCfg *args)
 {
     if (s_notebook_gives)
     {
-        args->each(&(EachTextLengthCfg){
-            .context = args->context, .text = s_notebook, .length = CLI_UNITY_LENGTH(s_notebook)});
+        args->each(
+            &(EachTextLengthCfg){.context = args->context, .text = s_notebook, .length = CLI_UNITY_LENGTH(s_notebook)});
     }
     return s_notebook_gives;
 }
@@ -97,8 +97,35 @@ static int notebook_given(const CliNotebookCellsSaveCfg *args)
 // whether the disk refuses the write of a view
 static int s_write_refused;
 
+// How the next begin of a save on a worker answers, and then how it stands. Then the count of the writes on the thread
+// of the view, and the call that the worker makes
+static ViewSaveState s_begins;
+static ViewSaveState s_stands;
+static unsigned int s_writes;
+static ViewSaveCfg s_begun;
+
+static ViewSaveState begin_given(const ViewSaveCfg *args)
+{
+    s_begun = *args;
+    if (s_begins == VIEW_SAVE_REFUSED)
+    {
+        mmgr_line_put(args->err_msg, "no room");
+    }
+    return s_begins;
+}
+
+static ViewSaveState state_given(const ViewSaveCfg *args)
+{
+    if (s_stands == VIEW_SAVE_REFUSED)
+    {
+        mmgr_line_put(args->err_msg, "disk full");
+    }
+    return s_stands;
+}
+
 static int write_given(const ViewSaveCfg *args)
 {
+    s_writes += 1u;
     return !s_write_refused && view_save(args);
 }
 
@@ -135,7 +162,9 @@ static const struct
 static const struct
 {
     int (*save)(const ViewSaveCfg *args);
-} s_test_write = {write_given};
+    ViewSaveState (*begin)(const ViewSaveCfg *args);
+    ViewSaveState (*state)(const ViewSaveCfg *args);
+} s_test_write = {write_given, begin_given, state_given};
 static const struct
 {
     int (*save)(const CliHistoryBeforeCfg *args);
@@ -183,6 +212,11 @@ void setUp(void)
     s_notebook = NULL;
     s_notebook_gives = 1;
     s_write_refused = 0;
+    s_begins = VIEW_SAVE_NONE;
+    s_stands = VIEW_SAVE_DONE;
+    cli_save_commands_ended();
+    (void)cli_save_commands_saved_taken();
+    s_writes = 0u;
     s_calls[0] = '\0';
     s_notice[0] = '\0';
     s_history[0] = '\0';
@@ -229,6 +263,68 @@ static int ran(const char *name)
     int answer = -1;
     (void)cli_save_commands_command(&(CliViewCommandsCfg){.name = name, .root = s_root, .ran_out = &answer});
     return answer;
+}
+
+// ---- a save on a worker ----
+
+void test_a_save_on_a_worker_is_told_at_its_end_by_a_later_step(void)
+{
+    edited("a.txt", "a\n");
+    s_begins = VIEW_SAVE_GOES_ON;
+    s_stands = VIEW_SAVE_GOES_ON;
+    TEST_ASSERT_EQUAL_INT(1, ran("save"));
+    TEST_ASSERT_EQUAL_UINT(0u, s_writes);
+    (void)cli_save_commands_saved_taken();
+    // the window wakes for it while it goes on, and no step tells an end
+    TEST_ASSERT_TRUE(cli_save_commands_due_ms(1000ULL) > 1000ULL);
+    cli_save_commands_step(1000ULL);
+    TEST_ASSERT_FALSE(cli_save_commands_saved_taken());
+    s_stands = VIEW_SAVE_DONE;
+    cli_save_commands_step(1015ULL);
+    TEST_ASSERT_TRUE(cli_save_commands_saved_taken());
+    TEST_ASSERT_EQUAL_UINT64(0ULL, cli_save_commands_due_ms(1015ULL));
+    cli_save_commands_step(1030ULL);
+    TEST_ASSERT_FALSE(cli_save_commands_saved_taken());
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+}
+
+void test_the_worker_gives_local_history_the_file_and_the_new_file(void)
+{
+    char file[PATH_MAX_LEN];
+    char beside[PATH_MAX_LEN];
+    edited("a.txt", "a\n");
+    cli_unity_file(s_tree, "beside.txt", "xa\n");
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "a.txt", .joined = file);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "beside.txt", .joined = beside);
+    s_begins = VIEW_SAVE_GOES_ON;
+    TEST_ASSERT_EQUAL_INT(1, ran("save"));
+    TEST_ASSERT_NOT_NULL(s_begun.written);
+    s_begun.written(&(ViewWrittenCfg){.file = file, .adjacent = beside, .context = s_begun.context});
+    TEST_ASSERT_EQUAL_STRING("a\n|xa\n", s_history);
+}
+
+void test_a_save_on_a_worker_that_the_disk_refuses_gives_a_notice(void)
+{
+    edited("a.txt", "a\n");
+    s_begins = VIEW_SAVE_GOES_ON;
+    s_stands = VIEW_SAVE_REFUSED;
+    TEST_ASSERT_EQUAL_INT(1, ran("save"));
+    cli_save_commands_step(1000ULL);
+    CLI_TEST_ASSERT_CONTAINS("disk full", s_notice);
+    // a save that does not begin gives its notice at once
+    s_notice[0] = '\0';
+    s_begins = VIEW_SAVE_REFUSED;
+    TEST_ASSERT_EQUAL_INT(0, ran("save"));
+    CLI_TEST_ASSERT_CONTAINS("no room", s_notice);
+}
+
+void test_a_command_that_reads_the_files_has_each_text_written_as_it_returns(void)
+{
+    edited("a.txt", "a\n");
+    s_begins = VIEW_SAVE_GOES_ON;
+    TEST_ASSERT_TRUE(cli_save_commands_all(0));
+    TEST_ASSERT_EQUAL_UINT(1u, s_writes);
+    file_holds("a.txt", "xa\n");
 }
 
 // ---- the saves ----

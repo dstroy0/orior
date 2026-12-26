@@ -366,6 +366,7 @@ static void view_step_edits_released(const ViewCtx *args)
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = edit, .offset = 0ULL, .dst = &retained, .bytes = sizeof(retained)});
         args->view->save_point_lost = args->view->save_point_lost || (edit == args->view->save_point);
+        args->view->saving_point_lost = args->view->saving_point_lost || (edit == args->view->saving_point);
         (void)g_platform_guard->movable_buf_release(edit, g_views_owner);
         edit = retained.after;
     }
@@ -3690,6 +3691,7 @@ EMBED_INLINE int view_steps_room(const ViewCtx *args)
         return 1;
     }
     view->save_point_lost = view->save_point_lost || (view->save_point == NULL);
+    view->saving_point_lost = view->saving_point_lost || (view->saving_point == NULL);
     EMBED_CALL(view_step_edits_released, ViewCtx, .view = view, .at_u32 = 0u);
     for (unsigned int at = 1u; at < view->steps; at += 1u)
     {
@@ -7586,6 +7588,109 @@ int view_save(const ViewSaveCfg *args)
 {
     CliViewsJobViewSave call = {args, 0};
     cli_view_run(cli_view_save_job, &call);
+    return call.result;
+}
+
+// the record of `args->view` put back in its place among the views
+static void view_record_put(const ViewCtx *args)
+{
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = s_views,
+                            .offset = (unsigned long long)args->view->place * sizeof(CliView),
+                            .src = args->view,
+                            .bytes = sizeof(CliView)});
+}
+
+static ViewSaveState cli_view_save_begin_run(const ViewSaveCfg *args)
+{
+    CliView copy;
+    CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
+    if ((view == NULL) || !view->paged || view->sealed || command_line_remote())
+    {
+        return VIEW_SAVE_NONE;
+    }
+    if (!EMBED_CALL(cli_pages_path.save_begin, CliPagesPathCfg, .key = args->key, .err_msg = args->err_msg,
+                    .written = args->written, .context = args->context))
+    {
+        view->save_point_lost = 1;
+        EMBED_CALL(view_record_put, ViewCtx, .view = view);
+        return VIEW_SAVE_REFUSED;
+    }
+    CliViewStep step = {0};
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = view->step,
+                            .offset = (unsigned long long)(view->done - 1u) * sizeof(step),
+                            .dst = &step,
+                            .bytes = sizeof(step)});
+    view->saving_point = step.last;
+    view->saving_point_lost = 0;
+    EMBED_CALL(view_record_put, ViewCtx, .view = view);
+    return VIEW_SAVE_GOES_ON;
+}
+
+static ViewSaveState cli_view_save_state_run(const ViewSaveCfg *args)
+{
+    CliView copy;
+    CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
+    if ((view == NULL) || !view->paged)
+    {
+        return VIEW_SAVE_NONE;
+    }
+    const CliPagesSave state =
+        EMBED_CALL(cli_pages_path.save_state, CliPagesPathCfg, .key = args->key, .err_msg = args->err_msg);
+    switch (state)
+    {
+    case CLI_PAGES_SAVE_GOES_ON:
+        return VIEW_SAVE_GOES_ON;
+    case CLI_PAGES_SAVE_DONE:
+        view->save_point = view->saving_point;
+        view->save_point_lost = view->saving_point_lost;
+        EMBED_CALL(view_record_put, ViewCtx, .view = view);
+        return VIEW_SAVE_DONE;
+    case CLI_PAGES_SAVE_REFUSED:
+        view->save_point_lost = 1;
+        EMBED_CALL(view_record_put, ViewCtx, .view = view);
+        return VIEW_SAVE_REFUSED;
+    case CLI_PAGES_SAVE_NONE:
+    default:
+        return VIEW_SAVE_NONE;
+    }
+}
+
+// One call of view_save_begin or view_save_state as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const ViewSaveCfg *args;
+    ViewSaveState result;
+} CliViewsJobViewSaveState;
+
+// the job of view_save_begin, run by the thread that holds the claim of the views
+static void cli_view_save_begin_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewSaveState *const call = (CliViewsJobViewSaveState *)context;
+    call->result = cli_view_save_begin_run(call->args);
+}
+
+ViewSaveState view_save_begin(const ViewSaveCfg *args)
+{
+    CliViewsJobViewSaveState call = {args, VIEW_SAVE_NONE};
+    cli_view_run(cli_view_save_begin_job, &call);
+    return call.result;
+}
+
+// the job of view_save_state, run by the thread that holds the claim of the views
+static void cli_view_save_state_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewSaveState *const call = (CliViewsJobViewSaveState *)context;
+    call->result = cli_view_save_state_run(call->args);
+}
+
+ViewSaveState view_save_state(const ViewSaveCfg *args)
+{
+    CliViewsJobViewSaveState call = {args, VIEW_SAVE_NONE};
+    cli_view_run(cli_view_save_state_job, &call);
     return call.result;
 }
 

@@ -209,6 +209,8 @@ typedef struct
     unsigned int done;
     const CarcerMovableEntry *save_point;
     int save_point_lost;
+    const CarcerMovableEntry *saving_point;
+    int saving_point_lost;
     const CarcerMovableEntry *fold;
     unsigned int folds;
     unsigned int folds_capacity;

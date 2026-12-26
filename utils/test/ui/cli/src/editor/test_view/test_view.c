@@ -178,10 +178,8 @@ static void fresh(const char *text)
 static void words_view(void)
 {
     const ViewInput sized = {VIEW_SIZE, NULL, NULL, 0ULL, 0u, 0ULL, 0ULL, 0u, 0, 0ULL, 10u, 40u, 0};
-    const ViewInput pressed = {
-        VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_DOWN, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
-    const ViewInput released = {
-        VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_UP, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
+    const ViewInput pressed = {VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_DOWN, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
+    const ViewInput released = {VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_UP, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
     EditorShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key2, .text = s_words_text,
                                 .size = sizeof(s_words_text) - 1u, .shape = &shape));
@@ -236,8 +234,7 @@ static void paged_view(void)
     }
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_paged, .path = s_numbered_path,
                                 .out = &opened, .err_msg = &err_msg));
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_paged, .from = 0ULL, .to = 40ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_paged, .from = 0ULL, .to = 40ULL));
     const unsigned long long until = clock_milliseconds() + 5000ULL;
     while ((!EMBED_CALL(cli_pages.count, CliPagesCfg, .key = s_paged, .lines = &lines, .whole = &whole) || !whole) &&
            (clock_milliseconds() < until))
@@ -265,13 +262,70 @@ static void paged_key(const char *name)
     input_sent_to(s_paged, &input);
 }
 
+// how the save of the paged view ended, after the wait for it
+static ViewSaveState paged_save_ended(void)
+{
+    char why[512];
+    ViewSaveState state = VIEW_SAVE_GOES_ON;
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
+    while ((state == VIEW_SAVE_GOES_ON) && (clock_milliseconds() < until))
+    {
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        state = EMBED_CALL(view_save_table.state, ViewSaveCfg, .key = s_paged, .err_msg = &err_msg);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    return state;
+}
+
+static ViewSaveState paged_save_begun(void)
+{
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    return EMBED_CALL(view_save_table.begin, ViewSaveCfg, .key = s_paged, .full = s_numbered_path, .err_msg = &err_msg);
+}
+
+static void paged_text_put(const char *text)
+{
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_paged,
+                   .input = &(ViewInput){.type = VIEW_REPLACE, .text = text, .length = CLI_UNITY_LENGTH(text)},
+                   .err_msg = &err_msg));
+}
+
+void test_a_save_on_a_worker_puts_the_save_point_where_it_began(void)
+{
+    paged_view();
+    TEST_ASSERT_FALSE(EMBED_CALL(view_table.modified, ViewCfg, .key = s_paged));
+    paged_text_put("one ");
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.modified, ViewCfg, .key = s_paged));
+    TEST_ASSERT_EQUAL_INT(VIEW_SAVE_GOES_ON, paged_save_begun());
+    TEST_ASSERT_EQUAL_INT(VIEW_SAVE_DONE, paged_save_ended());
+    TEST_ASSERT_FALSE(EMBED_CALL(view_table.modified, ViewCfg, .key = s_paged));
+    // An edit before the end of the save leaves the text changed, and its undo comes back to the save point. The pause
+    // ends the step of the edit before the save, which an edit joins by its time alone
+    paged_text_put("two ");
+    TEST_ASSERT_EQUAL_INT(VIEW_SAVE_GOES_ON, paged_save_begun());
+    EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx,
+               .milliseconds = (unsigned int)VIEW_JOINED + 50u);
+    paged_key("Enter");
+    TEST_ASSERT_EQUAL_INT(VIEW_SAVE_DONE, paged_save_ended());
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.modified, ViewCfg, .key = s_paged));
+    paged_key("undo");
+    TEST_ASSERT_FALSE(EMBED_CALL(view_table.modified, ViewCfg, .key = s_paged));
+    paged_closed();
+    // the file as the other cases read it
+    TEST_ASSERT_TRUE(platform_file_written(s_numbered_path, s_numbered, CLI_UNITY_LENGTH(s_numbered)));
+}
+
 // the paged cursor asserted at line, col, the anchor there too
 static void assert_paged_at(unsigned long long line, unsigned long long col)
 {
     Position cursor;
     Position anchor;
-    TEST_ASSERT_TRUE(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_paged, .cursor = &cursor,
-                                .anchor = &anchor));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_paged, .cursor = &cursor, .anchor = &anchor));
     TEST_ASSERT_EQUAL_UINT64(line, cursor.line);
     TEST_ASSERT_EQUAL_UINT64(col, cursor.col);
     TEST_ASSERT_EQUAL_UINT64(line, anchor.line);
@@ -492,8 +546,8 @@ void test_a_view_opened_with_no_path_is_a_panes_and_is_among_no_tabs(void)
     fresh_named("a", "check/named.txt");
     const unsigned int before = editor_view_count();
     EditorShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key2, .text = "pane", .size = 4u,
-                                .shape = &shape));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key2, .text = "pane", .size = 4u, .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key2, .path = ""));
     TEST_ASSERT_EQUAL_UINT(before, editor_view_count());
     char key[NAME_MAX_LEN];
@@ -571,8 +625,8 @@ void test_a_row_and_a_cell_from_the_views_top_position_a_line_and_a_column(void)
     unsigned long long line = 0ULL;
     unsigned long long col = 0ULL;
     words_view();
-    const int positioned = EMBED_CALL(view_row.position_at, ViewRowCfg, .key = s_key2, .row = 1ULL,
-                                      .column = 7ULL, .line = &line, .col = &col);
+    const int positioned = EMBED_CALL(view_row.position_at, ViewRowCfg, .key = s_key2, .row = 1ULL, .column = 7ULL,
+                                      .line = &line, .col = &col);
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(positioned);
@@ -585,8 +639,8 @@ void test_a_cell_end_the_lines_end_positions_its_end(void)
     unsigned long long line = 0ULL;
     unsigned long long col = 0ULL;
     words_view();
-    const int positioned = EMBED_CALL(view_row.position_at, ViewRowCfg, .key = s_key2, .row = 0ULL,
-                                      .column = 40ULL, .line = &line, .col = &col);
+    const int positioned = EMBED_CALL(view_row.position_at, ViewRowCfg, .key = s_key2, .row = 0ULL, .column = 40ULL,
+                                      .line = &line, .col = &col);
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(positioned);
@@ -797,8 +851,8 @@ static void text_matches(const EachTextLengthCfg *args)
 // the whole text asserted to read as `required`
 static void text_is(const char *required)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = view_edits_s_key,
-                                .each = text_matches, .context = (void *)required));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = view_edits_s_key, .each = text_matches,
+                                .context = (void *)required));
 }
 
 // the key `name` sent to the view

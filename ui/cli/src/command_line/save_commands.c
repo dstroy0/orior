@@ -20,10 +20,25 @@
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
+// the milliseconds between two looks at a save that goes on
+#define SAVE_GOING_MS 15ULL
+
 static CliSaveSettings s_settings = {.autosave_ms = CLI_SAVE_REST_MS};
 
 // whether a save ran that the view did not draw yet
 static int s_saved;
+
+// The saves that go on, at most this many. Each has the key of its view, and the tree and the path that Local History
+// keeps the file under. The worker reads the two while the save goes on, and the place stays taken until its end
+#define SAVE_GOING_MAX 8u
+typedef struct
+{
+    int taken;
+    char key[NAME_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char relative[PATH_MAX_LEN];
+} SaveGoing;
+static SaveGoing s_going[SAVE_GOING_MAX];
 
 static int save_is(const char *one, const char *other)
 {
@@ -146,9 +161,121 @@ static void save_tidy(const char *key, const char *full)
     }
 }
 
+// Local History given the file as it is and the new file beside it, on the worker of the save. A history that cannot
+// keep the file does not fail the save
+static void save_history_kept(const ViewWrittenCfg *args)
+{
+    // Explicit cast reads the context as the save that goes on
+    const SaveGoing *const going = (const SaveGoing *)args->context;
+    unsigned long long before_size = 0ULL;
+    unsigned long long size = 0ULL;
+    unsigned char *const before = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->file,
+                                             .size_pointer = &before_size, .owner = g_view_owner);
+    unsigned char *const after = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->adjacent,
+                                            .size_pointer = &size, .owner = g_view_owner);
+    if (after != NULL)
+    {
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        (void)EMBED_CALL(cli_history_before.save, CliHistoryBeforeCfg, .root = going->root, .path = going->relative,
+                         .before = (const char *)before, .before_size = before_size, .text = (const char *)after,
+                         .size = size, .err_msg = &err_msg);
+    }
+    g_platform_guard->buf_release(after, g_view_owner);
+    g_platform_guard->buf_release(before, g_view_owner);
+}
+
+// The save of the view under `key` begun on a worker, where its text has such a save and a place is free. The answer is
+// VIEW_SAVE_NONE where the caller saves the view itself
+static ViewSaveState save_begun(const char *key, const char *relative, const char *root, VerbaLinea *err_msg)
+{
+    SaveGoing *going = NULL;
+    for (unsigned int at = 0u; at < SAVE_GOING_MAX; at += 1u)
+    {
+        // a second save of the view takes the place of the first, which the begin ends
+        const int same = s_going[at].taken &&
+                         cellul.eq(&(CatenaFinitaCfg){.src = s_going[at].key, .other = key, .cap = NAME_MAX_LEN});
+        going = (same || (!s_going[at].taken && (going == NULL))) ? &s_going[at] : going;
+        if (same)
+        {
+            break;
+        }
+    }
+    if (going == NULL)
+    {
+        return VIEW_SAVE_NONE;
+    }
+    if (!going->taken)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = going->key, .src = key, .cap = NAME_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = going->root, .src = root, .cap = PATH_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = going->relative, .src = relative, .cap = PATH_MAX_LEN});
+    }
+    const ViewSaveState state = EMBED_CALL(view_save_table.begin, ViewSaveCfg, .key = going->key, .err_msg = err_msg,
+                                           .written = save_history_kept, .context = going);
+    going->taken = state == VIEW_SAVE_GOES_ON;
+    return state;
+}
+
+// The saves that go on looked at, and each that ended told. `waits` waits for the end of each
+static void save_going_step(int waits)
+{
+    for (unsigned int at = 0u; at < SAVE_GOING_MAX; at += 1u)
+    {
+        SaveGoing *const going = &s_going[at];
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        ViewSaveState state =
+            going->taken ? EMBED_CALL(view_save_table.state, ViewSaveCfg, .key = going->key, .err_msg = &err_msg)
+                         : VIEW_SAVE_GOES_ON;
+        while (waits && going->taken && (state == VIEW_SAVE_GOES_ON))
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+            state = EMBED_CALL(view_save_table.state, ViewSaveCfg, .key = going->key, .err_msg = &err_msg);
+        }
+        if (state == VIEW_SAVE_GOES_ON)
+        {
+            continue;
+        }
+        going->taken = 0;
+        s_saved = 1;
+        // Git Blame reads the saved file again at the next step
+        cli_line_history_stale();
+        if (state == VIEW_SAVE_DONE)
+        {
+            command_line_notices_break();
+        }
+        else if (state == VIEW_SAVE_REFUSED)
+        {
+            (void)save_refused(&err_msg, why, command_line_message("window-notice.cannot-save-file"));
+        }
+    }
+}
+
+void cli_save_commands_ended(void)
+{
+    save_going_step(1);
+}
+
+unsigned long long cli_save_commands_due_ms(unsigned long long now_ms)
+{
+    int goes_on = 0;
+    for (unsigned int at = 0u; at < SAVE_GOING_MAX; at += 1u)
+    {
+        goes_on = goes_on || s_going[at].taken;
+    }
+    if (goes_on)
+    {
+        return now_ms + SAVE_GOING_MS;
+    }
+    return (s_settings.autosave && (s_settings.edited_ms != 0ULL)) ? (s_settings.edited_ms + s_settings.autosave_ms)
+                                                                   : 0ULL;
+}
+
 // The view `at` written to its file, whose close then waits no more. Local History keeps the file as it is before the
-// write and after it. A save is a break for the notices in the queue. 1, or 0 with a notice where the write fails
-static int save_view(unsigned int at, int rested)
+// write and after it. A save is a break for the notices in the queue. Without `waits`, a paged text goes to a worker,
+// and a later step tells its end. 1, or 0 with a notice where the write fails
+static int save_view(unsigned int at, int rested, int waits)
 {
     char key[NAME_MAX_LEN];
     char relative[PATH_MAX_LEN];
@@ -177,6 +304,12 @@ static int save_view(unsigned int at, int rested)
     }
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const ViewSaveState begun = waits ? VIEW_SAVE_NONE : save_begun(key, relative, root, &err_msg);
+    if (begun != VIEW_SAVE_NONE)
+    {
+        return (begun != VIEW_SAVE_REFUSED) ||
+               save_refused(&err_msg, why, command_line_message("window-notice.cannot-save-file"));
+    }
     unsigned long long before_size = 0ULL;
     unsigned char *const before = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                              .size_pointer = &before_size, .owner = g_view_owner);
@@ -202,7 +335,8 @@ static int save_view(unsigned int at, int rested)
     return written || save_refused(&err_msg, why, command_line_message("window-notice.cannot-save-file"));
 }
 
-int cli_save_commands_all(int rested)
+// each view with changes not saved, saved as save_view does
+static int save_changed(int rested, int waits)
 {
     const unsigned int count = editor_view_count();
     char key[NAME_MAX_LEN];
@@ -210,12 +344,17 @@ int cli_save_commands_all(int rested)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) && cli_tab_commands_changed(key) &&
-            !save_view(at, rested))
+            !save_view(at, rested, waits))
         {
             done = 0;
         }
     }
     return done;
+}
+
+int cli_save_commands_all(int rested)
+{
+    return save_changed(rested, 1);
 }
 
 void cli_save_commands_edited(unsigned long long now_ms)
@@ -225,11 +364,12 @@ void cli_save_commands_edited(unsigned long long now_ms)
 
 void cli_save_commands_step(unsigned long long now_ms)
 {
+    save_going_step(0);
     if (s_settings.autosave && (s_settings.edited_ms != 0ULL) &&
         ((now_ms - s_settings.edited_ms) >= s_settings.autosave_ms))
     {
         s_settings.edited_ms = 0ULL;
-        (void)cli_save_commands_all(1);
+        (void)save_changed(1, 0);
     }
 }
 
@@ -238,7 +378,7 @@ void cli_save_commands_left(void)
     if (s_settings.autosave)
     {
         s_settings.edited_ms = 0ULL;
-        (void)cli_save_commands_all(0);
+        (void)save_changed(0, 0);
     }
 }
 
@@ -253,7 +393,7 @@ int cli_save_commands_command(const CliViewCommandsCfg *args)
 {
     if (save_is(args->name, "save-all"))
     {
-        *args->ran_out = cli_save_commands_all(0);
+        *args->ran_out = save_changed(0, 0);
         return 1;
     }
     if (!save_is(args->name, "save"))
@@ -268,6 +408,6 @@ int cli_save_commands_command(const CliViewCommandsCfg *args)
         *args->ran_out = 0;
         return 1;
     }
-    *args->ran_out = save_view((unsigned int)displayed, 0);
+    *args->ran_out = save_view((unsigned int)displayed, 0, 0);
     return 1;
 }

@@ -42,6 +42,16 @@ typedef struct ViewPathTypeCfg ViewPathTypeCfg;
 typedef struct ViewFullTypeCfg ViewFullTypeCfg;
 typedef struct ViewFullCfg ViewFullCfg;
 typedef struct ViewSaveCfg ViewSaveCfg;
+typedef struct ViewWrittenCfg ViewWrittenCfg;
+
+// how a save on a worker stands: none, one that goes on, one at its end, or a refusal
+typedef enum
+{
+    VIEW_SAVE_NONE = 0,
+    VIEW_SAVE_GOES_ON,
+    VIEW_SAVE_DONE,
+    VIEW_SAVE_REFUSED
+} ViewSaveState;
 
 // the head of the key that a file's text and view go under, with the file's path from the tree's top after it
 #define VIEW_KEY_HEAD "window:"
@@ -455,6 +465,14 @@ int view_modified(const ViewCfg *args);
 // text goes through its pages. Returns 1 with the view's save point where it is, or 0 with no save point and why
 // written into `err_msg`
 int view_save(const ViewSaveCfg *args);
+// The save of the view under `key` begun on a worker, which writes the text as it is now. Only a paged text of this
+// machine has such a save, and any other gives VIEW_SAVE_NONE with nothing written. `written` runs on the worker
+// with the file as it is and the new file beside it, before the one takes the place of the other.
+//
+// Then how the save under `key` stands. The first call after its work ends puts the save point where the save began.
+// The call gives an end or a refusal once, and it writes the reason of a refusal into `err_msg`
+ViewSaveState view_save_begin(const ViewSaveCfg *args);
+ViewSaveState view_save_state(const ViewSaveCfg *args);
 // The place of the cell `column` of the row `row` from the top of the view under `key`. Its line goes into `line`,
 // past the lines a closed fold hides. Its column in units goes into `col`, the line's end where the cell is past it.
 // Returns 1, or 0 where no view is open under the key
@@ -552,15 +570,29 @@ struct ViewSaveCfg
     const char *key;
     const char *full;
     VerbaLinea *err_msg;
+    void (*written)(const ViewWrittenCfg *args);
+    void *context;
+};
+
+// a file that a save is to replace, and the new file written beside it
+struct ViewWrittenCfg
+{
+    const char *file;
+    const char *adjacent;
+    void *context;
 };
 
 typedef struct
 {
     int (*save)(const ViewSaveCfg *args);
+    ViewSaveState (*begin)(const ViewSaveCfg *args);
+    ViewSaveState (*state)(const ViewSaveCfg *args);
 } ViewSaveNs;
-EMBED_TABLE_LAYOUT(ViewSaveNs, save);
+EMBED_TABLE_LAYOUT(ViewSaveNs, save, begin, state);
 EMBED_TABLE_STORAGE ViewSaveNs view_save_table EMBED_UNUSED = {
     .save = view_save,
+    .begin = view_save_begin,
+    .state = view_save_state,
 };
 
 typedef struct

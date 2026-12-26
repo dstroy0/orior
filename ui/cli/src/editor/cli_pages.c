@@ -1443,6 +1443,10 @@ static struct
     FilePageAnswer written;
     FilePageAnswer opened;
     embed_u32 ticket;
+    // the call that the worker makes after the write, with its context and the file that the save is to replace
+    void (*told)(const ViewWrittenCfg *args);
+    void *context;
+    char file[PATH_MAX_LEN];
 } s_saving;
 
 // The work of a save: the copy written beside the file, and that file opened and indexed. It takes no claim. Where the
@@ -1457,6 +1461,11 @@ static int pages_saving_ran(void *job)
     }
     s_saving.written =
         EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &s_saving.copy, .path = s_saving.adjacent);
+    if ((s_saving.written == FILE_PAGE_DONE) && (s_saving.told != NULL))
+    {
+        s_saving.told(
+            &(ViewWrittenCfg){.file = s_saving.file, .adjacent = s_saving.adjacent, .context = s_saving.context});
+    }
     if (s_saving.written == FILE_PAGE_DONE)
     {
         s_saving.opened =
@@ -1586,6 +1595,9 @@ static int cli_pages_save_begin_run(const CliPagesPathCfg *args)
     memor.set(&(MemoriaCfg){.dst = &s_saving.next, .val = 0, .bytes = sizeof(s_saving.next)});
     s_saving.opened = FILE_PAGE_DONE;
     s_saving.edits = one->edits;
+    s_saving.told = args->written;
+    s_saving.context = args->context;
+    memor.cpy(&(MemoriaCfg){.dst = s_saving.file, .src = one->file, .bytes = sizeof(one->file)});
     s_saving.one = one;
     one->save = CLI_PAGES_SAVE_GOES_ON;
     s_saving.ticket = job_workers_push(&s_saving_worker, &s_saving);
