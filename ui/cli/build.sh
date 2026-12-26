@@ -156,11 +156,11 @@ while IFS= read -r source; do
         */command_line/impero.c) ;;
         *) SOURCES+=("$source") ;;
     esac
-done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/base/arith" "$TOP/includes/text/regexp" "$TOP/includes/text/utf8" "$TOP/includes/develop/coverage" "$TOP/includes/graphics/font" "$TOP/includes/graphics/raster" "$TOP/includes/graphics/frame_buffer" \
+done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/base/arith" "$TOP/includes/develop/coverage" "$TOP/includes/graphics/font" "$TOP/includes/graphics/raster" "$TOP/includes/graphics/frame_buffer" \
               "$TOP/includes/graphics/glass" "$TOP/includes/window" "$TOP/includes/graphics/compositor" "$TOP/includes/graphics/vector" "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d" "$TOP/includes/develop/file_paging" \
-              "$TOP/includes/base/system_calls" "$TOP/includes/base/job_ring" "$TOP/includes/text/messages" \
+              "$TOP/includes/base/system_calls" "$TOP/includes/base/job_ring" \
               "$TOP/includes/program/command_line" "$TOP/includes/develop/container" "$TOP/includes/develop/deploy" "$TOP/includes/develop/executables" \
-              "$TOP/includes/program/install" "$TOP/includes/text/json_tree" "$TOP/includes/develop/jupyter" "$TOP/includes/compute/learn" \
+              "$TOP/includes/program/install" "$TOP/includes/develop/jupyter" "$TOP/includes/compute/learn" \
               "$TOP/includes/develop/editor" "$TOP/includes/base/pool" "$TOP/includes/program/machine" "$TOP/includes/develop/runner" "$TOP/includes/develop/runs" "$TOP/includes/develop/sea" \
               "$TOP/includes/develop/servers" "$TOP/includes/compute/tessera_service" "$TOP/includes/text" "$TOP/includes/network/tls" \
               "$TOP/includes/develop/toolchains" "$TOP/includes/develop/tools" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
@@ -180,7 +180,7 @@ for source in "$TOP/includes/file_defs/qry/writer"/*.c; do
 done
 SOURCES+=("$TOP/includes/file_defs/qry/qry_read.c" "$TOP/includes/file_defs/qry/qry_writer_files.c"
           "$TOP/includes/formats/cfg_json/cfg_json.c"
-          "$TOP/includes/text/parsers/line_read.c" "$TOP/includes/file_defs/ksg/ksg_seal.c"
+          "$TOP/includes/file_defs/ksg/ksg_seal.c"
           "$TOP/includes/file_defs/ksg/ksg_writing.c")
 # the codecs of the remote link: BLAKE3 names each payload, and zstd packs it and reads it back
 SOURCES+=("$TOP/includes/codecs/blake3/blake3.c")

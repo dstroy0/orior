@@ -54,6 +54,12 @@ COVERAGE = "-coverage"
 # The folder of the suites of the window's sources. Such a suite links the window's archive ahead of the library, as
 # `ui/cli/build.sh window-library` builds it
 WINDOW_SUITES = os.path.join(SUITES_FOUND, "ui", "gui")
+# The suites of r2d. As ui/r2d/build.sh does, each one compiles with the owners of r2d and with the pool of reddo, whose
+# owner table has a place for them. The two sources of the pool link ahead of the library (pool_words.sh)
+R2D_SUITES = os.path.join(SUITES_FOUND, "ui", "r2d")
+R2D_OWNERS = os.path.join("ui", "r2d", "r2d_owners.h")
+R2D_POOL_SOURCES = (os.path.join("includes", "platform", "platform_pool.c"), os.path.join("includes", "platform", "platform_carcer.c"))
+REDDO_LARGE_REGION_WORD = "-DMMGR_CARCER_LARGE_REGION_BYTES=536870912u"
 # The window block's parts of the program's own, as WINDOW_WORDS in ui/cli/build.sh gives them. Every suite takes them,
 # as the library does. Thus a suite sees the block that the library has
 WINDOW_WORDS = ["-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)part_(PREFERENCES,1u)part_(PREFERENCES_GROUND,2u)part_(DIALOG,1u)part_(DIALOG_GROUND,2u)part_(FLOATED,1u)part_(WORDMARK_UNDER,1u)part_(WORDMARK_NAME,1u)part_(WORDMARK_FLIGHT,1u)part_(WORDMARK_WORK,1u)"]
@@ -160,6 +166,18 @@ def window_suite(root, suite_dir):
     """Whether the suite in `suite_dir` tests a source of the window."""
     relative = os.path.relpath(suite_dir, root)
     return (relative == WINDOW_SUITES) or relative.startswith(WINDOW_SUITES + os.sep)
+
+
+def r2d_suite(root, suite_dir):
+    """Whether the suite in `suite_dir` tests a source of r2d."""
+    relative = os.path.relpath(suite_dir, root)
+    return (relative == R2D_SUITES) or relative.startswith(R2D_SUITES + os.sep)
+
+
+def r2d_words(root):
+    """The compile words and the sources that a suite of r2d adds to those of every suite."""
+    return ["-UMMGR_CARCER_LARGE_REGION_BYTES", REDDO_LARGE_REGION_WORD, "-include", os.path.join(root, R2D_OWNERS),
+            *(os.path.join(root, source) for source in R2D_POOL_SOURCES)]
 
 
 def link_words(root):
@@ -361,7 +379,7 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
     linked = [library]
     if window_suite(root, suite_dir):
         linked = [window_archive(root, library), library, *window_libraries(target)]
-    command = [os.environ.get("CC", "clang"), "--target=" + target, "-std=c11", *flags, *compile_words(root),
+    command = [os.environ.get("CC", "clang"), "--target=" + target, "-std=c11", *flags, *compile_words(root), *(r2d_words(root) if r2d_suite(root, suite_dir) else ()),
                # Unity's default includes <stdnoreturn.h>, whose `noreturn` macro breaks `__declspec(noreturn)` in the MSVC headers
                "-I", os.path.join(unity, "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", *no_library, source, runner,
                os.path.join(unity, "src", "unity.c"), os.path.join(root, SUPPORT), *linked, *libraries]

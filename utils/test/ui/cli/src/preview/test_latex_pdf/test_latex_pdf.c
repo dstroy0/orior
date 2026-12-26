@@ -8,6 +8,7 @@
 // and a ToUnicode CMap maps them back to the text. Its links go in as link annotations. The PDF closes with its
 // cross-reference table and its end
 #include "includes/formats/pdf/pdf.h"
+#include "includes/graphics/font/font_families.h"
 #include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/preview/latex_pdf.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -163,6 +164,14 @@ void test_a_text_longer_than_a_page_goes_out_on_as_many_pages(void)
 
 void test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf(void)
 {
+    // the letters' widths set the lines, and so the count of the pages is that of this serif alone
+    static const char *const s_serif[1][4] = {{"LinLibertine_R_G.ttf", "", "", ""}};
+    static char s_faces[4][PATH_MAX_LEN];
+    EMBED_CALL(font_families.find, FontFamiliesCfg, .families = s_serif, .count = 1u, .paths = s_faces);
+    if (s_faces[0][0] == '\0')
+    {
+        TEST_IGNORE_MESSAGE("no Linux Libertine on this machine");
+    }
     // the suite runs in build/cli_unit, two folders under the tree's top
     static const char s_paper[] = "../../theory/theory/crystallography";
     char source[PATH_MAX_LEN];
@@ -227,9 +236,9 @@ void test_a_png_goes_out_as_an_image_once_for_each_file(void)
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text,
-                                   .length = CLI_UNITY_LENGTH(s_text), .path = path, .title = "picture",
-                                   .folder = s_folder_of, .plugin = "tex", .err_msg = &err_msg);
+    const int written =
+        EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text, .length = CLI_UNITY_LENGTH(s_text),
+                   .path = path, .title = "picture", .folder = s_folder_of, .plugin = "tex", .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
     s_pdf_bytes = 0ULL;
@@ -255,9 +264,9 @@ void test_a_jpeg_goes_out_as_the_bytes_of_its_file(void)
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text,
-                                   .length = CLI_UNITY_LENGTH(s_text), .path = path, .title = "photograph",
-                                   .folder = s_folder_of, .plugin = "tex", .err_msg = &err_msg);
+    const int written =
+        EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text, .length = CLI_UNITY_LENGTH(s_text),
+                   .path = path, .title = "photograph", .folder = s_folder_of, .plugin = "tex", .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
     static char s_photograph[1u << 16u];
@@ -285,10 +294,9 @@ void test_a_page_of_a_pdf_goes_out_as_a_form_that_draws(void)
     static Color s_pixels[1224u * 1584u];
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text,
-                                   .length = CLI_UNITY_LENGTH(s_text), .path = s_path, .title = "sheet",
-                                   .folder = "../../theory/theory/Salishan/chapters", .plugin = "tex",
-                                   .err_msg = &err_msg);
+    const int written = EMBED_CALL(
+        cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text, .length = CLI_UNITY_LENGTH(s_text), .path = s_path,
+        .title = "sheet", .folder = "../../theory/theory/Salishan/chapters", .plugin = "tex", .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
     s_pdf_bytes = 0ULL;

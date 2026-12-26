@@ -44,7 +44,7 @@ ui/cli/src/code/symbols.c	cli_effect_include_run	args->out	stored_path	1	bounded
 ui/cli/src/code/symbols_read.c	cli_symbols_leaves_at	starting	state	1	bounded	afae11858470d1f6	the check above copies only a state below CLI_SYMBOLS_STATE, the room of starting
 ui/cli/src/code/symbols.c	cli_signature_tree_type	args->signature->needle	path	1	bounded	086c2ad13b011594	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and needle is PATH_MAX_LEN
 ui/cli/src/code/symbols.c	cli_signature_heads	head->path	path	1	bounded	79ca20970afc5ec8	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and head->path is PATH_MAX_LEN
-ui/cli/src/code/symbols.c	cli_branch_exists	above	args->path	1	bounded	17ad681b9a40867a	the check above refuses a path of PATH_MAX_LEN or more, the room of above
+ui/cli/src/code/symbols.c	cli_branch_exists	above	args->path	1	bounded	c95398597fbe9223	the check above refuses a path of PATH_MAX_LEN or more, the room of above
 includes/program/command_line/catalog.c	command_line_catalog_text	args->catalog->text + at	args->text	1	bounded	78158707fe41d6db	the check above refuses a text past text_max, the room that the catalog's begin gives
 includes/program/command_line/catalog.c	command_line_values_append	args->values_out->key[at]	args->key	1	bounded	631255a084761634	each key is NAME_MAX_LEN; a key is a literal param name of the code, or one that command_line.c checks against NAME_MAX_LEN
 includes/program/command_line/catalog.c	command_line_values_append	args->values_out->text + args->values_out->used	args->value	1	bounded	fe85b607ac0754c8	the check above refuses a value past VALUES_TEXT, the room of the values' text
@@ -55,7 +55,7 @@ includes/base/system_calls/words.c	command_line_words_append	args->words_words_p
 ui/cli/src/command_line/command_line_console.c	command_line_file_word	supplied	args->word_text	1	bounded	4a2bd10ac0290183	the check above refuses a path of PATH_MAX_LEN or more, the room of supplied, and the copy leaves out the NUL
 ui/cli/src/command_line/command_line_run.c	run_launch	args->outcome->text + args->outcome->used	arguments[at]	1	bounded	6905528fc34f91df	the check above refuses an argument past LAUNCH_TEXT, the room of the outcome's text
 includes/program/command_line/notices.c	notices_away_copy	copy	s_notices.away_read	1	bounded	ef53924199e23eb0	copy is a cell of size plus 1 bytes, measured from the same text the copy takes
-includes/program/command_line/notices.c	notices_built	positioned	args->text	1	bounded	2c86af2d0e7b5474	positioned is a cell of size plus the first line plus 2 bytes, measured from the same text the copy takes
+includes/program/command_line/notices.c	notices_built	positioned	args->text	1	bounded	39b827e819fc98a7	positioned is a cell of size plus the first line plus 2 bytes, measured from the same text the copy takes
 ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.key	args->key_out	1	bounded	bfdbc4305aeac214	the call writes key_out just above as a line of COMMS_KEY, the key's room
 ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.name	args->name	1	bounded	f7393a81fe3d4f82	both callers, in reach.c, name the part with a literal
 ui/cli/src/comms/cli_comms.c	cli_comms_register_run	name	grant	1	bounded	4a77b7de4db01776	both callers, in reach.c, grant the literals command and answer/*
@@ -147,7 +147,7 @@ ui/cli/src/plugins/validate_report.c	cli_validate_finding_append	args->work->fin
 ui/cli/src/plugins/validate_run.c	validate_fill	runs	args->program	1	bounded	2367c26f59ef42fa	the one chain of callers gives found.program, a room of a path
 ui/cli/src/plugins/validate_tool.c	tool_look	look->ids[at]	tool->id	1	bounded	073b7731023d36ce	the call returns on an id of NAME_MAX_LEN or more just above
 ui/cli/src/plugins/validate_tool.c	cli_validate_tool_for	args->id	min	1	bounded	4e9cfbf8d03f66f9	each id of the look is a room of NAME_MAX_LEN, and the one caller gives a room of that size
-includes/graphics/font/font_families.c	font_walk_each	walk->found	path	1	bounded	ee8ad6f1b3849aba	path is a line-checked PATH_MAX_LEN local, and the caller writes found as a line of PATH_MAX_LEN
+includes/graphics/font/font_families.c	font_walk_each	walk->found	path	1	bounded	8ccf197851715399	path is a line-checked PATH_MAX_LEN local, and the caller writes found as a line of PATH_MAX_LEN
 ui/cli/src/print/raster_write.c	cli_print_pwg_page	head + 1732u	media	1	bounded	89bceba9f823f46d	cli_print_media gives one of two literals of 22 bytes at most, into the media field of 64
 ui/cli/src/programs/binary.c	cli_pe_read	folder	path	1	bounded	13b1cd6fc6c0f0fa	cli_binary_read refuses a path of PATH_MAX_LEN or more before it reads, and folder is PATH_MAX_LEN
 ui/cli/src/programs/binary_elf.c	executables_folder_get	args->out	args->path	1	bounded	8f7f548e2341002f	both callers pass a PATH_MAX_LEN out; the path is the program's, which cli_binary_read refuses at PATH_MAX_LEN or more, or a library's at, a line of PATH_MAX_LEN

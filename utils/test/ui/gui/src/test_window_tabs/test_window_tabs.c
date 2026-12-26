@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_window_tabs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/gui/src/window.c
+// ui/gui/src/window_item_states.c
 //
 // The window of the case is zeros, and no part of it draws. The file on display and its language are stand-ins that
 // the case sets. The menus' items are records of the case
 #include "includes/program/command_line/commands.h"
-#include "ui/cli/src/editor/document_changes.h"
 #include "includes/program/plugins/plugins.h"
+#include "ui/cli/src/editor/document_changes.h"
+#include "ui/gui/src/gui_work.h"
 #include "ui/gui/src/window_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -16,7 +17,12 @@
 
 // the window of the case
 static WindowWindow s_window;
-static WindowWindow *s_test_window = &s_window;
+static const WindowWindow *s_test_window = &s_window;
+
+static const WindowWindow *window_read_given(void)
+{
+    return s_test_window;
+}
 
 // the path of the file on display, NULL for none
 static const char *s_displayed_path;
@@ -61,9 +67,8 @@ static const PluginsLanguagesPathNs s_test_languages = {.language_for = language
 static const char *s_key_given;
 static unsigned int s_change_count;
 
-static const char *displayed_key_given(const GuiWindowCtx *args)
+static const char *displayed_key_given(void)
 {
-    (void)args;
     return s_key_given;
 }
 
@@ -92,24 +97,23 @@ static const char *macro_text_given(void)
 }
 
 #define cli_macro_commands_text macro_text_given
-#define s_window s_test_window
+#define window_own_read window_read_given
+#define window_own_displayed_key displayed_key_given
 // A stand-in of a function of the window has the name of that function. The macro gives the function of the source
 // another name. A call of the source has its function in parentheses, and thus it reaches the stand-in
 static int(window_displayed_place)(const GuiWindowCtx *args);
-static const char *(window_displayed_key)(const GuiWindowCtx *args);
 
 #define window_displayed_place(args_) window_displayed_place_source(args_)
-#define window_displayed_key(args_) window_displayed_key_source(args_)
 #define cli_tab_commands_changed tab_changed_given
 #define plugins_languages_path s_test_languages
 #define cli_document_change s_test_changes
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) (entry_)(&(ArgsType_){__VA_ARGS__})
-#include "ui/gui/src/window.c"
-#undef s_window
+#include "ui/gui/src/window_item_states.c"
+#undef window_own_read
+#undef window_own_displayed_key
 #undef cli_macro_commands_text
 #undef window_displayed_place
-#undef window_displayed_key
 #undef cli_tab_commands_changed
 #undef plugins_languages_path
 #undef cli_document_change
@@ -119,11 +123,6 @@ static const char *(window_displayed_key)(const GuiWindowCtx *args);
 static int window_displayed_place(const GuiWindowCtx *args)
 {
     return displayed_place_given(args);
-}
-
-static const char *window_displayed_key(const GuiWindowCtx *args)
-{
-    return displayed_key_given(args);
 }
 
 void setUp(void)
@@ -209,11 +208,11 @@ void test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_th
 {
     const CommandLineItem item = item_needing("changes");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
-    s_window.work.open = gui_diffview_work_table();
+    gui_work_view()->open = gui_diffview_work_table();
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    s_window.work.open = gui_mergeview_work_table();
+    gui_work_view()->open = gui_mergeview_work_table();
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    s_window.work.open = NULL;
+    gui_work_view()->open = NULL;
     TEST_ASSERT_TRUE(window_item_disabled(&item));
 }
 
@@ -221,11 +220,11 @@ void test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_
 {
     const CommandLineItem item = item_needing("compares");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
-    s_window.work.open = gui_diffview_work_table();
+    gui_work_view()->open = gui_diffview_work_table();
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    s_window.work.open = gui_mergeview_work_table();
+    gui_work_view()->open = gui_mergeview_work_table();
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    s_window.work.open = NULL;
+    gui_work_view()->open = NULL;
     TEST_ASSERT_TRUE(window_item_disabled(&item));
 }
 

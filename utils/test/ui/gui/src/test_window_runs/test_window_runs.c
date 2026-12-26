@@ -9,13 +9,14 @@
 // language. The machine's processes, the debug sessions, the start of a session and the Debug pane's own commands are
 // the case's too. The start records what the window asked for, and starts no debugger. The breakpoints, the JSON, the
 // menus and the view switches are the tree's own, in a tree of the case
-#include "includes/program/command_line/command_line.h"
 #include "includes/develop/debug/debug.h"
 #include "includes/develop/debug/debug_pane.h"
 #include "includes/develop/editor/view.h"
-#include "includes/text/messages/messages.h"
+#include "includes/program/command_line/command_line.h"
 #include "includes/program/plugins/plugins.h"
+#include "includes/text/messages/messages.h"
 #include "ui/gui/src/dialog_window.h"
+#include "ui/gui/src/gui_preferences.h"
 #include "ui/gui/src/window_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -171,6 +172,15 @@ static int save_all_given(int rested)
     return 1;
 }
 
+// the rows of the rights that Preferences read again after an answer, counted
+static unsigned int s_rights_reads;
+
+static void rights_read_given(const WindowPreferencesViewCfg *args)
+{
+    (void)args;
+    s_rights_reads += 1u;
+}
+
 // the environment of the case has no name
 static int environment_read_given(const QueryNameValueCtx *args)
 {
@@ -184,6 +194,7 @@ static const QueryNameValueNs s_test_environment = {.environment_read = environm
 static const GuiWindowDialogAskNs s_test_dialog = {.ask = dialog_ask_given};
 static const CliTrustFolderNs s_test_trust = {.answer_set = answer_set_given};
 static const CliScriptsQuestionNs s_test_question = {.question = question_given, .answered = answered_given};
+static const GuiPreferencesNs s_test_preferences = {.rights_read = rights_read_given};
 
 // the source compiled here, with the stand-ins of the case
 // A stand-in of a function of the window has the name of that function. The macro gives the function of the source
@@ -203,14 +214,17 @@ static void(window_file_open)(const GuiWindowCtx *args);
 #define cli_trust_folder s_test_trust
 #define cli_scripts_question_table s_test_question
 #define cli_save_commands_all save_all_given
+#define gui_preferences s_test_preferences
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) (entry_)(&(ArgsType_){__VA_ARGS__})
 #include "ui/gui/src/window.c"
 #include "ui/gui/src/window_frame.c"
+#include "ui/gui/src/window_item_states.c"
 #include "ui/gui/src/window_menus.c"
 #include "ui/gui/src/window_panes.c"
 #include "ui/gui/src/window_pointer.c"
 #include "ui/gui/src/window_settings.c"
+#include "ui/gui/src/window_steps.c"
 #include "ui/gui/src/window_texts.c"
 #undef notice_post
 #undef editor_view_displayed
@@ -225,7 +239,9 @@ static void(window_file_open)(const GuiWindowCtx *args);
 #undef cli_trust_folder
 #undef cli_scripts_question_table
 #undef cli_save_commands_all
+#undef gui_preferences
 #include "ui/gui/src/dialog_window.c"
+#include "ui/gui/src/gui_preferences.c"
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) entry_(&(ArgsType_){__VA_ARGS__})
 
@@ -253,12 +269,15 @@ void setUp(void)
     s_answer_refused = 0;
     s_question_waits = 1;
     s_rights_answer = 99u;
+    s_rights_reads = 0u;
     s_window_woken = NULL;
     memor.set(&(MemoriaCfg){.dst = &s_test_window, .val = 0, .bytes = sizeof(s_test_window)});
     cli_view_panes_begin();
-    s_test_window.chrome.side_menu.panes = cli_view_panes_sides();
     memor.set(&(MemoriaCfg){.dst = &s_frame, .val = 0, .bytes = sizeof(s_frame)});
-    s_test_window.pending = 0;
+    gui_preferences_clear();
+    gui_redraw.begin();
+    gui_editor_set.frame(&(GuiEditorSetCfg){.frame = NULL});
+    gui_editor_set.path(&(GuiEditorSetCfg){.path = NULL});
     s_calls[0] = '\0';
     s_notice[0] = '\0';
     s_displayed = -1;
@@ -278,7 +297,7 @@ static void displayed(const char *path, unsigned long long line)
     s_displayed = 0;
     s_displayed_path = path;
     s_frame.cursor.line = line;
-    s_test_window.editor.frame = &s_frame;
+    gui_editor_set.frame(&(GuiEditorSetCfg){.frame = &s_frame});
 }
 
 // ---- the View menu ----
@@ -319,7 +338,7 @@ void test_the_place_on_display_is_its_file_and_its_cursors_line(void)
 // a step of the margin for the editor's file `path`
 static void margin_stepped(const char *path)
 {
-    s_test_window.editor.path = path;
+    gui_editor_set.path(&(GuiEditorSetCfg){.path = path});
     window_margin_step(&(GuiWindowCtx){.window = &s_test_window});
 }
 
@@ -328,25 +347,25 @@ void test_the_margin_is_the_formatters_width_of_the_editors_file(void)
     s_format_language = "c";
     s_format_width = 100u;
     margin_stepped("m.c");
-    TEST_ASSERT_EQUAL_UINT(100u, s_test_window.editor.margin);
-    TEST_ASSERT_TRUE(s_test_window.pending);
+    TEST_ASSERT_EQUAL_UINT(100u, gui_editor_table.state(&(GuiEditorCfg){.split = 0u})->margin);
+    TEST_ASSERT_TRUE(gui_redraw.state()->pending);
     // the same file reads nothing again
     s_format_width = 80u;
     margin_stepped("m.c");
-    TEST_ASSERT_EQUAL_UINT(100u, s_test_window.editor.margin);
+    TEST_ASSERT_EQUAL_UINT(100u, gui_editor_table.state(&(GuiEditorCfg){.split = 0u})->margin);
     // a language with no width and a file with no language. Then an editor with no file, and a window with no tree
     margin_stepped("n.c");
-    TEST_ASSERT_EQUAL_UINT(80u, s_test_window.editor.margin);
+    TEST_ASSERT_EQUAL_UINT(80u, gui_editor_table.state(&(GuiEditorCfg){.split = 0u})->margin);
     s_format_width = 0u;
     margin_stepped("o.c");
-    TEST_ASSERT_EQUAL_UINT(0u, s_test_window.editor.margin);
+    TEST_ASSERT_EQUAL_UINT(0u, gui_editor_table.state(&(GuiEditorCfg){.split = 0u})->margin);
     s_format_language = NULL;
     margin_stepped("p.c");
     margin_stepped(NULL);
-    TEST_ASSERT_EQUAL_UINT(0u, s_test_window.editor.margin);
+    TEST_ASSERT_EQUAL_UINT(0u, gui_editor_table.state(&(GuiEditorCfg){.split = 0u})->margin);
     s_root = NULL;
     margin_stepped("q.c");
-    TEST_ASSERT_EQUAL_UINT(0u, s_test_window.editor.margin);
+    TEST_ASSERT_EQUAL_UINT(0u, gui_editor_table.state(&(GuiEditorCfg){.split = 0u})->margin);
 }
 
 // ---- the File menu's paths and notices ----
@@ -376,12 +395,12 @@ void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_o
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.trust-on"), s_dialog_body);
     s_trusted = 0;
-    s_test_window.preferences_view.preferences.displayed = 1;
-    s_test_window.preferences_view.preferences.focused = 1;
+    s_preferences.preferences.displayed = 1;
+    s_preferences.preferences.focused = 1;
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.trust-off"), s_dialog_body);
     TEST_ASSERT_EQUAL_UINT(VIEW_PREFERENCES, s_dialog_owner);
-    s_test_window.preferences_view.preferences.focused = 0;
+    s_preferences.preferences.focused = 0;
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
     s_test_window.trust_asked = 0;
@@ -443,15 +462,15 @@ void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refus
     TEST_ASSERT_TRUE(s_test_window.rights_asked);
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
     s_test_window.rights_asked = 0;
-    s_test_window.preferences_view.preferences.displayed = 1;
-    s_test_window.preferences_view.preferences.focused = 1;
+    s_preferences.preferences.displayed = 1;
+    s_preferences.preferences.focused = 1;
     rights_asked();
     TEST_ASSERT_TRUE(s_test_window.rights_asked);
     TEST_ASSERT_EQUAL_UINT(VIEW_PREFERENCES, s_dialog_owner);
     TEST_ASSERT_EQUAL_STRING("wants the network", s_dialog_body);
     // the dialog over the main window where Preferences do not have the keys
     s_test_window.rights_asked = 0;
-    s_test_window.preferences_view.preferences.focused = 0;
+    s_preferences.preferences.focused = 0;
     rights_asked();
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
     s_test_window.rights_asked = 0;
@@ -480,4 +499,5 @@ void test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked(void)
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_REFUSED, s_rights_answer);
     rights_answered(1, DIALOG_CLOSED, 0u);
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_UNASKED, s_rights_answer);
+    TEST_ASSERT_EQUAL_UINT(3u, s_rights_reads);
 }
