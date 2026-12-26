@@ -6,6 +6,7 @@
 #ifndef R2D_GAME_PART_H
 #define R2D_GAME_PART_H
 #include "../../../includes/base/arith/arith.h"
+#include "../../../includes/base/job_ring/job_ring.h"
 #include "../../../includes/base/system_calls/query_internal.h"
 #include "../../../includes/develop/editor/document.h"
 #include "../../../includes/develop/editor/view.h"
@@ -508,6 +509,8 @@ typedef struct
     const unsigned long long *named;
     const unsigned long long *named_before;
     const unsigned long long *objects;
+    const unsigned int *line;
+    const unsigned char *block_tops;
 } GamePartState;
 
 // the records, each through a pointer that can write
@@ -554,13 +557,29 @@ typedef struct
     unsigned long long *named;
     unsigned long long *named_before;
     unsigned long long *objects;
+    unsigned int *line;
+    unsigned char *block_tops;
 } GamePartOwns;
+
+// The state changes as jobs of the ring of the state machine. A module runs one with job_ring_run, and it runs whole
+// before that call returns
+typedef struct
+{
+    JobRing *ring;
+    void (*followed)(void *context);
+    void (*ended)(void *context);
+    void (*stopped)(void *context);
+    void (*camera_cleared)(void *context);
+    void (*tree_read)(void *context);
+    void (*owed)(void *context);
+} GamePartJobs;
 
 // the records of the state machine, for a call that uses them
 typedef struct
 {
     const GamePartState *state;
     const GamePartOwns *owns;
+    const GamePartJobs *jobs;
 } GamePart;
 
 // the context of a callback: the records, and the context of the caller
@@ -577,7 +596,7 @@ GameShapeCfg game_editor_shape(const GamePart *part, const char *key);
 // The tools of the Scene on the selection, for the view `key`, with axes of `size` pixels
 GameToolCfg game_editor_tool(const GamePart *part, const char *key, int size);
 // the row of the selection in the Hierarchy
-R2dGameTreeRow game_editor_picked(void);
+R2dGameTreeRow game_editor_picked(const GamePart *part);
 // the selected point, the drag and the rows of the inspector gone, as each of them is part of the last selection
 void game_editor_selection_ended(const GamePart *part);
 // the room of the view across and down, 1 at least, as a room of none still makes a view of the scale 1
@@ -953,5 +972,181 @@ void game_tree_activated(const GamePart *part, unsigned int row);
 void game_tree_followed(const GamePart *part, const unsigned char *marks);
 // 1 where the camera follows the instance `index`, or 0
 int game_tree_follows(const GamePart *part, unsigned int index);
+
+// the row of the kind `kind` and the index `index` selected in the Hierarchy
+void game_editor_chosen(const GamePart *part, unsigned int kind, unsigned int index);
+// The rows of the inspector read for the selection and its selected point, from the `length` bytes at `text`
+void game_editor_inspected(const GamePart *part, const char *text, unsigned long long length);
+// the room selected
+void game_editor_unselected(const GamePart *part);
+// The Hierarchy read again where the world went into another room. A layer of the last room is no selection of the new
+// one
+void game_editor_room_followed(const GamePart *part);
+// The open edit of a row ended with nothing written, as the key Escape ends it, and the drag let go
+void game_editor_let_go(const GamePart *part);
+void game_part_editor_profiled(const GamePart *part, const R2dGameEditorCfg *args);
+int game_part_editor_profiling(const GamePart *part, const R2dGameEditorCfg *args);
+int game_part_editor_pressed(const GamePart *part, const R2dGameEditorCfg *args);
+// the editor on the new selection of the tree
+void game_editor_selection_begun(const GamePart *part);
+// a command of the menus GameObject and Component for the game and its selection. A new instance goes to the middle of
+// the Scene. While the Scene has no camera, it goes to the middle of the view of the world
+GameCreateCfg game_editor_create(const GamePart *part, const char *name);
+// The answer `taken` of a write by a tool or a row. The world of a play that took it owes a frame
+int game_editor_taken(const GamePart *part, int taken);
+int game_part_scene_snap_run(const GamePart *part, const R2dSceneSnapCfg *args);
+int game_part_scene_snap_grid(const GamePart *part, const R2dSceneSnapCfg *args);
+int game_part_editor_commanded(const GamePart *part, const R2dGameEditorCfg *args);
+int game_part_editor_barred(const GamePart *part, const R2dGameEditorCfg *args);
+int game_part_editor_moved(const GamePart *part, const R2dGameEditorCfg *args);
+void game_part_editor_released(const GamePart *part, const R2dGameEditorCfg *args);
+void game_part_editor_eyed(const GamePart *part, const R2dGameEditorCfg *args);
+void game_part_editor_isolated(const GamePart *part, const R2dGameEditorCfg *args);
+int game_part_editor_keyed(const GamePart *part, const R2dGameEditorCfg *args);
+// The command `name` run for the instance `index`, in the text of the view `key`. 1 where the text, the world or the
+// camera changed
+int game_align_commanded(const GamePart *part, const GameAlignCfg *args);
+int game_part_editor_edge(const GamePart *part, const R2dGameEditorCfg *args);
+int game_part_camera_place(const GamePart *part, const GameCameraCfg *args);
+int game_part_camera_middle(const GamePart *part, const GameCameraCfg *args);
+void game_part_editor_zoomed(const GamePart *part, const R2dGameEditorCfg *args);
+// The command Copy run for those tops. It writes no text. 1, or 0 where `name` is another command, or where
+// the lines pass the room of the clipboard
+int game_copy_kept(const GamePart *part, const GameCopyCfg *args);
+// The command `name` written into the text of the view `key`. The kind of the active row after it goes into `kind_out`,
+// and its index into `index_out`. The selection is then each top of a paste or of a duplicate. 1 where the view took
+// the text
+int game_copy_written(const GamePart *part, const GameCopyCfg *args);
+int game_part_editor_row(const GamePart *part, const WindowImageRowCfg *args);
+// The handle `index` of the game of `runner` into `handle_out`, on the frame through the lens `lens`. An instance that
+// the world has no more has a hidden handle. 1, or 0 where the game has no such instance
+int game_handle_of(const GamePart *part, const GameHandleCfg *args);
+// The handle nearest to `x`, `y` on the frame inside R2D_GAME_EDITOR_GRIP, or R2D_GAME_EDITOR_NONE. The last of two
+// handles at one distance is the answer, as it draws over the first
+unsigned int game_handle_nearest(const GamePart *part, const GameHandleCfg *args);
+// The edit of the name of the active instance begun. It goes to that instance alone, where a press on the row of the
+// name names each selected one. 1, or 0 where the selection is no instance
+int game_inspector_renamed(const GamePart *part, const GameInspectorCfg *args);
+int game_part_editor_row_pressed(const GamePart *part, const R2dGameEditorCfg *args);
+int game_part_editor_typed(const GamePart *part, const R2dGameEditorCfg *args);
+// The key `name` to the edit of the view `key`, as r2d_game_editor_keyed gives it. Where no edit is open, the answer
+// gives R2D_GAME_EDITOR_PASSED
+int game_inspector_keyed(const GamePart *part, const GameInspectorCfg *args);
+// The state `active_self` of the active instance turned round, in the text of the view `key`, or in the world while the
+// game plays. Each selected instance gets the new state. The key goes out of a line where the state is then that of the
+// object. 1 where a state changed
+int game_inspector_toggled(const GamePart *part, const GameInspectorCfg *args);
+int game_part_live_written(const GamePart *part, const GameLiveCfg *args);
+// The `field_length` bytes at `field` put into the world as the value of that row. The answer is REDDO2D_READ, or the
+// reason why the value does not go in
+unsigned int game_live_rows_entered(const GamePart *part, const GameLiveRowsCfg *args);
+int game_part_nested_frame(const GamePart *part, const GameNestedCfg *args);
+int game_part_nested_active(const GamePart *part, const GameNestedCfg *args);
+int game_part_scene_options_on(const GamePart *part, const R2dSceneOptionsCfg *args);
+int game_part_picks_joined(const GamePart *part, const R2dGamePicksCfg *args);
+int game_part_picks_pressed(const GamePart *part, const R2dGamePicksCfg *args);
+void game_part_picks_marked(const GamePart *part, const R2dGamePicksCfg *args);
+int game_part_picks_given(const GamePart *part, const R2dGamePicksCfg *args);
+unsigned int game_part_picks_count(const GamePart *part, const R2dGamePicksCfg *args);
+int game_part_picks_has(const GamePart *part, const R2dGamePicksCfg *args);
+void game_part_picks_tops(const GamePart *part, const R2dGamePicksCfg *args);
+int game_part_picks_activated(const GamePart *part, const R2dGamePicksCfg *args);
+int game_part_picks_offered(const GamePart *part, const R2dGamePicksCfg *args);
+int game_part_picks_commanded(const GamePart *part, const R2dGamePicksCfg *args);
+int game_part_editor_playing(const GamePart *part, const R2dGameEditorCfg *args);
+// 1 where the game has the instance `index`, and the world has it still while the game plays. Else 0
+int game_pose_lives(const GamePart *part, const GamePoseCfg *args);
+int game_part_region_boxed(const GamePart *part, const R2dGameRegionCfg *args);
+// The pointer at `x`, `y`, over the game of `runner` through the lens `lens`. 1 where a rectangle changed the
+// selection, else 0
+int game_region_moved(const GamePart *part, const R2dGameRegionCfg *args);
+// the corners of r2d_game_region_outlined for the game of `runner` through the lens `lens`
+int game_region_outline(const GamePart *part, const R2dGameRegionCfg *args);
+void game_part_sections_cleared(const GamePart *part, const R2dGameSectionsCfg *args);
+void game_part_sections_added(const GamePart *part, const R2dGameSectionsCfg *args);
+void game_part_sections_ended(const GamePart *part, const R2dGameSectionsCfg *args);
+void game_part_sections_turned(const GamePart *part, const R2dGameSectionsCfg *args);
+int game_part_sections_shows(const GamePart *part, const R2dGameSectionsCfg *args);
+// The selected point kept where the selection `selected` of `game` still has it. Else no point stays selected
+void game_shape_read(const GamePart *part, const GameShapeCfg *args);
+// The point `index` of the shapes of the selection `selected` of `game` into `point_out`, on the frame through the lens
+// `lens`. 1, or 0 where the shapes have no such point
+int game_shape_point(const GamePart *part, const GameShapeCfg *args);
+// 1 where a point of the shapes of the selection is inside the grip of the place `x`, `y` of the frame, else 0
+int game_shape_near(const GamePart *part, const GameShapeCfg *args);
+// A press at `x`, `y` on the frame. A point inside R2D_GAME_EDITOR_GRIP takes the selection and the drag. Else an edge
+// inside half the grip gives the view `key` a new point after the first point of the edge. 1 where the press took a
+// point or an edge, and 0 where the press goes on to the handles
+int game_shape_pressed(const GamePart *part, const GameShapeCfg *args);
+// A move to `x`, `y` on the frame while a press holds a point. The view `key` takes its new place. 1 where the text
+// changed, and 0 where no press holds a point or the place did not change
+int game_shape_moved(const GamePart *part, const GameShapeCfg *args);
+// The key `name`. Delete takes the line of the selected point out of the view `key`, where its shape keeps 3 points at
+// least. The answer is one of R2D_GAME_EDITOR_PASSED, R2D_GAME_EDITOR_TAKEN and R2D_GAME_EDITOR_WRITTEN
+int game_shape_keyed(const GamePart *part, const GameShapeCfg *args);
+// the place of the line of the selected point in the text into `at_out`, and its line into `line_out`. 1, or 0 for none
+int game_shape_line(const GamePart *part, const GameShapeCfg *args);
+// the count of the points of the shapes and the selected point into `shown_out`
+void game_shape_shown(const GamePart *part, const GameShapeCfg *args);
+void game_part_scene_snap_read(const GamePart *part, const R2dSceneSnapCfg *args);
+void game_part_scene_snap_switched(const GamePart *part, const R2dSceneSnapCfg *args);
+void game_part_scene_snap_valued(const GamePart *part, const R2dSceneSnapCfg *args);
+void game_state_written(const GamePart *part, const R2dSceneStateCfg *args);
+unsigned int game_part_scene_tool_picked(const GamePart *part, const R2dSceneToolCfg *args);
+int game_part_scene_tool_centered(const GamePart *part, const R2dSceneToolCfg *args);
+int game_part_scene_tool_global(const GamePart *part, const R2dSceneToolCfg *args);
+// The corners of the box of the instance `index` into `gizmo_out`, with each tool of the Scene. `boxed` is 0 where the
+// instance has no box. 1, or 0 where the game has no such instance
+int game_tool_box(const GamePart *part, const GameToolCfg *args);
+// The gizmo of the instance `index` of the game of `runner` into `gizmo_out`, through the lens `lens`, with axes of
+// `size` pixels. 1, or 0 where the game has no such instance
+int game_tool_gizmo(const GamePart *part, const GameToolCfg *args);
+// The part of that gizmo at `x`, `y` of the frame, R2D_SCENE_GRIP_NONE for none
+unsigned int game_tool_grip(const GamePart *part, const GameToolCfg *args);
+// The drag of the part `grip` of that gizmo begun by a press at `x`, `y`
+void game_tool_taken(const GamePart *part, const GameToolCfg *args);
+// The drag moved to `x`, `y`, from the values of the instance at the press. The corners of the box keep the shape of
+// the sprite where `even` is 1. The drag goes by increments where `stepped` is 1. The first write of a drag begins a
+// step of the undo in the view `key`, and each later write goes into that step. 1 where the text changed
+int game_tool_moved(const GamePart *part, const GameToolCfg *args);
+// The tops that a write for the instance of `args` takes, into `marks`. The answer is the count of them, or 0 where the
+// one top is that instance itself
+unsigned int game_group_marked(const GamePart *part, const GameToolCfg *args, unsigned char *marks);
+// the change of the group put into the text or into the world. 1 where that changed
+int game_group_put(const GamePart *part, const GameToolCfg *tool);
+// The values `value` of the room written over the line of the instance `index` in the view `key`, with the drag `drag`
+// of view.h. The line of an instance with a parent takes the values inside its parent. A parent with no area gives no
+// way back, and then nothing goes in.
+//
+// `written` has a bit for each value that goes in. A key that the line does not have goes in at the end of the line,
+// where its value is not that of the object. While the game plays, the values go to the instance in the world, and the
+// text does not change. 1 where the text or the world changed
+int game_tool_written(const GamePart *part, const GameToolCfg *args);
+void game_part_tree_moved(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_lifted(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_placed(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_read(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_hidden(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_cleared(const GamePart *part, const R2dGameTreeCfg *args);
+unsigned int game_part_tree_seen(const GamePart *part, const R2dGameTreeCfg *args);
+int game_part_tree_row(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_turned(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_handed(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_eyed(const GamePart *part, const R2dGameTreeCfg *args);
+int game_part_tree_isolated(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_opened(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_eyes(const GamePart *part, const R2dGameTreeCfg *args);
+unsigned int game_part_tree_states(const GamePart *part, const R2dGameTreeCfg *args);
+int game_part_tree_state(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_stated(const GamePart *part, const R2dGameTreeCfg *args);
+int game_part_tree_hides(const GamePart *part, const R2dGameTreeCfg *args);
+int game_part_tree_barred(const GamePart *part, const R2dGameTreeCfg *args);
+int game_part_tree_unseen(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_adopted(const GamePart *part, const R2dGameTreeCfg *args);
+unsigned int game_part_tree_adopter(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_chosen(const GamePart *part, const R2dGameTreeCfg *args);
+void game_part_tree_picked(const GamePart *part, const R2dGameTreeCfg *args);
+// the place among all rows of the row `at` of those on show, or REDDO2D_NONE past them
+unsigned int game_tree_shown(const GamePart *part, unsigned int at);
 
 #endif

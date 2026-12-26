@@ -124,8 +124,10 @@ static void inspector_line_read(const GamePart *part, const char *text, unsigned
     // the second word of a head statement past the blend styles is its value, and that of each other statement is its
     // name
     const int named = (kind < (R2D_GAME_SECTION_HEAD + REDDO2D_HEAD_HDR)) || (kind >= R2D_GAME_SECTION_LAYER);
-    EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = kind, .row = first, .text = text + at,
-               .length = game_inspector_head_bytes(text, length, at, named));
+    game_part_sections_added(part, &(R2dGameSectionsCfg){.kind = kind,
+                                                         .row = first,
+                                                         .text = text + at,
+                                                         .length = game_inspector_head_bytes(text, length, at, named)});
     part->owns->inspector->count = first + count;
 }
 
@@ -157,8 +159,8 @@ static void inspector_head_read(const GamePart *part, const Reddo2dGame *game, c
                                   .end = named_end,
                                   .added = 1u,
                                   .kind = R2D_GAME_SECTION_NONE};
-        EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = R2D_GAME_SECTION_NONE,
-                   .row = part->owns->inspector->count);
+        game_part_sections_added(
+            part, &(R2dGameSectionsCfg){.kind = R2D_GAME_SECTION_NONE, .row = part->owns->inspector->count});
         part->owns->inspector->count += 1u;
     }
     part->owns->inspector->rows[part->owns->inspector->count] = (GameInspectorRow){
@@ -168,8 +170,8 @@ static void inspector_head_read(const GamePart *part, const Reddo2dGame *game, c
         .from = REDDO2D_NONE,
         .end = named_end,
         .kind = R2D_GAME_SECTION_NONE};
-    EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = R2D_GAME_SECTION_NONE,
-               .row = part->owns->inspector->count);
+    game_part_sections_added(part,
+                             &(R2dGameSectionsCfg){.kind = R2D_GAME_SECTION_NONE, .row = part->owns->inspector->count});
     part->owns->inspector->count += 1u;
 }
 
@@ -249,7 +251,7 @@ void game_inspector_read(const GamePart *part, const GameInspectorCfg *args)
 {
     part->owns->inspector->count = 0u;
     part->owns->inspector->instance = REDDO2D_NONE;
-    EMBED_CALL(r2d_game_sections.cleared, R2dGameSectionsCfg, .at = 0u);
+    game_part_sections_cleared(part, &(R2dGameSectionsCfg){.at = 0u});
     game_layer_rows_cleared(part, &(GameLayerRowsCfg){.index = 0u});
     part->owns->inspector->game = args->game;
     const int fits = args->length <= REDDO2D_FILE_BYTES;
@@ -285,7 +287,7 @@ void game_inspector_read(const GamePart *part, const GameInspectorCfg *args)
         inspector_line_read(part, args->text, args->length, game->lights[lamp].at, game->lights[lamp].line,
                             R2D_GAME_SECTION_LIGHT);
     }
-    EMBED_CALL(r2d_game_sections.ended, R2dGameSectionsCfg, .row = inspector_rows(part));
+    game_part_sections_ended(part, &(R2dGameSectionsCfg){.row = inspector_rows(part)});
     if ((part->owns->inspector->editing != R2D_GAME_EDITOR_NONE) &&
         (part->owns->inspector->editing >= inspector_rows(part)))
     {
@@ -300,7 +302,7 @@ void game_inspector_cleared(const GamePart *part, const GameInspectorCfg *args)
     part->owns->inspector->instance = REDDO2D_NONE;
     part->owns->inspector->game = NULL;
     game_inspector_group_read(part, &(GameInspectorGroupCfg){.index = REDDO2D_NONE});
-    EMBED_CALL(r2d_game_sections.cleared, R2dGameSectionsCfg, .at = 0u);
+    game_part_sections_cleared(part, &(R2dGameSectionsCfg){.at = 0u});
     game_layer_rows_cleared(part, &(GameLayerRowsCfg){.index = 0u});
     game_inspector_edit_ended(part);
 }
@@ -469,8 +471,8 @@ static void game_inspector_group_read(const GamePart *part, const GameInspectorG
         return;
     }
     part->owns->inspector_group->instances = args->game->count.placements;
-    r2d_game_picks.marked(&(R2dGamePicksCfg){.count = part->owns->inspector_group->instances,
-                                             .tops_out = part->owns->inspector_group->marks});
+    game_part_picks_marked(part, &(R2dGamePicksCfg){.count = part->owns->inspector_group->instances,
+                                                    .tops_out = part->owns->inspector_group->marks});
     for (unsigned int at = 0u; at < part->owns->inspector_group->instances; at += 1u)
     {
         part->owns->inspector_group->marks[at] = (part->owns->inspector_group->marks[at] == GROUP_CHOSEN) ? 1u : 0u;
@@ -683,7 +685,7 @@ void game_live_owed(const GamePart *part, const GameLiveCfg *args)
 int game_live_plays(const GamePart *part, const GameLiveCfg *args)
 {
     (void)args;
-    return (part->state->live->runner != NULL) && EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL);
+    return (part->state->live->runner != NULL) && game_part_editor_playing(part, &(R2dGameEditorCfg){.key = NULL});
 }
 
 unsigned int game_live_row(const GamePart *part, const GameLiveCfg *args)
@@ -824,4 +826,225 @@ int game_group_edited(const void *given, unsigned int at, GameNestEdit *edit_out
     part->owns->tool_group->wrote[at] = (unsigned char)(part->owns->tool_group->wrote[at] | edit_out->written);
     edit_out->written = part->owns->tool_group->wrote[at];
     return taken;
+}
+
+// The field put into the world for each instance that the edit goes to. The answer is REDDO2D_READ, or the reason of
+// the first instance that does not take it
+static unsigned int inspector_played(const GamePart *part, const Reddo2dGame *game, int grouped);
+// The field written to the place of its row. A row of an instance that plays goes to the world, and a row of a layer
+// goes to its map. The name of an instance goes to each line that has it. Each other row goes to the view `args->key`.
+// With `states`, the field is a state of the instances. The answer is REDDO2D_READ, REDDO2D_UNKNOWN where nothing
+// changed, or the reason why the field does not go in
+static unsigned int inspector_put(const GamePart *part, const GameInspectorCfg *args, int states);
+// The field written as inspector_put writes it, with the reason of a refusal for its row. 1 where something changed
+static int inspector_written(const GamePart *part, const GameInspectorCfg *args, int states);
+// the values of each top put into the world of the game that plays. 1 where the world took one
+static int group_played(const GamePart *part, const GameToolCfg *tool);
+
+int game_inspector_renamed(const GamePart *part, const GameInspectorCfg *args)
+{
+    (void)args;
+    const unsigned int row = game_inspector_own_row(part, "name");
+    if ((row == R2D_GAME_EDITOR_NONE) || !game_part_editor_row_pressed(part, &(R2dGameEditorCfg){.index = row}))
+    {
+        return 0;
+    }
+    // the field has the name of the active instance, where the row of more than one name has a dash
+    const R2dGameEditorRow *const own = &part->owns->inspector->rows[row].shown;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part->owns->inspector->field, .src = own->value,
+               .bytes = own->length + 1u);
+    part->owns->inspector->field_length = own->length;
+    part->owns->inspector->alone = 1u;
+    part->owns->inspector->blank = 0u;
+    return 1;
+}
+
+static unsigned int inspector_played(const GamePart *part, const Reddo2dGame *game, int grouped)
+{
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < game->count.placements); at += 1u)
+    {
+        const GameLiveCfg lives = {.index = at};
+        // an instance that the world has no more takes no value, and the others do
+        if (game_inspector_takes(part, at, grouped) &&
+            ((at == part->state->inspector->instance) || (game_live_row(part, &lives) != REDDO2D_NONE)))
+        {
+            answer =
+                game_live_rows_entered(part, &(GameLiveRowsCfg){.index = at,
+                                                                .row = part->state->inspector->editing,
+                                                                .field = part->state->inspector->field,
+                                                                .field_length = part->state->inspector->field_length});
+        }
+    }
+    return answer;
+}
+
+static unsigned int inspector_put(const GamePart *part, const GameInspectorCfg *args, int states)
+{
+    const unsigned int editing = part->owns->inspector->editing;
+    const int grouped = (part->owns->inspector->alone == 0u) && game_inspector_grouped(part, editing);
+    if (game_live_rows_lives(part, &(GameLiveRowsCfg){.index = part->owns->inspector->instance, .row = editing}))
+    {
+        return inspector_played(part, args->game, grouped);
+    }
+    // an instance with no child can lose its name, as it can lose each other key
+    if ((editing == game_inspector_own_row(part, "name")) &&
+        ((part->owns->inspector->field_length != 0u) || game_inspector_parent(part, args->game, grouped)))
+    {
+        return game_rename_written(part, &(GameRenameCfg){.game = args->game,
+                                                          .key = args->key,
+                                                          .name = part->owns->inspector->field,
+                                                          .index = part->owns->inspector->instance,
+                                                          .every = grouped});
+    }
+    if (grouped)
+    {
+        const GameInspectorRow *const row = &part->owns->inspector->rows[editing];
+        return game_inspector_group_entered(
+            part, &(GameInspectorGroupCfg){.game = args->game,
+                                           .kind = row->kind,
+                                           .word = row->word,
+                                           .key = args->key,
+                                           .field = part->owns->inspector->field,
+                                           .field_length = part->owns->inspector->field_length,
+                                           .states = states,
+                                           .active = EMBED_CALL(cellul.eq, CatenaFinitaCfg,
+                                                                .src = part->owns->inspector->field, .other = "true",
+                                                                .cap = R2D_GAME_EDITOR_VALUE_BYTES)});
+    }
+    if (editing < part->owns->inspector->count)
+    {
+        return game_inspector_entered(&(GameInspectorWriteCfg){.row = &part->owns->inspector->rows[editing],
+                                                               .key = args->key,
+                                                               .field = part->owns->inspector->field,
+                                                               .field_length = part->owns->inspector->field_length});
+    }
+    return game_layer_rows_entered(part, &(GameLayerRowsCfg){.index = editing - part->owns->inspector->count,
+                                                             .field = part->owns->inspector->field,
+                                                             .field_length = part->owns->inspector->field_length})
+               ? REDDO2D_READ
+               : REDDO2D_UNKNOWN;
+}
+
+static int inspector_written(const GamePart *part, const GameInspectorCfg *args, int states)
+{
+    const unsigned int answer = inspector_put(part, args, states);
+    part->owns->inspector->refused = (answer == REDDO2D_UNKNOWN) ? REDDO2D_READ : answer;
+    return answer == REDDO2D_READ;
+}
+
+int game_inspector_keyed(const GamePart *part, const GameInspectorCfg *args)
+{
+    if (part->state->inspector->editing == R2D_GAME_EDITOR_NONE)
+    {
+        return R2D_GAME_EDITOR_PASSED;
+    }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "Backspace", .cap = 16u))
+    {
+        game_inspector_erased(part);
+        return R2D_GAME_EDITOR_TAKEN;
+    }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "Escape", .cap = 16u))
+    {
+        game_inspector_edit_ended(part);
+        return R2D_GAME_EDITOR_TAKEN;
+    }
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "Enter", .cap = 16u))
+    {
+        return R2D_GAME_EDITOR_TAKEN;
+    }
+    // the field of a mixed value with no change leaves each value as it is
+    const int written = (part->state->inspector->blank == 0u) && inspector_written(part, args, 0);
+    if (part->state->inspector->refused != REDDO2D_READ)
+    {
+        return R2D_GAME_EDITOR_TAKEN;
+    }
+    game_inspector_edit_ended(part);
+    return written ? R2D_GAME_EDITOR_WRITTEN : R2D_GAME_EDITOR_TAKEN;
+}
+
+int game_inspector_toggled(const GamePart *part, const GameInspectorCfg *args)
+{
+    const unsigned int at = game_inspector_own_row(part, "active_self");
+    R2dGameEditorRow row;
+    if ((at == R2D_GAME_EDITOR_NONE) || !game_inspector_row(part, at, &row) || (row.refused != 0u))
+    {
+        return 0;
+    }
+    const GameLiveRowsCfg live = {.index = part->owns->inspector->instance, .row = at, .row_out = &row};
+    const Reddo2dPlacement *const placement = &args->game->placements[part->owns->inspector->instance];
+    const int lives = game_live_rows_lives(part, &live);
+    if (lives)
+    {
+        // a mixed row has a dash in place of the state of the active instance
+        game_live_rows_shown(part, &live);
+    }
+    const int active = lives ? (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row.value, .other = "true",
+                                           .cap = R2D_GAME_EDITOR_VALUE_BYTES) != 0)
+                             : (placement->value[REDDO2D_PLACEMENT_ACTIVE] != 0);
+    const int plain = args->game->objects[placement->object].value[REDDO2D_OBJECT_ACTIVE] != 0;
+    // One instance in the text with the state of its object needs no key. The write of more than one tests that for
+    // each
+    const int needless = !lives && !game_inspector_grouped(part, at) && (plain != active);
+    VerbaLinea put = mmgr_line_over(part->owns->inspector->field, sizeof(part->owns->inspector->field));
+    mmgr_line_put(&put, needless ? "" : (active ? "false" : "true"));
+    // the two states are far below the bound of a value
+    part->owns->inspector->field_length = (unsigned int)mmgr_line_finish(&put);
+    part->owns->inspector->editing = at;
+    part->owns->inspector->refused = REDDO2D_READ;
+    part->owns->inspector->alone = 0u;
+    const int written = inspector_written(part, args, 1);
+    game_inspector_edit_ended(part);
+    return written;
+}
+
+unsigned int game_group_marked(const GamePart *part, const GameToolCfg *args, unsigned char *marks)
+{
+    const unsigned int count = args->runner->play.game.count.placements;
+    game_part_picks_tops(part, &(R2dGamePicksCfg){.index = args->index, .count = count, .tops_out = marks});
+    unsigned int tops = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const int goes = (marks[at] != 0u) && game_pose_lives(part, &(GamePoseCfg){.index = at}) &&
+                         !game_part_tree_barred(part, &(R2dGameTreeCfg){.index = at});
+        marks[at] = goes ? 1u : 0u;
+        tops += goes ? 1u : 0u;
+    }
+    return ((tops == 1u) && (marks[args->index] != 0u)) ? 0u : tops;
+}
+
+static int group_played(const GamePart *part, const GameToolCfg *tool)
+{
+    int taken = 0;
+    for (unsigned int at = 0u; at < tool->runner->play.game.count.placements; at += 1u)
+    {
+        if ((part->owns->tool_group->takes[at] != 0u) && game_pose_lives(part, &(GamePoseCfg){.index = at}))
+        {
+            double value[GAME_TOOL_VALUES];
+            GameToolCfg line = *tool;
+            line.index = at;
+            line.value = value;
+            line.written = game_tool_group_valued(part->owns->tool_group, &part->owns->snap->snap, at, value);
+            // the bits of five values are inside a byte
+            part->owns->tool_group->wrote[at] = (unsigned char)line.written;
+            const int put = game_tool_written(part, &line);
+            taken = taken || put;
+        }
+    }
+    return taken;
+}
+
+int game_group_put(const GamePart *part, const GameToolCfg *tool)
+{
+    if (!game_tool_group_fits(tool, part->owns->tool_group, &part->owns->snap->snap))
+    {
+        return 0;
+    }
+    if (game_live_plays(part, &(GameLiveCfg){.index = tool->index}))
+    {
+        return group_played(part, tool);
+    }
+    return EMBED_CALL(game_family_written, GameFamilyCfg, .game = &tool->runner->play.game, .key = tool->key,
+                      .marks = part->owns->tool_group->takes, .edited = game_group_edited,
+                      .context = &(GamePartUse){part, NULL}, .drag = tool->drag) == REDDO2D_READ;
 }

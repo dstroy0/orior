@@ -44,8 +44,9 @@ static void copy_states_put(const GamePart *part, const GameCopyBlock *block, un
     {
         part->owns->copy_marks[count + line] = (block->lines[line].up == REDDO2D_NONE) ? 1u : 0u;
     }
-    EMBED_CALL(r2d_game_tree.moved, R2dGameTreeCfg, .places = part->owns->copy_places, .picks = part->owns->copy_marks,
-               .count = count + block->count);
+    game_part_tree_moved(part, &(R2dGameTreeCfg){.places = part->owns->copy_places,
+                                                 .picks = part->owns->copy_marks,
+                                                 .count = count + block->count});
 }
 
 int game_copy_put(const GamePart *part, const GameCopyCfg *args, const GameCopyBlock *block, unsigned int parent,
@@ -96,7 +97,8 @@ int game_copy_deleted(const GamePart *part, const GameCopyCfg *args)
     const Reddo2dGame *const game = args->game;
     const unsigned int count = game->count.placements;
     GameCopyEntry entry = {.args = args, .first = REDDO2D_NONE, .places = part->owns->copy_places};
-    r2d_game_picks.tops(&(R2dGamePicksCfg){.index = args->index, .count = count, .tops_out = part->owns->copy_marks});
+    game_part_picks_tops(part,
+                         &(R2dGamePicksCfg){.index = args->index, .count = count, .tops_out = part->owns->copy_marks});
     unsigned int left = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -126,7 +128,7 @@ int game_copy_deleted(const GamePart *part, const GameCopyCfg *args)
     }
     if (sent)
     {
-        EMBED_CALL(r2d_game_tree.moved, R2dGameTreeCfg, .places = part->owns->copy_places, .count = left);
+        game_part_tree_moved(part, &(R2dGameTreeCfg){.places = part->owns->copy_places, .count = left});
         *args->kind_out = R2D_GAME_TREE_ROOM;
         *args->index_out = 0u;
     }
@@ -177,7 +179,7 @@ static void create_moved(const GamePart *part, const GameCreateCfg *args)
     {
         part->owns->create_places[at] = at;
     }
-    EMBED_CALL(r2d_game_tree.moved, R2dGameTreeCfg, .places = part->owns->create_places, .count = count + 1u);
+    game_part_tree_moved(part, &(R2dGameTreeCfg){.places = part->owns->create_places, .count = count + 1u});
 }
 
 static int create_parent(const GamePart *part, const GameCreateCfg *args, unsigned int command)
@@ -268,7 +270,7 @@ static int game_create_parent_written(const GamePart *part, const GameCreatePare
     {
         part->owns->parent_places[at] = at + ((at >= entry.first) ? 1u : 0u);
     }
-    EMBED_CALL(r2d_game_tree.moved, R2dGameTreeCfg, .places = part->owns->parent_places, .count = count + 1u);
+    game_part_tree_moved(part, &(R2dGameTreeCfg){.places = part->owns->parent_places, .count = count + 1u});
     *args->index_out = entry.first;
     return 1;
 }
@@ -301,7 +303,7 @@ static void state_line_read(const GamePart *part, StatementLine line)
         // a line with fewer numbers leaves each switch past them as it is
         for (unsigned int at = 0u; at < (count - 1u); at += 1u)
         {
-            if ((value[at] > 0.0) != (EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = at) != 0))
+            if ((value[at] > 0.0) != (game_part_scene_options_on(part, &(R2dSceneOptionsCfg){.at = at}) != 0))
             {
                 game_options_switched(part, &(R2dSceneOptionsCfg){.at = at});
             }
@@ -310,10 +312,10 @@ static void state_line_read(const GamePart *part, StatementLine line)
     else if (statement_word_is(words[0], STATE_EYES) && game_state_numbers(words, count, value, 1u))
     {
         R2dGameTreeEyes eyes;
-        EMBED_CALL(r2d_game_tree.eyes, R2dGameTreeCfg, .eyes_out = &eyes);
+        game_part_tree_eyes(part, &(R2dGameTreeCfg){.eyes_out = &eyes});
         if ((value[0] > 0.0) != (eyes.opened != 0u))
         {
-            EMBED_CALL(r2d_game_tree.opened, R2dGameTreeCfg, .at = 0u);
+            game_part_tree_opened(part, &(R2dGameTreeCfg){.at = 0u});
         }
     }
 }
@@ -349,7 +351,7 @@ void game_state_read(const GamePart *part, const R2dSceneStateCfg *args)
         at = line.next;
         count += (statement_begins(line, STATE_ROW) && game_state_row_read(line, &states[count])) ? 1u : 0u;
     }
-    EMBED_CALL(r2d_game_tree.stated, R2dGameTreeCfg, .states = states, .count = count);
+    game_part_tree_stated(part, &(R2dGameTreeCfg){.states = states, .count = count});
     g_platform_guard->buf_release(states, g_game_editor_owner);
 }
 
@@ -416,4 +418,207 @@ int game_texts_changed(const GamePart *part, const GameTextsCfg *args)
                                        .play_read = args->play_read},
                        &now);
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = &now, .other = &part->owns->texts->kept, .bytes = sizeof(now)) != 0;
+}
+
+// a duplicate of each top, below its own parent. The clipboard stays
+static int copy_duplicated(const GamePart *part, const GameCopyCfg *args);
+// the Transform of the instance `index` in the room and the values of its line put into `line`. 0 where the editor has
+// no Transform for it
+static int block_top_read(const GamePart *part, const Reddo2dGame *game, unsigned int index, GameCopyLine *line);
+// the lines of the block copied from the text, inside the call that reads the text
+static void block_copied(const EachTextLengthCfg *given);
+// The tops for the instance `index` of `game` (r2d_game_picks_tops) and each instance below them in the text of the
+// view `key` read into `block_out`. 1, or 0 where the lines pass the room of a block or the text has other lines there.
+// The block is then empty
+static int game_copy_block_read(const GamePart *part, const GameCopyBlockCfg *args);
+
+int game_copy_kept(const GamePart *part, const GameCopyCfg *args)
+{
+    return (game_copy_command(args->name) == GAME_COPY_COPY) && game_copy_offered(part, args) &&
+           game_copy_block_read(part, &(GameCopyBlockCfg){.game = args->game,
+                                                          .key = args->key,
+                                                          .index = args->index,
+                                                          .block_out = part->owns->clipboard});
+}
+
+static int copy_duplicated(const GamePart *part, const GameCopyCfg *args)
+{
+    GameCopyBlock *const block = g_platform_guard->temporary_buf_alloc(sizeof(*block), g_game_editor_owner);
+    if (block == NULL)
+    {
+        return 0;
+    }
+    const int put =
+        game_copy_block_read(
+            part,
+            &(GameCopyBlockCfg){.game = args->game, .key = args->key, .index = args->index, .block_out = block}) &&
+        game_copy_put(part, args, block, REDDO2D_NONE, COPY_LINE);
+    g_platform_guard->buf_release(block, g_game_editor_owner);
+    return put;
+}
+
+int game_copy_written(const GamePart *part, const GameCopyCfg *args)
+{
+    if (!game_copy_offered(part, args))
+    {
+        return 0;
+    }
+    const unsigned int count = args->game->count.placements;
+    const unsigned int beside = (args->index < count) ? args->game->placements[args->index].parent : REDDO2D_NONE;
+    switch (game_copy_command(args->name))
+    {
+    case GAME_COPY_CUT:
+        return game_copy_block_read(part, &(GameCopyBlockCfg){.game = args->game,
+                                                              .key = args->key,
+                                                              .index = args->index,
+                                                              .block_out = part->owns->clipboard}) &&
+               game_copy_deleted(part, args);
+    case GAME_COPY_PASTE:
+        return game_copy_put(part, args, part->owns->clipboard, beside, COPY_WORLD);
+    case GAME_COPY_CHILD_WORLD:
+        return game_copy_put(part, args, part->owns->clipboard, args->index, COPY_WORLD);
+    case GAME_COPY_CHILD_LOCAL:
+        return game_copy_put(part, args, part->owns->clipboard, args->index, COPY_LOCAL);
+    case GAME_COPY_DUPLICATE:
+        return copy_duplicated(part, args);
+    case GAME_COPY_DELETE:
+        return game_copy_deleted(part, args);
+    default:
+        return 0;
+    }
+}
+
+static int block_top_read(const GamePart *part, const Reddo2dGame *game, unsigned int index, GameCopyLine *line)
+{
+    const Reddo2dPlacement *const placement = &game->placements[index];
+    line->local = (Reddo2dTransform){.x = placement->x,
+                                     .y = placement->y,
+                                     .xscale = placement->value[REDDO2D_PLACEMENT_IMAGE_XSCALE],
+                                     .yscale = placement->value[REDDO2D_PLACEMENT_IMAGE_YSCALE],
+                                     .angle = placement->value[REDDO2D_PLACEMENT_IMAGE_ANGLE]};
+    return game_part_nested_frame(part, &(GameNestedCfg){.index = index, .frame_out = &line->frame});
+}
+
+static void block_copied(const EachTextLengthCfg *given)
+{
+    // Explicit cast reads the context as the records with the context of the caller
+    const GamePartUse *const held = (const GamePartUse *)given->context;
+    const GamePart *const part = held->part;
+    EachTextLengthCfg text = *given;
+    text.context = held->context;
+    const EachTextLengthCfg *const args = &text;
+    // Explicit cast reads the context as the call of the block
+    const GameCopyBlockCfg *const cfg = (const GameCopyBlockCfg *)args->context;
+    const Reddo2dGame *const game = cfg->game;
+    GameCopyBlock *const block = cfg->block_out;
+    if (args->length > REDDO2D_FILE_BYTES)
+    {
+        return;
+    }
+    unsigned int count = 0u;
+    unsigned int length = 0u;
+    for (unsigned int at = 0u; at < game->count.placements; at += 1u)
+    {
+        const Reddo2dPlacement *const placement = &game->placements[at];
+        const int top = part->state->block_tops[at] != 0u;
+        const unsigned int up =
+            (!top && (placement->parent != REDDO2D_NONE)) ? part->owns->line[placement->parent] : REDDO2D_NONE;
+        const int below = top || (up != REDDO2D_NONE);
+        part->owns->line[at] = below ? count : REDDO2D_NONE;
+        if (!below)
+        {
+            continue;
+        }
+        if (placement->at >= args->length)
+        {
+            return;
+        }
+        // the length is REDDO2D_FILE_BYTES at most, as tested
+        const unsigned int end = EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text,
+                                            .length = (unsigned int)args->length, .at = placement->at);
+        const unsigned int bytes = end - placement->at;
+        if (bytes >= (GAME_COPY_BYTES - length))
+        {
+            return;
+        }
+        GameCopyLine *const line = &block->lines[count];
+        if (top && !block_top_read(part, game, at, line))
+        {
+            return;
+        }
+        line->at = length;
+        line->up = up;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line->name, .src = placement->name, .bytes = sizeof(line->name));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block->text + length, .src = args->text + placement->at,
+                   .bytes = bytes);
+        block->text[length + bytes] = '\n';
+        length += bytes + 1u;
+        count += 1u;
+    }
+    block->count = count;
+    block->length = length;
+}
+
+static int game_copy_block_read(const GamePart *part, const GameCopyBlockCfg *args)
+{
+    GameCopyBlock *const block = args->block_out;
+    block->count = 0u;
+    if ((args->game == NULL) || (args->index >= args->game->count.placements))
+    {
+        return 0;
+    }
+    game_part_picks_tops(part, &(R2dGamePicksCfg){.index = args->index,
+                                                  .count = args->game->count.placements,
+                                                  .tops_out = part->owns->block_tops});
+    // Explicit cast gives the call of the block to the read of the text, which gives it back as it is
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = block_copied,
+                     .context = &(GamePartUse){part, (void *)args});
+    return block->count != 0u;
+}
+
+void game_state_written(const GamePart *part, const R2dSceneStateCfg *args)
+{
+    VerbaLinea *const out = args->out;
+    mmgr_line_put(out, STATE_TOOL);
+    game_state_put(out, (double)game_part_scene_tool_picked(part, &(R2dSceneToolCfg){.tool = 0u}));
+    game_state_put(out, (double)game_part_scene_tool_centered(part, &(R2dSceneToolCfg){.tool = 0u}));
+    game_state_put(out, (double)game_part_scene_tool_global(part, &(R2dSceneToolCfg){.tool = 0u}));
+    mmgr_line_put(out, "\n");
+    long long x = 0LL;
+    long long y = 0LL;
+    int zoom = 0;
+    if (game_part_camera_place(part, &(GameCameraCfg){.x_out = &x, .y_out = &y, .zoom_out = &zoom}))
+    {
+        // a place of a room in 16.16 has 32 bits, which a double holds
+        mmgr_line_put(out, STATE_CAMERA);
+        game_state_put(out, (double)x);
+        game_state_put(out, (double)y);
+        game_state_put(out, (double)zoom);
+        mmgr_line_put(out, "\n");
+    }
+    game_state_snap_put(out);
+    mmgr_line_put(out, STATE_OPTIONS);
+    for (unsigned int at = 0u; at < R2D_OPTIONS; at += 1u)
+    {
+        game_state_put(out, (double)game_part_scene_options_on(part, &(R2dSceneOptionsCfg){.at = at}));
+    }
+    mmgr_line_put(out, "\n");
+    R2dGameTreeEyes eyes;
+    game_part_tree_eyes(part, &(R2dGameTreeCfg){.eyes_out = &eyes});
+    mmgr_line_put(out, STATE_EYES);
+    game_state_put(out, (double)eyes.opened);
+    mmgr_line_put(out, "\n");
+    R2dGameTreeState state;
+    for (unsigned int row = 0u; game_part_tree_state(part, &(R2dGameTreeCfg){.at = row, .state_out = &state}) != 0;
+         row += 1u)
+    {
+        if (state.bits != 0u)
+        {
+            mmgr_line_put(out, STATE_ROW " ");
+            mmgr_line_decimal(out, state.bits, 1u);
+            mmgr_line_put(out, " ");
+            mmgr_line_hex(out, state.id, 1u);
+            mmgr_line_put(out, "\n");
+        }
+    }
 }

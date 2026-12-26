@@ -260,7 +260,7 @@ int game_body_body(const GamePart *part, const GameBodyCfg *args)
         .x1 = game_lens_across(&args->lens, body->x1),
         .y1 = game_lens_down(&args->lens, body->y1),
         .kind = body->kind,
-        .hidden = EMBED_CALL(r2d_game_tree.unseen, R2dGameTreeCfg, .index = body->placement) ? 1u : 0u};
+        .hidden = game_part_tree_unseen(part, &(R2dGameTreeCfg){.index = body->placement}) ? 1u : 0u};
     return 1;
 }
 
@@ -392,4 +392,146 @@ void game_shape_released(const GamePart *part, const GameShapeCfg *args)
     (void)args;
     part->owns->shape->held = 0u;
     part->owns->shape->written = 0u;
+}
+
+// The shapes of the selection into `shapes`. The answer is the count of their points, 0 where the selection has none
+static unsigned int shapes_of(const GamePart *part, const GameShapeCfg *args, GameShapes *shapes);
+// the selected point of the shapes of the selection into `point`. 1, or 0 where the selection has no selected point
+static int shape_selected(const GamePart *part, const GameShapeCfg *args, GameShapes *shapes, GameShapePoint *point);
+
+static unsigned int shapes_of(const GamePart *part, const GameShapeCfg *args, GameShapes *shapes)
+{
+    *shapes = (GameShapes){.way = {{1.0, 0.0, 0.0, 1.0}}};
+    const Reddo2dGame *const game = args->game;
+    if ((game == NULL) || (args->selected >= game->count.placements))
+    {
+        return 0u;
+    }
+    // an instance that is not active draws no light and casts no shadow, and thus it shows no shape
+    Reddo2dTransform frame = {0};
+    const GameNestedCfg nested = {.index = args->selected, .frame_out = &frame};
+    if (!game_part_nested_frame(part, &nested) || !game_part_nested_active(part, &nested))
+    {
+        return 0u;
+    }
+    return game_shapes_of(game, args->selected, &frame, shapes);
+}
+
+static int shape_selected(const GamePart *part, const GameShapeCfg *args, GameShapes *shapes, GameShapePoint *point)
+{
+    return (part->state->shape->selected != R2D_GAME_EDITOR_NONE) && (shapes_of(part, args, shapes) != 0u) &&
+           game_shape_point_at(args->game, shapes, part->state->shape->selected, point);
+}
+
+void game_shape_read(const GamePart *part, const GameShapeCfg *args)
+{
+    GameShapes shapes;
+    if ((part->state->shape->selected != R2D_GAME_EDITOR_NONE) &&
+        (part->state->shape->selected >= shapes_of(part, args, &shapes)))
+    {
+        game_shape_cleared(part, args);
+    }
+}
+
+int game_shape_point(const GamePart *part, const GameShapeCfg *args)
+{
+    GameShapes shapes;
+    return (shapes_of(part, args, &shapes) != 0u) && game_shape_framed(args, &shapes, args->index, args->point_out);
+}
+
+int game_shape_near(const GamePart *part, const GameShapeCfg *args)
+{
+    GameShapes shapes;
+    const unsigned int count = shapes_of(part, args, &shapes);
+    return game_shape_nearest(args, &shapes, count) != R2D_GAME_EDITOR_NONE;
+}
+
+int game_shape_pressed(const GamePart *part, const GameShapeCfg *args)
+{
+    GameShapes shapes;
+    const unsigned int count = shapes_of(part, args, &shapes);
+    const unsigned int nearest = game_shape_nearest(args, &shapes, count);
+    GameShapePoint point;
+    if ((nearest != R2D_GAME_EDITOR_NONE) && game_shape_point_at(args->game, &shapes, nearest, &point))
+    {
+        (*part->owns->shape) = (GameShape){nearest, 1u, 0u, args->x, args->y, point.own_x, point.own_y};
+        return 1;
+    }
+    game_shape_cleared(part, args);
+    const unsigned int edge = game_shape_edge(args, &shapes, count);
+    if (edge == R2D_GAME_EDITOR_NONE)
+    {
+        return 0;
+    }
+    part->owns->shape->selected = game_shape_point_added(args, &shapes, edge) ? (edge + 1u) : R2D_GAME_EDITOR_NONE;
+    return 1;
+}
+
+int game_shape_moved(const GamePart *part, const GameShapeCfg *args)
+{
+    GameShapes shapes;
+    GameShapePoint point;
+    if ((part->owns->shape->held == 0u) || !shape_selected(part, args, &shapes, &point))
+    {
+        return 0;
+    }
+    // the way of the pointer goes back through the scale and the turn of the instance
+    int back[2];
+    game_place_back(&(GamePlaceCfg){.place = &shapes.way,
+                                    .x = args->x - part->owns->shape->pressed_x,
+                                    .y = args->y - part->owns->shape->pressed_y,
+                                    .pixels_out = back});
+    GameShapeCfg placed = *args;
+    placed.at = point.at;
+    placed.line = point.line;
+    placed.place_x = (long long)part->owns->shape->start_x >> REDDO2D_FIXED_SHIFT;
+    placed.place_y = (long long)part->owns->shape->start_y >> REDDO2D_FIXED_SHIFT;
+    placed.x = back[0];
+    placed.y = back[1];
+    placed.drag = (part->owns->shape->written != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+    const int taken = game_shape_placed(&placed);
+    part->owns->shape->written = (taken || (part->owns->shape->written != 0u)) ? 1u : 0u;
+    return taken;
+}
+
+int game_shape_keyed(const GamePart *part, const GameShapeCfg *args)
+{
+    const int cut = (args->name != NULL) &&
+                    EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "Delete", .cap = 16u);
+    if (!cut || (part->state->shape->selected == R2D_GAME_EDITOR_NONE))
+    {
+        return R2D_GAME_EDITOR_PASSED;
+    }
+    GameShapes shapes;
+    GameShapePoint point;
+    if (!shape_selected(part, args, &shapes, &point) || (point.mesh != 0u) || (point.count <= 3u))
+    {
+        return R2D_GAME_EDITOR_TAKEN;
+    }
+    GameShapeCfg taken_out = *args;
+    taken_out.at = point.at;
+    taken_out.line = point.line;
+    const int taken = game_shape_cut(&taken_out);
+    game_shape_cleared(part, args);
+    return taken ? R2D_GAME_EDITOR_WRITTEN : R2D_GAME_EDITOR_TAKEN;
+}
+
+int game_shape_line(const GamePart *part, const GameShapeCfg *args)
+{
+    GameShapes shapes;
+    GameShapePoint point;
+    if (!shape_selected(part, args, &shapes, &point))
+    {
+        return 0;
+    }
+    *args->at_out = point.at;
+    *args->line_out = point.line;
+    return 1;
+}
+
+void game_shape_shown(const GamePart *part, const GameShapeCfg *args)
+{
+    GameShapes shapes;
+    args->shown_out->points = shapes_of(part, args, &shapes);
+    args->shown_out->point = part->state->shape->selected;
 }

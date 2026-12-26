@@ -67,7 +67,7 @@ static void camera_marked(const GamePart *part, const GameCameraCfg *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         // while the row of a light is the active one, no instance is in the selection
-        const int takes = (at == args->index) || r2d_game_picks.has(&(R2dGamePicksCfg){.index = at});
+        const int takes = (at == args->index) || game_part_picks_has(part, &(R2dGamePicksCfg){.index = at});
         part->owns->camera_marks[at] = takes ? 1u : 0u;
     }
     game_tree_followed(part, part->owns->camera_marks);
@@ -354,7 +354,8 @@ void game_region_begun(const GamePart *part, const R2dGameRegionCfg *args)
     part->owns->region->from[1] = args->y;
     part->owns->region->to[0] = args->x;
     part->owns->region->to[1] = args->y;
-    r2d_game_picks.marked(&(R2dGamePicksCfg){.count = REDDO2D_INSTANCES, .tops_out = part->owns->region->before});
+    game_part_picks_marked(part,
+                           &(R2dGamePicksCfg){.count = REDDO2D_INSTANCES, .tops_out = part->owns->region->before});
 }
 
 void game_region_waits(const GamePart *part, const R2dGameRegionCfg *args)
@@ -371,13 +372,119 @@ int game_region_released(const GamePart *part, const R2dGameRegionCfg *args)
 {
     const int waits = part->state->region->waits;
     game_region_cleared(part, args);
-    return waits && r2d_game_picks.pressed(
-                        &(R2dGamePicksCfg){.index = part->state->region->index, .how = part->state->region->how});
+    return waits && game_part_picks_pressed(
+                        part, &(R2dGamePicksCfg){.index = part->state->region->index, .how = part->state->region->how});
 }
 
 unsigned int game_region_marks(const GamePart *part, const R2dGameRegionCfg *args)
 {
     const unsigned int count = args->runner->play.game.count.placements;
-    r2d_game_picks.marked(&(R2dGamePicksCfg){.count = count, .tops_out = part->owns->region->marks});
+    game_part_picks_marked(part, &(R2dGamePicksCfg){.count = count, .tops_out = part->owns->region->marks});
     return count;
+}
+
+// 1 where the instance `index` shows in the Scene. The place of its handle goes into `handle`, and its box into `gizmo`
+static int region_shows(const GamePart *part, const R2dGameRegionCfg *args, unsigned int index,
+                        R2dGameEditorHandle *handle, R2dSceneGizmo *gizmo);
+// 1 where the instance `index` touches the rectangle `box`
+static int region_has(const GamePart *part, const R2dGameRegionCfg *args, unsigned int index, const int box[4]);
+
+int game_part_camera_place(const GamePart *part, const GameCameraCfg *args)
+{
+    *args->x_out = part->state->camera->x;
+    *args->y_out = part->state->camera->y;
+    *args->zoom_out = part->state->camera->zoom;
+    return part->state->camera->zoom != 0;
+}
+
+int game_part_camera_middle(const GamePart *part, const GameCameraCfg *args)
+{
+    if (part->state->camera->zoom == 0)
+    {
+        return 0;
+    }
+    *args->x_out = part->state->camera->x >> REDDO2D_FIXED_SHIFT;
+    *args->y_out = part->state->camera->y >> REDDO2D_FIXED_SHIFT;
+    return 1;
+}
+
+int game_part_region_boxed(const GamePart *part, const R2dGameRegionCfg *args)
+{
+    if (!part->state->region->on || ((part->state->region->from[0] == part->state->region->to[0]) &&
+                                     (part->state->region->from[1] == part->state->region->to[1])))
+    {
+        return 0;
+    }
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        const int back = part->state->region->to[axis] < part->state->region->from[axis];
+        args->box_out[axis] = back ? part->state->region->to[axis] : part->state->region->from[axis];
+        args->box_out[axis + 2u] = back ? part->state->region->from[axis] : part->state->region->to[axis];
+    }
+    return 1;
+}
+
+static int region_shows(const GamePart *part, const R2dGameRegionCfg *args, unsigned int index,
+                        R2dGameEditorHandle *handle, R2dSceneGizmo *gizmo)
+{
+    const GameToolCfg tool = {.runner = args->runner, .lens = args->lens, .index = index, .gizmo_out = gizmo};
+    return game_handle_of(
+               part,
+               &(GameHandleCfg){.runner = args->runner, .lens = args->lens, .index = index, .handle_out = handle}) &&
+           (handle->hidden == 0u) && game_tool_box(part, &tool);
+}
+
+static int region_has(const GamePart *part, const R2dGameRegionCfg *args, unsigned int index, const int box[4])
+{
+    R2dGameEditorHandle handle;
+    R2dSceneGizmo gizmo;
+    if (!region_shows(part, args, index, &handle, &gizmo) ||
+        game_part_tree_barred(part, &(R2dGameTreeCfg){.index = index}))
+    {
+        return 0;
+    }
+    return gizmo.boxed ? game_region_touches(gizmo.corner, box)
+                       : ((handle.x >= box[0]) && (handle.x <= box[2]) && (handle.y >= box[1]) && (handle.y <= box[3]));
+}
+
+int game_region_moved(const GamePart *part, const R2dGameRegionCfg *args)
+{
+    const int across = args->x - part->owns->region->from[0];
+    const int down = args->y - part->owns->region->from[1];
+    part->owns->region->waits = part->owns->region->waits && (across <= REGION_STILL) && (across >= -REGION_STILL) &&
+                                (down <= REGION_STILL) && (down >= -REGION_STILL);
+    if (!part->owns->region->on)
+    {
+        return 0;
+    }
+    part->owns->region->to[0] = args->x;
+    part->owns->region->to[1] = args->y;
+    int box[4];
+    const int boxed = game_part_region_boxed(part, &(R2dGameRegionCfg){.box_out = box});
+    const unsigned int count = args->runner->play.game.count.placements;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const int before = part->owns->region->before[at] == R2D_GAME_REGION_CHOSEN;
+        const int has = boxed && region_has(part, args, at, box);
+        const int is = ((part->owns->region->how == R2D_GAME_PICK_TURNED) && has) ? !before : (before || has);
+        part->owns->region->marks[at] = is ? R2D_GAME_REGION_CHOSEN : R2D_GAME_REGION_NONE;
+    }
+    return game_part_picks_given(part, &(R2dGamePicksCfg){.count = count, .marks = part->owns->region->marks});
+}
+
+int game_region_outline(const GamePart *part, const R2dGameRegionCfg *args)
+{
+    R2dGameEditorHandle handle;
+    R2dSceneGizmo gizmo;
+    if ((part->state->region->marks[args->index] == R2D_GAME_REGION_NONE) ||
+        !region_shows(part, args, args->index, &handle, &gizmo) || !gizmo.boxed)
+    {
+        return 0;
+    }
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        args->corner_out[at][0] = gizmo.corner[at][0];
+        args->corner_out[at][1] = gizmo.corner[at][1];
+    }
+    return 1;
 }

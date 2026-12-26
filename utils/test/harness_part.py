@@ -26,6 +26,20 @@ its head comment says, and the first words of the names that go there. A name wi
 A callback gets the parameter through its context. FILE and the modules then give a GamePartUse as that context, with the
 context of before in it. A callback has one parameter with a member `context`, or a first parameter `context`.
 
+A second run on the same FILE adds to the modules and to the header. Its plan can have three more lines:
+
+    jobs	GamePartJobs	s_part_jobs
+    job	editor_followed	followed
+    entries	12
+    short	r2d_game_picks_has
+
+A `job` is a function of FILE with no parameter that changes the state. It stays, and a module runs it through the job ring
+of the state machine (includes/base/job_ring). `entries` lets a call of the header leave where it has more lines than that,
+and `short` lets one leave by its name. One that another function of FILE calls leaves too. FILE keeps such a call with one statement.
+
+A module never calls the header of FILE. The command writes each such call as one of the function that left, and it
+refuses a call of one that stays.
+
 Without --write, the command prints the counts alone.
 """
 
@@ -49,10 +63,16 @@ class Part:
         self.plan = plan
         self.header, self.kind, self.state, self.owns, self.use = plan["header"][0]
         self.prefix = plan["prefix"][0][0]
+        self.grows = os.path.exists(os.path.join(ROOT, self.folder, self.header))
+        self.entries = int(plan.get("entries", [["0"]])[0][0])
+        self.short = {name for line in plan.get("short", []) for name in line}
+        self.jobs = dict(plan.get("job", []))
+        self.job_kind, self.job_table = plan.get("jobs", [["", ""]])[0]
+        self.tables_of_header()
         self.keep = {name for line in plan.get("keep", []) for name in line}
         self.functions = {item.name: harness_lift.Function(item) for item in self.items if item.kind == "function"}
         self.records = {item.name: harness_lift.RECORD.match(item.text) for item in self.items if item.kind == "record"}
-        self.tables = {item.name: item for item in self.items if item.kind == "table"}
+        self.tables = {item.name: item for item in self.items if (item.kind == "table") and not item.name.startswith("s_part")}
         self.code = "\n".join(harness_lift.bare(item.text) for item in self.items if item.kind != "prototype")
         self.used = {name: set(harness_lift.WORD.findall(function.code)) for name, function in self.functions.items()}
         self.users = {}
@@ -71,6 +91,33 @@ class Part:
         self.callbacks = {name for name in self.needs if self.given_away(name)}
         self.homes = {name: self.home(name) for name in self.moved}
         self.tables_placed()
+
+    def tables_of_header(self):
+        """The functions behind the tables of the header of FILE, and each call of FILE through one as a plain call."""
+        self.up = {}
+        place = os.path.join(ROOT, os.path.splitext(self.path)[0] + ".h")
+        if not (self.grows and os.path.exists(place)):
+            return
+        with open(place, encoding="utf-8") as handle:
+            for match in re.finditer(r"EMBED_TABLE_STORAGE \w+ (\w+) EMBED_UNUSED = \{([^}]*)\}", handle.read()):
+                for member, name in re.findall(r"\.(\w+) = (\w+)", match.group(2)):
+                    self.up[match.group(1) + "." + member] = name
+        for item in self.items:
+            if item.kind == "function":
+                item.text = self.plain(item.text)
+
+    def plain(self, text):
+        """`text` with each call through a table of the header as a plain call of the function."""
+        for member, name in self.up.items():
+            while True:
+                match = re.search(r"EMBED_CALL\(\s*%s,\s*(\w+)\s*" % re.escape(member), text)
+                if not match:
+                    break
+                end = self.closing(text, match.end())
+                text = "%s%s(&(%s){%s})%s" % (text[:match.start()], name, match.group(1),
+                                              text[match.end():end].lstrip(", \n"), text[end + 1:])
+            text = self.outside(r"(?<![\w.])%s\(" % re.escape(member), name + "(", text)
+        return text
 
     def words(self, name):
         """The words of the code of the function `name`."""
@@ -104,8 +151,13 @@ class Part:
         """The names of the functions that leave."""
         moved = set()
         for name, function in self.functions.items():
-            if not function.item.text.startswith("static"):
+            lines = function.item.text.count("\n") + 1
+            if not function.item.text.startswith("static") and (name not in self.short) and not (
+                    self.grows and self.users.get(name, set()) - {name}) and not (
+                    self.entries and (lines > self.entries)):
                 self.reasons[name] = "a call of the header"
+            elif name in self.jobs:
+                self.reasons[name] = "a job of the state machine"
             elif name in stay:
                 self.reasons[name] = "the plan keeps it"
             elif harness_lift.writes(function.code, set(self.records)) & self.keep:
@@ -113,7 +165,7 @@ class Part:
             else:
                 moved.add(name)
         while True:
-            back = {name for name in moved if self.calls[name] - moved}
+            back = {name for name in moved if self.calls[name] - moved - set(self.jobs)}
             for name in back:
                 self.reasons[name] = "calls a function that stays"
             if not back:
@@ -122,7 +174,7 @@ class Part:
 
     def needing(self):
         """The moved functions that use a record, by themselves or by a call."""
-        needs = {name for name in self.moved if self.words(name) & set(self.records)}
+        needs = {name for name in self.moved if self.words(name) & (set(self.records) | set(self.jobs) | {"s_part"})}
         while True:
             more = {name for name in self.moved - needs if self.calls[name] & needs}
             if not more:
@@ -131,7 +183,7 @@ class Part:
 
     def home(self, name):
         """The module of the function `name`."""
-        first = re.sub("^" + self.prefix, "", name).split("_")[0]
+        first = re.sub("^(?:r2d_)?(?:%s)?" % self.prefix, "", name).split("_")[0]
         for module, _, starts in self.plan["module"]:
             if first in starts.split():
                 return module
@@ -153,11 +205,13 @@ class Part:
 
     def outer(self, name):
         """1 where another file than its module calls the function `name`."""
-        return any((other not in self.moved) or (self.homes[other] != self.homes[name])
+        return not self.functions[name].item.text.startswith("static") or any((other not in self.moved) or (self.homes[other] != self.homes[name])
                    for other in self.users.get(name, ()))
 
     def new_name(self, name):
         """The name of the moved function `name`, with the prefix where another file uses it."""
+        if not self.functions[name].item.text.startswith("static"):
+            return "%s_%s" % (os.path.splitext(self.header)[0], re.sub("^(?:r2d_)?(?:%s)?" % self.prefix, "", name))
         if name.startswith(self.prefix) or not self.outer(name):
             return name
         new = self.prefix + name
@@ -259,7 +313,10 @@ class Part:
         """The function `name` in its module."""
         function = self.functions[name]
         head = function.item.text[:function.item.text.index("\n{")]
-        body = self.calls_written(self.records_written(function.body, name), "part")
+        body = function.body
+        for job, member in self.jobs.items():
+            body = self.outside(r"\b%s\(\);" % job, "job_ring_run(part->jobs->ring, part->jobs->%s, NULL);" % member, body)
+        body = self.calls_written(self.records_written(self.outside(r"&s_part\b", "part", body), name), "part")
         body = body.replace("\0", "")
         new = self.new_name(name)
         opened = head.index("(", head.index(name))
@@ -305,6 +362,8 @@ class Part:
         license_lines = "\n".join((self.items[0].comment or self.items[0].text).split("\n")[:harness_lift.LICENSE])
         base = os.path.basename(self.path)
         texts = {name: self.text_of(name) for name in self.moved}
+        if self.grows:
+            return self.files_grown(base, texts)
         used = {record for record in self.records if any(record in self.words(name) for name in self.moved)}
         for module, says, _ in self.plan["module"]:
             names = [name for name in self.functions if self.homes.get(name) == module]
@@ -327,6 +386,91 @@ class Part:
         files[self.header] = self.header_text(license_lines, base, texts, used)
         files[base] = self.rest(used)
         return files
+
+    def read(self, file):
+        """The text of a file of the folder."""
+        with open(os.path.join(ROOT, self.folder, file), encoding="utf-8", newline="") as handle:
+            return handle.read()
+
+    def files_grown(self, base, texts):
+        """The files of a second run. The functions go after those of their modules. A call of a module to the header of FILE
+        becomes a call of the function that left."""
+        files = {}
+        gone = {name for name in self.moved if not self.functions[name].item.text.startswith("static")}
+        license_lines = "\n".join((self.items[0].comment or self.items[0].text).split("\n")[:harness_lift.LICENSE])
+        for module, says, _ in self.plan["module"]:
+            there = os.path.exists(os.path.join(ROOT, self.folder, module))
+            text = self.read(module) if there else "%s\n// %s: %s\n#include \"%s\"\n" % (license_lines, module, says, self.header)
+            text = self.calls_written(self.plain(text), "part").replace("\0", "")
+            stays = sorted({name for name in set(self.up.values()) - gone if re.search(r"\b%s\(" % name, harness_lift.bare(text))})
+            if stays:
+                self.ups = getattr(self, "ups", []) + ["%s calls the state machine: %s" % (module, " ".join(stays))]
+            names = [name for name in self.functions if self.homes.get(name) == module]
+            inner = [name for name in names if not self.outer(name)]
+            for item in self.tables.values():
+                if any(item.name in self.words(name) for name in names) and (item.name not in self.shared):
+                    text += "\n" + (item.comment + "\n" if item.comment else "") + item.text + "\n"
+            text += "".join("\n" + self.comment_of(name) + texts[name][0] + ";" for name in inner) + ("\n" if inner else "")
+            files[module] = text + "".join("\n%s\n%s\n" % texts[name] for name in names)
+        head = self.read(self.header)
+        used = [record for record in self.records if any(record in self.words(name) for name in self.moved)]
+        for kind, const in ((self.state, "const "), (self.owns, "")):
+            end = head.index("} %s;" % kind)
+            start = head.rindex("typedef struct", 0, end)
+            more = [self.pointer(record, const) for record in used
+                    if not re.search(r"\*%s[;)]" % self.member(record), head[start:end])]
+            head = head[:end] + "".join(line + "\n" for line in more) + head[end:]
+        if self.jobs and (self.job_kind not in head):
+            place = head.index("// the records of the state machine, for a call that uses them")
+            head = head[:place] + "// The state changes as jobs of the ring of the state machine. A module runs one with job_ring_run, and it runs whole\n" \
+                "// before that call returns\ntypedef struct\n{\n    JobRing *ring;\n" + "".join(
+                    "    void (*%s)(void *context);\n" % member for member in self.jobs.values()) + "} %s;\n\n" % self.job_kind + head[place:]
+            head = head.replace("} %s;" % self.kind, "    const %s *jobs;\n} %s;" % (self.job_kind, self.kind), 1)
+            first = head.index('#include "../')
+            head = head[:first] + '#include "../../../includes/base/job_ring/job_ring.h"\n' + head[first:]
+        end = head.rindex("#endif")
+        files[self.header] = head[:end].rstrip("\n") + "\n" + "".join(
+            "\n" + self.comment_of(name) + texts[name][0] + ";" for name in self.functions
+            if (name in self.moved) and self.outer(name)) + "\n\n" + head[end:]
+        files[base] = self.rest_grown()
+        return files
+
+    def rest_grown(self):
+        """FILE after a second run: each call of the header that left as one statement, and the jobs at the end."""
+        out = []
+        for item in self.items:
+            left = (item.kind in ("function", "prototype")) and (item.name in self.moved)
+            if left and item.text.startswith("static"):
+                continue
+            if (item.kind == "table") and (item.name in self.tables) and any(item.name in self.words(name) for name in self.moved):
+                continue
+            text = item.text
+            if (item.kind == "function") and left:
+                function = self.functions[item.name]
+                given = ["&s_part"] * (item.name in self.needs) + [name for _, name in function.parameters]
+                text = "%s\n{\n    %s%s(%s);\n}" % (text[:text.index("\n{")], "" if function.result == "void" else "return ",
+                                                     self.new_name(item.name), ", ".join(given))
+            elif item.kind == "function":
+                head, _, body = text.partition("\n{")
+                text = head + "\n" + self.calls_written("{" + body, "&s_part").replace("\0", "")
+            out.append(harness_lift.Item(item.kind, item.name, item.comment, text))
+        text = harness_lift.joined(out)
+        for kind, name, const in ((self.state, "s_part_state", 1), (self.owns, "s_part_owns", 0)):
+            start = text.index("static const %s %s = {" % (kind, name))
+            end = text.index("\n};", start)
+            more = [record for record in self.records if any(record in self.words(moved) for moved in self.moved)
+                    and not re.search(r"\.%s =" % self.member(record), text[start:end])]
+            text = text[:end] + "".join("\n    .%s = %s%s," % (self.member(record), "" if self.shape(record) == "array" else "&", record)
+                                       for record in more) + text[end:]
+        if self.jobs and (self.job_table not in text):
+            text = text.replace("static const %s s_part = {" % self.kind,
+                                "// the ring of the state changes, and those changes as its jobs\nstatic JobRing s_part_ring = JOB_RING_INIT(s_part_ring);\n"
+                                "static const %s %s;\nstatic const %s s_part = {.jobs = &%s, " % (self.job_kind, self.job_table, self.kind, self.job_table), 1)
+            text = text.rstrip("\n") + "\n\n" + "".join(
+                "static void %s_job(void *context)\n{\n    (void)context;\n    %s();\n}\n\n" % (member, job) for job, member in self.jobs.items())
+            text += "static const %s %s = {\n    .ring = &s_part_ring,\n%s};\n" % (self.job_kind, self.job_table, "".join(
+                "    .%s = %s_job,\n" % (member, member) for member in self.jobs.values()))
+        return re.sub(r"\n{3,}", "\n\n", text).rstrip("\n") + "\n"
 
     def header_text(self, license_lines, base, texts, used):
         """The header of the modules: the includes, the types, the tables of the records and the prototypes."""
@@ -403,6 +547,9 @@ def cmd_source_part(a):
     for file, text in files.items():
         print("  %6d lines %s" % (text.count("\n"), file))
     print("%d functions leave %s" % (len(part.moved), a.file))
+    if getattr(part, "ups", None):
+        print("Error: " + "\n".join(part.ups))
+        return 1
     if a.write:
         for file in files:
             place = os.path.join(ROOT, part.folder, file)

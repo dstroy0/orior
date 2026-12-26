@@ -61,8 +61,8 @@ int game_part_parent_ranged(const GamePart *part, GameCreateParentEntry *entry)
         return 0;
     }
     const unsigned int count = game->count.placements;
-    r2d_game_picks.tops(
-        &(R2dGamePicksCfg){.index = entry->args->index, .count = count, .tops_out = part->owns->parent_tops});
+    game_part_picks_tops(
+        part, &(R2dGamePicksCfg){.index = entry->args->index, .count = count, .tops_out = part->owns->parent_tops});
     return game_parent_ranged(game, part->owns->parent_tops, entry);
 }
 
@@ -116,8 +116,9 @@ void game_layer_rows_read(const GamePart *part, const GameLayerRowsCfg *args)
         // the name of a layer is far inside an unsigned int
         const unsigned int bytes =
             (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = sizeof(map->layers[layer].name));
-        EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = R2D_GAME_SECTION_LAYER + layer,
-                   .row = args->first + at, .text = name, .length = bytes);
+        game_part_sections_added(
+            part, &(R2dGameSectionsCfg){
+                      .kind = R2D_GAME_SECTION_LAYER + layer, .row = args->first + at, .text = name, .length = bytes});
     }
     g_platform_guard->buf_release(text, g_game_editor_owner);
 }
@@ -257,7 +258,7 @@ int game_nest_written(const GamePart *part, const GameNestCfg *args)
     g_platform_guard->buf_release(entry.put, g_game_editor_owner);
     if (taken)
     {
-        EMBED_CALL(r2d_game_tree.moved, R2dGameTreeCfg, .places = entry.order->places, .count = game->count.placements);
+        game_part_tree_moved(part, &(R2dGameTreeCfg){.places = entry.order->places, .count = game->count.placements});
         *args->index_out = entry.order->places[args->index];
     }
     return taken;
@@ -272,7 +273,7 @@ int game_nest_offered(const GamePart *part, const GameNestCfg *args)
     const unsigned int command = game_nest_command(args->name);
     if ((command == GAME_NEST_ADOPTS) || (command == GAME_NEST_ADOPTS_NONE))
     {
-        const int adopts = EMBED_CALL(r2d_game_tree.adopter, R2dGameTreeCfg, .index = args->index) == args->index;
+        const int adopts = game_part_tree_adopter(part, &(R2dGameTreeCfg){.index = args->index}) == args->index;
         return adopts == (command == GAME_NEST_ADOPTS_NONE);
     }
     const GameNestCfg place = game_nest_command_run(args);
@@ -287,8 +288,8 @@ int game_nest_adopted(const GamePart *part, const GameNestCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(r2d_game_tree.adopted, R2dGameTreeCfg,
-               .index = (command == GAME_NEST_ADOPTS) ? args->index : REDDO2D_NONE);
+    game_part_tree_adopted(part,
+                           &(R2dGameTreeCfg){.index = (command == GAME_NEST_ADOPTS) ? args->index : REDDO2D_NONE});
     return 1;
 }
 
@@ -323,16 +324,16 @@ static void nest_row_placed(const GamePart *part, GameNestCfg *nest, const R2dGa
 int game_nest_rowed(const GamePart *part, GameNestCfg *nest, const R2dGameNestCfg *drag)
 {
     R2dGameTreeRow row = {.kind = R2D_GAME_TREE_ROOM};
-    if ((nest->game == NULL) || !EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = drag->from, .row_out = &row) ||
+    if ((nest->game == NULL) || !game_part_tree_row(part, &(R2dGameTreeCfg){.at = drag->from, .row_out = &row}) ||
         (row.kind != R2D_GAME_TREE_INSTANCE))
     {
         return 0;
     }
-    nest->index = r2d_game_picks.has(&(R2dGamePicksCfg){.index = row.index}) ? nest->index : row.index;
+    nest->index = game_part_picks_has(part, &(R2dGamePicksCfg){.index = row.index}) ? nest->index : row.index;
     nest->parent = REDDO2D_NONE;
     nest->before = REDDO2D_NONE;
     (void)game_nest_marked(part, nest);
-    if (!EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = drag->to, .row_out = &row))
+    if (!game_part_tree_row(part, &(R2dGameTreeCfg){.at = drag->to, .row_out = &row}))
     {
         return 1;
     }
@@ -360,8 +361,10 @@ static unsigned int game_nest_marked(const GamePart *part, const GameNestCfg *ar
 {
     const Reddo2dGame *const game = args->game;
     const unsigned int count = game->count.placements;
-    r2d_game_picks.tops(&(R2dGamePicksCfg){
-        .index = args->index, .heads = args->heads != 0u, .count = count, .tops_out = part->owns->order->top});
+    game_part_picks_tops(part, &(R2dGamePicksCfg){.index = args->index,
+                                                  .heads = args->heads != 0u,
+                                                  .count = count,
+                                                  .tops_out = part->owns->order->top});
     unsigned int tops = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -591,7 +594,8 @@ static unsigned int rename_numbered(const GamePart *part, const GameRenameCfg *a
     int twice = 0;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const int takes = (at == args->index) || (args->every && r2d_game_picks.has(&(R2dGamePicksCfg){.index = at}));
+        const int takes =
+            (at == args->index) || (args->every && game_part_picks_has(part, &(R2dGamePicksCfg){.index = at}));
         part->owns->rename->places[at] = at;
         part->owns->rename->takes[at] = takes ? 1u : 0u;
         const char *const own = game->placements[at].name;
@@ -643,7 +647,7 @@ unsigned int game_rename_written(const GamePart *part, const GameRenameCfg *args
                                            .context = &(GamePartUse){part, (void *)args});
     if (answer == REDDO2D_READ)
     {
-        EMBED_CALL(r2d_game_tree.moved, R2dGameTreeCfg, .places = part->owns->rename->places, .count = count);
+        game_part_tree_moved(part, &(R2dGameTreeCfg){.places = part->owns->rename->places, .count = count});
     }
     return answer;
 }
@@ -949,4 +953,16 @@ int game_tree_follows(const GamePart *part, unsigned int index)
 {
     const R2dGameTreeRow *const row = game_tree_instance(part, index);
     return (row != NULL) && (row->followed != 0u);
+}
+
+int game_part_nested_frame(const GamePart *part, const GameNestedCfg *args)
+{
+    const GameFrames frames = game_frames_view(part);
+    return game_frames_frame(&frames, args->index, args->frame_out);
+}
+
+int game_part_nested_active(const GamePart *part, const GameNestedCfg *args)
+{
+    const GameFrames frames = game_frames_view(part);
+    return game_frames_active(&frames, args->index);
 }
