@@ -5,6 +5,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
+#include "edit_tree_pieces_check.h"
 
 // the cell of the tables of the check, at the alignment of a double, and the bytes of a text
 #define CHECK_CELL_DOUBLES (1u << 16u)
@@ -73,6 +74,16 @@ static int put(const char *text, const char *name, Reddo2dSequence sequence, con
     (void)mmgr_line_put_n(&made, text, from);
     (void)mmgr_line_put_n(&made, change, out.at);
     (void)mmgr_line_put_n(&made, text + to, (size_t)length - to);
+    (void)mmgr_line_finish(&made);
+    pieces_carried(reddo2d_edit_sequence.put,
+                   &(Reddo2dEditCfg){.skeleton_read = &s_skeleton,
+                                     .attachment = at,
+                                     .sequence_read = &sequence,
+                                     .value_word = path,
+                                     .text = text,
+                                     .length = length,
+                                     .owner = g_view_owner},
+                   whole);
     const size_t bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = CHECK_TEXT);
     // the new text is under CHECK_TEXT
     return (made.at == bytes) &&
@@ -121,5 +132,6 @@ int program_main(int word_count, char **words)
                   !put(s_plain, "walk", (Reddo2dSequence){.count = REDDO2D_SEQUENCE_IMAGES + 1u}, NULL, s_plain) &&
                   !put(s_plain, "none", images, NULL, s_plain),
               "a setup frame past the images, too many images and no such attachment are refusals");
+    cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no change needs a read of the whole text");
     return cli_on_check();
 }

@@ -21,8 +21,6 @@
 #define SEQUENCE_FPS_LEAST 0.01
 #define SEQUENCE_FPS_MOST 1000.0
 #define SEQUENCE_PLACES 10000.0
-// the bytes that a new sequence adds to the text of its change at most
-#define SEQUENCE_ADDS 1024u
 #define SEQUENCE_DIGITS "0123456789"
 
 unsigned int r2d_skeleton_sequence_images(const R2dSkeletonSequenceCfg *args)
@@ -301,22 +299,10 @@ void r2d_skeleton_sequence_made(const Reddo2dSkeleton *skeleton, void *context)
     {
         return;
     }
-    // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
-    const size_t room = (size_t)write->run.length + SEQUENCE_ADDS;
-    write->run.cell = g_platform_guard->temporary_buf_alloc(room, write->run.owner);
-    if (write->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(write->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    const int made = EMBED_CALL(reddo2d_edit_sequence.put, Reddo2dEditCfg, .skeleton_read = skeleton, .attachment = at,
-                                .sequence_read = &write->sequence, .value_word = write->path, .text = write->run.text,
-                                // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                                .length = (unsigned int)write->run.length, .out = &out, .places_out = places,
-                                .owner = write->run.owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &write->run, .places_read = places, .bytes = out.at,
-               .line = made ? write->line : 0u);
+    const Reddo2dEditCfg values = {
+        .skeleton_read = skeleton, .attachment = at, .sequence_read = &write->sequence, .value_word = write->path};
+    (void)EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = &write->run, .edit = reddo2d_edit_sequence.put,
+                     .values_read = &values);
 }
 
 void r2d_skeleton_sequence_posed(const R2dSkeletonSequenceCfg *args)

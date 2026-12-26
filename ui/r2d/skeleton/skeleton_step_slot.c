@@ -379,6 +379,7 @@ int skeleton_step_sequence_written(const SkeletonStepCfg *args)
                                                        .owns = args->owns,
                                                        .key = args->state->editor->key,
                                                        .run = &args->write_out_out->run,
+                                                       .lined = 1,
                                                        .use = r2d_skeleton_sequence_made,
                                                        .context = args->write_out_out});
 }

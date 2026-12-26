@@ -97,26 +97,40 @@ static int sequence_statement_put(const Reddo2dEditCfg *args, const StatementLin
     return fits;
 }
 
-// The text walked to the last of the `count` sorted lines at `lines`. The statement of the attachment takes its keys,
-// and each other line of them goes. 1, or 0 where the statement does not go
-static int sequence_walked(const Reddo2dEditCfg *args, const unsigned int *lines, unsigned int count)
+// The `count` sorted lines at `lines` changed, each one a piece. The statement of the attachment takes its keys, and
+// each other line of them goes. With `spans`, each line has its span, and else the walk goes to the last of the lines.
+// 1, or 0 where the statement does not go
+static int sequence_walked(const Reddo2dEditCfg *args, const unsigned int *lines, unsigned int count,
+                           const TreeSpans *spans)
 {
     const unsigned int own = args->skeleton_read->attachments[args->attachment].line;
+    Reddo2dEditCfg text = *args;
     unsigned int at = 0u;
     unsigned int put = 0u;
     unsigned int number = 1u;
     unsigned int passed = 0u;
     int fits = 1;
-    while (fits && (passed < count) && (at < args->length))
+    while (fits && (passed < count) && ((spans != NULL) || (at < args->length)))
     {
-        const StatementLine line = statement_line(args->text, args->length, at);
-        const unsigned int next = edit_text_next(args, &line);
+        if (spans != NULL)
+        {
+            text.text = spans->text;
+            text.length = spans->span[passed].end;
+            at = spans->span[passed].at;
+            put = at;
+            number = lines[passed];
+        }
+        const StatementLine line = statement_line(text.text, text.length, at);
+        const unsigned int next = edit_text_next(&text, &line);
         if (number == lines[passed])
         {
             // the change starts at the first of the lines
-            edit_text_put(args, (passed == 0u) ? at : put, at);
+            edit_text_put(&text, (passed == 0u) ? at : put, at);
+            Reddo2dSkeletonPiece piece = {.line = number, .out = 1u, .from = args->out->at};
             fits = (number != own) || sequence_statement_put(args, &line);
-            args->places_out[1] = (next < args->length) ? (number + 1u) : 0u;
+            piece.bytes = args->out->at - piece.from;
+            fits = fits && ((args->pieces_out == NULL) || platform_array_appended(args->pieces_out, &piece));
+            args->places_out[1] = ((spans != NULL) || (next < args->length)) ? (number + 1u) : 0u;
             put = next;
             passed += 1u;
         }
@@ -124,6 +138,29 @@ static int sequence_walked(const Reddo2dEditCfg *args, const unsigned int *lines
         number += 1u;
     }
     return fits && (passed == count);
+}
+
+// The same from the lines that the caller gives. 0 too where a line does not read or the pool has no cell
+static int sequence_spans_walked(const Reddo2dEditCfg *args, const unsigned int *lines, unsigned int count)
+{
+    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(TreeSpan), args->owner),
+                       .count = count};
+    if (spans.span == NULL)
+    {
+        return 0;
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        spans.span[at] = (TreeSpan){.line = lines[at], .last = lines[at]};
+    }
+    const int read = tree_spans_read(args, &spans);
+    const int walked = read && sequence_walked(args, lines, count, &spans);
+    if (read)
+    {
+        g_platform_guard->buf_release(spans.text, args->owner);
+    }
+    g_platform_guard->buf_release(spans.span, args->owner);
+    return walked;
 }
 
 int reddo2d_edit_sequence_put(const Reddo2dEditCfg *args)
@@ -156,7 +193,20 @@ int reddo2d_edit_sequence_put(const Reddo2dEditCfg *args)
     (void)sequence_lines_put(args, lines);
     int made = statement_sorted(lines, count, sizeof(unsigned int), sequence_line_order, args->owner) != REDDO2D_NONE;
     args->places_out[0] = lines[0];
-    made = made && sequence_walked(args, lines, count) && (mmgr_line_ok(args->out) != EMBED_FALSE);
+    if (args->lines_out != NULL)
+    {
+        // the keys before the attachment go, and its line goes up by them
+        unsigned int before = 0u;
+        while ((before < count) && (lines[before] < attachment->line))
+        {
+            before += 1u;
+        }
+        *args->lines_out = attachment->line - before;
+    }
+    made = made &&
+           ((args->lines != NULL) ? sequence_spans_walked(args, lines, count)
+                                  : sequence_walked(args, lines, count, NULL)) &&
+           (mmgr_line_ok(args->out) != EMBED_FALSE);
     g_platform_guard->buf_release(lines, args->owner);
     return made;
 }
