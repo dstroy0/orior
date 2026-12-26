@@ -35,28 +35,17 @@ static void attachment_moved(const R2dSkeletonAttachmentChangeCfg *args, const A
                              int (*move)(const Reddo2dEditCfg *args))
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    R2dSkeletonRun *const run = args->run;
-    // The moved text is text of the file, and each changed statement adds names. Thus the text twice, with names for
-    // each statement, bounds the change
-    const size_t statements = (size_t)skeleton->count.attachments + skeleton->count.keys + 2u;
-    // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
-    const size_t room = (2u * (size_t)run->length) + (statements * ATTACHMENT_PARENT_ADDS);
-    run->cell = g_platform_guard->temporary_buf_alloc(room, run->owner);
-    if (run->cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(run->cell, room);
-    unsigned int places[2] = {0u, 0u};
-    unsigned int line = 0u;
-    const int made =
-        EMBED_CALL(move, Reddo2dEditCfg, .skeleton_read = skeleton, .text = run->text,
-                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                   .length = (unsigned int)run->length, .attachment = place->attachment, .skin = place->skin,
-                   .slot = place->slot, .value_word = place->name, .options = place->options, .out = &out,
-                   .places_out = places, .lines_out = &line, .owner = run->owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = run, .places_read = places, .bytes = out.at,
-               .line = made ? line : 0u);
+    const Reddo2dEditCfg values = {.skeleton_read = skeleton,
+                                   .attachment = place->attachment,
+                                   .skin = place->skin,
+                                   .slot = place->slot,
+                                   .value_word = place->name,
+                                   .options = place->options};
+    // The attachment comes to its new place before it goes from the old one. Thus what names it finds it at each step
+    const int after = (place->skin < skeleton->count.skins) &&
+                      (skeleton->skins[place->skin].end_line > skeleton->attachments[place->attachment].line);
+    (void)EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = args->run,
+                     .way = after ? REDDO2D_PIECES_GO : REDDO2D_PIECES_COME, .edit = move, .values_read = &values);
 }
 
 void r2d_skeleton_attachment_change_parented(const R2dSkeletonAttachmentChangeCfg *args)
@@ -151,7 +140,7 @@ void r2d_skeleton_attachment_change_meshed(const R2dSkeletonAttachmentChangeCfg 
                                    .attachment = at,
                                    .image_width = args->size_read[0],
                                    .image_height = args->size_read[1]};
-    (void)EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = run,
+    (void)EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = run, .way = REDDO2D_PIECES_RENAME,
                      .edit = (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_REGION) ? reddo2d_edit_mesh.made
                                                                                            : reddo2d_edit_mesh.unmade,
                      .values_read = &values);

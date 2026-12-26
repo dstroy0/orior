@@ -301,8 +301,8 @@ void r2d_skeleton_sequence_made(const Reddo2dSkeleton *skeleton, void *context)
     }
     const Reddo2dEditCfg values = {
         .skeleton_read = skeleton, .attachment = at, .sequence_read = &write->sequence, .value_word = write->path};
-    (void)EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = &write->run, .edit = reddo2d_edit_sequence.put,
-                     .values_read = &values);
+    (void)EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = &write->run, .way = REDDO2D_PIECES_RENAME,
+                     .edit = reddo2d_edit_sequence.put, .values_read = &values);
 }
 
 void r2d_skeleton_sequence_posed(const R2dSkeletonSequenceCfg *args)

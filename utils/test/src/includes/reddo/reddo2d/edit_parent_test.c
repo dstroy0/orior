@@ -6,6 +6,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
+#include "edit_tree_pieces_check.h"
 
 // the cell of the tables of the check, at the alignment of a double, and the bytes of a text
 #define CHECK_CELL_DOUBLES (1u << 16u)
@@ -197,6 +198,20 @@ static int parented_in(const char *text, size_t length, unsigned int options, un
     (void)mmgr_line_put_n(&joined, text, line_byte(text, length, places[0]));
     (void)mmgr_line_put_n(&joined, s_put, out.at);
     (void)mmgr_line_put_n(&joined, text + after, length - after);
+    (void)mmgr_line_finish(&joined);
+    const unsigned int source = attachment_found(owner, 0u, from);
+    const int goes = s_skeleton.skins[skin].end_line > s_skeleton.attachments[source].line;
+    pieces_carried_by(reddo2d_edit.attachment_parented,
+                      &(Reddo2dEditCfg){.skeleton_read = &s_skeleton,
+                                        .text = text,
+                                        .length = size,
+                                        .attachment = source,
+                                        .skin = skin,
+                                        .slot = slot,
+                                        .value_word = to,
+                                        .options = options,
+                                        .owner = g_view_owner},
+                      s_new, goes ? REDDO2D_PIECES_GO : REDDO2D_PIECES_COME);
     const int same =
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = whole, .cap = sizeof(s_new)) != EMBED_FALSE;
     const int reads = text_read(s_new, (unsigned int)joined.at);
@@ -377,5 +392,6 @@ int program_main(int word_count, char **words)
         "each linked mesh goes with the mesh to another slot, with the deform keys and the sequence keys of both");
     cli_check(parented_in(s_family, sizeof(s_family) - 1u, 0u, 1u, "n", 1u, 1u, "n", s_family_linked),
               "the mesh goes with its linked mesh to another slot");
+    cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no move needs a read of the whole text");
     return cli_on_check();
 }

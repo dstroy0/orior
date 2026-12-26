@@ -148,8 +148,7 @@ int r2d_skeleton_run_edited(const R2dSkeletonRunCfg *args)
     values.out = &lines.line;
     values.places_out = places;
     values.lines_out = &line;
-    values.pieces_out =
-        EMBED_CALL(r2d_skeleton_run_pieced, R2dSkeletonRunCfg, .run = run, .way = REDDO2D_PIECES_RENAME);
+    values.pieces_out = EMBED_CALL(r2d_skeleton_run_pieced, R2dSkeletonRunCfg, .run = run, .way = args->way);
     values.owner = run->owner;
     const int edited = args->edit(&values);
     const int made =

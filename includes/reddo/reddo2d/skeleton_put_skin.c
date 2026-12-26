@@ -284,10 +284,10 @@ static unsigned int skin_put(const Reddo2dSkeletonCfg *args, const SkinPut *put,
         return REDDO2D_READ;
     }
     // An edit of several pieces finds the parents and checks the keys at its end. A mesh and what names it can be in
-    // two of them
+    // two of them. An attachment can also come before the one that has its name goes
     unsigned int line = 0u;
     const int fits = (args->pieces_read != NULL)
-                         ? (skeleton_attachments_ordered(skeleton, args->owner) == REDDO2D_READ)
+                         ? (skeleton_attachments_ordered(skeleton, args->owner) != REDDO2D_NO_CELL)
                          : ((skeleton_attachments_sorted(skeleton, args->owner) == REDDO2D_READ) &&
                             (skeleton_deforms_resolved(skeleton, &line) == REDDO2D_READ));
     return fits ? REDDO2D_READ : REDDO2D_NO_CELL;

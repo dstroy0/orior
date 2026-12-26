@@ -204,7 +204,8 @@ unsigned int skeleton_edit_parent_moved(const SkeletonEditCfg *args)
         .key = args->key,
         .use = skeleton_text_use,
         .context = &(SkeletonTextUse){skeleton_call_parent_made_used, &(SkeletonCallCfg){.state = args->state}, &read},
-        .run = &read.run});
+        .run = &read.run,
+        .lined = 1});
     const unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &read.run});
     if (line != 0u)

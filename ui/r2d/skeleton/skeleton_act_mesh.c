@@ -24,7 +24,7 @@ void skeleton_act_mesh_run_made(const SkeletonActCfg *args)
                                    .mesh_from_read = args->state->mesh_text};
     args->read_mesh_edit_read->done =
         EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = &args->read_mesh_edit_read->run,
-                   .edit = reddo2d_edit_mesh.written, .values_read = &values);
+                   .way = REDDO2D_PIECES_RENAME, .edit = reddo2d_edit_mesh.written, .values_read = &values);
 }
 
 void skeleton_act_mesh_change_run(const SkeletonActCfg *args)

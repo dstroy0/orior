@@ -128,7 +128,8 @@ unsigned int skeleton_act_attachment_parent_put(const SkeletonActCfg *args)
         .use = (args->used != NULL) ? skeleton_text_use : args->use,
         .context = (args->used != NULL) ? (void *)&(SkeletonTextUse){args->used, args->call, args->read_out}
                                         : (void *)args->read_out,
-        .run = &args->read_out->run});
+        .run = &args->read_out->run,
+        .setup = 1});
     return skeleton_read_run_put(
         &(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &args->read_out->run});
 }

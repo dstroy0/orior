@@ -217,8 +217,8 @@ static int vertex_run_differs(const R2dSkeletonRun *run)
 void r2d_skeleton_vertex_text_carried(const R2dSkeletonVertexTextCfg *args)
 {
     R2dSkeletonRun *const run = &args->read_out->run;
-    if (EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = run, .edit = reddo2d_edit_vertices.carried,
-                   .values_read = args->values_read) &&
+    if (EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = run, .way = REDDO2D_PIECES_RENAME,
+                   .edit = reddo2d_edit_vertices.carried, .values_read = args->values_read) &&
         !vertex_run_differs(run))
     {
         run->line = 0u;

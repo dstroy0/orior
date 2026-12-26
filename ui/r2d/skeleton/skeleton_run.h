@@ -64,7 +64,7 @@ int r2d_skeleton_run_filled(const R2dSkeletonRunCfg *args);
 // `run`. The run gives the lines that can have an old name. 1, or 0 for no change
 int r2d_skeleton_run_renamed(const R2dSkeletonRunCfg *args);
 // The edit `edit` with the values `values_read`, onto the run `run`. The run gives the lines that the edit asks for,
-// and each record keeps its line. The cursor takes the line that the edit gives. 1, or 0 for no change
+// and `way` is what its pieces do. The cursor takes the line that the edit gives. 1, or 0 for no change
 int r2d_skeleton_run_edited(const R2dSkeletonRunCfg *args);
 // The lines from `line` to `last` of the run `run` in a temporary cell of its owner, which the caller gives back. A 0
 // ends the text, and its bytes go into `length_out`. NULL where a line does not read or the pool has no room

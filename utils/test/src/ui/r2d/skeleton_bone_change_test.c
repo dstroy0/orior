@@ -35,10 +35,15 @@ static int run_gives(R2dSkeletonRun *run, const char *line)
 {
     unsigned long long length = 0ULL;
     const int pieced = run->pieces.count != 0ULL;
-    // the lines of the pieces of a run are the text of its cell
+    static char s_put[4096];
+    VerbaLinea put = mmgr_line_over(s_put, sizeof(s_put));
+    if (pieced && (run->line != 0u))
+    {
+        lines_pieces_put(run, s_text, &put);
+    }
     const int held =
-        pieced && (run->line != 0u) &&
-        (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = run->cell, .cap = run->bytes, .other = line,
+        (mmgr_line_finish(&put) != EMBED_FALSE) &&
+        (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_put, .cap = put.at, .other = line,
                     .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PATH_MAX_LEN)) != NULL);
     EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = run);
     char *const made = (!pieced && (run->line != 0u) && (run->cell != NULL))

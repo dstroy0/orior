@@ -208,8 +208,9 @@ static int pieces_same(const PlatformArray *one, const char *one_text, const Pla
 }
 
 // The change of the edit `edit` with the arguments `args`, which have the whole text, against the same change from the
-// lines that the edit asks for. Its pieces give the text `made`, and the skeleton of that text
-static inline void pieces_carried(int (*edit)(const Reddo2dEditCfg *args), const Reddo2dEditCfg *args, const char *made)
+// lines that the edit asks for. Its pieces give the text `made`, and the skeleton of that text. `way` is what they do
+static inline void pieces_carried_by(int (*edit)(const Reddo2dEditCfg *args), const Reddo2dEditCfg *args,
+                                     const char *made, unsigned int way)
 {
     static char s_whole[PIECES_TEXT];
     static char s_asked[PIECES_TEXT];
@@ -239,9 +240,15 @@ static inline void pieces_carried(int (*edit)(const Reddo2dEditCfg *args), const
     cli_check(put && edit(&own) && (line == first) && pieces_same(pieces, s_whole, &s_own, s_asked),
               "the change from the lines that the edit asks for has the same pieces");
     cli_check(pieces_give(pieces, args->text, args->length, s_whole, made), "the pieces alone give the same text");
-    cli_check(pieces_follow(pieces, args->text, args->length, s_whole, made, REDDO2D_PIECES_RENAME),
+    cli_check(pieces_follow(pieces, args->text, args->length, s_whole, made, way),
               "the pieces put into the skeleton give that of the new text");
     platform_array_ended(&s_own);
+}
+
+// the same for an edit that keeps the line of each record
+static inline void pieces_carried(int (*edit)(const Reddo2dEditCfg *args), const Reddo2dEditCfg *args, const char *made)
+{
+    pieces_carried_by(edit, args, made, REDDO2D_PIECES_RENAME);
 }
 
 #endif
