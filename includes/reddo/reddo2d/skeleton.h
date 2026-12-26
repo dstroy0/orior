@@ -386,7 +386,7 @@ typedef struct
 } Reddo2dEvent;
 
 // An animation: its name, its keys in the table of keys, the time of its last key, its start, and its line. Then the
-// bytes of its block in the text, from the line after its head to its `end`, and the line of its `end`. Then comes 1
+// bytes of its block in the text, which the read alone uses and leaves at 0, and the line of its `end`. Then comes 1
 // for an animation that lies over other animations, as the checkbox `Layered` of Spine says it. Last is 1 where an
 // export takes it, as `Export` of Spine
 typedef struct
@@ -416,10 +416,11 @@ typedef struct
 // the handles take their angle from the keys before and after the key. `separate` is 1 where a move of one handle of
 // the key leaves the other handle of the key where it is.
 //
-// For an event key, `given` has a bit for each value that the key gives. Its `text` holds the place and the length
-// of its string, 0 for none. `name` is the mesh of a deform key, and its values are REDDO2D_DEFORM_*. `name` is the
-// attachment of a sequence key, and its values are REDDO2D_SEQUENCE_*. `skin` is the place of the skin of that
-// attachment, 0 for each other key
+// For an event key and a key of the mixes of a constraint, `given` has a bit for each value that the key gives. It
+// takes each other value from its event or its constraint. Its `text` holds the place and the length of its string, 0
+// for none. `name` is the mesh of a deform key, and its values are REDDO2D_DEFORM_*. `name` is the attachment of a
+// sequence key, and its values are REDDO2D_SEQUENCE_*. `skin` is the place of the skin of that attachment, 0 for each
+// other key
 typedef struct
 {
     unsigned int target;
@@ -519,6 +520,14 @@ unsigned int reddo2d_skeleton_read(const Reddo2dSkeletonCfg *args);
 // the text. The names and the other records are those of `skeleton_read`, and `skeleton` borrows its tables. The answer
 // is REDDO2D_READ, or a refusal of skeleton_format.md
 unsigned int reddo2d_skeleton_keyed(const Reddo2dSkeletonCfg *args);
+// The change of a run of lines of the text of `skeleton` put into its tables, with no read of another line. The
+// `lines_count` lines from the line `line` on go out, and the `length` bytes at `text` come in. The records of the
+// lines that go out leave their tables, and those of the lines that come in take their places. The answer is
+// REDDO2D_READ. Else the tables stay as they were, and the caller reads the whole text again.
+//
+// The run takes bones, `slot` records, constraints, events and tags, each line with one of them. Each record that comes
+// in has the kind and the name of the one that goes out in its place (skeleton_put.c)
+unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args);
 // The place in the table of names of the thing that `name` names, REDDO2D_NONE where none has it
 unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args);
 // The attachment of `skeleton_read` in the skin `skin` and the `slot` `slot` whose name is `name`, by a binary search,
@@ -547,6 +556,8 @@ struct Reddo2dSkeletonCfg
     const Reddo2dSkeleton *skeleton_read;
     const CellOwner *owner;
     unsigned int *line_out;
+    unsigned int line;
+    unsigned int lines_count;
     const char *name;
     unsigned int skin;
     unsigned int slot;
@@ -564,19 +575,22 @@ typedef struct
     void (*laid)(const Reddo2dSkeletonCfg *args);
     unsigned int (*read)(const Reddo2dSkeletonCfg *args);
     unsigned int (*keyed)(const Reddo2dSkeletonCfg *args);
+    unsigned int (*put)(const Reddo2dSkeletonCfg *args);
     unsigned int (*found)(const Reddo2dSkeletonCfg *args);
     unsigned int (*attachment)(const Reddo2dSkeletonCfg *args);
     const char *(*timeline)(const Reddo2dSkeletonCfg *args);
     unsigned int (*curves)(const Reddo2dSkeletonCfg *args);
     void (*rested)(const Reddo2dSkeletonCfg *args);
 } Reddo2dSkeletonNs;
-EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, keyed, found, attachment, timeline, curves, rested);
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, keyed, put, found, attachment, timeline, curves,
+                   rested);
 EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .counted = reddo2d_skeleton_counted,
     .bytes = reddo2d_skeleton_bytes,
     .laid = reddo2d_skeleton_laid,
     .read = reddo2d_skeleton_read,
     .keyed = reddo2d_skeleton_keyed,
+    .put = reddo2d_skeleton_put,
     .found = reddo2d_skeleton_found,
     .attachment = reddo2d_skeleton_attachment,
     .timeline = reddo2d_skeleton_timeline,

@@ -255,6 +255,45 @@ static int time_held(const char *key, double time, unsigned int *count_out, unsi
     return held;
 }
 
+static void run_checked(void)
+{
+    file_written("skel/run.skeleton", s_hero);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/run.skeleton", key_text);
+    // a hold reads the text into the skeleton that r2d keeps
+    const unsigned int first = 7u;
+    (void)keys_held(key, &first, 1u, 0);
+    r2d_skeleton_held.released();
+    static const char s_run[] = "bone a x 4\nbone b rotation 9\n";
+    const ViewInput run = {.type = VIEW_REPLACE,
+                           .text = s_run,
+                           .length = sizeof(s_run) - 1u,
+                           .from = {2ULL, 0ULL},
+                           .to = {4ULL, 0ULL},
+                           .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(key, &run) && view_holds(key, s_run) && kept_stands(key) &&
+                  (skeleton_text_kept(key)->bones[1].value[REDDO2D_BONE_ROTATION] == 9.0),
+              "a write of the lines of two bones changes their records, and no read comes");
+    const ViewInput line = {.type = VIEW_REPLACE,
+                            .text = "bone b x 2",
+                            .length = 10ULL,
+                            .from = {3ULL, 0ULL},
+                            .to = {3ULL, 17ULL},
+                            .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(key, &line) && view_holds(key, "bone b x 2\nanimation") && kept_stands(key),
+              "a write up to the end of a line does the same");
+    const ViewInput named = {.type = VIEW_REPLACE,
+                             .text = "bone c\n",
+                             .length = 7ULL,
+                             .from = {4ULL, 0ULL},
+                             .to = {4ULL, 0ULL},
+                             .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(key, &named) && view_holds(key, "bone c\nanimation") &&
+                  (skeleton_text_kept(key) == NULL),
+              "after a write of a new bone the next use reads the text");
+    view_ended(key);
+}
+
 static void picked_checked(void)
 {
     file_written("skel/picked.skeleton", s_hero);
@@ -398,6 +437,7 @@ int program_main(int word_count, char **words)
     copy_checked();
     replace_checked();
     picked_checked();
+    run_checked();
     large_checked();
     return room_ended(&room);
 }

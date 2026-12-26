@@ -108,8 +108,21 @@ unsigned int skeleton_animation_read(SkeletonRead *read, const StatementWord *wo
 // its brackets. The answer is REDDO2D_READ, or a refusal (skeleton_curve.c)
 unsigned int skeleton_curve_read(const SkeletonRead *read, Reddo2dKey *key, const StatementWord *words,
                                  unsigned int count);
-// The order of two keys in the table of keys: by timeline, then by target and time. The keys of the draw order and of the
-// events go by time, then by target (skeleton.c)
+// The lines of the text of `read` from the byte `at` to before `to`, each given to the walk of `read`. The first line
+// comes after `read->line`, and the walk moves that on. The answer is REDDO2D_READ, or the refusal of a line
+// (skeleton.c)
+unsigned int skeleton_walked(SkeletonRead *read, unsigned int at, unsigned int to);
+// The string of a record put into the table of strings of `skeleton`, from its place `at` in the text `text`, with its
+// new place in `at`. A place of 0 is no text. 1, or 0 where the table has no room (skeleton.c)
+int skeleton_string_put(Reddo2dSkeleton *skeleton, const char *text, unsigned int *at, unsigned int length);
+// The records of a run of lines resolved against the names of `skeleton`. That is each bone, `slot` and constraint of
+// its tables, which have those of the run alone. The answer is REDDO2D_READ, or a refusal (skeleton_resolve.c)
+unsigned int skeleton_run_resolved(Reddo2dSkeleton *skeleton, const char *text);
+// The values that the keys of the event or of the constraint at `place` leave out, taken from that record again. The
+// read of a key takes them so (skeleton_animation.c)
+void skeleton_keys_filled(Reddo2dSkeleton *skeleton, unsigned int place);
+// The order of two keys in the table of keys: by timeline, then by target and time. The keys of the draw order and of
+// the events go by time, then by target (skeleton.c)
 int skeleton_key_order(const void *left, const void *right);
 // whether the rows of the timelines are in the order of their verbs: 1, or 0
 int skeleton_timelines_sorted(void);

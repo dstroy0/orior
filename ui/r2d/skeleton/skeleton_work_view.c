@@ -18,10 +18,7 @@ int skeleton_work_line_written(const SkeletonWorkCfg *args)
                                 .from = {args->line_u64, 0ULL},
                                 .to = {args->line_u64, write.units},
                                 .drag = args->drag};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &replaced,
-                      .err_msg = &err_msg) != 0;
+    return skeleton_text_replaced(args->key, &replaced);
 }
 
 void skeleton_work_cursor_hold(const SkeletonWorkCfg *args)
@@ -132,8 +129,8 @@ unsigned int skeleton_work_tags_read(const SkeletonWorkCfg *args)
         {
             float middle[2];
             EMBED_CALL(r2d_skeleton_frame_outline.middle, R2dSkeletonFrameOutlineCfg,
-                       .outline_read = &args->state->viewport->outlines[outline_of[slot] - 1u], .places_read = args->state->viewport->outline_places,
-                       .middle_out = middle);
+                       .outline_read = &args->state->viewport->outlines[outline_of[slot] - 1u],
+                       .places_read = args->state->viewport->outline_places, .middle_out = middle);
             args->owns->options_tags[count] = (R2dSkeletonTag){.row = row, .x = middle[0], .y = middle[1]};
             // one tag for each `slot`
             outline_of[slot] = 0u;

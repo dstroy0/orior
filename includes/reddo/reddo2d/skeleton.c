@@ -172,7 +172,7 @@ void reddo2d_skeleton_laid(const Reddo2dSkeletonCfg *args)
 
 // The lines of the `length` bytes from `at` to `to` of the text, each given to the walk `walk`. The line of the first
 // is `line`, and the walk moves it on. The answer is REDDO2D_READ, or the refusal of a line
-static unsigned int skeleton_walked(SkeletonRead *read, unsigned int at, unsigned int to)
+unsigned int skeleton_walked(SkeletonRead *read, unsigned int at, unsigned int to)
 {
     const char *const text = read->text;
     unsigned int answer = REDDO2D_READ;
@@ -365,7 +365,7 @@ static unsigned int skeleton_keys_sorted(Reddo2dSkeleton *skeleton, const CellOw
 
 // The bytes at the place `at` of the text `text` put into the table of strings, with their new place in `at`. A place
 // of 0 is no text, and no text of a record is the first of the file. 1, or 0 where the table has no room
-static int skeleton_string_put(Reddo2dSkeleton *skeleton, const char *text, unsigned int *at, unsigned int length)
+int skeleton_string_put(Reddo2dSkeleton *skeleton, const char *text, unsigned int *at, unsigned int length)
 {
     if (*at == 0u)
     {
@@ -466,6 +466,12 @@ unsigned int reddo2d_skeleton_read(const Reddo2dSkeletonCfg *args)
     answer = (answer == REDDO2D_READ) ? skeleton_keys_sorted(skeleton, args->owner, &line) : answer;
     answer = (answer == REDDO2D_READ) ? skeleton_deforms_resolved(skeleton, &line) : answer;
     answer = (answer == REDDO2D_READ) ? skeleton_strings_put(skeleton, args->text) : answer;
+    // the places in the text are for the walks of the read alone
+    for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
+    {
+        skeleton->animations[at].from = 0u;
+        skeleton->animations[at].to = 0u;
+    }
     if (answer != REDDO2D_READ)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &skeleton->count, .val = 0, .bytes = sizeof(skeleton->count));

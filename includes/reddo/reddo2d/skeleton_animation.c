@@ -368,6 +368,8 @@ static unsigned int skeleton_values_read(const SkeletonRead *read, const Reddo2d
     {
         if (rule->read == SKELETON_MIXES)
         {
+            // the words of a chain are far below the bits of an unsigned int
+            key->given = (1u << chain->arguments) - 1u;
             return skeleton_mixes_read(read->skeleton, chain, key->target, key->value);
         }
         return (chain->arguments > 1u)    ? REDDO2D_WORD_COUNT
@@ -527,6 +529,26 @@ unsigned int skeleton_animation_read(SkeletonRead *read, const StatementWord *wo
     }
     return statement_word_is(words[0], "event") ? skeleton_event_key(read, words, count)
                                                 : skeleton_chain_key(read, words, count, line, length);
+}
+
+void skeleton_keys_filled(Reddo2dSkeleton *skeleton, unsigned int place)
+{
+    const unsigned int index = REDDO2D_SKELETON_INDEX(place);
+    const int event = REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_EVENT;
+    const unsigned int kind = event ? 0u : skeleton->constraints[index].kind;
+    const double *const from =
+        event ? skeleton->events[index].value : &skeleton->constraints[index].value[s_mix_first[kind]];
+    const unsigned int count = event ? REDDO2D_EVENT_VALUES : s_mix_count[kind];
+    const unsigned int timeline = event ? REDDO2D_TIMELINE_EVENT : REDDO2D_TIMELINE_MIX;
+    for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
+    {
+        Reddo2dKey *const key = &skeleton->keys[at];
+        const int own = (key->target == place) && (key->timeline == timeline);
+        for (unsigned int value = 0u; own && (value < count); value += 1u)
+        {
+            key->value[value] = ((key->given & (1u << value)) != 0u) ? key->value[value] : from[value];
+        }
+    }
 }
 
 int skeleton_timelines_sorted(void)

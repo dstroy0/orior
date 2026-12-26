@@ -69,13 +69,14 @@ static int text_kept_read(const char *text, unsigned long long length)
     {
         return 0;
     }
-    // Half of the bytes that the tables leave go to the keys, a quarter to the numbers and an eighth to the strings.
-    // The rest holds the alignment of the three. Each share is below the bytes of the cell, which an unsigned int
-    // counts
+    // Half of the bytes that the tables leave go to the keys, and a quarter to the numbers. The strings take an eighth,
+    // and the links a sixteenth. The rest holds their alignment. Each share is below the bytes of the cell, which an
+    // unsigned int counts
     const size_t spare = ((s_kept.room - bytes) > TEXT_SPARE) ? (s_kept.room - bytes) : 0u;
     counts.keys += (unsigned int)((spare / 2u) / sizeof(Reddo2dKey));
     counts.numbers += (unsigned int)((spare / 4u) / sizeof(float));
     counts.strings += (unsigned int)(spare / 8u);
+    counts.links += (unsigned int)((spare / 16u) / sizeof(unsigned int));
     unsigned int line = 0u;
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_kept.cell,
                .skeleton = &s_kept.skeleton);
@@ -184,6 +185,30 @@ void skeleton_text_followed(const char *key)
 {
     DocumentMarks marks;
     s_kept.serial = document_marks(key, &marks) ? marks.serial : 0ULL;
+}
+
+int skeleton_text_replaced(const char *key, const ViewInput *input)
+{
+    Reddo2dSkeleton *const kept = skeleton_text_kept(key);
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    if (EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg) == 0)
+    {
+        return 0;
+    }
+    // the line that the replace ends in goes out too, but where the replace ends at its start
+    const unsigned long long lines = (input->to.line - input->from.line) + ((input->to.col != 0ULL) ? 1ULL : 0ULL);
+    if ((kept != NULL) && (input->from.col == 0ULL) && (lines != 0ULL) && (input->length < REDDO2D_FILE_BYTES) &&
+        // the lines and the bytes of a text under REDDO2D_FILE_BYTES fit an unsigned int. The lines of a skeleton count
+        // from 1, and those of a view from 0
+        (EMBED_CALL(reddo2d_skeleton.put, Reddo2dSkeletonCfg, .skeleton = kept,
+                    .line = (unsigned int)input->from.line + 1u, .lines_count = (unsigned int)lines,
+                    .text = input->text, .length = (unsigned int)input->length,
+                    .owner = g_skeleton_owner) == REDDO2D_READ))
+    {
+        skeleton_text_followed(key);
+    }
+    return 1;
 }
 
 void skeleton_text_lost(void)

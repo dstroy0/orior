@@ -55,10 +55,7 @@ unsigned int skeleton_read_run_put(const SkeletonReadCfg *args)
                                .from = args->run->ends[0],
                                .to = args->run->ends[1],
                                .drag = args->run->drag};
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-        taken =
-            EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &put, .err_msg = &err_msg) != 0;
+        taken = skeleton_text_replaced(args->key, &put);
     }
     if (args->run->cell != NULL)
     {
@@ -70,7 +67,8 @@ unsigned int skeleton_read_run_put(const SkeletonReadCfg *args)
 
 unsigned int skeleton_read_field_number(const SkeletonReadCfg *args)
 {
-    const unsigned int ends[R2D_SKELETON_FIELDS] = {args->state->play->at, args->state->play->loop_ends[0], args->state->play->loop_ends[1]};
+    const unsigned int ends[R2D_SKELETON_FIELDS] = {args->state->play->at, args->state->play->loop_ends[0],
+                                                    args->state->play->loop_ends[1]};
     return ends[(args->field < R2D_SKELETON_FIELDS) ? args->field : 0u];
 }
 
@@ -89,8 +87,9 @@ const char *skeleton_read_field_export_text(const SkeletonReadCfg *args)
 
 void skeleton_read_field_export_put(const SkeletonReadCfg *args)
 {
-    EMBED_CALL(r2d_skeleton_exporter.typed, R2dSkeletonExporterCfg, .at = args->state->field->field - R2D_SKELETON_FIELD_EXPORT,
-               .text = args->state->field->field_text, .length = args->state->field->field_length);
+    EMBED_CALL(r2d_skeleton_exporter.typed, R2dSkeletonExporterCfg,
+               .at = args->state->field->field - R2D_SKELETON_FIELD_EXPORT, .text = args->state->field->field_text,
+               .length = args->state->field->field_length);
 }
 
 unsigned long long skeleton_read_cursor_line(const SkeletonReadCfg *args)

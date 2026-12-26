@@ -177,14 +177,13 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetEditNs reddo2d_dopesheet_edit EMBED_UNUSED =
     .before = reddo2d_dopesheet_edit_before,
 };
 
-// What the edit adds to the lines and the bytes before a line. `at` is the first line after a run, and `lines` and
-// `bytes` are the sums of each run up to it. They wrap below 0 as unsigned, and a sum with a place wraps back. The
-// sources of the edit alone use this and the calls below (dopesheet_edit_put.c)
+// What the edit adds to the lines before a line. `at` is the first line after a run, and `lines` is the sum of each run
+// up to it. It wraps below 0 as unsigned, and a sum with a line wraps back. The sources of the edit alone use this and
+// the calls below (dopesheet_edit_put.c)
 typedef struct
 {
     unsigned int at;
     unsigned int lines;
-    unsigned int bytes;
 } DopesheetShift;
 
 // the last of the `count` shifts that is at or before the line `line`, and no shift where none is

@@ -54,7 +54,7 @@ DopesheetShift dopesheet_shift_found(const DopesheetShift *shifts, unsigned int 
         low = reached ? (middle + 1u) : low;
         high = reached ? high : middle;
     }
-    return (low != 0u) ? shifts[low - 1u] : (DopesheetShift){0u, 0u, 0u};
+    return (low != 0u) ? shifts[low - 1u] : (DopesheetShift){0u, 0u};
 }
 
 const Reddo2dDopesheetTurn *dopesheet_turn_found(const Reddo2dDopesheetTurn *turns, unsigned int count, long long tick)
@@ -108,16 +108,14 @@ typedef struct
 static void put_shifts(const Reddo2dDopesheetRun *runs, unsigned int count, int back, DopesheetShift *shifts)
 {
     unsigned int lines = 0u;
-    unsigned int bytes = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const Reddo2dDopesheetRun *const run = &runs[at];
         const unsigned int first = run->line + lines;
         // the sums wrap below 0 as unsigned, and a line plus its sum wraps back
         lines += run->in - run->out;
-        bytes += run->put - run->bytes;
-        shifts[at] = back ? (DopesheetShift){first + run->in, 0u - lines, 0u - bytes}
-                          : (DopesheetShift){run->line + run->out, lines, bytes};
+        shifts[at] =
+            back ? (DopesheetShift){first + run->in, 0u - lines} : (DopesheetShift){run->line + run->out, lines};
     }
 }
 
@@ -166,9 +164,6 @@ static void put_tables(const EditPut *put)
     for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
     {
         Reddo2dAnimation *const animation = &skeleton->animations[at];
-        // the block begins after the line of its head, and it ends at the line of its `end`
-        animation->from += dopesheet_shift_found(put->shifts, put->runs, animation->line).bytes;
-        animation->to += dopesheet_shift_found(put->shifts, put->runs, animation->end_line).bytes;
         animation->line = put_line(put, animation->line);
         animation->end_line = put_line(put, animation->end_line);
     }

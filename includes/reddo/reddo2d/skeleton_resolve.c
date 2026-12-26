@@ -465,9 +465,11 @@ unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, const char *tex
     return REDDO2D_READ;
 }
 
-unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out)
+// Each `slot` with its bone and the values that it leaves out. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN at
+// the line in `line_out`
+static unsigned int skeleton_slots_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out)
 {
-    unsigned int answer = skeleton_bones_resolved(skeleton, line_out);
+    unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < skeleton->count.slots); at += 1u)
     {
         Reddo2dSlot *const slot = &skeleton->slots[at];
@@ -479,6 +481,29 @@ unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, const char *text, unsi
         skeleton_values_filled(slot->value, slot->given, skeleton_rules(SKELETON_RULES_SLOT)->defaults,
                                REDDO2D_SLOT_VALUES);
     }
+    return answer;
+}
+
+unsigned int skeleton_run_resolved(Reddo2dSkeleton *skeleton, const char *text)
+{
+    unsigned int line = 0u;
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    {
+        Reddo2dBone *const bone = &skeleton->bones[at];
+        unsigned int cut = 0u;
+        const unsigned int place = skeleton_front(skeleton, bone->name, REDDO2D_SKELETON_BONE, &cut);
+        bone->parent = (place == REDDO2D_NONE) ? REDDO2D_NONE : REDDO2D_SKELETON_INDEX(place);
+        skeleton_values_filled(bone->value, bone->given, skeleton_rules(SKELETON_RULES_BONE)->defaults,
+                               REDDO2D_BONE_VALUES);
+    }
+    const unsigned int answer = skeleton_slots_resolved(skeleton, &line);
+    return (answer == REDDO2D_READ) ? skeleton_constraints_resolved(skeleton, text, &line) : answer;
+}
+
+unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out)
+{
+    unsigned int answer = skeleton_bones_resolved(skeleton, line_out);
+    answer = (answer == REDDO2D_READ) ? skeleton_slots_resolved(skeleton, line_out) : answer;
     answer = (answer == REDDO2D_READ) ? skeleton_constraints_resolved(skeleton, text, line_out) : answer;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < skeleton->count.skins); at += 1u)
     {

@@ -5,6 +5,7 @@
 // machine, and it then gets the parameter of its call with the skeleton (skeleton_text.c)
 #ifndef R2D_SKELETON_TEXT_H
 #define R2D_SKELETON_TEXT_H
+#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 #include "skeleton_run.h"
 
@@ -35,6 +36,10 @@ Reddo2dSkeleton *skeleton_text_kept(const char *key);
 int skeleton_text_roomed(const char *key, const Reddo2dSkeletonCounts *more);
 // The skeleton that r2d keeps stands for the text of the view `key` as it is now, and no read of that text comes
 void skeleton_text_followed(const char *key);
+// The replace `input` given to the view `key`. The skeleton that r2d keeps takes the change of the lines of the replace
+// alone, where it stood for the text before. Else the next use reads the text. A replace that ends inside a line ends
+// at the end of that line, before its line end. 1, or 0 where the view refuses the input
+int skeleton_text_replaced(const char *key, const ViewInput *input);
 // the skeleton that r2d keeps stands for no text, and the next use reads its text
 void skeleton_text_lost(void);
 

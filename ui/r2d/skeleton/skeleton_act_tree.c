@@ -73,10 +73,7 @@ int skeleton_act_link_lines_written(const SkeletonActCfg *args)
                                     .from = {one->line, 0ULL},
                                     .to = {one->line, one->units},
                                     .drag = drag};
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-        const int taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &replaced,
-                                     .err_msg = &err_msg) != 0;
+        const int taken = skeleton_text_replaced(args->key, &replaced);
         written = written || taken;
         // the first write begins the step of undo, and the next joins it
         drag = taken ? VIEW_DRAG_MOVED : drag;
