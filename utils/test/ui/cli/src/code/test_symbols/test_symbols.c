@@ -84,8 +84,7 @@ static void reached_recorded(const CallReachedCfg *args)
 }
 
 // the functions the call hierarchy entry `each` reaches from line `line` of `path`, NUL-terminated in s_reached
-static const char *reached_of(int (*each)(const SymbolsPathContextLineCfg *args), const char *path,
-                              unsigned int line)
+static const char *reached_of(int (*each)(const SymbolsPathContextLineCfg *args), const char *path, unsigned int line)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -161,16 +160,65 @@ static void many_path(unsigned int number, char *path, size_t room)
     (void)mmgr_line_finish(&line);
 }
 
+// a tree of many files, each with one function, walked by the lanes a few times over
+void test_each_file_of_a_tree_that_the_lanes_share_has_its_names_after_each_walk(void)
+{
+    static char s_many[PATH_MAX_LEN];
+    cli_unity_folder("build/harness/symbols_many", s_many);
+    const char *const init[2] = {"init", "-q"};
+    cli_unity_git(s_many, init, 2u);
+    for (unsigned int at = 0u; at < 300u; at += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        char text[96];
+        VerbaLinea path_line = {path, sizeof(path), 0ULL};
+        VerbaLinea line = {text, sizeof(text), 0ULL};
+        mmgr_line_put(&path_line, "lane_");
+        mmgr_line_decimal(&path_line, at, 3u);
+        mmgr_line_put(&path_line, ".c");
+        mmgr_line_put(&line, "int laned_");
+        mmgr_line_decimal(&line, at, 3u);
+        mmgr_line_put(&line, "(int n)\n{\n    return n;\n}\n");
+        (void)mmgr_line_finish(&path_line);
+        (void)mmgr_line_finish(&line);
+        cli_unity_file(s_many, path, text);
+    }
+    for (unsigned int walk = 0u; walk < 5u; walk += 1u)
+    {
+        tree_forgotten();
+        EMBED_CALL(symbols_root.tree_walk, SymbolsRootCfg, .root = s_many);
+        TEST_ASSERT_FALSE(tree_unwalked_within(20000ULL));
+        unsigned long long done = 0ULL;
+        unsigned long long total = 0ULL;
+        TEST_ASSERT_FALSE(EMBED_CALL(symbols_done.tree_walk_progress, SymbolsDoneCfg, .done = &done, .total = &total));
+        TEST_ASSERT_EQUAL_UINT64(300ULL, total);
+        TEST_ASSERT_EQUAL_UINT64(total, done);
+        for (unsigned int at = 0u; at < 300u; at += 1u)
+        {
+            char name[32];
+            VerbaLinea line = {name, sizeof(name), 0ULL};
+            mmgr_line_put(&line, "laned_");
+            mmgr_line_decimal(&line, at, 3u);
+            (void)mmgr_line_finish(&line);
+            FoundRecorded recorded = {0u, ""};
+            (void)EMBED_CALL(symbols_query_max.tree_declarations_each, SymbolsQueryMaxCfg, .query = name, .max = 4u,
+                             .each = found_recorded, .context = &recorded);
+            TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, recorded.count, name);
+        }
+    }
+    // the other cases read the tree of this suite
+    tree_forgotten();
+    s_begun = 0;
+}
+
 void test_the_tree_is_listed_and_its_first_reading_has_ended_with_every_file_done(void)
 {
     tree_begun();
     TEST_ASSERT_TRUE(EMBED_CALL(symbols_root.tree_is_list, SymbolsRootCfg, .root = s_tree));
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(symbols_root.tree_is_list, SymbolsRootCfg, .root = "build/harness/no_such_tree"));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_root.tree_is_list, SymbolsRootCfg, .root = "build/harness/no_such_tree"));
     unsigned long long done = 0ULL;
     unsigned long long total = 0ULL;
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(symbols_done.tree_walk_progress, SymbolsDoneCfg, .done = &done, .total = &total));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_done.tree_walk_progress, SymbolsDoneCfg, .done = &done, .total = &total));
     TEST_ASSERT_EQUAL_UINT64(total, done);
 }
 
@@ -210,10 +258,9 @@ void test_a_file_is_cut_into_the_slices_of_its_windows_in_one_walk(void)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_sliced_line.at = 0ULL;
     s_windows = 0u;
-    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_text_size_context_err_msg.slices_each,
-                                SymbolsPathTextSizeContextErrMsgCfg, .path = "src/use.c", .text = s_use_text,
-                                .size = sizeof(s_use_text) - 1u, .height = 3u, .each_slice_line = slice_line_recorded,
-                                .window = window_counted, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_text_size_context_err_msg.slices_each, SymbolsPathTextSizeContextErrMsgCfg,
+                                .path = "src/use.c", .text = s_use_text, .size = sizeof(s_use_text) - 1u, .height = 3u,
+                                .each_slice_line = slice_line_recorded, .window = window_counted, .err_msg = &err_msg));
     (void)mmgr_line_finish(&s_sliced_line);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(1u, s_windows);
     TEST_ASSERT_EQUAL_UINT(0u, s_first_window_first);
@@ -647,6 +694,7 @@ static const char *const s_fixture_symbols[] = {
     "test_many_branches_are_found_through_the_merges_and_the_ones_let_go_are_not",
     "test_the_call_hierarchy_names_the_function_at_a_line_its_callers_and_its_callees",
     "test_the_declarations_a_query_names_are_ranked_and_a_calls_signature_read",
+    "test_each_file_of_a_tree_that_the_lanes_share_has_its_names_after_each_walk",
     "test_the_tree_is_listed_and_its_first_reading_has_ended_with_every_file_done",
     NULL};
 static const char *const s_fixture_trunk[] = {

@@ -9,6 +9,7 @@
 #include "../../../../includes/develop/code/symbols.h"
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/job_ring/job_ring.h"
+#include "../../../../includes/base/job_ring/job_workers.h"
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/text/edits.h"
@@ -401,8 +402,107 @@ static void cli_tree_walk_refused(void)
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
 }
 
+// The max of the lanes that walk the files of the tree at once, the thread of the walk among them. A walk takes half
+// the processors at most, and the others stay free for the window
+#define CLI_WALK_LANES 8u
+#define CLI_WALK_LANES_SHIFT 3u
+
+// A lane of a walk. That is the storage that it reads each file through, the top of the tree and its generation, and
+// whether a request stopped it. A lane on a worker has its ticket
+typedef struct
+{
+    CliTreeWalk *walk;
+    const char *root;
+    unsigned long long generation;
+    int stopped;
+    embed_u32 ticket;
+} CliWalkLane;
+
+// the place in the tree that the next file of the walk is at or after. Only a job of the tree moves it while lanes walk
+static unsigned int s_walk_at;
+
+// The files that this lane takes, each the next one that no lane took, walked up to the last. The lane holds the
+// pass `pass`, lets it go after each file and takes a new one. 1, or 0 where the pool refused a pass
+static int cli_walk_lane_files(CliWalkLane *lane, PlatformPoolPass *pass)
+{
+    char path[PATH_MAX_LEN];
+    while (!lane->stopped && EMBED_CALL(code_tree_next_file, SymbolsAtCfg, .at = &s_walk_at, .path_out = path))
+    {
+        (void)EMBED_ATOMIC_ADD_64(&s_done, 1ULL);
+        lane->stopped =
+            EMBED_CALL(cli_symbols_read_languages_internal.reads_in, CliSymbolsReadLanguagesCtx, .path = path) &&
+            !EMBED_CALL(cli_branch_walk, SymbolsCtx, .walk = lane->walk, .root = lane->root, .path = path,
+                        .generation = lane->generation, .changed = 0);
+        lane->stopped =
+            lane->stopped || EMBED_ATOMIC_LOAD(&s_stop) || (EMBED_ATOMIC_LOAD(&s_generation) != lane->generation);
+        platform_pool_pass_left(pass);
+        if (!platform_pool_pass_entered(pass))
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// A lane run on a worker, with storage of its own for this walk. A lane without storage walks no file, and the other
+// lanes walk them all. The answer is 0 where the pool closed, and the worker then ends
+static int cli_walk_lane_ran(void *job)
+{
+    // Explicit cast reads the job as the lane that the walk pushed
+    CliWalkLane *const lane = (CliWalkLane *)job;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return 0;
+    }
+    lane->walk = g_platform_guard->temporary_buf_alloc(sizeof(*lane->walk), g_code_owner);
+    if (lane->walk != NULL)
+    {
+        *lane->walk = (CliTreeWalk){0};
+        lane->walk->file_bytes = g_platform_guard->temporary_buf_alloc(CLI_SYMBOLS_LARGEST + FILE_SLACK, g_code_owner);
+        if ((lane->walk->file_bytes != NULL) && !cli_walk_lane_files(lane, &pass))
+        {
+            return 0;
+        }
+        EMBED_CALL(cli_symbols_walk_released, SymbolsCtx, .walk = lane->walk);
+    }
+    platform_pool_pass_left(&pass);
+    return 1;
+}
+
+static EmbedTicketRingSlot s_walk_jobs[1u << CLI_WALK_LANES_SHIFT];
+static JobWorkers s_walk_workers = JOB_WORKERS_INIT(cli_walk_lane_ran, s_walk_jobs, CLI_WALK_LANES_SHIFT);
+// the lanes of the walk that goes on. One walk runs at a time, and it alone uses them
+static CliWalkLane s_walk_lane[CLI_WALK_LANES];
+
+// The files of the tree walked by the lanes, `own` on this thread and the others on workers. This thread lets its pass
+// go while it waits for them. 1, with whether a lane stopped into `own`, or 0 where the pool refused a pass
+static int cli_walk_lanes(CliWalkLane *own, PlatformPoolPass *pass)
+{
+    const unsigned int half = platform_processors() / 2u;
+    const unsigned int lanes = (half < CLI_WALK_LANES) ? half : CLI_WALK_LANES;
+    s_walk_at = 0u;
+    const unsigned int others = (lanes > 1u) ? job_workers_started(&s_walk_workers, lanes - 1u) : 0u;
+    for (unsigned int at = 0u; at < others; at += 1u)
+    {
+        s_walk_lane[at] = (CliWalkLane){.root = own->root, .generation = own->generation};
+        s_walk_lane[at].ticket = job_workers_push(&s_walk_workers, &s_walk_lane[at]);
+    }
+    if (!cli_walk_lane_files(own, pass))
+    {
+        return 0;
+    }
+    platform_pool_pass_left(pass);
+    for (unsigned int at = 0u; at < others; at += 1u)
+    {
+        job_workers_waited(&s_walk_workers, s_walk_lane[at].ticket);
+        own->stopped = own->stopped || s_walk_lane[at].stopped;
+    }
+    return platform_pool_pass_entered(pass);
+}
+
 // The walk: each file branch of the tree, then each file of each folder mounted beside it and each file mounted. Past
-// the last, the mounted branches it did not see go where it did not stop.
+// the last, the mounted branches it did not see go where it did not stop. The lanes share the files of the tree.
 //
 // The walk runs on its own thread. No caller waits for it, and it works in cells of the pool for as long as the tree
 // takes. Thus it holds a pass of the pool, and it lets the pass go and takes a new one between files. A close of the
@@ -419,23 +519,13 @@ static void cli_tree_walk(void *context)
     const unsigned long long generation = EMBED_ATOMIC_LOAD(&s_generation);
     char root[PATH_MAX_LEN];
     cli_tree_run(cli_walk_begun_job, root);
-    int stopped = 0;
-    unsigned int at = 0u;
-    char path[PATH_MAX_LEN];
-    while (!stopped && EMBED_CALL(code_tree_next_file, SymbolsAtCfg, .at = &at, .path_out = path))
+    CliWalkLane own = {.walk = walk, .root = root, .generation = generation};
+    if (!cli_walk_lanes(&own, &pass))
     {
-        (void)EMBED_ATOMIC_ADD_64(&s_done, 1ULL);
-        stopped = EMBED_CALL(cli_symbols_read_languages_internal.reads_in, CliSymbolsReadLanguagesCtx, .path = path) &&
-                  !EMBED_CALL(cli_branch_walk, SymbolsCtx, .walk = walk, .root = root, .path = path,
-                              .generation = generation, .changed = 0);
-        stopped = stopped || EMBED_ATOMIC_LOAD(&s_stop) || (EMBED_ATOMIC_LOAD(&s_generation) != generation);
-        platform_pool_pass_left(&pass);
-        if (!platform_pool_pass_entered(&pass))
-        {
-            cli_tree_walk_refused();
-            return;
-        }
+        cli_tree_walk_refused();
+        return;
     }
+    int stopped = own.stopped;
     for (unsigned int mounted = 0u; !stopped && (mounted < walk->mounts); mounted += 1u)
     {
         CliMountWalk mount = {walk, root, walk->mount_name[mounted], generation, 0};
