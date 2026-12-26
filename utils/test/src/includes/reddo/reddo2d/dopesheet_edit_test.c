@@ -121,7 +121,8 @@ static int table_same(const void *one, const void *other, unsigned int count, si
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = count * bytes) == 0);
 }
 
-// 1 where the two keys are one. The offsets of a deform key can lie at two places of the numbers
+// 1 where the two keys are one. The offsets of a deform key can lie at two places of the numbers. The string of an event
+// key can lie at two places of the strings
 static int key_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *other, unsigned int at)
 {
     Reddo2dKey keys[2] = {one->keys[at], other->keys[at]};
@@ -135,6 +136,9 @@ static int key_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *other, un
         keys[0].value[REDDO2D_DEFORM_FIRST] = 0.0;
         keys[1].value[REDDO2D_DEFORM_FIRST] = 0.0;
     }
+    same = same && ((keys[0].text[0] == 0u) == (keys[1].text[0] == 0u)) && (keys[0].text[1] == keys[1].text[1]) &&
+           table_same(&one->strings[keys[0].text[0]], &other->strings[keys[1].text[0]], keys[0].text[1], 1u);
+    keys[0].text[0] = keys[1].text[0];
     return same && table_same(&keys[0], &keys[1], 1u, sizeof(Reddo2dKey));
 }
 
@@ -197,6 +201,9 @@ static void key_put(VerbaLinea *out, unsigned int timeline, double time)
     else
     {
         mmgr_line_put(out, (timeline == 7u) ? "1)" : ((timeline == 8u) ? "-1)" : ((timeline == 10u) ? "" : ")")));
+        const int strings = (timeline == 10u) && (random_below(2u) == 0u);
+        mmgr_line_put(out, strings ? " string \"heel " : "");
+        mmgr_line_put(out, strings ? ((random_below(2u) == 0u) ? "left\"" : "right foot\"") : "");
     }
     mmgr_line_ch(out, '\n');
     if (timeline == 9u)

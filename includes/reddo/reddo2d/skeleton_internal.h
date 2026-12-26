@@ -110,14 +110,14 @@ unsigned int skeleton_curve_read(const SkeletonRead *read, Reddo2dKey *key, cons
                                  unsigned int count);
 // whether the rows of the timelines are in the order of their verbs: 1, or 0
 int skeleton_timelines_sorted(void);
-// The names of the first walk found: the parents of the bones, and the bones of the `slot` records. Then the links,
-// the targets, and the `slot` of each attachment. Then each value left out takes its value. The answer is
-// REDDO2D_READ, or a refusal at the line in `line_out` (skeleton_resolve.c)
-unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out);
+// The names of the first walk found in the text `text`: the parents of the bones, and the bones of the `slot` records.
+// Then the links, the targets, and the `slot` of each attachment. Then each value left out takes its value. The answer
+// is REDDO2D_READ, or a refusal at the line in `line_out` (skeleton_resolve.c)
+unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out);
 // The parent mesh of each linked mesh, found after the sort of the attachments. The parent is the mesh of the name
 // `parent` in the same `slot` and in the skin `skin`, `default` where it names none. The answer is REDDO2D_READ, or a
 // refusal at the line in `line_out` (skeleton_resolve.c)
-unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out);
+unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out);
 // Each deform key checked against its mesh or its path: the attachment of its name in its `slot`, in the first skin
 // that has one. Its offsets lie inside the values of the vertices of the attachment. The attachment of each sequence
 // key has a sequence. The answer is REDDO2D_READ, or a refusal at the line in `line_out`

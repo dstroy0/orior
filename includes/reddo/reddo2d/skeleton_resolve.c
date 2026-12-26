@@ -56,12 +56,12 @@ static unsigned int skeleton_front(const Reddo2dSkeleton *skeleton, const char *
 // The links from `first`, `count` of them, each a place of a word in the text, found as the places of the things that
 // they name. A thing must be of a kind of the bits of `kinds`. The answer is REDDO2D_READ, REDDO2D_TEXT_LONG, or
 // REDDO2D_NAME_UNKNOWN
-static unsigned int skeleton_links_found(Reddo2dSkeleton *skeleton, unsigned int first, unsigned int count,
-                                         unsigned int kinds)
+static unsigned int skeleton_links_found(Reddo2dSkeleton *skeleton, const char *text, unsigned int first,
+                                         unsigned int count, unsigned int kinds)
 {
     for (unsigned int at = first; at < (first + count); at += 1u)
     {
-        const char *const word = skeleton->text + skeleton->links[at];
+        const char *const word = text + skeleton->links[at];
         // A word of a list is never the first of the text. One in quotes starts after its quote and ends at the next
         const char *const ends = (word[-1] == '"') ? "\"" : s_blanks;
         // a word lies in its line, which is below REDDO2D_STATEMENT bytes
@@ -105,7 +105,7 @@ static unsigned int skeleton_bones_resolved(Reddo2dSkeleton *skeleton, unsigned 
 
 // Each constraint with its bones, its target and the values that it leaves out. The answer is REDDO2D_READ, or a
 // refusal at the line in `line_out`
-static unsigned int skeleton_constraints_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out)
+static unsigned int skeleton_constraints_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out)
 {
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
@@ -120,8 +120,8 @@ static unsigned int skeleton_constraints_resolved(Reddo2dSkeleton *skeleton, uns
         {
             return REDDO2D_WORD_COUNT;
         }
-        unsigned int answer =
-            skeleton_links_found(skeleton, constraint->first_link, constraint->links, 1u << REDDO2D_SKELETON_BONE);
+        unsigned int answer = skeleton_links_found(skeleton, text, constraint->first_link, constraint->links,
+                                                   1u << REDDO2D_SKELETON_BONE);
         const unsigned int target_kind =
             (kind == REDDO2D_CONSTRAINT_PATH) ? REDDO2D_SKELETON_SLOT : REDDO2D_SKELETON_BONE;
         constraint->target =
@@ -165,16 +165,17 @@ static int skeleton_whole_below(double value, unsigned int bound)
 // - REDDO2D_NAME_UNKNOWN or REDDO2D_TEXT_LONG for the name of a bone
 // - REDDO2D_WORD_COUNT for a `bind` with vertices that have no weights
 // - REDDO2D_TWICE for two lines of `bind` with one bone
-static unsigned int skeleton_bones_found(Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment)
+static unsigned int skeleton_bones_found(Reddo2dSkeleton *skeleton, const char *text,
+                                         const Reddo2dAttachment *attachment)
 {
     const unsigned int kinds = 1u << REDDO2D_SKELETON_BONE;
     if ((attachment->binds != 0u) && (attachment->weighted == 0u))
     {
         return REDDO2D_WORD_COUNT;
     }
-    unsigned int answer = skeleton_links_found(skeleton, attachment->first_link, attachment->links, kinds);
+    unsigned int answer = skeleton_links_found(skeleton, text, attachment->first_link, attachment->links, kinds);
     answer = (answer == REDDO2D_READ)
-                 ? skeleton_links_found(skeleton, attachment->first_bind_link, attachment->binds, kinds)
+                 ? skeleton_links_found(skeleton, text, attachment->first_bind_link, attachment->binds, kinds)
                  : answer;
     const unsigned int *const bone = &skeleton->links[attachment->first_bind_link];
     for (unsigned int at = 1u; (answer == REDDO2D_READ) && (at < attachment->binds); at += 1u)
@@ -190,7 +191,7 @@ static unsigned int skeleton_bones_found(Reddo2dSkeleton *skeleton, const Reddo2
 // The lists of a mesh checked against its vertices, and the bones of its weights found. A mesh has 3 vertices at least,
 // two UVs for each, and triangles of three places below the count of its vertices. Each edge is two such places. Its
 // hull holds no more than its vertices. The answer is REDDO2D_READ, or a refusal
-static unsigned int skeleton_mesh_resolved(Reddo2dSkeleton *skeleton, Reddo2dAttachment *attachment)
+static unsigned int skeleton_mesh_resolved(Reddo2dSkeleton *skeleton, const char *text, Reddo2dAttachment *attachment)
 {
     if (attachment->weighted == 0u)
     {
@@ -221,13 +222,13 @@ static unsigned int skeleton_mesh_resolved(Reddo2dSkeleton *skeleton, Reddo2dAtt
     {
         return REDDO2D_RANGE;
     }
-    return skeleton_bones_found(skeleton, attachment);
+    return skeleton_bones_found(skeleton, text, attachment);
 }
 
 // The vertices of a path checked, and the bones of its weights found. A path is three vertices for each knot: the
 // handle before the knot, the knot, and the handle after it. It has two knots at least, and REDDO2D_PATH_VERTICES at
 // most. It gives a length for each knot, or none where its speed is constant. The answer is REDDO2D_READ, or a refusal
-static unsigned int skeleton_path_resolved(Reddo2dSkeleton *skeleton, Reddo2dAttachment *attachment)
+static unsigned int skeleton_path_resolved(Reddo2dSkeleton *skeleton, const char *text, Reddo2dAttachment *attachment)
 {
     if (attachment->weighted == 0u)
     {
@@ -244,12 +245,13 @@ static unsigned int skeleton_path_resolved(Reddo2dSkeleton *skeleton, Reddo2dAtt
     {
         return REDDO2D_RANGE;
     }
-    return skeleton_bones_found(skeleton, attachment);
+    return skeleton_bones_found(skeleton, text, attachment);
 }
 
 // The vertices of a `boundingbox` or of a clip checked, three at least, and the bones of its weights found. The answer
 // is REDDO2D_READ, or a refusal
-static unsigned int skeleton_polygon_resolved(Reddo2dSkeleton *skeleton, Reddo2dAttachment *attachment)
+static unsigned int skeleton_polygon_resolved(Reddo2dSkeleton *skeleton, const char *text,
+                                              Reddo2dAttachment *attachment)
 {
     if (attachment->weighted == 0u)
     {
@@ -259,7 +261,7 @@ static unsigned int skeleton_polygon_resolved(Reddo2dSkeleton *skeleton, Reddo2d
     {
         return REDDO2D_WORD_COUNT;
     }
-    return skeleton_bones_found(skeleton, attachment);
+    return skeleton_bones_found(skeleton, text, attachment);
 }
 
 // 1 where `number` is a whole number from `low` to `high`
@@ -296,7 +298,7 @@ static unsigned int skeleton_sequence_checked(const Reddo2dAttachment *attachmen
 
 // Each attachment with its `slot`, its name in the `slot`, its image, the end of a clip, and the values that it leaves
 // out. A mesh and a path have their lists checked. The answer is REDDO2D_READ, or a refusal at the line in `line_out`
-static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out)
+static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out)
 {
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
@@ -321,7 +323,7 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
         const int empty = (attachment->numbers == 0u) && (attachment->lengths == 0u) && (attachment->links == 0u) &&
                           (attachment->binds == 0u);
         const unsigned int cornered =
-            (polygon && !empty) ? skeleton_polygon_resolved(skeleton, attachment) : REDDO2D_READ;
+            (polygon && !empty) ? skeleton_polygon_resolved(skeleton, text, attachment) : REDDO2D_READ;
         if (cornered != REDDO2D_READ)
         {
             return cornered;
@@ -355,9 +357,9 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
         }
 
         unsigned int answer = skeleton_sequence_checked(attachment);
-        answer = ((answer == REDDO2D_READ) && mesh) ? skeleton_mesh_resolved(skeleton, attachment) : answer;
+        answer = ((answer == REDDO2D_READ) && mesh) ? skeleton_mesh_resolved(skeleton, text, attachment) : answer;
         answer = ((attachment->type == REDDO2D_ATTACHMENT_PATH) && !empty)
-                     ? skeleton_path_resolved(skeleton, attachment)
+                     ? skeleton_path_resolved(skeleton, text, attachment)
                      : answer;
         if (answer != REDDO2D_READ)
         {
@@ -367,14 +369,13 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
     return REDDO2D_READ;
 }
 
-// The name of the text `text` of an attachment into `name`, or `fallback` where the attachment gives none. The answer
+// The name at the place `at` of the text `text` into `name`, or `fallback` where the attachment gives none. The answer
 // is REDDO2D_READ, or REDDO2D_TEXT_LONG
-static unsigned int skeleton_text_named(const Reddo2dSkeleton *skeleton, const unsigned int *text, const char *fallback,
-                                        char *name)
+static unsigned int skeleton_text_named(const char *text, const unsigned int *at, const char *fallback, char *name)
 {
-    if (text[1] != 0u)
+    if (at[1] != 0u)
     {
-        return statement_name_set(name, (StatementWord){.text = skeleton->text + text[0], .length = text[1]});
+        return statement_name_set(name, (StatementWord){.text = text + at[0], .length = at[1]});
     }
     // the fallback is a short word of this file
     return statement_name_set(
@@ -425,7 +426,7 @@ unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned
     return REDDO2D_READ;
 }
 
-unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out)
+unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out)
 {
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
@@ -441,9 +442,9 @@ unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, unsigned int *l
         }
         char parent[REDDO2D_CHAIN_BYTES];
         char skin[REDDO2D_CHAIN_BYTES];
-        unsigned int answer = skeleton_text_named(skeleton, &attachment->text[2u * REDDO2D_LINKED_PARENT], "", parent);
+        unsigned int answer = skeleton_text_named(text, &attachment->text[2u * REDDO2D_LINKED_PARENT], "", parent);
         answer = (answer == REDDO2D_READ)
-                     ? skeleton_text_named(skeleton, &attachment->text[2u * REDDO2D_LINKED_SKIN], "default", skin)
+                     ? skeleton_text_named(text, &attachment->text[2u * REDDO2D_LINKED_SKIN], "default", skin)
                      : answer;
         if (answer != REDDO2D_READ)
         {
@@ -464,7 +465,7 @@ unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, unsigned int *l
     return REDDO2D_READ;
 }
 
-unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out)
+unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out)
 {
     unsigned int answer = skeleton_bones_resolved(skeleton, line_out);
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < skeleton->count.slots); at += 1u)
@@ -478,13 +479,13 @@ unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out
         skeleton_values_filled(slot->value, slot->given, skeleton_rules(SKELETON_RULES_SLOT)->defaults,
                                REDDO2D_SLOT_VALUES);
     }
-    answer = (answer == REDDO2D_READ) ? skeleton_constraints_resolved(skeleton, line_out) : answer;
+    answer = (answer == REDDO2D_READ) ? skeleton_constraints_resolved(skeleton, text, line_out) : answer;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < skeleton->count.skins); at += 1u)
     {
         const Reddo2dSkin *const skin = &skeleton->skins[at];
         *line_out = skin->line;
-        answer = skeleton_links_found(skeleton, skin->first_link, skin->links,
+        answer = skeleton_links_found(skeleton, text, skin->first_link, skin->links,
                                       (1u << REDDO2D_SKELETON_BONE) | (1u << REDDO2D_SKELETON_CONSTRAINT));
     }
-    return (answer == REDDO2D_READ) ? skeleton_attachments_resolved(skeleton, line_out) : answer;
+    return (answer == REDDO2D_READ) ? skeleton_attachments_resolved(skeleton, text, line_out) : answer;
 }

@@ -89,13 +89,9 @@ void skeleton_text_read(const SkeletonTextCfg *args)
     {
         return;
     }
-    // the skeleton has places in its text, and each use brings the text in a cell of its own
-    const char *const before = s_kept.skeleton.text;
-    s_kept.skeleton.text = args->text;
     s_kept.uses += 1u;
     args->use(&s_kept.skeleton, args->context);
     s_kept.uses -= 1u;
-    s_kept.skeleton.text = before;
 }
 
 // the use of a call on the text that the walk of the document gives it

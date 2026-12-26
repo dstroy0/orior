@@ -124,10 +124,10 @@ static int spine_sorted_order(const void *left, const void *right)
 static SpineWriteText spine_key_named(const char *key, const char *name)
 {
     // a name is below REDDO2D_CHAIN_BYTES bytes
-    return (SpineWriteText){.key = key,
-                            .text = name,
-                            .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name,
-                                                               .cap = REDDO2D_CHAIN_BYTES)};
+    return (SpineWriteText){
+        .key = key,
+        .text = name,
+        .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES)};
 }
 
 // the rows of the record `key` of the ruleset that `source` has. A key has its time there
@@ -347,7 +347,7 @@ static SpineSource spine_key_source(const SpineWrite *write, const Reddo2dKey *k
         source.given = key->given;
         source.texts[0] = spine_key_named("target", skeleton->events[REDDO2D_SKELETON_INDEX(key->target)].name);
         source.texts[1] =
-            (SpineWriteText){.key = "string", .text = skeleton->text + key->text[0], .length = key->text[1]};
+            (SpineWriteText){.key = "string", .text = skeleton->strings + key->text[0], .length = key->text[1]};
         break;
     default:
         break;

@@ -31,13 +31,13 @@ static const double s_event_bounds[REDDO2D_EVENT_VALUES][4] = {
     [REDDO2D_EVENT_VOLUME] = {0.0, 1.0, 1.0, 0.1},
     [REDDO2D_EVENT_BALANCE] = {-1.0, 1.0, 0.0, 0.1}};
 
-// The `text[1]` bytes at the place `text[0]` of the file at `file` into `out` of R2D_SKELETON_FIELD_LONG bytes. 1, or 0
-// for a text with no room
-static int event_text_taken(const char *file, const unsigned int *text, char *out)
+// The `text[1]` bytes at the place `text[0]` of the strings `strings` into `out` of R2D_SKELETON_FIELD_LONG bytes. 1,
+// or 0 for a text with no room
+static int event_text_taken(const char *strings, const unsigned int *text, char *out)
 {
     const int fits = text[1] < R2D_SKELETON_FIELD_LONG;
     const size_t bytes = fits ? (size_t)text[1] : 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = file + text[0], .bytes = bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = strings + text[0], .bytes = bytes);
     out[bytes] = '\0';
     return fits;
 }
@@ -69,8 +69,8 @@ void r2d_skeleton_event_field_read(const R2dSkeletonEventFieldCfg *args)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->values.amounts, .src = amounts,
                .bytes = sizeof(read->values.amounts));
-    read->values.whole = event_text_taken(skeleton->text, string, read->values.string);
-    const int audio = event_text_taken(skeleton->text, &event->text[2u * REDDO2D_EVENT_AUDIO], read->audio);
+    read->values.whole = event_text_taken(skeleton->strings, string, read->values.string);
+    const int audio = event_text_taken(skeleton->strings, &event->text[2u * REDDO2D_EVENT_AUDIO], read->audio);
     read->values.whole = read->values.whole && audio;
     read->line = event->line;
     read->found = 1;

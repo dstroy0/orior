@@ -259,7 +259,7 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_TAG_PINGPONG 2u
 
 // The values of an event, and of a key of an event. Then the texts of an event: its string and its audio. Each text
-// is a place in the text of the file, with its length after it
+// is a place in the table of strings, with its length after it
 #define REDDO2D_EVENT_INT 0u
 #define REDDO2D_EVENT_FLOAT 1u
 #define REDDO2D_EVENT_VOLUME 2u
@@ -364,7 +364,7 @@ typedef struct
 } Reddo2dAttachment;
 
 // A shape: its kind, its numbers, its color 0xRRGGBBAA, and the width of its pen, 0 for a fill. A `path` holds the
-// place and the length of its data in the text of the file. Last comes its line
+// place and the length of its data in the table of strings. Last comes its line
 typedef struct
 {
     unsigned int kind;
@@ -451,7 +451,7 @@ typedef struct
 } Reddo2dTag;
 
 // The counts of the records of a text, which the first pass gives. Each is the room of its table, at or above the count
-// that the read fills. `names` is the room of the table of names
+// that the read fills. `names` is the room of the table of names, and `strings` the bytes of the table of strings
 typedef struct
 {
     unsigned int bones;
@@ -467,11 +467,13 @@ typedef struct
     unsigned int keys;
     unsigned int tags;
     unsigned int names;
+    unsigned int strings;
 } Reddo2dSkeletonCounts;
 
-// A skeleton as the read gives it. It holds its name and its head, and the text of the file, whose bytes `path` data
-// and event strings borrow. Then come its tables, each with its count, at the room of `room`. The names are in the
-// order of their bytes, and the attachments are in the order of skin, `slot` and name
+// A skeleton as the read gives it. It holds its name and its head. Then come its tables, each with its count, at the
+// room of `room`. The names are in the order of their bytes, and the attachments are in the order of skin, `slot` and
+// name. `strings` has the bytes of each `path` data and of each text of a record. A place in it is 1 or more, and a
+// record with the place 0 gives no text there
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -483,7 +485,6 @@ typedef struct
     double height;
     double fps;
     double reference_scale;
-    const char *text;
     Reddo2dSkeletonCounts room;
     Reddo2dSkeletonCounts count;
     Reddo2dBone *bones;
@@ -499,6 +500,7 @@ typedef struct
     Reddo2dKey *keys;
     Reddo2dTag *tags;
     Reddo2dNameKey *names;
+    char *strings;
 } Reddo2dSkeleton;
 
 // The room of each table of the `length` bytes at `text` into `counts_out`. The answer is REDDO2D_READ,

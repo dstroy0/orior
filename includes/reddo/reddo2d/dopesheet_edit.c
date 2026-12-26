@@ -207,9 +207,6 @@ static void edit_keys_filled(EditWalk *walk)
             key->entry.statement = record->line;
             dopesheet_curve_taken(skeleton, record, joined ? &skeleton->keys[place + 1u] : NULL, &key->entry);
             named += (unsigned int)held;
-            // the text of an event key is a place in the whole text, which the walk does not know at its new line
-            const int texted = (record->text[1] != 0u) && (key->fate == EDIT_MOVES);
-            walk->whole = walk->whole && !texted;
         }
     }
 }
@@ -792,15 +789,13 @@ static void edit_runs_joined(EditWalk *walk, const EditRun *runs, unsigned int c
 {
     Reddo2dDopesheetEdit *const edit = walk->args->edit;
     unsigned int lines = 0u;
-    unsigned int bytes = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const Reddo2dDopesheetRun *const run = &runs[at].run;
         // the sums wrap below 0 as unsigned, and a line plus its sum wraps back
         lines_out[runs[at].order] = run->line + lines;
         lines += run->in - run->out;
-        bytes += run->put - run->bytes;
-        shifts[at] = (DopesheetShift){run->line + run->out, lines, bytes};
+        shifts[at] = (DopesheetShift){.at = run->line + run->out, .lines = lines};
     }
     unsigned int first = 0u;
     while (walk->whole && (first < count))
@@ -878,7 +873,6 @@ static void edit_segments_put(EditWalk *walk, const unsigned int *lines, const D
             record.time = key->time;
             record.curve = key->curve;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record.bezier, .src = key->bezier, .bytes = sizeof(record.bezier));
-            record.text[0] += (record.text[1] != 0u) ? shift.bytes : 0u;
             record.line = moved ? (lines[key->run] + key->row) : (record.line + shift.lines);
             // the turns of an edit are below the lines of its text
             const Reddo2dDopesheetTurn *const turn =

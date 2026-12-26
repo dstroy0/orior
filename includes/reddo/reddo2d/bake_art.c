@@ -151,7 +151,7 @@ static void art_shape(const Bake *bake, VerbaLinea *line, const Reddo2dShape *sh
         break;
     default:
         mmgr_line_put(line, "<path d=\"");
-        mmgr_line_put_n(line, bake->skeleton->text + shape->data, shape->data_length);
+        mmgr_line_put_n(line, bake->skeleton->strings + shape->data, shape->data_length);
         mmgr_line_ch(line, '"');
         break;
     }

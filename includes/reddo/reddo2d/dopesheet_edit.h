@@ -87,8 +87,7 @@ void reddo2d_dopesheet_edit_ended(const Reddo2dDopesheetEditCfg *args);
 // A key that comes onto another key of its timeline takes its place, as in Spine. The line of the statement of each key
 // after the edit goes into `lines_out`, REDDO2D_NONE for a key that the edit deletes.
 //
-// The answer is 1. It is 0 where a cell or a read fails, and for a text that this edit does not take. That is a text
-// with two times that a write keeps as one, and a move of an event key with a string
+// The answer is 1. It is 0 where a cell or a read fails, and for a text with two times that a write keeps as one
 int reddo2d_dopesheet_edit_made(const Reddo2dDopesheetEditCfg *args);
 // The edit `edit` put into `skeleton`: 1, or 0 where a cell fails, and the skeleton is then as it was. With `back` 1
 // the edit goes out of the skeleton again

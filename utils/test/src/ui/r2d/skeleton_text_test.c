@@ -75,9 +75,9 @@ static void seen_used(const Reddo2dSkeleton *skeleton, void *context)
     {
         // the text of the skeleton is there for the whole use, after a use inside it too
         const unsigned int *const text = skeleton->events[0].text;
-        seen->same =
-            (text[1] == length_of(seen->string)) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = skeleton->text + text[0],
-                                                                .other = seen->string, .bytes = text[1]) == 0);
+        seen->same = (text[1] == length_of(seen->string)) &&
+                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = skeleton->strings + text[0], .other = seen->string,
+                                 .bytes = text[1]) == 0);
     }
 }
 

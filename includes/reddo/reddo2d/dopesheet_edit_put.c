@@ -4,7 +4,7 @@
 // edit to the next is here too.
 //
 // The records of the segments go in whole. Each other record moves its line by the lines that the edit adds before it,
-// in one pass of the tables. The place of a text of a record moves by the bytes that the edit adds before its line
+// in one pass of the tables
 #include "dopesheet_edit.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -123,56 +123,41 @@ static unsigned int put_line(const EditPut *put, unsigned int line)
     return line + dopesheet_shift_found(put->shifts, put->runs, line).lines;
 }
 
-// the line of a record moved, and the `count` texts at `text` of that line, each a place and a length
-static void put_record(const EditPut *put, unsigned int *line, unsigned int *text, unsigned int count)
-{
-    const DopesheetShift shift = dopesheet_shift_found(put->shifts, put->runs, *line);
-    *line += shift.lines;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        // a record with no text there has the length 0, and its place stays
-        text[2u * at] += (text[(2u * at) + 1u] != 0u) ? shift.bytes : 0u;
-    }
-}
-
 // the lines of each table but the keys moved
 static void put_tables(const EditPut *put)
 {
     Reddo2dSkeleton *const skeleton = put->skeleton;
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
-        put_record(put, &skeleton->bones[at].line, NULL, 0u);
+        skeleton->bones[at].line = put_line(put, skeleton->bones[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.slots; at += 1u)
     {
-        put_record(put, &skeleton->slots[at].line, NULL, 0u);
+        skeleton->slots[at].line = put_line(put, skeleton->slots[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.skins; at += 1u)
     {
-        put_record(put, &skeleton->skins[at].line, NULL, 0u);
+        skeleton->skins[at].line = put_line(put, skeleton->skins[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
-        put_record(put, &skeleton->constraints[at].line, NULL, 0u);
+        skeleton->constraints[at].line = put_line(put, skeleton->constraints[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
-        put_record(put, &skeleton->attachments[at].line, skeleton->attachments[at].text, 2u);
+        skeleton->attachments[at].line = put_line(put, skeleton->attachments[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.shapes; at += 1u)
     {
-        Reddo2dShape *const shape = &skeleton->shapes[at];
-        unsigned int text[2] = {shape->data, shape->data_length};
-        put_record(put, &shape->line, text, 1u);
-        shape->data = text[0];
+        skeleton->shapes[at].line = put_line(put, skeleton->shapes[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.events; at += 1u)
     {
-        put_record(put, &skeleton->events[at].line, skeleton->events[at].text, 2u);
+        skeleton->events[at].line = put_line(put, skeleton->events[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.tags; at += 1u)
     {
-        put_record(put, &skeleton->tags[at].line, NULL, 0u);
+        skeleton->tags[at].line = put_line(put, skeleton->tags[at].line);
     }
     for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
     {
@@ -192,7 +177,7 @@ static void put_keys(const EditPut *put)
     const Reddo2dAnimation *const animation = &skeleton->animations[put->edit->animation];
     for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
     {
-        put_record(put, &skeleton->keys[at].line, skeleton->keys[at].text, 1u);
+        skeleton->keys[at].line = put_line(put, skeleton->keys[at].line);
     }
     for (unsigned int at = 0u; (put->turns_count != 0u) && (at < animation->keys); at += 1u)
     {

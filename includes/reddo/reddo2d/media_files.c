@@ -305,7 +305,7 @@ void reddo2d_media_files_sounded(const Reddo2dMediaFilesCfg *args)
         const unsigned int place =
             (text[1] != 0u)
                 ? EMBED_CALL(reddo2d_media_files.found, Reddo2dMediaFilesCfg, .kind = REDDO2D_MEDIA_AUDIO,
-                             .files_read = args->files_read, .name = skeleton->text + text[0], .length = text[1])
+                             .files_read = args->files_read, .name = skeleton->strings + text[0], .length = text[1])
                 : REDDO2D_NONE;
         if (place != REDDO2D_NONE)
         {

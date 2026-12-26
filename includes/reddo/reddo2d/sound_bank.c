@@ -14,12 +14,12 @@
 static const char *const s_ends[] = {".wav", ".mp3", ".ogg", ""};
 #define BANK_ENDS ((unsigned int)(sizeof(s_ends) / sizeof(s_ends[0])))
 
-// the audio path of the event `event` in the text of `skeleton`, with its bytes in `length_out`
+// the audio path of the event `event` in the strings of `skeleton`, with its bytes in `length_out`
 static const char *bank_path(const Reddo2dSkeleton *skeleton, unsigned int event, unsigned int *length_out)
 {
     const unsigned int *const text = &skeleton->events[event].text[2u * REDDO2D_EVENT_AUDIO];
     *length_out = text[1];
-    return skeleton->text + text[0];
+    return skeleton->strings + text[0];
 }
 
 unsigned int reddo2d_sound_bank_found(const Reddo2dSoundBankCfg *args)

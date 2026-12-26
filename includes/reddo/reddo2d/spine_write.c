@@ -33,7 +33,7 @@ static SpineWriteText spine_named(const char *key, const char *name)
 // The text at the place and the length `text` of the text of the skeleton under the key `key`
 static SpineWriteText spine_placed(const SpineWrite *write, const char *key, const unsigned int *text)
 {
-    return (SpineWriteText){.key = key, .text = write->skeleton->text + text[0], .length = text[1]};
+    return (SpineWriteText){.key = key, .text = write->skeleton->strings + text[0], .length = text[1]};
 }
 
 // each byte `from` of the terminated `text` put as `to`, each found by a jump to it

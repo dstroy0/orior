@@ -195,8 +195,8 @@ static void attachments_checked(void)
                   (circle->color == 0xc03030ffu) && (circle->stroke == 0.0f) &&
                   (circle[1].kind == REDDO2D_SHAPE_PATH) && (circle[1].stroke == 2.0f) &&
                   (circle[1].data_length == 11u) &&
-                  EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_text + circle[1].data, .other = "M 0 0 L 4 4",
-                             .cap = 11u),
+                  EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_skeleton.strings + circle[1].data,
+                             .other = "M 0 0 L 4 4", .cap = 11u),
               "a region of shapes has its own name for an image, and each shape holds its numbers, color and pen");
     cli_check((box != NULL) && (box->type == REDDO2D_ATTACHMENT_BOUNDINGBOX) && (box->numbers == 8u) &&
                   (s_skeleton.numbers[box->first_number + 4u] == 24.0f) &&
@@ -233,10 +233,10 @@ static void constraints_checked(void)
                   near(sway->value[REDDO2D_PHYSICS_INERTIA_GLOBAL + 4u], 1.0),
               "a physics has one bone and no target, and takes the values of Spine that it leaves out");
     const Reddo2dEvent *const step = &s_skeleton.events[0];
-    cli_check(
-        near(step->value[REDDO2D_EVENT_INT], 3.0) && (step->text[1] == 9u) &&
-            EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_text + step->text[0], .other = "left foot", .cap = 9u),
-        "an event holds its values and the place of its quoted string");
+    cli_check(near(step->value[REDDO2D_EVENT_INT], 3.0) && (step->text[1] == 9u) &&
+                  EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_skeleton.strings + step->text[0],
+                             .other = "left foot", .cap = 9u),
+              "an event holds its values and the place of its quoted string");
     cli_check((s_skeleton.tags[0].from == 2u) && (s_skeleton.tags[0].to == 5u) &&
                   (s_skeleton.tags[0].direction == REDDO2D_TAG_PINGPONG),
               "a tag holds its frames and its direction");
