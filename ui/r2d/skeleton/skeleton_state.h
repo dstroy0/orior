@@ -42,6 +42,7 @@
 #include "skeleton_curve_drag.h"
 #include "skeleton_deform.h"
 #include "skeleton_drawn_row.h"
+#include "skeleton_due.h"
 #include "skeleton_editor.h"
 #include "skeleton_field.h"
 #include "skeleton_folder.h"
@@ -1526,6 +1527,48 @@ typedef struct
 // the pause in milliseconds between the last move of a box and its release that keeps the box
 #define SHEET_BOX_PAUSE_MS 250ULL
 
+// the weights that the stroke on show made
+typedef struct
+{
+    const Reddo2dEditWeights *made;
+} SkeletonWeightsStroke;
+
+// the record of the place `target` in the high half and the timeline in the low half
+#define SYNC_PAIR(target_, timeline_) ((((unsigned long long)(target_)) << 32u) | (unsigned long long)(timeline_))
+
+// The image preview of the tree. `node` is the node of the row `row` under the pointer, REDDO2D_NONE where the row has
+// no image. `rest_ms` is the end of its rest, 0 for none. `showing` is 1 from the end of a rest until the pointer goes
+// off the tree.
+//
+// `attachment` is the attachment of the node in the pose on show, and `slot` its `slot`. `drawn` is 1 while the pixels
+// hold its image, and `box` has the covered box of them
+#define PICTURE_REST_MS 600ULL
+
+#define PATHS_FOUND_VERTEX 1u
+
+#define PATHS_FOUND_INSERTED 2u
+
+#define PATHS_FOUND_DELETED 3u
+
+#define PATHS_FOUND_REFUSED 4u
+
+// what the read of a press of New did: nothing, a knot kept in the editor, a knot written, or the close of the path.
+// Last comes a vertex of a polygon deleted, where the text keeps its vertices
+#define NEW_NONE 0u
+
+#define NEW_KEPT 1u
+
+#define NEW_WRITTEN 2u
+
+#define NEW_CLOSED 3u
+
+#define NEW_DELETED 4u
+
+// the milliseconds between two poses of a play, one refresh of a display at 60 Hz
+#define PLAYBACK_STEP_MS 16ULL
+
+#define TRANSFORMS_BONES 1u
+
 // the records, each through a pointer that cannot write
 typedef struct
 {
@@ -1650,6 +1693,22 @@ typedef struct
     const Reddo2dEditVertices *compensate_made;
     const Reddo2dEditVertices *deform_taken;
     const unsigned int *rows_staying;
+    const char (*bone_lengths)[R2D_SKELETON_FIELD_BYTES];
+    const R2dSkeletonConstraintPicks *constraint_picks_last;
+    const R2dSkeletonGhost *ghosts_spare;
+    const unsigned int *keys_under;
+    const float *mesh_borders;
+    const Reddo2dEditVertices *paths_made;
+    const unsigned int *paths_sources;
+    const Reddo2dEditVertices *paths_taken;
+    const unsigned int *sync_count;
+    const unsigned long long *sync_curves;
+    const Reddo2dEditDrag *transforms_alone;
+    const unsigned long long *weights_copied_picks;
+    const Reddo2dEditMesh *weights_kept;
+    const SkeletonWeightsStroke *weights_stroked;
+    const unsigned int *weights_welds;
+    const R2dSkeletonWeightsWork *weights_work;
 } SkeletonState;
 
 #endif
