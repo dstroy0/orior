@@ -316,6 +316,7 @@ unsigned int skeleton_statement_read(SkeletonRead *read, const StatementWord *wo
     case SKELETON_BODY:
         if (end)
         {
+            read->skeleton->attachments[read->attachment].end_line = read->line;
             read->block = SKELETON_SKIN;
             return REDDO2D_READ;
         }
@@ -326,6 +327,11 @@ unsigned int skeleton_statement_read(SkeletonRead *read, const StatementWord *wo
     case SKELETON_SKIN:
         if (end)
         {
+            // a run of lines of a skin has no record of the skin
+            if (read->skin < read->skeleton->count.skins)
+            {
+                read->skeleton->skins[read->skin].end_line = read->line;
+            }
             read->block = SKELETON_TOP;
             return REDDO2D_READ;
         }

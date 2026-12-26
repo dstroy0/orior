@@ -140,6 +140,7 @@ static void put_tables(const EditPut *put)
     for (unsigned int at = 0u; at < skeleton->count.skins; at += 1u)
     {
         skeleton->skins[at].line = put_line(put, skeleton->skins[at].line);
+        skeleton->skins[at].end_line = put_line(put, skeleton->skins[at].end_line);
     }
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
@@ -148,6 +149,7 @@ static void put_tables(const EditPut *put)
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
         skeleton->attachments[at].line = put_line(put, skeleton->attachments[at].line);
+        skeleton->attachments[at].end_line = put_line(put, skeleton->attachments[at].end_line);
     }
     for (unsigned int at = 0u; at < skeleton->count.shapes; at += 1u)
     {

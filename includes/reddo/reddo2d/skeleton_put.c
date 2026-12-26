@@ -392,47 +392,18 @@ static unsigned int put_names_lost(const SkeletonPut *put, Reddo2dNameKey *lost)
     return count;
 }
 
-// the place past the last of `links` links from `first`, 0 for none
-static unsigned int put_links_end(unsigned int first, unsigned int links)
+// The links of the constraints that go out into `ends_out`, from the first to past the last. The links of the
+// constraints are in the order of their lines, and those of a run lie together. With no such constraint the run is
+// empty, before the links of the next constraint or after those of the last one
+static void put_links_found(const SkeletonPut *put, unsigned int *ends_out)
 {
-    return (links != 0u) ? (first + links) : 0u;
-}
-
-// The links of the constraints that go out into `ends_out`, from the first to past the last. The links of a text lie in
-// the order of its lines, and thus they are one run. With no such constraint the run is empty, after the last link of a
-// line before `line`
-static void put_links_found(const SkeletonPut *put, unsigned int line, unsigned int *ends_out)
-{
-    const Reddo2dSkeleton *const skeleton = put->skeleton;
+    const Reddo2dConstraint *const constraints = put->skeleton->constraints;
     const SkeletonPutTable *const table = &put->tables[SKELETON_PUT_CONSTRAINTS];
-    const Reddo2dConstraint *const constraints = skeleton->constraints;
-    if (table->gone != 0u)
-    {
-        const Reddo2dConstraint *const last = &constraints[table->first + table->gone - 1u];
-        ends_out[0] = constraints[table->first].first_link;
-        ends_out[1] = last->first_link + last->links;
-        return;
-    }
-    unsigned int end = (table->first == 0u) ? 0u
-                                            : put_links_end(constraints[table->first - 1u].first_link,
-                                                            constraints[table->first - 1u].links);
-    for (unsigned int at = 0u; at < skeleton->count.skins; at += 1u)
-    {
-        const Reddo2dSkin *const skin = &skeleton->skins[at];
-        const unsigned int own = (skin->line < line) ? put_links_end(skin->first_link, skin->links) : 0u;
-        end = (own > end) ? own : end;
-    }
-    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
-    {
-        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
-        const int before = attachment->line < line;
-        const unsigned int own = before ? put_links_end(attachment->first_link, attachment->links) : 0u;
-        const unsigned int bind = before ? put_links_end(attachment->first_bind_link, attachment->binds) : 0u;
-        end = (own > end) ? own : end;
-        end = (bind > end) ? bind : end;
-    }
-    ends_out[0] = end;
-    ends_out[1] = end;
+    const unsigned int past = table->first + table->gone;
+    const Reddo2dConstraint *const last = (past != 0u) ? &constraints[past - 1u] : NULL;
+    const unsigned int end = (last != NULL) ? (last->first_link + last->links) : 0u;
+    ends_out[0] = (table->first < *table->count) ? constraints[table->first].first_link : end;
+    ends_out[1] = (table->gone != 0u) ? end : ends_out[0];
 }
 
 // the records of `bytes` bytes at `table` from the place `end` to before `count`, moved by `added` places
@@ -502,40 +473,50 @@ static void put_line_moved(unsigned int *line, unsigned int from, unsigned int a
     *line += (*line >= from) ? added : 0u;
 }
 
-// each line of a record of the skeleton from the line `from` on moved by `added` lines
-static void put_lines_moved(const SkeletonPut *put, unsigned int from, unsigned int added)
+void skeleton_lines_moved(Reddo2dSkeleton *skeleton, unsigned int from, unsigned int added)
 {
-    Reddo2dSkeleton *const skeleton = put->skeleton;
-    for (unsigned int each = 0u; each < SKELETON_PUT_TABLES; each += 1u)
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
-        const SkeletonPutTable *const table = &put->tables[each];
-        for (unsigned int at = table->first + table->gone; at < *table->count; at += 1u)
-        {
-            const unsigned int line = put_line_at(table, at) + added;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = table->table + (at * table->bytes) + table->line, .src = &line,
-                       .bytes = sizeof(line));
-        }
+        put_line_moved(&skeleton->bones[at].line, from, added);
     }
-    for (unsigned int at = 0u; at < skeleton->count.skins; at += 1u)
+    for (unsigned int at = 0u; at < skeleton->count.slots; at += 1u)
     {
-        put_line_moved(&skeleton->skins[at].line, from, added);
+        put_line_moved(&skeleton->slots[at].line, from, added);
     }
-    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
-        put_line_moved(&skeleton->attachments[at].line, from, added);
+        put_line_moved(&skeleton->constraints[at].line, from, added);
+    }
+    for (unsigned int at = 0u; at < skeleton->count.events; at += 1u)
+    {
+        put_line_moved(&skeleton->events[at].line, from, added);
+    }
+    for (unsigned int at = 0u; at < skeleton->count.tags; at += 1u)
+    {
+        put_line_moved(&skeleton->tags[at].line, from, added);
     }
     for (unsigned int at = 0u; at < skeleton->count.shapes; at += 1u)
     {
         put_line_moved(&skeleton->shapes[at].line, from, added);
     }
+    for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
+    {
+        put_line_moved(&skeleton->keys[at].line, from, added);
+    }
+    for (unsigned int at = 0u; at < skeleton->count.skins; at += 1u)
+    {
+        put_line_moved(&skeleton->skins[at].line, from, added);
+        put_line_moved(&skeleton->skins[at].end_line, from, added);
+    }
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        put_line_moved(&skeleton->attachments[at].line, from, added);
+        put_line_moved(&skeleton->attachments[at].end_line, from, added);
+    }
     for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
     {
         put_line_moved(&skeleton->animations[at].line, from, added);
         put_line_moved(&skeleton->animations[at].end_line, from, added);
-    }
-    for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
-    {
-        put_line_moved(&skeleton->keys[at].line, from, added);
     }
 }
 
@@ -630,7 +611,7 @@ static void put_records(const Reddo2dSkeletonCfg *args, const SkeletonPut *put, 
     if (lines_come != args->lines_count)
     {
         // the difference wraps below 0 as unsigned, and a line plus it wraps back
-        put_lines_moved(put, args->line + args->lines_count, lines_come - args->lines_count);
+        skeleton_lines_moved(skeleton, args->line + args->lines_count, lines_come - args->lines_count);
     }
     if ((constraints->gone + constraints->come) != 0u)
     {
@@ -746,7 +727,7 @@ static unsigned int put_run(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *mad
         made->count.names = count;
         fits = skeleton_run_resolved(made, args->text) == REDDO2D_READ;
         lost_count = put_names_lost(&put, lost);
-        put_links_found(&put, args->line, links);
+        put_links_found(&put, links);
     }
     fits = fits && put_changed_names(&put, lost, lost_count, 0) && (!put.loses || put_places_turned(&put, links, 0)) &&
            ((skeleton->count.links - (links[1] - links[0]) + made->count.links) <= skeleton->room.links) &&
@@ -779,6 +760,13 @@ unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args)
     }
     Reddo2dSkeleton made;
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &made);
+    const unsigned int skin = skeleton_put_skin_found(args->skeleton, args->line, args->lines_count);
+    if (skin != REDDO2D_NONE)
+    {
+        answer = skeleton_put_skinned(args, &made, skin);
+        g_platform_guard->buf_release(cell, args->owner);
+        return answer;
+    }
     SkeletonRead read = {
         .skeleton = &made, .text = args->text, .walk = 1u, .line = args->line - 1u, .headed = 1, .block = SKELETON_TOP};
     answer = skeleton_walked(&read, 0u, args->length);

@@ -128,6 +128,22 @@ void skeleton_keys_filled(Reddo2dSkeleton *skeleton, unsigned int place);
 // The order of two keys in the table of keys: by timeline, then by target and time. The keys of the draw order and of
 // the events go by time, then by target (skeleton.c)
 int skeleton_key_order(const void *left, const void *right);
+// The `slot` of the attachment `attachment`, its name in the `slot`, its image, the end of a clip, and the values that
+// it leaves out. The answer is REDDO2D_READ, or a refusal (skeleton_resolve.c)
+unsigned int skeleton_attachment_headed(const Reddo2dSkeleton *skeleton, Reddo2dAttachment *attachment);
+// The same for each attachment of the tables, with the lists of its body checked and its bones found. The answer is
+// REDDO2D_READ, or a refusal at the line in `line_out` (skeleton_resolve.c)
+unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out);
+// The attachments put in their order after a change of the table, with the parent of each linked mesh found again. The
+// answer is REDDO2D_READ, or a refusal (skeleton.c)
+unsigned int skeleton_attachments_sorted(Reddo2dSkeleton *skeleton, const CellOwner *owner);
+// each line of a record of `skeleton` from the line `from` on moved by `added` lines (skeleton_put.c)
+void skeleton_lines_moved(Reddo2dSkeleton *skeleton, unsigned int from, unsigned int added);
+// The skin that has the `lines` lines from the line `line` on inside of its block, REDDO2D_NONE for none. Then the run
+// of `args` put into that skin, through the tables of `made`, which hold no record. The answer is that of
+// reddo2d_skeleton_put (skeleton_put_skin.c)
+unsigned int skeleton_put_skin_found(const Reddo2dSkeleton *skeleton, unsigned int line, unsigned int lines);
+unsigned int skeleton_put_skinned(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *made, unsigned int skin);
 // The attachments and the keys of a skeleton put in their order again after a change of the places that they hold. A
 // table that is in order stays as it is. The answer is REDDO2D_READ. Else the skeleton is not whole, and only a read of
 // the text makes it so (skeleton.c)

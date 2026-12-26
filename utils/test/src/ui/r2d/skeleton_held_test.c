@@ -308,6 +308,40 @@ static void run_checked(void)
     view_ended(key);
 }
 
+// The writes inside of a skin, as r2d makes them: a statement with the end of its line, and a whole block
+static void skin_checked(void)
+{
+    static const char s_skinned[] = "skeleton t\nbone a\nslot a.s\nskin default\nattachment a.s.box boundingbox\n"
+                                    "vertices 0 0 1 0 1 1\nend\nattachment a.s.art region\nend\nanimation walk\n"
+                                    "time 0\na.rotate(deg 1)\nend\n";
+    file_written("skel/skin.skeleton", s_skinned);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/skin.skeleton", key_text);
+    const unsigned int first = 12u;
+    (void)keys_held(key, &first, 1u, 0);
+    r2d_skeleton_held.released();
+    static const char s_head[] = "attachment a.s.art region x 3 y 4";
+    const ViewInput head = {.type = VIEW_REPLACE,
+                            .text = s_head,
+                            .length = sizeof(s_head) - 1u,
+                            .from = {7ULL, 0ULL},
+                            .to = {7ULL, 25ULL},
+                            .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(key, &head) && view_holds(key, s_head) && kept_stands(key),
+              "a write of the statement of an attachment changes its record, and no read comes");
+    static const char s_block[] = "attachment a.s.box boundingbox\nvertices 0 0 2 0 2 2 0 2\nend";
+    const ViewInput block = {.type = VIEW_REPLACE,
+                             .text = s_block,
+                             .length = sizeof(s_block) - 1u,
+                             .from = {4ULL, 0ULL},
+                             .to = {6ULL, 3ULL},
+                             .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(key, &block) && view_holds(key, s_block) && kept_stands(key) &&
+                  (skeleton_text_kept(key)->count.attachments == 2u),
+              "a write of the vertices of an attachment does the same");
+    view_ended(key);
+}
+
 static void picked_checked(void)
 {
     file_written("skel/picked.skeleton", s_hero);
@@ -452,6 +486,7 @@ int program_main(int word_count, char **words)
     replace_checked();
     picked_checked();
     run_checked();
+    skin_checked();
     large_checked();
     return room_ended(&room);
 }

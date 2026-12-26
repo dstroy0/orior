@@ -39,6 +39,7 @@ unsigned int skeleton_attachment_read(SkeletonRead *read, const StatementWord *w
     }
     attachment->skin = read->skin;
     attachment->line = read->line;
+    attachment->end_line = read->line;
     attachment->first_shape = skeleton->count.shapes;
     attachment->first_number = skeleton->count.numbers;
     attachment->parent = REDDO2D_NONE;
@@ -71,6 +72,7 @@ unsigned int skeleton_placeholder_read(SkeletonRead *read, const StatementWord *
     attachment->type = REDDO2D_ATTACHMENT_PLACEHOLDER;
     attachment->skin = REDDO2D_NONE;
     attachment->line = read->line;
+    attachment->end_line = read->line;
     attachment->first_shape = skeleton->count.shapes;
     attachment->first_number = skeleton->count.numbers;
     attachment->parent = REDDO2D_NONE;

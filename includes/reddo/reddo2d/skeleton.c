@@ -394,44 +394,46 @@ static int skeleton_key_strings_put(Reddo2dSkeleton *skeleton, const char *text)
     return put;
 }
 
-// whether each two of the `count` records of `size` bytes at `records` next to each other are in the order `order`
+// Whether the `count` records of `size` bytes at `records` are in the order `order`. `ties` is 1 where two records can
+// be the same in it
 static int skeleton_in_order(const void *records, unsigned int count, size_t size,
-                             int (*order)(const void *left, const void *right))
+                             int (*order)(const void *left, const void *right), int ties)
 {
     const unsigned char *const bytes = (const unsigned char *)records;
     int ordered = 1;
     for (unsigned int at = 1u; ordered && (at < count); at += 1u)
     {
-        ordered = order(bytes + ((at - 1u) * size), bytes + (at * size)) <= 0;
+        ordered = order(bytes + ((at - 1u) * size), bytes + (at * size)) < (ties ? 1 : 0);
     }
     return ordered;
 }
 
+unsigned int skeleton_attachments_sorted(Reddo2dSkeleton *skeleton, const CellOwner *owner)
+{
+    const size_t size = sizeof(Reddo2dAttachment);
+    const unsigned int same =
+        skeleton_in_order(skeleton->attachments, skeleton->count.attachments, size, skeleton_attachment_order, 0)
+            ? 0u
+            : statement_sorted(skeleton->attachments, skeleton->count.attachments, size, skeleton_attachment_order,
+                               owner);
+    if (same != 0u)
+    {
+        return (same == REDDO2D_NONE) ? REDDO2D_NO_CELL : REDDO2D_TWICE;
+    }
+    // the names of the parents lie in the table of strings after the read
+    unsigned int line = 0u;
+    return skeleton_linked_resolved(skeleton, skeleton->strings, &line);
+}
+
 unsigned int skeleton_places_sorted(Reddo2dSkeleton *skeleton, const CellOwner *owner)
 {
-    unsigned int line = 0u;
-    if (!skeleton_in_order(skeleton->attachments, skeleton->count.attachments, sizeof(Reddo2dAttachment),
-                           skeleton_attachment_order))
-    {
-        if (statement_sorted(skeleton->attachments, skeleton->count.attachments, sizeof(Reddo2dAttachment),
-                             skeleton_attachment_order, owner) == REDDO2D_NONE)
-        {
-            return REDDO2D_NO_CELL;
-        }
-        // the names of the parents lie in the table of strings after the read
-        const unsigned int answer = skeleton_linked_resolved(skeleton, skeleton->strings, &line);
-        if (answer != REDDO2D_READ)
-        {
-            return answer;
-        }
-    }
-    int whole = 1;
+    int whole = skeleton_attachments_sorted(skeleton, owner) == REDDO2D_READ;
     for (unsigned int at = 0u; whole && (at < skeleton->count.animations); at += 1u)
     {
         const Reddo2dAnimation *const animation = &skeleton->animations[at];
         Reddo2dKey *const keys = &skeleton->keys[animation->first_key];
         whole =
-            skeleton_in_order(keys, animation->keys, sizeof(Reddo2dKey), skeleton_key_order) ||
+            skeleton_in_order(keys, animation->keys, sizeof(Reddo2dKey), skeleton_key_order, 1) ||
             (statement_sorted(keys, animation->keys, sizeof(Reddo2dKey), skeleton_key_order, owner) != REDDO2D_NONE);
     }
     return whole ? REDDO2D_READ : REDDO2D_NO_CELL;

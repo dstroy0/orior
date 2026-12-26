@@ -293,77 +293,86 @@ static unsigned int skeleton_sequence_checked(const Reddo2dAttachment *attachmen
     return whole ? REDDO2D_READ : REDDO2D_RANGE;
 }
 
-// Each attachment with its `slot`, its name in the `slot`, its image, the end of a clip, and the values that it leaves
-// out. A mesh and a path have their lists checked. The answer is REDDO2D_READ, or a refusal at the line in `line_out`
-static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out)
+unsigned int skeleton_attachment_headed(const Reddo2dSkeleton *skeleton, Reddo2dAttachment *attachment)
 {
-    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    unsigned int cut = 0u;
+    const unsigned int place = skeleton_front(skeleton, attachment->name, REDDO2D_SKELETON_SLOT, &cut);
+    if (place == REDDO2D_NONE)
     {
-        Reddo2dAttachment *const attachment = &skeleton->attachments[at];
-        *line_out = attachment->line;
-        unsigned int cut = 0u;
-        const unsigned int place = skeleton_front(skeleton, attachment->name, REDDO2D_SKELETON_SLOT, &cut);
-        if (place == REDDO2D_NONE)
+        return REDDO2D_NAME_UNKNOWN;
+    }
+    attachment->slot = REDDO2D_SKELETON_INDEX(place);
+    // the name in the `slot` is the rest of the chain after the dot, which the bytes after it fill with 0
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = attachment->name, .src = attachment->name + cut + 1u,
+               .bytes = REDDO2D_CHAIN_BYTES - cut - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = attachment->name + REDDO2D_CHAIN_BYTES - cut - 1u, .val = 0,
+               .bytes = cut + 1u);
+    attachment->end_slot = REDDO2D_NONE;
+    if ((attachment->type == REDDO2D_ATTACHMENT_CLIPPING) && (attachment->path[0] != '\0'))
+    {
+        const unsigned int end = skeleton_place(skeleton, attachment->path);
+        if ((end == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(end) != REDDO2D_SKELETON_SLOT))
         {
             return REDDO2D_NAME_UNKNOWN;
         }
-        attachment->slot = REDDO2D_SKELETON_INDEX(place);
-        // the name in the `slot` is the rest of the chain after the dot, which the bytes after it fill with 0
-        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = attachment->name, .src = attachment->name + cut + 1u,
-                   .bytes = REDDO2D_CHAIN_BYTES - cut - 1u);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = attachment->name + REDDO2D_CHAIN_BYTES - cut - 1u, .val = 0,
-                   .bytes = cut + 1u);
-        const int region = attachment->type == REDDO2D_ATTACHMENT_REGION;
-        const int clip = attachment->type == REDDO2D_ATTACHMENT_CLIPPING;
-        const int polygon = (attachment->type == REDDO2D_ATTACHMENT_BOUNDINGBOX) || clip;
-        // a `boundingbox`, a clip or a path with no body has no vertices, as New of Spine makes one
-        const int empty = (attachment->numbers == 0u) && (attachment->lengths == 0u) && (attachment->links == 0u) &&
-                          (attachment->binds == 0u);
-        const unsigned int cornered =
-            (polygon && !empty) ? skeleton_polygon_resolved(skeleton, text, attachment) : REDDO2D_READ;
-        if (cornered != REDDO2D_READ)
-        {
-            return cornered;
-        }
-        attachment->end_slot = REDDO2D_NONE;
-        if (clip && (attachment->path[0] != '\0'))
-        {
-            const unsigned int end = skeleton_place(skeleton, attachment->path);
-            if ((end == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(end) != REDDO2D_SKELETON_SLOT))
-            {
-                return REDDO2D_NAME_UNKNOWN;
-            }
-            attachment->end_slot = REDDO2D_SKELETON_INDEX(end);
-        }
-        const int mesh = attachment->type == REDDO2D_ATTACHMENT_MESH;
-        const int imaged = region || mesh || (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH);
-        if (imaged && (attachment->path[0] == '\0'))
-        {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = attachment->path, .src = attachment->name,
-                       .bytes = REDDO2D_CHAIN_BYTES);
-        }
-        skeleton_values_filled(attachment->value, attachment->given,
-                               skeleton_rules(SKELETON_RULES_ATTACHMENT)->defaults, REDDO2D_ATTACHMENT_VALUES);
-        // An attachment that gives no color takes the color of its type in Spine, and the editor draws it in that
-        // color. A placeholder has no rules of its own
-        const int colored = (attachment->given & (1u << REDDO2D_ATTACHMENT_COLOR)) != 0u;
-        if (!colored && (attachment->type != REDDO2D_ATTACHMENT_PLACEHOLDER))
-        {
-            attachment->value[REDDO2D_ATTACHMENT_COLOR] =
-                skeleton_rules(SKELETON_RULES_REGION + attachment->type)->defaults[REDDO2D_ATTACHMENT_COLOR];
-        }
-
-        unsigned int answer = skeleton_sequence_checked(attachment);
-        answer = ((answer == REDDO2D_READ) && mesh) ? skeleton_mesh_resolved(skeleton, text, attachment) : answer;
-        answer = ((attachment->type == REDDO2D_ATTACHMENT_PATH) && !empty)
-                     ? skeleton_path_resolved(skeleton, text, attachment)
-                     : answer;
-        if (answer != REDDO2D_READ)
-        {
-            return answer;
-        }
+        attachment->end_slot = REDDO2D_SKELETON_INDEX(end);
     }
-    return REDDO2D_READ;
+    const int imaged = (attachment->type == REDDO2D_ATTACHMENT_REGION) ||
+                       (attachment->type == REDDO2D_ATTACHMENT_MESH) ||
+                       (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH);
+    if (imaged && (attachment->path[0] == '\0'))
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = attachment->path, .src = attachment->name,
+                   .bytes = REDDO2D_CHAIN_BYTES);
+    }
+    skeleton_values_filled(attachment->value, attachment->given, skeleton_rules(SKELETON_RULES_ATTACHMENT)->defaults,
+                           REDDO2D_ATTACHMENT_VALUES);
+    // An attachment that gives no color takes the color of its type in Spine, and the editor draws it in that
+    // color. A placeholder has no rules of its own
+    const int colored = (attachment->given & (1u << REDDO2D_ATTACHMENT_COLOR)) != 0u;
+    if (!colored && (attachment->type != REDDO2D_ATTACHMENT_PLACEHOLDER))
+    {
+        attachment->value[REDDO2D_ATTACHMENT_COLOR] =
+            skeleton_rules(SKELETON_RULES_REGION + attachment->type)->defaults[REDDO2D_ATTACHMENT_COLOR];
+    }
+    return skeleton_sequence_checked(attachment);
+}
+
+// The lists of the body of an attachment checked by its type. The answer is REDDO2D_READ, or a refusal
+static unsigned int skeleton_attachment_bodied(Reddo2dSkeleton *skeleton, const char *text,
+                                               Reddo2dAttachment *attachment)
+{
+    // a `boundingbox`, a clip or a path with no body has no vertices, as New of Spine makes one
+    const int empty = (attachment->numbers == 0u) && (attachment->lengths == 0u) && (attachment->links == 0u) &&
+                      (attachment->binds == 0u);
+    if (attachment->type == REDDO2D_ATTACHMENT_MESH)
+    {
+        return skeleton_mesh_resolved(skeleton, text, attachment);
+    }
+    if (empty)
+    {
+        return REDDO2D_READ;
+    }
+    if (attachment->type == REDDO2D_ATTACHMENT_PATH)
+    {
+        return skeleton_path_resolved(skeleton, text, attachment);
+    }
+    const int polygon =
+        (attachment->type == REDDO2D_ATTACHMENT_BOUNDINGBOX) || (attachment->type == REDDO2D_ATTACHMENT_CLIPPING);
+    return polygon ? skeleton_polygon_resolved(skeleton, text, attachment) : REDDO2D_READ;
+}
+
+unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, const char *text, unsigned int *line_out)
+{
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < skeleton->count.attachments); at += 1u)
+    {
+        Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+        *line_out = attachment->line;
+        answer = skeleton_attachment_headed(skeleton, attachment);
+        answer = (answer == REDDO2D_READ) ? skeleton_attachment_bodied(skeleton, text, attachment) : answer;
+    }
+    return answer;
 }
 
 // The name at the place `at` of the text `text` into `name`, or `fallback` where the attachment gives none. The answer

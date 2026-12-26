@@ -13,7 +13,8 @@
 
 // the bytes of the cell past the tables that their alignment can take, and with no more of them the tables get no room
 #define TEXT_SPARE 256u
-// the new bones, `slot` records, constraints, events and tags of each kind that the tables take before the next read
+// The new records of each kind that the tables take before the next read. The kinds are the bones, the `slot` records,
+// the constraints, the events, the tags, the attachments and the shapes
 #define TEXT_RECORDS 16u
 
 // The skeleton that r2d keeps: its cell with the room of it, and the serial of its text. `reads` is 1 where that text
@@ -76,6 +77,8 @@ static int text_kept_read(const char *text, unsigned long long length)
     counts.constraints = text_records_more(counts.constraints, REDDO2D_CONSTRAINTS);
     counts.events = text_records_more(counts.events, REDDO2D_EVENTS);
     counts.tags = text_records_more(counts.tags, REDDO2D_ANIMATIONS);
+    counts.attachments = text_records_more(counts.attachments, REDDO2D_ATTACHMENTS);
+    counts.shapes = text_records_more(counts.shapes, REDDO2D_SHAPES);
     counts.names = counts.bones + counts.slots + counts.skins + counts.constraints + counts.events + counts.animations;
     // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
     const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);

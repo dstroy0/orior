@@ -291,8 +291,8 @@ typedef struct
     double value[REDDO2D_SLOT_VALUES];
 } Reddo2dSlot;
 
-// A skin: its name, the places of the names that its keys give in the table of links, and its line. Last is 1 where an
-// export takes it, as `Export` of Spine
+// A skin: its name, the places of the names that its keys give in the table of links, and its line. Then comes
+// 1 where an export takes it, as `Export` of Spine. Last is the line of its `end`
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -300,6 +300,7 @@ typedef struct
     unsigned int links;
     unsigned int line;
     unsigned int exported;
+    unsigned int end_line;
 } Reddo2dSkin;
 
 // A constraint: its kind, its chain, and the chain of its target with the place of the target. Then its bones in the
@@ -319,8 +320,8 @@ typedef struct
 
 // An attachment: its type, its name in the `slot`, the image that `path` names, or for a clip the `slot` where it
 // ends. Then the places of its `slot` and its skin, its shapes, and its x and y in the table of numbers. Last come its
-// given values and its line. The chain of the file is the chain of the `slot`, a dot, and the name. A placeholder has
-// the skin REDDO2D_NONE, and so the sort puts it after each attachment of a skin.
+// given values, its line, and the last line of its body. The chain of the file is the chain of the `slot`, a dot, and
+// the name. A placeholder has the skin REDDO2D_NONE, and so the sort puts it after each attachment of a skin.
 //
 // A mesh holds its vertices in the numbers, as x and y of each. A vertex with weights holds the count of its bones,
 // then x, y and the weight for each bone. The bones of the weights are in the table of links, one for each weight.
@@ -360,6 +361,7 @@ typedef struct
     unsigned int text[4];
     unsigned int given;
     unsigned int line;
+    unsigned int end_line;
     double value[REDDO2D_ATTACHMENT_VALUES];
 } Reddo2dAttachment;
 
