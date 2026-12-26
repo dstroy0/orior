@@ -219,7 +219,7 @@ typedef struct
     char byte;
     Background *ground;
     unsigned int *pane_number_out;
-    const CliDoorPointer *pointed;
+    const PointerDrive *pointed;
     const TopMenuTool *top_tools;
     unsigned long long time_ms;
 } GuiWindowCtx;

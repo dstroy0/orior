@@ -14,6 +14,7 @@
 #include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
+#include "../../../../includes/window/input_lines.h"
 
 // the setting of a retained macro and the setting of its keys, each with the name of the macro after it
 #define MACRO_KEY "macro."
@@ -158,22 +159,8 @@ void cli_macro_commands_taken(const ViewInput *input)
     const unsigned long long size =
         typed ? input->length : cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_MACRO_BYTES});
     VerbaLinea line = {s_text + s_length, sizeof(s_text) - s_length, 0ULL};
-    mmgr_line_put(&line, typed ? "text " : "key ");
-    // the bytes up to each backslash and each line break go whole, and then the two bytes that write it
-    unsigned long long at = 0ULL;
-    while (at < size)
-    {
-        const unsigned long long plain = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                    .text = text + at, .at = 0ULL, .size = size - at, .set = "\\\n");
-        (void)mmgr_line_put_n(&line, text + at, plain);
-        at += plain;
-        if (at < size)
-        {
-            mmgr_line_put(&line, (text[at] == '\n') ? "\\n" : "\\\\");
-            at += 1ULL;
-        }
-    }
-    mmgr_line_ch(&line, '\n');
+    input_line_put(
+        &(InputLineCfg){.put = &line, .type = typed ? INPUT_LINE_TEXT : INPUT_LINE_KEY, .text = text, .size = size});
     if (mmgr_line_finish(&line) == 0ULL)
     {
         s_text[s_length] = '\0';
@@ -200,58 +187,29 @@ static int macro_record(const CliViewCommandsCfg *args)
 
 // ---- the play ----
 
-// `size` bytes of the line `text` into `out`, with each backslash gone and the byte that it wrote in place. The bytes
-// that the call wrote. `out` has a byte for each byte of the line, and one more
-static unsigned long long macro_line_read(const char *text, unsigned long long size, char *out)
-{
-    unsigned long long length = 0ULL;
-    unsigned long long at = 0ULL;
-    while (at < size)
-    {
-        const unsigned long long plain = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                    .text = text + at, .at = 0ULL, .size = size - at, .set = "\\");
-        memor.cpy(&(MemoriaCfg){.dst = out + length, .src = text + at, .bytes = plain});
-        length += plain;
-        at += plain;
-        if (at < size)
-        {
-            // a backslash at the end of the line stands for itself
-            const char byte = (at + 1ULL < size) ? text[at + 1ULL] : '\\';
-            out[length] = (byte == 'n') ? '\n' : byte;
-            length += 1ULL;
-            at += 2ULL;
-        }
-    }
-    out[length] = '\0';
-    return length;
-}
-
 // each input of the macro `text`, `size` bytes, given to the view `key` once
 static void macro_inputs(const char *key, const char *text, unsigned long long size)
 {
     unsigned long long at = 0ULL;
     while (at < size)
     {
-        const unsigned long long length = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                     .text = text + at, .at = 0ULL, .size = size - at, .set = "\n");
-        const int typed = cellul.starts(&(CatenaFinitaCfg){.src = text + at, .other = "text ", .cap = length});
-        const int keyed = cellul.starts(&(CatenaFinitaCfg){.src = text + at, .other = "key ", .cap = length});
-        if (typed || keyed)
+        char line[CLI_MACRO_BYTES];
+        InputLine read = {0};
+        at += input_line_read(&(InputLineCfg){
+            .text = text + at, .size = size - at, .out = line, .capacity = sizeof(line), .line = &read});
+        if (read.type == INPUT_LINE_NONE)
         {
-            char line[CLI_MACRO_BYTES];
-            const unsigned long long before = typed ? (sizeof("text ") - 1u) : (sizeof("key ") - 1u);
-            const unsigned long long bytes = macro_line_read(text + at + before, length - before, line);
-            const ViewInput input = typed ? (ViewInput){.type = VIEW_TEXT, .text = line, .length = bytes}
-                                          : (ViewInput){.type = EDITOR_VIEW_KEY, .name = line};
-            char why[ERR_MSG_MAX_LEN];
-            VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-            if (!cli_column_input(key, &input))
-            {
-                (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &input,
-                                 .err_msg = &err_msg);
-            }
+            continue;
         }
-        at += length + 1ULL;
+        const ViewInput input = (read.type == INPUT_LINE_TEXT)
+                                    ? (ViewInput){.type = VIEW_TEXT, .text = line, .length = read.length}
+                                    : (ViewInput){.type = EDITOR_VIEW_KEY, .name = line};
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        if (!cli_column_input(key, &input))
+        {
+            (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &input, .err_msg = &err_msg);
+        }
     }
 }
 

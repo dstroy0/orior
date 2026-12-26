@@ -19,21 +19,21 @@
 static int window_pointer_drive(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
-    const CliDoorPointer *const pointed = args->pointed;
+    const PointerDrive *const pointed = args->pointed;
     const unsigned int hand =
-        (pointed->hand != NULL) ? EMBED_CALL(gui_hands.named, GuiHandsCfg, .name = pointed->hand, .make = 1) : 0u;
+        (pointed->hand != NULL) ? EMBED_CALL(window_hands.named, WindowHandsCfg, .name = pointed->hand, .make = 1) : 0u;
     if ((pointed->hand != NULL) && (hand == 0u))
     {
         return 0;
     }
-    EMBED_CALL(gui_hands.verb, GuiHandsCfg, .hand = hand, .pointed = pointed);
-    if (pointed->verb == CLI_DOOR_POINTER_OFF)
+    EMBED_CALL(window_hands.verb, WindowHandsCfg, .hand = hand, .pointed = pointed);
+    if (pointed->verb == POINTER_DRIVE_OFF)
     {
         EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = (hand != 0u));
         return 1;
     }
     Rect rect = {0, 0, 0, 0};
-    if ((pointed->verb == CLI_DOOR_POINTER_TO) &&
+    if ((pointed->verb == POINTER_DRIVE_TO) &&
         !EMBED_CALL(window_control_rect, GuiWindowCtx, .window_read = window, .key = pointed->type,
                     .name = pointed->name, .rect_out = &rect))
     {
@@ -41,8 +41,8 @@ static int window_pointer_drive(const GuiWindowCtx *args)
     }
     // a glide owes a frame for its first step
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = ((pointed->verb == CLI_DOOR_POINTER_TO) && (pointed->speed != 0u)));
-    return EMBED_CALL(gui_hands.drive, GuiHandsCfg, .hand = hand, .pointed = pointed, .x = window->pointer.x,
+               .on = ((pointed->verb == POINTER_DRIVE_TO) && (pointed->speed != 0u)));
+    return EMBED_CALL(window_hands.drive, WindowHandsCfg, .hand = hand, .pointed = pointed, .x = window->pointer.x,
                       .y = window->pointer.y, .to_x = rect.x + (rect.width / 2), .to_y = rect.y + (rect.height / 2));
 }
 
@@ -61,7 +61,7 @@ int window_command_run(const GuiWindowCtx *args)
                    .item = args->item, .console = (args->item != NULL) && args->item->console);
     const int keyed = cli_item_commands_key_taken() != NULL;
     const int terminal = cli_item_commands_terminal_taken();
-    const CliDoorPointer *const pointed = cli_door_commands_pointer_taken();
+    const PointerDrive *const pointed = cli_door_commands_pointer_taken();
     const CliDoorAsk *const asked = cli_door_commands_ask_taken();
     if (pointed != NULL)
     {

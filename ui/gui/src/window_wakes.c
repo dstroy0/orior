@@ -61,7 +61,7 @@ unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args)
         chrome[WINDOW_CHROME_WAKE_BEAD],
         // the overseer's next tick while it has a record, or the next half blink while a dot blinks
         EMBED_CALL(cli_overseer.due_ms, CliOverseerCfg, .now_ms = now_ms),
-        gui_hands.due_ms(),
+        window_hands.due_ms(),
         // the quick open asks for its rows again while the read of the tree runs
         EMBED_CALL(cli_quick.deadline_ms, CliQuickCfg, .at = 0u),
         // the Database tool's grid reads the rows the view reaches

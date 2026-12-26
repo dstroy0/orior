@@ -452,7 +452,7 @@ void window_leave(const InputHandlerCfg *args)
 {
     const WindowWindow *const window = args->window;
     // the window's own pointer, while a test moves it, does not leave with the system's cursor
-    if (gui_hands.state()->own)
+    if (window_hands.state()->own)
     {
         return;
     }

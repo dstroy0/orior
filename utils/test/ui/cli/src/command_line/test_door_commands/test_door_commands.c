@@ -183,8 +183,7 @@ static const struct
     int (*send)(const CliSessionsCfg *args);
     int (*step)(const CliSessionsCfg *args);
     void (*refused)(const CliSessionsCfg *args);
-} s_test_sessions = {join_given,         join_given,         session_list_given,
-                     session_send_given, session_step_given, refused_given};
+} s_test_sessions = {join_given, join_given, session_list_given, session_send_given, session_step_given, refused_given};
 
 #define cli_view_commands s_test_view
 #define notice_post notice_given
@@ -408,14 +407,14 @@ void test_the_question_of_the_dialog_is_read_off_the_words(void)
 void test_the_pointer_reads_its_verbs(void)
 {
     TEST_ASSERT_EQUAL_INT(1, ran("pointer", WORDS("300", "260")));
-    const CliDoorPointer *pointer = cli_door_commands_pointer_taken();
+    const PointerDrive *pointer = cli_door_commands_pointer_taken();
     TEST_ASSERT_NOT_NULL(pointer);
-    TEST_ASSERT_TRUE((pointer->verb == CLI_DOOR_POINTER_MOVE) && (pointer->hand == NULL));
+    TEST_ASSERT_TRUE((pointer->verb == POINTER_DRIVE_MOVE) && (pointer->hand == NULL));
     TEST_ASSERT_TRUE((pointer->x[0] == 300) && (pointer->y[0] == 260));
     TEST_ASSERT_NULL(cli_door_commands_pointer_taken());
     TEST_ASSERT_EQUAL_INT(1, ran("pointer", WORDS("--as", "robot", "click", "right")));
     pointer = cli_door_commands_pointer_taken();
-    TEST_ASSERT_TRUE((pointer->verb == CLI_DOOR_POINTER_CLICK) && (pointer->button == BUTTON_RIGHT));
+    TEST_ASSERT_TRUE((pointer->verb == POINTER_DRIVE_CLICK) && (pointer->button == BUTTON_RIGHT));
     TEST_ASSERT_EQUAL_STRING("robot", pointer->hand);
     TEST_ASSERT_EQUAL_INT(1, ran("pointer", WORDS("drag", "1", "2", "3", "4")));
     pointer = cli_door_commands_pointer_taken();
@@ -432,7 +431,7 @@ void test_the_pointer_reads_its_verbs(void)
     TEST_ASSERT_EQUAL_INT(1, ran("pointer", WORDS("to", "grip")));
     TEST_ASSERT_EQUAL_UINT(GLIDE_SPEED, cli_door_commands_pointer_taken()->speed);
     TEST_ASSERT_EQUAL_INT(1, ran("pointer", WORDS("off")));
-    TEST_ASSERT_EQUAL_UINT(CLI_DOOR_POINTER_OFF, cli_door_commands_pointer_taken()->verb);
+    TEST_ASSERT_EQUAL_UINT(POINTER_DRIVE_OFF, cli_door_commands_pointer_taken()->verb);
 }
 
 void test_the_pointer_refuses_words_that_it_does_not_know(void)

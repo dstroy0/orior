@@ -1,23 +1,25 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// gui_hands.c: the hands, their glides and the queue of the inputs that they make (gui_hands.h)
-#include "gui_hands.h"
-#include "window_texts.h"
+// window_hands.c: the hands, their glides and the queue of the inputs that they make (window_hands.h)
+#include "window_hands.h"
+#include "../base/arith/arith.h"
+#include "../base/system_calls/system_calls.h"
+#include "stages.h"
 
-static GuiHands s_hands;
+static WindowHands s_hands;
 
 typedef struct
 {
     unsigned int hand;
     const Input *input;
-} GuiHandsCtx;
+} WindowHandsCtx;
 
-const GuiHands *gui_hands_state(void)
+const WindowHands *window_hands_state(void)
 {
     return &s_hands;
 }
 
-void gui_hands_begin(void)
+void window_hands_begin(void)
 {
     for (unsigned int at = 0u; at < WINDOW_HANDS; at += 1u)
     {
@@ -32,13 +34,13 @@ void gui_hands_begin(void)
     }
 }
 
-unsigned int gui_hands_named(const GuiHandsCfg *args)
+unsigned int window_hands_named(const WindowHandsCfg *args)
 {
     unsigned int free_hand = 0u;
     for (unsigned int at = 0u; at < WINDOW_HANDS; at += 1u)
     {
-        const GuiHand *const hand = &s_hands.hands[at];
-        if (hand->used && cellul.eq(&(CatenaFinitaCfg){.src = hand->name, .other = args->name, .cap = LABEL_MAX_LEN}))
+        const WindowHand *const hand = &s_hands.hands[at];
+        if (hand->used && cellul.eq(&(CatenaFinitaCfg){.src = hand->name, .other = args->name, .cap = NAME_MAX_LEN}))
         {
             return at + 1u;
         }
@@ -51,7 +53,7 @@ unsigned int gui_hands_named(const GuiHandsCfg *args)
     {
         return 0u;
     }
-    GuiHand *const hand = &s_hands.hands[free_hand - 1u];
+    WindowHand *const hand = &s_hands.hands[free_hand - 1u];
     VerbaLinea name = {hand->name, sizeof(hand->name), 0ULL};
     mmgr_line_put(&name, args->name);
     if (mmgr_line_finish(&name) == 0ULL)
@@ -66,13 +68,13 @@ unsigned int gui_hands_named(const GuiHandsCfg *args)
     return free_hand;
 }
 
-int gui_hands_track(const GuiHandsCfg *args)
+int window_hands_track(const WindowHandsCfg *args)
 {
     if ((args->hand == 0u) || (args->hand > WINDOW_HANDS) || !s_hands.hands[args->hand - 1u].used)
     {
         return 0;
     }
-    GuiHand *const hand = &s_hands.hands[args->hand - 1u];
+    WindowHand *const hand = &s_hands.hands[args->hand - 1u];
     if (args->on)
     {
         hand->x = args->x;
@@ -83,13 +85,13 @@ int gui_hands_track(const GuiHandsCfg *args)
     return 1;
 }
 
-void gui_hands_verb(const GuiHandsCfg *args)
+void window_hands_verb(const WindowHandsCfg *args)
 {
     if (args->hand == 0u)
     {
-        s_hands.own = args->pointed->verb != CLI_DOOR_POINTER_OFF;
+        s_hands.own = args->pointed->verb != POINTER_DRIVE_OFF;
     }
-    else if (args->pointed->verb == CLI_DOOR_POINTER_OFF)
+    else if (args->pointed->verb == POINTER_DRIVE_OFF)
     {
         s_hands.hands[args->hand - 1u].used = 0;
         s_hands.hands[args->hand - 1u].shown = 0;
@@ -98,7 +100,7 @@ void gui_hands_verb(const GuiHandsCfg *args)
 
 // The input `input` of the pointer `hand` put last on the queue. The view's thread takes it as the system's own after
 // the step. Returns 1, or 0 where the queue is full
-static int gui_hands_put(const GuiHandsCtx *args)
+static int window_hands_put(const WindowHandsCtx *args)
 {
     if (s_hands.driven_count >= WINDOW_DRIVEN)
     {
@@ -110,9 +112,9 @@ static int gui_hands_put(const GuiHandsCtx *args)
     return 1;
 }
 
-int gui_hands_drive(const GuiHandsCfg *args)
+int window_hands_drive(const WindowHandsCfg *args)
 {
-    const CliDoorPointer *const pointed = args->pointed;
+    const PointerDrive *const pointed = args->pointed;
     const unsigned int hand = args->hand;
     // the pointer is where the last input on the queue puts it, as the view's thread has not taken it yet
     const Input *last = NULL;
@@ -125,29 +127,29 @@ int gui_hands_drive(const GuiHandsCfg *args)
     const int resting_y = (hand == 0u) ? args->y : s_hands.hands[hand - 1u].y;
     const int x = (last != NULL) ? last->x : resting_x;
     const int y = (last != NULL) ? last->y : resting_y;
-    if (pointed->verb == CLI_DOOR_POINTER_TO)
+    if (pointed->verb == POINTER_DRIVE_TO)
     {
         if (pointed->speed == 0u)
         {
-            return EMBED_CALL(gui_hands_put, GuiHandsCtx, .hand = hand,
+            return EMBED_CALL(window_hands_put, WindowHandsCtx, .hand = hand,
                               .input = &(Input){.type = INPUT_MOVED, .x = args->to_x, .y = args->to_y});
         }
         s_hands.glide[hand] =
-            (GuiGlide){1, args->to_x, args->to_y, pointed->speed, clock_milliseconds(), (float)x, (float)y};
+            (WindowGlide){1, args->to_x, args->to_y, pointed->speed, clock_milliseconds(), (float)x, (float)y};
         return 1;
     }
-    if (pointed->verb == CLI_DOOR_POINTER_WHEEL)
+    if (pointed->verb == POINTER_DRIVE_WHEEL)
     {
-        return EMBED_CALL(gui_hands_put, GuiHandsCtx, .hand = hand,
+        return EMBED_CALL(window_hands_put, WindowHandsCtx, .hand = hand,
                           .input = WHEEL_INPUT(x, y, pointed->rows, pointed->rows * WHEEL_UNITS, 0));
     }
-    if (pointed->verb == CLI_DOOR_POINTER_MOVE)
+    if (pointed->verb == POINTER_DRIVE_MOVE)
     {
-        return EMBED_CALL(gui_hands_put, GuiHandsCtx, .hand = hand,
+        return EMBED_CALL(window_hands_put, WindowHandsCtx, .hand = hand,
                           .input = &(Input){.type = INPUT_MOVED, .x = pointed->x[0], .y = pointed->y[0]});
     }
     // a press, a move to each place of a drag, a release, and the menu's gesture after a release of the right button
-    const int drag = pointed->verb == CLI_DOOR_POINTER_DRAG;
+    const int drag = pointed->verb == POINTER_DRIVE_DRAG;
     const unsigned int button = drag ? BUTTON_LEFT : pointed->button;
     if ((s_hands.driven_count + (drag ? pointed->places + 2u : 3u)) > WINDOW_DRIVEN)
     {
@@ -155,38 +157,38 @@ int gui_hands_drive(const GuiHandsCfg *args)
     }
     int to_x = x;
     int to_y = y;
-    if (pointed->verb != CLI_DOOR_POINTER_RELEASE)
+    if (pointed->verb != POINTER_DRIVE_RELEASE)
     {
-        (void)EMBED_CALL(gui_hands_put, GuiHandsCtx, .hand = hand,
+        (void)EMBED_CALL(window_hands_put, WindowHandsCtx, .hand = hand,
                          .input = &(Input){.type = INPUT_DOWN, .x = x, .y = y, .button = button});
     }
     for (unsigned int place = 0u; drag && (place < pointed->places); place += 1u)
     {
         to_x = pointed->x[place];
         to_y = pointed->y[place];
-        (void)EMBED_CALL(gui_hands_put, GuiHandsCtx, .hand = hand,
+        (void)EMBED_CALL(window_hands_put, WindowHandsCtx, .hand = hand,
                          .input = &(Input){.type = INPUT_MOVED, .x = to_x, .y = to_y});
     }
-    if (pointed->verb == CLI_DOOR_POINTER_PRESS)
+    if (pointed->verb == POINTER_DRIVE_PRESS)
     {
         return 1;
     }
-    (void)EMBED_CALL(gui_hands_put, GuiHandsCtx, .hand = hand,
+    (void)EMBED_CALL(window_hands_put, WindowHandsCtx, .hand = hand,
                      .input = &(Input){.type = INPUT_UP, .x = to_x, .y = to_y, .button = button});
     if (button == BUTTON_RIGHT)
     {
-        (void)EMBED_CALL(gui_hands_put, GuiHandsCtx, .hand = hand,
+        (void)EMBED_CALL(window_hands_put, WindowHandsCtx, .hand = hand,
                          .input = &(Input){.type = INPUT_MENU, .x = x, .y = y, .button = button});
     }
     return 1;
 }
 
-void gui_hands_glide(void)
+void window_hands_glide(void)
 {
     const unsigned long long now_ms = clock_milliseconds();
     for (unsigned int hand = 0u; hand <= WINDOW_HANDS; hand += 1u)
     {
-        GuiGlide *const glide = &s_hands.glide[hand];
+        WindowGlide *const glide = &s_hands.glide[hand];
         if (!glide->active)
         {
             continue;
@@ -216,13 +218,13 @@ void gui_hands_glide(void)
             glide->y += (down * covered) / left;
         }
         // Round the place to the client's pixel.
-        (void)EMBED_CALL(gui_hands_put, GuiHandsCtx, .hand = hand,
+        (void)EMBED_CALL(window_hands_put, WindowHandsCtx, .hand = hand,
                          .input =
                              &(Input){.type = INPUT_MOVED, .x = (int)(glide->x + 0.5f), .y = (int)(glide->y + 0.5f)});
     }
 }
 
-unsigned long long gui_hands_due_ms(void)
+unsigned long long window_hands_due_ms(void)
 {
     for (unsigned int hand = 0u; hand <= WINDOW_HANDS; hand += 1u)
     {
@@ -234,12 +236,12 @@ unsigned long long gui_hands_due_ms(void)
     return 0ULL;
 }
 
-void gui_hands_cut(const GuiHandsCfg *args)
+void window_hands_cut(const WindowHandsCfg *args)
 {
     s_hands.driven_count = (args->count < s_hands.driven_count) ? args->count : s_hands.driven_count;
 }
 
-Color *gui_hands_picture(const GuiHandsCfg *args)
+Color *window_hands_picture(const WindowHandsCfg *args)
 {
     return s_hands.hands[args->hand - 1u].picture;
 }

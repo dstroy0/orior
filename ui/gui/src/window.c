@@ -161,7 +161,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     gui_redraw.begin();
     gui_caret.begin();
     gui_chord.clear();
-    gui_hands.begin();
+    window_hands.begin();
     cli_door_commands_begin();
     EMBED_CALL(gui_minimap.init, GuiMinimapCfg);
     EMBED_CALL(gui_hover.init, GuiHoverCfg);
@@ -851,7 +851,7 @@ static void window_input_called(const GuiWindowInputTypeCfg *args)
     {
         EMBED_CALL(window_pointer_track, GuiWindowCtx, .window = window, .x = input->x, .y = input->y, .on = 1);
     }
-    else if ((input->type == INPUT_LEFT) && !gui_hands.state()->own)
+    else if ((input->type == INPUT_LEFT) && !window_hands.state()->own)
     {
         EMBED_CALL(window_pointer_track, GuiWindowCtx, .window = window, .on = 0);
     }
@@ -905,7 +905,7 @@ static void window_hand_track(const GuiWindowCtx *args)
                                                      .x = args->x, .y = args->y)
                                         : POINTER_ARROW;
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = EMBED_CALL(gui_hands.track, GuiHandsCfg, .hand = args->hand, .x = args->x, .y = args->y,
+               .on = EMBED_CALL(window_hands.track, WindowHandsCfg, .hand = args->hand, .x = args->x, .y = args->y,
                                 .shape = shape, .on = args->on));
 }
 
@@ -1087,7 +1087,7 @@ static void window_step_called(const GuiWindowCfg *args)
     WindowWindow *const window = args->window;
     // each command owes the frame that window_command_named gives it
     (void)reach_take(&(ReachCfg){.run = window_command_asked});
-    gui_hands.glide();
+    window_hands.glide();
     EMBED_CALL(window_answers_step, GuiWindowCtx, .window_read = window);
     if (EMBED_ATOMIC_LOAD(&s_window_colored) != 0u)
     {
