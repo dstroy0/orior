@@ -215,6 +215,8 @@ int khw_form_kept_left(const KhwAnswered *kept, int answered, const KhwAnswered 
 unsigned int khw_forms_runless(KhwAnswered **forms, unsigned int count);
 void khw_fields_queried(KhwAnswered *form);
 int khw_kernel_read(void);
+// The register that the .ksc of the part names fixed `name`, `run answers <n> fixed <name>`. It is KHW_FIXED_NONE where
+// the .ksc names none
 unsigned int khw_fixed_register(const char *name);
 // The runs of `form`, gathered from `turned`, one entry for each bit up to KHW_TURN_LAST. An entry is 1 where the turn
 // of the bit changed the answer. The runs are the adjacent turned bits, cut where the fields that the part names end:
@@ -277,9 +279,6 @@ int khw_wide_frame_fields_read(KhwAnswered *form);
 // address, a predicate or an immediate run keeps its runs. The second stage then writes each register of its settings
 // into the whole field. The return is the count of fields, or 0 where `form` is no frame form
 unsigned int khw_frame_fields_read(KhwAnswered *form);
-void khw_wide_frame_registers_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage);
-void khw_ladder_registers_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage);
-void khw_wide_registers_read(KhwAnswered *wide_form, unsigned int at, const KhwStaged *stage);
 unsigned int khw_run_settings(const KhwAnswered *form, unsigned int stage, unsigned int run, unsigned int *settings);
 // The register fields of `form`, each once, into `first` and `bits`, KHW_RUNS of each. A register field is a field of
 // the .ksc as wide as `register last` that holds a run of the form. In the encoding of the form, it holds a register

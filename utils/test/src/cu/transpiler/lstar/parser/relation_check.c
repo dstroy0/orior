@@ -451,7 +451,7 @@ static void ladder_registers_checked(void)
     stage.word[0][0] = 3u;
     stage.word[0][1] = 5u;
     const unsigned long long answered[3][2] = {{5ULL, 8ULL}, {8ULL, 10ULL}, {6ULL, 8ULL}};
-    khw_ladder_registers_read(&form, ladder_settings_answered(&stage, answered), &stage);
+    khw_ladder_registers_read(&form, &s_pool[ladder_settings_answered(&stage, answered)], &stage);
     check_that((form.phase == KHW_PHASE_CLASSIFIED) && (form.runs == 3u) && (form.first[0] == 16u) &&
                    (form.last[0] == 23u) && (form.place[0] == 2u) && (form.first[1] == 24u) && (form.last[1] == 31u) &&
                    (form.place[1] == 0u) && (form.first[2] == 32u) && (form.last[2] == 39u) && (form.place[2] == 1u),
@@ -844,7 +844,7 @@ static void wide_registers_checked(void)
             {expected, wide_half(first_twice, WIDE_LOW), wide_half(first_zero, WIDE_LOW)},
             {wide_half(second_twice, WIDE_LOW), expected, wide_half(second_zero, WIDE_LOW)},
             {third[0], third[1], third[2]}};
-        khw_wide_registers_read(&form, wide_settings_answered(&stage, answered), &stage);
+        khw_wide_registers_read(&form, &s_pool[wide_settings_answered(&stage, answered)], &stage);
         check_that((form.phase == KHW_PHASE_CLASSIFIED) && (form.runs == 4u) && (form.place[0] == WIDE_PLACE_ANSWER) &&
                        (form.first[0] == 16u) && (form.last[0] == 23u) && (form.place[1] == WIDE_PLACE_FIRST) &&
                        (form.place[2] == WIDE_PLACE_SECOND) &&
@@ -857,7 +857,7 @@ static void wide_registers_checked(void)
     (void)khw_turning_case(&form, &stage);
     const unsigned long long none[4][3] = {
         {1ULL, 2ULL, 3ULL}, {4ULL, 5ULL, 6ULL}, {7ULL, 8ULL, 9ULL}, {10ULL, 11ULL, 12ULL}};
-    khw_wide_registers_read(&form, wide_settings_answered(&stage, none), &stage);
+    khw_wide_registers_read(&form, &s_pool[wide_settings_answered(&stage, none)], &stage);
     check_that((form.phase == KHW_PHASE_VOID) && (form.runs == 4u),
                "registers: a wide form with no run at a place of its tuple reads void, its operands kept");
     khw_round_emptied();
@@ -1015,7 +1015,8 @@ static void wide_frame_fields_checked(void)
     // the load: the destination, the offset, and a modifier that answers one word with both settings
     const unsigned long long load_answered[3][2] = {
         {load_expected, turn[0]}, {load_expected, 0ULL}, {load_expected, load_expected}};
-    khw_wide_frame_registers_read(&form, wide_frame_stage_answered(&stage, 3u, load_answered, address), &stage);
+    khw_wide_frame_registers_read(&form,
+                                  &s_pool[wide_frame_stage_answered(&stage, 3u, load_answered, address)], &stage);
     check_that((form.phase == KHW_PHASE_CLASSIFIED) && (form.runs == 3u) &&
                    (form.place[0] == wide_frame_place_destination(WIDE_LOAD)) && (form.type[0] == KHW_TYPE_REGISTER) &&
                    (form.place[1] == wide_frame_place_address(WIDE_LOAD)) &&
@@ -1032,7 +1033,8 @@ static void wide_frame_fields_checked(void)
                                 (store_form.first[0] == 24u) &&
                                 (store_form.place[0] == wide_frame_place_address(WIDE_STORE));
     const unsigned long long store_answered[2][2] = {{store_expected, turn[0]}, {store_expected, turn[0]}};
-    khw_wide_frame_registers_read(&store_form, wide_frame_stage_answered(&store_stage, 2u, store_answered, address),
+    khw_wide_frame_registers_read(&store_form,
+                                  &s_pool[wide_frame_stage_answered(&store_stage, 2u, store_answered, address)],
                                   &store_stage);
     check_that(store_addressed && (store_form.phase == KHW_PHASE_CLASSIFIED) && (store_form.runs == 3u) &&
                    (store_form.place[1] == wide_frame_place_register(WIDE_STORE)) &&
@@ -1054,7 +1056,8 @@ static void wide_frame_fields_checked(void)
                    (khw_run_settings(&store_form, 1u, 5u, settings) == 0u) &&
                    (khw_run_settings(&store_form, 1u, 3u, settings) == 2u),
                "wide fields: the guard, the bit that negates it and the byte field take no setting");
-    khw_wide_frame_registers_read(&store_form, wide_frame_stage_answered(&store_stage, 2u, store_answered, address),
+    khw_wide_frame_registers_read(&store_form,
+                                  &s_pool[wide_frame_stage_answered(&store_stage, 2u, store_answered, address)],
                                   &store_stage);
     check_that((store_form.phase == KHW_PHASE_CLASSIFIED) && (store_form.runs == 4u) && (store_form.first[0] == 12u) &&
                    (store_form.type[0] == KHW_TYPE_PREDICATE) && (store_form.place[0] == KHW_PLACE_NONE) &&
@@ -1072,7 +1075,7 @@ static void wide_frame_fields_checked(void)
     const int parameter_unaddressed = !khw_wide_address_read(&parameter_form) && (parameter_form.runs == 2u);
     const unsigned long long parameter_answered[2][2] = {{parameter_expected, turn[0]}, {parameter_expected, 0ULL}};
     khw_wide_frame_registers_read(&parameter_form,
-                                  wide_frame_stage_answered(&parameter_stage, 2u, parameter_answered, address),
+                                  &s_pool[wide_frame_stage_answered(&parameter_stage, 2u, parameter_answered, address)],
                                   &parameter_stage);
     check_that(parameter_unaddressed && (parameter_form.phase == KHW_PHASE_CLASSIFIED) &&
                    (parameter_form.place[0] == wide_frame_place_destination(WIDE_PARAMETER)) &&
@@ -1082,7 +1085,8 @@ static void wide_frame_fields_checked(void)
     wide_frame_form_turned(&parameter_form, WIDE_PARAMETER, 0x00005800ff067b82ULL, 0x000e660000000a00ULL,
                            s_parameter_first, s_parameter_last, 2u);
     khw_wide_frame_registers_read(
-        &parameter_form, wide_frame_stage_answered(&parameter_stage, 2u, parameter_answered, address + 0x100ULL),
+        &parameter_form,
+        &s_pool[wide_frame_stage_answered(&parameter_stage, 2u, parameter_answered, address + 0x100ULL)],
         &parameter_stage);
     check_that(parameter_form.phase == KHW_PHASE_VOID,
                "wide fields: a parameter that answers the address of other cases reads void");
@@ -1092,7 +1096,8 @@ static void wide_frame_fields_checked(void)
                            4u);
     (void)khw_wide_address_read(&form);
     const unsigned long long void_answered[3][2] = {{1ULL, 2ULL}, {load_expected, 0ULL}, {3ULL, 3ULL}};
-    khw_wide_frame_registers_read(&form, wide_frame_stage_answered(&stage, 3u, void_answered, address), &stage);
+    khw_wide_frame_registers_read(&form,
+                                  &s_pool[wide_frame_stage_answered(&stage, 3u, void_answered, address)], &stage);
     check_that(form.phase == KHW_PHASE_VOID, "wide fields: a wide load with no destination reads void");
 
     // the cases of a question of a wide frame form, and of a product
@@ -1479,10 +1484,12 @@ int program_main(int argc, char **argv)
         // the fields of the instruction word from the part's .ksc beside its .khw
         const size_t stem = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = argv[1], .cap = PLATFORM_TEXT_TO_TERMINATOR);
         {
-            VerbaLinea buffer_line = mmgr_line_over(s_ksc_path, sizeof(s_ksc_path));
+            char ksc_path[1024];
+            VerbaLinea buffer_line = mmgr_line_over(ksc_path, sizeof(ksc_path));
             mmgr_line_put_max(&buffer_line, argv[1], (stem > 4u) ? (stem - 4u) : stem);
             mmgr_line_put(&buffer_line, ".ksc");
             (void)mmgr_line_finish(&buffer_line);
+            khw_part_fields_begun(ksc_path);
         }
         arranged_checked();
         free_checked();
