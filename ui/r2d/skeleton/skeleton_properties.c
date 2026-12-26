@@ -48,7 +48,7 @@ static int properties_grouped(unsigned int group, int setup, unsigned int *shown
     }
 }
 
-// the properties of a picked row that is no folder, no group and no file
+// the properties of a picked bone, `slot`, skin, constraint, animation or attachment
 static unsigned int properties_picked(const R2dSkeletonPropertiesCfg *args)
 {
     if (args->event)
