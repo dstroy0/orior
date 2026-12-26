@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_keys.c: the keys and the typed text of the window, and the focus that comes and goes (window_keys.h)
 #include "window_keys.h"
+#include "gui_frames.h"
 #include "gui_preferences.h"
 #include "gui_work.h"
 #include "window_commands.h"
@@ -9,6 +10,7 @@
 #include "window_frame.h"
 #include "window_menu_choices.h"
 #include "window_own.h"
+#include "window_view_frames.h"
 #include "window_view_inputs.h"
 #include "wordmark.h"
 
@@ -99,7 +101,7 @@ void window_key_take(const GuiWindowCtx *args)
     CliQuickChoice choice = {CLI_QUICK_CHOSE_NONE, "", {0ULL, 0ULL}, 0, "", ""};
     if (!symbol_box->open && !remote_box->open && !words_box->open &&
         EMBED_CALL(gui_quick.key, GuiQuickCfg, .frame = &window->frame, .name = name, .root = command_line_root(),
-                   .key = window_own_displayed_key(), .now_ms = clock_milliseconds(), .choice_out = &choice))
+                   .key = gui_frames.displayed_key(), .now_ms = clock_milliseconds(), .choice_out = &choice))
     {
         EMBED_CALL(window_quick_chosen, GuiWindowCtx, .window_read = window, .choice = &choice);
         gui_redraw.owe();
@@ -230,13 +232,13 @@ void window_key_take(const GuiWindowCtx *args)
     if ((menus_levels() == 0u) && !args->on &&
         terminal_tabs_key(&(TerminalTabsCfg){.name = name, .command_out = &terminal_command}))
     {
-        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
         return;
     }
     if (terminal_command != NULL)
     {
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = terminal_command);
-        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
         return;
     }
     CommandLineItem chosen;
@@ -271,7 +273,8 @@ void window_key_take(const GuiWindowCtx *args)
         EMBED_CALL(window_work.key, WorkCfg, .work = gui_work.here(), .frame = &window->frame, .name = name);
     if ((answer == (int)WORK_CURSOR) || (answer == (int)WORK_EDITED))
     {
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = answer == (int)WORK_EDITED);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(),
+                   .edited = answer == (int)WORK_EDITED);
     }
     if (answer != 0)
     {
@@ -282,7 +285,7 @@ void window_key_take(const GuiWindowCtx *args)
     {
         GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
         const int peeked = EMBED_CALL(gui_reference_peek.key, GuiReferencePeekCfg, .name = name,
-                                      .key = window_own_displayed_key(), .open_out = &open);
+                                      .key = gui_frames.displayed_key(), .open_out = &open);
         if (peeked == GUI_REFERENCE_PEEK_OPEN)
         {
             EMBED_CALL(window_file_open, GuiWindowCtx, .window_read = window_own_read(), .name = open.path,
@@ -341,13 +344,13 @@ void window_key_take(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_panels_take, GuiWindowCtx, .window_read = window);
         gui_redraw.owe();
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 1);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 1);
         return;
     }
     // the pages of a PDF file have no text for the key to move in, and it moves them
     if (EMBED_CALL(cli_preview_scroll.key, CliPreviewScrollCfg, .name = name))
     {
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 0);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 0);
         return;
     }
     const ViewInput keyed = {.type = EDITOR_VIEW_KEY, .name = name};
@@ -431,7 +434,7 @@ void window_text(const InputHandlerCfg *args)
     }
     if (terminal_tabs_text(&(TerminalTabsCfg){.bytes = args->input->text, .length = args->input->size}))
     {
-        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
         return;
     }
     // The view over the editor takes the text while it is there. A view that moved the cursor of the tab's view, or
@@ -440,7 +443,8 @@ void window_text(const InputHandlerCfg *args)
                                   .text = args->input->text, .length = args->input->size);
     if ((answer == (int)WORK_CURSOR) || (answer == (int)WORK_EDITED))
     {
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = answer == (int)WORK_EDITED);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(),
+                   .edited = answer == (int)WORK_EDITED);
     }
     if (answer != 0)
     {

@@ -3,11 +3,13 @@
 // window_file_opens.c: the files that the window opens, and the view that comes on display with each
 // (window_file_opens.h)
 #include "window_file_opens.h"
+#include "gui_frames.h"
 #include "gui_given.h"
 #include "window_commands.h"
 #include "window_frame.h"
 #include "window_own.h"
 #include "window_results.h"
+#include "window_view_frames.h"
 #include "window_view_inputs.h"
 
 // another view displayed, or none: the panels hidden, its frame built, the editor let go of the keys where none is, the
@@ -15,7 +17,7 @@
 void window_displayed(const GuiWindowCtx *args)
 {
     EMBED_CALL(window_panels_hide, GuiWindowCtx, .window_read = args->window_read);
-    EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 1);
+    EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 1);
     if (editor_view_displayed() < 0)
     {
         EMBED_CALL(window_own_editing, GuiWindowCtx, .on = 0);
@@ -136,7 +138,7 @@ void window_rename_accepted(const GuiWindowCtx *args)
 {
     const GuiRename *const symbol_box = EMBED_CALL(gui_rename.state, GuiRenameCfg, .box = GUI_RENAME_SYMBOL);
     const WindowWindow *const window = args->window_read;
-    const char *const key = window_own_displayed_key();
+    const char *const key = gui_frames.displayed_key();
     char path[PATH_MAX_LEN];
     const Position place = symbol_box->from;
     char name[NAME_MAX_LEN];

@@ -10,6 +10,7 @@
 #include "window_hits.h"
 #include "window_own.h"
 #include "window_settings.h"
+#include "window_view_frames.h"
 
 // The floated tool's system window on the view's thread. View, Open Tool Window in a Window, moves
 // one tool's pane out of the main window into a window of its own. The pane keeps its state, and draws through its
@@ -67,7 +68,7 @@ EMBED_INLINE void window_floated_terminal_pointed(const GuiWindowCtx *args)
     const TerminalTabsPressCfg pointed = {TERMINAL_HIT_PANE, view, row, column, 1u, 0, args->on};
     if (terminal_tabs_pointer(&pointed))
     {
-        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
     }
 }
 
@@ -173,7 +174,7 @@ static void window_floated_wheel(const InputHandlerCfg *args)
                     .y = args->input->y, .index = &view) == GUI_HIT_TERMINAL))
     {
         terminal_tabs_wheel(&(TerminalTabsCfg){.view = view, .notches = args->input->rows});
-        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
         return;
     }
     if (EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = window_floated_table(),
@@ -191,14 +192,14 @@ static void window_floated_key(const InputHandlerCfg *args)
     const int terminal = window_floated_terminal();
     if (terminal && terminal_tabs_key(&(TerminalTabsCfg){.name = args->input->name, .command_out = &terminal_command}))
     {
-        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
         return;
     }
     // a key of a command of the panel's menu runs that command as the window runs any command
     if (terminal_command != NULL)
     {
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window_read = window_own_read(), .name = terminal_command);
-        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
         return;
     }
     if (EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = window_floated_table(),
@@ -215,7 +216,7 @@ static void window_floated_text(const InputHandlerCfg *args)
     if (window_floated_terminal() &&
         terminal_tabs_text(&(TerminalTabsCfg){.bytes = args->input->text, .length = args->input->size}))
     {
-        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
         return;
     }
     if (EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = window_floated_table(),
@@ -269,7 +270,7 @@ EMBED_INLINE void window_floated_part_answered(const GuiWindowCtx *args)
 {
     if ((args->at == WORK_CURSOR) || (args->at == WORK_EDITED))
     {
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = args->at == WORK_EDITED);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = args->at == WORK_EDITED);
     }
     gui_redraw.owe();
     gui_floated.owe();
@@ -304,7 +305,7 @@ EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
     }
     else if (target == CLI_PREVIEW_OPEN_PLACE)
     {
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 0);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 0);
     }
     gui_redraw.owe();
     gui_floated.owe();
@@ -393,7 +394,7 @@ static void window_floated_part_wheel(const InputHandlerCfg *args)
     }
     if (EMBED_CALL(gui_preview.wheel, GuiPreviewCfg, .frame = &gui_floated.state()->frame, .rows = args->input->rows))
     {
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 0);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 0);
         gui_floated.owe();
     }
 }

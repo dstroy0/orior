@@ -3,6 +3,7 @@
 // window_results.c: what a command of the CLI left for the window to show (window_results.h)
 #include "window_results.h"
 #include "gui_chrome.h"
+#include "gui_frames.h"
 #include "gui_preferences.h"
 #include "gui_questions.h"
 #include "gui_work.h"
@@ -12,6 +13,7 @@
 #include "window_setting_values.h"
 #include "window_settings.h"
 #include "window_themes.h"
+#include "window_view_frames.h"
 
 // The box of the question that a command asked and no view shows yet. Its label names the words, and its empty field
 // shows an example of them. Enter runs the command with the words typed, a space between two of them
@@ -126,7 +128,7 @@ static void window_switch_shown(const GuiWindowCtx *args)
     if (EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->key, .words = s_rows, .count = 2u))
     {
         // the rows on display change, and the views build their frames again
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 0, .on = 0);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 0, .on = 0);
     }
     if (EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->key, .words = s_hints, .count = 2u))
     {
@@ -218,7 +220,7 @@ static void window_cursor_wish_done(const GuiWindowCtx *args)
     if ((wish & CLI_CURSOR_WISH_PLACED) != 0u)
     {
         EMBED_CALL(window_own_editing, GuiWindowCtx, .on = 1);
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 0, .on = 0);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 0, .on = 0);
     }
     if ((wish & CLI_CURSOR_WISH_CRUMBS) != 0u)
     {
@@ -270,7 +272,7 @@ static void window_symbol_wish_done(const GuiWindowCtx *args)
     }
     if ((wish & CLI_SYMBOL_WISH_RENAME) != 0u)
     {
-        (void)EMBED_CALL(gui_rename.open, GuiRenameCfg, .box = GUI_RENAME_SYMBOL, .key = window_own_displayed_key());
+        (void)EMBED_CALL(gui_rename.open, GuiRenameCfg, .box = GUI_RENAME_SYMBOL, .key = gui_frames.displayed_key());
     }
     if ((wish & CLI_SYMBOL_WISH_ACTIONS) != 0u)
     {

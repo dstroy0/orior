@@ -3,6 +3,7 @@
 // window_steps.c: the steps of a pass that write nothing to the window (window_steps.h)
 #include "window_steps.h"
 #include "gui_chrome.h"
+#include "gui_frames.h"
 #include "gui_given.h"
 #include "gui_work.h"
 #include "window_file_opens.h"
@@ -11,6 +12,7 @@
 #include "window_own.h"
 #include "window_results.h"
 #include "window_steps.h"
+#include "window_view_frames.h"
 #include "window_view_inputs.h"
 
 void window_comments_step(const GuiWindowCtx *args)
@@ -89,7 +91,7 @@ void window_plugin_panels(const GuiWindowCtx *args)
 void window_frame_telemetry(const GuiWindowCtx *args)
 {
     const ViewFrame *const frame = EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame;
-    const char *const view = window_own_displayed_key();
+    const char *const view = gui_frames.displayed_key();
     if (!cli_door_commands_telemetry() || (frame == NULL) || (view == NULL))
     {
         return;
@@ -153,7 +155,7 @@ void window_answers_step(const GuiWindowCtx *args)
     }
     if (terminal_tabs_step())
     {
-        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
     }
     EMBED_CALL(window_own_notebook_follow, GuiWindowCtx);
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg, .on = notices_step());

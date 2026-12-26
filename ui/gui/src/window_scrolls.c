@@ -3,10 +3,12 @@
 // window_scrolls.c: the scroll of the editor, and the presses and the drags of the scrollbars and of the terminal's top
 // edge (window_scrolls.h)
 #include "window_scrolls.h"
+#include "gui_frames.h"
 #include "gui_given.h"
 #include "window_bars.h"
 #include "window_frame.h"
 #include "window_own.h"
+#include "window_view_frames.h"
 
 // a line's height and a cell's width of the editor's code, in pixels at the frame's scale, into `line_out` and
 // `cell_out`
@@ -57,7 +59,7 @@ void window_scroll_step(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window_read = window);
     }
-    const char *const key = window_own_displayed_key();
+    const char *const key = gui_frames.displayed_key();
     if (!gui_scroll.state()->moving || (key == NULL) ||
         (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL) || (line <= 0) || (cell <= 0.0f))
     {
@@ -66,7 +68,7 @@ void window_scroll_step(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(gui_scroll.drag_send, GuiScrollCfg, .key = key))
     {
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 0, .on = 1);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 0, .on = 1);
         if (EMBED_CALL(gui_editor_table.state, GuiEditorCfg)->frame == NULL)
         {
             return;
@@ -75,7 +77,7 @@ void window_scroll_step(const GuiWindowCtx *args)
     unsigned long long left = 0ULL;
     if (EMBED_CALL(gui_scroll.step, GuiScrollCfg, .key = key, .line = line, .cell = cell, .left_out = &left))
     {
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 0, .on = 1);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 0, .on = 1);
     }
     EMBED_CALL(gui_scroll.placed, GuiScrollCfg, .line = line, .cell = cell, .left = left);
     EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window_read = window);

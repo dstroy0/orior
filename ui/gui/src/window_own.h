@@ -24,12 +24,8 @@ void window_own_settings_layout(const GuiWindowCtx *args);
 void window_own_split_follow(const GuiWindowCtx *args);
 // the terminal's panel laid out as its tabs are
 void window_own_terminal(const GuiWindowCtx *args);
-// the terminal's screens read again
-void window_own_terminal_take(const GuiWindowCtx *args);
 // the pane of the tool `at` opened, or closed where it shows
 void window_own_tool_toggle(const GuiWindowCtx *args);
-// the view on display taken anew, with its text changed where `edited`
-void window_own_view_take(const GuiWindowCtx *args);
 // the row of the tabs moved to show the tabs from `pixels`, between its ends
 void window_own_tabs_slide(const GuiWindowCtx *args);
 // the bar shown for a press at x, y in the top band while the claim has the bar away: 1 where it shows
@@ -68,8 +64,6 @@ void window_own_panes_follow(void);
 void window_own_saved_done(void);
 // the row of the tabs scrolls to the tab on display at the next frame
 void window_own_tabs_scroll(void);
-// the key of the view on display, NULL for none
-const char *window_own_displayed_key(void);
 // a key and a typed text, each taken as the main window takes its own
 void window_own_key(const InputHandlerCfg *args);
 void window_own_text(const InputHandlerCfg *args);

@@ -9,6 +9,7 @@
 #include "includes/program/command_line/commands.h"
 #include "includes/program/plugins/plugins.h"
 #include "ui/cli/src/editor/document_changes.h"
+#include "ui/gui/src/gui_frames.h"
 #include "ui/gui/src/gui_work.h"
 #include "ui/gui/src/window_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -72,6 +73,8 @@ static const char *displayed_key_given(void)
     return s_key_given;
 }
 
+static const GuiFramesNs s_test_frames = {.displayed_key = displayed_key_given};
+
 static int changes_given(const CliChangeCfg *args)
 {
     *args->count_out = s_change_count;
@@ -98,7 +101,7 @@ static const char *macro_text_given(void)
 
 #define cli_macro_commands_text macro_text_given
 #define window_own_read window_read_given
-#define window_own_displayed_key displayed_key_given
+#define gui_frames s_test_frames
 // A stand-in of a function of the window has the name of that function. The macro gives the function of the source
 // another name. A call of the source has its function in parentheses, and thus it reaches the stand-in
 static int(window_displayed_place)(const GuiWindowCtx *args);
@@ -111,7 +114,7 @@ static int(window_displayed_place)(const GuiWindowCtx *args);
 #define EMBED_CALL(entry_, ArgsType_, ...) (entry_)(&(ArgsType_){__VA_ARGS__})
 #include "ui/gui/src/window_item_states.c"
 #undef window_own_read
-#undef window_own_displayed_key
+#undef gui_frames
 #undef cli_macro_commands_text
 #undef window_displayed_place
 #undef cli_tab_commands_changed

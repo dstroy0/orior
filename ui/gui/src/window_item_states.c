@@ -4,6 +4,7 @@
 // display and the panes (window_item_states.h)
 #include "window_item_states.h"
 #include "gui_chrome.h"
+#include "gui_frames.h"
 #include "gui_work.h"
 #include "window_frame.h"
 #include "window_own.h"
@@ -52,7 +53,7 @@ static int window_displayed_file(const GuiWindowCtx *args)
 static int window_displayed_changes(const GuiWindowCtx *args)
 {
     (void)args;
-    const char *const displayed = window_own_displayed_key();
+    const char *const displayed = gui_frames.displayed_key();
     unsigned int count = 0u;
     if (displayed != NULL)
     {
@@ -101,7 +102,7 @@ int window_item_disabled(const CommandLineItem *item)
     {
         changed = changed || (editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) && cli_tab_commands_changed(key));
     }
-    const char *const displayed = window_own_displayed_key();
+    const char *const displayed = gui_frames.displayed_key();
     const int displayed_changed = (displayed != NULL) && cli_tab_commands_changed(displayed);
     // a step of the Debug pane's bar is off where the bar has it off
     DebugBarItem step;

@@ -3,6 +3,7 @@
 // window_presses.c: a press of each button on the window's parts, and its release (window_presses.h)
 #include "window_presses.h"
 #include "gui_chrome.h"
+#include "gui_frames.h"
 #include "gui_work.h"
 #include "window_bars.h"
 #include "window_commands.h"
@@ -14,6 +15,7 @@
 #include "window_own.h"
 #include "window_results.h"
 #include "window_scrolls.h"
+#include "window_view_frames.h"
 #include "window_view_inputs.h"
 
 static void window_group_press(const GuiWindowCtx *args)
@@ -34,7 +36,7 @@ static void window_group_press(const GuiWindowCtx *args)
 // a press on the box off its controls does nothing
 static void window_change_peek_pressed(const GuiWindowCtx *args)
 {
-    const char *const key = window_own_displayed_key();
+    const char *const key = gui_frames.displayed_key();
     gui_redraw.owe();
     if ((args->at == GUI_CHANGE_PEEK_REVERT) && (key != NULL))
     {
@@ -44,7 +46,7 @@ static void window_change_peek_pressed(const GuiWindowCtx *args)
         {
             notice_post(&(NoticesCfg){.text = why, .failed = 1});
         }
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 1);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 1);
         return;
     }
     if ((args->at == GUI_CHANGE_PEEK_PREVIOUS) || (args->at == GUI_CHANGE_PEEK_NEXT))
@@ -64,7 +66,7 @@ static void window_change_peek_pressed(const GuiWindowCtx *args)
 static int window_change_mark_pressed(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
-    const char *const key = window_own_displayed_key();
+    const char *const key = gui_frames.displayed_key();
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
     const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .size = size);
@@ -132,7 +134,7 @@ static void window_pressed(const GuiWindowCtx *args)
     case GUI_HIT_SUGGEST_ROW:
         servers_panels_accept(&(ServersPanelsCfg){.at = hit->index});
         EMBED_CALL(window_panels_take, GuiWindowCtx, .window_read = window);
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 1);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 1);
         return;
     case WINDOW_HIT_STATUS_NOTICE:
     case WINDOW_HIT_STATUS_SILENCE:
@@ -291,7 +293,8 @@ static void window_pressed(const GuiWindowCtx *args)
         EMBED_CALL(gui_press.work_hold, GuiPressCfg, .right = 0);
         if ((answer == (int)WORK_CURSOR) || (answer == (int)WORK_EDITED))
         {
-            EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = answer == (int)WORK_EDITED);
+            EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(),
+                       .edited = answer == (int)WORK_EDITED);
         }
         if (menus_levels() != levels)
         {
@@ -322,7 +325,7 @@ static void window_pressed(const GuiWindowCtx *args)
         }
         else if (target == CLI_PREVIEW_OPEN_PLACE)
         {
-            EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 0);
+            EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 0);
         }
         gui_redraw.owe();
         break;
@@ -401,7 +404,7 @@ static void window_work_right_press(const GuiWindowCtx *args)
     EMBED_CALL(gui_press.work_hold, GuiPressCfg, .right = 1);
     if ((answer == WORK_CURSOR) || (answer == WORK_EDITED))
     {
-        EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = answer == WORK_EDITED);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = answer == WORK_EDITED);
     }
     gui_redraw.owe();
 }
@@ -648,7 +651,7 @@ void window_release(const InputHandlerCfg *args)
             TERMINAL_HIT_PANE, released.index, released.row, released.column, gui_press.state()->clicks, 0, 1};
         if (terminal_tabs_pointer(&pointed))
         {
-            EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+            EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
         }
     }
     if (EMBED_CALL(gui_minimap.drag_end, GuiMinimapCfg))

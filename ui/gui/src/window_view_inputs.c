@@ -3,14 +3,16 @@
 // window_view_inputs.c: an input passed to the view on display, the view of a tab displayed, and the panels over the
 // editor (window_view_inputs.h)
 #include "window_view_inputs.h"
+#include "gui_frames.h"
 #include "window_file_opens.h"
 #include "window_own.h"
 #include "window_steps.h"
+#include "window_view_frames.h"
 
 // `view_input` passed to the view displayed, its frame built anew; `edited` where it can edit the text
 void window_view_input(const GuiWindowCtx *args)
 {
-    const char *const key = window_own_displayed_key();
+    const char *const key = gui_frames.displayed_key();
     if (key == NULL)
     {
         return;
@@ -22,7 +24,7 @@ void window_view_input(const GuiWindowCtx *args)
         (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = args->view_input,
                          .err_msg = &err_msg);
     }
-    EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = args->edited);
+    EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = args->edited);
     if (args->edited)
     {
         EMBED_CALL(window_frame_telemetry, GuiWindowCtx, .window_read = window_own_read(), .key = "edit");

@@ -4,6 +4,7 @@
 // under it (window_moves.h)
 #include "window_moves.h"
 #include "gui_chrome.h"
+#include "gui_frames.h"
 #include "gui_given.h"
 #include "gui_switches.h"
 #include "gui_work.h"
@@ -13,6 +14,7 @@
 #include "window_menu_choices.h"
 #include "window_own.h"
 #include "window_scrolls.h"
+#include "window_view_frames.h"
 #include "window_view_inputs.h"
 #include "wordmark.h"
 
@@ -110,7 +112,7 @@ void window_wheel(const InputHandlerCfg *args)
                    .index = &pane) == GUI_HIT_TERMINAL)
     {
         terminal_tabs_wheel(&(TerminalTabsCfg){.view = pane, .notches = args->input->rows});
-        EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
         return;
     }
     // over the preview, its items, the view beside them led along and taken anew
@@ -119,7 +121,7 @@ void window_wheel(const InputHandlerCfg *args)
     {
         if (EMBED_CALL(gui_preview.wheel, GuiPreviewCfg, .frame = &window->frame, .rows = args->input->rows))
         {
-            EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = 0);
+            EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(), .edited = 0);
         }
         return;
     }
@@ -130,7 +132,7 @@ void window_wheel(const InputHandlerCfg *args)
         gui_redraw.owe();
         return;
     }
-    const char *const key = window_own_displayed_key();
+    const char *const key = gui_frames.displayed_key();
     if ((key != NULL) && (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.editor,
                                      .x = args->input->x, .y = args->input->y) ||
                           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.map,
@@ -292,7 +294,8 @@ void window_move(const InputHandlerCfg *args)
                        .x = args->input->x, .y = args->input->y, .mods = args->input->mods);
         if ((answer == WORK_CURSOR) || (answer == WORK_EDITED))
         {
-            EMBED_CALL(window_own_view_take, GuiWindowCtx, .edited = answer == WORK_EDITED);
+            EMBED_CALL(window_view_take, GuiWindowCtx, .window_read = window_own_read(),
+                       .edited = answer == WORK_EDITED);
             gui_redraw.owe();
         }
         return;
@@ -310,7 +313,7 @@ void window_move(const InputHandlerCfg *args)
                                                   gui_press.state()->clicks, 0,           0};
             if (terminal_tabs_pointer(&pointed))
             {
-                EMBED_CALL(window_own_terminal_take, GuiWindowCtx);
+                EMBED_CALL(window_terminal_take, GuiWindowCtx, .window_read = window_own_read());
             }
         }
         return;
