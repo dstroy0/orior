@@ -36,7 +36,7 @@ case "$(uname -s)" in
             BODY_PADS="$TOP/includes/platform/posix/macos/macos_pad.c"
             BODY_AUDIO="$TOP/includes/platform/posix/macos/macos_audio.c"
             LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
-                       -framework CoreServices -framework IOKit -framework AudioToolbox -framework CoreAudio) ;;
+                       -framework CoreServices -framework Security -framework IOKit -framework AudioToolbox -framework CoreAudio) ;;
     # The body of Linux speaks the X protocol through its own client, x11_wire.c and x11_wire_requests.c, and links no
     # library of X. A check of Linux links no C library, as ui/cli/build.sh links the program: linux_runtime.c gives its
     # entry, and the check defines program_main

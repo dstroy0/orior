@@ -132,7 +132,7 @@ def host_target():
                                                   "-Xlinker", "/MANIFEST:EMBED", "-Xlinker", "/MANIFESTINPUT:" + manifest.replace("\\", "/")]
     machine = os.uname().machine
     if sys.platform == "darwin":
-        return machine + "-apple-darwin", "", ["-lpthread", "-lm", "-framework", "CoreServices"]
+        return machine + "-apple-darwin", "", ["-lpthread", "-lm", "-framework", "CoreServices", "-framework", "Security"]
     # a program of Linux is static with no C library, as ui/cli/build.sh links it: linux_runtime.c gives its entry
     ldd = subprocess.run(["ldd", "--version"], capture_output=True, text=True, check=False)
     if "musl" in (ldd.stdout + ldd.stderr).lower():
