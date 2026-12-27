@@ -9,6 +9,9 @@
 // the source a copy that names the new skin, after the key. A linked mesh that inherits takes no copies. Rename
 // attachments puts the name of the new skin and a slash before the image of each attachment.
 //
+// A drop of a skin on another one is the same copy. Its attachments go before the `end` of that skin, and one that the
+// skin has already stays out, with its keys.
+//
 // The change is one run of the text. It goes from the first place where the text changes to the last one, and so one
 // write of the caller puts all of it
 #include "edit_internal.h"
@@ -30,13 +33,15 @@ typedef struct
     unsigned int place;
 } DuplicateLine;
 
-// A duplicate as the walk of the text makes it. It holds its arguments, the name of the new skin, and the records by
-// their lines. Then comes the byte past the text that `out` has, and whether a first change came. Last come the lines
-// that the changes put before the line on show, and the byte of the statement of the source. The piece of the change on
-// show follows, and whether each piece before it had room
+// A duplicate as the walk of the text makes it. It holds its arguments and the skin that takes a
+// drop, REDDO2D_NONE for a new skin. The name of that skin and the records by their lines follow. Then comes the byte
+// past the text that `out` has, and whether a first change came. Last come the lines that the changes put before the
+// line on show, and the byte of the statement of the source. The piece of the change on show follows, and whether each
+// piece before it had room
 typedef struct
 {
     const Reddo2dEditCfg *args;
+    unsigned int into;
     char name[REDDO2D_CHAIN_BYTES];
     const DuplicateLine *lines;
     unsigned int count;
@@ -73,9 +78,19 @@ static int duplicate_mesh_key(StatementWord word)
     return own;
 }
 
-// 1 where the deform key or the sequence key `key` takes a copy. That is a key of the source, but for a mesh whose copy
-// inherits its keys
-static int duplicate_key_copied(const Reddo2dEditCfg *args, const Reddo2dKey *key)
+// 1 where the attachment `at` of the source goes into the skin `into`. A new skin, REDDO2D_NONE, takes each of them
+static int duplicate_goes(const Reddo2dEditCfg *args, unsigned int into, unsigned int at)
+{
+    const Reddo2dAttachment *const one = &args->skeleton_read->attachments[at];
+    return (into == REDDO2D_NONE) ||
+           (((args->attachment == REDDO2D_NONE) || (args->attachment == at)) &&
+            (EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = args->skeleton_read,
+                        .name = one->name, .skin = into, .slot = one->slot) == REDDO2D_NONE));
+}
+
+// 1 where the deform key or the sequence key `key` takes a copy. That is a key of an attachment that goes, but for a
+// mesh whose copy inherits its keys
+static int duplicate_key_copied(const Reddo2dEditCfg *args, unsigned int into, const Reddo2dKey *key)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     if (!REDDO2D_TIMELINE_ATTACHED(key->timeline) || (key->skin != args->skin))
@@ -86,12 +101,13 @@ static int duplicate_key_copied(const Reddo2dEditCfg *args, const Reddo2dKey *ke
         EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = key->name,
                    .skin = key->skin, .slot = REDDO2D_SKELETON_INDEX(key->target));
     const int inherits = (args->options & REDDO2D_DUPLICATE_INHERIT) != 0u;
-    return (found != REDDO2D_NONE) && !(inherits && duplicate_links(args, &skeleton->attachments[found]));
+    return (found != REDDO2D_NONE) && duplicate_goes(args, into, found) &&
+           !(inherits && duplicate_links(args, &skeleton->attachments[found]));
 }
 
 // The attachments of the source and the keys that take a copy, put at `lines` where it is not NULL. The answer is their
 // count
-static unsigned int duplicate_lines_put(const Reddo2dEditCfg *args, DuplicateLine *lines)
+static unsigned int duplicate_lines_put(const Reddo2dEditCfg *args, unsigned int into, DuplicateLine *lines)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     unsigned int count = 0u;
@@ -107,7 +123,7 @@ static unsigned int duplicate_lines_put(const Reddo2dEditCfg *args, DuplicateLin
     const unsigned int keys = ((args->options & REDDO2D_DUPLICATE_KEYS) != 0u) ? skeleton->count.keys : 0u;
     for (unsigned int at = 0u; at < keys; at += 1u)
     {
-        const int held = duplicate_key_copied(args, &skeleton->keys[at]);
+        const int held = duplicate_key_copied(args, into, &skeleton->keys[at]);
         if (held && (lines != NULL))
         {
             lines[count] = (DuplicateLine){skeleton->keys[at].line, 1u, at};
@@ -244,8 +260,9 @@ static int duplicate_attachment_put(const DuplicateWalk *walk, const StatementLi
     return !renames || (mmgr_line_ok(&named) != EMBED_FALSE);
 }
 
-// The block of the new skin onto `out`, from the block of the source at the byte `at` and the line `number`. The lines
-// of the block go into `added`. 1, or 0 where a statement does not go
+// The block of the new skin onto `out`, from the block of the source at the byte `at` and the line `number`. A skin
+// that is there takes the attachments that go, and no other line. The lines of the block go into `added`. 1, or 0 where
+// a statement does not go
 static int duplicate_block_put(DuplicateWalk *walk, unsigned int at, unsigned int number)
 {
     const Reddo2dEditCfg *const args = walk->args;
@@ -254,7 +271,7 @@ static int duplicate_block_put(DuplicateWalk *walk, unsigned int at, unsigned in
     // whether the walk is in the skin, whether it is in a body, and whether that body goes out with its mesh
     int open = 1;
     int body = 0;
-    int skips = 0;
+    int skips = walk->into != REDDO2D_NONE;
     for (unsigned int line_at = number; fits && open && (at < args->length); line_at += 1u)
     {
         const StatementLine line = statement_line(args->text, args->length, at);
@@ -266,7 +283,7 @@ static int duplicate_block_put(DuplicateWalk *walk, unsigned int at, unsigned in
         const int ends = said && statement_word_is(words[0], "end");
         const DuplicateLine *const held = duplicate_line_found(walk, line_at);
         int whole = !skips;
-        if (line_at == number)
+        if ((line_at == number) && (walk->into == REDDO2D_NONE))
         {
             const char *const end = line.text + line.length;
             const char *const past = statement_word_end(end, words[1]);
@@ -280,22 +297,26 @@ static int duplicate_block_put(DuplicateWalk *walk, unsigned int at, unsigned in
         else if (held != NULL)
         {
             const Reddo2dAttachment *const attachment = &skeleton->attachments[held->place];
-            fits = duplicate_attachment_put(walk, &line, words, count, attachment);
+            const int goes = duplicate_goes(args, walk->into, held->place);
+            fits = !goes || duplicate_attachment_put(walk, &line, words, count, attachment);
             whole = 0;
-            walk->added += 1u;
-            skips = duplicate_links(args, attachment);
+            walk->added += goes ? 1u : 0u;
+            skips = !goes || duplicate_links(args, attachment);
             body = 0;
         }
         else if (ends)
         {
             // an `end` closes the open body, else the skin
             open = body;
+            whole = whole && (open || (walk->into == REDDO2D_NONE));
             body = 0;
-            skips = 0;
+            skips = walk->into != REDDO2D_NONE;
         }
         else
         {
             body = body || said;
+            // a comment outside of a body is of the source, and a skin that is there does not take it
+            whole = whole && (body || (walk->into == REDDO2D_NONE));
         }
         if (whole)
         {
@@ -375,9 +396,14 @@ static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsign
 }
 
 // The line that the block of the new skin goes before. It is 0 where the block goes after the last statement of the
-// text, whose line then goes into `last_out`
-static unsigned int duplicate_line(const Reddo2dSkeleton *skeleton, unsigned int *last_out)
+// text, whose line then goes into `last_out`. The attachments of a drop go before the `end` of the skin `into`
+static unsigned int duplicate_line(const Reddo2dSkeleton *skeleton, unsigned int into, unsigned int *last_out)
 {
+    if (into != REDDO2D_NONE)
+    {
+        *last_out = 0u;
+        return skeleton->skins[into].end_line;
+    }
     const unsigned int before = edit_skin_line(skeleton);
     *last_out =
         (before == 0u) ? EMBED_CALL(reddo2d_skeleton_line.last, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton) : 0u;
@@ -394,7 +420,8 @@ static int duplicate_placed(DuplicateWalk *walk, unsigned int at, unsigned int n
     const unsigned int next = after ? (number + 1u) : number;
     duplicate_opened(walk, at, number, to, next);
     edit_text_put(args, at, to);
-    *args->lines_out = next + walk->added;
+    *args->lines_out =
+        walk->added + ((walk->into != REDDO2D_NONE) ? args->skeleton_read->skins[walk->into].line : next);
     return duplicate_block_put(walk, walk->source_at, args->skeleton_read->skins[args->skin].line);
 }
 
@@ -406,12 +433,21 @@ static int duplicate_walked(DuplicateWalk *walk)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const unsigned int source = skeleton->skins[args->skin].line;
     unsigned int last = 0u;
-    const unsigned int before = duplicate_line(skeleton, &last);
+    const unsigned int before = duplicate_line(skeleton, walk->into, &last);
     unsigned int at = 0u;
     unsigned int number = 1u;
     int fits = 1;
     int placed = 0;
     walk->source_at = args->length;
+    // the skin that takes a drop can stand before the source
+    for (unsigned int line_at = 1u; (walk->into != REDDO2D_NONE) && (line_at < source) && (at < args->length);
+         line_at += 1u)
+    {
+        const StatementLine line = statement_line(args->text, args->length, at);
+        at = edit_text_next(args, &line);
+        walk->source_at = at;
+    }
+    at = 0u;
     while (fits && (at < args->length))
     {
         walk->source_at = (number == source) ? at : walk->source_at;
@@ -440,7 +476,7 @@ static int duplicate_spans_walked(DuplicateWalk *walk)
     const Reddo2dEditCfg *const args = walk->args;
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     unsigned int last = 0u;
-    const unsigned int before = duplicate_line(skeleton, &last);
+    const unsigned int before = duplicate_line(skeleton, walk->into, &last);
     const unsigned int place = (last != 0u) ? last : before;
     TreeSpans spans = {
         .span = g_platform_guard->temporary_buf_alloc(((size_t)walk->count + 2u) * sizeof(TreeSpan), args->owner)};
@@ -503,20 +539,13 @@ static int duplicate_spans_walked(DuplicateWalk *walk)
     return fits;
 }
 
-int reddo2d_edit_skin_duplicated(const Reddo2dEditCfg *args)
+// The copy of the skin of `args` into the skin of the walk. 1, or 0 where a statement does not go, or where `out` or
+// the pool is full
+static int duplicate_made(DuplicateWalk *made_walk)
 {
-    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    if ((args->skin >= skeleton->count.skins) || (skeleton->count.skins >= REDDO2D_SKINS))
-    {
-        return 0;
-    }
-    DuplicateWalk walk = {.args = args, .fits = 1};
-    if (!duplicate_named(&walk))
-    {
-        return 0;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->name_out, .src = walk.name, .bytes = sizeof(walk.name));
-    walk.count = duplicate_lines_put(args, NULL);
+    DuplicateWalk walk = *made_walk;
+    const Reddo2dEditCfg *const args = walk.args;
+    walk.count = duplicate_lines_put(args, walk.into, NULL);
     DuplicateLine *const lines = (walk.count != 0u)
                                      ? (DuplicateLine *)g_platform_guard->temporary_buf_alloc(
                                            (unsigned long long)walk.count * sizeof(DuplicateLine), args->owner)
@@ -528,7 +557,7 @@ int reddo2d_edit_skin_duplicated(const Reddo2dEditCfg *args)
     int made = 1;
     if (lines != NULL)
     {
-        (void)duplicate_lines_put(args, lines);
+        (void)duplicate_lines_put(args, walk.into, lines);
         walk.lines = lines;
         made = statement_sorted(lines, walk.count, sizeof(DuplicateLine), duplicate_line_order, args->owner) !=
                REDDO2D_NONE;
@@ -544,4 +573,39 @@ int reddo2d_edit_skin_duplicated(const Reddo2dEditCfg *args)
         g_platform_guard->buf_release(lines, args->owner);
     }
     return made;
+}
+
+int reddo2d_edit_skin_duplicated(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if ((args->skin >= skeleton->count.skins) || (skeleton->count.skins >= REDDO2D_SKINS))
+    {
+        return 0;
+    }
+    DuplicateWalk walk = {.args = args, .into = REDDO2D_NONE, .fits = 1};
+    if (!duplicate_named(&walk))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->name_out, .src = walk.name, .bytes = sizeof(walk.name));
+    return duplicate_made(&walk);
+}
+
+int reddo2d_edit_skin_merged(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if ((args->skin >= skeleton->count.skins) || (args->skin_to >= skeleton->count.skins) ||
+        (args->skin == args->skin_to))
+    {
+        return 0;
+    }
+    DuplicateWalk walk = {.args = args, .into = args->skin_to, .fits = 1};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk.name, .src = skeleton->skins[args->skin_to].name,
+               .bytes = sizeof(walk.name));
+    int goes = 0;
+    for (unsigned int at = 0u; !goes && (at < skeleton->count.attachments); at += 1u)
+    {
+        goes = (skeleton->attachments[at].skin == args->skin) && duplicate_goes(args, args->skin_to, at);
+    }
+    return goes && duplicate_made(&walk);
 }

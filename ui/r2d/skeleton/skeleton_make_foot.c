@@ -13,8 +13,7 @@ int skeleton_make_active_kept(const void *context, const Reddo2dSkeleton *skelet
             &(SkeletonReadCfg){.state = args->state, .bone = REDDO2D_SKELETON_INDEX(key->target)});
     }
     return !REDDO2D_TIMELINE_ATTACHED(key->timeline) ||
-           skeleton_read_setting_on(
-               &(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS}) ||
+           skeleton_read_skin_listed(&(SkeletonReadCfg){.state = args->state, .at = key->skin}) ||
            (key->skin == args->state->tree->skin_plain) ||
            (key->skin == skeleton_read_skin_of(&(SkeletonReadCfg){.state = args->state, .skeleton = skeleton}));
 }

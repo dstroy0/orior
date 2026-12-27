@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_duplicate_test.c: the check of Duplicate of a skin. Each case gives the options, and the run of the text that
-// they must give. The check puts the run into the text, and the new text must read with the new skin at its line
+// they must give. The check puts the run into the text, and the new text must read with the new skin at its line. A
+// drop of a skin on another one follows, with the same options
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
@@ -172,6 +173,78 @@ static const char s_played_made[] = "skin red2\n"
                                     "root.line.sequence(walk skin red pingpong 2 0.25)\n"
                                     "root.line.sequence(walk skin red2 pingpong 2 0.25)\n";
 
+// Two skins and the deform keys of one of them. The skin blue has a line of its own, and stands after the skin red
+#define CHECK_RED                                                                                                      \
+    "skin red bones root.hat\n"                                                                                        \
+    "attachment root.body.body mesh hull 3\n"                                                                          \
+    "uvs 0 0 1 0 0 1\n"                                                                                                \
+    "triangles 0 1 2\n"                                                                                                \
+    "vertices 0 0 4 0 0 4\n"                                                                                           \
+    "end\n"                                                                                                            \
+    "attachment root.line.dot region width 4 height 4\n"                                                               \
+    "; the line\n"                                                                                                     \
+    "attachment root.line.line path\n"                                                                                 \
+    "vertices -1 0 0 0 1 0 9 0 10 0 11 0\n"                                                                            \
+    "end\n"                                                                                                            \
+    "end\n"
+#define CHECK_BLUE                                                                                                     \
+    "skin blue\n"                                                                                                      \
+    "attachment root.line.line path\n"                                                                                 \
+    "vertices 0 0 0 0 1 0 9 0 10 0 11 0\n"                                                                             \
+    "end\n"
+#define CHECK_HEAD                                                                                                     \
+    "skeleton t\n"                                                                                                     \
+    "bone root\n"                                                                                                      \
+    "bone root.hat skin true\n"                                                                                        \
+    "slot root.body attachment body\n"                                                                                 \
+    "slot root.line attachment line\n"
+#define CHECK_KEYS                                                                                                     \
+    "animation bend\n"                                                                                                 \
+    "time 0\n"                                                                                                         \
+    "root.body.deform(body skin red offset 2)\n"                                                                       \
+    "vertices 2\n"                                                                                                     \
+    "root.line.deform(line skin red)\n"                                                                                \
+    "vertices 1\n"                                                                                                     \
+    "end\n"
+static const char s_two[] = CHECK_HEAD CHECK_RED CHECK_BLUE "end\n" CHECK_KEYS;
+static const char s_back[] = CHECK_HEAD CHECK_BLUE "end\n" CHECK_RED CHECK_KEYS;
+// the attachments that the skin blue takes
+static const char s_two_made[] = "attachment root.body.body mesh hull 3\n"
+                                 "uvs 0 0 1 0 0 1\n"
+                                 "triangles 0 1 2\n"
+                                 "vertices 0 0 4 0 0 4\n"
+                                 "end\n"
+                                 "attachment root.line.dot region width 4 height 4\n";
+static const char s_two_keyed[] = "attachment root.body.body mesh hull 3\n"
+                                  "uvs 0 0 1 0 0 1\n"
+                                  "triangles 0 1 2\n"
+                                  "vertices 0 0 4 0 0 4\n"
+                                  "end\n"
+                                  "attachment root.line.dot region width 4 height 4\n"
+                                  "end\n"
+                                  "animation bend\n"
+                                  "time 0\n"
+                                  "root.body.deform(body skin red offset 2)\n"
+                                  "vertices 2\n"
+                                  "root.body.deform(body skin blue offset 2)\n"
+                                  "vertices 2\n";
+static const char s_two_linked[] =
+    "attachment root.body.body linkedmesh parent body skin red timelines false path blue/body\n"
+    "attachment root.line.dot region width 4 height 4 path blue/dot\n";
+
+// the skin that takes a drop, REDDO2D_NONE for Duplicate, and the one attachment of the drop
+static unsigned int s_into = REDDO2D_NONE;
+static unsigned int s_alone = REDDO2D_NONE;
+
+// the edit of the check on `args`: a drop on the skin `s_into`, or Duplicate
+static int copy_made(const Reddo2dEditCfg *args)
+{
+    Reddo2dEditCfg own = *args;
+    own.skin_to = s_into;
+    own.attachment = s_alone;
+    return (s_into != REDDO2D_NONE) ? reddo2d_edit_skin.merged(&own) : reddo2d_edit.skin_duplicated(&own);
+}
+
 // the `length` bytes of `text` read into the skeleton of the check: 1 where they read whole
 static int text_read(const char *text, unsigned int length)
 {
@@ -215,9 +288,9 @@ static int duplicated(const char *text, size_t length, unsigned int skin, unsign
     // a text of the check is a few hundred bytes
     const unsigned int size = (unsigned int)length;
     if (!text_read(text, size) ||
-        !EMBED_CALL(reddo2d_edit.skin_duplicated, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .text = text,
-                    .length = size, .skin = skin, .options = options, .out = &out, .places_out = places,
-                    .name_out = made, .lines_out = &line, .owner = g_view_owner))
+        !EMBED_CALL(copy_made, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .text = text, .length = size, .skin = skin,
+                    .options = options, .out = &out, .places_out = places, .name_out = made, .lines_out = &line,
+                    .owner = g_view_owner))
     {
         return 0;
     }
@@ -235,7 +308,7 @@ static int duplicated(const char *text, size_t length, unsigned int skin, unsign
     (void)mmgr_line_put_n(&expected, text + rest, length - rest);
     (void)mmgr_line_finish(&expected);
     char named[REDDO2D_CHAIN_BYTES];
-    pieces_carried_by(reddo2d_edit.skin_duplicated,
+    pieces_carried_by(copy_made,
                       &(Reddo2dEditCfg){.skeleton_read = &s_skeleton,
                                         .text = text,
                                         .length = size,
@@ -247,10 +320,63 @@ static int duplicated(const char *text, size_t length, unsigned int skin, unsign
     const int reads = text_read(s_new, (unsigned int)joined.at);
     const unsigned int found =
         EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .name = name);
-    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = made, .other = name, .cap = sizeof(made)) &&
+    return ((s_into != REDDO2D_NONE) ||
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = made, .other = name, .cap = sizeof(made))) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = s_expected, .cap = sizeof(s_new)) && reads &&
            (found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == REDDO2D_SKELETON_SKIN) &&
            (s_skeleton.skins[REDDO2D_SKELETON_INDEX(found)].line == line);
+}
+
+// the place of the skin `name` of the text `text`
+static unsigned int skin_of(const char *text, size_t length, const char *name)
+{
+    // a text of the check is a few hundred bytes
+    return text_read(text, (unsigned int)length)
+               ? REDDO2D_SKELETON_INDEX(
+                     EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .name = name))
+               : REDDO2D_NONE;
+}
+
+// the drops of the skin red on the skin blue, before it and after it in the text
+static void merges_checked(void)
+{
+    const size_t length = sizeof(s_two) - 1u;
+    unsigned int red = skin_of(s_two, length, "red");
+    s_into = skin_of(s_two, length, "blue");
+    cli_check(duplicated(s_two, length, red, 0u, s_two_made, 22u, 22u, "blue"),
+              "a drop on a skin gives it each attachment that it does not have, at its end");
+    cli_check(duplicated(s_two, length, red, REDDO2D_DUPLICATE_KEYS, s_two_keyed, 22u, 27u, "blue"),
+              "Duplicate keys copies the keys of the attachments that go, and of no other one");
+    cli_check(duplicated(s_two, length, red, REDDO2D_DUPLICATE_LINKED | REDDO2D_DUPLICATE_RENAME, s_two_linked, 22u,
+                         22u, "blue"),
+              "a drop takes Linked meshes and Rename attachments");
+    // the last case read the new text, and the places of the skin red stay
+    (void)text_read(s_two, (unsigned int)length);
+    for (unsigned int at = 0u; at < s_skeleton.count.attachments; at += 1u)
+    {
+        s_alone = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_skeleton.attachments[at].name, .other = "dot",
+                             .cap = REDDO2D_CHAIN_BYTES)
+                      ? at
+                      : s_alone;
+    }
+    cli_check(
+        duplicated(s_two, length, red, 0u, "attachment root.line.dot region width 4 height 4\n", 22u, 22u, "blue"),
+        "a drop of one attachment takes that one alone");
+    s_alone = REDDO2D_NONE;
+    red = skin_of(s_back, sizeof(s_back) - 1u, "red");
+    s_into = skin_of(s_back, sizeof(s_back) - 1u, "blue");
+    cli_check(duplicated(s_back, sizeof(s_back) - 1u, red, 0u, s_two_made, 10u, 10u, "blue"),
+              "the skin that takes the drop can stand before the other one");
+    char put[CHECK_TEXT];
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
+    cli_check(text_read(s_two, (unsigned int)length) &&
+                  !EMBED_CALL(reddo2d_edit_skin.merged, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .text = s_two,
+                              .length = (unsigned int)length, .skin = red, .skin_to = red, .attachment = REDDO2D_NONE,
+                              .out = &out, .places_out = places, .lines_out = &line, .owner = g_view_owner),
+              "a skin takes no drop of its own");
+    s_into = REDDO2D_NONE;
 }
 
 int program_main(int word_count, char **words)
@@ -285,6 +411,7 @@ int program_main(int word_count, char **words)
                               .text = s_text, .length = (unsigned int)length, .skin = 1u, .out = &out,
                               .places_out = places, .name_out = made, .lines_out = &line, .owner = g_view_owner),
               "a full line refuses the duplicate");
+    merges_checked();
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no copy needs a read of the whole text");
     return cli_on_check();
 }

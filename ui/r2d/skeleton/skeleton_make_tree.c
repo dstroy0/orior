@@ -48,6 +48,15 @@ void skeleton_make_tree_used(const void *call, const Reddo2dSkeleton *skeleton, 
                .owner = g_skeleton_owner);
     R2dSkeletonMediaShown media;
     EMBED_CALL(r2d_skeleton_media.shown, R2dSkeletonMediaCfg, .shown_out = &media);
+    args->owns->tree->pinned_alone =
+        EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_PINNED);
+    unsigned long long listed = 0ULL;
+    for (unsigned int at = 0u; at < skeleton->count.skins; at += 1u)
+    {
+        // the skins are under REDDO2D_SKINS, and thus the shift stays inside the word
+        listed |= (skeleton_read_skin_listed(&(SkeletonReadCfg){.state = args->state, .at = at}) ? 1ULL : 0ULL)
+                  << (at % 64u);
+    }
     const unsigned int count =
         EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton, .active = active,
                    .opened = args->owns->tree->skins_opened, .every_skin = (unsigned int)(every_skin != 0),
@@ -86,8 +95,8 @@ void skeleton_make_tree_used(const void *call, const Reddo2dSkeleton *skeleton, 
         .deepest = R2D_SKELETON_EDITOR_TREE_DEEPEST, .active = active, .opened = args->owns->tree->skins_opened,
         .bones_shown = hidden ? args->owns->tree->bones_shown : NULL,
         .constraints_shown = hidden ? args->owns->tree->constraints_shown : NULL,
-        .every_skin = (unsigned int)(every_skin != 0), .images_read = media.files[REDDO2D_MEDIA_IMAGES],
-        .audio_read = media.files[REDDO2D_MEDIA_AUDIO],
+        .every_skin = (unsigned int)(every_skin != 0), .skins_read = &listed,
+        .images_read = media.files[REDDO2D_MEDIA_IMAGES], .audio_read = media.files[REDDO2D_MEDIA_AUDIO],
         .order_read = skeleton_work_drawn_order(
             &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .slots = skeleton->count.slots}),
         .slot_folders = (unsigned int)(slot_folders != 0));

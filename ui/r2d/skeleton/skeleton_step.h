@@ -174,6 +174,11 @@ void skeleton_step_problems_read(const SkeletonStepCfg *args, const Reddo2dSkele
 // the work of `r2d_skeleton_problems_fixed` and of `r2d_skeleton_problems_mended` (skeleton_editor_pane.h)
 int skeleton_step_problem_fixed_called(const SkeletonStepCfg *args);
 int skeleton_step_problems_mended_called(const SkeletonStepCfg *args);
+// the work of `r2d_skeleton_duplicate_merged` (skeleton_editor_tree.h), and then the drop that the pane asks for put
+// into the text of the view `key`. The line of the skin that took it, 0 where the text does not change
+// (skeleton_step_merge.c)
+int skeleton_step_merge_opened_called(const SkeletonStepCfg *args);
+unsigned int skeleton_step_merge_put(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_parent_bone_put` (skeleton_editor.h)
 unsigned int skeleton_step_parent_bone_put_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_parent_slots_put` (skeleton_editor.h)

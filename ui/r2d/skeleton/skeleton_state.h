@@ -150,6 +150,8 @@ typedef struct
     unsigned int seen;
     // the skins that a press on a skin icon opened, a bit for each place
     unsigned long long skins_opened;
+    // Only pinned skins at the last read of the rows, 0 or 1
+    unsigned int pinned_alone;
     unsigned long long bones_shown[REDDO2D_POSE_BONE_WORDS];
     unsigned long long bones_viewed[REDDO2D_POSE_BONE_WORDS];
     unsigned long long constraints_shown[REDDO2D_POSE_CONSTRAINT_WORDS];
@@ -184,6 +186,13 @@ typedef struct
     int duplicate_open;
     unsigned int duplicate_offers;
     unsigned int duplicate_options;
+    // A drop on a skin, while the pane asks for its options. First come the skin that gives the copies, and the
+    // skin that takes them, empty for a duplicate. Then come the `slot` of a dropped placeholder, REDDO2D_NONE for a
+    // skin, and its name
+    char merge_from[REDDO2D_CHAIN_BYTES];
+    char merge_into[REDDO2D_CHAIN_BYTES];
+    unsigned int merge_slot;
+    char merge_name[REDDO2D_CHAIN_BYTES];
     // the line of the statement of the mesh whose image is larger now, 0 for none, the size of the image, and its name
     unsigned int resize_line;
     float resize_size[2];

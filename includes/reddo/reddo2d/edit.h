@@ -391,6 +391,22 @@ EMBED_TABLE_STORAGE Reddo2dEditImageNs reddo2d_edit_image EMBED_UNUSED = {
     .made = reddo2d_edit_image_made,
 };
 
+// A drop of the skin `skin` on the skin `skin_to`, as Spine 4.3 has it. Each attachment of the first that the second
+// does not have goes to the end of the block of the second. `attachment` names one attachment that goes alone,
+// REDDO2D_NONE for all of them. The options, the run and its lines are those of skin_duplicated.
+//
+// The line of the statement of `skin_to` in the new text goes into `lines_out`. 1, or 0 where no attachment goes, where
+// the two skins are the same, a new image is too long, or `out` is full (edit_duplicate.c)
+int reddo2d_edit_skin_merged(const Reddo2dEditCfg *args);
+typedef struct
+{
+    int (*merged)(const Reddo2dEditCfg *args);
+} Reddo2dEditSkinNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditSkinNs, merged);
+EMBED_TABLE_STORAGE Reddo2dEditSkinNs reddo2d_edit_skin EMBED_UNUSED = {
+    .merged = reddo2d_edit_skin_merged,
+};
+
 // Compensation of Spine for the bones whose bits are in `vertex_picks`, by the bits `options`. Each has its new values
 // at its place in `values_read`, which has room for REDDO2D_BONES. `poses` has two poses, and the first holds the
 // skeleton with its old values. The second takes the new values, and those of each child bone with Bones.
@@ -557,6 +573,7 @@ struct Reddo2dEditCfg
     const char *value_word;
     const char *const *words_read;
     unsigned int skin;
+    unsigned int skin_to;
     unsigned int attachment;
     unsigned int options;
     unsigned int *places_out;

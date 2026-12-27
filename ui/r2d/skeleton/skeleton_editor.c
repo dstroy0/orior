@@ -1252,8 +1252,18 @@ void r2d_skeleton_duplicate_turned(const R2dSkeletonEditorCfg *args)
     s_picked.duplicate_options ^= option & skeleton_read_duplicate_offers(&s_read);
 }
 
+int r2d_skeleton_duplicate_merged(const R2dSkeletonEditorCfg *args)
+{
+    return skeleton_step_merge_opened_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
+}
+
 unsigned int r2d_skeleton_duplicate_put(const R2dSkeletonEditorCfg *args)
 {
+    if (s_picked.duplicate_open && (s_picked.merge_into[0] != '\0'))
+    {
+        s_picked.duplicate_open = 0;
+        return skeleton_step_merge_put(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .key = args->key});
+    }
     return skeleton_edit_duplicate_put_called(&(SkeletonEditCfg){.state = &s_state, .owns = &s_own, .args = args});
 }
 
@@ -3336,8 +3346,11 @@ static int skeleton_editor_tree_followed(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
     R2dTextMarks marks;
+    // Only pinned skins of Preferences changes the rows too
+    const int alike =
+        s_tree.pinned_alone == EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_PINNED);
     // the first bake of a file gives its first rows
-    if ((s_tree.rows == 0u) || !r2d_text_marks(editor->key, &marks) || (marks.serial == s_tree_serial))
+    if ((s_tree.rows == 0u) || !r2d_text_marks(editor->key, &marks) || ((marks.serial == s_tree_serial) && alike))
     {
         return 0;
     }

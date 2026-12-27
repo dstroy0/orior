@@ -995,7 +995,9 @@ typedef struct
     int duplicate_open;
     unsigned int duplicate_offers;
     unsigned int duplicate_options;
+    // the skin that takes the drop of the pane, empty for a duplicate
     const char *duplicate_skin;
+    const char *duplicate_into;
     // the name of the mesh that the pane of the image resize asks for, NULL while the pane does not show
     const char *resize_name;
     // whether a frame is on show, also one with no image

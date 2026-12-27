@@ -6,8 +6,10 @@
 //
 // Under a `slot` come its attachments in the skin `default`. Its skin placeholders follow, as Spine shows them. First
 // comes one for each `placeholder` statement of the `slot`. Then comes one for each other name that another skin gives
-// an attachment of the `slot`. The attachment of the active skin stands under its placeholder. With `every_skin`, the
-// attachment of each skin but `default` stands there, in the order of the file.
+// an attachment of the `slot`. The attachment of the active skin stands under its placeholder.
+//
+// With `every_skin`, the attachment of each skin but `default` stands there, in the order of the file. `skins_read`
+// then has a bit for each skin that shows, and the active skin always does. It is NULL for each skin.
 //
 // Then come the groups Constraints, Draw Order, Skins, Events and Animations, each with its records under it, in the
 // order of the file. Last come the groups Images and Audio with the files of their folders (media_files.h). The bones
@@ -114,6 +116,7 @@ struct Reddo2dTreeCfg
     const unsigned long long *bones_shown;
     const unsigned long long *constraints_shown;
     unsigned int every_skin;
+    const unsigned long long *skins_read;
     const Reddo2dMediaFiles *images_read;
     const Reddo2dMediaFiles *audio_read;
     const unsigned int *order_read;

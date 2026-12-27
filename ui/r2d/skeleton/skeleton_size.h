@@ -15,10 +15,12 @@
 // the frames a second of a new skeleton. The eighth is Editor frame rate, the frames a second that r2d draws at most,
 // 0 for each refresh of the display.
 //
-// The last four are choices. Toolbar position is the place of the main toolbar in its row, left, center or right.
+// The last five are choices. Toolbar position is the place of the main toolbar in its row, left, center or right.
 // Toolbar text labels are automatic, shown or hidden. Default curve is the curve of a new key: linear, stepped, bezier,
-// or the one that the curve buttons of the Graph gave last. Sync mode is the view that the other one follows while Sync
-// is on. Then the count of the settings
+// or the one that the curve buttons of the Graph gave last.
+//
+// Sync mode is the view that the other one follows while Sync is on. Only pinned skins, 0 or 1, is the part of Show all
+// skin attachments that leaves the other skins out. Then the count of the settings
 #define R2D_SKELETON_SIZE_ROW 0u
 #define R2D_SKELETON_SIZE_INDENT 1u
 #define R2D_SKELETON_SIZE_BONE 2u
@@ -31,7 +33,8 @@
 #define R2D_SKELETON_SIZE_LABELS 9u
 #define R2D_SKELETON_SIZE_CURVE 10u
 #define R2D_SKELETON_SIZE_SYNC 11u
-#define R2D_SKELETON_SIZES 12u
+#define R2D_SKELETON_SIZE_PINNED 12u
+#define R2D_SKELETON_SIZES 13u
 
 // the words of Sync mode: the Dopesheet follows the curves of the Graph, or the Graph the keys of the Dopesheet
 #define R2D_SKELETON_SYNC_GRAPH 0u

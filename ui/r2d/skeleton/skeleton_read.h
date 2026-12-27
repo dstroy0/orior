@@ -253,6 +253,8 @@ unsigned int skeleton_read_drawn_slot_picked(const SkeletonReadCfg *args);
 unsigned int skeleton_read_drawn_folder_picked(const SkeletonReadCfg *args);
 // The options that the pane of Duplicate shows, the bits of REDDO2D_DUPLICATE_*
 unsigned int skeleton_read_duplicate_offers(const SkeletonReadCfg *args);
+// the copy of the drop that the pane asks for, with the options that are on
+R2dSkeletonSkinCopy skeleton_read_merge_copy(const SkeletonReadCfg *args);
 // The run `run` put into the text of the view `key` as one step of undo, and its cell given back. The answer is the
 // line that the cursor takes, or 0 where the text does not change
 unsigned int skeleton_read_run_put(const SkeletonReadCfg *args);
@@ -529,6 +531,9 @@ R2dSkeletonGhostsShown skeleton_read_ghosts_shown(const SkeletonReadCfg *args);
 unsigned int skeleton_read_ghosts_color(const SkeletonReadCfg *args);
 // Metrics as the view shows it
 R2dSkeletonMetricsShown skeleton_read_metrics_shown(const SkeletonReadCfg *args);
+// 1 where Show all skin attachments shows the attachments of the skin `at`. With Only pinned skins on, that is a
+// pinned skin alone
+int skeleton_read_skin_listed(const SkeletonReadCfg *args);
 // 1 where the problem `at` of the list is one now. The slider Influence limit takes some of them out
 int skeleton_read_problem_on(const SkeletonReadCfg *args);
 // the problems as the view shows them

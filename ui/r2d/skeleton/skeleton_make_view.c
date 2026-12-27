@@ -221,7 +221,11 @@ void skeleton_make_shown(const SkeletonMakeCfg *args, R2dSkeletonEditorShown *sh
         .duplicate_open = args->state->picked->duplicate_open,
         .duplicate_offers = skeleton_read_duplicate_offers(&(SkeletonReadCfg){.state = args->state}),
         .duplicate_options = args->state->picked->duplicate_options,
-        .duplicate_skin = args->state->picked->skin_picked,
+        .duplicate_skin = (args->state->picked->merge_into[0] == '\0')
+                              ? args->state->picked->skin_picked
+                              : ((args->state->picked->merge_slot != REDDO2D_NONE) ? args->state->picked->merge_name
+                                                                                   : args->state->picked->merge_from),
+        .duplicate_into = args->state->picked->merge_into,
         .resize_name = skeleton_read_resize_shown(&(SkeletonReadCfg){.state = args->state}),
         .framed = args->state->viewport->framed,
         .pixels = args->state->tools->pixels,

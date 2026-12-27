@@ -98,6 +98,7 @@ int skeleton_edit_duplicate_opened_called(const SkeletonEditCfg *args)
     {
         return 0;
     }
+    args->owns->picked->merge_into[0] = '\0';
     R2dSkeletonSkinCopy copy = {.skin = args->owns->picked->skin_picked};
     skeleton_text_used(
         &(SkeletonTextCfg){.key = args->args->key, .use = r2d_skeleton_skin_copy.offered, .context = &copy});

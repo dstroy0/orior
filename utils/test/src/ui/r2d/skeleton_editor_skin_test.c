@@ -251,6 +251,13 @@ static void skins_every_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// 1 where the names `one` and `other` are the same
+static int names_same(const char *one, const char *other)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = REDDO2D_CHAIN_BYTES) !=
+           EMBED_FALSE;
+}
+
 // The keys of the skins. Crown has the skin bone hat and the path band, and helm has the path rim as crown has it. With
 // no active skin, the Dopesheet and the Graph show the keys of root alone. A press on the dot of crown shows those of
 // hat and of band too, and helm shows neither. Show all skin attachments shows the deform of band with no active skin,
@@ -320,6 +327,18 @@ static void skins_keys_checked(Work *work, const WindowFrame *frame)
                        .cap = REDDO2D_CHAIN_BYTES) &&
             (every.tree[rim].skin[0] == '\0') && (every.tree[rim + 1u].key_state == R2D_SKELETON_EDITOR_KEY_OFF),
         "the attachment of each skin stands under the placeholder with the name of its skin, and with no key button");
+    (void)EMBED_CALL(r2d_skeleton_lists.pinned, R2dSkeletonEditorCfg, .at = tree_row_found(REDDO2D_TREE_SKIN, "helm"));
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_PINNED, .value = 1u);
+    (void)stepped_at(key, 0ULL);
+    const R2dSkeletonEditorShown pinned = shown_read();
+    const unsigned int alone = tree_row_found(REDDO2D_TREE_PLACEHOLDER, "rim");
+    cli_check((pinned.tree[alone + 1u].kind == REDDO2D_TREE_ATTACHMENT) &&
+                  names_same(pinned.tree[alone + 1u].skin, "helm") &&
+                  (pinned.tree[alone + 2u].kind != REDDO2D_TREE_ATTACHMENT),
+              "with Only pinned skins on, the attachments of the pinned skins alone stand there");
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_PINNED, .value = 0u);
+    (void)EMBED_CALL(r2d_skeleton_lists.pinned, R2dSkeletonEditorCfg, .at = tree_row_found(REDDO2D_TREE_SKIN, "helm"));
+    (void)stepped_at(key, 0ULL);
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_VIEWPORT_SKIN);
     cli_check(shown_read().sheet_rows == 3u,
@@ -816,6 +835,92 @@ static void wardrobe_checked(Raster *raster, Work *work, const WindowFrame *fram
     view_ended(key);
 }
 
+// The drop of a skin on a skin, as Spine 4.3 has it. The pane asks for the options, and the skin takes the copies, the
+// bones and the constraints as one step of undo. A mesh with a linked mesh stays, and a placeholder gives one copy
+static void merge_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_blend[] = "skeleton blend\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "bone root\n"
+                                  "bone root.wing length 4 skin true\n"
+                                  "slot root.head attachment head\n"
+                                  "slot root.body attachment body\n"
+                                  "slot root.foot attachment foot\n"
+                                  "physics flap bone root.wing x 1 skin true\n"
+                                  "skin default\n"
+                                  "end\n"
+                                  "skin red bones root.wing physics flap\n"
+                                  "attachment root.head.head region width 4 height 4\n"
+                                  "attachment root.body.body region width 6 height 6\n"
+                                  "attachment root.foot.foot region width 2 height 2\n"
+                                  "end\n"
+                                  "skin blue\n"
+                                  "attachment root.head.head region width 5 height 5\n"
+                                  "attachment root.body.body mesh hull 3 width 4 height 4\n"
+                                  "uvs 0 0 1 0 0 1\n"
+                                  "triangles 0 1 2\n"
+                                  "vertices 0 0 4 0 0 4\n"
+                                  "end\n"
+                                  "end\n"
+                                  "skin green\n"
+                                  "attachment root.body.body linkedmesh parent body skin blue width 4 height 4\n"
+                                  "end\n";
+    file_written("skel/blend.skeleton", s_blend);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/blend.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/blend.skeleton", s_blend, 1ULL);
+    (void)editor_stepped(key, "skel/blend.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    drawn(raster, work, frame, palette);
+    const unsigned int part = R2D_SKELETONVIEW_DUPLICATE;
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_SKIN, "red"), tree_row_found(REDDO2D_TREE_SKIN, "blue"));
+    const R2dSkeletonEditorShown asks = shown_read();
+    cli_check(asks.duplicate_open && names_same(asks.duplicate_skin, "red") &&
+                  names_same(asks.duplicate_into, "blue") && (asks.duplicate_offers == REDDO2D_DUPLICATE_RENAME),
+              "a drop of a skin on a skin asks for the options that its attachments have a use for");
+    (void)pressed(work, frame, part + R2D_SKELETONVIEW_DUPLICATE_OK + 1u);
+    cli_check(!shown_read().duplicate_open && view_holds(key, "skin blue\n"), "Cancel changes no text");
+    drawn(raster, work, frame, palette);
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_SKIN, "red"), tree_row_found(REDDO2D_TREE_SKIN, "blue"));
+    cli_check((pressed(work, frame, part + R2D_SKELETONVIEW_DUPLICATE_OK) == (int)WORK_EDITED) &&
+                  view_holds(key, "skin blue bones root.wing physics flap\n"),
+              "OK gives the skin the bones and the constraints");
+    cli_check(view_holds(key, "triangles 0 1 2\nvertices 0 0 4 0 0 4\nend\n"
+                              "attachment root.head.head region width 4 height 4\n"
+                              "attachment root.foot.foot region width 2 height 2\nend\nskin green\n") &&
+                  !view_holds(key, "width 5 height 5"),
+              "a copy replaces an attachment, and a mesh with a linked mesh stays");
+    cli_check((shown_read().picked_row == tree_row_found(REDDO2D_TREE_SKIN, "blue")) &&
+                  (shown_read().properties == R2D_SKELETON_PROPERTIES_SKIN),
+              "the skin that took the copies is the selection");
+    cli_check(names_same(shown_read().tree[tree_row_found(REDDO2D_TREE_SKIN, "blue")].name, "blue") &&
+                  view_holds(key, "skin red bones root.wing physics flap\n"
+                                  "attachment root.head.head region width 4 height 4\n"),
+              "the skin that gives the copies stays as it is");
+    text_undone(key);
+    (void)stepped_at(key, 0ULL);
+    cli_check(view_holds(key, "skin blue\nattachment root.head.head region width 5 height 5\n"),
+              "one undo takes the whole drop back");
+    drawn(raster, work, frame, palette);
+    (void)EMBED_CALL(r2d_skeleton_editor.skinned, R2dSkeletonEditorCfg, .at = tree_row_found(REDDO2D_TREE_SKIN, "red"));
+    drawn(raster, work, frame, palette);
+    file_dropped(work, frame, tree_row_found(REDDO2D_TREE_PLACEHOLDER, "foot"),
+                 tree_row_found(REDDO2D_TREE_SKIN, "green"));
+    cli_check(shown_read().duplicate_open && names_same(shown_read().duplicate_skin, "foot"),
+              "a drop of a placeholder asks for the options too");
+    (void)pressed(work, frame, part + R2D_SKELETONVIEW_DUPLICATE_OK);
+    cli_check(view_holds(key, "skin green\n"
+                              "attachment root.body.body linkedmesh parent body skin blue width 4 height 4\n"
+                              "attachment root.foot.foot region width 2 height 2\nend\n"),
+              "the skin takes the attachment of the active skin for the placeholder, and nothing else");
+    (void)EMBED_CALL(r2d_skeleton_editor.skinned, R2dSkeletonEditorCfg, .at = tree_row_found(REDDO2D_TREE_SKIN, "red"));
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -835,5 +940,6 @@ int program_main(int word_count, char **words)
     slotted_checked(&room.work, &room.frame);
     drawer_checked(&room.raster, &room.work, &room.frame, room.palette);
     wardrobe_checked(&room.raster, &room.work, &room.frame, room.palette);
+    merge_checked(&room.raster, &room.work, &room.frame, room.palette);
     return room_ended(&room);
 }

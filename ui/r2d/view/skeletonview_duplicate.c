@@ -4,18 +4,42 @@
 // name of the skin stand in its top row. Under them stand the options that the skin has a use for, then OK and Cancel.
 //
 // A press on an option turns it on or off, and an option is lit while it is on. OK or Enter makes the new skin, and the
-// cursor of the text goes to its statement. Cancel or Escape closes the pane
+// cursor of the text goes to its statement. Cancel or Escape closes the pane.
+//
+// The same pane asks for the options of a drop on a skin. Its title is then Merge, with the names of the two skins
 #include "skeletonview_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the title of the pane, and the words of its options and its buttons as Spine names them
 static const char s_duplicate_title[] = "Duplicate";
+static const char s_merge_title[] = "Merge";
+// the bytes of the names of two skins with an arrow between them
+#define DUPLICATE_NAME_BYTES ((2u * REDDO2D_CHAIN_BYTES) + 8u)
 static const char *const s_duplicate_words[R2D_SKELETONVIEW_DUPLICATE_PARTS] = {
     "", "Linked meshes", "Inherit deform", "Duplicate keys", "Rename attachments", "OK", "Cancel"};
 _Static_assert((R2D_SKELETONVIEW_DUPLICATE_OK == (1u + R2D_SKELETON_DUPLICATE_OPTIONS)) &&
                    (R2D_SKELETONVIEW_DUPLICATE_PARTS == (R2D_SKELETONVIEW_DUPLICATE_OK + 2u)),
                "skeletonview_duplicate.c: the options stand after the ground, and OK and Cancel after the options");
+
+// the title of the pane: that of a duplicate, or that of a drop on a skin
+static const char *duplicate_title(const R2dSkeletonEditorShown *shown)
+{
+    return (shown->duplicate_into[0] != '\0') ? s_merge_title : s_duplicate_title;
+}
+
+// the name of the skin of the pane into `name`, of DUPLICATE_NAME_BYTES. A drop has the name of its skin after it
+static void duplicate_name_put(const R2dSkeletonEditorShown *shown, char *name)
+{
+    VerbaLinea line = mmgr_line_over(name, DUPLICATE_NAME_BYTES);
+    mmgr_line_put(&line, shown->duplicate_skin);
+    if (shown->duplicate_into[0] != '\0')
+    {
+        mmgr_line_put(&line, " -> ");
+        mmgr_line_put(&line, shown->duplicate_into);
+    }
+    (void)mmgr_line_finish(&line);
+}
 
 void skeletonview_duplicate_laid(const SkeletonviewCtx *args)
 {
@@ -34,8 +58,10 @@ void skeletonview_duplicate_laid(const SkeletonviewCtx *args)
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
     const int high = bar - (2 * gap);
-    int widest = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_duplicate_title) +
-                 EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = shown->duplicate_skin);
+    char name[DUPLICATE_NAME_BYTES];
+    duplicate_name_put(shown, name);
+    int widest = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = duplicate_title(shown)) +
+                 EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = name);
     int rows = 0;
     for (unsigned int at = 0u; at < R2D_SKELETON_DUPLICATE_OPTIONS; at += 1u)
     {
@@ -153,15 +179,18 @@ void skeletonview_duplicate_draw(const SkeletonviewCtx *args)
     }
     EMBED_CALL(skeletonview_panel_draw, SkeletonviewCtx, .work = work, .rect = pane);
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
-    const int named = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_duplicate_title);
+    const int named =
+        EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = duplicate_title(shown));
+    char name[DUPLICATE_NAME_BYTES];
+    duplicate_name_put(shown, name);
     const Rect title = {pane.x + pad, pane.y + pad, pane.width - (2 * pad),
                         laid->duplicate_parts[R2D_SKELETONVIEW_DUPLICATE_OK].height};
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = title, .x = title.x, .text = s_duplicate_title,
-               .length = sizeof(s_duplicate_title) - 1u, .color = palette->text);
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = title, .x = title.x + named,
-               .text = shown->duplicate_skin,
-               .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = shown->duplicate_skin),
-               .color = palette->text_2);
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = title, .x = title.x,
+               .text = duplicate_title(shown),
+               .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = duplicate_title(shown)),
+               .color = palette->text);
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = title, .x = title.x + named, .text = name,
+               .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = name), .color = palette->text_2);
     for (unsigned int at = 1u; at < R2D_SKELETONVIEW_DUPLICATE_PARTS; at += 1u)
     {
         const Rect part = laid->duplicate_parts[at];

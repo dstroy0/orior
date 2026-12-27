@@ -83,6 +83,15 @@ static int parent_skinned(const R2dSkeletonTreeRow *from, const R2dSkeletonTreeR
             ((record->kind == REDDO2D_TREE_FOLDER) && (record->records == REDDO2D_TREE_CONSTRAINT)));
 }
 
+// 1 where the row `row` is a skin that takes copies from the row `from`, another skin or a skin placeholder. The skin
+// `default` has no visibility dot, and it gives and takes none
+static int parent_merged(const R2dSkeletonTreeRow *from, const R2dSkeletonTreeRow *row)
+{
+    const int gives = (from->kind == REDDO2D_TREE_PLACEHOLDER) ||
+                      ((from->kind == REDDO2D_TREE_SKIN) && (from->dot != R2D_SKELETON_TREE_DOT_NONE));
+    return gives && (from != row) && (row->kind == REDDO2D_TREE_SKIN) && (row->dot != R2D_SKELETON_TREE_DOT_NONE);
+}
+
 unsigned int skeletonview_skin_row_found(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
@@ -123,7 +132,7 @@ static unsigned int parent_row_found(const SkeletonviewCtx *args)
                           (shown->mode == R2D_SKELETON_EDITOR_SETUP);
         return takes ? row : REDDO2D_NONE;
     }
-    if (parent_skinned(from, &shown->tree[row]))
+    if (parent_skinned(from, &shown->tree[row]) || parent_merged(from, &shown->tree[row]))
     {
         return (shown->mode == R2D_SKELETON_EDITOR_SETUP) ? row : REDDO2D_NONE;
     }
@@ -138,6 +147,10 @@ static unsigned int parent_row_found(const SkeletonviewCtx *args)
                                                                                                        : REDDO2D_NONE;
     }
     const unsigned int kind = shown->tree[row].kind;
+    if (from->kind == REDDO2D_TREE_PLACEHOLDER)
+    {
+        return REDDO2D_NONE;
+    }
     if ((from->kind == REDDO2D_TREE_ATTACHMENT) && (kind != REDDO2D_TREE_ATTACHMENT))
     {
         const int slots = (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_DRAWN) || (kind == REDDO2D_TREE_BONE);
@@ -230,6 +243,11 @@ int skeletonview_parent_released(const SkeletonviewCtx *args)
     if (both && parent_skinned(&args->shown->tree[drag.from], &args->shown->tree[drag.over]))
     {
         (void)EMBED_CALL(r2d_skeleton_tree.skinned, R2dSkeletonEditorCfg, .key = args->shown->key, .at = drag.from,
+                         .to = drag.over);
+    }
+    else if (both && parent_merged(&args->shown->tree[drag.from], &args->shown->tree[drag.over]))
+    {
+        (void)EMBED_CALL(r2d_skeleton_duplicate.merged, R2dSkeletonEditorCfg, .key = args->shown->key, .at = drag.from,
                          .to = drag.over);
     }
     else if (both && (parent_records(&args->shown->tree[drag.from]) != REDDO2D_NONE))

@@ -506,9 +506,11 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
     }
     if ((kind == REDDO2D_TREE_SKIN) || (kind == REDDO2D_TREE_EVENT) || (kind == REDDO2D_TREE_ANIMATION) ||
+        (kind == REDDO2D_TREE_PLACEHOLDER) ||
         ((kind == REDDO2D_TREE_SLOT) && !layered && (shown->mode == R2D_SKELETON_EDITOR_SETUP)))
     {
-        // a drag puts the record into another folder, and a `slot` on another bone
+        // A drag puts the record into another folder, and a `slot` on another bone. A skin takes copies of a dropped
+        // skin or placeholder
         EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
     }
     (void)EMBED_CALL(r2d_skeleton_editor.animated, R2dSkeletonEditorCfg, .at = row);

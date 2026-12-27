@@ -13,6 +13,10 @@ void r2d_skeleton_duplicate_turned(const R2dSkeletonEditorCfg *args);
 // Duplicate of Spine on the view `key`, with the options that are on. The new skin and the new keys go into the text as
 // one step of undo, and the pane closes. The line of the new skin statement from 1, or 0 where the text does not change
 unsigned int r2d_skeleton_duplicate_put(const R2dSkeletonEditorCfg *args);
+// The row `at` of a drag, a skin or a skin placeholder of the active skin, put on the skin of the row `to` in setup
+// mode. The pane of Duplicate then asks for the options, and its `put` gives the skin the copies. 1, or 0 where the
+// skin takes none (skeleton_editor.c)
+int r2d_skeleton_duplicate_merged(const R2dSkeletonEditorCfg *args);
 // the pane of Duplicate closed with no change
 void r2d_skeleton_duplicate_closed(const R2dSkeletonEditorCfg *args);
 
@@ -22,13 +26,15 @@ typedef struct
     void (*turned)(const R2dSkeletonEditorCfg *args);
     unsigned int (*put)(const R2dSkeletonEditorCfg *args);
     void (*closed)(const R2dSkeletonEditorCfg *args);
+    int (*merged)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonDuplicateNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonDuplicateNs, opened, turned, put, closed);
+EMBED_TABLE_LAYOUT(R2dSkeletonDuplicateNs, opened, turned, put, closed, merged);
 EMBED_TABLE_STORAGE R2dSkeletonDuplicateNs r2d_skeleton_duplicate EMBED_UNUSED = {
     .opened = r2d_skeleton_duplicate_opened,
     .turned = r2d_skeleton_duplicate_turned,
     .put = r2d_skeleton_duplicate_put,
     .closed = r2d_skeleton_duplicate_closed,
+    .merged = r2d_skeleton_duplicate_merged,
 };
 
 // The pane of the edit `at` of R2D_SKELETON_TREE_* opened for the selected nodes of the tree of the view `key`. A skin

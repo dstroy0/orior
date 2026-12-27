@@ -501,7 +501,13 @@ the attachment in Spine.
 With the view setting Show all skin attachments on, the attachment of each skin stands under the placeholder. Its row
 shows the name of its skin first, then a slash. The active skin has a row there with no attachment too, and Set Parent
 takes a press on it. The setting starts off. While it is off, the Dopesheet and the Graph
-show no `deform` key of an attachment that only other skins have.
+show no `deform` key of an attachment that only other skins have. With Only pinned skins of Preferences on, the setting
+shows the attachments of the pinned skins and of the active skin alone.
+
+A skin that you drop on another skin gives it a copy of each attachment, and its bones and constraints. A skin
+placeholder gives the attachment of the active skin alone. The pane Merge asks for the options first, which are those of
+Duplicate. A copy replaces the attachment that the skin has for the placeholder, with its keys. A mesh that a linked
+mesh has as its parent stays. The whole drop is one step of undo.
 
 The bones and the constraints that the active skin names stand under its row, in the order of its keys. Each opened
 skin shows them too. A skin that is not active and not open shows no rows under it, as a closed node of Spine.
