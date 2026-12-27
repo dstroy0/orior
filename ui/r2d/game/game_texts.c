@@ -43,7 +43,7 @@ int game_texts_key(const GameTextsCfg *args)
     char relative[PATH_MAX_LEN];
     EMBED_CALL(path_root_internal.relative, PathRootCtx, .path = full, .root = args->root, .relative_out = relative);
     VerbaLinea key = mmgr_line_over(args->key_out, GAME_TEXTS_KEY_BYTES);
-    mmgr_line_put(&key, VIEW_KEY_HEAD);
+    mmgr_line_put(&key, R2D_TEXT_KEY_HEAD);
     mmgr_line_put(&key, relative);
     return mmgr_line_finish(&key) != 0u;
 }
@@ -59,7 +59,7 @@ int game_texts_opened(const GameTextsCfg *args)
     {
         return 1;
     }
-    const size_t head = sizeof(VIEW_KEY_HEAD) - 1u;
+    const size_t head = sizeof(R2D_TEXT_KEY_HEAD) - 1u;
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     char opened[NAME_MAX_LEN];

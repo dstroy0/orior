@@ -183,7 +183,7 @@ static inline void text_put(const char *key, const char *text)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     const R2dTextCfg replaced = {
-        .key = key, .text = text, .length = length_of(text), .to = {lines, 0ULL}, .drag = VIEW_DRAG_NONE};
+        .key = key, .text = text, .length = length_of(text), .to = {lines, 0ULL}, .drag = R2D_TEXT_ALONE};
     cli_check(r2d_text.replaced(&replaced) != 0, "the view takes a new text");
 }
 

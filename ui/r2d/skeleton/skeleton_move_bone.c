@@ -50,7 +50,7 @@ int skeleton_move_value_dragged_called(const SkeletonMoveCfg *args)
         .act = '+',
         .operand = steps * EMBED_CALL(r2d_skeleton_value_field.step, R2dSkeletonValueFieldCfg, .at = at),
         .base = args->owns->values->base,
-        .drag = args->owns->values->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN,
+        .drag = args->owns->values->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN,
         .continues = args->owns->values->moved});
     args->owns->values->moved = 1;
     args->owns->values->written = args->owns->values->written || changed;

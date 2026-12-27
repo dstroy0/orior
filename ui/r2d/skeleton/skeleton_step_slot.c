@@ -67,7 +67,7 @@ int skeleton_step_drawn_changed(const SkeletonStepCfg *args)
     {
         args->owns->drawn->keying = 1;
         return skeleton_step_visible_key(
-            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
     }
     job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
     return 0;
@@ -96,7 +96,7 @@ int skeleton_step_drawn_moved(const SkeletonStepCfg *args)
     const unsigned int own = drags ? skeleton_read_drawn_row_at(&(SkeletonReadCfg){
                                          .state = args->state, .place = args->owns->drawn->slots - 1u - args->place})
                                    : args->state->picked->attachment_row;
-    R2dSkeletonChangeDrawn setup = {.run = {.drag = VIEW_DRAG_BEGUN},
+    R2dSkeletonChangeDrawn setup = {.run = {.drag = R2D_TEXT_BEGUN},
                                     .slots = args->owns->drawn->slots,
                                     .order = order,
                                     .line = (own < args->state->tree->rows) ? args->state->tree->tree[own].line : 0u};
@@ -138,7 +138,7 @@ int skeleton_step_event_changed(const SkeletonStepCfg *args)
     {
         change->keying = 1u;
         return skeleton_step_visible_key(
-            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
     }
     job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
     return 0;
@@ -182,7 +182,7 @@ int skeleton_step_event_put(const SkeletonStepCfg *args)
                                                           .line = read->line,
                                                           .key_word = r2d_skeleton_event_field.key(&stated),
                                                           .word = r2d_skeleton_event_field.word(&stated),
-                                                          .drag = VIEW_DRAG_NONE});
+                                                          .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_event_typed(const SkeletonStepCfg *args)
@@ -302,7 +302,7 @@ int skeleton_step_inherit_changed(const SkeletonStepCfg *args)
     if (keying)
     {
         return skeleton_step_visible_key(
-            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
     }
     job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
     return 0;
@@ -351,7 +351,7 @@ int skeleton_step_separate_written(const SkeletonStepCfg *args)
                                                                                      .owns = args->owns,
                                                                                      .write = REDDO2D_DOPESHEET_MOVED,
                                                                                      .shift = 0.0,
-                                                                                     .drag = VIEW_DRAG_NONE});
+                                                                                     .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_slot_separated_called(const SkeletonStepCfg *args)
@@ -374,7 +374,7 @@ int skeleton_step_slot_separated_called(const SkeletonStepCfg *args)
 int skeleton_step_sequence_written(const SkeletonStepCfg *args)
 {
     args->write_out_out->line = args->state->sequence->read.row_line;
-    args->write_out_out->run.drag = VIEW_DRAG_NONE;
+    args->write_out_out->run.drag = R2D_TEXT_ALONE;
     return skeleton_step_run_stayed(&(SkeletonStepCfg){.state = args->state,
                                                        .owns = args->owns,
                                                        .key = args->state->editor->key,
@@ -430,7 +430,7 @@ int skeleton_step_sequence_changed(const SkeletonStepCfg *args)
     {
         args->owns->sequence->keying[read->keyer / 64u] |= bit;
         return skeleton_step_visible_key(
-            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
     }
     job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
     return 0;
@@ -685,7 +685,7 @@ int skeleton_step_slot_keyed_called(const SkeletonStepCfg *args)
                                                           .parts = parts,
                                                           .dark_read = NULL,
                                                           .keys = 1,
-                                                          .drag = VIEW_DRAG_NONE});
+                                                          .drag = R2D_TEXT_ALONE});
 }
 
 unsigned int skeleton_step_tint_picked(const SkeletonStepCfg *args)
@@ -837,7 +837,7 @@ int skeleton_step_tint_dragged_called(const SkeletonStepCfg *args)
         skeleton_step_tint_picker_put(&(SkeletonStepCfg){.state = args->state,
                                                          .owns = args->owns,
                                                          .before = before,
-                                                         .drag = picker->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                                         .drag = picker->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     picker->written = picker->written || changed;
     return changed;
 }
@@ -869,7 +869,7 @@ int skeleton_step_tint_typed(const SkeletonStepCfg *args)
             .number = arith_min_f32(
                 asked / EMBED_CALL(r2d_skeleton_color.most, R2dSkeletonColorCfg, .field = args->field), 1.0f));
         return skeleton_step_tint_picker_put(
-            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .before = before, .drag = VIEW_DRAG_NONE});
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .before = before, .drag = R2D_TEXT_ALONE});
     }
     unsigned int color = 0u;
     if (EMBED_CALL(r2d_skeleton_color.typed, R2dSkeletonColorCfg, .text = args->text, .length = args->length,
@@ -881,7 +881,7 @@ int skeleton_step_tint_typed(const SkeletonStepCfg *args)
                                                .pick = args->owns->tint->picker.pick, .color = color >> 8u);
     args->owns->tint->picker.pick.alpha = color & 0xffu;
     return skeleton_step_tint_picker_put(
-        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .before = before, .drag = VIEW_DRAG_NONE});
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .before = before, .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_tint_stepped(const SkeletonStepCfg *args)
@@ -901,7 +901,7 @@ int skeleton_step_tint_stepped(const SkeletonStepCfg *args)
                                       EMBED_CALL(r2d_skeleton_color.most, R2dSkeletonColorCfg, .field = args->field),
                                   0.0f, 1.0f));
     return skeleton_step_tint_picker_put(
-        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .before = before, .drag = VIEW_DRAG_NONE});
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .before = before, .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_slot_tinted_called(const SkeletonStepCfg *args)
@@ -928,7 +928,7 @@ int skeleton_step_slot_tinted_called(const SkeletonStepCfg *args)
             continue;
         }
         R2dSkeletonChangeTint turn = {
-            .run = {.drag = turned ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN}, .slot = slot, .tint = tint};
+            .run = {.drag = turned ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN}, .slot = slot, .tint = tint};
         turned = skeleton_step_run_stayed(&(SkeletonStepCfg){.state = args->state,
                                                              .owns = args->owns,
                                                              .key = key,
@@ -985,7 +985,7 @@ int skeleton_step_visible_turned_called(const SkeletonStepCfg *args)
     {
         args->owns->visible->keying[slot / 64u] |= 1ULL << (slot % 64u);
         return skeleton_step_visible_key(
-            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
     }
     job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
     return 0;
@@ -1012,5 +1012,5 @@ int skeleton_step_visible_keyed_called(const SkeletonStepCfg *args)
     args->owns->visible->changed[slot / 64u] |= bit;
     args->owns->visible->keying[slot / 64u] |= bit;
     return skeleton_step_visible_key(
-        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
 }

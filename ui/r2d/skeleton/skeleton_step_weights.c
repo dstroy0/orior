@@ -76,7 +76,7 @@ int skeleton_step_weights_others_put(const SkeletonStepCfg *args)
                 skeleton_step_weights_written(&(SkeletonStepCfg){.state = args->state,
                                                                  .owns = args->owns,
                                                                  .key = args->key,
-                                                                 .drag = written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                                                 .drag = written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
         }
     }
     args->owns->shape->shape = shape;
@@ -108,7 +108,7 @@ int skeleton_step_weights_put(const SkeletonStepCfg *args)
                       (args->work->action != R2D_SKELETON_WEIGHTS_PASTE);
     skeleton_work_weights_lead_read(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     int changed = skeleton_step_weights_written(&(SkeletonStepCfg){
-        .state = args->state, .owns = args->owns, .key = args->key, .drag = every ? VIEW_DRAG_BEGUN : VIEW_DRAG_NONE});
+        .state = args->state, .owns = args->owns, .key = args->key, .drag = every ? R2D_TEXT_BEGUN : R2D_TEXT_ALONE});
     if (every)
     {
         changed = skeleton_step_weights_others_put(
@@ -142,7 +142,7 @@ int skeleton_step_weights_others_stroked(const SkeletonStepCfg *args)
                                 .state = args->state,
                                 .owns = args->owns,
                                 .key = args->key,
-                                .drag = args->owns->weights_tool->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                .drag = args->owns->weights_tool->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
         args->owns->weights_tool->written |= written;
         changed |= written;
     }
@@ -165,7 +165,7 @@ int skeleton_step_weights_stroke_put(const SkeletonStepCfg *args)
         &(SkeletonStepCfg){.state = args->state,
                            .owns = args->owns,
                            .key = args->key,
-                           .drag = args->owns->weights_tool->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                           .drag = args->owns->weights_tool->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     args->owns->weights_tool->written |= changed;
     if ((skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) == NULL) &&
         (args->state->weights_others->count != 0u))

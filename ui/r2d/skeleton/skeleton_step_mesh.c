@@ -143,7 +143,7 @@ int skeleton_step_mesh_drawn_closed(const SkeletonStepCfg *args)
                                                      .owns = args->owns,
                                                      .change_out = reddo2d_edit_mesh.drawn,
                                                      .args_read = &edits,
-                                                     .drag = VIEW_DRAG_NONE}))
+                                                     .drag = R2D_TEXT_ALONE}))
     {
         return 0;
     }
@@ -199,7 +199,7 @@ int skeleton_step_mesh_picked_called(const SkeletonStepCfg *args)
                           .change_out = (args->args->at == R2D_SKELETON_MESH_RESET) ? reddo2d_edit_mesh.cornered
                                                                                     : reddo2d_edit_mesh.generated,
                           .args_read = &none,
-                          .drag = VIEW_DRAG_NONE});
+                          .drag = R2D_TEXT_ALONE});
     if (changed)
     {
         skeleton_work_mesh_picks_put(
@@ -221,7 +221,7 @@ int skeleton_step_mesh_vertices_deleted(const SkeletonStepCfg *args)
                                                                     .owns = args->owns,
                                                                     .change_out = reddo2d_edit_mesh.vertices_deleted,
                                                                     .args_read = &edits,
-                                                                    .drag = VIEW_DRAG_NONE});
+                                                                    .drag = R2D_TEXT_ALONE});
     if (deleted)
     {
         skeleton_work_mesh_picks_put(
@@ -335,7 +335,7 @@ unsigned int skeleton_step_mesh_pressed_called(const SkeletonStepCfg *args)
                                                          .owns = args->owns,
                                                          .change_out = reddo2d_edit_mesh.vertex_made,
                                                          .args_read = &change,
-                                                         .drag = VIEW_DRAG_BEGUN}))
+                                                         .drag = R2D_TEXT_BEGUN}))
         {
             return R2D_SKELETON_PATH_REFUSED;
         }
@@ -360,7 +360,7 @@ unsigned int skeleton_step_mesh_pressed_called(const SkeletonStepCfg *args)
                                                                      .owns = args->owns,
                                                                      .change_out = reddo2d_edit_mesh.edge_deleted,
                                                                      .args_read = &change,
-                                                                     .drag = VIEW_DRAG_NONE}) != 0;
+                                                                     .drag = R2D_TEXT_ALONE}) != 0;
         if (!goes)
         {
             skeleton_call_toasted(
@@ -422,7 +422,7 @@ int skeleton_step_mesh_dragged(const SkeletonStepCfg *args)
                                                     .owns = args->owns,
                                                     .change_out = reddo2d_edit_mesh.moved,
                                                     .args_read = &edits,
-                                                    .drag = edit->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                                    .drag = edit->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     edit->written = edit->written || taken;
     return taken;
 }
@@ -467,7 +467,7 @@ int skeleton_step_mesh_trace_turned(const SkeletonStepCfg *args)
 {
     args->owns->mesh_edit->tracing = !args->owns->mesh_edit->tracing;
     return args->owns->mesh_edit->tracing && skeleton_step_trace_made(&(SkeletonStepCfg){
-                                                 .state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+                                                 .state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_mesh_traced_called(const SkeletonStepCfg *args)
@@ -482,7 +482,7 @@ int skeleton_step_mesh_traced_called(const SkeletonStepCfg *args)
     {
         edit->trace.seed += 1u;
         return skeleton_step_trace_made(
-            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
     }
     edit->drag = SKELETON_MESH_DRAG_TRACE;
     edit->written = 0;
@@ -510,7 +510,7 @@ int skeleton_step_mesh_valued_called(const SkeletonStepCfg *args)
     }
     *setting = value;
     const int made = skeleton_step_trace_made(&(SkeletonStepCfg){
-        .state = args->state, .owns = args->owns, .drag = edit->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+        .state = args->state, .owns = args->owns, .drag = edit->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     edit->written = edit->written || made;
     return made;
 }
@@ -604,7 +604,7 @@ int skeleton_step_position_dragged(const SkeletonStepCfg *args)
                            .constraint = read.constraint,
                            .line = args->owns->position->lines[handle],
                            .value = (double)read.position,
-                           .drag = args->owns->position->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                           .drag = args->owns->position->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     args->owns->position->written = args->owns->position->written || taken;
     // the frame on show follows each move of animate mode, also where no key takes it
     return taken || (args->state->editor->mode == R2D_SKELETON_EDITOR_ANIMATE);
@@ -668,7 +668,7 @@ int skeleton_step_vertices_dragged(const SkeletonStepCfg *args)
                                   .keep = args->keep};
     args->owns->vertex_write->made = 0;
     skeleton_act_vertices_each(&(SkeletonActCfg){.state = args->state, .key = args->key, .read_vertex_read = &read});
-    const unsigned int drag = args->owns->vertex_drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+    const unsigned int drag = args->owns->vertex_drag->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN;
     // in animate mode the viewport shows the deform at each move, and Auto Key keys it
     const int animate = args->state->editor->mode == R2D_SKELETON_EDITOR_ANIMATE;
     const int taken =

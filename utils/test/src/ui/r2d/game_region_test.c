@@ -5,6 +5,7 @@
 // touches. The selected instances and those below them have outlines
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/view/gameview_inspector.h"
+#include "game_pool_check.h"
 #include "game_scene_check.h"
 
 #include "memoria_operor/memoria_operor.h"

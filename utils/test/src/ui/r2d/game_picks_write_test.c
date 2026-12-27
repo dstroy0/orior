@@ -7,6 +7,7 @@
 //
 // Each write is one step of the undo. The selection goes with its instances, and a copy is the selection after it
 #include "game_picks_check.h"
+#include "game_pool_check.h"
 
 // the places of the instances that a copy adds, past those of the game
 #define ADDED INSTANCES

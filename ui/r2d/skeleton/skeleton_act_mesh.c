@@ -130,7 +130,7 @@ int skeleton_act_mesh_changed(const SkeletonActCfg *args)
     }
     // the cursor stays on the statement of the mesh, and the mesh stays the pick
     (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = editor->key, .from = {(unsigned long long)line - 1ULL, 0ULL});
-    if (args->drag == VIEW_DRAG_NONE)
+    if (args->drag == R2D_TEXT_ALONE)
     {
         // the rows after the mesh take their new lines before the next bake. A drag reads them at its release
         job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
@@ -230,7 +230,7 @@ int skeleton_act_mesh_head_changed(const SkeletonActCfg *args)
     skeleton_work_vertices_write_emptied(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     skeleton_act_vertices_each(&(SkeletonActCfg){.state = args->state, .key = args->key, .read_vertex_read = &read});
     if (!skeleton_work_vertices_replaced(
-            &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .key = args->key, .drag = VIEW_DRAG_NONE}))
+            &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .key = args->key, .drag = R2D_TEXT_ALONE}))
     {
         return 0;
     }
@@ -386,7 +386,7 @@ unsigned int skeleton_act_paths_pressed_called(const SkeletonActCfg *args)
     {
         // the new knot and its drag join one step of undo
         if (!skeleton_act_paths_put(&(SkeletonActCfg){
-                .state = args->state, .key = args->args->key, .read_vertex_read = &read, .drag = VIEW_DRAG_BEGUN}))
+                .state = args->state, .key = args->args->key, .read_vertex_read = &read, .drag = R2D_TEXT_BEGUN}))
         {
             return R2D_SKELETON_PATH_REFUSED;
         }
@@ -401,7 +401,7 @@ unsigned int skeleton_act_paths_pressed_called(const SkeletonActCfg *args)
         skeleton_edit_paths_picks_put(
             &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .vertex = REDDO2D_NONE});
         return skeleton_act_paths_put(&(SkeletonActCfg){
-                   .state = args->state, .key = args->args->key, .read_vertex_read = &read, .drag = VIEW_DRAG_NONE})
+                   .state = args->state, .key = args->args->key, .read_vertex_read = &read, .drag = R2D_TEXT_ALONE})
                    ? R2D_SKELETON_PATH_EDITED
                    : R2D_SKELETON_PATH_REFUSED;
     }
@@ -513,7 +513,7 @@ unsigned int skeleton_act_paths_new_pressed(const SkeletonActCfg *args)
     if (read.answer == NEW_CLOSED)
     {
         const int written = skeleton_act_paths_put(&(SkeletonActCfg){
-            .state = args->state, .key = args->args->key, .read_vertex_read = &read, .drag = VIEW_DRAG_NONE});
+            .state = args->state, .key = args->args->key, .read_vertex_read = &read, .drag = R2D_TEXT_ALONE});
         skeleton_work_paths_new_ended(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
         args->owns->shape->path_tool = R2D_SKELETON_PATH_CREATE;
         return written ? R2D_SKELETON_PATH_EDITED : R2D_SKELETON_PATH_REFUSED;
@@ -522,7 +522,7 @@ unsigned int skeleton_act_paths_new_pressed(const SkeletonActCfg *args)
     {
         args->owns->new->pulling = 0;
         return skeleton_act_paths_put(&(SkeletonActCfg){
-                   .state = args->state, .key = args->args->key, .read_vertex_read = &read, .drag = VIEW_DRAG_NONE})
+                   .state = args->state, .key = args->args->key, .read_vertex_read = &read, .drag = R2D_TEXT_ALONE})
                    ? R2D_SKELETON_PATH_EDITED
                    : R2D_SKELETON_PATH_PICKED;
     }
@@ -530,7 +530,7 @@ unsigned int skeleton_act_paths_new_pressed(const SkeletonActCfg *args)
     const int written =
         (read.answer == NEW_WRITTEN) &&
         skeleton_act_paths_put(&(SkeletonActCfg){
-            .state = args->state, .key = args->args->key, .read_vertex_read = &read, .drag = VIEW_DRAG_BEGUN});
+            .state = args->state, .key = args->args->key, .read_vertex_read = &read, .drag = R2D_TEXT_BEGUN});
     args->owns->new->pulling = (read.answer == NEW_KEPT) || written;
     args->owns->new->written = written;
     return written ? R2D_SKELETON_PATH_EDITED
@@ -584,7 +584,7 @@ int skeleton_act_paths_new_dragged(const SkeletonActCfg *args)
         skeleton_act_paths_put(&(SkeletonActCfg){.state = args->state,
                                                  .key = args->key,
                                                  .read_vertex_read = &read,
-                                                 .drag = args->owns->new->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                                 .drag = args->owns->new->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     args->owns->new->written = args->owns->new->written || taken;
     return taken || (read.answer == NEW_KEPT);
 }
@@ -611,7 +611,7 @@ int skeleton_act_vertices_keyed_called(const SkeletonActCfg *args)
     skeleton_act_vertices_each(
         &(SkeletonActCfg){.state = args->state, .key = args->args->key, .read_vertex_read = &read});
     return skeleton_work_vertices_replaced(
-        &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .key = args->args->key, .drag = VIEW_DRAG_NONE});
+        &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .key = args->args->key, .drag = R2D_TEXT_ALONE});
 }
 
 void skeleton_act_vertices_each(const SkeletonActCfg *args)

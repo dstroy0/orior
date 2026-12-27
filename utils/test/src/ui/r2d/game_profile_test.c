@@ -17,6 +17,7 @@
 #include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
+#include "game_pool_check.h"
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)

@@ -316,8 +316,8 @@ static unsigned long long held_row(const Reddo2dDopesheetRun *runs, unsigned int
     return now;
 }
 
-// The runs of the change written into the view from the last to the first, so that the line of each stays true. Then
-// the cursor goes back to its line. 1, or 0 where a cell fails or the view refuses a run
+// The runs of the change written into the text as one step of undo, or into the step that the press began. Then the
+// cursor goes back to its line. 1, or 0 where a cell fails or the text refuses the runs
 static int held_written(void)
 {
     // the runs of an edit are below the lines of its text
@@ -329,23 +329,29 @@ static int held_written(void)
     const size_t bytes = (size_t)platform_text_size(&s_held.net.text);
     Reddo2dDopesheetRun *const runs = dopesheet_array_copied(&s_held.net.runs, g_skeleton_owner);
     char *const text = g_platform_guard->temporary_buf_alloc(bytes + 1u, g_skeleton_owner);
-    int whole =
-        (runs != NULL) && (text != NULL) && ((bytes == 0u) || platform_text_read(&s_held.net.text, 0ULL, text, bytes));
+    FilePageEdit *const edits =
+        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(FilePageEdit), g_skeleton_owner);
+    int whole = (runs != NULL) && (text != NULL) && (edits != NULL) &&
+                ((bytes == 0u) || platform_text_read(&s_held.net.text, 0ULL, text, bytes));
+    for (unsigned int at = 0u; whole && (at < count); at += 1u)
+    {
+        // the lines of a skeleton count from 1, and those of a text from 0
+        const unsigned long long first = (unsigned long long)runs[at].line - 1ULL;
+        edits[at] = (FilePageEdit){first, first + runs[at].out, text + runs[at].to, runs[at].put};
+    }
     Position cursor = {0ULL, 0ULL};
     const int placed = EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = s_held.key, .cursor = &cursor);
-    for (unsigned int left = count; whole && (left > 0u); left -= 1u)
-    {
-        const Reddo2dDopesheetRun *const run = &runs[left - 1u];
-        const unsigned long long first = (unsigned long long)run->line - 1ULL;
-        whole = EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = s_held.key, .text = text + run->to, .length = run->put,
-                           .from = {first, 0ULL}, .to = {first + run->out, 0ULL},
-                           .drag = s_held.begun ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
-        s_held.begun = s_held.begun || whole;
-    }
+    whole = whole && EMBED_CALL(r2d_text.lined, R2dTextCfg, .key = s_held.key, .edits_read = edits, .count = count,
+                                .drag = s_held.begun ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN);
+    s_held.begun = s_held.begun || whole;
     if (whole && placed)
     {
         (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = s_held.key,
                          .from = {held_row(runs, count, cursor.line), cursor.col});
+    }
+    if (edits != NULL)
+    {
+        g_platform_guard->buf_release(edits, g_skeleton_owner);
     }
     if (text != NULL)
     {

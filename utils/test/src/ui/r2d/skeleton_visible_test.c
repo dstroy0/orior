@@ -57,7 +57,7 @@ static void setup_checked(const char *key)
               "a press on a paperclip shows its attachment in the slot, with the quotes of its name");
     Position cursor = {0ULL, 0ULL};
     cli_check(
-        view_cursor(&(ViewCursorCfg){.key = key, .cursor = &cursor}) &&
+        EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) &&
             ((cursor.line + 1ULL) == (unsigned long long)s_shown.tree[row_found(REDDO2D_TREE_ATTACHMENT, "dot")].line),
         "the cursor stays on the picked attachment");
     cli_check(clip_pressed(key, "big dot") && view_is(key, s_none) &&

@@ -59,22 +59,9 @@ void r2d_skeleton_run_used(const EachTextLengthCfg *args)
 
 unsigned long long r2d_skeleton_run_end(const R2dSkeletonRunCfg *args)
 {
-    unsigned long long breaks = 0ULL;
-    unsigned long long last = 0ULL;
-    TextLine line = {0ULL, 0ULL, 0ULL};
-    int ends = 0;
-    // The walk jumps from each line break to the next. The last line stops at the end of the text, with no line break
-    while (!ends)
-    {
-        last = line.next;
-        line = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = args->text, .at = last, .size = args->length);
-        ends = line.stop == args->length;
-        breaks += ends ? 0ULL : 1ULL;
-    }
-    // the last line of a text under REDDO2D_FILE_BYTES fits a size_t
-    *args->units_out = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = args->text + last,
-                                  .size = (size_t)(args->length - last));
-    return breaks;
+    const Position end = EMBED_CALL(r2d_text.end, R2dTextCfg, .text = args->text, .length = args->length);
+    *args->units_out = end.col;
+    return end.line;
 }
 
 // the place in the text of the run of the line `line` from 1, the end of the text for 0

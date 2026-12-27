@@ -55,7 +55,7 @@ static void linked_checked(const char *key)
                   view_holds(key, "\nattachment root.body.m2 linkedmesh parent m path face\n"),
               "a drag of a vertex of the linked mesh moves the vertex of its parent");
     Position cursor = {0ULL, 0ULL};
-    cli_check(view_cursor(&(ViewCursorCfg){.key = key, .cursor = &cursor}) &&
+    cli_check(EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) &&
                   ((cursor.line + 1ULL) == (unsigned long long)s_shown.tree[row_of("m2")].line),
               "the linked mesh stays the pick");
     mesh_let_go(key);

@@ -21,6 +21,7 @@
 #include "../../../../../ui/r2d/view/gameview_play.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
+#include "game_pool_check.h"
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -465,7 +466,7 @@ static void upscale_checked(void)
                                  .length = sizeof(lines) - 1u,
                                  .from = {1ULL, 0ULL},
                                  .to = {1ULL, 0ULL},
-                                 .drag = VIEW_DRAG_NONE};
+                                 .drag = R2D_TEXT_ALONE};
     cli_check(r2d_text.replaced(&replaced) &&
                   EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = s_check.path),
               "the step reads the upscale");

@@ -42,7 +42,7 @@ int skeleton_step_constraint_changed(const SkeletonStepCfg *args)
                                                                 .constraint = args->owns->constraint->read.constraint,
                                                                 .bits = args->bits,
                                                                 .keys = args->keys,
-                                                                .drag = VIEW_DRAG_NONE});
+                                                                .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_constraint_positioned(const SkeletonStepCfg *args)
@@ -116,7 +116,7 @@ int skeleton_step_constraint_put(const SkeletonStepCfg *args)
                                    .owns = args->owns,
                                    .rule = rows[row],
                                    .value = values[row],
-                                   .drag = written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                   .drag = written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
         }
     }
     return written;
@@ -210,7 +210,7 @@ int skeleton_step_constraint_match(const SkeletonStepCfg *args)
                                    .owns = args->owns,
                                    .rule = rows[row],
                                    .value = value,
-                                   .drag = written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                   .drag = written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
         }
     }
     return written;
@@ -357,7 +357,7 @@ int skeleton_step_constraint_keyed_called(const SkeletonStepCfg *args)
         args->owns->changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
         args->owns->constraint->serial += 1ULL;
         return skeleton_step_visible_key(
-            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
     }
     return skeleton_step_constraint_changed(&(SkeletonStepCfg){
         .state = args->state, .owns = args->owns, .bits = R2D_CONSTRAINT_BIT(rule->timeline), .keys = 1});
@@ -391,7 +391,7 @@ int skeleton_step_constraint_pasted_setup(const SkeletonStepCfg *args)
                                    .owns = args->owns,
                                    .rule = rule,
                                    .value = value,
-                                   .drag = now_written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                   .drag = now_written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
         }
         led = differs && ((rule->flags & R2D_CONSTRAINT_LEADS) != 0u);
         const unsigned int own = rule->value - REDDO2D_PHYSICS_INERTIA;
@@ -407,7 +407,7 @@ int skeleton_step_constraint_pasted_setup(const SkeletonStepCfg *args)
                                    .key_word = EMBED_CALL(r2d_skeleton_constraint_rule.global_word,
                                                           R2dSkeletonConstraintRuleCfg, .at = own),
                                    .word = (on != 0.0) ? "true" : NULL,
-                                   .drag = now_written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                   .drag = now_written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
         }
     }
     return now_written;
@@ -457,7 +457,7 @@ unsigned int skeleton_step_constraint_pasted_called(const SkeletonStepCfg *args)
         args->owns->constraint->serial += 1ULL;
         written = (args->state->tools->auto_key != 0) &&
                   skeleton_step_visible_key(
-                      &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+                      &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
         job_ring_run(args->state->jobs->ring, args->state->jobs->frame_read, NULL);
     }
     return written ? R2D_SKELETON_PASTE_WRITTEN : R2D_SKELETON_PASTE_TAKEN;
@@ -481,7 +481,7 @@ int skeleton_step_constraint_globaled_called(const SkeletonStepCfg *args)
         .line = args->owns->constraint->read.line,
         .key_word = EMBED_CALL(r2d_skeleton_constraint_rule.global_word, R2dSkeletonConstraintRuleCfg, .at = own),
         .word = on ? NULL : "true",
-        .drag = VIEW_DRAG_NONE});
+        .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_constraint_ordered_called(const SkeletonStepCfg *args)
@@ -536,7 +536,7 @@ int skeleton_step_constraint_ordered_called(const SkeletonStepCfg *args)
     int moved = 0;
     for (unsigned int at = 0u; (own != 0u) && (at < count); at += 1u)
     {
-        R2dSkeletonChangeOrder ordered = {.run = {.drag = moved ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN},
+        R2dSkeletonChangeOrder ordered = {.run = {.drag = moved ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN},
                                           .moved = REDDO2D_SKELETON_INDEX(nodes[at]),
                                           .before = before};
         moved = skeleton_step_ordered_put(

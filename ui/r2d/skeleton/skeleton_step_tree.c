@@ -614,7 +614,7 @@ int skeleton_step_tree_skinned_called(const SkeletonStepCfg *args)
                                                 .key = args->args->key,
                                                 .one = nodes[at],
                                                 .other = others[target],
-                                                .first = written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN}) ||
+                                                .first = written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN}) ||
                           written;
             }
         }

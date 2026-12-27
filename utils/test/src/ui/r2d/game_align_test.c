@@ -15,6 +15,7 @@
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../cli/cli_check.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "game_pool_check.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The editor of the check gives no text of r2d, and thus a text is a failure

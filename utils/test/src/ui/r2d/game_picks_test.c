@@ -7,6 +7,7 @@
 // Only instances join. The selection stays through an edit of the text and through a write of the editor that gives
 // the instances new names. The inspector shows the active instance
 #include "game_picks_check.h"
+#include "game_pool_check.h"
 
 // Control puts a row into the selection and takes it out
 static void turned_checked(void)

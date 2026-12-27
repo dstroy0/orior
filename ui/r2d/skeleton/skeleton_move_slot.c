@@ -18,5 +18,5 @@ int skeleton_move_slot_blended_called(const SkeletonMoveCfg *args)
                            .key_word = "blend",
                            .word = (args->args->at != REDDO2D_BLEND_NORMAL) ? s_slot_blends[args->args->at] : NULL,
                            .tinted = 0,
-                           .drag = VIEW_DRAG_NONE});
+                           .drag = R2D_TEXT_ALONE});
 }

@@ -252,7 +252,7 @@ int game_nest_written(const GamePart *part, const GameNestCfg *args)
                                                           .each = game_nest_built,
                                                           .context = &entry,
                                                           .replace = &entry.replace,
-                                                          .drag = VIEW_DRAG_BEGUN});
+                                                          .drag = R2D_TEXT_BEGUN});
     g_platform_guard->buf_release(entry.put, g_game_editor_owner);
     if (taken)
     {

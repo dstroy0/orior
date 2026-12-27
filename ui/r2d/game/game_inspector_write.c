@@ -158,6 +158,6 @@ unsigned int game_inspector_entered(const GameInspectorWriteCfg *args)
                                                          .each = inspector_entry_read,
                                                          .context = &entry,
                                                          .replace = &entry.replace,
-                                                         .drag = VIEW_DRAG_NONE});
+                                                         .drag = R2D_TEXT_ALONE});
     return (entry.answer != REDDO2D_READ) ? entry.answer : (sent ? REDDO2D_READ : REDDO2D_UNKNOWN);
 }

@@ -30,7 +30,7 @@ int skeleton_step_box_edge_moved(const SkeletonStepCfg *args)
     int written = (take->count == 0u) && skeleton_step_keys_edited(&scaled);
     if (!written && ((take->count != 0u) || skeleton_step_keys_whole(&scaled)))
     {
-        scaled.drag = edge->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+        scaled.drag = edge->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN;
         written = skeleton_step_keys_scaled(&scaled);
     }
     edge->factor = written ? factor : edge->factor;
@@ -140,7 +140,7 @@ int skeleton_step_curve_edge_moved(const SkeletonStepCfg *args)
                                                      .owns = args->owns,
                                                      .pivot = pivot / args->take->fps,
                                                      .factor = factor,
-                                                     .drag = drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                                     .drag = drag->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     drag->shift = written ? factor : drag->shift;
     drag->written = drag->written || written;
     return written;
@@ -213,12 +213,12 @@ int skeleton_step_graph_moved_called(const SkeletonStepCfg *args)
     const int put = (handles ? r2d_skeleton_curve_drag.handled(&turn) : r2d_skeleton_curve_drag.risen(&turn)) &&
                     (!offsets || skeleton_call_offset_wrapped(
                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns, .shift = shift}));
-    const int written = put && skeleton_step_keys_written(
-                                   &(SkeletonStepCfg){.state = args->state,
-                                                      .owns = args->owns,
-                                                      .write = REDDO2D_DOPESHEET_MOVED,
-                                                      .shift = (handles || offsets) ? 0.0 : shift,
-                                                      .drag = drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+    const int written =
+        put && skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
+                                                             .owns = args->owns,
+                                                             .write = REDDO2D_DOPESHEET_MOVED,
+                                                             .shift = (handles || offsets) ? 0.0 : shift,
+                                                             .drag = drag->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     drag->shift = written ? shift : drag->shift;
     drag->rise = written ? rise : drag->rise;
     drag->carries = written ? carries : drag->carries;
@@ -253,7 +253,7 @@ int skeleton_step_key_deformed_called(const SkeletonStepCfg *args)
     const unsigned long long bit = 1ULL << (shape % 64u);
     args->owns->deform->keying[shape / 64u] |= bit;
     const int written =
-        skeleton_step_visible_key(&(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+        skeleton_step_visible_key(&(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
     // the vertices as the frame shows them are no change
     args->owns->deform->changed[shape / 64u] &= ~(held ? 0ULL : bit);
     return written;
@@ -272,7 +272,7 @@ int skeleton_step_favor_grabbed_called(const SkeletonStepCfg *args)
     // with no selection the keys of Key shown begin the step of undo of the drag, and the moves add to it
     const int keyed =
         (args->owns->key_picks->selections == 0u) &&
-        skeleton_step_key_shown(&(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_BEGUN});
+        skeleton_step_key_shown(&(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_BEGUN});
     if (keyed)
     {
         skeleton_step_favor_shown_selected(&(SkeletonStepCfg){.state = args->state, .owns = args->owns});
@@ -318,7 +318,7 @@ int skeleton_step_favor_moved_called(const SkeletonStepCfg *args)
                                                       .owns = args->owns,
                                                       .write = REDDO2D_DOPESHEET_MOVED,
                                                       .shift = 0.0,
-                                                      .drag = favor->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                                      .drag = favor->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     favor->place = written ? args->args->x : favor->place;
     favor->written = favor->written || written;
     return written;
@@ -393,7 +393,7 @@ int skeleton_step_keys_replaced(const SkeletonStepCfg *args)
     if (!EMBED_CALL(r2d_skeleton_held.replaced, R2dSkeletonHeldCfg, .entries = take->entries,
                     .entries_count = take->count, .lines_text = take->text, .write = args->write, .shift = args->shift,
                     .pivot = args->pivot, .factor = args->factor, .shape = args->state->graph->graph_shape,
-                    .joins = args->drag == VIEW_DRAG_MOVED))
+                    .joins = args->drag == R2D_TEXT_JOINED))
     {
         return 0;
     }
@@ -525,12 +525,12 @@ int skeleton_step_sheet_swept_called(const SkeletonStepCfg *args)
     EMBED_CALL(r2d_skeleton_take.carried, R2dSkeletonTakeCfg, .take = take, .carries = carries);
     const int put = !offsets || skeleton_call_offset_wrapped(
                                     &(SkeletonCallCfg){.state = args->state, .owns = args->owns, .shift = shift});
-    const int written = put && skeleton_step_keys_written(
-                                   &(SkeletonStepCfg){.state = args->state,
-                                                      .owns = args->owns,
-                                                      .write = write,
-                                                      .shift = offsets ? 0.0 : shift,
-                                                      .drag = drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+    const int written =
+        put && skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
+                                                             .owns = args->owns,
+                                                             .write = write,
+                                                             .shift = offsets ? 0.0 : shift,
+                                                             .drag = drag->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     drag->carries = written ? carries : drag->carries;
     drag->offsets = written ? offsets : drag->offsets;
     drag->shift = written ? shift : drag->shift;
@@ -557,7 +557,7 @@ int skeleton_step_sheet_deleted_called(const SkeletonStepCfg *args)
                                      .owns = args->owns,
                                      .write = REDDO2D_DOPESHEET_DELETED,
                                      .factor = 1.0,
-                                     .drag = VIEW_DRAG_NONE};
+                                     .drag = R2D_TEXT_ALONE};
     const int written = skeleton_step_keys_edited(&deleted) ||
                         (skeleton_step_keys_whole(&deleted) && skeleton_step_keys_written(&deleted));
     r2d_skeleton_held.released();
@@ -686,7 +686,7 @@ int skeleton_step_key_set_called(const SkeletonStepCfg *args)
                                                        .timelines = tools,
                                                        .lines = NULL,
                                                        .lines_count = 0u,
-                                                       .drag = VIEW_DRAG_NONE});
+                                                       .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_key_boned_called(const SkeletonStepCfg *args)
@@ -706,7 +706,7 @@ int skeleton_step_key_boned_called(const SkeletonStepCfg *args)
                                                        .timelines = tools,
                                                        .lines = NULL,
                                                        .lines_count = 0u,
-                                                       .drag = VIEW_DRAG_NONE});
+                                                       .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_key_changes_called(const SkeletonStepCfg *args)
@@ -745,7 +745,7 @@ int skeleton_step_key_changes_called(const SkeletonStepCfg *args)
                                                        .timelines = tools,
                                                        .lines = NULL,
                                                        .lines_count = 0u,
-                                                       .drag = VIEW_DRAG_NONE});
+                                                       .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_keys_put(const SkeletonStepCfg *args)

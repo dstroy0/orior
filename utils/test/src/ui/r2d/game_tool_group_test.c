@@ -6,6 +6,7 @@
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_nested.h"
 #include "../../../../../ui/r2d/view/gameview_tool.h"
+#include "game_pool_check.h"
 #include "game_scene_check.h"
 
 // the lines of the game that no check of a drag changes

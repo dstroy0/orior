@@ -9,6 +9,7 @@
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_text.h"
 #include "../cli/cli_check.h"
+#include "game_pool_check.h"
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -78,7 +79,7 @@ static int first_line_replaced(const char *key, unsigned long long from, unsigne
                                  .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 64u}),
                                  .from = {0ULL, from},
                                  .to = {0ULL, to},
-                                 .drag = VIEW_DRAG_NONE};
+                                 .drag = R2D_TEXT_ALONE};
     return r2d_text.replaced(&replaced);
 }
 

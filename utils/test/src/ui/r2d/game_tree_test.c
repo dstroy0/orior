@@ -23,6 +23,7 @@
 #include "../../../../../ui/r2d/view/gameview_tree.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
+#include "game_pool_check.h"
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -272,7 +273,7 @@ static void lines_replaced(unsigned long long from, unsigned long long to, const
                                  .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 256u}),
                                  .from = {from, 0ULL},
                                  .to = {to, 0ULL},
-                                 .drag = VIEW_DRAG_NONE};
+                                 .drag = R2D_TEXT_ALONE};
     cli_check(r2d_text.replaced(&replaced) && editor_stepped(), "the view takes the edit, and the step reads it");
 }
 

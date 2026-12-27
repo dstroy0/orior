@@ -129,7 +129,7 @@ void skeleton_make_mesh_released(const SkeletonMakeCfg *own)
                                                         .changed_out = joins ? NULL : mesh_edge_drawn,
                                                         .call = own,
                                                         .args_read = &edits,
-                                                        .drag = written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                                                        .drag = written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
         written = written || made;
         skeleton_work_mesh_picks_put(
             &(SkeletonWorkCfg){.state = own->state, .owns = own->owns, .vertex = made ? REDDO2D_NONE : edit->vertex});

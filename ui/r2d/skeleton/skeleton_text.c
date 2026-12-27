@@ -317,22 +317,27 @@ int skeleton_text_replaced(const R2dTextCfg *input)
     return 1;
 }
 
-// The `count` pieces at `pieces` of the run `run` written into the view `key` from the last to the first, so that the
-// line of each stays true. 1, or 0 where the view refuses one
+// The `count` pieces at `pieces` of the run `run` written into the text `key` as one step of undo. 1, or 0 where the
+// text refuses them
 static int text_pieces_written(const char *key, const R2dSkeletonRun *run, const Reddo2dSkeletonPiece *pieces,
                                unsigned int count)
 {
-    // a run that goes on from a step of undo before it stays in that step
-    const unsigned int begins = (run->drag == VIEW_DRAG_NONE) ? VIEW_DRAG_BEGUN : run->drag;
-    int taken = 1;
-    for (unsigned int left = count; taken && (left > 0u); left -= 1u)
+    FilePageEdit *const edits =
+        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(FilePageEdit), g_skeleton_owner);
+    if (edits == NULL)
     {
-        const Reddo2dSkeletonPiece *const piece = &pieces[left - 1u];
-        const unsigned long long first = (unsigned long long)piece->line - 1ULL;
-        taken = EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = key, .text = run->cell + piece->from,
-                           .length = piece->bytes, .from = {first, 0ULL}, .to = {first + piece->out, 0ULL},
-                           .drag = (left == count) ? begins : VIEW_DRAG_MOVED);
+        return 0;
     }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        // the lines of a skeleton count from 1, and those of a text from 0
+        const unsigned long long first = (unsigned long long)pieces[at].line - 1ULL;
+        edits[at] = (FilePageEdit){first, first + pieces[at].out, run->cell + pieces[at].from, pieces[at].bytes};
+    }
+    // a run that goes on from a step of undo before it stays in that step
+    const int taken = EMBED_CALL(r2d_text.lined, R2dTextCfg, .key = key, .edits_read = edits, .count = count,
+                                 .drag = (run->drag == R2D_TEXT_ALONE) ? R2D_TEXT_BEGUN : run->drag);
+    g_platform_guard->buf_release(edits, g_skeleton_owner);
     return taken;
 }
 

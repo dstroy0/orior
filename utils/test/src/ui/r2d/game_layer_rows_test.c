@@ -15,6 +15,7 @@
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
+#include "game_pool_check.h"
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -229,7 +230,7 @@ static void order_moved(Work *work, const WindowFrame *frame, const char *key, c
 static void map_view_checked(const char *relative, char *key_out)
 {
     VerbaLinea key = mmgr_line_over(key_out, NAME_MAX_LEN);
-    mmgr_line_put(&key, VIEW_KEY_HEAD);
+    mmgr_line_put(&key, R2D_TEXT_KEY_HEAD);
     mmgr_line_put(&key, relative);
     R2dTextMarks marks;
     cli_check((mmgr_line_finish(&key) != 0u) && r2d_text_marks(key_out, &marks), "the write opens the map");

@@ -340,7 +340,7 @@ int skeleton_work_region_dragged(const SkeletonWorkCfg *args)
                            .line_u64 = args->owns->region_drag->line,
                            .values = &values,
                            .changed_u32 = changed,
-                           .drag = args->owns->region_drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                           .drag = args->owns->region_drag->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     args->owns->region_drag->written = args->owns->region_drag->written || taken;
     return taken;
 }

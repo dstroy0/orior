@@ -120,7 +120,7 @@ int game_copy_deleted(const GamePart *part, const GameCopyCfg *args)
                                                          .each = game_copy_deleted_built,
                                                          .context = &entry,
                                                          .replace = &entry.replace,
-                                                         .drag = VIEW_DRAG_BEGUN});
+                                                         .drag = R2D_TEXT_BEGUN});
     if (entry.put != NULL)
     {
         g_platform_guard->buf_release(entry.put, g_game_editor_owner);
@@ -216,7 +216,7 @@ int game_create_written(const GamePart *part, const GameCreateCfg *args)
         const GameCreateWrite *const write = &entry.writes[at];
         taken =
             EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = args->key, .text = write->text, .length = write->length,
-                       .from = write->from, .to = write->to, .drag = (at == 0u) ? VIEW_DRAG_BEGUN : VIEW_DRAG_MOVED);
+                       .from = write->from, .to = write->to, .drag = (at == 0u) ? R2D_TEXT_BEGUN : R2D_TEXT_JOINED);
     }
     if (taken && (entry.near != REDDO2D_NONE))
     {
@@ -249,7 +249,7 @@ static int game_create_parent_written(const GamePart *part, const GameCreatePare
                                                          .each = game_parent_built,
                                                          .context = &entry,
                                                          .replace = &entry.replace,
-                                                         .drag = VIEW_DRAG_BEGUN});
+                                                         .drag = R2D_TEXT_BEGUN});
     g_platform_guard->buf_release(entry.put, g_game_editor_owner);
     if (!sent)
     {
@@ -352,7 +352,7 @@ void game_texts_begun(const GamePart *part, const GameTextsCfg *args)
     part->owns->texts->refused[0] = '\0';
     part->owns->texts->rooted = 0u;
     char full[PATH_MAX_LEN];
-    const size_t head = sizeof(VIEW_KEY_HEAD) - 1u;
+    const size_t head = sizeof(R2D_TEXT_KEY_HEAD) - 1u;
     const size_t key_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->key, .cap = GAME_TEXTS_KEY_BYTES);
     if ((key_bytes <= head) || !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
                                            .path = args->path, .full = full, .capacity = sizeof(full)))

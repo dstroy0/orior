@@ -6,6 +6,7 @@
 #include "../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../includes/base/pool/pool.h"
 #include "../../includes/text/text.h"
+#include "r2d_text.h"
 
 // the most bytes of the name of an entry with its end, as 255 units of UTF-16 take 765 bytes of UTF-8
 #define R2D_PROJECT_NAME 768u
@@ -68,7 +69,8 @@ static int project_path_put(const char *folder, const char *name, char *path_out
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-// one entry of a folder counted, or put into the listing. The folder of git is no part of a project
+// one entry of a folder counted, or put into the listing. The folder of git and the files that a text puts beside its
+// own are no part of a project
 static void project_entry_each(const EachNameIsFolderCfg *args)
 {
     // the context is the listing of the call
@@ -76,7 +78,9 @@ static void project_entry_each(const EachNameIsFolderCfg *args)
     const unsigned long long length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = R2D_PROJECT_NAME);
     if ((length >= R2D_PROJECT_NAME) ||
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = ".git", .cap = R2D_PROJECT_NAME))
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = ".git", .cap = R2D_PROJECT_NAME) ||
+        EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = args->name, .cap = R2D_PROJECT_NAME, .other = R2D_TEXT_BESIDE,
+                   .other_cap = sizeof(R2D_TEXT_BESIDE), .other_len = sizeof(R2D_TEXT_BESIDE) - 1u))
     {
         return;
     }

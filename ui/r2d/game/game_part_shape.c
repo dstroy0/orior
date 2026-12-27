@@ -488,7 +488,7 @@ int game_shape_moved(const GamePart *part, const GameShapeCfg *args)
     placed.place_y = (long long)part->owns->shape->start_y >> REDDO2D_FIXED_SHIFT;
     placed.x = back[0];
     placed.y = back[1];
-    placed.drag = (part->owns->shape->written != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+    placed.drag = (part->owns->shape->written != 0u) ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN;
     const int taken = game_shape_placed(&placed);
     part->owns->shape->written = (taken || (part->owns->shape->written != 0u)) ? 1u : 0u;
     return taken;

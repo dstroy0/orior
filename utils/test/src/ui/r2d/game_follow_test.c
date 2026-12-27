@@ -5,6 +5,7 @@
 #include "../../../../../ui/r2d/game/game_camera.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "game_picks_check.h"
+#include "game_pool_check.h"
 
 // what the editor shows, after a look of the camera
 static R2dGameEditorShown shown_read(void)

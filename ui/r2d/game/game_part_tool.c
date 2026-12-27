@@ -252,7 +252,7 @@ static int align_moved(const GamePart *part, const GameAlignCfg *args, int turne
                               .key = args->key,
                               .value = value,
                               .written = written,
-                              .drag = VIEW_DRAG_NONE};
+                              .drag = R2D_TEXT_ALONE};
     GamePose pose;
     const GameToolGroupCfg group = {.tool = &tool, .pose_out = &pose, .value = value, .turned = turned};
     return placed &&
@@ -597,7 +597,7 @@ int game_tool_moved(const GamePart *part, const GameToolCfg *args)
     GameToolCfg line = *args;
     line.value = value;
     line.written = written;
-    line.drag = (part->owns->tool->written != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+    line.drag = (part->owns->tool->written != 0u) ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN;
     // the box of Rect scales a group round its own edges with Pivot too
     const int round = part->owns->tool->center || (part->owns->tool->grip >= R2D_SCENE_GRIP_BOX);
     const int taken =
@@ -736,7 +736,7 @@ static int game_tool_group_gridded(const GamePart *part, const GameToolGroupCfg 
     part->owns->tool_group->parts = args->tool->parts;
     part->owns->tool_group->grid = snap.value[R2D_SNAP_TURN];
     GameToolCfg tool = *args->tool;
-    tool.drag = VIEW_DRAG_NONE;
+    tool.drag = R2D_TEXT_ALONE;
     return game_group_put(part, &tool);
 }
 
@@ -763,7 +763,7 @@ static int tool_gridded(const GamePart *part, const GameToolCfg *args, const Gam
     GameToolCfg line = *args;
     line.value = value;
     line.written = push ? ((1u << GAME_TOOL_X) | (1u << GAME_TOOL_Y)) : (1u << GAME_TOOL_ANGLE);
-    line.drag = VIEW_DRAG_NONE;
+    line.drag = R2D_TEXT_ALONE;
     return game_tool_written(part, &line);
 }
 

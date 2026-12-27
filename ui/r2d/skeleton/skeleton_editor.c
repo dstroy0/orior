@@ -661,7 +661,7 @@ int r2d_skeleton_bone_color_iconed(const R2dSkeletonEditorCfg *args)
                                                          .owns = &s_own,
                                                          .key_word = "icon",
                                                          .word = (args->name[0] != '\0') ? args->name : NULL,
-                                                         .drag = VIEW_DRAG_NONE});
+                                                         .drag = R2D_TEXT_ALONE});
 }
 
 void r2d_skeleton_bone_color_pressed(const R2dSkeletonEditorCfg *args)
@@ -1857,7 +1857,7 @@ int r2d_skeleton_mesh_reset(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
     const Reddo2dEditCfg none = {.mesh_read = NULL};
-    return skeleton_editor_mesh_changed(reddo2d_edit_mesh.reset, &none, VIEW_DRAG_NONE);
+    return skeleton_editor_mesh_changed(reddo2d_edit_mesh.reset, &none, R2D_TEXT_ALONE);
 }
 
 void r2d_skeleton_mesh_switched(const R2dSkeletonEditorCfg *args)

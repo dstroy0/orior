@@ -84,7 +84,7 @@ int skeleton_act_link_written(const SkeletonActCfg *args)
                                 .removes =
                                     args->state->picked->link_every ? args->state->tree->skins_opened : row_skin};
     return skeleton_act_link_lines_written(
-        &(SkeletonActCfg){.state = args->state, .key = args->key, .read_skin_link = &read, .first = VIEW_DRAG_BEGUN});
+        &(SkeletonActCfg){.state = args->state, .key = args->key, .read_skin_link = &read, .first = R2D_TEXT_BEGUN});
 }
 
 int skeleton_act_link_nodes_written(const SkeletonActCfg *args)
@@ -108,7 +108,7 @@ int skeleton_act_link_nodes_written(const SkeletonActCfg *args)
 
 unsigned int skeleton_act_attachment_parent_put(const SkeletonActCfg *args)
 {
-    args->read_out->run = (R2dSkeletonRun){.drag = args->joins ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN};
+    args->read_out->run = (R2dSkeletonRun){.drag = args->joins ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN};
     skeleton_text_used(&(SkeletonTextCfg){
         .key = args->key,
         .use = (args->used != NULL) ? skeleton_text_use : args->use,
@@ -156,7 +156,7 @@ unsigned int skeleton_act_resize_answered_called(const SkeletonActCfg *args)
                                                                                .line = args->owns->picked->resize_line,
                                                                                .change_out = reddo2d_edit_mesh.resized,
                                                                                .args_read = &change,
-                                                                               .drag = VIEW_DRAG_NONE});
+                                                                               .drag = R2D_TEXT_ALONE});
     args->owns->picked->resize_line = 0u;
     if (line != 0u)
     {

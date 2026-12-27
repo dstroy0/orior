@@ -14,7 +14,7 @@ int skeleton_move_graph_curved_called(const SkeletonMoveCfg *args)
                                                          .owns = args->owns,
                                                          .write = REDDO2D_DOPESHEET_MOVED,
                                                          .shift = 0.0,
-                                                         .drag = VIEW_DRAG_NONE});
+                                                         .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_move_graph_shaped_called(const SkeletonMoveCfg *args)
@@ -28,7 +28,7 @@ int skeleton_move_graph_shaped_called(const SkeletonMoveCfg *args)
                                                          .owns = args->owns,
                                                          .write = REDDO2D_DOPESHEET_MOVED,
                                                          .shift = 0.0,
-                                                         .drag = VIEW_DRAG_NONE});
+                                                         .drag = R2D_TEXT_ALONE});
 }
 
 void skeleton_move_span_found(const SkeletonMoveCfg *args)
@@ -66,7 +66,7 @@ int skeleton_move_key_shown_called(const SkeletonMoveCfg *args)
 {
     (void)args->args;
     return skeleton_step_key_shown(
-        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = VIEW_DRAG_NONE});
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_move_sheet_framed_called(const SkeletonMoveCfg *args)

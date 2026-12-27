@@ -212,7 +212,7 @@ static inline void lines_replaced(unsigned long long from, unsigned long long to
                                  .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 256u}),
                                  .from = {from, 0ULL},
                                  .to = {to, 0ULL},
-                                 .drag = VIEW_DRAG_NONE};
+                                 .drag = R2D_TEXT_ALONE};
     cli_check(r2d_text.replaced(&replaced) && editor_stepped(), "the view takes the edit, and the step reads it");
 }
 

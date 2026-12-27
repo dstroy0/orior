@@ -320,7 +320,7 @@ int skeleton_make_graph_swapped(const SkeletonMakeCfg *args)
         taken = (put != NULL) && EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = args->state->editor->key, .text = put,
                                             .length = platform_text_size(&store->text),
                                             .from = {(unsigned long long)body.first - 1ULL, 0ULL},
-                                            .to = {(unsigned long long)body.end - 1ULL, 0ULL}, .drag = VIEW_DRAG_NONE);
+                                            .to = {(unsigned long long)body.end - 1ULL, 0ULL}, .drag = R2D_TEXT_ALONE);
         if (taken)
         {
             store->held = store_text_put(&store->text, &kept);

@@ -270,7 +270,7 @@ static void run_checked(void)
                             .length = sizeof(s_run) - 1u,
                             .from = {2ULL, 0ULL},
                             .to = {4ULL, 0ULL},
-                            .drag = VIEW_DRAG_NONE};
+                            .drag = R2D_TEXT_ALONE};
     cli_check(skeleton_text_replaced(&run) && view_holds(key, s_run) && kept_stands(key) &&
                   (skeleton_text_kept(key)->bones[1].value[REDDO2D_BONE_ROTATION] == 9.0),
               "a write of the lines of two bones changes their records, and no read comes");
@@ -279,7 +279,7 @@ static void run_checked(void)
                              .length = 10ULL,
                              .from = {3ULL, 0ULL},
                              .to = {3ULL, 17ULL},
-                             .drag = VIEW_DRAG_NONE};
+                             .drag = R2D_TEXT_ALONE};
     cli_check(skeleton_text_replaced(&line) && view_holds(key, "bone b x 2\nanimation") && kept_stands(key),
               "a write up to the end of a line does the same");
     // the bytes of a copy name the state of the skeleton, and a bake of the same bytes does no work
@@ -298,11 +298,11 @@ static void run_checked(void)
                               .length = 7ULL,
                               .from = {4ULL, 0ULL},
                               .to = {4ULL, 0ULL},
-                              .drag = VIEW_DRAG_NONE};
+                              .drag = R2D_TEXT_ALONE};
     cli_check(skeleton_text_replaced(&named) && view_holds(key, "bone c\nanimation") && kept_stands(key) &&
                   (skeleton_text_kept(key)->count.bones == 3u),
               "a write of a new bone puts its record in, and no read comes");
-    const R2dTextCfg gone = {.key = key, .text = "", .from = {4ULL, 0ULL}, .to = {5ULL, 0ULL}, .drag = VIEW_DRAG_NONE};
+    const R2dTextCfg gone = {.key = key, .text = "", .from = {4ULL, 0ULL}, .to = {5ULL, 0ULL}, .drag = R2D_TEXT_ALONE};
     cli_check(skeleton_text_replaced(&gone) && view_holds(key, "bone b x 2\nanimation") && kept_stands(key) &&
                   (skeleton_text_kept(key)->count.bones == 2u),
               "a write that takes the line of a bone out takes its record out");
@@ -311,7 +311,7 @@ static void run_checked(void)
                                .length = 7ULL,
                                .from = {4ULL, 0ULL},
                                .to = {4ULL, 0ULL},
-                               .drag = VIEW_DRAG_NONE};
+                               .drag = R2D_TEXT_ALONE};
     cli_check(skeleton_text_replaced(&headed) && view_holds(key, "fps 12\nanimation") &&
                   (skeleton_text_kept(key) == NULL),
               "after a write of a line with no record of its own the next use reads the text");
@@ -333,13 +333,13 @@ static void open_checked(void)
                              .length = 13ULL,
                              .from = {6ULL, 0ULL},
                              .to = {6ULL, 12ULL},
-                             .drag = VIEW_DRAG_NONE};
+                             .drag = R2D_TEXT_ALONE};
     const R2dTextCfg back = {.key = key,
                              .text = "bone a.b x 3",
                              .length = 12ULL,
                              .from = {6ULL, 0ULL},
                              .to = {7ULL, 0ULL},
-                             .drag = VIEW_DRAG_NONE};
+                             .drag = R2D_TEXT_ALONE};
     cli_check(skeleton_text_replaced(&line) && view_holds(key, "bone a.b x 2\n") && kept_stands(key),
               "the last line comes in with a line end, and no read comes");
     cli_check(skeleton_text_replaced(&back) && view_holds(key, "end\nbone a.b x 3") && kept_stands(key),
@@ -349,7 +349,7 @@ static void open_checked(void)
                               .length = 14ULL,
                               .from = {6ULL, 12ULL},
                               .to = {6ULL, 12ULL},
-                              .drag = VIEW_DRAG_NONE};
+                              .drag = R2D_TEXT_ALONE};
     cli_check(skeleton_text_replaced(&after) && view_holds(key, "bone a.b x 3\nbone a.c x 4\n") && kept_stands(key) &&
                   (skeleton_text_kept(key)->count.bones == 3u),
               "a new bone comes after a last line with no line end, and no read comes");
@@ -359,7 +359,7 @@ static void open_checked(void)
                                .length = 7ULL,
                                .from = {6ULL, 8ULL},
                                .to = {6ULL, 8ULL},
-                               .drag = VIEW_DRAG_NONE};
+                               .drag = R2D_TEXT_ALONE};
     cli_check(skeleton_text_replaced(&inside) && (skeleton_text_kept(key) == NULL),
               "after a write inside of a line the next use reads the text");
     view_ended(key);
@@ -383,7 +383,7 @@ static void skin_checked(void)
                              .length = sizeof(s_head) - 1u,
                              .from = {7ULL, 0ULL},
                              .to = {7ULL, 25ULL},
-                             .drag = VIEW_DRAG_NONE};
+                             .drag = R2D_TEXT_ALONE};
     cli_check(skeleton_text_replaced(&head) && view_holds(key, s_head) && kept_stands(key),
               "a write of the statement of an attachment changes its record, and no read comes");
     static const char s_block[] = "attachment a.s.box boundingbox\nvertices 0 0 2 0 2 2 0 2\nend";
@@ -392,7 +392,7 @@ static void skin_checked(void)
                               .length = sizeof(s_block) - 1u,
                               .from = {4ULL, 0ULL},
                               .to = {6ULL, 3ULL},
-                              .drag = VIEW_DRAG_NONE};
+                              .drag = R2D_TEXT_ALONE};
     cli_check(skeleton_text_replaced(&block) && view_holds(key, s_block) && kept_stands(key) &&
                   (skeleton_text_kept(key)->count.attachments == 2u),
               "a write of the vertices of an attachment does the same");

@@ -25,8 +25,7 @@ unsigned int skeleton_step_parent_bone_put_called(const SkeletonStepCfg *args)
     // the first step puts the statements after the new parent, and the second gives the new chains
     for (unsigned int step = 0u; ((*args->owns->parent_count) != 0u) && (step < 2u); step += 1u)
     {
-        BoneParentRead read = {.orders = step == 0u,
-                               .run = {.drag = (moved != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN}};
+        BoneParentRead read = {.orders = step == 0u, .run = {.drag = (moved != 0u) ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN}};
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read.name, .src = names.name, .cap = REDDO2D_CHAIN_BYTES);
         skeleton_text_used(&(SkeletonTextCfg){
             .key = args->args->key,
@@ -78,7 +77,7 @@ unsigned int skeleton_step_parent_slots_put_called(const SkeletonStepCfg *args)
     if ((nodes != NULL) && EMBED_CALL(r2d_skeleton_bone_change.slots_picked, R2dSkeletonBoneChangeCfg,
                                       .nodes_read = nodes, .count = count, .picks_out = read.picks))
     {
-        read.run.drag = VIEW_DRAG_BEGUN;
+        read.run.drag = R2D_TEXT_BEGUN;
         skeleton_text_used(
             &(SkeletonTextCfg){.key = args->args->key,
                                .use = skeleton_text_use,
@@ -91,7 +90,7 @@ unsigned int skeleton_step_parent_slots_put_called(const SkeletonStepCfg *args)
     }
     if (line != 0u)
     {
-        read.run = (R2dSkeletonRun){.drag = VIEW_DRAG_MOVED};
+        read.run = (R2dSkeletonRun){.drag = R2D_TEXT_JOINED};
         read.line = line;
         skeleton_text_used(&(SkeletonTextCfg){
             .key = args->args->key,
@@ -258,7 +257,7 @@ int skeleton_step_folder_dragged(const SkeletonStepCfg *args)
         return 0;
     }
     const int folder = args->from[0] != '\0';
-    R2dSkeletonFolderRead read = {.run = {.drag = args->moved ? VIEW_DRAG_MOVED : VIEW_DRAG_NONE},
+    R2dSkeletonFolderRead read = {.run = {.drag = args->moved ? R2D_TEXT_JOINED : R2D_TEXT_ALONE},
                                   .nodes = args->nodes,
                                   .count = args->count,
                                   .lead = args->nodes[0],
@@ -343,7 +342,7 @@ unsigned int skeleton_step_folder_skins_copied(const SkeletonStepCfg *args)
     for (unsigned int at = 0u; (names != NULL) && (at < count); at += 1u)
     {
         R2dSkeletonSkinCopy copy = {.skin = names[at], .options = args->owns->picked->duplicate_options};
-        copy.run.drag = (copies == 0u) ? VIEW_DRAG_BEGUN : VIEW_DRAG_MOVED;
+        copy.run.drag = (copies == 0u) ? R2D_TEXT_BEGUN : R2D_TEXT_JOINED;
         skeleton_text_used(&(SkeletonTextCfg){
             .key = args->key, .use = r2d_skeleton_skin_copy.made, .context = &copy, .run = &copy.run, .lined = 1});
         const unsigned int line =
@@ -364,7 +363,7 @@ unsigned int skeleton_step_folder_skins_copied(const SkeletonStepCfg *args)
             .row = skeleton_call_tree_row_lined(&(SkeletonCallCfg){
                 .state = args->state, .kinds = R2D_SKELETON_TREE_KIND(REDDO2D_TREE_SKIN), .line_u64 = line})});
         R2dSkeletonFolderRead read = {
-            .run = {.drag = VIEW_DRAG_MOVED}, .nodes = &node, .count = 1u, .lead = node, .to = to, .given = given};
+            .run = {.drag = R2D_TEXT_JOINED}, .nodes = &node, .count = 1u, .lead = node, .to = to, .given = given};
         (void)skeleton_step_folder_written(
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .key = args->key, .read_folder_read = &read});
     }
@@ -407,7 +406,7 @@ void skeleton_step_folder_record_taken(const SkeletonStepCfg *args)
         .row = skeleton_call_tree_row_lined(&(SkeletonCallCfg){
             .state = args->state, .kinds = R2D_SKELETON_TREE_KIND(args->kind), .line_u64 = args->line})});
     R2dSkeletonFolderRead read = {
-        .run = {.drag = VIEW_DRAG_MOVED}, .nodes = &node, .count = 1u, .lead = node, .to = path};
+        .run = {.drag = R2D_TEXT_JOINED}, .nodes = &node, .count = 1u, .lead = node, .to = path};
     (void)skeleton_step_folder_written(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .key = args->key, .read_folder_read = &read});
 }
@@ -488,7 +487,7 @@ void skeleton_step_files_selected(const SkeletonStepCfg *args)
 unsigned int skeleton_step_files_skinned(const SkeletonStepCfg *args)
 {
     job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
-    ParentRead read = {.run = {.drag = VIEW_DRAG_MOVED},
+    ParentRead read = {.run = {.drag = R2D_TEXT_JOINED},
                        .line = args->line,
                        .row = SKELETON_READ_FOUND(r2d_skeleton_tree_find.identified, .id = args->target)};
     if (read.row >= args->state->tree->rows)
@@ -533,7 +532,7 @@ unsigned int skeleton_step_files_images_dropped(const SkeletonStepCfg *args)
         words[put] = args->owns->tree->tree[at].name;
         put += args->owns->tree->tree[at].media_lit;
     }
-    FilesDrop drop = {.change = {.run = {.drag = skinned ? VIEW_DRAG_BEGUN : VIEW_DRAG_NONE},
+    FilesDrop drop = {.change = {.run = {.drag = skinned ? R2D_TEXT_BEGUN : R2D_TEXT_ALONE},
                                  .words = words,
                                  .count = count,
                                  .slot = REDDO2D_NONE,
@@ -583,7 +582,7 @@ unsigned int skeleton_step_files_sound_dropped(const SkeletonStepCfg *args)
                                                           .line = line,
                                                           .key_word = "audio",
                                                           .word = word,
-                                                          .drag = VIEW_DRAG_NONE})
+                                                          .drag = R2D_TEXT_ALONE})
                ? line
                : 0u;
 }

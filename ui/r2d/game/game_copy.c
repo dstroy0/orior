@@ -215,7 +215,7 @@ int game_copy_sent(GameCopyEntry *entry)
                                                    .each = copy_built,
                                                    .context = entry,
                                                    .replace = &entry->replace,
-                                                   .drag = VIEW_DRAG_BEGUN});
+                                                   .drag = R2D_TEXT_BEGUN});
     if (sent && (entry->named != 0u))
     {
         entry->replace.ready = 0;
@@ -223,7 +223,7 @@ int game_copy_sent(GameCopyEntry *entry)
                                                    .each = game_copy_parent_built,
                                                    .context = entry,
                                                    .replace = &entry->replace,
-                                                   .drag = VIEW_DRAG_MOVED});
+                                                   .drag = R2D_TEXT_JOINED});
     }
     return sent;
 }

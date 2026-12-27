@@ -11,7 +11,7 @@ static unsigned int bone_slots_put(const SkeletonStepCfg *args, SkeletonBoneRead
     unsigned int line = 1u;
     for (unsigned int step = 0u; (line != 0u) && (step < 2u); step += 1u)
     {
-        read->run = (R2dSkeletonRun){.drag = (step == 0u) ? VIEW_DRAG_BEGUN : VIEW_DRAG_MOVED};
+        read->run = (R2dSkeletonRun){.drag = (step == 0u) ? R2D_TEXT_BEGUN : R2D_TEXT_JOINED};
         skeleton_text_used(&(SkeletonTextCfg){
             .key = args->args->key,
             .use = skeleton_text_use,
@@ -66,7 +66,7 @@ unsigned long long skeleton_step_bone_created_called(const SkeletonStepCfg *args
     }
     if (!taken)
     {
-        read.run.drag = VIEW_DRAG_BEGUN;
+        read.run.drag = R2D_TEXT_BEGUN;
         line =
             skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
     }
@@ -106,7 +106,7 @@ int skeleton_step_bone_dragged(const SkeletonStepCfg *args)
         return 0;
     }
     SkeletonBoneRead read = {.args = args->args, .bone = REDDO2D_NONE};
-    const unsigned int drag = args->owns->bone->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+    const unsigned int drag = args->owns->bone->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN;
     int taken = 0;
     if (args->owns->bone->held == BONE_STRETCHED)
     {
@@ -229,7 +229,7 @@ int skeleton_step_bone_color_typed(const SkeletonStepCfg *args)
                                                       .owns = args->owns,
                                                       .color = color >> 8u,
                                                       .alpha = color & 0xffu,
-                                                      .drag = VIEW_DRAG_NONE});
+                                                      .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_bone_color_dragged_called(const SkeletonStepCfg *args)
@@ -263,7 +263,7 @@ int skeleton_step_bone_color_dragged_called(const SkeletonStepCfg *args)
                            .owns = args->owns,
                            .color = color,
                            .alpha = args->owns->color->pick.alpha,
-                           .drag = args->owns->color->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN});
+                           .drag = args->owns->color->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     args->owns->color->written = args->owns->color->written || changed;
     return changed;
 }
@@ -297,7 +297,7 @@ int skeleton_step_bone_keys_turned_called(const SkeletonStepCfg *args)
                                                              .owns = args->owns,
                                                              .key_word = name ? "name" : "select",
                                                              .word = word,
-                                                             .drag = VIEW_DRAG_NONE});
+                                                             .drag = R2D_TEXT_ALONE});
     }
     R2dSkeletonChangeKeys write = {.key_word = "inherit"};
     skeleton_edit_bone_keys_picked(&(SkeletonEditCfg){
@@ -598,7 +598,7 @@ int skeleton_step_drag_moved(const SkeletonStepCfg *args)
     const unsigned int changed =
         EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &args->owns->drag->drag, .x = args->args->x,
                    .y = args->args->y, .grip = args->args->grip, .keep = args->args->keep, .values_out = &values);
-    const unsigned int drag = args->owns->drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+    const unsigned int drag = args->owns->drag->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN;
     R2dSkeletonBonesSet *const set = args->owns->drag_set;
     const int chained = args->owns->drag->chained;
     if (chained)
@@ -806,7 +806,7 @@ int skeleton_step_value_typed(const SkeletonStepCfg *args)
                                                        .act = act,
                                                        .operand = number,
                                                        .base = value,
-                                                       .drag = VIEW_DRAG_NONE,
+                                                       .drag = R2D_TEXT_ALONE,
                                                        .continues = 0});
 }
 
@@ -826,7 +826,7 @@ int skeleton_step_value_stepped(const SkeletonStepCfg *args)
                            .operand = args->steps * step,
                            .base = args->owns->values->numbers.number[skeleton_read_values_axes(
                                &(SkeletonReadCfg){.state = args->state, .at = args->at})][args->at],
-                           .drag = VIEW_DRAG_NONE,
+                           .drag = R2D_TEXT_ALONE,
                            .continues = 0});
 }
 

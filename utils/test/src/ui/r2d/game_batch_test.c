@@ -18,6 +18,7 @@
 #include "../../../../../ui/r2d/view/gameview_bar.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
+#include "game_pool_check.h"
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
 void r2d_said(const R2dCfg *args)
@@ -166,7 +167,7 @@ static int text_replaced(const char *key, const char *text)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1ULL << 20u});
     const R2dTextCfg replace = {
-        .key = key, .text = text, .length = length, .from = {0ULL, 0ULL}, .to = {9ULL, 0ULL}, .drag = VIEW_DRAG_NONE};
+        .key = key, .text = text, .length = length, .from = {0ULL, 0ULL}, .to = {9ULL, 0ULL}, .drag = R2D_TEXT_ALONE};
     return r2d_text.replaced(&replace);
 }
 

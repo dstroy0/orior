@@ -8,7 +8,7 @@ int skeleton_step_adjusted(const SkeletonStepCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     R2dSkeletonTake *const take = skeleton_work_keys_take(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    SkeletonAdjustMove move = {args->set, args->drag == VIEW_DRAG_BEGUN, 0};
+    SkeletonAdjustMove move = {args->set, args->drag == R2D_TEXT_BEGUN, 0};
     if ((args->state->dopesheet->sheet_adjust == 0) || (args->state->tools->tool >= REDDO2D_TOOL_SHEAR) ||
         (editor->mode != R2D_SKELETON_EDITOR_ANIMATE) || (args->state->play->span.frames == 0u) ||
         (args->owns->key_picks->selections == 0u) || (!move.begun && (args->owns->adjust_kept->count == 0u)))
@@ -49,7 +49,7 @@ unsigned int skeleton_step_choose_put(const SkeletonStepCfg *args)
         skeleton_work_choose_read_begun(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     if (args->read_out->grows)
     {
-        args->read_out->run.drag = VIEW_DRAG_BEGUN;
+        args->read_out->run.drag = R2D_TEXT_BEGUN;
         next.line = skeleton_read_run_put(
             &(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &args->read_out->run});
         if (next.line == 0u)
@@ -63,7 +63,7 @@ unsigned int skeleton_step_choose_put(const SkeletonStepCfg *args)
                                           &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &next},
             .run = &next.run,
             .setup = 1});
-        next.run.drag = VIEW_DRAG_MOVED;
+        next.run.drag = R2D_TEXT_JOINED;
     }
     const unsigned int line = skeleton_read_run_put(&(SkeletonReadCfg){
         .state = args->state, .key = args->key, .run = args->read_out->grows ? &next.run : &args->read_out->run});
@@ -123,7 +123,7 @@ unsigned int skeleton_step_choose_begun_called(const SkeletonStepCfg *args)
         R2dSkeletonChooseRead read =
             skeleton_work_choose_read_begun(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
         read.single = at;
-        read.run.drag = (line != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+        read.run.drag = (line != 0u) ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN;
         const unsigned int own = skeleton_step_choose_put(
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .key = args->args->key, .read_out = &read});
         line = (own != 0u) ? own : line;
@@ -568,7 +568,7 @@ int skeleton_step_transform_pasted_called(const SkeletonStepCfg *args)
                                                                        .owns = args->owns,
                                                                        .key = args->args->key,
                                                                        .set = args->owns->transforms_set,
-                                                                       .drag = VIEW_DRAG_NONE});
+                                                                       .drag = R2D_TEXT_ALONE});
     skeleton_work_compensate_released(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     // the bones on show follow the change of animate mode, also where no key takes it
     return changed || (args->state->editor->mode == R2D_SKELETON_EDITOR_ANIMATE);

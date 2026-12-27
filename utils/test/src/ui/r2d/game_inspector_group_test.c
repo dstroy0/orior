@@ -7,6 +7,7 @@
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_nested.h"
 #include "game_picks_check.h"
+#include "game_pool_check.h"
 
 // the text of a value that differs
 #define DASH "\xE2\x80\x94"

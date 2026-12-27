@@ -417,7 +417,7 @@ unsigned int skeleton_call_skin_new_written(const SkeletonCallCfg *args)
 {
     // a new record goes into the picked folder in the same step of undo
     args->made_out->run.drag =
-        skeleton_read_folder_picked(&(SkeletonReadCfg){.state = args->state}) ? VIEW_DRAG_BEGUN : VIEW_DRAG_NONE;
+        skeleton_read_folder_picked(&(SkeletonReadCfg){.state = args->state}) ? R2D_TEXT_BEGUN : R2D_TEXT_ALONE;
     skeleton_text_used(&(SkeletonTextCfg){.key = args->key,
                                           .use = r2d_skeleton_change.block,
                                           .context = args->made_out,

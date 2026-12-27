@@ -644,7 +644,7 @@ unsigned int game_inspector_group_entered(const GamePart *part, const GameInspec
                                                          .each = group_built,
                                                          .context = &(GamePartUse){part, (void *)&entry},
                                                          .replace = &entry.replace,
-                                                         .drag = VIEW_DRAG_NONE});
+                                                         .drag = R2D_TEXT_ALONE});
     g_platform_guard->buf_release(entry.put, g_game_editor_owner);
     return (entry.answer != REDDO2D_READ) ? entry.answer : (sent ? REDDO2D_READ : REDDO2D_UNKNOWN);
 }

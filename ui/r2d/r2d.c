@@ -503,6 +503,7 @@ static void r2d_framed(const R2dCfg *args)
     }
     (void)reach_take(&(ReachCfg){.run = r2d_door_run});
     r2d_import_ticked(args);
+    r2d->owed = r2d_text_refreshed() || r2d->owed;
     r2d_backup_framed(r2d);
     if (r2d->game)
     {
@@ -1241,7 +1242,7 @@ static int r2d_view_saved(R2d *r2d)
     r2d_backup_told(r2d, EMBED_CALL(r2d_backup.copied, R2dBackupCfg, .path = r2d->path));
     char reason[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
-    if (!EMBED_CALL(r2d_text.saved, R2dTextCfg, .key = r2d->view_key, .path = r2d->path, .err_msg = &why))
+    if (!EMBED_CALL(r2d_text.saved, R2dTextCfg, .key = r2d->view_key, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;

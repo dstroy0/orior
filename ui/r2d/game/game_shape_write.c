@@ -200,11 +200,11 @@ int game_shape_placed(const GameShapeCfg *args)
 int game_shape_added(const GameShapeCfg *args)
 {
     GameShapeEntry entry = shape_entry(args);
-    return (args->line != 0u) && shape_sent(args->key, &entry, shape_add_read, VIEW_DRAG_NONE);
+    return (args->line != 0u) && shape_sent(args->key, &entry, shape_add_read, R2D_TEXT_ALONE);
 }
 
 int game_shape_cut(const GameShapeCfg *args)
 {
     GameShapeEntry entry = shape_entry(args);
-    return (args->line != 0u) && shape_sent(args->key, &entry, shape_cut_read, VIEW_DRAG_NONE);
+    return (args->line != 0u) && shape_sent(args->key, &entry, shape_cut_read, R2D_TEXT_ALONE);
 }

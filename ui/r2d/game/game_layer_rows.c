@@ -221,7 +221,7 @@ int game_layers_order_of(const char *field, unsigned int field_length, unsigned 
 int game_layers_replaced(const char *key, const char *text, unsigned long long length, Position from, Position to)
 {
     return EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = key, .text = text, .length = length, .from = from, .to = to,
-                      .drag = VIEW_DRAG_NONE);
+                      .drag = R2D_TEXT_ALONE);
 }
 
 unsigned int game_layers_sibling(const Reddo2dMapLayerPlace *places, const unsigned int *after, unsigned int layer,
