@@ -337,9 +337,9 @@ static void sass_high_write(unsigned long long *high, unsigned int first, unsign
     *high = (*high & ~(bits_mask << (first - 64u))) | ((value & bits_mask) << (first - 64u));
 }
 
-// the bits of the scheduler, set so that every instruction waits for all the instructions before it. The bits set a
-// stall of the soonest read of the result of its operation, no reuse, and a wait on every barrier. A fixed result is
-// back after that many cycles, and an operation with no measured count stalls the longest.
+// the bits of the scheduler, set so that every instruction waits for all the instructions before it. The bits set the
+// longest stall, no reuse, and a wait on every barrier. One instruction alone does not show which one reads its
+// result. The call that assembles the lines of a text sets the stall again, from the lines after it (assemble.c).
 //
 // An instruction whose result comes back late must set a barrier, so that the wait has a thing to wait on. A store must
 // set one for the next writer of its operands. The schedule of the operation tells which instructions those are
@@ -356,7 +356,7 @@ void sass_control_safe(const SassMachine *machine, const SassForm *form, unsigne
         (schedule == SASS_SCHEDULE_LATE) || (!fixed && sass_barrier_set(form->high, SASS_WRITE_BARRIER_FIRST));
     const int read =
         (schedule == SASS_SCHEDULE_STORE) || (!fixed && sass_barrier_set(form->high, SASS_READ_BARRIER_FIRST));
-    sass_high_write(high, SASS_STALL_FIRST, 4u, soonest);
+    sass_high_write(high, SASS_STALL_FIRST, 4u, SASS_STALL_MAX_LEN);
     sass_high_write(high, SASS_YIELD_FIRST, 1u, 0ULL);
     sass_high_write(high, SASS_WRITE_BARRIER_FIRST, 3u, wrote ? 0ULL : SASS_BARRIER_NONE);
     sass_high_write(high, SASS_READ_BARRIER_FIRST, 3u, read ? 1ULL : SASS_BARRIER_NONE);

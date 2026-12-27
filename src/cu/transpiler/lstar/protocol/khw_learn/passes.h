@@ -26,8 +26,10 @@ void khw_branch_form(KhwAnswered *form);
 // Each question reads the cycle counter of the part, runs KHW_COST_COPIES copies of the form from the probe place on,
 // and reads the counter again. The texts around the copies come from the part's ruleset. The same question with no copy
 // comes first, the reference. The cost of a form is its least count less that of the reference, in cycles over the
-// copies. Its spread is its max count less its least, over the threads of the launch. The cost holds the stall that
-// the encoding of the form sets.
+// copies. Its spread is its max count less its least, over the threads of the launch.
+//
+// Each copy has the stall that the engine writes for that form before a second copy. It does not have the stall of the
+// listing that the form came from.
 //
 // Each is a row of the .ksc of the part. The call lets go every cost row that the file kept before to the .krf beside
 // it, because one reading is for every form. The return is the count of forms counted

@@ -67,15 +67,38 @@ unsigned int sass_operation_schedule(const SassMachine *machine, const char *ope
     {
         return SASS_SCHEDULE_LATE;
     }
+    int answered = 0;
+    unsigned int most = 0u;
     for (unsigned int at = 0u; at < machine->soonests; at += 1u)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = machine->soonest[at].operation, .ci = EMBED_FALSE))
         {
-            *soonest = machine->soonest[at].stall;
+            answered = 1;
+            most = (machine->soonest[at].stall > most) ? machine->soonest[at].stall : most;
         }
     }
+    *soonest = answered ? most : SASS_STALL_MAX_LEN;
     return SASS_SCHEDULE_FIXED;
+}
+
+unsigned int sass_pair_soonest(const SassMachine *machine, const char *writer, const char *reader)
+{
+    unsigned int most = 0u;
+    int answered = 0;
+    for (unsigned int at = 0u; at < machine->soonests; at += 1u)
+    {
+        const SassSoonest *const pair = &machine->soonest[at];
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = writer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = pair->operation, .ci = EMBED_FALSE) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = reader, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = pair->reader, .ci = EMBED_FALSE))
+        {
+            answered = 1;
+            most = (pair->stall > most) ? pair->stall : most;
+        }
+    }
+    return answered ? most : SASS_STALL_MAX_LEN;
 }
 
 int sass_late_answer_read(SassMachine *machine, const char *question, unsigned int answered)

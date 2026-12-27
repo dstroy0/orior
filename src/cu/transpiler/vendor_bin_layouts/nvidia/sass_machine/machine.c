@@ -566,7 +566,7 @@ static int sass_types_read(SassForm *form, const char *column)
 }
 
 // Read what the part answered on the run channel into `machine`, from the .ksc of the machine file's stem at `path`.
-// The answers are the soonest reads, each operation's the largest of its lines, and the last register a question's
+// The answers are the soonest reads, one for each pair of a writer and a reader, and the last register a question's
 // code can name. They also say how many registers past the highest named a container declares, and which operations
 // come back late. A machine with no .ksc beside it contains no soonest read, every register, no count past and no late
 // operation.
@@ -620,30 +620,20 @@ static void sass_answers_read(SassMachine *machine, const char *path)
         {
             continue;
         }
-        const unsigned int stall = answered;
-        unsigned int at = 0u;
-        while ((at < machine->soonests) &&
-               (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = machine->soonest[at].operation,
-                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = writer, .ci = EMBED_FALSE)))
-        {
-            at += 1u;
-        }
-        if (at == SASS_MACHINE_SOONEST)
+        // a pair past the bound has no row, and the assembler gives it the longest stall
+        if (machine->soonests == SASS_MACHINE_SOONEST)
         {
             continue;
         }
-        if (at == machine->soonests)
-        {
-            {
-                VerbaLinea buffer_line =
-                    mmgr_line_over(machine->soonest[at].operation, sizeof(machine->soonest[at].operation));
-                mmgr_line_put(&buffer_line, writer);
-                (void)mmgr_line_finish(&buffer_line);
-            }
-            machine->soonest[at].stall = 0u;
-            machine->soonests += 1u;
-        }
-        machine->soonest[at].stall = (stall > machine->soonest[at].stall) ? stall : machine->soonest[at].stall;
+        SassSoonest *const pair = &machine->soonest[machine->soonests];
+        VerbaLinea writer_line = mmgr_line_over(pair->operation, sizeof(pair->operation));
+        mmgr_line_put(&writer_line, writer);
+        (void)mmgr_line_finish(&writer_line);
+        VerbaLinea reader_line = mmgr_line_over(pair->reader, sizeof(pair->reader));
+        mmgr_line_put(&reader_line, reader);
+        (void)mmgr_line_finish(&reader_line);
+        pair->stall = answered;
+        machine->soonests += 1u;
     }
     kfile_lines_walk_end(&walk);
     ksc_free(&s_file);

@@ -59,6 +59,11 @@ int khw_form_line_read(const char **at, char *operation, size_t operation_room, 
 int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigned long long low,
                     unsigned long long high);
 
+// the text of the form `low` and `high` that the machine file, `size` bytes at `bytes`, names, into `text` of `room`
+// bytes. The result is 1, or 0 where the file names no such form or the text does not fit
+int khw_form_listed_text(const unsigned char *bytes, unsigned long long size, unsigned long long low,
+                         unsigned long long high, char *text, size_t room);
+
 // 1 where the printed operand at place `operand` of the types at `types` is a predicate
 int khw_forms_operand_predicate(const char *types, unsigned int operand);
 

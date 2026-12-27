@@ -16,11 +16,15 @@
 //   part     The texts that the ruleset of the part writes for an add, a subtract, the lane and the block assemble
 //            against its machine file. Each field holds its own register.
 //
+//   stalls   A result takes the count of the pair of its writer and its reader. A pair that the part did not answer
+//            takes the longest stall, over the lines between the two. So does the last line of a text.
+//
 //     assemble_check <the .khw of the part>
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "endian/endian.h"
 
 unsigned long long program_pool_bytes(int count, char **words)
 {
@@ -121,6 +125,71 @@ static int part_reads(const SassMachine *part, const char *text, unsigned long l
            (((high >> 8u) & 0xffULL) == special);
 }
 
+// one answered pair put in `machine`: `reader` reads the result of `writer` no sooner than `stall` cycles after it
+static void pair_answered(SassMachine *machine, const char *writer, const char *reader, unsigned int stall)
+{
+    SassSoonest *const pair = &machine->soonest[machine->soonests];
+    VerbaLinea writer_line = mmgr_line_over(pair->operation, sizeof(pair->operation));
+    mmgr_line_put(&writer_line, writer);
+    (void)mmgr_line_finish(&writer_line);
+    VerbaLinea reader_line = mmgr_line_over(pair->reader, sizeof(pair->reader));
+    mmgr_line_put(&reader_line, reader);
+    (void)mmgr_line_finish(&reader_line);
+    pair->stall = stall;
+    machine->soonests += 1u;
+}
+
+// 1 where the lines `text` assemble to `count` instructions with the stalls `stalls`, in order
+static int stalls_are(const SassMachine *machine, const char *text, const unsigned int *stalls, unsigned int count)
+{
+    static unsigned char s_code[16u * 8u];
+    int same = sass_assemble_lines(machine, text, SASS_CONTROL_SAFE, s_code, sizeof(s_code)) == count;
+    for (unsigned int at = 0u; same && (at < count); at += 1u)
+    {
+        const unsigned long long high = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_code[(at * 16u) + 8u],
+                                                   .width = MMGR_ENDIAN_64);
+        same = ((high >> (SASS_STALL_FIRST - 64u)) & 0xfULL) == stalls[at];
+    }
+    return same;
+}
+
+// The stalls of the lines of a text, against the machine file of the part with pairs of this check's own
+static void stalls_checked(SassMachine *machine)
+{
+    static const char s_added[] = "IADD3 R7, R0, R7, RZ\nIADD3 R5, R7, R0, RZ\nEXIT\n";
+    static const char s_open[] = "IADD3 R7, R0, R7, RZ\nIADD3 R5, R7, R0, RZ\n";
+    static const char s_exit[] = "ISETP.LE.U32.AND R0, R7, P0, PT\n@P0 EXIT\n";
+    static const char s_apart[] = "ISETP.LE.U32.AND R0, R7, P0, PT\nIADD3 R5, R2, R3, RZ\n@P0 EXIT\n";
+    static const char s_shifted[] = "IADD3 R7, R0, R7, RZ\nIADD3 R5, R2, R3, RZ\nISHF R9, R7, R2\n";
+    static const char s_loaded[] = "IADD3 R2, R0, R7, RZ\nLD.E R7, [R2.64], 0x0, R0\n";
+    static const char s_ended[] = "IADD3 R7, R0, R7, RZ\nEXIT\n";
+    const unsigned int longest[3] = {15u, 15u, 15u};
+    machine->soonests = 0u;
+    check_that(stalls_are(machine, s_added, longest, 3u), "stalls: with no answered pair, each one is the longest");
+    pair_answered(machine, "IADD3", "IADD3", 4u);
+    pair_answered(machine, "ISETP.LE.U32.AND", "ISETP.LE.U32.AND", 4u);
+    const unsigned int added[3] = {4u, 4u, 15u};
+    const unsigned int open[2] = {11u, 15u};
+    check_that(stalls_are(machine, s_added, added, 3u), "stalls: an answered pair takes its count");
+    check_that(stalls_are(machine, s_open, open, 2u),
+               "stalls: a text with no EXIT at its end keeps the longest for the code after it");
+    check_that(stalls_are(machine, s_exit, longest, 2u),
+               "stalls: a compare before an EXIT on its predicate takes the longest, where no EXIT was answered");
+    const unsigned int apart[3] = {11u, 4u, 15u};
+    check_that(stalls_are(machine, s_apart, apart, 3u),
+               "stalls: the add between the compare and the EXIT takes its 4 off the longest");
+    const unsigned int shifted[3] = {11u, 4u, 15u};
+    check_that(stalls_are(machine, s_shifted, shifted, 3u),
+               "stalls: a reader with no answered pair two lines on still gets the longest in all");
+    check_that(stalls_are(machine, s_loaded, longest, 2u),
+               "stalls: an address before its load takes the longest, where the pair was not answered");
+    const unsigned int ended[2] = {4u, 15u};
+    check_that(stalls_are(machine, s_ended, ended, 2u), "stalls: nothing after an EXIT with no guard reads a result");
+    pair_answered(machine, "ISETP.LE.U32.AND", "EXIT", 13u);
+    const unsigned int exits[2] = {13u, 15u};
+    check_that(stalls_are(machine, s_exit, exits, 2u), "stalls: the EXIT takes its own count once it is answered");
+}
+
 // the texts that the ruleset of the part writes, against its machine file at `path`
 static void part_checked(const char *path)
 {
@@ -137,6 +206,7 @@ static void part_checked(const char *path)
                "part: word_sub assembles, with its second source negated");
     check_that(part_reads(&s_part, "S2R R8, R33", 8ULL, 0x21ULL), "part: thread_idx_x assembles to the lane");
     check_that(part_reads(&s_part, "S2R R8, R37", 8ULL, 0x25ULL), "part: block_idx_x assembles to the block");
+    stalls_checked(&s_part);
 }
 
 int program_main(int count, char **words)

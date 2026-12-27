@@ -17,9 +17,9 @@ extern "C"
     {
         // the own bits of the base, for an instruction that the call writes back as it read it
         SASS_CONTROL_BASE = 0,
-        // every instruction stalls until the soonest read of the result of its operation. Where there is no measured
-        // count, it stalls the longest that the field allows. It waits on every barrier, and one whose result comes
-        // back late sets a barrier. That order is always in order
+        // every instruction of a text stalls until each later one that reads its result can read it, as the part
+        // answered for that pair. A pair with no answer takes the longest stall, and so does an instruction that the
+        // call assembles alone. It waits on every barrier, and one whose result comes back late sets a barrier
         SASS_CONTROL_SAFE = 1
     };
 

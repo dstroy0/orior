@@ -1600,6 +1600,7 @@ static int khw_composed_run(const char *pass_name, unsigned int (*queried)(const
     // file from it
     const unsigned int working = s_names;
     const unsigned int named = khw_kept_forms_named();
+    pass.names = s_names;
     if (!khw_answers_written(s_named, s_names) || !khw_vendor_run(&s_writer, "costs", KHW_FORMS_NAME))
     {
         s_names = working;

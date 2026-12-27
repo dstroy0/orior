@@ -259,6 +259,43 @@ int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigne
     return 0;
 }
 
+int khw_form_listed_text(const unsigned char *bytes, unsigned long long size, unsigned long long low,
+                         unsigned long long high, char *text, size_t room)
+{
+    unsigned long long at = 0ULL;
+    char line[512];
+    while (line_read(bytes, size, &at, line, sizeof(line)))
+    {
+        char operation[64];
+        char types[256];
+        char word[256];
+        unsigned long long listed_low = 0ULL;
+        unsigned long long listed_high = 0ULL;
+        const char *opening = line + 5;
+        if ((EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = "form ", .ci = EMBED_FALSE)) &&
+            khw_form_line_read(&opening, operation, sizeof(operation), types, sizeof(types), &listed_low,
+                               &listed_high) &&
+            (listed_low == low) && (listed_high == high))
+        {
+            // the runs, the relation and the sign of its words come before the text
+            if (!line_word(&opening, word, sizeof(word)) || !line_word(&opening, word, sizeof(word)) ||
+                !line_word(&opening, word, sizeof(word)))
+            {
+                return 0;
+            }
+            opening += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = opening, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = " ");
+            VerbaLinea text_line = mmgr_line_over(text, room);
+            mmgr_line_put(&text_line, opening);
+            const int whole = mmgr_line_ok(&text_line) && (*opening != '\0');
+            (void)mmgr_line_finish(&text_line);
+            return whole;
+        }
+    }
+    return 0;
+}
+
 // 1 where the printed operand at place `operand` of the types `<type><mark>,...` at `types` is of the type `type`
 static int forms_operand_typed(const char *types, unsigned int operand, const char *type)
 {
@@ -544,6 +581,13 @@ int khw_machine_form_answered(const char *line, KhwAnswered *answered)
                                                                         : forms_operand_type(types, operand[run]);
     }
     forms_relation_named(relation, answered);
+    // The writer of the vendor names the sign of a ladder form only where the part answered it. The stored line keeps
+    // that answer in its sign or in the name of its operation
+    answered->signedness_queried =
+        (answered->anchor < (unsigned int)LADDER_ANCHOR_COUNT) &&
+        ((answered->signed_read != 0) ||
+         (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                     .other = ".U32", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL));
     answered->phase = KHW_PHASE_CLASSIFIED;
     return answered->runs != 0u;
 }

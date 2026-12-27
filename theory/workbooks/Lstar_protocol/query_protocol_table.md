@@ -306,7 +306,7 @@ Over the bridge the survivors are S(σ). The rank stays at σ, with the part and
   - Two of the six take forms share the least, and each pair sits inside the spread. The rule gives `word_sub` no form.
   - The reading is the driver's clock, and not the ask's (Q1). Its rows in `sm_86.ksc` are in the driver's ticks. `orior_krs_write` separates no two forms off them.
   - A cost that P6 can rank a form by comes from the part's clock over many turns of the form. The monolith and `pairs cost` read `SR_CLOCKLO` around sixteen repeats, and separate single instructions at 4 cycles. The ask's own clock (Q1, Open 4) is the timer register.
-  - The timer register and the stamps count nanoseconds, and the part's core clock moves between 375 MHz and 1770 MHz. Thus one form reads two costs from one run to the next. The costs pass counts core cycles instead, with a spread of 6 to 8 over 10240 (the ladder's words, the costs).
+  - The timer register and the stamps count nanoseconds, and the part's core clock moves between 375 MHz and 1770 MHz. Thus one form reads two costs from one run to the next. The costs pass counts core cycles instead, with a spread under 10 over 30720 (the ladder's words, the costs).
 
 ### P7. A form asked of the part (Q16)
 
@@ -375,7 +375,7 @@ Each other turn gets a skipped mark, and runs on nothing. That closes the first 
 
 The assembler sets the scheduler word once for a run, and no turned bit reaches it (`sass_control_safe`). It writes each instruction:
 - to wait on all six barriers;
-- to stall until the soonest read of its operation's result, and the longest where the krs measures no count;
+- to stall until each later reader of its result can read it, and the longest where the part did not answer that pair;
 - to set a write barrier where the operation's result comes back late, and a read barrier where it is a store.
 
 `cubin_safe` holds each instruction that it reads to that stall. The operation's schedule says which those are. It is a property of the operation, which the krs holds beside the scheduler's fields (`sass_operation_schedule`, `sass_machine`). It is not a property of the one encoding that the machine file first saw it with. That encoding sets no write barrier on `LDS`, and no read barrier on any store.
@@ -1379,7 +1379,10 @@ An operator is a chain of primitives, and the chain can change its arrangement. 
    - **Scheduler bits.** NVIDIA sets them an instruction at a time.
      - A late result sits behind a write barrier, and a store behind a read barrier. The app reads them from what NVIDIA's compiler writes over the tree (`monolith_scheduler.md`).
      - The soonest read of a fixed result is the part's answer on the run channel. `pairs stall` walks it down. `sm_86.ksc` stores it as `run answers <stall> stall <writer> <reader>`.
-     - Our safe word stalls each instruction by the largest soonest that its operation answered. Where it answered none, it uses the longest (`sass_operation_schedule`).
+     - Our safe word stalls each instruction by the pairs of its result (`sass_line_stall`). It begins at the most that its operation needed in any answered pair. Each later instruction that names the result needs the count of its own pair, less the cycles between the two.
+     - A pair with no answer needs the longest stall. So does a branch, and so does the end of a text with no `EXIT`. Take a compare that another compare reads at 4. The part gives 13 for `ISETP.GE.U32.AND` into `EXIT`, and no count for `ISETP.LE.U32.AND` into `EXIT`. The bound test of the ruleset thus takes 15 before its exit.
+     - **Built.** `assemble_check` holds the rule over an answered pair, an exit, a line between, a load and an open end, 21 checks.
+     - **Read.** `pairs stall` faults the part by its design: a load reads through an address that is not back yet.
      - `sm_86.ksc` holds none until the stick answers whole at the longest stalls. That run is the baseline for the time of each stall. A stall stays at the longest whose time matches the shortest.
      - `cubin_safe` asks no stall of an instruction that a form holds. A short one gives a wrong answer, and never a kernel that does not return.
    - **Written forms searched on the part.** `imp protocol pairs writings` (`src/cu/transpiler/lstar/protocol/table/identity/identity.cu`) does the search.
@@ -1421,7 +1424,7 @@ An operator is a chain of primitives, and the chain can change its arrangement. 
    - It reads the part's clock over it, with each question in one round. All 2857 get a cost, each alike with the host, at 4 clocks a node.
    - `word_nand`, `word_nor`, `word_rol` and `word_ror` come from the forms that the part answers for each precept (`writings.txt` of `imp protocol pairs writings`).
    - The stall walk reads each rotate's soonest in the arrangements that hold it.
-   - The safe word stalls each link by the soonest read of its writer's result, whether the next link reads it or not. Each operation that the arrangements use reads soonest at 4. Thus a cost counts nodes.
+   - The safe word stalls each link by its writer's soonest at the least, whether the next link reads it or not. Each operation that the arrangements use reads soonest at 4. Thus a cost counts nodes.
    - Only a word that stalls where a link reads the one before it can tell apart arrangements of one count of nodes.
 
 3. **The query record holds its asks and their costs, and not yet the paths over them.** `.kqr`, the query record, holds the asks put to a member and the paths read off them, in that order.
@@ -2139,7 +2142,7 @@ The pass is the order's many links in one ask (Q5).
 
 The gate holds a second instruction that no form holds, and a costs question holds thousands of one. So, before the questions, the vendor's writer lays the gate's file out again, in its `costs` mode.
 - The kernel's places go as its `gate` mode lays them, then the forms that the part answered for, as `final` does.
-- Each copy reads as stored whole.
+- Each copy has the encoding of its form, with the scheduler's bits that the engine writes for that form before a second copy. The stall that the form was first seen with belongs to the listing that it came from, and it is no property of the form.
 
 A form's cost is the least count of its 1024 threads less that of the reference, in cycles over the copies. Its spread is the most count less the least.
 - Each is a row of the part's .ksc: `run answers <least> cost <low> <high> <spread>`.
@@ -2161,10 +2164,17 @@ A form's cost is the least count of its 1024 threads less that of the reference,
 | 512 | 2601 | 2560 | 5 |
 | 2048 | 10281 | 10240 | 5 |
 
-- **Measured** live, `learn costs --leave none`, then `--leave all`, with no fault. The add and the two takes of `IADD3` each cost 10240 cycles over 2048 copies in both runs, at a spread of 6 to 8. `sm_86.ksc` holds the three rows.
+- **Measured** live, two runs, with no fault. The add and the two takes of `IADD3` each cost 10240 cycles over 2048 copies in both, at a spread of 6 to 8. Each copy stalls 5 cycles, as its own encoding does.
 - **Measured**, the same copies in nanoseconds, between two stamps of the part's clock. One form reads 5120 in one run and 36864 in the next. Through the timer register, the reads of the BAR0 driver hide the copies, and each form reads 0.
-- **Read.** The encoding of each form sets a stall of 5 cycles, and its cost is that stall. The cost does not tell whether the part can give the result sooner.
-- **Open.** The pass counts the ladder forms of the working set. It leaves the stored forms that the working set does not hold, the wide forms and the frame forms.
+- **Measured** live, each copy at the stall of its own encoding, `--leave none`. The cost is that stall: 4 cycles at a stall of 4, 5 at 5, 6 at 6 and 13 at 13. One operation, `ISETP.LE.U32.AND`, costs 4 in one form and 13 in the next. A rank off such a cost chooses by the listing.
+  - Below a stall of 4 the count stays near 4: 3.98 at 3, and 3.58 at 2. Each block of 256 threads puts two warps on a scheduler. That can be the cause, and no run checked it.
+- **Measured** live, each copy at the stall of the engine, `--leave all`, with no fault. `sm_86.ksc` holds no pair, and the engine writes the longest stall. 30 of the 31 ladder forms of `sm_86.khw` each cost 30720 cycles, 15 a copy, and the file holds the 30 rows.
+  - One run had 139 pairs of an earlier `pairs stall` in the file, and stored nothing. In it, 5 forms cost 4 cycles: the add and the two takes of `IADD3`, and the two forms of `ISETP.NE.AND`.
+  - The other 25 cost 15 in that run too, because those pairs name none of them before a second copy.
+  - The gate holds one form back, `ISETP.LE.U32.AND R0, R7, R8` at `000fc80003f03070`, for a register that the kernel does not allot.
+- **Read.** A cost follows from the pairs that the part answered. With no pair, the forms are one cost, and P6 keeps the form that the ruleset has.
+- **Built.** A stored form whose name holds `U32` reads back as one whose sign the part answered (`khw_machine_form_answered`). The gate's file then names it as the machine file does. `relation_check`, 151 checks.
+- **Open.** The pass leaves the wide forms and the frame forms.
 
 `pairs cost` costs the vendor's placed forms the identity's own way: `SR_CLOCKLO` around sixteen repeats, at a link of a chain of ours. It stops at the ruleset read until the ruleset reads whole (Open 6, item 6).
 

@@ -6,6 +6,8 @@
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../vendor_bin_layouts/nvidia/sass_machine.h"
+#include "forms_read.h"
+#include "kernel_head.h"
 #include "lines_written.h"
 #include "memoria_operor/memoria_operor.h"
 #include "runs_cases.h"
@@ -17,6 +19,9 @@
 #define KHW_COST_THREADS 256u
 #define KHW_COST_BLOCKS 4u
 #define KHW_COST_CASES (KHW_COST_THREADS * KHW_COST_BLOCKS)
+
+// the bits of an encoding that name its operation
+#define KHW_COST_OPERATION 0xfffULL
 
 // The texts of a costs question. The first two go before the copies, and the last two after them
 typedef enum
@@ -91,6 +96,40 @@ static int khw_cost_composed(const KhwPassCfg *args)
         return 0;
     }
     return 1;
+}
+
+// The high word of the form `form`, with the bits of the scheduler that the engine writes for it, into `*scheduled`.
+// The bits are those of a copy before the next copy. The stall that the form was first seen with belongs to
+// the listing that it came from. The writer of the vendor assembles the text of the form twice, and the first of the
+// two has the bits. The result is 1, or 0 where the machine file at `machine` gives no text that assembles to the form
+static int khw_cost_scheduled(const KhwPassCfg *args, const unsigned char *machine, unsigned long long machine_size,
+                              const KhwAnswered *form, unsigned long long *scheduled)
+{
+    static char s_text[1][KHW_COMPOSED_TEXT_BYTES];
+    static unsigned char s_piece[1][KHW_COMPOSED_PLACES * KHW_INSTRUCTION];
+    char listed[256];
+    unsigned int places[1] = {0u};
+    if (!khw_form_listed_text(machine, machine_size, form->low, form->high, listed, sizeof(listed)))
+    {
+        return 0;
+    }
+    VerbaLinea line = mmgr_line_over(s_text[0], sizeof(s_text[0]));
+    mmgr_line_put(&line, listed);
+    mmgr_line_ch(&line, '\n');
+    mmgr_line_put(&line, listed);
+    mmgr_line_put(&line, "\nEXIT\n");
+    const int fits = mmgr_line_ok(&line);
+    (void)mmgr_line_finish(&line);
+    if (!fits || !khw_texts_assembled(args->writer_read, s_text, 1u, s_piece, places) || (places[0] != 3u))
+    {
+        return 0;
+    }
+    unsigned long long low = 0ULL;
+    unsigned long long high = 0ULL;
+    khw_place_read(s_piece[0], 0u, &low, &high);
+    const unsigned long long scheduler = ~((1ULL << (SASS_STALL_FIRST - 64u)) - 1ULL);
+    *scheduled = (form->high & ~scheduler) | (high & scheduler);
+    return ((low ^ form->low) & KHW_COST_OPERATION) == 0ULL;
 }
 
 // The costs question of `copies` copies of the form `low` and `high` put. The least cycles that a thread stored go in
@@ -245,7 +284,20 @@ unsigned int khw_costs_queried(const KhwPassCfg *args)
         const KhwAnswered *const form = &args->named_read[s_to_time[each]];
         unsigned int least = 0u;
         unsigned int max = 0u;
-        if (!khw_cost_counted(args, KHW_COST_COPIES, form->low, form->high, &least, &max))
+        unsigned long long scheduled = 0ULL;
+        if (!khw_cost_scheduled(args, machine, machine_size, form, &scheduled))
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  costs: the engine writes no copy of ");
+            mmgr_line_hex(output_line, form->low, 16u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_hex(output_line, form->high, 16u);
+            mmgr_line_put(output_line, ", and it has no cost");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+            continue;
+        }
+        if (!khw_cost_counted(args, KHW_COST_COPIES, form->low, scheduled, &least, &max))
         {
             continue;
         }

@@ -69,5 +69,11 @@ int sass_operand_value(const SassInstructionParts *parts, unsigned int place, un
                        unsigned long long target, unsigned long long *value, unsigned long long *offset);
 int sass_places_find(const SassForm *form, SassPlace *places, unsigned int *unplaced);
 void sass_control_safe(const SassMachine *machine, const SassForm *form, unsigned long long *high);
+// 1 where `next` names a register or a predicate that `writer` can write. Its result is its first operand and each
+// predicate that it names. A register counts with the one beside it, because each can be half of a pair
+int sass_result_named(const SassInstructionParts *writer, const SassInstructionParts *next);
+// The least stall that the assembler writes for `operation`. It is the most that it needed in any pair that the part
+// answered, and 1 at the least. An operation with no answer, a late one and a store take SASS_STALL_MAX_LEN
+unsigned int sass_stall_floor(const SassMachine *machine, const char *operation);
 
 #endif

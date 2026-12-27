@@ -1489,6 +1489,18 @@ int program_main(int argc, char **argv)
                                                  &stored) &&
                            (stored.type[0] == KHW_TYPE_PREDICATE) && (stored.type[1] == KHW_TYPE_PREDICATE),
                        "kept: the guard of a stored exit reads back as a predicate");
+            check_that(khw_machine_form_answered("form ISHF.U32 register,register,register 0x0000000700077219 "
+                                                 "0x004fc40000001eff 0:16-23:2;1:24-31:0;2:32-39:1 ladder.down 0 "
+                                                 "ISHF.U32 R7, R0, R7",
+                                                 &stored) &&
+                           (stored.signedness_queried != 0) && (stored.signed_read == 0),
+                       "kept: a stored form with an unsigned name reads back as one whose sign the part answered");
+            check_that(khw_machine_form_answered("form ISHF register,register,register 0x0000000700077219 "
+                                                 "0x004fc40000000eff 0:16-23:2;1:24-31:0;2:32-39:1 ladder.up 0 "
+                                                 "ISHF R7, R0, R7",
+                                                 &stored) &&
+                           (stored.signedness_queried == 0),
+                       "kept: a stored form with no sign in its name reads back with none");
         }
         // a void form of the working set hides no kept form at its encoding, and a classified form does
         {

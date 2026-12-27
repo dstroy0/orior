@@ -104,14 +104,15 @@ extern "C"
         char text[SASS_MACHINE_TEXT];
     } SassForm;
 
-// the max operations the part answered a soonest read for
+// the max pairs of a writer and a reader that the part answered a soonest read for
 #define SASS_MACHINE_SOONEST 256u
 
-    // the soonest read of one operation, as the part answered it. It is the fewest cycles between it and an instruction
-    // that reads its result, the max that any reader needed
+    // the soonest read of one pair, as the part answered it. It is the fewest cycles between the operation and an
+    // instruction of the operation `reader` that reads its result
     typedef struct
     {
         char operation[SASS_MACHINE_TOKEN];
+        char reader[SASS_MACHINE_TOKEN];
         unsigned int stall;
     } SassSoonest;
 

@@ -360,6 +360,56 @@ static unsigned long long sass_label_address(const SassLabels *labels, const cha
     return found;
 }
 
+// The stall of the instruction `parts`, whose text the lines `rest` follow. The part answers the soonest read of a
+// result for one writer and one reader (sass_pair_soonest). The stall starts at the most that the writer needed in any
+// answered pair. Each later instruction that names the result needs the count of its own pair, less the cycles of the
+// instructions between. A pair that the part did not answer needs the longest stall.
+//
+// The walk ends once it passes the longest stall, or at an EXIT with no guard, because nothing after it runs. A
+// branch goes to a place that the walk does not read, and other code can come after the end of the text. Each of them
+// thus needs the rest of the longest stall
+static unsigned int sass_line_stall(const SassMachine *machine, const SassInstructionParts *parts, const char *rest)
+{
+    unsigned int stall = sass_stall_floor(machine, parts->operation);
+    unsigned int passed = 0u;
+    char line[SASS_MACHINE_TEXT];
+    const char *walk = sass_line_take(rest, line, sizeof(line));
+    while ((stall < SASS_STALL_MAX_LEN) && (passed < SASS_STALL_MAX_LEN))
+    {
+        SassInstructionParts next;
+        const int ended = walk == NULL;
+        if (!ended && !sass_line_is_instruction(line))
+        {
+            walk = sass_line_take(walk, line, sizeof(line));
+            continue;
+        }
+        if (!ended)
+        {
+            sass_instruction_read(line, &next);
+        }
+        const int exits = !ended && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = next.operation,
+                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "EXIT", .ci = EMBED_FALSE);
+        if (exits && (next.guard[0] == '\0'))
+        {
+            return stall;
+        }
+        const int leaves = ended || (!exits && sass_operation_control_or_wait(next.operation));
+        const unsigned int needed =
+            leaves ? SASS_STALL_MAX_LEN
+                   : (sass_result_named(parts, &next)
+                          ? sass_pair_soonest(machine, parts->operation, next.operation)
+                          : 0u);
+        stall = ((needed > passed) && ((needed - passed) > stall)) ? (needed - passed) : stall;
+        if (leaves)
+        {
+            return stall;
+        }
+        passed += sass_stall_floor(machine, next.operation);
+        walk = sass_line_take(walk, line, sizeof(line));
+    }
+    return stall;
+}
+
 unsigned int sass_assemble_lines(const SassMachine *machine, const char *text, unsigned int control,
                                  unsigned char *code, unsigned long long room)
 {
@@ -458,6 +508,10 @@ unsigned int sass_assemble_lines(const SassMachine *machine, const char *text, u
         if (!sass_assemble(machine, line, address, target, control, &low, &high))
         {
             return 0u;
+        }
+        if (control == SASS_CONTROL_SAFE)
+        {
+            sass_bits_write(&low, &high, SASS_STALL_FIRST, 4u, sass_line_stall(machine, &parts, walk));
         }
         for (unsigned int byte = 0u; byte < 8u; byte += 1u)
         {

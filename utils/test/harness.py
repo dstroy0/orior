@@ -33,6 +33,7 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
 
     `harness.py cli build | test | coverage`  the CLI built, its Unity suites run, and their coverage merged (harness_cli.py).
     `harness.py cli run -- WORD...`       one command of the CLI as built (harness_cli.py).
+    `harness.py seal FILE...`             the seal of a table file, written and checked (harness_seal.py).
     `harness.py cu wrappers | build`      every .cu given a thin wrapper, and nvcc builds the wrappers (harness_cu.py).
     `harness.py container ...`            the window's systems as containers that stay up, each with its own copy of the
                                           tree. They are Linux, Ubuntu on arm64, Raspberry Pi's Debian, Windows and
@@ -127,6 +128,7 @@ import harness_wsl  # noqa: E402
 import harness_package  # noqa: E402
 import harness_push  # noqa: E402
 import harness_reddo2d  # noqa: E402
+import harness_seal  # noqa: E402
 import harness_services  # noqa: E402
 import harness_unity  # noqa: E402
 import harness_sonarqube  # noqa: E402
@@ -940,7 +942,7 @@ def build_parser():
     place.add_argument("--host", action="store_true", help="run each job on the host; a suite that measures the device is left out")
     place.add_argument("--device", action="store_true", help="run each job on the device, which the machine must have")
     p.set_defaults(fn=cmd_run)
-    for module in (harness_arith, harness_build, harness_cli, harness_container, harness_cu, harness_docs, harness_doctor, harness_evidence, harness_exact_types, harness_lng, harness_mirror, harness_package, harness_push, harness_reddo2d,harness_services, harness_sonarqube, harness_window, harness_wsl):
+    for module in (harness_arith, harness_build, harness_cli, harness_container, harness_cu, harness_docs, harness_doctor, harness_evidence, harness_exact_types, harness_lng, harness_mirror, harness_package, harness_push, harness_reddo2d, harness_seal, harness_services, harness_sonarqube, harness_window, harness_wsl):
         module.register(sub)
     return ap
 

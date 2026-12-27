@@ -85,6 +85,10 @@ int sass_barrier_set(unsigned long long high, unsigned int first);
 // operation that the part did not answer for, a late result, and a store leave SASS_STALL_MAX_LEN there
 unsigned int sass_operation_schedule(const SassMachine *machine, const char *operation, unsigned int *soonest);
 
+// the fewest cycles between `writer` and an instruction of the operation `reader` that reads its result, as the part
+// answered for that pair. SASS_STALL_MAX_LEN where the part did not answer the pair
+unsigned int sass_pair_soonest(const SassMachine *machine, const char *writer, const char *reader);
+
 // the schedule of `operation` from its name before the first dot alone: SASS_SCHEDULE_LATE, SASS_SCHEDULE_STORE, or
 // SASS_SCHEDULE_FIXED. It reads no machine. The run channel reads a probe's schedule by it, as the carrier does
 unsigned int sass_operation_schedule_named(const char *operation);

@@ -26,7 +26,7 @@
 //   Final    The final mode begins from the forms of the machine file as the pass found it. A form of the pass
 //            goes in beside them. An answer at the encoding and the relation of a found form replaces that form at
 //            its place, though it prints another text. Where that answer prints the text of an earlier form, the
-//            found form leaves the machine. Where the pass found no machine file, the machine begins with no form.
+//            earlier form leaves the machine. Where the pass found no machine file, the machine begins with no form.
 //            A line of the forms that the pass lets go takes out the found form of its relation and its encoding.
 //
 //   Gate     The gate's file holds the wide places of the kernel whole. These are the first load to the low
@@ -637,10 +637,10 @@ int program_main(int count, char **words)
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = answered_add_text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = first_add_text, .ci = EMBED_FALSE) &&
                    khw_form_store(&s_stale_machine, &answered_add, answered_add_text) &&
-                   (s_stale_machine.forms == 1u) && (s_stale_machine.form[0].low == 0x0000000700077210ULL) &&
+                   (s_stale_machine.forms == 1u) && (s_stale_machine.form[0].low == 0x0020800700077210ULL) &&
                    (s_stale_machine.form[0].run[0].first == 16u),
-               "final: an answer at the encoding and relation of a stored form, with the text of an earlier form, lets "
-               "the stored form go");
+               "final: an answer at the encoding and relation of a stored form, with the text of an earlier form, stays, "
+               "and the earlier form leaves");
     // the forms that the pass lets go: a line of the relation and the encoding of a found form takes that form out. A
     // line of another relation at that encoding takes nothing out
     static SassMachine s_left_machine;
