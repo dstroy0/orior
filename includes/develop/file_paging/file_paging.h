@@ -21,6 +21,7 @@ typedef struct FilePagingOpenCfg FilePagingOpenCfg;
 typedef struct FilePagingCfg FilePagingCfg;
 typedef struct FilePagingLinesCfg FilePagingLinesCfg;
 typedef struct FilePagingReadCfg FilePagingReadCfg;
+typedef struct FilePagingRangesCfg FilePagingRangesCfg;
 typedef struct FilePagingBlockCfg FilePagingBlockCfg;
 typedef struct FilePagingPutCfg FilePagingPutCfg;
 typedef struct FilePagingPutEachCfg FilePagingPutEachCfg;
@@ -119,6 +120,13 @@ typedef struct
     unsigned long long size;
 } FilePageEdit;
 
+// The lines of a text from `from` to before `to`
+typedef struct
+{
+    unsigned long long from;
+    unsigned long long to;
+} FilePageRange;
+
 // Lines that a read gives, each with where it starts in the text and its bytes as the file holds them. One cell holds
 // the starts, the lengths and the text, sized to the lines requested and the bytes they take. That is up to
 // FILE_PAGE_READ_LINES lines and FILE_PAGE_READ_TEXT bytes, past which the read is full
@@ -158,6 +166,11 @@ unsigned long long file_paging_reach(const FilePagingReadCfg *args);
 // the lines of `paged` from `from` to before `to`, as far as it holds them, into `lines`. The call takes a larger cell
 // for them where theirs is too small. A read cut short marks the lines full (file_paging_lines.c)
 FilePageAnswer file_paging_lines_get(const FilePagingReadCfg *args);
+// The lines of the `count` ranges at `range`, one range after the other in `lines`. The ranges go up, and two can
+// touch. A list that does not go up gives FILE_PAGE_PAST_TEXT. A read past the bounds of `lines` marks them full. The
+// lines that it gives are then the first of the list with none left out, and the caller goes on after them
+// (file_paging_lines.c)
+FilePageAnswer file_paging_ranges_get(const FilePagingRangesCfg *args);
 // the lines of `paged` from `from`, up to `*block_max` of them and none past `total`, read whole into `lines`. The
 // call halves `*block_max` while a read of that many is full. It puts the line after the last into `to`. A single
 // line that a read cannot hold gives FILE_PAGE_LINE_LONGER, and its number goes into `line` (file_paging_lines.c)
@@ -229,6 +242,14 @@ struct FilePagingReadCfg
     FilePaged *paged;
     unsigned long long from;
     unsigned long long to;
+    FilePageLines *lines;
+};
+
+struct FilePagingRangesCfg
+{
+    FilePaged *paged;
+    const FilePageRange *range;
+    unsigned long long count;
     FilePageLines *lines;
 };
 

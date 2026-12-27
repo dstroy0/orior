@@ -23,6 +23,9 @@ extern void test_a_put_that_cuts_a_shadow_cut_short_is_refused(void);
 extern void test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read(void);
 extern void test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it(void);
 extern void test_a_list_out_of_order_or_past_the_text_changes_nothing(void);
+extern void test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do(void);
+extern void test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out(void);
+extern void test_a_list_of_ranges_that_does_not_go_up_is_refused(void);
 
 
 /*=======Mock Management=====*/
@@ -120,6 +123,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_list_out_of_order_or_past_the_text_changes_nothing");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_of_ranges_that_does_not_go_up_is_refused");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -140,6 +149,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read, "test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read", 277);
   run_test(test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it, "test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it", 304);
   run_test(test_a_list_out_of_order_or_past_the_text_changes_nothing, "test_a_list_out_of_order_or_past_the_text_changes_nothing", 324);
+  run_test(test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do, "test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do", 343);
+  run_test(test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out, "test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out", 391);
+  run_test(test_a_list_of_ranges_that_does_not_go_up_is_refused, "test_a_list_of_ranges_that_does_not_go_up_is_refused", 419);
 
   return UNITY_END();
 }

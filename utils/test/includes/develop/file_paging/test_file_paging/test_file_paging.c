@@ -332,3 +332,100 @@ void test_a_list_out_of_order_or_past_the_text_changes_nothing(void)
     TEST_ASSERT_EQUAL_UINT64(4ULL, total_whole());
     line_is(1ULL, "two");
 }
+
+// the ranges of a list read into `lines`
+static FilePageAnswer ranges_read(const FilePageRange *range, unsigned long long count, FilePageLines *lines)
+{
+    return EMBED_CALL(file_paging_ranges_get, FilePagingRangesCfg, .paged = &s_paged, .range = range, .count = count,
+                      .lines = lines);
+}
+
+void test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do(void)
+{
+    file_opened("ranges.txt", s_text, lines_written(2u * SCATTERED));
+    const unsigned int count = SCATTERED / 7u;
+    // the last two ranges would pass the end of the text
+    const unsigned int ranges = 2u * (count - 1u);
+    static FilePageEdit s_edits[SCATTERED / 7u];
+    static FilePageRange s_ranges[2u * (SCATTERED / 7u)];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_edits[at] = (FilePageEdit){14ULL * at, (14ULL * at) + 1ULL, "put\nmore\n", 9ULL};
+        // a range that starts in the file, goes over a put and ends in the file, and one line that touches it
+        s_ranges[2u * at] = (FilePageRange){(15ULL * at) + 13ULL, (15ULL * at) + 18ULL};
+        s_ranges[(2u * at) + 1u] = (FilePageRange){(15ULL * at) + 18ULL, (15ULL * at) + 19ULL};
+    }
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, edits_put(s_edits, count));
+    FilePageLines all = {0};
+    FilePageLines one = {0};
+    all.owner = g_checks_owner;
+    one.owner = g_checks_owner;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(s_ranges, ranges, &all));
+    TEST_ASSERT_FALSE(all.full);
+    unsigned long long seen = 0ULL;
+    for (unsigned int at = 0u; at < ranges; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                              EMBED_CALL(file_paging_lines_get, FilePagingReadCfg, .paged = &s_paged,
+                                         .from = s_ranges[at].from, .to = s_ranges[at].to, .lines = &one));
+        for (unsigned long long line = 0ULL; line < one.count; line += 1ULL)
+        {
+            TEST_ASSERT_TRUE(seen < all.count);
+            TEST_ASSERT_EQUAL_UINT64(one.length[line], all.length[seen]);
+            if (one.length[line] != 0ULL)
+            {
+                TEST_ASSERT_EQUAL_MEMORY(one.text + one.start[line], all.text + all.start[seen], one.length[line]);
+            }
+            seen += 1ULL;
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT64(seen, all.count);
+    TEST_ASSERT_EQUAL_UINT64(6ULL * (count - 1u), all.count);
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &one);
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &all);
+}
+
+// the first line of the read that a list past the bound leaves out
+#define RANGES_LINES 40000u
+
+void test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out(void)
+{
+    file_opened("bound.txt", s_text, lines_written(16800u));
+    // two copies of the lines put after the file's own, which make more lines than one read gives
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_paged, .from = 16800ULL,
+                                     .to = 16800ULL, .text = s_text, .size = lines_written(16800u)));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_paged, .from = 33600ULL,
+                                     .to = 33600ULL, .text = s_text, .size = lines_written(16800u)));
+    const FilePageRange ranges[2] = {{0ULL, 100ULL}, {200ULL, RANGES_LINES}};
+    FilePageLines lines = {0};
+    lines.owner = g_checks_owner;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(ranges, 2ULL, &lines));
+    TEST_ASSERT_TRUE(lines.full);
+    TEST_ASSERT_EQUAL_UINT64(FILE_PAGE_READ_LINES, lines.count);
+    // the last line of the read is line 32867 of the text, which is line 16067 of the first copy
+    const unsigned long long last = lines.count - 1ULL;
+    CLI_TEST_ASSERT_TEXT("line 16067", lines.text + lines.start[last], lines.length[last]);
+    // the caller goes on after the lines that it has
+    const FilePageRange rest[1] = {{200ULL + (lines.count - 100ULL), RANGES_LINES}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(rest, 1ULL, &lines));
+    TEST_ASSERT_FALSE(lines.full);
+    TEST_ASSERT_EQUAL_UINT64(RANGES_LINES - 32868ULL, lines.count);
+    CLI_TEST_ASSERT_TEXT("line 16068", lines.text + lines.start[0], lines.length[0]);
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+}
+
+void test_a_list_of_ranges_that_does_not_go_up_is_refused(void)
+{
+    file_opened("down.txt", "one\ntwo\nthree\n", 14ULL);
+    FilePageLines lines = {0};
+    lines.owner = g_checks_owner;
+    const FilePageRange crossed[2] = {{1ULL, 3ULL}, {2ULL, 4ULL}};
+    const FilePageRange turned[1] = {{2ULL, 1ULL}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, ranges_read(crossed, 2ULL, &lines));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, ranges_read(turned, 1ULL, &lines));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(NULL, 0ULL, &lines));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, lines.count);
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+}
