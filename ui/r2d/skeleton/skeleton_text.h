@@ -52,6 +52,9 @@ void skeleton_text_followed(const char *key);
 // replace alone, where it stood for the text before. Else the next use reads the text. A replace that ends inside a
 // line ends at the end of that line, before its line end. 1, or 0 where the text refuses it
 int skeleton_text_replaced(const R2dTextCfg *input);
+// The step of undo or of redo that `name` names in the text `key` (r2d_text_stepped). The skeleton that r2d keeps takes
+// the lines of the step, and no read of the text comes after a short step
+int skeleton_text_stepped(const R2dTextCfg *args);
 // The pieces of the run `run` written into the view `key` as one step of undo, and put into the skeleton that r2d keeps
 // as one edit. 1, or 0 where the view refuses a piece. The next use reads the text where the skeleton does not take
 // them

@@ -555,10 +555,17 @@ unsigned int reddo2d_skeleton_keyed(const Reddo2dSkeletonCfg *args);
 // REDDO2D_READ. Else the caller reads the whole text again, and the tables stay as they were. With REDDO2D_NO_CELL
 // alone they can be no whole skeleton.
 //
-// The run takes bones, `slot` records, constraints, events and tags, each line with one of them. A
-// record can come new, go, or change its name. The records that stay can change
-// their order. The run is no read where another record holds one that goes (skeleton_put.c)
+// The run takes bones, `slot` records, constraints, events and tags, each line with one of them. A record can come new,
+// go, or change its name. The records that stay can change their order. A run can also be one whole skin or one whole
+// animation that comes in or goes out. The run is no read where another record holds one that goes (skeleton_put.c)
 unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args);
+// The same for a run of lines inside of an animation, with the keys and the `time` statements there. `lines` reads the
+// lines of the text after the change, with `context`. The run takes the lines beside it up to whole blocks of `time`,
+// and
+// reads no other line of the text. The text after the change reads as a skeleton.
+//
+// The answer is that of reddo2d_skeleton_put, and REDDO2D_UNKNOWN for a run that no animation has (skeleton_put_keys.c)
+unsigned int reddo2d_skeleton_keys_put(const Reddo2dSkeletonCfg *args);
 // The `pieces_count` pieces at `pieces_read` of one edit put into the tables of `skeleton`, in the order of the text.
 // Their lines are in `text`, and `way` is what they do. The text after the edit reads as a skeleton. With
 // REDDO2D_PIECES_RENAME, each record that comes in is the record of its line, and it keeps its place under its new
@@ -612,6 +619,8 @@ struct Reddo2dSkeletonCfg
     float *values_out;
     int end;
     int setup;
+    int (*lines)(const Reddo2dSkeletonLinesCfg *args);
+    const void *context;
 };
 
 typedef struct
@@ -622,6 +631,7 @@ typedef struct
     unsigned int (*read)(const Reddo2dSkeletonCfg *args);
     unsigned int (*keyed)(const Reddo2dSkeletonCfg *args);
     unsigned int (*put)(const Reddo2dSkeletonCfg *args);
+    unsigned int (*keys_put)(const Reddo2dSkeletonCfg *args);
     unsigned int (*pieces_put)(const Reddo2dSkeletonCfg *args);
     void (*copied)(const Reddo2dSkeletonCfg *args);
     unsigned int (*found)(const Reddo2dSkeletonCfg *args);
@@ -630,8 +640,8 @@ typedef struct
     unsigned int (*curves)(const Reddo2dSkeletonCfg *args);
     void (*rested)(const Reddo2dSkeletonCfg *args);
 } Reddo2dSkeletonNs;
-EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, keyed, put, pieces_put, copied, found, attachment,
-                   timeline, curves, rested);
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, keyed, put, keys_put, pieces_put, copied, found,
+                   attachment, timeline, curves, rested);
 EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .counted = reddo2d_skeleton_counted,
     .bytes = reddo2d_skeleton_bytes,
@@ -639,6 +649,7 @@ EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .read = reddo2d_skeleton_read,
     .keyed = reddo2d_skeleton_keyed,
     .put = reddo2d_skeleton_put,
+    .keys_put = reddo2d_skeleton_keys_put,
     .pieces_put = reddo2d_skeleton_pieces_put,
     .copied = reddo2d_skeleton_copied,
     .found = reddo2d_skeleton_found,

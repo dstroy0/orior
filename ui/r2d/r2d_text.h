@@ -57,7 +57,8 @@ Position r2d_text_end(const R2dTextCfg *args);
 int r2d_text_cursor(const R2dTextCfg *args);
 // the cursor of the text `key` put at `from`: 1, or 0 where there is no such text
 int r2d_text_placed(const R2dTextCfg *args);
-// The step of undo or of redo that `name` names, `undo` or `redo`. 1, or 0 with the reason onto `err_msg`
+// The step of undo or of redo that `name` names, `undo` or `redo`. Each write of the step goes to `wrote` with
+// `context` after it is in the text, where `wrote` is there. 1, or 0 with the reason onto `err_msg`
 int r2d_text_stepped(const R2dTextCfg *args);
 // The text `key` written to its file: 1, or 0 with the reason onto `err_msg`. The first save after another program
 // wrote the file refuses, and the next one writes over it
@@ -72,6 +73,7 @@ struct R2dTextCfg
     unsigned long long last;
     VerbaLinea *out;
     void (*each)(const EachTextLengthCfg *args);
+    void (*wrote)(const R2dTextCfg *write, void *context);
     void *context;
     Position from;
     Position to;

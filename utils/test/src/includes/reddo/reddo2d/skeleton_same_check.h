@@ -120,7 +120,7 @@ static int skin_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *other, u
     return same && bytes_same(&own, &held, sizeof(own));
 }
 
-// 1 where the key `at` is one in both. The offsets of a deform key can lie at two places
+// 1 where the key `at` is one in both. The offsets of a deform key and the string of an event key can lie at two places
 static int key_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *other, unsigned int at)
 {
     Reddo2dKey own = one->keys[at];
@@ -136,6 +136,10 @@ static int key_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *other, un
         own.value[REDDO2D_DEFORM_FIRST] = 0.0;
         held.value[REDDO2D_DEFORM_FIRST] = 0.0;
     }
+    same = same && ((own.text[0] == 0u) == (held.text[0] == 0u)) && (own.text[1] == held.text[1]) &&
+           bytes_same(&one->strings[own.text[0]], &other->strings[held.text[0]], own.text[1]);
+    own.text[0] = 0u;
+    held.text[0] = 0u;
     return same && bytes_same(&own, &held, sizeof(own));
 }
 

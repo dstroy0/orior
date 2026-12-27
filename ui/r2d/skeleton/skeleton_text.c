@@ -368,6 +368,65 @@ int skeleton_text_pieces_put(const char *key, const R2dSkeletonRun *run)
     return taken;
 }
 
+// The writes of a step of undo that go into the skeleton at most. A step with more, as that of a long drag of many
+// keys, costs more there than one read of the text
+#define TEXT_STEP_WRITES 64u
+
+// A step of undo in the skeleton that r2d keeps: the skeleton, or NULL once it needs a read. Then the count of its
+// writes
+typedef struct
+{
+    Reddo2dSkeleton *kept;
+    unsigned int writes;
+} TextStepped;
+
+// a write of a step of undo put into the skeleton of the context
+static void text_step_wrote(const R2dTextCfg *write, void *context)
+{
+    TextStepped *const stepped = (TextStepped *)context;
+    const int whole = (write->length == 0ULL) || (write->text[write->length - 1ULL] == '\n');
+    const int plain = (write->from.col == 0ULL) && (write->to.col == 0ULL) && whole;
+    stepped->writes += 1u;
+    if ((stepped->kept == NULL) || !plain || (stepped->writes > TEXT_STEP_WRITES) ||
+        (write->length >= REDDO2D_FILE_BYTES))
+    {
+        stepped->kept = NULL;
+        return;
+    }
+    // The lines and the bytes of a text under REDDO2D_FILE_BYTES fit an unsigned int. The lines of a skeleton count
+    // from 1, and those of a text from 0
+    const Reddo2dSkeletonCfg change = {.skeleton = stepped->kept,
+                                       .line = (unsigned int)(write->from.line + 1ULL),
+                                       .lines_count = (unsigned int)(write->to.line - write->from.line),
+                                       .text = write->text,
+                                       .length = (unsigned int)write->length,
+                                       .lines = skeleton_text_lines,
+                                       .context = write->key,
+                                       .owner = g_skeleton_owner};
+    unsigned int put = reddo2d_skeleton.keys_put(&change);
+    // the lines outside of the animations are no lines of keys, and that refusal leaves the tables as they were
+    put = (put == REDDO2D_UNKNOWN) ? reddo2d_skeleton.put(&change) : put;
+    stepped->kept = (put == REDDO2D_READ) ? stepped->kept : NULL;
+}
+
+int skeleton_text_stepped(const R2dTextCfg *args)
+{
+    TextStepped stepped = {.kept = skeleton_text_kept(args->key)};
+    const int kept = stepped.kept != NULL;
+    const int whole = EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = args->key, .name = args->name,
+                                 .err_msg = args->err_msg, .wrote = text_step_wrote, .context = &stepped);
+    if (whole && (stepped.kept != NULL))
+    {
+        skeleton_text_followed(args->key);
+    }
+    else if (kept && (stepped.writes != 0u))
+    {
+        // the skeleton can have a part of the step, and the next use reads the text
+        skeleton_text_lost();
+    }
+    return whole;
+}
+
 int skeleton_text_pieces_used(const SkeletonTextCfg *args)
 {
     const R2dSkeletonRun *const run = args->run;

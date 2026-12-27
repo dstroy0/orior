@@ -707,19 +707,32 @@ int r2d_text_placed(const R2dTextCfg *args)
     return 1;
 }
 
-// one edit of an undo or a redo written into the text in the context
+// a step of undo or of redo: its text, and the call that hears its writes
+typedef struct
+{
+    TextFile *file;
+    const R2dTextCfg *args;
+} TextWalk;
+
+// one edit of an undo or a redo written into the text of the walk in the context
 static int text_step_put(const UndoWriteCfg *write)
 {
-    // Explicit cast reads the context as the text that the step gave
-    TextFile *const file = (TextFile *)write->context;
-    if (text_lined(file, write->from, write->to, write->text, write->length))
-    {
-        return EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &file->paged, .from = write->from.line,
-                          .to = write->to.line, .text = write->text, .size = write->length) == FILE_PAGE_DONE;
-    }
+    // Explicit cast reads the context as the walk that the step gave
+    const TextWalk *const walk = (const TextWalk *)write->context;
+    TextFile *const file = walk->file;
     Position from = write->from;
     Position to = write->to;
-    return text_span_put(file, &from, &to, write->text, write->length, NULL);
+    const int lined = text_lined(file, from, to, write->text, write->length);
+    const int whole = lined ? (EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &file->paged, .from = from.line,
+                                          .to = to.line, .text = write->text, .size = write->length) == FILE_PAGE_DONE)
+                            : text_span_put(file, &from, &to, write->text, write->length, NULL);
+    if (whole && (walk->args->wrote != NULL))
+    {
+        walk->args->wrote(
+            &(R2dTextCfg){.key = file->key, .from = from, .to = to, .text = write->text, .length = write->length},
+            walk->args->context);
+    }
+    return whole;
 }
 
 int r2d_text_stepped(const R2dTextCfg *args)
@@ -737,7 +750,8 @@ int r2d_text_stepped(const R2dTextCfg *args)
     const int undoes =
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "undo", .cap = sizeof("undo"));
     TextStep step;
-    const UndoStepsCfg walk = {.steps = &file->steps, .record = &step, .write = text_step_put, .context = file};
+    TextWalk walked = {.file = file, .args = args};
+    const UndoStepsCfg walk = {.steps = &file->steps, .record = &step, .write = text_step_put, .context = &walked};
     const unsigned int answer = undoes ? undo_steps.undone(&walk) : undo_steps.redone(&walk);
     if (answer == UNDO_NONE)
     {

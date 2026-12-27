@@ -777,6 +777,18 @@ unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args)
     {
         return skeleton_put_animation_come(args);
     }
+    const unsigned int block =
+        (args->length == 0u) ? skeleton_put_block_found(args->skeleton, args->line, args->lines_count) : REDDO2D_NONE;
+    if (block != REDDO2D_NONE)
+    {
+        if (!skeleton_put_block_taken(args->skeleton, block))
+        {
+            return REDDO2D_NO_CELL;
+        }
+        // the sum wraps below 0 as unsigned, and a line plus the sum wraps back
+        skeleton_lines_moved(args->skeleton, args->line + args->lines_count, 0u - args->lines_count);
+        return REDDO2D_READ;
+    }
     Reddo2dSkeletonCounts counts;
     unsigned int answer = EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = args->text,
                                      .length = args->length, .counts_out = &counts);

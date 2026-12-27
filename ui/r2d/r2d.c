@@ -64,6 +64,7 @@
 #include "skeleton/skeleton_editor_tree.h"
 #include "skeleton/skeleton_ground.h"
 #include "skeleton/skeleton_size.h"
+#include "skeleton/skeleton_text.h"
 #include "view/gameview.h"
 #include "view/gameview_play.h"
 #include "view/projectview.h"
@@ -1190,7 +1191,7 @@ static int r2d_view_stepped(R2d *r2d, const char *name)
 {
     char reason[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
-    if (!EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = r2d->view_key, .name = name, .err_msg = &why))
+    if (!EMBED_CALL(skeleton_text_stepped, R2dTextCfg, .key = r2d->view_key, .name = name, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
