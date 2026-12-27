@@ -1133,6 +1133,9 @@ The tags of Spine in the names of the layers and the groups work here too, such 
 goes into the image of that layer. Two layers with one name and no tag are a refusal, as each image needs a name of its
 own.
 
+Two smart objects of one source with the same pixels share one image, that of the lower layer. A layer with a `path` tag
+of its own keeps its own image, and so does one whose image the open skeleton uses already.
+
 The command opens the pane Import PSD, with the file, the scale, the padding, `Trim whitespace` and `Ignore hidden
 layers`. The scale and the padding take math, as each number field does. Import makes the skeleton, and it opens in a
 window of its own.

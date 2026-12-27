@@ -30,7 +30,8 @@ static unsigned int s_kept;
 static unsigned int s_read;
 
 // a layer of the check: its name after its mark, its place, its size, its color, its opacity and its blend. The marks
-// are those of psd_layers_test.c. A name after `#` begins a group with a mask, which keeps the 4 columns at the left
+// are those of psd_layers_test.c. A name after `#` begins a group with a mask, which keeps the 4 columns at the left.
+// The byte after `@` is the source of a smart object, and that after `%` is one in the block of older files
 #define CHECK_MASK 4u
 typedef struct
 {
@@ -72,7 +73,8 @@ static void record_put(const CheckLayer *layer)
     const char mark = layer->name[0];
     const int marked = (mark == '>') || (mark == '<') || (mark == '-') || (mark == '^') || (mark == '#');
     const int masked = mark == '#';
-    const char *const name = layer->name + (marked ? 1u : 0u);
+    const int smart = (mark == '@') || (mark == '%');
+    const char *const name = layer->name + (smart ? 2u : (marked ? 1u : 0u));
     // Explicit casts keep the bits of a side below 0
     word_put((unsigned int)layer->top);
     word_put((unsigned int)layer->left);
@@ -120,6 +122,21 @@ static void record_put(const CheckLayer *layer)
         bytes_put("8BIMlsct", 8u);
         word_put(4u);
         word_put((mark == '<') ? 3u : 1u);
+    }
+    if (mark == '@')
+    {
+        bytes_put("8BIMSoLd", 8u);
+        word_put(50u);
+        bytes_put("soLD\0\0\0\4\0\0\0\x10\0\0\0\1\0\0\0\0\0\0null\0\0\0\1\0\0\0\0IdntTEXT\0\0\0\2\0", 47u);
+        bytes_put(layer->name + 1u, 1u);
+        half_put(0u);
+    }
+    if (mark == '%')
+    {
+        bytes_put("8BIMPlLd", 8u);
+        word_put(10u);
+        bytes_put("plcL\0\0\0\3\1", 9u);
+        bytes_put(layer->name + 1u, 1u);
     }
     length_ended(extra);
 }
@@ -547,6 +564,39 @@ static void refusals_checked(void)
     cli_check((file_imported() == REDDO2D_MARKUP) && (s_read == PSD_READ_DAMAGED), "a file that ends early is too");
 }
 
+// the smart objects that share an image, and those that do not
+static void smart_checked(void)
+{
+    settings_begun();
+    unsigned long long size = 0ULL;
+    FILE_MADE(40u, 40u, {"@1leaf", 0, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL},
+              {"@1twig", 8, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL}, {"@2stem", 16, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL},
+              {"@1wide", 0, 8, 6, 4, 0xff00ff00u, 0, EMBED_NULL},
+              {"@1own [path:kept]", 8, 8, 4, 4, 0xff00ff00u, 0, EMBED_NULL},
+              {"plain", 16, 8, 4, 4, 0xff00ff00u, 0, EMBED_NULL}, {"%3old", 0, 16, 4, 4, 0xff00ff00u, 0, EMBED_NULL},
+              {"%3older", 8, 16, 4, 4, 0xff00ff00u, 0, EMBED_NULL});
+    cli_check((file_imported() == REDDO2D_READ) && (s_written == 6u) &&
+                  text_has("attachment root.leaf.leaf region path twig x -18 y -18 width 4 height 4\n") &&
+                  text_has("attachment root.twig.twig region x -10 y -18 width 4 height 4\n") &&
+                  text_has("attachment root.old.old region path older x -18 y -2 width 4 height 4\n") &&
+                  !platform_file_size(path_of("images/leaf.png"), &size) &&
+                  !platform_file_size(path_of("images/old.png"), &size),
+              "a smart object with the source and the pixels of one under it takes its image");
+    cli_check(platform_file_size(path_of("images/stem.png"), &size) &&
+                  platform_file_size(path_of("images/wide.png"), &size) &&
+                  platform_file_size(path_of("images/kept.png"), &size) &&
+                  platform_file_size(path_of("images/plain.png"), &size),
+              "another source, other pixels, a path of its own and a plain layer each have an image");
+    FILE_MADE(20u, 20u, {"@1leaf", 0, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL},
+              {"@1twig", 8, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL});
+    cli_check(file_merged("skeleton hero\nimages ./images/\nbone root\nslot root.leaf attachment leaf\nskin default\n"
+                          "attachment root.leaf.leaf region width 4 height 4\nend\n",
+                          0u) &&
+                  text_has("attachment root.leaf.leaf region width 4 height 4\n") &&
+                  platform_file_size(path_of("images/leaf.png"), &size),
+              "an image that the open skeleton uses keeps its own file");
+}
+
 // an image that a person changed stays, and one of the last import goes over itself
 static void again_checked(void)
 {
@@ -631,6 +681,7 @@ int program_main(int word_count, char **words)
     merges_checked();
     sources_checked();
     refusals_checked();
+    smart_checked();
     again_checked();
     // the bake reads each image of its folder
     cli_check_folder("psd_import_bake", s_root);

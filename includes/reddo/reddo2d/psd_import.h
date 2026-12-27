@@ -9,7 +9,11 @@
 //
 // The part of a layer outside of the image stays out. An image takes the opacity and the mask of its layer, and those
 // of the groups round it. A layer that the layer under it clips goes into the image of that layer. A layer with
-// `overlay` goes into each image under it (psd_import.c, psd_import_image.c)
+// `overlay` goes into each image under it.
+//
+// Two smart objects of one source with the same pixels share the image of the lower one, as in Spine. An image that
+// the skeleton of the import uses already keeps its own file (psd_import.c,
+// psd_import_image.c)
 #ifndef REDDO2D_PSD_IMPORT_H
 #define REDDO2D_PSD_IMPORT_H
 #include "../../platform/platform.h"

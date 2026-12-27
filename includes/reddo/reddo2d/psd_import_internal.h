@@ -4,17 +4,21 @@
 // and the lines of the text of a skeleton
 #ifndef REDDO2D_PSD_IMPORT_INTERNAL_H
 #define REDDO2D_PSD_IMPORT_INTERNAL_H
+#include "../../codecs/blake3/blake3.h"
 #include "pose.h"
 #include "psd_import.h"
 #include "psd_layers.h"
 
-// An image as the skeleton shows it: its size in pixels, 0 for a layer with no pixel, and its middle from the origin
+// An image as the skeleton shows it: its size in pixels, 0 for a layer with no pixel, and its middle from the origin.
+// `shared` is 1 for a smart object, and `digest` is then that of its pixels
 typedef struct
 {
     unsigned int width;
     unsigned int height;
     double x;
     double y;
+    unsigned int shared;
+    unsigned char digest[BLAKE3_BYTES];
 } PsdPlaced;
 
 // the matrix of a bone in the world and its place

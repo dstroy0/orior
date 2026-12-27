@@ -639,7 +639,55 @@ static void psd_origin_read(PsdImport *import)
     }
 }
 
-// the images of the set drawn and put through the record, one at a time
+// 1 where the skeleton that takes the import has an attachment with the path of the image `at`. That image keeps its
+// file, as the attachment can stay
+static int psd_image_used(const PsdImport *import, unsigned int at)
+{
+    int used = 0;
+    for (unsigned int one = 0u; (import->into != EMBED_NULL) && !used && (one < import->into->count.attachments);
+         one += 1u)
+    {
+        used = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = import->into->attachments[one].path,
+                          .other = import->set.images[at].path, .cap = REDDO2D_CHAIN_BYTES);
+    }
+    return used;
+}
+
+// The image before the image `at` with the same source and the same pixels, REDDO2D_NONE where there is none. Both are
+// smart objects. The digest of the pixels `raster` of the image goes into its place. A layer with a path of its own
+// keeps that path
+static unsigned int psd_image_shared(const PsdImport *import, unsigned int at, const Raster *raster)
+{
+    const unsigned int record = import->set.images[at].record;
+    const PsdReadLayer *const layer = &import->layers[record];
+    PsdPlaced *const placed = &import->placed[at];
+    const int pathed = (import->records[record].tags & (1u << REDDO2D_PSD_PATH)) != 0u;
+    placed->shared = ((layer->source_bytes != 0ULL) && !pathed) ? 1u : 0u;
+    if (placed->shared == 0u)
+    {
+        return REDDO2D_NONE;
+    }
+    blake3(raster->pixels, (unsigned long long)raster->width * raster->height * EMBED_SIZEOF(Color), placed->digest);
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int one = 0u; (found == REDDO2D_NONE) && (one < at); one += 1u)
+    {
+        const PsdPlaced *const other = &import->placed[one];
+        const PsdReadLayer *const own = &import->layers[import->set.images[one].record];
+        // the ids are inside the file, whose bytes a size holds
+        const int same = (other->shared != 0u) && (own->source_bytes == layer->source_bytes) &&
+                         (other->width == placed->width) && (other->height == placed->height) &&
+                         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = other->digest, .other = placed->digest,
+                                     .bytes = BLAKE3_BYTES) == 0) &&
+                         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = import->args->bytes + own->source_at,
+                                     .other = import->args->bytes + layer->source_at,
+                                     .bytes = (embed_word)layer->source_bytes) == 0);
+        found = same ? one : REDDO2D_NONE;
+    }
+    return ((found != REDDO2D_NONE) && !psd_image_used(import, at)) ? found : REDDO2D_NONE;
+}
+
+// The images of the set drawn and put through the record, one at a time. A smart object that shows as one before it
+// does takes the path of that image, and it writes no file
 static unsigned int psd_images_put(PsdImport *import)
 {
     unsigned int answer = REDDO2D_READ;
@@ -649,7 +697,16 @@ static unsigned int psd_images_put(PsdImport *import)
         answer = psd_image_drawn(import, at, &raster);
         if (raster.pixels != EMBED_NULL)
         {
-            answer = psd_file_put(import, at, &raster);
+            const unsigned int shared = (answer == REDDO2D_READ) ? psd_image_shared(import, at, &raster) : REDDO2D_NONE;
+            if (shared != REDDO2D_NONE)
+            {
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = import->set.images[at].path,
+                           .src = import->set.images[shared].path, .bytes = REDDO2D_CHAIN_BYTES);
+            }
+            else
+            {
+                answer = psd_file_put(import, at, &raster);
+            }
             g_platform_guard->buf_release(raster.pixels, import->args->owner);
         }
         answer = (answer == REDDO2D_READ) ? answer : psd_refused(import, answer, import->set.images[at].record);

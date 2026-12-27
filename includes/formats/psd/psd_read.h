@@ -71,7 +71,10 @@ typedef struct
 // is 1 for one that shows.
 //
 // `masked` is 1 for a layer with a mask that is on. The mask has a place, and `outside` is its value out of that place.
-// Last are the place and the bytes of each plane in the file, 0 for a plane that the layer does not have
+// Then come the place and the bytes of each plane in the file, 0 for a plane that the layer does not have.
+//
+// Last are the place and the bytes of the id of its source in the file, for a smart object. Two smart objects of one
+// source have the same bytes there. Both are 0 for another layer
 typedef struct
 {
     unsigned int kind;
@@ -85,6 +88,8 @@ typedef struct
     unsigned int outside;
     unsigned long long at[PSD_READ_PLANES];
     unsigned long long bytes[PSD_READ_PLANES];
+    unsigned long long source_at;
+    unsigned long long source_bytes;
     char name[PSD_READ_NAME];
 } PsdReadLayer;
 

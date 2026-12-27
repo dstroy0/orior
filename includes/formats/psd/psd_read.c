@@ -283,7 +283,39 @@ static void psd_divider_read(PsdReadLayer *layer, PsdCursor *part)
     }
 }
 
-// the blocks after the short name of a record: its name as UTF-16, and the divider of a group
+// The id of the source of a smart object in the block `part`. With `placed` it is the block of files before the
+// descriptors, whose id has one byte for its length. Else the id is the first value of the descriptor, a text in
+// UTF-16. That id wins, as a file with both blocks has it too. A block of another form gives no id
+static void psd_source_read(PsdReadLayer *layer, PsdCursor *part, int placed)
+{
+    // the mark of the block and its version
+    (void)psd_taken(part, 2ULL * PSD_MARK_BYTES);
+    int named = placed && (layer->source_bytes == 0ULL);
+    unsigned long long length = named ? psd_byte_read(part) : 0ULL;
+    if (!placed)
+    {
+        // the version of the descriptor, its name in UTF-16, its class, and the count of its values
+        (void)psd_word_read(part);
+        (void)psd_taken(part, 2ULL * psd_word_read(part));
+        const unsigned int kind = psd_word_read(part);
+        (void)psd_taken(part, (kind != 0u) ? kind : PSD_MARK_BYTES);
+        (void)psd_word_read(part);
+        // a key with the length 0 has the 4 bytes of a mark
+        const int keyed = psd_word_read(part) == 0u;
+        const int own = psd_marked(psd_taken(part, PSD_MARK_BYTES), "Idnt");
+        named = psd_marked(psd_taken(part, PSD_MARK_BYTES), "TEXT") && keyed && own;
+        length = named ? (2ULL * psd_word_read(part)) : 0ULL;
+    }
+    const unsigned long long at = part->at;
+    if (named && (length != 0ULL) && (psd_taken(part, length) != EMBED_NULL))
+    {
+        layer->source_at = at;
+        layer->source_bytes = length;
+    }
+}
+
+// The blocks after the short name of a record. They are its name as UTF-16, the divider of a group, and the source of a
+// smart object
 static void psd_blocks_read(const PsdReadFile *file, PsdReadLayer *layer, PsdCursor *extra)
 {
     int goes = 1;
@@ -305,6 +337,10 @@ static void psd_blocks_read(const PsdReadFile *file, PsdReadLayer *layer, PsdCur
         else if (goes && (psd_marked(name, "lsct") || psd_marked(name, "lsdk")))
         {
             psd_divider_read(layer, &part);
+        }
+        else if (goes && (psd_marked(name, "SoLd") || psd_marked(name, "SoLE") || psd_marked(name, "PlLd")))
+        {
+            psd_source_read(layer, &part, psd_marked(name, "PlLd"));
         }
     }
 }
