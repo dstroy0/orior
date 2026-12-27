@@ -80,7 +80,7 @@ ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.user	args->use
 ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.password	args->password	1	bounded	76400067c59ebe3a	db_link gives the place's password, refused past NAME_MAX_LEN by cli_db_connect, or the cancel's of that room
 ui/cli/src/databases/pg_rows.c	cli_pg_finish	args->tag	done_tag	1	bounded	d68bc338cb7b2d33	the one caller gives a tag of CLI_DB_TAG, done_tag's room, as pg.h states
 ui/cli/src/databases/pg_sign.c	cli_pg_signed_in	args->pg->cancel.host	args->host	1	bounded	a1f881585b1e045d	pg.c gives the host of db_link, a connection's field of NAME_MAX_LEN or a literal
-ui/cli/src/debug/dap.c	dap_start	dap->path	args->path	1	bounded	5cf259360f93dfc8	the one caller, debug_launch, gives s_path, a room of PATH_TEXT into one of the same size
+includes/develop/debug/dap.c	dap_start	dap->path	args->path	1	bounded	5cf259360f93dfc8	the one caller, debug_launch, gives s_path, a room of PATH_TEXT into one of the same size
 ui/cli/src/debug/debug_session.c	cli_debug_build_program	args->program	args->made->program	1	bounded	585f3af9c1379244	the made program of a plan is a room of a path, and the one caller gives a local of that size
 ui/cli/src/debug/debug_session.c	cli_debug_build	keys[1]	args->language	1	bounded	f4f50e4ccae83963	the plan's language is a room of NAME_MAX_LEN, into a key of the same size
 ui/cli/src/debug/debug_session.c	cli_debug_build	args->program	out	1	bounded	6313d35110b20e3d	out is a local of a path's room, and the one caller gives a program of that size
@@ -94,7 +94,7 @@ ui/cli/src/deploy/deploy_tar.c	tar_header	args->header	args->name	1	bounded	27b7
 includes/develop/deploy/devcontainer.c	devcontainer_find	args->file	found_read.min	1	bounded	6313fa8b7041ade1	min is PATH_MAX_LEN, filled from a line-checked path of that size, and the same call writes args->file as a line of PATH_MAX_LEN
 ui/cli/src/deploy/devcontainer_plan.c	cli_plan_append	args->plan->text + at	args->text	1	bounded	ea2cafc796903e68	the check above refuses a text past PLAN_TEXT, the room of the plan's text
 ui/cli/src/deploy/devcontainer_read.c	cli_plan_read	base	root	1	bounded	02a0f9b74715d2df	base is PATH_MAX_LEN, and the one production caller passes root_text, a PATH_MAX_LEN local of command_line_console.c
-ui/cli/src/deploy/devcontainer_up.c	cli_compose_up	container	output	1	bounded	9a2147add33c18e8	the line above clamps the length to the room of container less the NUL
+includes/develop/deploy/devcontainer_up.c	compose_up	container	output	1	bounded	87fc9491390280b4	the line above clamps the length to the room of container less the NUL
 ui/cli/src/editor/code_page.c	cli_code_page_read	kept->word	args->word	1	bounded	462fad32dfe8df4b	the check above refuses a word of CLI_CODE_PAGE_WORD_MAX or more, the room of the word kept
 ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	full	1	bounded	723d6873d919c078	machine_inside refuses a join past a path's room, and the four callers give files of that room
 ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	above	1	bounded	456f5464e3d3a9d8	a parent of a path's room into a file of the same room
@@ -136,9 +136,9 @@ ui/cli/src/machine/settings_sync_undo.c	cli_allocating_each	saved->name	args->na
 includes/program/machine/state.c	json_file_each	files->name[place]	name	1	bounded	5907223a7579e3c0	json_file_include refuses a name of NAME_MAX_LEN or more, the room of each name
 ui/cli/src/machine/trust_code.c	cli_trust_own_code	one->tree	args->tree	1	bounded	54447f0f0c56eb84	one->tree is PATH_MAX_LEN, and the callers pass the roots of trees, PATH_MAX_LEN rooms
 ui/cli/src/machine/trust_code.c	cli_trust_git_words	folder	args->tree	1	bounded	8c67e2bc7890b0af	folder is PATH_MAX_LEN, and the callers pass the roots of trees, PATH_MAX_LEN rooms; the terminal refuses a git command with no tree
-ui/cli/src/notebooks/jupyter_specs.c	jupyter_entry	listing->entries[listing->entry_count]	args->name	1	bounded	4141d10685acc5b5	the call checks the name below CLI_KERNEL_ENTRY, the entry's room, just above
+includes/develop/jupyter/jupyter_specs.c	jupyter_entry	listing->entries[listing->entry_count]	args->name	1	bounded	5cd85222eeaeeeb1	the call checks the name below KERNEL_ENTRY, the entry's room, just above
 ui/cli/src/notebooks/jupyter_wire.c	jupyter_sign	block	args->key	1	bounded	b712d0aa63f50bee	a key past the block's 64 bytes goes as its digest instead, just above
-ui/cli/src/notebooks/zmtp.c	cli_zmtp_greet	&ready[at]	args->type	1	bounded	f02a7176d38c2c8a	the one chain of callers gives DEALER or SUB, after 22 bytes of a room of 64
+includes/develop/jupyter/zmtp.c	zmtp_greet	&ready[at]	args->type	1	bounded	f02a7176d38c2c8a	the one chain of callers gives DEALER or SUB, after 22 bytes of a room of 64
 ui/cli/src/plugins/plugins.c	cli_user_each	user->name[place]	name	1	bounded	dbcbc44fd5b9be3b	cli_user_include refuses a name of NAME_MAX_LEN or more, the room of each name
 ui/cli/src/plugins/plugins.c	plugins_code_each	code->folder	folder	1	bounded	4e4d13a6f39326ce	code->folder is PATH_MAX_LEN; a user plugin's folder is a line-checked PATH_MAX_LEN local, and a bundled one's is empty
 ui/cli/src/plugins/plugins_tables.c	plugins_set_tree	s_tree	args->root	1	bounded	d74933ecde75682e	s_tree is PATH_MAX_LEN, and both callers pass PATH_MAX_LEN rooms: the window's root and the far host's tree
@@ -162,7 +162,7 @@ ui/cli/src/programs/binary_ld.c	cli_binary_linux_folders	folders[count]	s_system
 ui/cli/src/programs/disasm_verify_read.c	read_one_spelling	args->out	args->mnemonic	1	bounded	498e6e525daa3c0e	the length is cut to CLI_DISASM_MNEMONIC less one, and both callers give rooms of CLI_DISASM_MNEMONIC
 includes/develop/executables/executables.c	executables_dotnet_artifact	artifact	args->out	1	bounded	851130ea720821c5	out was written by a line of PATH_MAX_LEN above, and artifact is PATH_MAX_LEN
 includes/develop/executables/executables.c	executables_init	folder	args->root	1	bounded	652a81eda6d32b2a	folder is PATH_MAX_LEN, and the root is the run's, a PATH_MAX_LEN room
-ui/cli/src/programs/executables_advice.c	executables_pyinstaller_warn	args->folder_out	"."	1	bounded	bc85fcbe09413f73	the source is a literal of 2 bytes
+includes/develop/executables/executables_advice.c	executables_pyinstaller_warn	args->folder_out	"."	1	bounded	bc85fcbe09413f73	the source is a literal of 2 bytes
 includes/develop/executables/executables_cargo.c	cargo_key_read	args->package	value	1	bounded	f62a8f43cbb9f762	the call returns on a name past a name's room just above
 includes/develop/executables/executables_cargo.c	cargo_key_read	is_name ? bins->name[last] : bins->path[last]	value	1	bounded	cad3354a0b1a758d	the call returns on a name past a name's room above, and a path's value holds a path's room
 includes/develop/executables/executables_cargo.c	cargo_bins_listed	bins->reserved[bins->allocations]	trimmed	1	bounded	ec5992125f75817d	trimmed ends path, a bounded line of a path's room
@@ -177,8 +177,8 @@ includes/develop/executables/executables_read.c	executables_found_append	args->w
 includes/develop/executables/executables_read.c	read_found_append	one->script	args->script	1	bounded	f5a660ee18820ac0	one->script is PATH_MAX_LEN, and both callers pass a script of a PATH_MAX_LEN room
 includes/develop/executables/executables_read.c	read_found_append	one->name	args->name	1	bounded	67eff1126a40f2ea	each name passed is a row that scan_copy writes with a capacity of NAME_MAX_LEN, and one->name is NAME_MAX_LEN
 includes/develop/executables/executables_read.c	script_text_read	folder	root	1	bounded	bd0479d77e2dd5fa	folder is PATH_MAX_LEN, and the root is the walk's tree root, a PATH_MAX_LEN room
-ui/cli/src/programs/sea_build.c	cli_slash	slashed	args->path	1	bounded	e82728d29867f131	sea_build refuses a main of PATH_MAX_LEN or more first, and the other path is made, PATH_MAX_LEN, or a line of PATH_MAX_LEN
-ui/cli/src/programs/sea_build.c	cli_fail	args->made	args->output	1	bounded	52384d749bcaad53	sea_build refuses an output of PATH_MAX_LEN or more before this copy, and made is PATH_MAX_LEN by the contract
+includes/develop/sea/sea_build.c	sea_slash	slashed	args->path	1	bounded	e82728d29867f131	sea_build refuses a main of PATH_MAX_LEN or more first, and the other path is made, PATH_MAX_LEN, or a line of PATH_MAX_LEN
+includes/develop/sea/sea_build.c	sea_fail	args->made	args->output	1	bounded	cd3e72bb020eb953	sea_build refuses an output of PATH_MAX_LEN or more before this copy, and made is PATH_MAX_LEN by the contract
 ui/cli/src/requests/requests_ready.c	ready_init	args->sent->url	scheme	1	bounded	2ee9fca461f59ad3	the check just above refuses a url whose scheme and text pass the room
 ui/cli/src/runs/qry.c	cli_view	view.path	args->path	1	bounded	d8222dc4e26e7d6f	the check above refuses a path of PATH_MAX_LEN or more, the view's room
 ui/cli/src/runs/qry.c	cli_qry_append_run	s_member	args->path	1	bounded	ac52b5ccd5fd8226	the check above refuses a path of PATH_MAX_LEN or more, the member's room

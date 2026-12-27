@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_symbols_score.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/code/symbols_score.c
+// includes/develop/code/symbols_score.c
 //
 // Its cases come from the first suite test_symbols.
 //

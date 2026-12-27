@@ -53,11 +53,9 @@
     owner_(g_review_owner, "review")                                                \
     owner_(g_schema_owner, "schemas")                                               \
     owner_(g_scons_work_states_owner, "scons_work_states")                          \
-    owner_(g_sea_work_state_owner, "sea_work_state")                                \
     owner_(g_search_owner, "files_search")                                          \
     owner_(g_search_pane_owner, "search_pane")                                      \
     owner_(g_servers_check_owner, "servers_check")                                  \
-    owner_(g_servers_check_work_state_owner, "the tree's check")                    \
     owner_(g_servers_edits_owner, "servers_edits")                                  \
     owner_(g_servers_launch_owner, "servers_launch")                                \
     owner_(g_shape_owner, "shape")                                                  \

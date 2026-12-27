@@ -36,7 +36,7 @@ library_sources_found() {
     LIBRARY_SOURCES=()
     while IFS= read -r source; do
         LIBRARY_SOURCES+=("$source")
-    done < <(find "$TOP/includes/base/arith" "$TOP/includes/base/sort" "$TOP/includes/develop/coverage" "$TOP/includes/graphics/font" \
+    done < <(find "$TOP/includes/base/arith" "$TOP/includes/base/sort" "$TOP/includes/develop/code" "$TOP/includes/develop/coverage" "$TOP/includes/develop/debug" "$TOP/includes/graphics/font" \
                   "$TOP/includes/graphics/raster" "$TOP/includes/graphics/frame_buffer" "$TOP/includes/graphics/glass" \
                   "$TOP/includes/window" "$TOP/includes/graphics/compositor" "$TOP/includes/graphics/vector" \
                   "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d" \

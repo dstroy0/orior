@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_jupyter_specs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/notebooks/jupyter_specs.c
+// includes/develop/jupyter/jupyter_specs.c
 //
 // Its cases come from the first suite test_jupyter.
 //
@@ -114,7 +114,7 @@ static const QueryFolderEachNs s_test_folder_each = {.folder_each = folder_each_
 #define jupyter_pythons_python_count_internal s_test_data
 #define jupyter_internal s_test_ipykernel
 #define query_folder_each_internal s_test_folder_each
-#include "ui/cli/src/notebooks/jupyter_specs.c"
+#include "includes/develop/jupyter/jupyter_specs.c"
 #undef g_platform_guard
 #undef jupyter_pythons_internal
 #undef jupyter_pythons_python_count_internal
@@ -708,16 +708,16 @@ void test_with_no_cell_for_the_listing_no_spec_is_listed(void)
 // the spec `text` read as the kernel `x`: 1 where it reads whole
 static int spec_reads(const char *text)
 {
-    static CliKernelListing s_listing;
+    static KernelListing s_listing;
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_listing.json,
-               .node_json_node_pointer = s_listing.nodes, .nodes_max = CLI_KERNEL_SPEC_NODES,
-               .text_out = s_listing.text, .text_max = CLI_KERNEL_SPEC_TEXT);
+               .node_json_node_pointer = s_listing.nodes, .nodes_max = KERNEL_SPEC_NODES, .text_out = s_listing.text,
+               .text_max = KERNEL_SPEC_TEXT);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_listing.json,
                    .text = text, .size = CLI_UNITY_LENGTH(text), .tokens = s_listing.tokens,
-                   .tokens_max = CLI_KERNEL_SPEC_NODES, .err_msg = &unread);
+                   .tokens_max = KERNEL_SPEC_NODES, .err_msg = &unread);
     TEST_ASSERT_NOT_EQUAL_UINT_MESSAGE(JSON_NONE, root, text);
     return EMBED_CALL(jupyter_spec_read, JupyterSpecsCtx, .listing = &s_listing, .root = root, .name = "x",
                       .folder = "/k/x");
@@ -729,7 +729,7 @@ void test_specs_past_the_listings_room_are_passed_on_and_not_recorded(void)
     s_python_count = 0u;
     s_data_count = 1u;
     cli_unity_folder("jupyter_specs_many", s_data[0]);
-    for (unsigned int at = 0u; at <= CLI_KERNEL_LISTING; at += 1u)
+    for (unsigned int at = 0u; at <= KERNEL_LISTING; at += 1u)
     {
         char name[16];
         VerbaLinea line = {name, EMBED_SIZEOF(name), 0ULL};

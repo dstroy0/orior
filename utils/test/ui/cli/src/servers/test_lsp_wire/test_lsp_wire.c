@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_lsp_wire.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/servers/lsp_wire.c
+// includes/develop/servers/lsp_wire.c
 //
 // Its cases come from the first suite test_lsp.
 //
