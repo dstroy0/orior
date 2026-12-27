@@ -258,13 +258,14 @@ int r2d_packed(const R2dWordsCfg *args);
 // of the atlas into the folder. The answer is the exit of the program (r2d_pack.c)
 int r2d_unpacked(const R2dWordsCfg *args);
 
-// a path, a folder, the format of an export, and the text for the answer
+// a path, a folder, the format of an export, the text for the answer, and the text for the path of images
 typedef struct
 {
     const char *path;
     const char *folder;
     unsigned int format;
     char *name_out;
+    char *images_out;
 } R2dPathCfg;
 // The name of the file at `path` with no folder and no end, into `name_out` of REDDO2D_CHAIN_BYTES bytes. 1, or 0 where
 // the name is empty or does not fit (r2d_path.c)
@@ -281,6 +282,13 @@ void r2d_path_related(const R2dPathCfg *args);
 void r2d_path_slashed(char *path);
 // the path `path` whole into `name_out`, from the folder `folder` where it has no root. 1, or 0 where it does not fit
 int r2d_path_whole(const R2dPathCfg *args);
+// The place of the record of an import (import_record.h) into the skeleton in the folder `folder` with the images
+// `path`. Its folder goes into `name_out` of REDDO2D_ART_PATH bytes. The path of the images from there, with a slash at
+// its end, goes into `images_out` of REDDO2D_CHAIN_BYTES bytes. A skeleton with no images gets `./images/`.
+//
+// The record stands beside the skeleton. Where the folder of the images is outside of that folder, the record stands in
+// it, and `images_out` is empty. Each path has slashes alone. 1, or 0 where one does not fit (r2d_path.c)
+int r2d_path_recorded(const R2dPathCfg *args);
 
 // a file of a word: its path, then its text and its bytes as the read gives them
 typedef struct

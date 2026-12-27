@@ -1150,7 +1150,8 @@ that this one does not write, but not an image that you changed. A folder that t
 An import puts the statement `psd` into the skeleton, with the path of the file and the settings (`skeleton_format.md`).
 The Inspector of the node Images then has a line for each PSD file. Its button `Sync` imports the file again with those
 settings, after a change in the image editor. A press on the path opens the pane Import PSD with the file and its
-settings. The path of a file that is not there is orange.
+settings. The path of a file that is not there is orange. In the tree, each image that the last import wrote has an icon
+of layers.
 
 The file needs 8 bits for each channel, in RGB or in gray. At the command line, `imp r2d import-psd <psd>` takes
 `--scale <number>`, `--pad <pixels>`, `--no-trim`, and `--hidden` for the layers that do not show. `--delete`, `--into` and

@@ -26,6 +26,8 @@ typedef struct
     const Reddo2dPsd *psds;
     unsigned int psds_count;
     unsigned long long psds_missing;
+    // a bit for each file under Images that the last import of one of them wrote
+    const unsigned long long *psds_images;
 } R2dSkeletonMediaShown;
 
 // The lists as the text of `skeleton_read` has them. The folder of the skeleton file is `folder`. A list reads again

@@ -6,6 +6,7 @@
 
 #include "../../../includes/base/bounds/bounds.h"
 #include "../../../includes/reddo/reddo2d/art.h"
+#include "../../../includes/reddo/reddo2d/import_record.h"
 #include "../r2d.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -26,8 +27,8 @@ typedef struct
 } SkeletonMediaNode;
 
 // The nodes, the folder of the skeleton file at their last read, and the owner of their cells. Then come the bits of
-// the attachments with no image, and those of the events with no sound. Last are the PSD files, with the bits of those
-// that are not at their paths
+// the attachments with no image, and those of the events with no sound. Then come the PSD files, with the bits of
+// those that are not at their paths. Last are the bits of the images that they gave
 typedef struct
 {
     SkeletonMediaNode nodes[REDDO2D_MEDIA_KINDS];
@@ -38,6 +39,7 @@ typedef struct
     Reddo2dPsd psds[REDDO2D_PSDS];
     unsigned int psds_count;
     unsigned long long psds_missing;
+    unsigned long long psds_images[MEDIA_WORDS];
 } SkeletonMedia;
 _Static_assert(REDDO2D_PSDS <= 64u, "skeleton_media.c: a word holds a bit for each PSD file");
 
@@ -56,10 +58,11 @@ static void media_node_ended(SkeletonMediaNode *node)
 }
 
 // The PSD files of `skeleton` taken. A file at the path that its place had before keeps its bit, and with `again` each
-// file goes to the disk
-static void media_psds_followed(const Reddo2dSkeleton *skeleton, const char *folder, int again)
+// file goes to the disk. 1 where a path is another one, else 0
+static int media_psds_followed(const Reddo2dSkeleton *skeleton, const char *folder, int again)
 {
     unsigned long long missing = 0ULL;
+    int changed = skeleton->count.psds != s_media.psds_count;
     for (unsigned int at = 0u; at < skeleton->count.psds; at += 1u)
     {
         const char *const path = skeleton->psds[at].path;
@@ -77,10 +80,60 @@ static void media_psds_followed(const Reddo2dSkeleton *skeleton, const char *fol
                    !platform_file_size(whole, &size);
         }
         missing |= gone ? bit : 0ULL;
+        changed = changed || !same;
         s_media.psds[at] = skeleton->psds[at];
     }
     s_media.psds_count = skeleton->count.psds;
     s_media.psds_missing = missing;
+    return changed;
+}
+
+// The bits of the images that each PSD file gave, from the record of its last import (import_record.h). A record that
+// is not there gives none
+static void media_psds_recorded(const R2dSkeletonMediaCfg *args)
+{
+    const Reddo2dMediaFiles *const files = &s_media.nodes[REDDO2D_MEDIA_IMAGES].files;
+    char folder[PATH_MAX_LEN];
+    char named[PATH_MAX_LEN];
+    char beside[REDDO2D_ART_PATH];
+    char images[REDDO2D_CHAIN_BYTES];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_media.psds_images, .val = 0, .bytes = EMBED_SIZEOF(s_media.psds_images));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = folder, .src = args->folder, .cap = EMBED_SIZEOF(folder));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = named, .src = args->skeleton_read->images,
+               .cap = REDDO2D_CHAIN_BYTES);
+    r2d_path_slashed(folder);
+    r2d_path_slashed(named);
+    const int placed = EMBED_CALL(r2d_path_recorded, R2dPathCfg, .path = named, .folder = folder, .name_out = beside,
+                                  .images_out = images);
+    for (unsigned int psd = 0u; placed && (files->count != 0u) && (psd < s_media.psds_count); psd += 1u)
+    {
+        char name[REDDO2D_CHAIN_BYTES];
+        Reddo2dImportRecord record;
+        if (!EMBED_CALL(r2d_path_stemmed, R2dPathCfg, .path = s_media.psds[psd].path, .name_out = name))
+        {
+            continue;
+        }
+        // no import goes on here, and thus the source of the new record has no byte and the record does not go to the
+        // disk
+        const unsigned int begun =
+            EMBED_CALL(reddo2d_import_record.begun, Reddo2dImportRecordCfg, .record = &record, .folder = beside,
+                       .name = name, .kind = "psd", .source = name, .bytes = "", .size = 0ULL, .owner = args->owner,
+                       .text_place = platform_owner_place(args->owner));
+        for (unsigned int at = 0u; (begun == REDDO2D_READ) && (record.count != 0u) && (at < files->count); at += 1u)
+        {
+            char path[REDDO2D_ART_PATH];
+            VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
+            mmgr_line_put(&line, images);
+            mmgr_line_put(&line, files->names[at]);
+            const int lined =
+                (mmgr_line_finish(&line) != 0u) && (EMBED_CALL(reddo2d_import_record.lined, Reddo2dImportRecordCfg,
+                                                               .record = &record, .path = path) != 0u);
+            // the files are under REDDO2D_MEDIA_MOST, and the shift stays inside the word
+            s_media.psds_images[at / 64u] |= (lined ? 1ULL : 0ULL) << (at % 64u);
+        }
+        (void)EMBED_CALL(reddo2d_import_record.ended, Reddo2dImportRecordCfg, .record = &record, .path = EMBED_NULL,
+                         .owner = args->owner);
+    }
 }
 
 void r2d_skeleton_media_followed(const R2dSkeletonMediaCfg *args)
@@ -89,7 +142,8 @@ void r2d_skeleton_media_followed(const R2dSkeletonMediaCfg *args)
     const int moved =
         !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_media.folder, .other = args->folder, .cap = PATH_MAX_LEN);
     // a refresh reads each node again, and the PSD files with them
-    media_psds_followed(args->skeleton_read, args->folder, moved || !s_media.nodes[REDDO2D_MEDIA_IMAGES].read);
+    int recorded =
+        media_psds_followed(args->skeleton_read, args->folder, moved || !s_media.nodes[REDDO2D_MEDIA_IMAGES].read);
     for (unsigned int kind = 0u; kind < REDDO2D_MEDIA_KINDS; kind += 1u)
     {
         SkeletonMediaNode *const node = &s_media.nodes[kind];
@@ -104,7 +158,12 @@ void r2d_skeleton_media_followed(const R2dSkeletonMediaCfg *args)
                              .path = node->path, .most = node->every ? REDDO2D_MEDIA_MOST : REDDO2D_MEDIA_LIMIT,
                              .files = &node->files, .owner = args->owner);
             node->read = 1;
+            recorded = recorded || (kind == REDDO2D_MEDIA_IMAGES);
         }
+    }
+    if (recorded)
+    {
+        media_psds_recorded(args);
     }
     s_media.owner = args->owner;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_media.folder, .src = args->folder, .cap = PATH_MAX_LEN);
@@ -140,6 +199,7 @@ void r2d_skeleton_media_shown(const R2dSkeletonMediaCfg *args)
     args->shown_out->psds = s_media.psds;
     args->shown_out->psds_count = s_media.psds_count;
     args->shown_out->psds_missing = s_media.psds_missing;
+    args->shown_out->psds_images = s_media.psds_images;
 }
 
 void r2d_skeleton_media_limited(const R2dSkeletonMediaCfg *args)

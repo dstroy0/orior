@@ -28,10 +28,29 @@ static int path_goes(const char *path, const char *folder, const char *related, 
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = again, .other = whole, .cap = EMBED_SIZEOF(again));
 }
 
+// 1 where the record of an import into a skeleton in `folder` with the images `path` stands in `beside`, and its paths
+// begin with `images`
+static int path_recorded(const char *path, const char *folder, const char *beside, const char *images)
+{
+    char made[REDDO2D_ART_PATH];
+    char begins[REDDO2D_CHAIN_BYTES];
+    return EMBED_CALL(r2d_path_recorded, R2dPathCfg, .path = path, .folder = folder, .name_out = made,
+                      .images_out = begins) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = made, .other = beside, .cap = EMBED_SIZEOF(made)) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = begins, .other = images, .cap = EMBED_SIZEOF(begins));
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
+    cli_check(path_recorded("", "D:/game/hero", "D:/game/hero", "./images/") &&
+                  path_recorded("./art", "D:/game/hero", "D:/game/hero", "./art/") &&
+                  path_recorded("art/", "D:/game/hero", "D:/game/hero", "art/"),
+              "the record of an import stands beside the skeleton");
+    cli_check(path_recorded("../art", "D:/game/hero", "D:/game/hero/../art", "") &&
+                  path_recorded("D:/art", "D:/game/hero", "D:/art", ""),
+              "with images outside of that folder, the record stands with them");
     cli_check(path_goes("D:/game/hero/export", "D:/game/hero", "export", "D:/game/hero/export"),
               "a path under the folder has no folder before it");
     cli_check(path_goes("D:/game/out/a/", "D:/game/hero/spine", "../../out/a/", "D:/game/hero/spine/../../out/a/"),

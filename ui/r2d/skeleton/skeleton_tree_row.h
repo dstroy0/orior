@@ -140,6 +140,8 @@ typedef struct
     // file in the selection
     unsigned int media;
     unsigned int media_lit;
+    // 1 for an image that an import of a PSD file wrote
+    unsigned int media_psd;
 } R2dSkeletonTreeRow;
 
 // The row `row_read` with what the row `from` of the tree of `skeleton_read` shows. That is its kind, its place in the

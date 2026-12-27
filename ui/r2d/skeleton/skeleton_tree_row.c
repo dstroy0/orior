@@ -299,6 +299,12 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
     tree_warned(skeleton, args->warnings_read, args->constraints_read, args->media_read, from, &row);
     row.media = tree_media(args->media_read, from);
     row.media_lit = tree_media_lit(args->media_read, from);
+    const int image_file =
+        tree_filed(from) && (from->kind == REDDO2D_TREE_IMAGE) && (args->media_read->psds_images != EMBED_NULL);
+    // one bit of a word fits an unsigned int
+    row.media_psd =
+        image_file ? (unsigned int)((args->media_read->psds_images[from->place / 64u] >> (from->place % 64u)) & 1ULL)
+                   : 0u;
     return row;
 }
 

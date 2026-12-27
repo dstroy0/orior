@@ -880,6 +880,9 @@ static void files_node_checked(Raster *raster, Work *work, const WindowFrame *fr
     view_ended(key);
 }
 
+// a digest of a record, whose value does not count here
+#define CHECK_DIGEST "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
 // the import that a PSD file of the node Images asks for, kept for the check
 static char s_synced_path[REDDO2D_ART_PATH];
 static Reddo2dPsdSettings s_synced;
@@ -899,14 +902,16 @@ static void files_psds_checked(Raster *raster, Work *work, const WindowFrame *fr
 {
     static const char s_rest[] =
         "/skel/gone.psd\nbone root length 4\nanimation walk\ntime 0\nroot.rotate(deg 0)\nend\n";
-    char text[(2u * PATH_MAX_LEN) + EMBED_SIZEOF(s_rest) + 96u];
+    char text[(3u * PATH_MAX_LEN) + EMBED_SIZEOF(s_rest) + 96u];
     char hero[PATH_MAX_LEN + 32u];
     VerbaLinea line = mmgr_line_over(hero, EMBED_SIZEOF(hero));
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/media/hero.psd");
     cli_check(mmgr_line_finish(&line) != 0u, "the path of the PSD file is whole");
     line = mmgr_line_over(text, EMBED_SIZEOF(text));
-    mmgr_line_put(&line, "skeleton layers\nsize 16 16\nfps 10\npsd ");
+    mmgr_line_put(&line, "skeleton layers\nsize 16 16\nfps 10\nimages ");
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, "/media\npsd ");
     mmgr_line_put(&line, hero);
     mmgr_line_put(&line, " scale 0.5 delete true\npsd ");
     mmgr_line_put(&line, s_root);
@@ -918,6 +923,9 @@ static void files_psds_checked(Raster *raster, Work *work, const WindowFrame *fr
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/layers.skeleton", .joined = path);
     cli_check(platform_folders_made(folder, 0755u), "media");
     file_written("media/hero.psd", "x");
+    file_written("media/given.png", "x");
+    file_written("media/other.png", "x");
+    file_written("media/hero.import", "import psd hero.psd " CHECK_DIGEST "\nfile given.png " CHECK_DIGEST "\n");
     file_written("skel/layers.skeleton", text);
     char key_text[NAME_MAX_LEN];
     const char *const key = view_opened("skel/layers.skeleton", key_text);
@@ -933,6 +941,9 @@ static void files_psds_checked(Raster *raster, Work *work, const WindowFrame *fr
                              .cap = REDDO2D_CHAIN_BYTES) &&
                   (group.constraint.row[3].missing == 0u) && (group.constraint.row[5].missing == 1u),
               "the Inspector of Images has each PSD file, and knows the one that is not there");
+    cli_check((group.tree[tree_row_found(REDDO2D_TREE_IMAGE, "given")].media_psd == 1u) &&
+                  (group.tree[tree_row_found(REDDO2D_TREE_IMAGE, "other")].media_psd == 0u),
+              "an image that the import of a PSD file wrote has its icon, and another image has not");
     cli_check((group.tree[images].warned == 1u) && (group.problems.rows == 1u) &&
                   (group.problems.row[0]->problem.kind == REDDO2D_PROBLEM_PSD) &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = group.problems.row[0]->name,

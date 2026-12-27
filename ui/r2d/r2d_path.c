@@ -109,3 +109,23 @@ void r2d_path_slashed(char *path)
         at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path + place, .cap = PATH_MAX_LEN - place, .byte = '\\');
     }
 }
+
+int r2d_path_recorded(const R2dPathCfg *args)
+{
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->path, .cap = REDDO2D_CHAIN_BYTES);
+    const int slashed = (length != 0u) && (args->path[length - 1u] == '/');
+    const int outside = EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = args->path) ||
+                        EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = args->path, .cap = REDDO2D_CHAIN_BYTES,
+                                   .other = "..", .other_len = 2u);
+    VerbaLinea images = mmgr_line_over(args->images_out, REDDO2D_CHAIN_BYTES);
+    mmgr_line_put(&images, outside ? "" : ((length != 0u) ? args->path : "./images"));
+    mmgr_line_put(&images, (outside || slashed) ? "" : "/");
+    (void)mmgr_line_finish(&images);
+    if (outside)
+    {
+        return mmgr_line_ok(&images) && r2d_path_whole(args);
+    }
+    VerbaLinea beside = mmgr_line_over(args->name_out, REDDO2D_ART_PATH);
+    mmgr_line_put(&beside, args->folder);
+    return mmgr_line_ok(&images) && (mmgr_line_finish(&beside) != 0u);
+}

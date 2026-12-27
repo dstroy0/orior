@@ -546,27 +546,13 @@ static int r2d_import_images_placed(R2d *r2d, R2dImport *import)
     {
         return 0;
     }
-    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = EMBED_SIZEOF(named));
-    const int slashed = (length != 0u) && (named[length - 1u] == '/');
-    const int outside = EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = named) ||
-                        EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = named, .cap = EMBED_SIZEOF(named), .other = "..",
-                                   .other_len = 2u);
-    char whole[REDDO2D_ART_PATH];
-    const int fits = EMBED_CALL(r2d_path_whole, R2dPathCfg, .path = named, .folder = folder, .name_out = whole);
-    if (!fits || ((length + 2u) > EMBED_SIZEOF(import->images)))
+    if (!EMBED_CALL(r2d_path_recorded, R2dPathCfg, .path = named, .folder = folder, .name_out = import->folder,
+                    .images_out = import->images))
     {
         return r2d_import_refused(r2d, import->source, 0u, 0u, REDDO2D_TEXT_LONG);
     }
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = import->folder, .src = outside ? whole : folder,
-               .cap = EMBED_SIZEOF(import->folder));
-    if (length != 0u)
-    {
-        VerbaLinea images = mmgr_line_over(import->images, EMBED_SIZEOF(import->images));
-        mmgr_line_put(&images, outside ? "" : named);
-        mmgr_line_put(&images, (outside || slashed) ? "" : "/");
-        (void)mmgr_line_finish(&images);
-    }
-    return !outside || platform_folders_made(whole, 0755u) ||
+    // a record in the folder of the images needs that folder
+    return (import->images[0] != '\0') || platform_folders_made(import->folder, 0755u) ||
            r2d_import_refused(r2d, import->source, 0u, 0u, REDDO2D_UNWRITTEN);
 }
 

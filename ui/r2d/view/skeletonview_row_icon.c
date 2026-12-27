@@ -129,7 +129,9 @@ int skeletonview_row_icon_draw(const SkeletonviewCtx *args)
     {
         const int image = row->kind == REDDO2D_TREE_IMAGE;
         const Color unused = image ? palette->dot_stopping : palette->dot_failed;
-        x = row_icon_put(args, x, image ? "render" : "runs", (row->media == 2u) ? palette->dot_up : unused);
+        // an image of a PSD file has the icon of its layers
+        const char *const pictured = (row->media_psd != 0u) ? "layers" : "render";
+        x = row_icon_put(args, x, image ? pictured : "runs", (row->media == 2u) ? palette->dot_up : unused);
     }
     return (row->warned != 0u) ? row_icon_put(args, x, "alert", palette->dot_stopping) : x;
 }
