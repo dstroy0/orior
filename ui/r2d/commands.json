@@ -200,6 +200,7 @@
         "-",
         { "label": "menu.skeleton.scale-x-flip", "command": "scale-x-flip" },
         { "label": "menu.skeleton.scale-y-flip", "command": "scale-y-flip" },
+        { "label": "menu.skeleton.attachment-hover", "command": "attachment-hover" },
         { "label": "menu.skeleton.bone-order-up", "command": "bone-order-up" },
         { "label": "menu.skeleton.bone-order-down", "command": "bone-order-down" },
         "-",

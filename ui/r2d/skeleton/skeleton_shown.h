@@ -41,6 +41,11 @@
 #include "skeleton_weight_list.h"
 #include "skeleton_wire.h"
 
+// The kinds of things that a hover and a press of the pointer take in the viewport. As in Spine 4.3, a selection of
+// bones takes no attachment, and that of an attachment takes no bone. Attachment Hover takes attachments all the same
+#define R2D_SKELETON_TAKES_BONES 1u
+#define R2D_SKELETON_TAKES_ATTACHMENTS 2u
+
 typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 
 // the tabs open as a skeleton at most
@@ -1023,6 +1028,8 @@ typedef struct
     unsigned int tag_count;
     // the line from 1 of the hidden bone under the pointer, or 0
     unsigned long long bone_hovered;
+    // the kinds that the pointer takes in the viewport, bits of R2D_SKELETON_TAKES_*
+    unsigned int takes;
     // whether the pane of the paste asks for World or Local, and whether the pointer is on the viewport
     int pasting;
     int pointed;

@@ -3536,6 +3536,13 @@ int r2d_skeleton_visible_keyed(const R2dSkeletonEditorCfg *args)
 // A stroke works on the table of the pane, from the table at its press. Each move writes the block of the attachment,
 // and the moves of one stroke undo as one step. The sliders of the pane change the table in the same way
 
+int r2d_skeleton_bone_hovers(const R2dSkeletonEditorCfg *args)
+{
+    const int turned = s_highlight.hovers != args->on;
+    s_highlight.hovers = args->on;
+    return turned;
+}
+
 int r2d_skeleton_weights_flipped(const R2dSkeletonEditorCfg *args)
 {
     const unsigned int before =

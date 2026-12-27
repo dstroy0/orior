@@ -141,6 +141,7 @@
     "menu.skeleton.filter-slider": "Filter Slider",
     "menu.skeleton.scale-x-flip": "Scale X Flip",
     "menu.skeleton.scale-y-flip": "Scale Y Flip",
+    "menu.skeleton.attachment-hover": "Attachment Hover",
     "menu.skeleton.bone-order-up": "Bone Order Up",
     "menu.skeleton.bone-order-down": "Bone Order Down",
     "menu.skeleton.translate-tool": "Translate",

@@ -74,6 +74,13 @@ static void act_flipped(unsigned int at)
     (void)EMBED_CALL(r2d_skeleton_value.flipped, R2dSkeletonEditorCfg, .at = at);
 }
 
+// Attachment Hover down, until the release of a key (skeletonview_camera.c)
+static void act_hovered(unsigned int at)
+{
+    (void)at;
+    (void)EMBED_CALL(r2d_skeleton_bone.hovers, R2dSkeletonEditorCfg, .on = 1);
+}
+
 // each selected bone drawn one place later for `at` 0, and one place earlier for 1
 static void act_bones_ordered(unsigned int at)
 {
@@ -186,6 +193,7 @@ static const Hotkey s_hotkeys[] = {
     {.command = "key-constrained", .act = act_constrained, .animates = 1},
     {.command = "scale-x-flip", .act = act_flipped},
     {.command = "scale-y-flip", .act = act_flipped, .at = 1u},
+    {.command = "attachment-hover", .act = act_hovered},
     {.command = "bone-order-up", .act = act_bones_ordered},
     {.command = "bone-order-down", .act = act_bones_ordered, .at = 1u},
     {.command = "play-forward", .act = act_played, .at = R2D_SKELETON_EDITOR_PLAY, .animates = 1},

@@ -1065,6 +1065,8 @@ typedef struct
     HighlightLook look;
     HighlightKey key;
     unsigned int hovered;
+    // whether the hotkey Attachment Hover is down
+    int hovers;
     int sheeted;
     R2dSkeletonGhostLayer layer;
     embed_word room;

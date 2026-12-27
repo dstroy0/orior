@@ -41,7 +41,11 @@ const R2dSkeletonEditorCfg *skeleton_move_highlight_pointer(const SkeletonMoveCf
     const R2dSkeletonEditorCfg *const pointer = skeleton_read_bone_pointer(&(SkeletonReadCfg){.state = args->state});
     const int rests = (pointer != EMBED_NULL) && (args->state->play->playing == 0) &&
                       !skeleton_read_bone_held(&(SkeletonReadCfg){.state = args->state});
-    return (rests && (skeleton_move_press_called(&(SkeletonMoveCfg){.state = args->state, .args = pointer}) == 0ULL))
+    const unsigned int takes = skeleton_read_kinds_taken(&(SkeletonReadCfg){.state = args->state});
+    // a bone that the pointer takes stands over the images
+    const int images = rests && ((takes & R2D_SKELETON_TAKES_ATTACHMENTS) != 0u);
+    return (images && (((takes & R2D_SKELETON_TAKES_BONES) == 0u) ||
+                       (skeleton_move_press_called(&(SkeletonMoveCfg){.state = args->state, .args = pointer}) == 0ULL)))
                ? pointer
                : EMBED_NULL;
 }

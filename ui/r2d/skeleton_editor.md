@@ -43,6 +43,13 @@ A press on a bone outside the selection selects that bone alone, and a press on 
 A Ctrl press puts the bone into the selection or out of it, and moves no bone. Each selected bone is lit. A move of
 the cursor to another statement ends the selection.
 
+As in Spine 4.3, the viewport takes one kind of thing at a time. With bones as the selection, a press and a hover pass
+over the attachments. With an attachment as the selection, they pass over the bones. Space, Escape or a double press
+ends the selection, and the next press then takes either kind. A press with Ctrl still adds each kind to the selection.
+
+Attachment Hover is a hotkey that a person holds. While it is down, the pointer takes attachments with bones as the
+selection too. It has no keys at the start, and Preferences gives it some.
+
 The Pose tool of Spine turns and moves bones with no change of tool. A press at the origin of a bone moves that bone
 alone. A press on the rest of a bone turns it to point at the pointer. With selected bones above it, the drag turns
 each of them and the bone, until the tip of the bone reaches the pointer (`edit.h`). A bone outside the selection

@@ -272,13 +272,18 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = own);
         return WORK_CURSOR;
     }
-    const unsigned long long line = EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x,
-                                               .y = place.y, .grip = place.bone_grip);
+    // a press with Ctrl puts things of each kind into the selection
+    const int bones = adds || ((shown->takes & R2D_SKELETON_TAKES_BONES) != 0u);
+    const int attachments = adds || ((shown->takes & R2D_SKELETON_TAKES_ATTACHMENTS) != 0u);
+    const unsigned long long line = bones ? EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x,
+                                                       .y = place.y, .grip = place.bone_grip)
+                                          : 0ULL;
     if (line == 0ULL)
     {
         const unsigned long long shape =
-            EMBED_CALL(r2d_skeleton_vertices.pressed, R2dSkeletonEditorCfg, .key = shown->key, .x = place.x,
-                       .y = place.y, .grip = place.grip, .adds = adds, .at = 1u);
+            attachments ? EMBED_CALL(r2d_skeleton_vertices.pressed, R2dSkeletonEditorCfg, .key = shown->key,
+                                     .x = place.x, .y = place.y, .grip = place.grip, .adds = adds, .at = 1u)
+                        : 0ULL;
         if (shape != 0ULL)
         {
             return bones_item_pressed(args, place, shape, adds);
@@ -286,8 +291,9 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         if (shown->tool < R2D_SKELETON_TOOL_POSE)
         {
             const unsigned long long image =
-                EMBED_CALL(r2d_skeleton_vertices.imaged, R2dSkeletonEditorCfg, .key = shown->key, .x = place.x,
-                           .y = place.y, .grip = place.grip, .adds = adds);
+                attachments ? EMBED_CALL(r2d_skeleton_vertices.imaged, R2dSkeletonEditorCfg, .key = shown->key,
+                                         .x = place.x, .y = place.y, .grip = place.grip, .adds = adds)
+                            : 0ULL;
             if (image != 0ULL)
             {
                 return bones_item_pressed(args, place, image, adds);

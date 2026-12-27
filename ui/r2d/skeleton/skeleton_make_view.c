@@ -231,6 +231,7 @@ void skeleton_make_shown(const SkeletonMakeCfg *args, R2dSkeletonEditorShown *sh
         .framed = args->state->viewport->framed,
         .pixels = args->state->tools->pixels,
         .options = skeleton_read_options(&(SkeletonReadCfg){.state = args->state}),
+        .takes = skeleton_read_kinds_taken(&(SkeletonReadCfg){.state = args->state}),
         .bone_hovered = skeleton_move_bone_hovered(&(SkeletonMoveCfg){.state = args->state}),
         .pasting = skeleton_read_transforms_asking(&(SkeletonReadCfg){.state = args->state}),
         .pointed = skeleton_read_bone_pointing(&(SkeletonReadCfg){.state = args->state}),

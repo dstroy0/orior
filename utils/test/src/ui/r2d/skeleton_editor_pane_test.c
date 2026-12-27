@@ -312,6 +312,41 @@ static int highlight_covers(int x, int y, unsigned int width, unsigned int heigh
     return (layer.offset_x == x) && (layer.offset_y == y) && (layer.width == width) && (layer.height == height);
 }
 
+// One kind of thing at a time in the viewport, as in Spine 4.3, with the image far as the selection. The bone root is
+// between the two images. Attachment Hover takes the images with the bone as the selection, until the release of a key
+static void kinds_checked(Work *work, const WindowFrame *frame)
+{
+    (void)arm_pressed(work, frame, 0.0f, 0.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check((shown_read().shape_slot == 1u) && (shown_read().takes == R2D_SKELETON_TAKES_ATTACHMENTS),
+              "with an attachment as the selection, a press on a bone does not select it");
+    (void)EMBED_CALL(window_work.key, WorkCfg, .work = work, .frame = frame, .name = "Escape");
+    cli_check(shown_read().takes == (R2D_SKELETON_TAKES_BONES | R2D_SKELETON_TAKES_ATTACHMENTS),
+              "with no selection, the pointer takes each kind");
+    (void)arm_pressed(work, frame, 0.0f, 0.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check((shown_read().shape_slot == REDDO2D_NONE) && (shown_read().takes == R2D_SKELETON_TAKES_BONES),
+              "a press then selects the bone");
+    arm_pointed(work, frame, -4.0f, 1.0f);
+    cli_check(highlight_covers(0, 0, 0u, 0u), "with a bone as the selection, a hover shows no edge of an image");
+    (void)arm_pressed(work, frame, -4.0f, 1.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check((shown_read().shape_slot == REDDO2D_NONE) && (shown_read().takes == R2D_SKELETON_TAKES_BONES),
+              "with a bone as the selection, a press on an image does not select it");
+    cli_check(EMBED_CALL(r2d_skeleton_bone.hovers, R2dSkeletonEditorCfg, .on = 1) == 1, "Attachment Hover goes down");
+    arm_pointed(work, frame, -4.0f, 1.0f);
+    cli_check(highlight_covers(0, 4, 8u, 8u), "Attachment Hover shows the edge of the image under the pointer");
+    cli_check(r2d_skeletonview_camera_given(&(Input){.type = INPUT_KEY_RELEASED, .name = "H"}) == 1,
+              "the release of a key ends Attachment Hover");
+    arm_pointed(work, frame, -4.0f, 1.0f);
+    cli_check(highlight_covers(0, 0, 0u, 0u), "the edge goes with Attachment Hover");
+    (void)EMBED_CALL(r2d_skeleton_bone.hovers, R2dSkeletonEditorCfg, .on = 1);
+    (void)arm_pressed(work, frame, -4.0f, 1.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check(shown_read().shape_slot == 0u, "Attachment Hover selects the image under a press");
+    (void)EMBED_CALL(r2d_skeleton_bone.hovers, R2dSkeletonEditorCfg, .on = 0);
+}
+
 // Highlight attachments of Spine: the edge of the image under the pointer shows, and so does that of the selected image
 static void highlight_checked(Work *work, const WindowFrame *frame)
 {
@@ -362,6 +397,7 @@ static void highlight_checked(Work *work, const WindowFrame *frame)
     cli_check(highlight_covers(0, 0, 0u, 0u), "with Highlight attachments off, no edge shows");
     setting_put(R2D_SKELETON_SETTING_HIGHLIGHT, 1);
     cli_check(highlight_covers(0, 4, 16u, 8u), "with Highlight attachments on, the edges show again");
+    kinds_checked(work, frame);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
     view_ended(key);
 }

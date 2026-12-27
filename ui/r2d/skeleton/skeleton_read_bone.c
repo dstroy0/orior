@@ -86,6 +86,16 @@ unsigned int skeleton_read_bone_count(const SkeletonReadCfg *args)
     return (*args->state->bone_keys_count);
 }
 
+unsigned int skeleton_read_kinds_taken(const SkeletonReadCfg *args)
+{
+    const int boned = skeleton_read_bone_lead(args) != REDDO2D_NONE;
+    const int shaped = args->state->shape->shape != 0u;
+    // the Pose tool works on bones alone, and a selection of both kinds takes both
+    const int bones = !shaped || boned || (args->state->tools->tool == R2D_SKELETON_TOOL_POSE);
+    const int attachments = !boned || shaped || (args->state->highlight->hovers != 0);
+    return (bones ? R2D_SKELETON_TAKES_BONES : 0u) | (attachments ? R2D_SKELETON_TAKES_ATTACHMENTS : 0u);
+}
+
 unsigned int skeleton_read_bone_lead(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;

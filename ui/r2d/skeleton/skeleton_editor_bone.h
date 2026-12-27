@@ -474,18 +474,23 @@ unsigned long long r2d_skeleton_bone_created(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_bone_tipped(const R2dSkeletonEditorCfg *args);
 // the pointer moved to `x`, `y` with no press, and `at` is 1 where it is on the viewport
 void r2d_skeleton_bone_pointed(const R2dSkeletonEditorCfg *args);
+// Attachment Hover of Spine 4.3 down for `on` 1, and up for 0. While it is down, the pointer takes attachments with
+// bones as the selection. 1 where that changed (skeleton_editor.c)
+int r2d_skeleton_bone_hovers(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
     unsigned long long (*created)(const R2dSkeletonEditorCfg *args);
     int (*tipped)(const R2dSkeletonEditorCfg *args);
     void (*pointed)(const R2dSkeletonEditorCfg *args);
+    int (*hovers)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonBoneNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonBoneNs, created, tipped, pointed);
+EMBED_TABLE_LAYOUT(R2dSkeletonBoneNs, created, tipped, pointed, hovers);
 EMBED_TABLE_STORAGE R2dSkeletonBoneNs r2d_skeleton_bone EMBED_UNUSED = {
     .created = r2d_skeleton_bone_created,
     .tipped = r2d_skeleton_bone_tipped,
     .pointed = r2d_skeleton_bone_pointed,
+    .hovers = r2d_skeleton_bone_hovers,
 };
 
 // A press at `x`, `y` on a position handle of the selected path, inside `grip` of it. The drag then moves the position

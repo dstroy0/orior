@@ -145,6 +145,8 @@ int skeleton_read_bone_rooted(const SkeletonReadCfg *args);
 unsigned int skeleton_read_bone_count(const SkeletonReadCfg *args);
 // the bone whose properties show: that of the cursor, or the first selected bone, or REDDO2D_NONE
 unsigned int skeleton_read_bone_lead(const SkeletonReadCfg *args);
+// the kinds that the pointer takes in the viewport beside the selection, bits of R2D_SKELETON_TAKES_*
+unsigned int skeleton_read_kinds_taken(const SkeletonReadCfg *args);
 // the look of each bone of the text, and their count
 unsigned int skeleton_read_bone_looks(const SkeletonReadCfg *args);
 // 1 where Set Parent takes the selected bones
