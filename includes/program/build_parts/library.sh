@@ -91,7 +91,7 @@ library_sources_found() {
     # the ZIP archive that a package of a project goes into
     LIBRARY_SOURCES+=("$TOP/includes/codecs/zip/zip_write.c")
     # the files that an animation goes into, a frame at a time
-    LIBRARY_SOURCES+=("$TOP/includes/formats/gif/gif.c" "$TOP/includes/formats/png/apng.c" "$TOP/includes/formats/avi/avi.c" "$TOP/includes/formats/mov/mov.c" "$TOP/includes/formats/psd/psd.c")
+    LIBRARY_SOURCES+=("$TOP/includes/formats/gif/gif.c" "$TOP/includes/formats/png/apng.c" "$TOP/includes/formats/avi/avi.c" "$TOP/includes/formats/mov/mov.c" "$TOP/includes/formats/psd/psd.c" "$TOP/includes/formats/psd/psd_read.c")
     # the files that a sound comes from, beside the WAV file that the mixer reads itself
     LIBRARY_SOURCES+=("$TOP/includes/formats/mp3/mp3.c" "$TOP/includes/formats/ogg/ogg.c" "$TOP/includes/formats/ogg/vorbis_setup.c" "$TOP/includes/formats/ogg/vorbis_block.c")
     # the pages of a PDF file, which the preview draws
