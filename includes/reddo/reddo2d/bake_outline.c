@@ -81,7 +81,11 @@ static void outline_most_found(const Reddo2dSkeleton *skeleton, unsigned int *mo
     {
         const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
         const unsigned int least = (attachment->type == REDDO2D_ATTACHMENT_REGION) ? OUTLINE_CORNERS : 1u;
-        const unsigned int vertices = (attachment->vertices > least) ? attachment->vertices : least;
+        // a linked mesh has the vertices of its parent, which can stand in another `slot`
+        const unsigned int own = (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH)
+                                     ? skeleton->attachments[attachment->parent].vertices
+                                     : attachment->vertices;
+        const unsigned int vertices = (own > least) ? own : least;
         const unsigned int kept = most[attachment->slot];
         most[attachment->slot] = (outline_typed(attachment->type) && (vertices > kept)) ? vertices : kept;
     }
@@ -122,7 +126,7 @@ void reddo2d_bake_outlined(const Reddo2dBakeCfg *args)
         const unsigned int at = pose->slots[slot].attachment;
         const Reddo2dAttachment *const attachment = (at != REDDO2D_NONE) ? &skeleton->attachments[at] : NULL;
         const int shown = (attachment != NULL) && outline_typed(attachment->type);
-        // a linked mesh has the vertices of its parent in the same `slot`, and its outline is that of a mesh
+        // a linked mesh has the vertices of its parent, and its outline is that of a mesh
         const int linked = shown && (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH);
         float *const places = args->places_out + (2u * first);
         const int region = shown && (attachment->type == REDDO2D_ATTACHMENT_REGION);

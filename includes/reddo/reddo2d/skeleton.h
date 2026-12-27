@@ -240,9 +240,12 @@ typedef struct
 // place x and y
 #define REDDO2D_BIND_NUMBERS 6u
 
-// the texts of a linked mesh: the name of its parent, and the name of the skin of its parent
+// The texts of a linked mesh: the name of its parent, and the name of the skin of its parent. Last is the chain of the
+// `slot` of its parent, for a parent in another `slot`
 #define REDDO2D_LINKED_PARENT 0u
 #define REDDO2D_LINKED_SKIN 1u
+#define REDDO2D_LINKED_SLOT 2u
+#define REDDO2D_LINKED_TEXTS 3u
 
 // The kinds of a shape, and the numbers that each takes, in the order of their words in skeleton_format.md
 #define REDDO2D_SHAPE_LINE 0u
@@ -445,7 +448,7 @@ typedef struct
     unsigned int vertices;
     unsigned int weighted;
     unsigned int parent;
-    unsigned int text[4];
+    unsigned int text[2u * REDDO2D_LINKED_TEXTS];
     unsigned int given;
     unsigned int line;
     unsigned int end_line;
@@ -563,7 +566,9 @@ typedef struct
 // A skeleton as the read gives it. It holds its name and its head. Then come its tables, each with its count, at the
 // room of `room`. The names are in the order of their bytes, and the attachments are in the order of skin, `slot` and
 // name. `strings` has the bytes of each `path` data and of each text of a record. A place in it is 1 or more, and a
-// record with the place 0 gives no text there
+// record with the place 0 gives no text there.
+//
+// `across` is 1 where a linked mesh can have its parent in another `slot`
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -591,6 +596,7 @@ typedef struct
     Reddo2dTag *tags;
     Reddo2dNameKey *names;
     char *strings;
+    unsigned int across;
 } Reddo2dSkeleton;
 
 // The room of each table of the `length` bytes at `text` into `counts_out`. The answer is REDDO2D_READ,

@@ -461,8 +461,10 @@ static unsigned int skeleton_strings_put(Reddo2dSkeleton *skeleton, const char *
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
         unsigned int *const own = skeleton->attachments[at].text;
-        put = put && skeleton_string_put(skeleton, text, &own[0], own[1]) &&
-              skeleton_string_put(skeleton, text, &own[2], own[3]);
+        for (unsigned int each = 0u; each < REDDO2D_LINKED_TEXTS; each += 1u)
+        {
+            put = put && skeleton_string_put(skeleton, text, &own[2u * each], own[(2u * each) + 1u]);
+        }
     }
     for (unsigned int at = 0u; at < skeleton->count.shapes; at += 1u)
     {

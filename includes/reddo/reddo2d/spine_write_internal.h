@@ -10,7 +10,7 @@
 #include "spine_write.h"
 
 // the most texts, lists of links and lists of numbers of one source
-#define SPINE_WRITE_TEXTS 4u
+#define SPINE_WRITE_TEXTS 5u
 #define SPINE_WRITE_LINKS 5u
 #define SPINE_WRITE_LISTS 4u
 

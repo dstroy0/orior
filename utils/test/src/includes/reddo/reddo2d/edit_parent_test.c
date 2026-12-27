@@ -277,8 +277,8 @@ static const char s_own[] = "skeleton t\n"
                             "end\n";
 
 // A mesh and its linked mesh in another skin, each with a deform key and a sequence key. Then comes the text after a
-// move of the mesh to the slot root.b, and after a move of the linked mesh. In the last text, that slot has the name of
-// the linked mesh
+// move of the mesh to the slot root.b, and after a move of the linked mesh. In the last two texts that slot has the
+// name of the linked mesh, and takes the mesh
 static const char s_family[] =
     "skeleton t\n"
     "bone root\n"
@@ -316,16 +316,17 @@ static const char s_family_moved[] =
     "end\n"
     "end\n"
     "skin red\n"
-    "attachment root.b.n linkedmesh parent face timelines false path face width 8 height 4 count 2 skin default\n"
+    "attachment root.a.n linkedmesh parent face timelines false path face width 8 height 4 count 2 "
+    "skin default slot root.b\n"
     "end\n"
     "animation w\n"
     "time 0\n"
     "root.b.deform(face skin default)\n"
     "vertices 1 2\n"
     "root.b.sequence(face skin default hold 1 0)\n"
-    "root.b.deform(n skin red)\n"
+    "root.a.deform(n skin red)\n"
     "vertices 3 4\n"
-    "root.b.sequence(n skin red loop 0 0.1)\n"
+    "root.a.sequence(n skin red loop 0 0.1)\n"
     "end\n";
 static const char s_family_linked[] =
     "skeleton t\n"
@@ -333,20 +334,20 @@ static const char s_family_linked[] =
     "slot root.a attachment m\n"
     "slot root.b\n"
     "skin default\n"
-    "attachment root.b.m mesh path face width 8 height 4 count 2\n"
+    "attachment root.a.m mesh path face width 8 height 4 count 2\n"
     "uvs 0 0 1 0 1 1\n"
     "triangles 0 1 2\n"
     "vertices 0 0 4 0 4 4\n"
     "end\n"
     "end\n"
     "skin red\n"
-    "attachment root.b.n linkedmesh parent m timelines false path face width 8 height 4 count 2\n"
+    "attachment root.b.n linkedmesh parent m timelines false path face width 8 height 4 count 2 slot root.a\n"
     "end\n"
     "animation w\n"
     "time 0\n"
-    "root.b.deform(m skin default)\n"
+    "root.a.deform(m skin default)\n"
     "vertices 1 2\n"
-    "root.b.sequence(m skin default hold 1 0)\n"
+    "root.a.sequence(m skin default hold 1 0)\n"
     "root.b.deform(n skin red)\n"
     "vertices 3 4\n"
     "root.b.sequence(n skin red loop 0 0.1)\n"
@@ -366,6 +367,21 @@ static const char s_full[] = "skeleton t\n"
                              "attachment root.a.n linkedmesh parent m path face\n"
                              "attachment root.b.n point\n"
                              "end\n";
+static const char s_full_moved[] = "skeleton t\n"
+                                   "bone root\n"
+                                   "slot root.a attachment m\n"
+                                   "slot root.b\n"
+                                   "skin default\n"
+                                   "attachment root.b.face mesh path face width 8 height 4\n"
+                                   "uvs 0 0 1 0 1 1\n"
+                                   "triangles 0 1 2\n"
+                                   "vertices 0 0 4 0 4 4\n"
+                                   "end\n"
+                                   "end\n"
+                                   "skin red\n"
+                                   "attachment root.a.n linkedmesh parent face path face skin default slot root.b\n"
+                                   "attachment root.b.n point\n"
+                                   "end\n";
 
 int program_main(int word_count, char **words)
 {
@@ -385,13 +401,12 @@ int program_main(int word_count, char **words)
     cli_check(refused(1u, "hair", 1u, 0u, "hair"), "an attachment at its new place is a refusal");
     cli_check(refused(0u, "plain", 0u, 0u, "head"), "the parent of a linked mesh does not go for another");
     cli_check(refused(0u, "none", 1u, 0u, "hair"), "a place past the attachments is a refusal");
-    cli_check(refused_in(s_full, sizeof(s_full) - 1u, 0u, "m", 1u, 1u, "face"),
-              "a mesh does not go to a slot that has the name of its linked mesh");
-    cli_check(
-        parented_in(s_family, sizeof(s_family) - 1u, 0u, 0u, "m", 0u, 1u, "face", s_family_moved),
-        "each linked mesh goes with the mesh to another slot, with the deform keys and the sequence keys of both");
+    cli_check(parented_in(s_full, sizeof(s_full) - 1u, 0u, 0u, "m", 0u, 1u, "face", s_full_moved),
+              "a mesh goes to a slot that has the name of its linked mesh");
+    cli_check(parented_in(s_family, sizeof(s_family) - 1u, 0u, 0u, "m", 0u, 1u, "face", s_family_moved),
+              "a linked mesh stays where its mesh goes to another slot, and names that slot");
     cli_check(parented_in(s_family, sizeof(s_family) - 1u, 0u, 1u, "n", 1u, 1u, "n", s_family_linked),
-              "the mesh goes with its linked mesh to another slot");
+              "a linked mesh goes to another slot alone, and names the slot of its mesh");
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no move needs a read of the whole text");
     return cli_on_check();
 }

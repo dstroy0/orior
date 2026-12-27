@@ -360,13 +360,26 @@ static void spine_attachment_put(SpineWrite *write, const Reddo2dAttachment *att
     const int ended = (type == REDDO2D_ATTACHMENT_CLIPPING) && (attachment->end_slot != REDDO2D_NONE);
     // the image of an attachment, or the last `slot` that a clip covers
     const char *const linked = (imaged && !own) ? image : (ended ? write->slots[attachment->end_slot].name : "");
+    // the name of a `slot` in Spine is not its chain
+    const Reddo2dAttachment *const parent =
+        (type == REDDO2D_ATTACHMENT_LINKEDMESH) ? &write->skeleton->attachments[attachment->parent] : attachment;
+    const char *const across = (parent->slot != attachment->slot) ? write->slots[parent->slot].name : "";
+    const int ruled = EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = write->rules, .record = record,
+                                 .key = "slot") != REDDO2D_NONE;
+    if ((across[0] != '\0') && !ruled)
+    {
+        // a version before 4.3 finds the mesh of a linked mesh in its own `slot`
+        spine_write_lost(write, "attachment", "slot");
+        return;
+    }
     SpineSource source = {.value = attachment->value,
                           .given = attachment->given,
                           .extra_key = "count",
                           .extra = (double)attachment->vertices,
                           .texts = {spine_named("type", word), spine_named(imaged ? "path" : "end", linked),
                                     spine_placed(write, "parent", &attachment->text[2u * REDDO2D_LINKED_PARENT]),
-                                    spine_placed(write, "skin", &attachment->text[2u * REDDO2D_LINKED_SKIN])},
+                                    spine_placed(write, "skin", &attachment->text[2u * REDDO2D_LINKED_SKIN]),
+                                    spine_named("slot", across)},
                           .weighted = (attachment->weighted != 0u) ? attachment : NULL,
                           .held = (attachment->shapes != 0u) ? "shape" : (sequence ? "sequence" : NULL)};
     source.keys = skeleton_attachment_keys(type, &source.keys_count);

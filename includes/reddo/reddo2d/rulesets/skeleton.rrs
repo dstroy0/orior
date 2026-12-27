@@ -267,6 +267,7 @@ row export export truth default true
 row path path word
 row parent parent text
 row skin skin text
+row slot slot text
 
 record attachment at attachment type path
 row color color color default ff7f00ff

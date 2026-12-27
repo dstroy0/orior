@@ -233,8 +233,10 @@ static unsigned int skin_put(const Reddo2dSkeletonCfg *args, const SkinPut *put,
     for (unsigned int at = 0u; whole && (at < made->count.attachments); at += 1u)
     {
         unsigned int *const own = made->attachments[at].text;
-        whole = skin_string_put(put, &own[0], replaces ? &old->text[0] : NULL) &&
-                skin_string_put(put, &own[2], replaces ? &old->text[2] : NULL);
+        for (unsigned int each = 0u; whole && (each < REDDO2D_LINKED_TEXTS); each += 1u)
+        {
+            whole = skin_string_put(put, &own[2u * each], replaces ? &old->text[2u * each] : NULL);
+        }
     }
     if (!whole)
     {

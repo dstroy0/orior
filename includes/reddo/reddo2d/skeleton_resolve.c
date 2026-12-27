@@ -446,7 +446,11 @@ unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, const char *tex
         }
         char parent[REDDO2D_CHAIN_BYTES];
         char skin[REDDO2D_CHAIN_BYTES];
+        char slot[REDDO2D_CHAIN_BYTES];
         unsigned int answer = skeleton_text_named(text, &attachment->text[2u * REDDO2D_LINKED_PARENT], "", parent);
+        answer = (answer == REDDO2D_READ)
+                     ? skeleton_text_named(text, &attachment->text[2u * REDDO2D_LINKED_SLOT], "", slot)
+                     : answer;
         answer = (answer == REDDO2D_READ)
                      ? skeleton_text_named(text, &attachment->text[2u * REDDO2D_LINKED_SKIN], "default", skin)
                      : answer;
@@ -455,11 +459,20 @@ unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, const char *tex
             return answer;
         }
         const unsigned int place = skeleton_place(skeleton, skin);
+        // a linked mesh that names no `slot` has its parent in its own one
+        const int apart = slot[0] != '\0';
+        const unsigned int home =
+            apart ? skeleton_place(skeleton, slot) : REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, attachment->slot);
+        if ((home == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(home) != REDDO2D_SKELETON_SLOT))
+        {
+            return REDDO2D_NAME_UNKNOWN;
+        }
+        skeleton->across |= apart ? 1u : 0u;
         const unsigned int found =
             ((place == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(place) != REDDO2D_SKELETON_SKIN))
                 ? REDDO2D_NONE
                 : EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = parent,
-                             .skin = REDDO2D_SKELETON_INDEX(place), .slot = attachment->slot);
+                             .skin = REDDO2D_SKELETON_INDEX(place), .slot = REDDO2D_SKELETON_INDEX(home));
         if ((found == REDDO2D_NONE) || (skeleton->attachments[found].type != REDDO2D_ATTACHMENT_MESH))
         {
             return REDDO2D_NAME_UNKNOWN;

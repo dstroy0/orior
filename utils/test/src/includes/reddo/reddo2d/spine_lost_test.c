@@ -251,6 +251,24 @@ static void scaled_checked(void)
               "the volume gives its warning");
 }
 
+// a linked mesh whose mesh is in another `slot` stays out of an export in an older version, with a warning
+static void across_checked(void)
+{
+    static const char s_across[] = "skeleton across\nsize 8 8\nbone root\nslot root.a\nslot root.b\nskin default\n"
+                                   "attachment root.a.m mesh path face width 8 height 4\nuvs 0 0 1 0 1 1\n"
+                                   "triangles 0 1 2\nvertices 0 0 4 0 4 4\nend\n"
+                                   "attachment root.b.n linkedmesh parent m slot root.a path face width 8 height 4\n"
+                                   "end\n";
+    cli_check((exported(s_across, sizeof(s_across) - 1u, 0u, "across") == REDDO2D_UNKNOWN) && (s_line == 12u),
+              "the newest version refuses a linked mesh whose mesh is in another `slot`");
+    answer_checked(exported(s_across, sizeof(s_across) - 1u, CHECK_41, "across"), "across");
+    const unsigned long long size = file_read("across/across.json");
+    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("12", "slot")) && (size != 0ULL) &&
+                  text_has(s_file, sizeof(s_file), "\"type\":\"mesh\"") &&
+                  !text_has(s_file, sizeof(s_file), "linkedmesh"),
+              "an older version leaves it out with a warning");
+}
+
 // A sample of an older version of Spine: its path under build/spine_samples, the place of its version and its name.
 // `near` is 1 where a curve moves a value by less than a hundredth. A float does not hold each part of such a step, and
 // the last digit of a handle can then differ from trip to trip
@@ -368,6 +386,7 @@ int program_main(int word_count, char **words)
     slider_checked();
     maps_checked();
     scaled_checked();
+    across_checked();
     meshes_checked();
     turns_checked();
     samples_checked();

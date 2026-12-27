@@ -21,6 +21,7 @@ static const char s_text[] = "skeleton cloth\n"
                              "slot root.body attachment sheet\n"
                              "slot root.cloth attachment bent\n"
                              "slot root.mark attachment dot\n"
+                             "slot root.arm.far attachment echo\n"
                              "skin default\n"
                              "attachment root.body.sheet mesh\n"
                              "uvs 0 0 1 0 0 1\n"
@@ -34,6 +35,7 @@ static const char s_text[] = "skeleton cloth\n"
                              "triangles 0 1 2\n"
                              "vertices 1 root 1 2 1 2 root 4 0 0.5 root.arm -6 0 0.5 1 root.arm 0 4 1\n"
                              "end\n"
+                             "attachment root.arm.far.echo linkedmesh parent sheet slot root.body\n"
                              "attachment root.mark.dot point\n"
                              "end\n"
                              "skin red\n"
@@ -152,6 +154,10 @@ static void deforms_checked(void)
     attached_at(1u, "sheet");
     cli_check(vertices_are(0u, red), "a deform key with a skin moves the mesh of that skin alone, at the same time");
     static const float copy[] = {10.0f, 20.0f, 16.0f, 22.0f, 10.0f, 24.0f};
+    static const float echo[] = {20.0f, 20.0f, 26.0f, 22.0f, 20.0f, 24.0f};
+    posed_at(0.0);
+    cli_check(vertices_are(3u, echo),
+              "a linked mesh in another `slot` moves with the keys of its parent, on its own bone");
     attached_at(0u, "copy");
     cli_check(vertices_are(0u, copy), "a linked mesh with its timelines true moves with the keys of its parent");
     static const float own[] = {10.0f, 23.0f, 14.0f, 20.0f, 10.0f, 24.0f};

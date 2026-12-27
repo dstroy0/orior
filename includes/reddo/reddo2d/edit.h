@@ -352,8 +352,8 @@ int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args);
 // an attachment at its new place, a place past a table, a chain that is too long, or a full `out`. A parent of a linked
 // mesh does not go for another attachment.
 //
-// A mesh and its linked meshes go to a new `slot` together. Each of the others keeps its name and its skin, and a name
-// that the new `slot` has in that skin is a refusal (edit_parent.c)
+// A mesh goes to a new `slot` alone, and so does a linked mesh. The key `slot` of a linked mesh then names the `slot`
+// of its mesh (edit_parent.c)
 int reddo2d_edit_attachment_parented(const Reddo2dEditCfg *args);
 // New Skin Placeholder of Spine for the attachment `attachment` of `skeleton_read`. It moves into the skin `skin` under
 // the name of a new placeholder of its `slot`. The rest is as for attachment_parented (edit_skin.c)

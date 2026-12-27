@@ -236,7 +236,8 @@ static void names_attachment_put(TreeNames *names, StatementLine line, unsigned 
     // each key of an attachment has one value
     for (unsigned int key = 3u; (key + 1u) < count; key += 2u)
     {
-        if (statement_word_is(words[key], "end"))
+        // the last `slot` of a clip, or the `slot` of the parent of a linked mesh
+        if (statement_word_is(words[key], "end") || statement_word_is(words[key], "slot"))
         {
             (void)names_word_named(names, line, words[key + 1u], 1u << REDDO2D_SKELETON_SLOT);
         }

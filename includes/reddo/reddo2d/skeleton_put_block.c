@@ -335,8 +335,10 @@ static unsigned int block_skin_put(const Reddo2dSkeletonCfg *args, Reddo2dSkelet
     for (unsigned int at = 0u; at < made->count.attachments; at += 1u)
     {
         Reddo2dAttachment *const one = &made->attachments[at];
-        (void)skeleton_string_put(skeleton, args->text, &one->text[0], one->text[1]);
-        (void)skeleton_string_put(skeleton, args->text, &one->text[2], one->text[3]);
+        for (unsigned int each = 0u; each < REDDO2D_LINKED_TEXTS; each += 1u)
+        {
+            (void)skeleton_string_put(skeleton, args->text, &one->text[2u * each], one->text[(2u * each) + 1u]);
+        }
         one->skin = place;
     }
     skeleton_lines_moved(skeleton, args->line, come->end_line - come->line + 1u);

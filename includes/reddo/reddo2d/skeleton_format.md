@@ -231,8 +231,9 @@ the Weights view of Spine. A bone of the list can have a weight of 0 on each ver
 With no `bind`, the list has the bones of the weights, bound in the setup pose.
 
 A linked mesh draws its own image on the vertices and the triangles of its parent mesh. `parent` is the name of the
-parent mesh, in the same `slot`. `skin` is the skin of the parent mesh, `default` where it is absent. With
-`timelines true`, the default, the linked mesh takes the deform keys of its parent.
+parent mesh, and `skin` is the skin of the parent mesh, `default` where it is absent. `slot` is the `slot` of the
+parent mesh, and a statement with no `slot` has its parent in its own one. With `timelines true`, the default, the
+linked mesh takes the deform keys of its parent.
 
 A path is a chain of cubic curves that a path constraint moves its bones along, as Spine gives one. It draws nothing.
 Its `vertices` are three for each knot: the handle before the knot, the knot, and the handle after it. They take

@@ -28,6 +28,7 @@ static const char s_text[] = "skeleton outline\n"
                              "slot root.body attachment square\n"
                              "slot root.hidden\n"
                              "slot root.net attachment net\n"
+                             "slot root.copy attachment copy\n"
                              "skin default\n"
                              "attachment root.line.line path closed true\n"
                              "vertices 0 0 1 0 2 0\n"
@@ -48,6 +49,7 @@ static const char s_text[] = "skeleton outline\n"
                              "attachment root.net.net mesh width 2 height 2 hull 3\n"
                              "uvs 0 0 1 0 0 1\ntriangles 0 1 2\nvertices 0 0 2 0 0 2\n"
                              "end\n"
+                             "attachment root.copy.copy linkedmesh parent net slot root.net\n"
                              "end\n";
 
 // The text of the check read into its skeleton, then its setup pose put in the world. The answer is the answer of the
@@ -96,10 +98,10 @@ static void outlines_checked(void)
     unsigned int count = 0u;
     const unsigned int room =
         EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .count_out = &count);
-    cli_check((count == 6u) && (room == 29u),
+    cli_check((count == 7u) && (room == 32u),
               "each `slot` with an outline takes a record, and its room is the most vertices of its outlines");
-    Reddo2dBakeOutline outlines[6];
-    float places[58];
+    Reddo2dBakeOutline outlines[7];
+    float places[64];
     EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose, .scale = 2u,
                .outlines_out = outlines, .places_out = places);
     cli_check((outlines[0].slot == 0u) && (outlines[0].type == REDDO2D_ATTACHMENT_PATH) && (outlines[0].closed == 1u) &&
@@ -125,6 +127,8 @@ static void outlines_checked(void)
     cli_check((outlines[5].type == REDDO2D_ATTACHMENT_MESH) && (outlines[5].first == 26u) &&
                   (outlines[5].count == 3u) && places_are(places + 52u, net, 3u),
               "the outline of a mesh has each of its vertices");
+    cli_check((outlines[6].slot == 6u) && (outlines[6].count == 3u) && places_are(places + 58u, net, 3u),
+              "a linked mesh in another `slot` has the vertices of its mesh");
     static Reddo2dBakeImage images[8];
     for (unsigned int at = 0u; (at < s_skeleton.count.attachments) && (at < 8u); at += 1u)
     {

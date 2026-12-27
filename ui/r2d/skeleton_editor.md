@@ -626,8 +626,8 @@ The moved attachment takes the name of the placeholder, and an image keeps its o
 linked meshes and the `attachment` of its `slot` follow it, and one undo takes all of it back. A mesh with linked meshes
 does not go for another. Space or Escape ends Set Parent.
 
-A mesh and its linked meshes share one `slot`, as in Spine. Thus a move of one of them to another `slot` moves each of
-them, with its `deform` keys. The others keep their names and their skins, and each name must be free in the new `slot`.
+A mesh and its linked meshes can stand in different slots, as in Spine 4.3. A move of one of them to another `slot` moves
+it alone, with its `deform` keys. The key `slot` of a linked mesh then names the `slot` of its mesh.
 
 New Skin Placeholder stands beside Set Parent. It moves the attachment into the active skin for a new placeholder of its
 `slot`, as one step of undo.

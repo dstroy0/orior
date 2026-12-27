@@ -76,7 +76,7 @@ static int attachment_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *ot
     {
         same = shape_same(one, own.first_shape + shape, other, held.first_shape + shape);
     }
-    for (unsigned int text = 0u; same && (text < 4u); text += 2u)
+    for (unsigned int text = 0u; same && (text < (2u * REDDO2D_LINKED_TEXTS)); text += 2u)
     {
         same = (own.text[text + 1u] == held.text[text + 1u]) &&
                bytes_same(&one->strings[own.text[text]], &other->strings[held.text[text]], own.text[text + 1u]);
@@ -92,8 +92,10 @@ static int attachment_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *ot
         {
             *places[place] = 0u;
         }
-        both[each]->text[0] = 0u;
-        both[each]->text[2] = 0u;
+        for (unsigned int text = 0u; text < REDDO2D_LINKED_TEXTS; text += 1u)
+        {
+            both[each]->text[2u * text] = 0u;
+        }
     }
     return same && bytes_same(&own, &held, sizeof(own));
 }

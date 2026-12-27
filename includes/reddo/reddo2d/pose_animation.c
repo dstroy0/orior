@@ -199,8 +199,9 @@ static void pose_bone_put(Reddo2dPose *pose, const PoseStep *step)
 }
 
 // Whether the key `key` of a deform or of a sequence is one of the attachment of `slot`, as the timelines of Spine find
-// it. The attachment is that of the name of the key in the skin of the key. Else it is a linked mesh that takes the
-// keys of that mesh. The read holds that the type of the attachment fits the key
+// it. The attachment is that of the name of the key in the `slot` and the skin of the key. Else it is a linked mesh
+// that takes the keys of that mesh, which can be in another `slot`. The read holds that the type of the attachment fits
+// the key
 static int pose_key_shown(const Reddo2dPose *pose, const Reddo2dPoseSlot *slot, const Reddo2dKey *key)
 {
     if (slot->attachment == REDDO2D_NONE)
@@ -211,8 +212,9 @@ static int pose_key_shown(const Reddo2dPose *pose, const Reddo2dPoseSlot *slot, 
     const int linked =
         (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (attachment->value[REDDO2D_ATTACHMENT_TIMELINES] != 0.0);
     attachment = linked ? &pose->skeleton->attachments[attachment->parent] : attachment;
-    return (attachment->skin == key->skin) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = attachment->name,
-                                                         .other = key->name, .cap = REDDO2D_CHAIN_BYTES);
+    return (attachment->skin == key->skin) && (attachment->slot == REDDO2D_SKELETON_INDEX(key->target)) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = attachment->name, .other = key->name,
+                      .cap = REDDO2D_CHAIN_BYTES);
 }
 
 // The image that the sequence of `attachment` shows `passed` seconds after its key `key`, as SequenceTimeline of Spine
@@ -229,6 +231,24 @@ static unsigned int pose_image_shown(const Reddo2dAttachment *attachment, const 
                       .images = count);
 }
 
+// the key of the step on a deform or on a sequence put on the `slot` `slot`, where it shows the attachment of the key
+static void pose_attached_put(const Reddo2dPose *pose, const PoseStep *step, Reddo2dPoseSlot *slot)
+{
+    const Reddo2dKey *const key = &step->timeline->keys[step->at];
+    if (!pose_key_shown(pose, slot, key))
+    {
+        return;
+    }
+    if (key->timeline == REDDO2D_TIMELINE_DEFORM)
+    {
+        // the key lies in the table of keys, whose count fits an unsigned int
+        slot->deform_key = (unsigned int)(key - pose->skeleton->keys);
+        slot->deform_share = pose_stepped(step, 0u, 0.0f, 1.0f);
+        return;
+    }
+    slot->sequence = pose_image_shown(&pose->skeleton->attachments[slot->attachment], key, step->time - key->time);
+}
+
 // the key of the step on a timeline of a `slot` put on its `slot`
 static void pose_slot_put(Reddo2dPose *pose, const PoseStep *step)
 {
@@ -241,18 +261,13 @@ static void pose_slot_put(Reddo2dPose *pose, const PoseStep *step)
         slot->attachment = pose_attachment_found(pose, index, key->name);
         break;
     case REDDO2D_TIMELINE_DEFORM:
-        if (pose_key_shown(pose, slot, key))
-        {
-            // the key lies in the table of keys, whose count fits an unsigned int
-            slot->deform_key = (unsigned int)(key - pose->skeleton->keys);
-            slot->deform_share = pose_stepped(step, 0u, 0.0f, 1.0f);
-        }
-        return;
     case REDDO2D_TIMELINE_SEQUENCE:
-        if (pose_key_shown(pose, slot, key))
+        pose_attached_put(pose, step, slot);
+        // a linked mesh of the attachment can show in any other `slot`
+        for (unsigned int other = 0u; (pose->skeleton->across != 0u) && (other < pose->skeleton->count.slots);
+             other += 1u)
         {
-            slot->sequence =
-                pose_image_shown(&pose->skeleton->attachments[slot->attachment], key, step->time - key->time);
+            pose_attached_put(pose, step, &pose->slots[other]);
         }
         return;
     case REDDO2D_TIMELINE_RGBA:
