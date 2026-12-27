@@ -500,6 +500,36 @@ void test_a_disconnect_in_the_read_of_a_page_gives_each_place_back(void)
     }
 }
 
+// a statement of SQLite that runs for minutes, begun and at work
+static void slow_out(void)
+{
+    static const char s_slow[] =
+        "WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 4000000000) SELECT count(*) FROM k";
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .root = s_root, .statement = s_slow,
+                                .size = sizeof(s_slow) - 1u, .answered = 0));
+    EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 300u);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u));
+}
+
+void test_a_stop_goes_on_a_thread_and_the_connection_answers_after_it(void)
+{
+    tree_ready();
+    for (unsigned int round = 0u; round < PANE_ROUNDS; round += 1u)
+    {
+        slow_out();
+        EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_STOP, .root = s_root);
+        // the stop is out until a step takes its end. A second Stop is the same stop
+        TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.reading, CliDbPaneCfg, .at = 0u));
+        EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_STOP, .root = s_root);
+        TEST_ASSERT_TRUE(run_ended());
+        TEST_ASSERT_FALSE(tool_enabled(CLI_DB_PANE_STOP));
+        ran("SELECT count(*) FROM t");
+        CliDbGridCell cell;
+        TEST_ASSERT_TRUE(EMBED_CALL(cli_db_grid.cell, CliDbGridCfg, .at = 0ULL, .column_at = 0u, .cell = &cell));
+        CLI_TEST_ASSERT_TEXT("3", cell.text, cell.length);
+    }
+}
+
 // the tables of the long level: their names together take many times the stage of a text that grows
 #define PANE_TABLES 120u
 

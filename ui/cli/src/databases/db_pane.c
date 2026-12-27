@@ -95,7 +95,7 @@ typedef struct
 // The run, a job of the jobs' ring of threads.c: its record of the ring, and the connection it runs on. Also the
 // statement in a cell sized to it, and whether its ask got an answer. Then its answer's cell and line, its failure,
 // whether it ran, and whether it is out until the step takes it. Last, whether it waits for a reading that opens its
-// connection, or for a page of the grid that reads from it. Also the name of that connection
+// connection, or for a page of the grid or a stop that uses it. Also the name of that connection
 typedef struct
 {
     Thread thread;
@@ -114,12 +114,17 @@ typedef struct
     char name[NAME_MAX_LEN];
 } CliDbPaneRunning;
 
-// the readings that are out at a time, one for each connection that opens
-#define CLI_DB_PANE_READINGS CLI_DB_OPENS
+// the readings that are out at a time: one for each connection that opens, and the stop of a statement and of a level
+#define CLI_DB_PANE_READINGS (CLI_DB_OPENS + 2u)
+// what a reading stops at the server: nothing, the statement of the run, or the read of a level
+#define CLI_DB_PANE_STOPS_NONE 0u
+#define CLI_DB_PANE_STOPS_STATEMENT 1u
+#define CLI_DB_PANE_STOPS_LEVEL 2u
 
 // One reading, a job of the jobs' ring as the run is. With `connects`, it opens the connection `config` of the tree at
 // `root` into `open`, with `password` where the user typed one. Else it reads the level under `parent`, whose path is
-// `names`, from the schema link of `open` into `answer`. `tree` is the serial of the pane's tree at its begin.
+// `names`, from the schema link of `open` into `answer`. `tree` is the serial of the pane's tree at its begin. With
+// `stops`, it reads nothing, and stops what runs on `open`. The server can take seconds to take a stop.
 //
 // The job alone reads and writes the record until the step takes it, except for `lets_go`. That is 1 where the pane let
 // `open` go, and the step then closes it
@@ -128,6 +133,7 @@ typedef struct
     Thread thread;
     int located;
     int connects;
+    unsigned int stops;
     int lets_go;
     CliDbConnection config;
     char root[PATH_MAX_LEN];
@@ -411,16 +417,31 @@ static CliDbPaneReading *pane_level_reading(const CliDbOpen *open)
     for (unsigned int at = 0u; (open != NULL) && (at < CLI_DB_PANE_READINGS); at += 1u)
     {
         CliDbPaneReading *const one = &s_cli_db_pane_state.reading[at];
-        found = (one->located && !one->connects && (one->open == open)) ? one : found;
+        const int reads = one->located && !one->connects && (one->stops == CLI_DB_PANE_STOPS_NONE);
+        found = (reads && (one->open == open)) ? one : found;
     }
     return found;
 }
 
-// The open connection `open` closed. Where a reading or a page of the grid still reads from it, the last of them to end
-// closes it
+// the reading that stops `stops` on `open`, NULL where none does
+static CliDbPaneReading *pane_stopping(const CliDbOpen *open, unsigned int stops)
+{
+    CliDbPaneReading *found = NULL;
+    for (unsigned int at = 0u; (open != NULL) && (at < CLI_DB_PANE_READINGS); at += 1u)
+    {
+        CliDbPaneReading *const one = &s_cli_db_pane_state.reading[at];
+        found = (one->located && (one->stops == stops) && (one->open == open)) ? one : found;
+    }
+    return found;
+}
+
+// The open connection `open` closed. Where a reading, a stop or a page of the grid still uses it, the last of them to
+// end closes it
 static void pane_open_let_go(CliDbOpen *open)
 {
-    CliDbPaneReading *const reading = pane_level_reading(open);
+    CliDbPaneReading *reading = pane_level_reading(open);
+    reading = (reading != NULL) ? reading : pane_stopping(open, CLI_DB_PANE_STOPS_STATEMENT);
+    reading = (reading != NULL) ? reading : pane_stopping(open, CLI_DB_PANE_STOPS_LEVEL);
     if (reading != NULL)
     {
         reading->lets_go = 1;
@@ -1104,7 +1125,8 @@ static void pane_run_work(void *context)
 }
 
 // The reading, a job of the jobs' ring as the run is. It opens the connection, or it reads the level from the schema
-// link. It holds a pass of the pool, and a close of the pool stops the read of a level first (pane_closed)
+// link, or it stops what runs. It holds a pass of the pool, and a close of the pool stops the read of a level first
+// (pane_closed)
 static void pane_reading_work(void *context)
 {
     CliDbPaneReading *const reading = context;
@@ -1113,7 +1135,16 @@ static void pane_reading_work(void *context)
     {
         return;
     }
-    if (reading->connects)
+    if (reading->stops != CLI_DB_PANE_STOPS_NONE)
+    {
+        // a stop that finds nothing at work, as after the end of the statement, does nothing
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        const CliDbErrMsgCfg stop = {.open = reading->open, .err_msg = &err_msg};
+        (void)((reading->stops == CLI_DB_PANE_STOPS_STATEMENT) ? cli_db_err_msg.stop(&stop)
+                                                               : cli_db_err_msg.stop_read_state(&stop));
+    }
+    else if (reading->connects)
     {
         reading->open = EMBED_CALL(cli_db_root.connect, CliDbRootCfg, .root = reading->root, .config = &reading->config,
                                    .password = reading->typed ? reading->password : NULL, .failure = &reading->failure);
@@ -1150,7 +1181,7 @@ static void pane_closed(void)
     for (unsigned int at = 0u; at < CLI_DB_PANE_READINGS; at += 1u)
     {
         const CliDbPaneReading *const reading = &s_cli_db_pane_state.reading[at];
-        if (reading->located && !reading->connects)
+        if (reading->located && !reading->connects && (reading->stops == CLI_DB_PANE_STOPS_NONE))
         {
             err_msg.at = 0ULL;
             (void)EMBED_CALL(cli_db_err_msg.stop_read_state, CliDbErrMsgCfg, .err_msg = &err_msg,
@@ -1175,13 +1206,36 @@ static void pane_job_begun(Thread *thread, void (*work)(void *context), void *re
     }
 }
 
+// Whether a page of the grid still has the link of the statements of `open`, or the stop of a statement is out on it. A
+// stop that comes late would stop the next statement
+static int pane_link_taken(CliDbOpen *open)
+{
+    return EMBED_CALL(cli_db_grid.paging, CliDbGridCfg, .open = open) ||
+           (pane_stopping(open, CLI_DB_PANE_STOPS_STATEMENT) != NULL);
+}
+
+// the stop `stops` of what runs on `open` given to a reading, where the same stop is not out already
+static void pane_stop_begun(CliDbOpen *open, unsigned int stops)
+{
+    CliDbPaneReading *const reading =
+        ((open != NULL) && (pane_stopping(open, stops) == NULL)) ? pane_reading_free() : NULL;
+    if (reading == NULL)
+    {
+        return;
+    }
+    reading->open = open;
+    reading->stops = stops;
+    reading->located = 1;
+    pane_job_begun(&reading->thread, pane_reading_work, reading);
+}
+
 // the run begun on its open connection, with the grid empty under the name of the connection
 static void pane_run_begun(void)
 {
     CliDbPaneRunning *const run = &s_cli_db_pane_state.run;
     EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = run->name);
-    // a page that still reads has the link of the statements, and the step begins the run at its end
-    run->paged = EMBED_CALL(cli_db_grid.paging, CliDbGridCfg, .open = run->open);
+    // the step begins the run once the link of the statements is free
+    run->paged = pane_link_taken(run->open);
     if (!run->paged)
     {
         pane_job_begun(&run->thread, pane_run_work, run);
@@ -1421,19 +1475,22 @@ static int cli_db_pane_step_run(const CliDbPaneCfg *args)
     (void)args;
     CliDbPaneState *const pane = &s_cli_db_pane_state;
     CliDbPaneRunning *const run = &pane->run;
-    if (run->located && run->paged && !EMBED_CALL(cli_db_grid.paging, CliDbGridCfg, .open = run->open))
+    void *const ended = pane_end_taken();
+    if ((ended != NULL) && (ended != run))
+    {
+        pane_reading_ended(ended);
+    }
+    if (run->located && run->paged && !pane_link_taken(run->open))
     {
         run->paged = 0;
         pane_job_begun(&run->thread, pane_run_work, run);
     }
-    void *const ended = pane_end_taken();
     if (ended == NULL)
     {
         return 0;
     }
     if (ended != run)
     {
-        pane_reading_ended(ended);
         return 1;
     }
     // the run pushed itself as its last act, and its ticket ends at once after
@@ -2700,7 +2757,14 @@ static void pane_reading_ended(CliDbPaneReading *reading)
     // the reading pushed itself as its last act, and its ticket ends at once after
     EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &reading->thread);
     reading->located = 0;
-    if (reading->connects)
+    if (reading->stops != CLI_DB_PANE_STOPS_NONE)
+    {
+        if (reading->lets_go)
+        {
+            pane_open_let_go(reading->open);
+        }
+    }
+    else if (reading->connects)
     {
         pane_connect_ended(reading);
     }
@@ -2809,9 +2873,7 @@ static void cli_db_pane_action_run(const CliDbPaneHeadCfg *args)
                                                                      .offset = CLI_DB_PANE_OPEN_AT(pane->chosen),
                                                                      .dst = &open,
                                                                      .bytes = sizeof(open)});
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(cli_db_err_msg.stop_read_state, CliDbErrMsgCfg, .open = open, .err_msg = &err_msg);
+        pane_stop_begun(open, CLI_DB_PANE_STOPS_LEVEL);
         return;
     }
     case CLI_DB_PANE_STOP: {
@@ -2823,9 +2885,7 @@ static void cli_db_pane_action_run(const CliDbPaneHeadCfg *args)
             pane->run.located = 0;
             return;
         }
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(cli_db_err_msg.stop, CliDbErrMsgCfg, .open = pane->run.open, .err_msg = &err_msg);
+        pane_stop_begun(pane->run.open, CLI_DB_PANE_STOPS_STATEMENT);
         return;
     }
     case CLI_DB_PANE_COMMIT:

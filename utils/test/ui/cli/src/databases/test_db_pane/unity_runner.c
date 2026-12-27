@@ -26,6 +26,7 @@ extern void test_a_disconnect_in_the_read_of_a_level_gives_each_place_back(void)
 extern void test_a_choice_of_another_connection_keeps_the_one_that_opens(void);
 extern void test_a_statement_waits_for_the_page_that_reads_from_its_connection(void);
 extern void test_a_disconnect_in_the_read_of_a_page_gives_each_place_back(void);
+extern void test_a_stop_goes_on_a_thread_and_the_connection_answers_after_it(void);
 extern void test_a_long_level_reads_whole(void);
 
 
@@ -128,6 +129,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_disconnect_in_the_read_of_a_page_gives_each_place_back");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stop_goes_on_a_thread_and_the_connection_answers_after_it");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_long_level_reads_whole");
       UNITY_PRINT_EOL();
       return 0;
@@ -152,7 +155,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_choice_of_another_connection_keeps_the_one_that_opens, "test_a_choice_of_another_connection_keeps_the_one_that_opens", 435);
   run_test(test_a_statement_waits_for_the_page_that_reads_from_its_connection, "test_a_statement_waits_for_the_page_that_reads_from_its_connection", 459);
   run_test(test_a_disconnect_in_the_read_of_a_page_gives_each_place_back, "test_a_disconnect_in_the_read_of_a_page_gives_each_place_back", 481);
-  run_test(test_a_long_level_reads_whole, "test_a_long_level_reads_whole", 506);
+  run_test(test_a_stop_goes_on_a_thread_and_the_connection_answers_after_it, "test_a_stop_goes_on_a_thread_and_the_connection_answers_after_it", 514);
+  run_test(test_a_long_level_reads_whole, "test_a_long_level_reads_whole", 536);
 
   return UNITY_END();
 }
