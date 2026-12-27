@@ -179,6 +179,8 @@ void skeleton_make_shown(const SkeletonMakeCfg *args, R2dSkeletonEditorShown *sh
         .shape_type = args->state->shape->shape_type,
         .shape_closed = args->state->shape->shape_closed,
         .shape_constant = args->state->shape->shape_constant,
+        .shape_inverse = args->state->shape->shape_inverse,
+        .shape_convex = args->state->shape->shape_convex,
         .vertex_picks = args->state->shape->vertex_picks,
         .origin = skeleton_work_origin(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns}),
         .origin_circled = skeleton_read_origin_circled(&(SkeletonReadCfg){.state = args->state}),

@@ -138,6 +138,13 @@ static unsigned int skeleton_constraints_resolved(Reddo2dSkeleton *skeleton, con
         }
         skeleton_values_filled(constraint->value, constraint->given, skeleton_rules(SKELETON_RULES_IK + kind),
                                REDDO2D_CONSTRAINT_VALUES);
+        // `uniform` of an ik is the scale of y of a text with no `scaleY`
+        const int scaled = (constraint->given & (1u << REDDO2D_IK_SCALE_Y)) != 0u;
+        if ((kind == REDDO2D_CONSTRAINT_IK) && !scaled)
+        {
+            constraint->value[REDDO2D_IK_SCALE_Y] =
+                (constraint->value[REDDO2D_IK_UNIFORM] != 0.0) ? (double)REDDO2D_SCALE_UNIFORM : 0.0;
+        }
     }
     return REDDO2D_READ;
 }

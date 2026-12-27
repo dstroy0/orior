@@ -67,6 +67,8 @@ typedef struct R2dSkeletonConstraintRuleCfg R2dSkeletonConstraintRuleCfg;
 #define R2D_CONSTRAINT_LATER 8192u
 #define R2D_CONSTRAINT_RANGED 16384u
 #define R2D_CONSTRAINT_REACH 32768u
+// the row has the words of `scaleY`, of an ik or of a physics constraint
+#define R2D_CONSTRAINT_SCALED 65536u
 // the words of `property` in each of its two rows
 #define R2D_CONSTRAINT_PROPERTY_WORDS 3u
 

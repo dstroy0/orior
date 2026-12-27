@@ -40,6 +40,10 @@
         (flags_)}
 #define CONSTRAINT_CHOICE(value_, word_, rest_)                                                                        \
     {"", R2D_SKELETON_CONSTRAINT_WORDS, (value_), (word_), 1.0, 0.0, 3.0, 1.0, (rest_), REDDO2D_NONE, 0u}
+// The words of `scaleY`. An ik keeps the key where it is at its default, as a statement with `uniform` has another one
+#define CONSTRAINT_SCALES(value_, flags_)                                                                              \
+    {"Scale Y",    R2D_SKELETON_CONSTRAINT_WORDS,   (value_), "scaleY", 1.0, 0.0, 2.0, 1.0, 0.0,                       \
+     REDDO2D_NONE, (flags_) | R2D_CONSTRAINT_SCALED}
 
 static const R2dSkeletonConstraintRule s_ik_rows[] = {
     CONSTRAINT_NAMED("Parent", R2D_CONSTRAINT_BONES, 0u),
@@ -49,7 +53,7 @@ static const R2dSkeletonConstraintRule s_ik_rows[] = {
                        R2D_CONSTRAINT_PAIR),
     CONSTRAINT_CHECKED("Compress", REDDO2D_IK_COMPRESS, "compress", 0.0, REDDO2D_TIMELINE_MIX, R2D_CONSTRAINT_ALONE),
     CONSTRAINT_CHECKED("Stretch", REDDO2D_IK_STRETCH, "stretch", 0.0, REDDO2D_TIMELINE_MIX, R2D_CONSTRAINT_BESIDE),
-    CONSTRAINT_CHECKED("Uniform", REDDO2D_IK_UNIFORM, "uniform", 0.0, REDDO2D_NONE, R2D_CONSTRAINT_BESIDE),
+    CONSTRAINT_SCALES(REDDO2D_IK_SCALE_Y, R2D_CONSTRAINT_KEPT),
     CONSTRAINT_NUMBER("Softness", REDDO2D_IK_SOFTNESS, "softness", 0.0, CONSTRAINT_FAR, 1.0, 0.0, REDDO2D_TIMELINE_MIX,
                       R2D_CONSTRAINT_PAIR),
     CONSTRAINT_WEIGHT("Mix", REDDO2D_IK_MIX, "mix", 0.0, 100.0, 1.0, REDDO2D_TIMELINE_MIX, R2D_CONSTRAINT_BUTTON)};
@@ -116,6 +120,7 @@ static const R2dSkeletonConstraintRule s_physics_rows[] = {
     CONSTRAINT_WEIGHT("Rotation", REDDO2D_PHYSICS_ROTATE, "rotate", 0.0, 100.0, 0.0, REDDO2D_NONE, 0u),
     CONSTRAINT_WEIGHT("Shear X", REDDO2D_PHYSICS_SHEAR_X, "shearX", 0.0, 100.0, 0.0, REDDO2D_NONE, 0u),
     CONSTRAINT_WEIGHT("Scale X", REDDO2D_PHYSICS_SCALE_X, "scaleX", 0.0, 100.0, 0.0, REDDO2D_NONE, 0u),
+    CONSTRAINT_SCALES(REDDO2D_PHYSICS_SCALE_Y, 0u),
     CONSTRAINT_NUMBER("Limit", REDDO2D_PHYSICS_LIMIT, "limit", 0.0, CONSTRAINT_FAR, 10.0, 5000.0, REDDO2D_NONE, 0u),
     CONSTRAINT_NUMBER("FPS", REDDO2D_PHYSICS_FPS, "fps", 1.0, 240.0, 1.0, 60.0, REDDO2D_NONE, R2D_CONSTRAINT_BESIDE),
     CONSTRAINT_WEIGHT("Inertia", REDDO2D_PHYSICS_INERTIA, "inertia", 0.0, 100.0, 1.0, REDDO2D_TIMELINE_INERTIA,
@@ -192,6 +197,8 @@ static const char *const s_spacing_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"le
                                                                              "proportional"};
 static const char *const s_position_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"fixed", "percent", NULL, NULL};
 static const char *const s_rotate_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"tangent", "chain", "chainScale", NULL};
+static const char *const s_scale_names[R2D_SKELETON_CONSTRAINT_CHOICES] = {"None", "Uniform", "Volume", NULL};
+static const char *const s_scale_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"none", "uniform", "volume", NULL};
 // the properties of the bone of a slider in two rows, by the places of REDDO2D_PROPERTY_*
 static const char *const s_property_names[2][R2D_SKELETON_CONSTRAINT_CHOICES] = {
     {"Rotate", "Translate X", "Translate Y", NULL}, {"Scale X", "Scale Y", "Shear Y", NULL}};
@@ -454,6 +461,10 @@ const char *const *r2d_skeleton_constraint_rule_words(const R2dSkeletonConstrain
     {
         const unsigned int row = ((args->rule->flags & R2D_CONSTRAINT_LATER) != 0u) ? 1u : 0u;
         return args->text ? s_property_words[row] : s_property_names[row];
+    }
+    if ((args->rule->flags & R2D_CONSTRAINT_SCALED) != 0u)
+    {
+        return args->text ? s_scale_words : s_scale_names;
     }
     if (args->rule->value == REDDO2D_PATH_SPACING_MODE)
     {

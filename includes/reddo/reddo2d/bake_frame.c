@@ -19,6 +19,7 @@
 #include "../../base/arith/arith.h"
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
+#include "hull.h"
 #include "memoria_operor/memoria_operor.h"
 
 _Static_assert((REDDO2D_BLEND_NORMAL == COMPOSITOR_NORMAL) && (REDDO2D_BLEND_ADDITIVE == COMPOSITOR_ADDITIVE) &&
@@ -99,14 +100,51 @@ static unsigned int frame_kept(float place, unsigned int side)
     return (unsigned int)kept;
 }
 
+// the corners of the convex hull of the `count` vertices of the bake put on the points of its clip. The answer is their
+// count
+static unsigned int frame_hull(const Bake *bake, unsigned int count)
+{
+    const unsigned int first =
+        EMBED_CALL(reddo2d_hull.first, Reddo2dHullCfg, .places_read = bake->positions, .count = count);
+    unsigned int at = first;
+    unsigned int corners = 0u;
+    do
+    {
+        bake->clip.points[corners] = (VectorPoint){.x = bake->positions[2u * at], .y = bake->positions[(2u * at) + 1u]};
+        corners += 1u;
+        at = EMBED_CALL(reddo2d_hull.next, Reddo2dHullCfg, .places_read = bake->positions, .count = count, .at = at);
+    } while ((at != first) && (corners < count));
+    return corners;
+}
+
+// The cover of the frame turned round. Each pixel takes the part of it that the polygon leaves out, and the clip has
+// the box of the whole frame
+static void frame_cover_inverted(Bake *bake)
+{
+    const size_t pixels = (size_t)bake->width * bake->height;
+    for (size_t at = 0u; at < pixels; at += 1u)
+    {
+        bake->cover[at] = 1.0f - bake->cover[at];
+    }
+    bake->clip.box[0] = 0u;
+    bake->clip.box[1] = 0u;
+    bake->clip.box[2] = bake->width;
+    bake->clip.box[3] = bake->height;
+}
+
 // The cover of the polygon of the clip of the `slot` `slot`. The cover is clear before, and the box of the polygon in
-// the frame goes on the clip for its end to clear
+// the frame goes on the clip for its end to clear. A clip with `convex` or `inverse` takes the hull of its polygon, and
+// one with `inverse` covers the outside of it
 static void frame_clip_filled(Bake *bake, unsigned int slot)
 {
     BakeClip *const clip = &bake->clip;
     float reach[4];
-    const unsigned int points = frame_vertices(bake, slot, reach);
-    for (unsigned int at = 0u; at < points; at += 1u)
+    const unsigned int vertices = frame_vertices(bake, slot, reach);
+    const Reddo2dAttachment *const attachment = &bake->skeleton->attachments[bake->pose.slots[slot].attachment];
+    const int inverse = attachment->value[REDDO2D_ATTACHMENT_INVERSE] != 0.0;
+    const int hulled = inverse || (attachment->value[REDDO2D_ATTACHMENT_CONVEX] != 0.0);
+    const unsigned int points = hulled ? frame_hull(bake, vertices) : vertices;
+    for (unsigned int at = 0u; !hulled && (at < points); at += 1u)
     {
         clip->points[at] = (VectorPoint){.x = bake->positions[2u * at], .y = bake->positions[(2u * at) + 1u]};
     }
@@ -127,6 +165,10 @@ static void frame_clip_filled(Bake *bake, unsigned int slot)
     EMBED_CALL(vector_cover_fill, VectorCfg, .outline_read = &outline, .rule = VECTOR_NONZERO, .cover = bake->cover,
                .width = bake->width, .height = bake->height, .counts = clip->counts, .work = clip->work,
                .scratch = clip->scratch);
+    if (inverse)
+    {
+        frame_cover_inverted(bake);
+    }
 }
 
 // the cover of the clip made clear again in the box of its polygon

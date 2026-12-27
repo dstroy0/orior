@@ -210,6 +210,33 @@ static void ik_checked(void)
     cli_check(near(arith_hypot_f32(lower->world_x, lower->world_y), 10.0f), "the child stays at the end of its parent");
 }
 
+// the skeleton of an ik of one bone that stretches or compresses to a target `down_` units away, with the keys `keys_`
+#define CHECK_STRETCH(down_, keys_)                                                                                    \
+    "skeleton reach\nbone root\nbone root.arm length 10\nbone root.goal y " down_                                      \
+    "\nik root.point bones root.arm target root.goal " keys_ "\n"
+
+// whether the arm of the text `text` has the scales `across` and `down`
+static int stretched(const char *text, float across, float down)
+{
+    const int read = posed(text) == REDDO2D_READ;
+    const Reddo2dPoseBone *const arm = read ? bone_of("root.arm") : &s_pose.bones[0];
+    return read && near(arm->applied.scale_x, across) && near(arm->applied.scale_y, down);
+}
+
+static void ik_scaled_checked(void)
+{
+    cli_check(stretched(CHECK_STRETCH("20", "stretch true"), 2.0f, 1.0f), "an ik stretches its bone along it alone");
+    cli_check(stretched(CHECK_STRETCH("20", "stretch true scaleY uniform"), 2.0f, 2.0f) &&
+                  stretched(CHECK_STRETCH("20", "stretch true uniform true"), 2.0f, 2.0f),
+              "with a uniform scale the bone keeps its shape");
+    cli_check(stretched(CHECK_STRETCH("20", "stretch true scaleY volume"), 2.0f, 0.5f),
+              "with the volume the bone keeps its area");
+    cli_check(stretched(CHECK_STRETCH("5", "compress true scaleY volume"), 0.5f, 1.75f),
+              "a small scale with the volume has a bound");
+    cli_check(stretched(CHECK_STRETCH("20", "stretch true uniform true scaleY none"), 2.0f, 1.0f),
+              "`scaleY` wins over `uniform`");
+}
+
 static void transform_checked(void)
 {
     cli_check(posed(s_copy) == REDDO2D_READ, "the skeleton of the transform constraint reads");
@@ -425,6 +452,7 @@ int program_main(int word_count, char **words)
     setup_checked();
     animation_checked();
     ik_checked();
+    ik_scaled_checked();
     transform_checked();
     curve_checked();
     own_curve_checked();

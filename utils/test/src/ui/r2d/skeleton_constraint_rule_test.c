@@ -147,12 +147,12 @@ static void states_checked(void)
     cli_check((held == R2D_SKELETON_EDITOR_KEY_KEYED) && (none == R2D_SKELETON_EDITOR_KEY_NONE) &&
                   (changed == R2D_SKELETON_EDITOR_KEY_CHANGED) && (off == R2D_SKELETON_EDITOR_KEY_OFF),
               "the key button shows a key, no key, a change, and nothing in setup mode");
-    const R2dSkeletonConstraintRule *const uniform = rule_found(&keyed, "uniform");
+    const R2dSkeletonConstraintRule *const scale = rule_found(&keyed, "scaleY");
     cli_check(
         !EMBED_CALL(r2d_skeleton_constraint_rule.locked, R2dSkeletonConstraintRuleCfg, .rule = rule, .animates = 1) &&
-            EMBED_CALL(r2d_skeleton_constraint_rule.locked, R2dSkeletonConstraintRuleCfg, .rule = uniform,
+            EMBED_CALL(r2d_skeleton_constraint_rule.locked, R2dSkeletonConstraintRuleCfg, .rule = scale,
                        .animates = 1) &&
-            !EMBED_CALL(r2d_skeleton_constraint_rule.locked, R2dSkeletonConstraintRuleCfg, .rule = uniform, .setup = 1),
+            !EMBED_CALL(r2d_skeleton_constraint_rule.locked, R2dSkeletonConstraintRuleCfg, .rule = scale, .setup = 1),
         "a value with no timeline takes its change in setup mode alone");
 }
 

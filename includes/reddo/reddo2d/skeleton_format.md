@@ -154,10 +154,13 @@ such placeholder.
 | `region` | `path`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color`, `count`, `start`, `digits`, `setup` | shapes |
 | `boundingbox` | `color` | `bind`, `vertices` |
 | `point` | `x`, `y`, `rotation`, `color` | none |
-| `clipping` | `end`, `color` | `bind`, `vertices` |
+| `clipping` | `end`, `color`, `inverse`, `convex` | `bind`, `vertices` |
 | `mesh` | `path`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color`, `hull`, `wireframe`, `count`, `start`, `digits`, `setup` | `uvs`, `triangles`, `edges`, `bind`, `vertices` |
 | `linkedmesh` | `path`, `parent`, `skin`, `timelines`, `width`, `height`, `color`, `count`, `start`, `digits`, `setup` | none |
 | `path` | `closed`, `constantSpeed`, `color` | `lengths`, `bind`, `vertices` |
+
+A clip keeps the inside of its polygon. With `inverse true` it keeps the outside, as in Spine 4.3. With `convex true` it
+cuts with the convex hull of its polygon, and one with `inverse` always does.
 
 A `boundingbox`, a `clipping` or a `path` with no `vertices` and no `end` is empty, as New of Spine makes one. An empty
 clip clips nothing.
@@ -260,10 +263,10 @@ place of the constraint in the order of the pose, and `skin`, a truth. `bones` t
 
 | Kind | Keys |
 |---|---|
-| `ik` | `bones` (1 or 2), `target`, `mix`, `softness`, `bendPositive`, `compress`, `stretch`, `uniform` |
+| `ik` | `bones` (1 or 2), `target`, `mix`, `softness`, `bendPositive`, `compress`, `stretch`, `uniform`, `scaleY` |
 | `transform` | `bones`, `target`, `rotation`, `x`, `y`, `scaleX`, `scaleY`, `shearY`, `mixRotate`, `mixX`, `mixY`, `mixScaleX`, `mixScaleY`, `mixShearY`, `local`, `localTarget`, `relative`, `clamp`, and a key for each map |
 | `path` | `bones`, `target` (a `slot`), `positionMode`, `spacingMode`, `rotateMode`, `rotation`, `position`, `spacing`, `mixRotate`, `mixX`, `mixY` |
-| `physics` | `bone`, `x`, `y`, `rotate`, `scaleX`, `shearX`, `limit`, `fps`, `inertia`, `strength`, `damping`, `mass`, `wind`, `gravity`, `mix`, and the same seven with `Global` after them |
+| `physics` | `bone`, `x`, `y`, `rotate`, `scaleX`, `shearX`, `limit`, `fps`, `inertia`, `strength`, `damping`, `mass`, `wind`, `gravity`, `mix`, the same seven with `Global` after them, and `scaleY` |
 | `slider` | `animation`, `time`, `mix`, `loop`, `additive`, `bone`, `property`, `local`, `from`, `to`, `scale`, `max` |
 
 `positionMode` is `fixed` or `percent`. `spacingMode` is `length`, `fixed`, `percent` or `proportional`. `rotateMode` is
@@ -288,6 +291,11 @@ With no map, each property goes to itself. With one map or more, only those maps
 ```
 transform dial bones face.needle target face.knob local true clamp true x.rotate "0 0 90 4.5"
 ```
+
+`scaleY` says what a change of the scale along the bone does to the scale across it. An `ik` changes the scale with
+`compress` and `stretch`, and a physics constraint with `scaleX`. With `none`, the default, the scale across stays.
+With `uniform` it takes the same factor. `volume` divides it by the factor, and the bone keeps its area. `uniform true`
+of an `ik` is the same as `scaleY uniform`, and `scaleY` wins where a statement has both.
 
 A physics constraint gives its bone springs, as Spine gives them. `x` and `y` follow the moves of the bone, `rotate`
 and `shearX` follow the turn of its tip, and `scaleX` follows the stretch of its tip. Each is a weight from 0 to 1,

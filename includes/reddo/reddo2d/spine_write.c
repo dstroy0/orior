@@ -226,6 +226,22 @@ static void spine_slots_put(SpineWrite *write)
     spine_write_closed(write, ']');
 }
 
+// The scale of y of the ik with the values `values` and the given keys `given`, in the key that the record `record`
+// has. From version 4.3 that is `scaleY`. A version before it has `uniform`, and the volume then stays in `scaleY`
+static void spine_ik_scaled(const SpineWrite *write, unsigned int record, double *values, unsigned int *given)
+{
+    const unsigned int scale_bit = 1u << REDDO2D_IK_SCALE_Y;
+    const unsigned int uniform_bit = 1u << REDDO2D_IK_UNIFORM;
+    // the mode is a small whole number
+    const unsigned int mode = (unsigned int)values[REDDO2D_IK_SCALE_Y];
+    const int ruled = EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = write->rules, .record = record,
+                                 .key = "scaleY") != REDDO2D_NONE;
+    const int scaled = ruled || (mode == REDDO2D_SCALE_VOLUME);
+    const unsigned int bit = scaled ? scale_bit : uniform_bit;
+    values[REDDO2D_IK_UNIFORM] = (mode == REDDO2D_SCALE_UNIFORM) ? 1.0 : 0.0;
+    *given = (*given & ~(scale_bit | uniform_bit)) | ((mode != REDDO2D_SCALE_NONE) ? bit : 0u);
+}
+
 // The constraints of the kind `kind`, whose record in the ruleset has the word of the kind
 static void spine_constraints_put(SpineWrite *write, unsigned int kind)
 {
@@ -256,8 +272,14 @@ static void spine_constraints_put(SpineWrite *write, unsigned int kind)
             (constraint->target == REDDO2D_NONE) ? 0u : REDDO2D_SKELETON_INDEX(constraint->target);
         const SpineName *const targets = (kind == REDDO2D_CONSTRAINT_PATH) ? write->slots : write->bones;
         const int physics = kind == REDDO2D_CONSTRAINT_PHYSICS;
-        source.value = constraint->value;
+        double values[REDDO2D_CONSTRAINT_VALUES];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = constraint->value, .bytes = sizeof(values));
+        source.value = values;
         source.given = constraint->given;
+        if (kind == REDDO2D_CONSTRAINT_IK)
+        {
+            spine_ik_scaled(write, record, values, &source.given);
+        }
         source.texts[0] = spine_named("chain", constraint->name);
         source.texts[1] =
             spine_named(physics ? "bone" : "target",

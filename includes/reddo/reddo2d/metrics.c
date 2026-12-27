@@ -12,6 +12,7 @@
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "hull.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the numbers of the count: its record, the two sets of numbers, their areas, and the clip that is open
@@ -24,6 +25,7 @@ typedef struct
     float picked_area;
     Reddo2dMetricsClip clip;
     unsigned int clip_end;
+    unsigned int inverse;
 } Metrics;
 
 // the attachment that has the vertices of `own`: the parent of a linked mesh, else `own`
@@ -33,13 +35,41 @@ static const Reddo2dAttachment *metrics_source(const Reddo2dSkeleton *skeleton, 
     return linked ? &skeleton->attachments[own->parent] : own;
 }
 
-// The triangle with its corners at `corners` counted: its area, and 1 where the open clip cuts it. The answer is the
-// area
+// The clip `own` with its outline `outline` parted. A clip with `convex` or `inverse` is the hull of its polygon, which
+// is one part
+static void metrics_clip_begun(Metrics *metrics, const Reddo2dAttachment *own, const Reddo2dBakeOutline *outline)
+{
+    const float *const places = &metrics->args->places_read[2u * outline->first];
+    metrics->inverse = (own->value[REDDO2D_ATTACHMENT_INVERSE] != 0.0) ? 1u : 0u;
+    const int hulled = (metrics->inverse != 0u) || (own->value[REDDO2D_ATTACHMENT_CONVEX] != 0.0);
+    if (!hulled || (outline->count > REDDO2D_METRICS_CLIP_VERTICES))
+    {
+        metrics_clip_parted(&metrics->clip, places, outline->count);
+        return;
+    }
+    float corners[2u * REDDO2D_METRICS_CLIP_VERTICES];
+    const unsigned int first =
+        EMBED_CALL(reddo2d_hull.first, Reddo2dHullCfg, .places_read = places, .count = outline->count);
+    unsigned int at = first;
+    unsigned int count = 0u;
+    do
+    {
+        corners[2u * count] = places[2u * at];
+        corners[(2u * count) + 1u] = places[(2u * at) + 1u];
+        count += 1u;
+        at = EMBED_CALL(reddo2d_hull.next, Reddo2dHullCfg, .places_read = places, .count = outline->count, .at = at);
+    } while ((at != first) && (count < outline->count));
+    metrics_clip_parted(&metrics->clip, corners, count);
+}
+
+// The triangle with its corners at `corners` counted: its area, and 1 where the open clip cuts it. A clip with
+// `inverse` cuts each triangle, as the runtimes of Spine count it. The answer is the area
 static float metrics_triangle(Metrics *metrics, const float *corners)
 {
     const float cross = ((corners[2] - corners[0]) * (corners[5] - corners[1])) -
                         ((corners[3] - corners[1]) * (corners[4] - corners[0]));
-    const int cuts = (metrics->clip_end != REDDO2D_NONE) && metrics_clip_cuts(&metrics->clip, corners);
+    const int cuts =
+        (metrics->clip_end != REDDO2D_NONE) && ((metrics->inverse != 0u) || metrics_clip_cuts(&metrics->clip, corners));
     metrics->counts[REDDO2D_METRICS_CLIPPED_TRIANGLES] += cuts ? 1u : 0u;
     return 0.5f * arith_abs_f32(cross);
 }
@@ -130,7 +160,7 @@ static void metrics_slots_counted(Metrics *metrics)
         if ((own->type == REDDO2D_ATTACHMENT_CLIPPING) && (metrics->clip_end == REDDO2D_NONE) && (outline != NULL) &&
             (outline->count >= 3u))
         {
-            metrics_clip_parted(&metrics->clip, &args->places_read[2u * outline->first], outline->count);
+            metrics_clip_begun(metrics, own, outline);
             metrics->counts[REDDO2D_METRICS_CLIPPING_POLYGONS] += metrics->clip.parts;
             // a clip with no end goes up to the last `slot`
             metrics->clip_end = (own->end_slot == REDDO2D_NONE) ? REDDO2D_SLOTS : own->end_slot;

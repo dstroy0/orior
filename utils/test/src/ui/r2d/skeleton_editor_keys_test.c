@@ -1149,6 +1149,12 @@ static void constraints_checked(Raster *raster, Work *work, const WindowFrame *f
                   (shown_read().constraint.row[constraint_row("Positive")].lit == 0u),
               "Positive turns the bend of the ik");
     arm_undone(work, frame, key);
+    cli_check(
+        (constraint_pressed(work, frame, "Scale Y", R2D_SKELETONVIEW_CONSTRAINT_CHOICE + 2u) == (int)WORK_EDITED) &&
+            view_holds(key, "target root.goal scaleY volume\n") &&
+            (shown_read().constraint.row[constraint_row("Scale Y")].lit == REDDO2D_SCALE_VOLUME),
+        "a press on Volume sets the scale of y of the ik");
+    arm_undone(work, frame, key);
     (void)constraint_pressed(work, frame, "Target", 0u);
     Position cursor = {0ULL, 0ULL};
     (void)EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor);
@@ -1208,8 +1214,8 @@ static void constraints_checked(Raster *raster, Work *work, const WindowFrame *f
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_CONSTRAINT, "reach"));
     (void)editor_stepped(key, "skel/winch.skeleton");
     cli_check((shown_read().constraint.row[constraint_row("Mix")].state == R2D_SKELETON_EDITOR_KEY_NONE) &&
-                  shown_read().constraint.row[constraint_row("Uniform")].locked,
-              "animate mode has a key button for the mix, and Uniform takes no change");
+                  shown_read().constraint.row[constraint_row("Scale Y")].locked,
+              "animate mode has a key button for the mix, and Scale Y takes no change");
     cli_check((constraint_typed(work, frame, "Mix", "25") != (int)WORK_EDITED) && constraint_shows("Mix", "25") &&
                   (shown_read().constraint.row[constraint_row("Mix")].state == R2D_SKELETON_EDITOR_KEY_CHANGED),
               "a mix in animate mode is a change that no key holds");

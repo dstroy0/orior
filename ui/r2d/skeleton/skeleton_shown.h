@@ -900,6 +900,8 @@ typedef struct
     unsigned int shape_type;
     unsigned int shape_closed;
     unsigned int shape_constant;
+    unsigned int shape_inverse;
+    unsigned int shape_convex;
     const unsigned long long *vertex_picks;
     // the origin of Rotate and Scale on the vertices, NULL for none, and whether a circle shows round it
     const float *origin;

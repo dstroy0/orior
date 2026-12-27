@@ -46,7 +46,8 @@ static const StatementKey s_ik_keys[] = {{"order", REDDO2D_CONSTRAINT_ORDER, STA
                                          {"bendPositive", REDDO2D_IK_BEND_POSITIVE, STATEMENT_TRUTH, 0u},
                                          {"compress", REDDO2D_IK_COMPRESS, STATEMENT_TRUTH, 0u},
                                          {"stretch", REDDO2D_IK_STRETCH, STATEMENT_TRUTH, 0u},
-                                         {"uniform", REDDO2D_IK_UNIFORM, STATEMENT_TRUTH, 0u}};
+                                         {"uniform", REDDO2D_IK_UNIFORM, STATEMENT_TRUTH, 0u},
+                                         {"scaleY", REDDO2D_IK_SCALE_Y, STATEMENT_WORD, SKELETON_WORDS_SCALE}};
 static const StatementKey s_transform_keys[] = {{"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
                                                 {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
                                                 {"bones", 0u, STATEMENT_LIST, 0u},
@@ -105,7 +106,8 @@ static const StatementKey s_physics_keys[] = {
     {"massGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 3u, STATEMENT_TRUTH, 0u},
     {"windGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 4u, STATEMENT_TRUTH, 0u},
     {"gravityGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 5u, STATEMENT_TRUTH, 0u},
-    {"mixGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 6u, STATEMENT_TRUTH, 0u}};
+    {"mixGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 6u, STATEMENT_TRUTH, 0u},
+    {"scaleY", REDDO2D_PHYSICS_SCALE_Y, STATEMENT_WORD, SKELETON_WORDS_SCALE}};
 static const StatementKey s_slider_keys[] = {
     {"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
     {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
@@ -154,8 +156,11 @@ static const StatementKey s_point_keys[] = {{"x", REDDO2D_ATTACHMENT_X, STATEMEN
                                             {"rotation", REDDO2D_ATTACHMENT_ROTATION, STATEMENT_NUMBER, 0u},
                                             {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
                                             SKELETON_EXPORT_KEY};
-static const StatementKey s_clipping_keys[] = {
-    {"end", 0u, STATEMENT_NAME, 0u}, {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}, SKELETON_EXPORT_KEY};
+static const StatementKey s_clipping_keys[] = {{"end", 0u, STATEMENT_NAME, 0u},
+                                               {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
+                                               SKELETON_EXPORT_KEY,
+                                               {"inverse", REDDO2D_ATTACHMENT_INVERSE, STATEMENT_TRUTH, 0u},
+                                               {"convex", REDDO2D_ATTACHMENT_CONVEX, STATEMENT_TRUTH, 0u}};
 static const StatementKey s_mesh_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
                                            {"rotation", REDDO2D_ATTACHMENT_ROTATION, STATEMENT_NUMBER, 0u},
                                            {"scaleX", REDDO2D_ATTACHMENT_SCALE_X, STATEMENT_NUMBER, 0u},
@@ -198,6 +203,7 @@ static const char *const s_curve[] = {"linear", "stepped", "bezier"};
 static const char *const s_sequence[] = {"hold",        "once",        "loop",           "pingpong",
                                          "onceReverse", "loopReverse", "pingpongReverse"};
 static const char *const s_property[] = {"rotate", "x", "y", "scaleX", "scaleY", "shearY"};
+static const char *const s_scale[] = {"none", "uniform", "volume"};
 
 // the values of a record that gives none, by their places
 static const double s_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0,         1.0, 0.0, 0.0,
@@ -258,7 +264,7 @@ static void words_checked(void)
     static const StatementWords s_expected[SKELETON_WORDS_TABLES] = {
         CHECK_WORDS(s_inherit), CHECK_WORDS(s_blend),    CHECK_WORDS(s_position), CHECK_WORDS(s_spacing),
         CHECK_WORDS(s_rotate),  CHECK_WORDS(s_type),     CHECK_WORDS(s_shape),    CHECK_WORDS(s_direction),
-        CHECK_WORDS(s_curve),   CHECK_WORDS(s_sequence), CHECK_WORDS(s_property)};
+        CHECK_WORDS(s_curve),   CHECK_WORDS(s_sequence), CHECK_WORDS(s_property), CHECK_WORDS(s_scale)};
     for (unsigned int table = 0u; table < SKELETON_WORDS_TABLES; table += 1u)
     {
         const StatementWords *const words = &skeleton_words()[table];

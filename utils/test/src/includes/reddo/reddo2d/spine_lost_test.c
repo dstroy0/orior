@@ -232,6 +232,25 @@ static void maps_checked(void)
     cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("6", "localTarget")), "localTarget gives its warning");
 }
 
+// `scaleY uniform` of an ik goes out as `uniform` in a version before 4.3, and the volume gives a warning
+static void scaled_checked(void)
+{
+#define CHECK_SCALED(keys_)                                                                                            \
+    "skeleton scaled\nsize 8 8\nbone root\nbone root.arm length 4\nbone root.goal x 9\n"                               \
+    "ik reach bones root.arm target root.goal stretch true " keys_ "\n"
+    static const char s_uniform[] = CHECK_SCALED("scaleY uniform");
+    static const char s_volume[] = CHECK_SCALED("scaleY volume");
+    answer_checked(exported(s_uniform, sizeof(s_uniform) - 1u, CHECK_41, "scaled"), "scaled");
+    (void)file_read("scaled/scaled.json");
+    cli_check((s_notes[0] == '\0') && text_has(s_file, sizeof(s_file), "\"uniform\":true"),
+              "a uniform scale goes out as `uniform`");
+    answer_checked(exported(s_volume, sizeof(s_volume) - 1u, CHECK_41, "scaled"), "scaled");
+    (void)file_read("scaled/scaled.json");
+    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("6", "scaleY")) &&
+                  !text_has(s_file, sizeof(s_file), "\"uniform\""),
+              "the volume gives its warning");
+}
+
 // A sample of an older version of Spine: its path under build/spine_samples, the place of its version and its name.
 // `near` is 1 where a curve moves a value by less than a hundredth. A float does not hold each part of such a step, and
 // the last digit of a handle can then differ from trip to trip
@@ -348,6 +367,7 @@ int program_main(int word_count, char **words)
     versions_checked();
     slider_checked();
     maps_checked();
+    scaled_checked();
     meshes_checked();
     turns_checked();
     samples_checked();

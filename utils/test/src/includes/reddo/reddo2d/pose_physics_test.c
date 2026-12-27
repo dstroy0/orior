@@ -7,6 +7,7 @@
 // A play comes to rest at its start. The file gives the start of an animation, and a play can give its own start. A
 // loop goes back to 0 after its end. A reset key brings its constraint to rest where a step passes it. A mix of 0
 // moves nothing, and a start past the end of the animation is a refusal
+#include "../../../../../../includes/base/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"
@@ -106,6 +107,31 @@ static const Reddo2dPoseBone *arm(void)
 }
 
 #define CHECK_IDLE "animation idle\nend\n"
+
+// the length of the x axis and of the y axis of the arm, one second into a play with the keys `keys`
+static int arm_scaled(const char *keys, double *axes_out)
+{
+    const int read = read_of(text_of(keys, CHECK_IDLE)) == REDDO2D_READ;
+    begun();
+    (void)played(0.0, 1.0);
+    axes_out[0] = (double)arith_hypot_f32(arm()->a, arm()->c);
+    axes_out[1] = (double)arith_hypot_f32(arm()->b, arm()->d);
+    return read;
+}
+
+static void scaled_checked(void)
+{
+    double axes[2] = {0.0, 0.0};
+    cli_check(arm_scaled(" scaleX 1 wind 20 damping 0.9", axes) && !near(axes[0], 1.0, 0.05) &&
+                  near(axes[1], 1.0, 1e-4),
+              "the scale of the physics is along the bone alone");
+    cli_check(arm_scaled(" scaleX 1 wind 20 damping 0.9 scaleY uniform", axes) && !near(axes[0], 1.0, 0.05) &&
+                  near(axes[1], axes[0], 1e-4),
+              "with a uniform scale the bone keeps its shape");
+    cli_check(arm_scaled(" scaleX 1 wind 20 damping 0.9 scaleY volume", axes) && !near(axes[0], 1.0, 0.05) &&
+                  near(axes[0] * axes[1], 1.0, 1e-3),
+              "with the volume the bone keeps its area");
+}
 
 static void gravity_checked(void)
 {
@@ -231,6 +257,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     gravity_checked();
+    scaled_checked();
     moves_checked();
     starts_checked();
     resets_checked();

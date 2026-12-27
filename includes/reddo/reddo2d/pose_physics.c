@@ -25,6 +25,7 @@ typedef struct
     float weight_rotate;
     float weight_shear;
     float weight_scale;
+    unsigned int scale_mode;
     float limit;
     float mix;
     float step;
@@ -150,6 +151,13 @@ static void physics_posed(const Reddo2dPhysicsConstraint *state, const PhysicsUp
     const float scale = 1.0f + (state->scale.offset * update->mix * update->weight_scale);
     bone->a = ((cos_a * a) - (sin_a * bone->c)) * scale;
     bone->c = ((sin_a * a) + (cos_a * bone->c)) * scale;
+    // past the least scale, the volume of Spine goes on a line and not up without a bound
+    const float size = arith_abs_f32(scale);
+    const float volume = (size >= 0.7f) ? (1.0f / size) : (4.0f - (3.67347f * size));
+    const float other = (update->scale_mode == REDDO2D_SCALE_VOLUME) ? volume : 1.0f;
+    const float down = (update->scale_mode == REDDO2D_SCALE_UNIFORM) ? scale : other;
+    bone->b *= down;
+    bone->d *= down;
 }
 
 // The values of one update of the constraint of `values` from the time `delta` since the update before. The clock of
@@ -162,6 +170,8 @@ static PhysicsUpdate physics_update_of(const Reddo2dPose *pose, const float *val
                             .weight_rotate = values[REDDO2D_PHYSICS_ROTATE],
                             .weight_shear = values[REDDO2D_PHYSICS_SHEAR_X],
                             .weight_scale = values[REDDO2D_PHYSICS_SCALE_X],
+                            // the mode is a small whole number
+                            .scale_mode = (unsigned int)values[REDDO2D_PHYSICS_SCALE_Y],
                             .limit = values[REDDO2D_PHYSICS_LIMIT] * delta,
                             .mix = values[REDDO2D_PHYSICS_MIX],
                             .strength = values[REDDO2D_PHYSICS_STRENGTH],

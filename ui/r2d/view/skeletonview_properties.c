@@ -67,6 +67,9 @@ static const char *const s_property_words[PROPERTIES_SETS][PROPERTIES_SET_WORDS]
     {"Refresh", "Browse", "", "", "", "", "", ""},
     {"New Event", "", "", "", "", "", "", ""},
     {"Set Parent", "", "", "", "", "", "", ""}};
+// the last words of a clip, in the order of R2D_SKELETON_SHAPE_* from R2D_SKELETON_SHAPE_INVERSE on
+#define PROPERTIES_CLIP_WORDS 2u
+static const char *const s_clip_words[PROPERTIES_CLIP_WORDS] = {"Inverse", "Convex"};
 static const char *const s_linked_words[PROPERTIES_LINKED_WORDS] = {"New Linked Mesh", "Inherit timelines"};
 static const unsigned int s_property_counts[PROPERTIES_SETS] = {
     0u, PROPERTIES_PATH_WORDS,      1u, 1u, 1u, 1u, 0u, 2u, 1u, 1u, 0u, 1u, 1u,
@@ -75,7 +78,9 @@ static const unsigned int s_property_counts[PROPERTIES_SETS] = {
 static const unsigned int s_new_types[PROPERTIES_NEW_WORDS] = {
     REDDO2D_ATTACHMENT_BOUNDINGBOX, REDDO2D_ATTACHMENT_CLIPPING, REDDO2D_ATTACHMENT_PATH, REDDO2D_ATTACHMENT_POINT};
 _Static_assert(
-    (PROPERTIES_PATH_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) && (R2D_SKELETON_PROPERTIES_IMAGE < PROPERTIES_SETS),
+    (PROPERTIES_PATH_WORDS == (1u + R2D_SKELETON_SHAPE_INVERSE)) &&
+        ((R2D_SKELETON_SHAPE_INVERSE + PROPERTIES_CLIP_WORDS) == R2D_SKELETON_SHAPE_KEYS) &&
+        (R2D_SKELETON_PROPERTIES_IMAGE < PROPERTIES_SETS),
     "skeletonview_properties.c: Edit Path comes before a word for each key of a path, and each set has words");
 
 // the set of the properties of `shown`, the set with no words for a set past the table
@@ -127,7 +132,15 @@ static unsigned int properties_own(const R2dSkeletonEditorShown *shown)
     // the new attachments of a `slot` and its Set Parent both stand in setup mode
     const unsigned int after =
         (set == R2D_SKELETON_PROPERTIES_ATTACHMENT) ? meshes : (news ? PROPERTIES_SLOT_PARENT : 0u);
-    return parents ? PROPERTIES_PATH_WORDS : (s_property_counts[set] + after);
+    const unsigned int clip = (set == R2D_SKELETON_PROPERTIES_CLIPPING) ? PROPERTIES_CLIP_WORDS : 0u;
+    return (parents ? PROPERTIES_PATH_WORDS : (s_property_counts[set] + after)) + clip;
+}
+
+// the place of Inverse and Convex among the words of `shown`, past the last word where the set is not that of a clip
+static unsigned int properties_clip_first(const R2dSkeletonEditorShown *shown)
+{
+    const int clip = properties_set(shown) == R2D_SKELETON_PROPERTIES_CLIPPING;
+    return clip ? (properties_own(shown) - PROPERTIES_CLIP_WORDS) : R2D_SKELETONVIEW_PROPERTY_WORDS;
 }
 
 // The place of `Export` among the words of `shown`: after those of the set, and after Set Parent of an attachment with
@@ -157,6 +170,11 @@ static const char *properties_word(const R2dSkeletonEditorShown *shown, unsigned
     {
         const char *const last = (at < properties_folder(shown)) ? "Export" : "New Folder";
         return (at < properties_export(shown)) ? "Set Parent" : last;
+    }
+    const unsigned int clip = properties_clip_first(shown);
+    if (at >= clip)
+    {
+        return s_clip_words[at - clip];
     }
     // a root has no Set Parent, and Split takes its place
     const unsigned int bones = PROPERTIES_BONE_WORDS + ((set == R2D_SKELETON_PROPERTIES_LINK) ? 1u : 0u);
@@ -280,6 +298,12 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
     {
         on[0] = shown->path_editing;
         on[1] = shown->parenting;
+    }
+    if (set == R2D_SKELETON_PROPERTIES_CLIPPING)
+    {
+        const unsigned int clip = properties_clip_first(shown);
+        on[clip] = shown->shape_inverse;
+        on[clip + 1u] = shown->shape_convex;
     }
     if ((set == R2D_SKELETON_PROPERTIES_ATTACHMENT) || (set == R2D_SKELETON_PROPERTIES_IMAGE))
     {
@@ -420,6 +444,14 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     if ((properties_meshed(set) != 0u) && (index >= meshes))
     {
         return properties_mesh_press(args, index - meshes);
+    }
+    const unsigned int clip = properties_clip_first(args->shown);
+    if (index >= (R2D_SKELETONVIEW_PROPERTIES + clip))
+    {
+        return EMBED_CALL(r2d_skeleton_vertices.keyed, R2dSkeletonEditorCfg, .key = args->shown->key,
+                          .at = R2D_SKELETON_SHAPE_INVERSE + (index - R2D_SKELETONVIEW_PROPERTIES - clip))
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
     }
     // Set Parent and New Skin Placeholder come after the edit of a polygon
     const unsigned int parent = R2D_SKELETONVIEW_PROPERTIES + properties_polygon(set);

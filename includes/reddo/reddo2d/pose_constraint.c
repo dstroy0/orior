@@ -14,10 +14,19 @@ static float pose_wrap(float degrees)
     return (degrees > 180.0f) ? (degrees - 360.0f) : ((degrees < -180.0f) ? (degrees + 360.0f) : degrees);
 }
 
+// the factor of the scale down of a bone whose scale across takes the factor `scale`, by the mode of the constraint
+static float pose_ik_scale(unsigned int mode, float scale)
+{
+    // past the least scale, the volume of Spine goes on a line and not up without a bound
+    const float volume = 1.0f / ((scale < 0.7f) ? (0.25f + (0.642857f * scale)) : scale);
+    const float other = (mode == REDDO2D_SCALE_VOLUME) ? volume : 1.0f;
+    return (mode == REDDO2D_SCALE_UNIFORM) ? scale : other;
+}
+
 // The ik of one bone to the place `target_x`, `target_y` in the world at the mix `alpha`, as IkConstraint.apply of one
 // bone gives it
 static void pose_ik_one(Reddo2dPose *pose, unsigned int bone_at, float target_x, float target_y, unsigned int compress,
-                        unsigned int stretch, unsigned int uniform, float alpha)
+                        unsigned int stretch, unsigned int mode, float alpha)
 {
     const Reddo2dPoseBone *const bone = &pose->bones[bone_at];
     Reddo2dPoseValues value = bone->applied;
@@ -60,7 +69,7 @@ static void pose_ik_one(Reddo2dPose *pose, unsigned int bone_at, float target_x,
         {
             const float scale = (((arith_root_f32(distance) / length) - 1.0f) * alpha) + 1.0f;
             value.scale_x *= scale;
-            value.scale_y = (uniform != 0u) ? (value.scale_y * scale) : value.scale_y;
+            value.scale_y *= pose_ik_scale(mode, scale);
         }
     }
     value.rotation += turn * alpha;
@@ -129,15 +138,15 @@ static void pose_ik_uneven(float l1, float l2, float scale_x, float scale_y, flo
     turns[1] = (near ? min_angle : max_angle) * bend;
 }
 
-// the values of an ik of two bones: the place of the target, the bend, the stretch, the uniform, the softness and the
-// mix
+// The values of an ik of two bones: the place of the target, the bend, and the stretch. Then come the mode of the scale
+// down, the softness and the mix
 typedef struct
 {
     float target_x;
     float target_y;
     float bend;
     unsigned int stretch;
-    unsigned int uniform;
+    unsigned int mode;
     float softness;
     float alpha;
 } PoseIk;
@@ -217,7 +226,7 @@ static unsigned int pose_ik_two(Reddo2dPose *pose, unsigned int parent_at, unsig
         {
             const float scale = (((arith_root_f32(dd) / (l1 + l2)) - 1.0f) * ik->alpha) + 1.0f;
             scale_x *= scale;
-            scale_y = (ik->uniform != 0u) ? (scale_y * scale) : scale_y;
+            scale_y *= pose_ik_scale(ik->mode, scale);
         }
         const float a = l1 + (l2 * cos);
         const float b = l2 * arith_sin_f32(turns[1]);
@@ -280,7 +289,7 @@ void pose_constraint_applied(Reddo2dPose *pose, unsigned int constraint_at, unsi
         if ((alpha != 0.0f) && (constraint->links == 1u))
         {
             pose_ik_one(pose, first, target->world_x, target->world_y, values[REDDO2D_IK_COMPRESS] != 0.0f,
-                        values[REDDO2D_IK_STRETCH] != 0.0f, values[REDDO2D_IK_UNIFORM] != 0.0f, alpha);
+                        values[REDDO2D_IK_STRETCH] != 0.0f, (unsigned int)values[REDDO2D_IK_SCALE_Y], alpha);
             moved[first] = 1u;
         }
         if ((alpha != 0.0f) && (constraint->links == 2u))
@@ -290,7 +299,7 @@ void pose_constraint_applied(Reddo2dPose *pose, unsigned int constraint_at, unsi
                                .target_y = target->world_y,
                                .bend = (values[REDDO2D_IK_BEND_POSITIVE] != 0.0f) ? 1.0f : -1.0f,
                                .stretch = values[REDDO2D_IK_STRETCH] != 0.0f,
-                               .uniform = values[REDDO2D_IK_UNIFORM] != 0.0f,
+                               .mode = (unsigned int)values[REDDO2D_IK_SCALE_Y],
                                .softness = values[REDDO2D_IK_SOFTNESS],
                                .alpha = alpha};
             const unsigned int both = pose_ik_two(pose, first, second, &ik);

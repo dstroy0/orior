@@ -123,6 +123,16 @@ static const char s_clipped[] = "skeleton cut\n"
                                 "time 0\n"
                                 "end\n";
 
+// the square under the clip of the vertices `vertices_` with the keys `keys_`
+#define CHECK_CUT(keys_, vertices_)                                                                                    \
+    "skeleton cut\nx -8\ny -8\nsize 16 16\nfps 1\nbone root\nslot root.mask attachment half\n"                         \
+    "slot root.body attachment square\nskin default\nattachment root.mask.half clipping end root.body " keys_          \
+    "\nvertices " vertices_ "\nend\nattachment root.body.square region\nrect -4 -4 8 8 color ff0000ff\nend\nend\n"     \
+    "animation still\ntime 0\nend\n"
+#define CHECK_LEFT "-8 -8 0 -8 0 8 -8 8"
+// the whole frame with a notch from its foot up to its middle
+#define CHECK_NOTCH "-8 -8 8 -8 8 8 0 0 -8 8"
+
 // the square under the same clip with no `end`, and a second `slot` that shows nothing
 static const char s_clipped_on[] = "skeleton cut\n"
                                    "x -8\n"
@@ -419,6 +429,16 @@ static void clip_checked(void)
     cli_check((read_of(s_clipped_on) == REDDO2D_READ) && (baked(0ULL, &refused) == REDDO2D_READ) &&
                   (s_regions[0].width == 4u) && (s_regions[0].height == 8u),
               "a clip with no `end` cuts each `slot` after it");
+    cli_check((read_of(CHECK_CUT("inverse true", CHECK_LEFT)) == REDDO2D_READ) &&
+                  (baked(0ULL, &refused) == REDDO2D_READ) && (s_regions[0].width == 4u) &&
+                  (s_regions[0].height == 8u) && (s_regions[0].offset_x == 8),
+              "a clip with `inverse` keeps the right half of the square");
+    cli_check((read_of(CHECK_CUT("", CHECK_NOTCH)) == REDDO2D_READ) && (baked(0ULL, &refused) == REDDO2D_READ) &&
+                  ((pixel_of(0u, 4u, 0u) >> 24u) == 0xffu) && ((pixel_of(0u, 4u, 7u) >> 24u) == 0u),
+              "a clip with a notch leaves the notch out");
+    cli_check((read_of(CHECK_CUT("convex true", CHECK_NOTCH)) == REDDO2D_READ) &&
+                  (baked(0ULL, &refused) == REDDO2D_READ) && ((pixel_of(0u, 4u, 7u) >> 24u) == 0xffu),
+              "with `convex` the clip is the hull of its polygon");
 }
 
 static void stepped_checked(void)

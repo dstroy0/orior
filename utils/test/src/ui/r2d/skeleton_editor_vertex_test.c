@@ -763,6 +763,35 @@ static void vertices_values_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// Inverse and Convex of a clip, which turn the keys of its statement and are lit while they are on
+static void clip_keys_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_hatch[] = "skeleton hatch\nx -8\ny -8\nsize 16 16\nfps 2\nbone root\n"
+                                  "slot root.cut attachment cut\nskin default\n"
+                                  "attachment root.cut.cut clipping\nvertices 0 0 4 0 4 4 0 4\nend\nend\n";
+    file_written("skel/hatch.skeleton", s_hatch);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/hatch.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/hatch.skeleton", s_hatch, 1ULL);
+    (void)editor_stepped(key, "skel/hatch.skeleton");
+    (void)row_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "cut");
+    const unsigned int inverse = R2D_SKELETONVIEW_PROPERTIES + ((shown_read().parent_offered != 0u) ? 3u : 1u);
+    cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_CLIPPING) &&
+                  (pressed(work, frame, inverse) == (int)WORK_EDITED) &&
+                  view_holds(key, "attachment root.cut.cut clipping inverse true\nvertices 0 0 4 0 4 4 0 4\n") &&
+                  (shown_read().shape_inverse == 1u) && (shown_read().shape_convex == 0u),
+              "Inverse turns the clip round");
+    arm_undone(work, frame, key);
+    (void)row_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "cut");
+    cli_check((pressed(work, frame, inverse + 1u) == (int)WORK_EDITED) &&
+                  view_holds(key, "attachment root.cut.cut clipping convex true\n") &&
+                  (shown_read().shape_convex == 1u),
+              "Convex takes the hull of the clip");
+    arm_undone(work, frame, key);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // a press on the part `part` of the Weights pane with the keys `mods`, and the release
 static unsigned int weights_pressed(Work *work, const WindowFrame *frame, unsigned int part, unsigned int mods)
 {
@@ -1528,6 +1557,7 @@ int program_main(int word_count, char **words)
     deform_checked(&room.work, &room.frame);
     region_checked(&room.raster, &room.work, &room.frame, room.palette);
     vertices_values_checked(&room.work, &room.frame);
+    clip_keys_checked(&room.work, &room.frame);
     mesh_deform_checked(&room.raster, &room.work, &room.frame, room.palette);
     deform_paste_checked(&room.work, &room.frame);
     weights_checked(&room.raster, &room.work, &room.frame, room.palette);

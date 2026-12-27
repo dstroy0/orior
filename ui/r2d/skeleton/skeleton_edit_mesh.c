@@ -4,10 +4,11 @@
 #include "skeleton_edit.h"
 
 // the keys of the statement of a path that Closed and Constant Speed turn, in the order of R2D_SKELETON_SHAPE_*
-static const char *const s_shape_keys[R2D_SKELETON_SHAPE_KEYS] = {"closed", "constantSpeed"};
+static const char *const s_shape_keys[R2D_SKELETON_SHAPE_KEYS] = {"closed", "constantSpeed", "inverse", "convex"};
 
-static const unsigned int s_shape_values[R2D_SKELETON_SHAPE_KEYS] = {REDDO2D_ATTACHMENT_CLOSED,
-                                                                     REDDO2D_ATTACHMENT_CONSTANT_SPEED};
+static const unsigned int s_shape_values[R2D_SKELETON_SHAPE_KEYS] = {
+    REDDO2D_ATTACHMENT_CLOSED, REDDO2D_ATTACHMENT_CONSTANT_SPEED, REDDO2D_ATTACHMENT_INVERSE,
+    REDDO2D_ATTACHMENT_CONVEX};
 
 int skeleton_edit_vertices_emptied_called(const SkeletonEditCfg *args)
 {
@@ -54,9 +55,8 @@ void skeleton_edit_vertices_keyed_put(const SkeletonEditCfg *args)
     {
         return;
     }
-    const unsigned int values[R2D_SKELETON_SHAPE_KEYS] = {args->made_read->closed, args->made_read->constant};
     const Reddo2dEditCfg head = {.key_word = s_shape_keys[args->key_u32],
-                                 .value_word = (values[args->key_u32] != 0u) ? "true" : "false"};
+                                 .value_word = (args->on != 0) ? "true" : "false"};
     if (!EMBED_CALL(r2d_skeleton_vertex_text.put, R2dSkeletonVertexTextCfg, .read = args->read_read,
                     .skeleton_read = args->skeleton, .vertices_read = args->made_read, .line = args->line,
                     .head = reddo2d_edit.attachment_keyed, .values_read = &head, .write_out = args->owns->vertex_write))
@@ -64,9 +64,10 @@ void skeleton_edit_vertices_keyed_put(const SkeletonEditCfg *args)
         return;
     }
     // the strip shows the new value before the next bake of the text
-    unsigned int *const shown[R2D_SKELETON_SHAPE_KEYS] = {&args->owns->shape->shape_closed,
-                                                          &args->owns->shape->shape_constant};
-    *shown[args->key_u32] = values[args->key_u32];
+    unsigned int *const shown[R2D_SKELETON_SHAPE_KEYS] = {
+        &args->owns->shape->shape_closed, &args->owns->shape->shape_constant, &args->owns->shape->shape_inverse,
+        &args->owns->shape->shape_convex};
+    *shown[args->key_u32] = (args->on != 0) ? 1u : 0u;
 }
 
 void skeleton_edit_vertices_keyed(const SkeletonEditCfg *args)
@@ -82,7 +83,10 @@ void skeleton_edit_vertices_keyed(const SkeletonEditCfg *args)
         &(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton, .pose = pose});
     Reddo2dEditVertices *const made =
         skeleton_work_vertices_made(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    const int taken = (at != REDDO2D_NONE) && (args->skeleton->attachments[at].type == REDDO2D_ATTACHMENT_PATH) &&
+    // the keys of a path come before those of a clip
+    const unsigned int type =
+        (read->at < R2D_SKELETON_SHAPE_INVERSE) ? REDDO2D_ATTACHMENT_PATH : REDDO2D_ATTACHMENT_CLIPPING;
+    const int taken = (at != REDDO2D_NONE) && (args->skeleton->attachments[at].type == type) &&
                       EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = pose,
                                  .slot = args->owns->shape->shape - 1u, .vertices_out = made);
     g_platform_guard->buf_release(pose, g_skeleton_owner);
@@ -92,15 +96,17 @@ void skeleton_edit_vertices_keyed(const SkeletonEditCfg *args)
     }
     const Reddo2dAttachment *const attachment = &args->skeleton->attachments[at];
     const int on = attachment->value[s_shape_values[read->at]] != 0.0;
-    unsigned int *const values[R2D_SKELETON_SHAPE_KEYS] = {&made->closed, &made->constant};
-    *values[read->at] = on ? 0u : 1u;
+    // a path that closes changes the lines of its vertices too
+    made->closed = (read->at == R2D_SKELETON_SHAPE_CLOSED) ? (unsigned int)!on : made->closed;
+    made->constant = (read->at == R2D_SKELETON_SHAPE_CONSTANT) ? (unsigned int)!on : made->constant;
     skeleton_edit_vertices_keyed_put(&(SkeletonEditCfg){.state = args->state,
                                                         .owns = args->owns,
                                                         .read_read = read,
                                                         .skeleton = args->skeleton,
                                                         .made_read = made,
                                                         .line = attachment->line,
-                                                        .key_u32 = read->at});
+                                                        .key_u32 = read->at,
+                                                        .on = !on});
 }
 
 void skeleton_edit_vertices_keyed_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
@@ -135,6 +141,8 @@ void skeleton_edit_vertices_kept(const SkeletonEditCfg *args)
         (args->attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? REDDO2D_ATTACHMENT_MESH : args->attachment->type;
     args->owns->shape->shape_closed = (args->attachment->value[REDDO2D_ATTACHMENT_CLOSED] != 0.0) ? 1u : 0u;
     args->owns->shape->shape_constant = (args->attachment->value[REDDO2D_ATTACHMENT_CONSTANT_SPEED] != 0.0) ? 1u : 0u;
+    args->owns->shape->shape_inverse = (args->attachment->value[REDDO2D_ATTACHMENT_INVERSE] != 0.0) ? 1u : 0u;
+    args->owns->shape->shape_convex = (args->attachment->value[REDDO2D_ATTACHMENT_CONVEX] != 0.0) ? 1u : 0u;
 }
 
 void skeleton_edit_vertices_begun(const SkeletonEditCfg *args)

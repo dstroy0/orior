@@ -25,7 +25,8 @@ _Static_assert(REDDO2D_CONSTRAINT_VALUES <= 32u, "the values of a record must fi
 #define SKELETON_WORDS_CURVE 8u
 #define SKELETON_WORDS_SEQUENCE 9u
 #define SKELETON_WORDS_PROPERTY 10u
-#define SKELETON_WORDS_TABLES 11u
+#define SKELETON_WORDS_SCALE 11u
+#define SKELETON_WORDS_TABLES 12u
 // the numbers of a map of a transform constraint
 #define SKELETON_MAP_NUMBERS 4u
 

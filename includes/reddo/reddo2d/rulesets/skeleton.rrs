@@ -53,6 +53,7 @@ row bendPositive bendPositive truth default true
 row compress compress truth default false
 row stretch stretch truth default false
 row uniform uniform truth default false
+row scaleY scaleY word default none
 row bones bones bones
 row target target bone
 
@@ -117,6 +118,7 @@ row massGlobal massGlobal truth default false
 row windGlobal windGlobal truth default false
 row gravityGlobal gravityGlobal truth default false
 row mixGlobal mixGlobal truth default false
+row scaleY scaleY word default none
 row bone bone bones
 
 record slider at slider
@@ -190,6 +192,8 @@ row start start number default 1
 row digits digits number default 0
 row setup setup number default 0
 row export export truth default true
+row inverse inverse truth default false
+row convex convex truth default false
 
 record attachment at attachment type region
 row x x number default 0
@@ -223,6 +227,8 @@ row export export truth default true
 record attachment at attachment type clipping
 row color color color default ce3a3aff
 row export export truth default true
+row inverse inverse truth default false
+row convex convex truth default false
 row end end slot
 list bind bind
 list vertices vertices
@@ -516,6 +522,11 @@ code y 2
 code scaleX 3
 code scaleY 4
 code shearY 5
+
+record words at scaleY
+code none 0
+code uniform 1
+code volume 2
 
 record words at unit
 code px 0

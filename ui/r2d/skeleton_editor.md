@@ -229,6 +229,9 @@ puts a new vertex on an edge, and Delete deletes one vertex. A polygon keeps thr
 puts one vertex, and a drag moves a vertex. A double press deletes a vertex, and a press on the first of three or more ends
 New. A press on New while it is on ends it too.
 
+A clip has Inverse and Convex in the Inspector too, as Spine 4.3 has them. Inverse keeps the outside of the polygon, and
+Convex cuts with the convex hull of the polygon.
+
 While a bone or a `slot` is the pick of the tree in setup mode, `New Bounding Box`, `New Clipping`, `New Path` and
 `New Point` of Spine stand in the Inspector. The `slot` shows the new attachment, and a bone takes a new `slot` for it.
 The change is one step of undo. New is then the tool for each of them but a point.
@@ -361,6 +364,9 @@ events.
 A constraint shows its properties in the Inspector, in the words of Spine (`skeleton_editor.c`). A press on
 the name of a bone or of the target selects it. A mix and each other share shows from 0 to 100, and the statement holds
 it from 0 to 1. An ik of two bones has Positive and Softness, and an ik of one bone has Compress.
+
+Scale Y of an ik and of a physics constraint has the words None, Uniform and Volume. With Uniform a bone that stretches
+keeps its shape, and with Volume it keeps its area.
 
 Match of a transform constraint sets the offsets, so that they hold the first bone at its place on show. Link sliders
 moves each mix with one of them. A path constraint has the words of its modes under its spacing, its position and its

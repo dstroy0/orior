@@ -256,10 +256,13 @@ EMBED_TABLE_STORAGE R2dSkeletonSelectNs r2d_skeleton_select EMBED_UNUSED = {
     .stored = r2d_skeleton_select_stored,
 };
 
-// the keys of a path that Closed and Constant Speed of Spine turn
+// The keys that a word of the Inspector turns. Closed and Constant Speed are those of a path, and Inverse and Convex
+// those of a clip
 #define R2D_SKELETON_SHAPE_CLOSED 0u
 #define R2D_SKELETON_SHAPE_CONSTANT 1u
-#define R2D_SKELETON_SHAPE_KEYS 2u
+#define R2D_SKELETON_SHAPE_INVERSE 2u
+#define R2D_SKELETON_SHAPE_CONVEX 3u
+#define R2D_SKELETON_SHAPE_KEYS 4u
 
 // A press at `x`, `y` in the units of the pose on a vertex of an outline, inside `grip` of it. Where `at` is 0, only
 // the vertices of the selection count, and else those of each outline. The press selects the attachment and the

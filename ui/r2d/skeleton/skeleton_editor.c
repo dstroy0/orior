@@ -2790,8 +2790,9 @@ int r2d_skeleton_bone_keys_separated(const R2dSkeletonEditorCfg *args)
 //
 // The rows are rows of the properties of a constraint (skeleton_editor.c), which gives them to the view
 
-// Closed and Constant Speed of Spine, which turn the keys `closed` and `constantSpeed`
-// of the statement of the selected path. The block of the path takes the new key in its first line as one replace
+// Closed and Constant Speed of Spine, which turn the keys `closed` and `constantSpeed` of the statement of the selected
+// path. Inverse and Convex turn `inverse` and `convex` of a clip. The block takes the new key in its first line as one
+// replace
 
 int r2d_skeleton_vertices_keyed(const R2dSkeletonEditorCfg *args)
 {

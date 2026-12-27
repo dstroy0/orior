@@ -112,6 +112,7 @@ typedef struct
 #define REDDO2D_IK_COMPRESS 5u
 #define REDDO2D_IK_STRETCH 6u
 #define REDDO2D_IK_UNIFORM 7u
+#define REDDO2D_IK_SCALE_Y 8u
 
 // the values of a `transform`
 #define REDDO2D_TRANSFORM_ROTATION 2u
@@ -159,7 +160,14 @@ typedef struct
 #define REDDO2D_PHYSICS_GRAVITY 14u
 #define REDDO2D_PHYSICS_MIX 15u
 #define REDDO2D_PHYSICS_INERTIA_GLOBAL 16u
-#define REDDO2D_CONSTRAINT_VALUES 23u
+#define REDDO2D_PHYSICS_SCALE_Y 23u
+#define REDDO2D_CONSTRAINT_VALUES 24u
+// What the scale of a bone across does to its scale down, for an ik that stretches and for a physics constraint. The
+// scale down stays, or it takes the same factor. The last one divides it by the factor, and the area then stays. An ik
+// with `uniform` and no `scaleY` has the second one
+#define REDDO2D_SCALE_NONE 0u
+#define REDDO2D_SCALE_UNIFORM 1u
+#define REDDO2D_SCALE_VOLUME 2u
 
 // The values of a `slider`. Its target is the animation that it applies, at the second REDDO2D_SLIDER_TIME. A slider
 // with a bone takes the time from a property of that bone. The value REDDO2D_SLIDER_FROM of the property gives the
@@ -216,7 +224,11 @@ typedef struct
 #define REDDO2D_ATTACHMENT_SEQUENCE_SETUP 16u
 // whether an export takes the attachment, as `Export` of Spine
 #define REDDO2D_ATTACHMENT_EXPORT 17u
-#define REDDO2D_ATTACHMENT_VALUES 18u
+// Whether a clip keeps the outside of its polygon, and whether it cuts with the convex hull of its polygon. The outside
+// is always that of the hull
+#define REDDO2D_ATTACHMENT_INVERSE 18u
+#define REDDO2D_ATTACHMENT_CONVEX 19u
+#define REDDO2D_ATTACHMENT_VALUES 20u
 
 // the most vertices of a path: three for each of 256 knots
 #define REDDO2D_PATH_VERTICES 768u

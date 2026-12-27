@@ -356,6 +356,8 @@ typedef struct
     unsigned int shape_type;
     unsigned int shape_closed;
     unsigned int shape_constant;
+    unsigned int shape_inverse;
+    unsigned int shape_convex;
     unsigned long long vertex_picks[REDDO2D_EDIT_VERTEX_WORDS];
     int path_editing;
     unsigned int path_tool;

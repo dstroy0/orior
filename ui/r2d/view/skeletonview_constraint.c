@@ -66,7 +66,7 @@ static int constraint_column(const SkeletonviewCtx *args)
 }
 
 // The words of the row `args->at` laid from the place `args->start` on its line, `args->rect`. A choice has a word for
-// each mode, and each other row has its label as its word. The answer is the place past them
+// each mode after its label, and each other row has its label as its word. The answer is the place past them
 static int constraint_words_laid(const SkeletonviewCtx *args)
 {
     const R2dSkeletonConstraintRow *const row = &args->shown->constraint.row[args->at];
@@ -76,6 +76,12 @@ static int constraint_words_laid(const SkeletonviewCtx *args)
     const int chooses = row->type == R2D_SKELETON_CONSTRAINT_WORDS;
     const unsigned int count = chooses ? R2D_SKELETON_CONSTRAINT_CHOICES : 1u;
     int across = args->start;
+    if (chooses && (row->label[0] != '\0'))
+    {
+        const int width = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = args->work, .text = row->label);
+        parts[CONSTRAINT_LABEL] = (Rect){across, args->rect.y, width, args->rect.height};
+        across += width + gap;
+    }
     for (unsigned int word = 0u; word < count; word += 1u)
     {
         const char *const text = chooses ? row->words[word] : row->label;
@@ -335,6 +341,8 @@ void skeletonview_constraint_draw(const SkeletonviewCtx *args)
         }
         if (chooses)
         {
+            // a choice with no label has an empty place for it, and nothing draws there
+            EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = label, .text = row->label);
             continue;
         }
         if (!constraint_labelled(row))
