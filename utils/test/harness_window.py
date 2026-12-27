@@ -1096,15 +1096,18 @@ def cmd_regions(a):
     return 0
 
 
-POOL_RECORD = re.compile(r"^[0-9a-f`]+\s+([0-9a-f]{8})`([0-9a-f]{8}) ([0-9a-f]{8})`([0-9a-f]{8})\s*$", re.M)
+# the record in llvm-pdbutil's listing of the globals: its section, counted from 1, and its byte in the section
+POOL_RECORD = re.compile(r"`platform_site_platform_pool_ctx`\s+type = [^,]*, addr = (\d+):(\d+)")
+# a section's header there: its number and the address that it takes in the image, in hexadecimal
+SECTION_HEADER = re.compile(r"SECTION HEADER #(\d+)\s+\S+ name\s+[0-9A-F]+ virtual size\s+([0-9A-F]+) virtual address")
 # gdb's x/2gx of the record: its address, then the cellblock's base and its size
 POOL_RECORD_GDB = re.compile(r"^0x[0-9a-f]+.*?:\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)\s*$", re.M)
 REGION_WORD = re.compile(r"-DMMGR_CARCER_(REGIONS|REGION_BYTES|LARGE_REGION_BYTES)=(\d+)u")
 
 
 def pool_record(process_id):
-    """(base, size) of the window's cellblock, read off its record through the debugger while the process runs on.
-    Returns None where the debugger cannot read the record."""
+    """(base, size) of the window's cellblock, read off its record while the process runs on. The debugger reads it on
+    Linux. On Windows the symbols of the program give its address. Returns None where nothing reads the record."""
     if os.name != "nt":
         debugger = toolchain_where.where("gdb")
         if debugger is None:
@@ -1115,16 +1118,23 @@ def pool_record(process_id):
         answered = subprocess.run(words, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         found = POOL_RECORD_GDB.search(answered.stdout)
         return (int(found.group(1), 16), int(found.group(2), 16)) if found else None
-    debugger = toolchain_where.where("cdb")
-    if debugger is None:
+    reader = toolchain_where.where("llvm", "llvm-pdbutil")
+    if reader is None:
         return None
-    words = [debugger, "-pv", "-p", str(process_id), "-y", os.path.dirname(program()), "-c",
-             ".reload /f %s; dq %s!platform_site_platform_pool_ctx L2; q" % (gui_name() + ".exe", gui_name())]
-    answered = subprocess.run(words, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    symbols = os.path.splitext(program())[0] + ".pdb"
+    answered = subprocess.run([reader, "dump", "-globals", "-section-headers", symbols], cwd=ROOT,
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
     found = POOL_RECORD.search(answered.stdout)
-    if not found:
+    sections = {int(number): int(address, 16) for number, address in SECTION_HEADER.findall(answered.stdout)}
+    if not found or int(found.group(1)) not in sections:
         return None
-    return int(found.group(1) + found.group(2), 16), int(found.group(3) + found.group(4), 16)
+    win = screen()
+    images = {allocation for _, allocation, _, _, type, _ in win.regions(process_id) if type == win.MEM_IMAGE}
+    name = "\\" + os.path.basename(program()).lower()
+    loaded = [at for at, path in win.mapped_names(process_id, images).items() if path.lower().endswith(name)]
+    if not loaded:
+        return None
+    return win.words_read(process_id, loaded[0] + sections[int(found.group(1))] + int(found.group(2)), 2)
 
 
 def region_knobs():

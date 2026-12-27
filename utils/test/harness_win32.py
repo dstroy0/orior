@@ -137,6 +137,8 @@ class JobAccounting(ctypes.Structure):
 
 kernel32.OpenProcess.restype = wintypes.HANDLE
 kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+kernel32.ReadProcessMemory.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.LPVOID, ctypes.c_size_t,
+                                       ctypes.POINTER(ctypes.c_size_t)]
 kernel32.OpenThread.restype = wintypes.HANDLE
 kernel32.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
 kernel32.ResumeThread.restype = wintypes.DWORD
@@ -251,6 +253,18 @@ def regions(process_id):
             break
     kernel32.CloseHandle(handle)
     return found
+
+
+def words_read(process_id, address, count):
+    """The `count` words of 8 bytes at `address` of a process. None where the system does not read them."""
+    handle = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, process_id)
+    if not handle:
+        return None
+    words = (ctypes.c_uint64 * count)()
+    got = ctypes.c_size_t(0)
+    whole = kernel32.ReadProcessMemory(handle, ctypes.c_void_p(address), words, ctypes.sizeof(words), ctypes.byref(got))
+    kernel32.CloseHandle(handle)
+    return tuple(words) if whole and got.value == ctypes.sizeof(words) else None
 
 
 def mapped_names(process_id, addresses):
