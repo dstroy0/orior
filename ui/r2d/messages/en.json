@@ -114,6 +114,7 @@
     "menu.r2d": "r2d",
     "menu.skeleton": "Skeleton",
     "menu.skeleton.rotate-tool": "Rotate",
+    "menu.skeleton.paste-keys-hold": "Paste Keys Hold",
     "menu.skeleton.select-previous-keys": "Select Previous Keys",
     "menu.skeleton.filter-rotate": "Filter Rotate",
     "menu.skeleton.filter-translate": "Filter Translate",

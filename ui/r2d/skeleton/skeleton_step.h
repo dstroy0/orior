@@ -585,6 +585,11 @@ int skeleton_step_keys_put(const SkeletonStepCfg *args);
 // Key shown of Spine, with the step of undo `drag`. Each tool of a bone whose timeline has a key on show at the foot
 // takes a key at the frame on show. 1 where the text changed
 int skeleton_step_key_shown(const SkeletonStepCfg *args);
+// Each key before a key of the `lines_count` sorted lines at `lines` takes a linear curve, where the two keys have one
+// value. The write is a later write of the step of undo of the write before it
+void skeleton_step_keys_hold(const SkeletonStepCfg *args);
+// the work of `r2d_skeleton_clip_pasted_hold` (skeleton_editor.h)
+int skeleton_step_clip_pasted_hold(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_key_shown_hold` (skeleton_editor.h)
 int skeleton_step_key_shown_hold(const SkeletonStepCfg *args);
 // the position handle under the press moved to `x`, `y` of `args`. 1 where the text or the pose changed

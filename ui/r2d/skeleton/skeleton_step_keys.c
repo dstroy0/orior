@@ -908,13 +908,38 @@ static void hold_read(const void *call, const Reddo2dSkeleton *skeleton, void *c
                                   .count = count, .owner = g_skeleton_owner)};
 }
 
+void skeleton_step_keys_hold(const SkeletonStepCfg *args)
+{
+    HoldKeys keys = {args->lines, args->lines_count};
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->state->editor->key,
+                                          .use = skeleton_text_use,
+                                          .context = &(SkeletonTextUse){hold_read, args, &keys}});
+    if ((keys.count == 0u) || !skeleton_call_keys_picked(&(SkeletonCallCfg){
+                                  .state = args->state, .owns = args->owns, .kept = hold_named, .context = &keys}))
+    {
+        return;
+    }
+    R2dSkeletonTake *const take = args->owns->keys_take;
+    for (unsigned int at = 0u; at < take->count; at += 1u)
+    {
+        // a key with no curve refuses one
+        (void)EMBED_CALL(reddo2d_dopesheet.curved, Reddo2dDopesheetCfg, .entries = take->entries,
+                         .entries_count = take->count, .entry = at, .curve = REDDO2D_CURVE_LINEAR);
+    }
+    (void)skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
+                                                        .owns = args->owns,
+                                                        .write = REDDO2D_DOPESHEET_MOVED,
+                                                        .shift = 0.0,
+                                                        .drag = R2D_TEXT_JOINED});
+}
+
 int skeleton_step_key_shown_hold(const SkeletonStepCfg *args)
 {
     if (!skeleton_step_key_shown(&(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_BEGUN}))
     {
         return 0;
     }
-    R2dSkeletonTake *const take = args->owns->keys_take;
+    const R2dSkeletonTake *const take = args->owns->keys_take;
     unsigned int placed = 0u;
     for (unsigned int at = 0u; at < take->count; at += 1u)
     {
@@ -922,27 +947,24 @@ int skeleton_step_key_shown_hold(const SkeletonStepCfg *args)
         args->owns->pose_shown[placed] = take->entries[at].line;
         placed += (unsigned int)((take->entries[at].placed != 0u) && (take->entries[at].line != REDDO2D_NONE));
     }
-    HoldKeys keys = {args->owns->pose_shown,
-                     EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = args->owns->pose_shown,
-                                .count = placed, .owner = g_skeleton_owner)};
-    skeleton_text_used(&(SkeletonTextCfg){.key = args->state->editor->key,
-                                          .use = skeleton_text_use,
-                                          .context = &(SkeletonTextUse){hold_read, args, &keys}});
-    if ((keys.count != 0u) && skeleton_call_keys_picked(&(SkeletonCallCfg){
-                                  .state = args->state, .owns = args->owns, .kept = hold_named, .context = &keys}))
+    const unsigned int count = EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg,
+                                          .dst = args->owns->pose_shown, .count = placed, .owner = g_skeleton_owner);
+    skeleton_step_keys_hold(&(SkeletonStepCfg){
+        .state = args->state, .owns = args->owns, .lines = args->owns->pose_shown, .lines_count = count});
+    return 1;
+}
+
+int skeleton_step_clip_pasted_hold(const SkeletonStepCfg *args)
+{
+    if (!skeleton_step_clip_pasted_called(args))
     {
-        for (unsigned int at = 0u; at < take->count; at += 1u)
-        {
-            // a key with no curve refuses one
-            (void)EMBED_CALL(reddo2d_dopesheet.curved, Reddo2dDopesheetCfg, .entries = take->entries,
-                             .entries_count = take->count, .entry = at, .curve = REDDO2D_CURVE_LINEAR);
-        }
-        (void)skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
-                                                            .owns = args->owns,
-                                                            .write = REDDO2D_DOPESHEET_MOVED,
-                                                            .shift = 0.0,
-                                                            .drag = R2D_TEXT_JOINED});
+        return 0;
     }
+    // the pasted keys are the selection
+    skeleton_step_keys_hold(&(SkeletonStepCfg){.state = args->state,
+                                               .owns = args->owns,
+                                               .lines = args->state->key_picks->selection,
+                                               .lines_count = args->state->key_picks->selections});
     return 1;
 }
 

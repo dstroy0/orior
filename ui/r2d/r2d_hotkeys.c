@@ -87,6 +87,13 @@ static void act_shown_held(unsigned int at)
     (void)EMBED_CALL(r2d_skeleton_key.shown_hold, R2dSkeletonEditorCfg, .key = EMBED_NULL);
 }
 
+// Paste Keys Hold: the paste of the keys, where an equal value holds from one key to the next
+static void act_pasted_held(unsigned int at)
+{
+    (void)at;
+    (void)EMBED_CALL(r2d_skeleton_clip.pasted_hold, R2dSkeletonEditorCfg, .key = EMBED_NULL);
+}
+
 // the key before each selected key selected in its place
 static void act_previous_selected(unsigned int at)
 {
@@ -185,6 +192,7 @@ static const Hotkey s_hotkeys[] = {
     {.command = "previous-key", .act = act_key_shown, .at = HOTKEY_BACKWARD, .animates = 1},
     {.command = "last-key", .act = act_key_shown, .at = HOTKEY_END, .animates = 1},
     {.command = "key-shown-hold", .act = act_shown_held, .animates = 1},
+    {.command = "paste-keys-hold", .act = act_pasted_held, .animates = 1},
     {.command = "select-previous-keys", .act = act_previous_selected, .animates = 1},
     {.command = "filter-rotate", .act = act_filtered, .at = R2D_SKELETON_FILTER_ROTATE, .animates = 1},
     {.command = "filter-translate", .act = act_filtered, .at = R2D_SKELETON_FILTER_TRANSLATE, .animates = 1},

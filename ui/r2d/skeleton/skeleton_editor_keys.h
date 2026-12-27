@@ -405,12 +405,14 @@ typedef struct
     int (*copied)(const R2dSkeletonEditorCfg *args);
     int (*cut)(const R2dSkeletonEditorCfg *args);
     int (*pasted)(const R2dSkeletonEditorCfg *args);
+    int (*pasted_hold)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonClipNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonClipNs, copied, cut, pasted);
+EMBED_TABLE_LAYOUT(R2dSkeletonClipNs, copied, cut, pasted, pasted_hold);
 EMBED_TABLE_STORAGE R2dSkeletonClipNs r2d_skeleton_clip EMBED_UNUSED = {
     .copied = r2d_skeleton_clip_copied,
     .cut = r2d_skeleton_clip_cut,
     .pasted = r2d_skeleton_clip_pasted,
+    .pasted_hold = r2d_skeleton_clip_pasted_hold,
 };
 
 #endif

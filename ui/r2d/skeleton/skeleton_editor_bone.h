@@ -29,6 +29,9 @@ int r2d_skeleton_clip_cut(const R2dSkeletonEditorCfg *args);
 // from the first of them, and a key of the same timeline at that time goes. The pasted keys become the selection,
 // as one step of undo. 1 where the text changed
 int r2d_skeleton_clip_pasted(const R2dSkeletonEditorCfg *args);
+// Paste Keys Hold of Spine: the same paste. The curve from a key to a pasted key after it is then linear, where the two
+// have one value. All of it is one step of undo. 1 where the text changed
+int r2d_skeleton_clip_pasted_hold(const R2dSkeletonEditorCfg *args);
 
 // The field `at`, R2D_SKELETON_FIELD_*, opened with its number selected. A box opens empty where the range has no such
 // end

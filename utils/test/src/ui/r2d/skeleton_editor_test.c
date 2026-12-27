@@ -1167,6 +1167,27 @@ static void key_shown_checked(Work *work, const WindowFrame *frame, const char *
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
 }
 
+// Paste Keys Hold at frame 1 of the first key of rotate, which has a stepped curve in the text. The value of the two
+// keys is the same, and the curve between them is then linear. One undo takes back the paste with the curve
+static void paste_hold_checked(const char *key)
+{
+    static const char s_stepped[] = " curve stepped";
+    const Position end = {13ULL, 6ULL};
+    text_replaced(
+        &(R2dTextCfg){.key = key, .text = s_stepped, .length = EMBED_SIZEOF(s_stepped) - 1u, .from = end, .to = end});
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 1u);
+    cli_check(
+        (EMBED_CALL(r2d_skeleton_clip.pasted_hold, R2dSkeletonEditorCfg, .key = key) == 1) &&
+            view_holds(key, "time 0 curve stepped\nroot.rotate(deg 0) curve linear\ntime 0.5\nroot.rotate(deg 0)"),
+        "Paste Keys Hold makes the curve between two equal values linear");
+    text_undone(key);
+    cli_check(view_holds(key, "time 0 curve stepped\nroot.rotate(deg 0)\ntime 1\n"),
+              "one undo takes back Paste Keys Hold");
+    text_undone(key);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+}
+
 // Ctrl+C keeps the first key of rotate, and Ctrl+V at frame 1 puts it there, selected. Ctrl+X takes the first key
 // out, and Ctrl+V at frame 0 puts it back. One undo takes back each edit
 static void clipboard_checked(Work *work, const WindowFrame *frame, const char *key)
@@ -1180,6 +1201,11 @@ static void clipboard_checked(Work *work, const WindowFrame *frame, const char *
                   plot_key_selected(1u),
               "Ctrl+C then Ctrl+V puts a copy of the key at the frame on show, and the copy is the selection");
     cli_check(undone(work, frame, key), "one undo takes back the paste");
+    cli_check((EMBED_CALL(r2d_skeleton_clip.pasted, R2dSkeletonEditorCfg, .key = key) == 1) &&
+                  !view_holds(key, "curve linear"),
+              "a paste leaves the curves of the keys");
+    text_undone(key);
+    paste_hold_checked(key);
     (void)EMBED_CALL(r2d_skeleton_graph.keyed, R2dSkeletonEditorCfg, .at = first);
     cli_check((key_typed(work, frame, "Mod+X") == (int)WORK_EDITED) && !view_holds(key, "deg 0)") &&
                   (EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u) != 0) &&

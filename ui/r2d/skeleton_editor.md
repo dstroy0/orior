@@ -1363,6 +1363,9 @@ Ctrl+V pastes the keys at the frame on show, and each keeps its time from the fi
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first
 key at its time has another curve, the pasted key takes a curve of its own.
 
+Paste Keys Hold of the menu Skeleton pastes the same keys. Where a pasted key has the values of the key before it, the
+curve between the two is then linear. The command has no hotkey at the start.
+
 The wheel over the ruler of the Dopesheet zooms its frames round the pointer. The view shows 2 frames at least. At most
 it shows 100 frames, or two times each frame of a longer animation. The wheel over the rows scrolls them. A right drag pans the frames left and
 right and the rows up and down, as Spine pans them. Alt with a right drag to the right zooms in, and to the left it

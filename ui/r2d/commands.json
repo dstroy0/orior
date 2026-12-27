@@ -230,6 +230,7 @@
         { "label": "menu.skeleton.simulate", "command": "simulate" },
         { "label": "menu.skeleton.deterministic", "command": "deterministic" },
         "-",
+        { "label": "menu.skeleton.paste-keys-hold", "command": "paste-keys-hold" },
         { "label": "menu.skeleton.select-previous-keys", "command": "select-previous-keys" },
         "-",
         { "label": "menu.skeleton.filter-rotate", "command": "filter-rotate" },

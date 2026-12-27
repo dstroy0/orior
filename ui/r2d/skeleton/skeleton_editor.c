@@ -941,6 +941,11 @@ int r2d_skeleton_clip_cut(const R2dSkeletonEditorCfg *args)
     return skeleton_move_clip_cut_called(&(SkeletonMoveCfg){.state = &s_state, .owns = &s_own, .args = args});
 }
 
+int r2d_skeleton_clip_pasted_hold(const R2dSkeletonEditorCfg *args)
+{
+    return skeleton_step_clip_pasted_hold(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
+}
+
 int r2d_skeleton_clip_pasted(const R2dSkeletonEditorCfg *args)
 {
     return skeleton_step_clip_pasted_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
