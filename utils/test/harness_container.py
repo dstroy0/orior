@@ -52,6 +52,9 @@ ENGINE_WAIT_S = 300
 ENGINE_POLL_S = 5
 # the parts of ui that each copy keeps of its own: what the build makes there, and the runs of the suites
 UI_RETAINED = ["cli/target", "gui/src-tauri/target", "test/runs"]
+# The parts of deps that no copy takes. They are git's history, the builds of Lean and of each library, and the clone
+# that MMgr takes for a build of its own
+DEPS_LEFT_OUT = [".git", ".lake", "/*/build", "/mmgr/deps/embedded_types"]
 MACOS_VERSION = "15"
 MACOS_RAM = "8G"
 MACOS_CORES = "4"
@@ -194,7 +197,7 @@ def linux_sync():
         "%s /host/src/cu/ /top/src/cu/" % copied,
         "%s /host/src/sims/ /top/src/sims/" % copied,
         "%s /host/includes/ /top/includes/" % copied,
-        "%s /host/deps/ /top/deps/" % copied,
+        "%s %s /host/deps/ /top/deps/" % (copied, " ".join("--exclude " + part for part in DEPS_LEFT_OUT)),
         "%s /host/examples/ /top/examples/" % copied,
         "%s /host/LICENSES/ /top/LICENSES/" % copied,
         "cp /host/LICENSE /top/LICENSE",
@@ -222,10 +225,11 @@ def synced(system):
         words = ["exec", name, "powershell", "-NoLogo", "-Command", windows_sync()]
     else:
         words = ["exec", name, "sh", "-c", linux_sync()]
-    print("%s: the tree copied in" % name, flush=True)
     ran = docker(words)
     if ran.returncode != 0:
-        print("%s: the copy ended %d" % (name, ran.returncode))
+        print("%s: the copy ended %d" % (name, ran.returncode), flush=True)
+    else:
+        print("%s: the tree copied in" % name, flush=True)
     return ran.returncode
 
 
