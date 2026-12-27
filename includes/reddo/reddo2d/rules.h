@@ -30,6 +30,7 @@
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "reddo2d.h"
+#include "statement.h"
 
 typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 
@@ -128,7 +129,10 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 //
 // The rules of the bytes of a record have no key. `bits` is the `when` of a field, the bits of a flag, or the number of
 // a code or of a type of timeline. `from` is the `with` of a field, and `other` is its `in`. `first` is 0 for a field
-// that the first record does not have, and `apart`, `vertices`, `hull`, `more` and `part` are its other keys
+// that the first record does not have, and `apart`, `vertices`, `hull`, `more` and `part` are its other keys.
+//
+// `type` is the STATEMENT_* of the value of a row, and `table` is the table of its words. `place` is the place of
+// that value among the values or the texts of its record
 typedef struct
 {
     unsigned int statement;
@@ -143,6 +147,9 @@ typedef struct
     unsigned int first;
     unsigned int apart;
     unsigned int line;
+    unsigned int type;
+    unsigned int table;
+    unsigned int place;
     double fallback;
     double scale;
     double vertices;
@@ -157,7 +164,8 @@ typedef struct
 } Reddo2dRule;
 
 // A record: its name, the member of the file that holds it, the word of its type, and the second name of that member.
-// Each is empty for none. Then the place of its first rule, the count of its rules, and its line
+// Each is empty for none. Then the place of its first rule, the count of its rules, and its line. Last are the place of
+// its first key, the count of its keys, and the count of its values
 typedef struct
 {
     char name[REDDO2D_RULE_BYTES];
@@ -167,9 +175,26 @@ typedef struct
     unsigned int first_rule;
     unsigned int rules;
     unsigned int line;
+    unsigned int first_key;
+    unsigned int keys;
+    unsigned int values;
 } Reddo2dRuleRecord;
 
-// A ruleset as the read gives it: its name, its version, and its two tables, each with its count and its room
+// the values of a record at most, which have a default each
+#define REDDO2D_RULE_VALUES 32u
+
+// A ruleset as the read gives it: its name, its version, and its two tables, each with its count and its room.
+//
+// Then comes what a read of statements takes from the rows of each record (statement.h). `keys` has a key for each row
+// before the first timeline of its record, and one more for the second name of its member. `defaults` has
+// REDDO2D_RULE_VALUES defaults for each record. The place of a value is the count of the values before it in its
+// record. A record with a type shares the places of the record of its name that has none, which comes before it.
+//
+// `taken` has a place for each default. A value that the text leaves out takes the value at that place, and its default
+// where the place is its own
+//
+// `words` has the words of each record `words`, in the order of the file, with their count. A row of the kind word with
+// no such record is a name
 typedef struct
 {
     char name[REDDO2D_RULE_BYTES];
@@ -180,6 +205,13 @@ typedef struct
     Reddo2dRule *rules;
     unsigned int rules_count;
     unsigned int rules_room;
+    StatementKey *keys;
+    unsigned int keys_count;
+    double *defaults;
+    unsigned char *taken;
+    StatementWords *words;
+    unsigned int words_count;
+    const char **members;
 } Reddo2dRules;
 
 // A ruleset that comes with the program: the name of its file without `.rrs`, and its text of `size` bytes. The table

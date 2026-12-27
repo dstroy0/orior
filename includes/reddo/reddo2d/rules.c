@@ -156,16 +156,33 @@ unsigned int reddo2d_rules_counted(const Reddo2dRulesCfg *args)
 unsigned long long reddo2d_rules_bytes(const Reddo2dRulesCfg *args)
 {
     const Reddo2dRules *const rules = args->rules_read;
+    // a row has two keys at most
     return rules_table_bytes(rules->records_room, sizeof(Reddo2dRuleRecord)) +
-           rules_table_bytes(rules->rules_room, sizeof(Reddo2dRule));
+           rules_table_bytes(rules->rules_room, sizeof(Reddo2dRule)) +
+           rules_table_bytes(2ULL * rules->rules_room, sizeof(StatementKey)) +
+           rules_table_bytes((unsigned long long)rules->records_room * REDDO2D_RULE_VALUES, sizeof(double)) +
+           rules_table_bytes((unsigned long long)rules->records_room * REDDO2D_RULE_VALUES, sizeof(unsigned char)) +
+           rules_table_bytes(rules->records_room, sizeof(StatementWords)) +
+           rules_table_bytes(rules->rules_room, sizeof(const char *));
 }
 
 void reddo2d_rules_laid(const Reddo2dRulesCfg *args)
 {
     Reddo2dRules *const rules = args->rules;
-    unsigned char *const cell = (unsigned char *)args->cell;
+    unsigned char *cell = (unsigned char *)args->cell;
     rules->records = (Reddo2dRuleRecord *)(void *)cell;
-    rules->rules = (Reddo2dRule *)(void *)(cell + rules_table_bytes(rules->records_room, sizeof(Reddo2dRuleRecord)));
+    cell += rules_table_bytes(rules->records_room, sizeof(Reddo2dRuleRecord));
+    rules->rules = (Reddo2dRule *)(void *)cell;
+    cell += rules_table_bytes(rules->rules_room, sizeof(Reddo2dRule));
+    rules->keys = (StatementKey *)(void *)cell;
+    cell += rules_table_bytes(2ULL * rules->rules_room, sizeof(StatementKey));
+    rules->defaults = (double *)(void *)cell;
+    cell += rules_table_bytes((unsigned long long)rules->records_room * REDDO2D_RULE_VALUES, sizeof(double));
+    rules->taken = cell;
+    cell += rules_table_bytes((unsigned long long)rules->records_room * REDDO2D_RULE_VALUES, sizeof(unsigned char));
+    rules->words = (StatementWords *)(void *)cell;
+    cell += rules_table_bytes(rules->records_room, sizeof(StatementWords));
+    rules->members = (const char **)(void *)cell;
 }
 
 // The first rule of the scope of the next rule of the last record. The scope begins after the last timeline of the
@@ -426,6 +443,153 @@ static unsigned int rules_statement_read(Reddo2dRules *rules, const char *text, 
     return (answer == REDDO2D_READ) ? rules_rule_read(rules, text, statement, words, count, line) : answer;
 }
 
+// The table of the words of each record `words`, from its lines of `code`. The code of a word is its place there
+static void rules_words_put(Reddo2dRules *rules)
+{
+    rules->words_count = 0u;
+    for (unsigned int at = 0u; at < rules->records_count; at += 1u)
+    {
+        const Reddo2dRuleRecord *const record = &rules->records[at];
+        if (!rules_same(record->name, "words"))
+        {
+            continue;
+        }
+        unsigned int count = 0u;
+        for (unsigned int each = record->first_rule; each < (record->first_rule + record->rules); each += 1u)
+        {
+            const Reddo2dRule *const code = &rules->rules[each];
+            // a word whose code is not the next one ends the table
+            const int next = (code->statement == REDDO2D_RULE_CODE) && (code->bits == count) &&
+                             ((record->first_rule + count) == each);
+            rules->members[each] = code->member;
+            count += next ? 1u : 0u;
+        }
+        rules->words[rules->words_count] = (StatementWords){&rules->members[record->first_rule], count};
+        rules->words_count += 1u;
+    }
+}
+
+// the table of the words of the key `key`, REDDO2D_NONE where the ruleset has none
+static unsigned int rules_words_found(const Reddo2dRules *rules, const char *key)
+{
+    unsigned int found = REDDO2D_NONE;
+    unsigned int table = 0u;
+    for (unsigned int at = 0u; (found == REDDO2D_NONE) && (at < rules->records_count); at += 1u)
+    {
+        const int words = rules_same(rules->records[at].name, "words");
+        found = (words && rules_same(rules->records[at].at, key)) ? table : found;
+        table += words ? 1u : 0u;
+    }
+    return found;
+}
+
+// The type and the table of words of the row `rule`. A word with no table is a name
+static void rules_typed(const Reddo2dRules *rules, Reddo2dRule *rule)
+{
+    static const unsigned char s_types[] = {STATEMENT_NUMBER, STATEMENT_TRUTH, STATEMENT_WORD, STATEMENT_TEXT,
+                                            STATEMENT_COLOR,  STATEMENT_DARK,  STATEMENT_NAME, STATEMENT_NAME,
+                                            STATEMENT_LIST,   STATEMENT_LIST};
+    _Static_assert((sizeof(s_types) / sizeof(s_types[0])) == (REDDO2D_RULE_NAMES + 1u),
+                   "rules.c: each kind of a row must have its type");
+    const int word = rule->kind == REDDO2D_RULE_WORD;
+    const unsigned int table = word ? rules_words_found(rules, rule->key) : 0u;
+    const int named = table == REDDO2D_NONE;
+    rule->type = named ? STATEMENT_NAME : s_types[rule->kind];
+    rule->table = named ? 0u : table;
+}
+
+// the row of the key or of the member `word` among the rows of `record` before the rule `end`, NULL where none has it
+static const Reddo2dRule *rules_row(const Reddo2dRules *rules, const Reddo2dRuleRecord *record, unsigned int end,
+                                    const char *word, int member)
+{
+    for (unsigned int at = record->first_rule; at < end; at += 1u)
+    {
+        const Reddo2dRule *const row = &rules->rules[at];
+        if ((row->statement == REDDO2D_RULE_ROW) && rules_same(member ? row->member : row->key, word))
+        {
+            return row;
+        }
+    }
+    return NULL;
+}
+
+// The default of the row `rule`. The default of a word is its code
+static double rules_default(const Reddo2dRules *rules, const Reddo2dRule *rule)
+{
+    double fallback = rule->fallback;
+    for (unsigned int at = 0u; (rule->type == STATEMENT_WORD) && (at < rules->words[rule->table].count); at += 1u)
+    {
+        fallback = rules_same(rules->words[rule->table].words[at], rule->fallback_word) ? (double)at : fallback;
+    }
+    return fallback;
+}
+
+// The keys and the defaults of the record `at` from its rows. The answer is REDDO2D_READ, or REDDO2D_TABLE_FULL for a
+// record with more values than REDDO2D_RULE_VALUES
+static unsigned int rules_keys_put(Reddo2dRules *rules, unsigned int at)
+{
+    Reddo2dRuleRecord *const record = &rules->records[at];
+    double *const defaults = &rules->defaults[(size_t)at * REDDO2D_RULE_VALUES];
+    unsigned char *const taken = &rules->taken[(size_t)at * REDDO2D_RULE_VALUES];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = defaults, .val = 0, .bytes = REDDO2D_RULE_VALUES * sizeof(double));
+    for (unsigned int place = 0u; place < REDDO2D_RULE_VALUES; place += 1u)
+    {
+        // a place is below REDDO2D_RULE_VALUES, which a byte holds
+        taken[place] = (unsigned char)place;
+    }
+    // a record with a type has the places of the record of its name with no type
+    const unsigned int shared = (record->type[0] == '\0')
+                                    ? REDDO2D_NONE
+                                    : EMBED_CALL(reddo2d_rules_record, Reddo2dRulesCfg, .rules_read = rules,
+                                                 .name = record->name, .at = record->at, .type = "");
+    const Reddo2dRuleRecord *const whole = (shared < at) ? &rules->records[shared] : NULL;
+    record->first_key = rules->keys_count;
+    unsigned int values = (whole != NULL) ? whole->values : 0u;
+    unsigned int texts = 0u;
+    const unsigned int end = record->first_rule + record->rules;
+    for (unsigned int each = record->first_rule;
+         (each < end) && (rules->rules[each].statement != REDDO2D_RULE_TIMELINE); each += 1u)
+    {
+        Reddo2dRule *const rule = &rules->rules[each];
+        if (rule->statement != REDDO2D_RULE_ROW)
+        {
+            continue;
+        }
+        rules_typed(rules, rule);
+        const int valued = rule->type <= STATEMENT_WORD;
+        const int text = rule->type == STATEMENT_TEXT;
+        const Reddo2dRule *const same = (valued && (whole != NULL))
+                                            ? rules_row(rules, whole, whole->first_rule + whole->rules, rule->key, 0)
+                                            : NULL;
+        rule->place = valued ? values : (text ? texts : 0u);
+        rule->place = (same != NULL) ? same->place : rule->place;
+        values += (valued && (same == NULL)) ? 1u : 0u;
+        texts += text ? 1u : 0u;
+        if (rule->place >= REDDO2D_RULE_VALUES)
+        {
+            return REDDO2D_TABLE_FULL;
+        }
+        if (valued)
+        {
+            // the row of the member in `from` comes before this one, as rules_checked holds
+            const Reddo2dRule *const from =
+                (rule->from[0] != '\0') ? rules_row(rules, record, each, rule->from, 1) : NULL;
+            defaults[rule->place] = (from != NULL) ? defaults[from->place] : rules_default(rules, rule);
+            // a place is below REDDO2D_RULE_VALUES, which a byte holds
+            taken[rule->place] = (unsigned char)((from != NULL) ? from->place : rule->place);
+        }
+        // a place, a type and a table of words each fit a byte: a ruleset has less than 256 records `words`
+        const StatementKey key = {rule->member, (unsigned char)rule->place, (unsigned char)rule->type,
+                                  (unsigned char)rule->table};
+        rules->keys[rules->keys_count] = key;
+        rules->keys[rules->keys_count + 1u] = (StatementKey){rule->other, key.place, key.type, key.words};
+        rules->keys_count += (rule->other[0] != '\0') ? 2u : 1u;
+    }
+    record->values = values;
+    record->keys = rules->keys_count - record->first_key;
+    return REDDO2D_READ;
+}
+
 unsigned int reddo2d_rules_read(const Reddo2dRulesCfg *args)
 {
     Reddo2dRules *const rules = args->rules;
@@ -459,6 +623,16 @@ unsigned int reddo2d_rules_read(const Reddo2dRulesCfg *args)
     // a file with no record gives no name of its own to a refusal, and thus the end checks the head too
     const int headed = (rules->name[0] != '\0') && (rules->version[0] != '\0');
     answer = ((answer == REDDO2D_READ) && !headed) ? REDDO2D_NO_HEAD : answer;
+    rules->keys_count = 0u;
+    if (answer == REDDO2D_READ)
+    {
+        rules_words_put(rules);
+    }
+    for (unsigned int record = 0u; (answer == REDDO2D_READ) && (record < rules->records_count); record += 1u)
+    {
+        answer = rules_keys_put(rules, record);
+        line = rules->records[record].line;
+    }
     if ((answer != REDDO2D_READ) && (args->line_out != NULL))
     {
         *args->line_out = line;

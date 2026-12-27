@@ -11,12 +11,15 @@
 // the blanks that end a word of a link
 static const char s_blanks[] = " \t\r\n";
 
-// the values that `given` leaves out taken from `from`
-static void skeleton_values_filled(double *value, unsigned int given, const double *from, unsigned int count)
+// The values that `given` leaves out, from the rules of their record. Each takes the value that its row names, or its
+// default. A row names a value before its own, which is whole by then
+static void skeleton_values_filled(double *value, unsigned int given, const SkeletonRules *ruled, unsigned int count)
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        value[at] = ((given & (1u << at)) != 0u) ? value[at] : from[at];
+        const unsigned int from = ruled->taken[at];
+        const double left_out = (from == at) ? ruled->defaults[at] : value[from];
+        value[at] = ((given & (1u << at)) != 0u) ? value[at] : left_out;
     }
 }
 
@@ -94,8 +97,7 @@ static unsigned int skeleton_bones_resolved(Reddo2dSkeleton *skeleton, unsigned 
             *line_out = bone->line;
             return REDDO2D_NAME_UNKNOWN;
         }
-        skeleton_values_filled(bone->value, bone->given, skeleton_rules(SKELETON_RULES_BONE)->defaults,
-                               REDDO2D_BONE_VALUES);
+        skeleton_values_filled(bone->value, bone->given, skeleton_rules(SKELETON_RULES_BONE), REDDO2D_BONE_VALUES);
     }
     return REDDO2D_READ;
 }
@@ -132,21 +134,8 @@ static unsigned int skeleton_constraints_resolved(Reddo2dSkeleton *skeleton, con
         {
             return answer;
         }
-        skeleton_values_filled(constraint->value, constraint->given, skeleton_rules(SKELETON_RULES_IK + kind)->defaults,
+        skeleton_values_filled(constraint->value, constraint->given, skeleton_rules(SKELETON_RULES_IK + kind),
                                REDDO2D_CONSTRAINT_VALUES);
-        // a mix of y left out takes the mix of x
-        const unsigned int mix_x =
-            (kind == REDDO2D_CONSTRAINT_TRANSFORM) ? REDDO2D_TRANSFORM_MIX_X : REDDO2D_PATH_MIX_X;
-        if (((kind == REDDO2D_CONSTRAINT_TRANSFORM) || (kind == REDDO2D_CONSTRAINT_PATH)) &&
-            ((constraint->given & (1u << (mix_x + 1u))) == 0u))
-        {
-            constraint->value[mix_x + 1u] = constraint->value[mix_x];
-        }
-        if ((kind == REDDO2D_CONSTRAINT_TRANSFORM) &&
-            ((constraint->given & (1u << REDDO2D_TRANSFORM_MIX_SCALE_Y)) == 0u))
-        {
-            constraint->value[REDDO2D_TRANSFORM_MIX_SCALE_Y] = constraint->value[REDDO2D_TRANSFORM_MIX_SCALE_X];
-        }
     }
     return REDDO2D_READ;
 }
@@ -325,7 +314,7 @@ unsigned int skeleton_attachment_headed(const Reddo2dSkeleton *skeleton, Reddo2d
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = attachment->path, .src = attachment->name,
                    .bytes = REDDO2D_CHAIN_BYTES);
     }
-    skeleton_values_filled(attachment->value, attachment->given, skeleton_rules(SKELETON_RULES_ATTACHMENT)->defaults,
+    skeleton_values_filled(attachment->value, attachment->given, skeleton_rules(SKELETON_RULES_ATTACHMENT),
                            REDDO2D_ATTACHMENT_VALUES);
     // An attachment that gives no color takes the color of its type in Spine, and the editor draws it in that
     // color. A placeholder has no rules of its own
@@ -484,8 +473,7 @@ static unsigned int skeleton_slots_resolved(Reddo2dSkeleton *skeleton, unsigned 
         *line_out = slot->line;
         answer = (place == REDDO2D_NONE) ? REDDO2D_NAME_UNKNOWN : REDDO2D_READ;
         slot->bone = REDDO2D_SKELETON_INDEX(place);
-        skeleton_values_filled(slot->value, slot->given, skeleton_rules(SKELETON_RULES_SLOT)->defaults,
-                               REDDO2D_SLOT_VALUES);
+        skeleton_values_filled(slot->value, slot->given, skeleton_rules(SKELETON_RULES_SLOT), REDDO2D_SLOT_VALUES);
     }
     return answer;
 }
@@ -505,8 +493,7 @@ unsigned int skeleton_run_resolved(Reddo2dSkeleton *skeleton, const char *text)
         unsigned int cut = 0u;
         const unsigned int place = skeleton_front(skeleton, bone->name, REDDO2D_SKELETON_BONE, &cut);
         bone->parent = (place == REDDO2D_NONE) ? REDDO2D_NONE : REDDO2D_SKELETON_INDEX(place);
-        skeleton_values_filled(bone->value, bone->given, skeleton_rules(SKELETON_RULES_BONE)->defaults,
-                               REDDO2D_BONE_VALUES);
+        skeleton_values_filled(bone->value, bone->given, skeleton_rules(SKELETON_RULES_BONE), REDDO2D_BONE_VALUES);
     }
     const unsigned int answer = skeleton_slots_resolved(skeleton, &line);
     return (answer == REDDO2D_READ) ? skeleton_constraints_resolved(skeleton, text, &line) : answer;

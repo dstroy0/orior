@@ -299,6 +299,13 @@ static void records_checked(void)
         defaults_checked(skeleton_rules(SKELETON_RULES_IK + kind)->defaults, s_constraint_defaults[kind],
                          REDDO2D_CONSTRAINT_VALUES, "the defaults of a constraint in its rules");
     }
+    const unsigned char *const transform = skeleton_rules(SKELETON_RULES_IK + REDDO2D_CONSTRAINT_TRANSFORM)->taken;
+    const unsigned char *const path = skeleton_rules(SKELETON_RULES_IK + REDDO2D_CONSTRAINT_PATH)->taken;
+    cli_check((transform[REDDO2D_TRANSFORM_MIX_Y] == REDDO2D_TRANSFORM_MIX_X) &&
+                  (transform[REDDO2D_TRANSFORM_MIX_SCALE_Y] == REDDO2D_TRANSFORM_MIX_SCALE_X) &&
+                  (path[REDDO2D_PATH_MIX_Y] == REDDO2D_PATH_MIX_X),
+              "a mix of y that the text leaves out takes the mix of x");
+    cli_check(transform[REDDO2D_TRANSFORM_MIX_X] == REDDO2D_TRANSFORM_MIX_X, "a mix of x takes its own default");
     defaults_checked(skeleton.events[0].value, s_event_defaults, REDDO2D_EVENT_VALUES, "the defaults of an event");
     defaults_checked(skeleton_rules(SKELETON_RULES_ATTACHMENT)->defaults, s_attachment, REDDO2D_ATTACHMENT_VALUES,
                      "the defaults of an attachment");

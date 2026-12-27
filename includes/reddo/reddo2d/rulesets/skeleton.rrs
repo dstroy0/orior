@@ -418,10 +418,6 @@ code shear 1
 code shearx 1
 code sheary 1
 
-record words at unit
-code px 0
-code deg 1
-
 record words at inherit
 code normal 0
 code onlyTranslation 1
@@ -487,3 +483,7 @@ code pingpong 3
 code onceReverse 4
 code loopReverse 5
 code pingpongReverse 6
+
+record words at unit
+code px 0
+code deg 1

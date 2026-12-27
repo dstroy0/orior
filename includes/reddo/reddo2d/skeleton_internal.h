@@ -6,6 +6,7 @@
 // skeleton_statement.c, skeleton_attachment.c, skeleton_resolve.c, skeleton_animation.c)
 #ifndef REDDO2D_SKELETON_INTERNAL_H
 #define REDDO2D_SKELETON_INTERNAL_H
+#include "rules.h"
 #include "skeleton.h"
 #include "statement.h"
 
@@ -39,16 +40,16 @@ _Static_assert(REDDO2D_CONSTRAINT_VALUES <= 32u, "the values of a record must fi
 #define SKELETON_RULES_ATTACHMENT 11u
 #define SKELETON_RULES_REGION 12u
 #define SKELETON_RULES 19u
-// the keys and the values of a record at most
-#define SKELETON_RULES_KEYS 26u
-#define SKELETON_RULES_VALUES REDDO2D_CONSTRAINT_VALUES
+_Static_assert(REDDO2D_CONSTRAINT_VALUES <= REDDO2D_RULE_VALUES, "the values of a record must fit those of a ruleset");
 
-// The rules of a record: its keys with their count, and the default of each of its values
+// The rules of a record, in the tables of the ruleset (rules.h). First are its keys with their count, and then the
+// default of each of its values. Last is the place of the value that each one takes where the text leaves it out
 typedef struct
 {
-    StatementKey keys[SKELETON_RULES_KEYS + 1u];
+    const StatementKey *keys;
     unsigned int count;
-    double defaults[SKELETON_RULES_VALUES];
+    const double *defaults;
+    const unsigned char *taken;
 } SkeletonRules;
 
 // whether the program has the ruleset of a skeleton: 1, or 0 (skeleton_rules.c)
