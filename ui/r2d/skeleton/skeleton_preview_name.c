@@ -30,10 +30,11 @@ void r2d_skeleton_preview_name_found(const R2dSkeletonPreviewNameCfg *args)
         for (unsigned int entry = 0u; entry < held->count; entry += 1u)
         {
             const char *const name = args->names_read[track][entry];
-            const unsigned int place = (name[0] != '\0')
-                                           ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
-                                                        .skeleton_read = args->skeleton_read, .name = name)
-                                           : REDDO2D_NONE;
+            const unsigned int place =
+                (name[0] != '\0')
+                    ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = args->skeleton_read,
+                                 .name = name, .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_ANIMATION))
+                    : REDDO2D_NONE;
             const int animation =
                 (place != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_ANIMATION);
             held->entries[entry].play.animation = animation ? REDDO2D_SKELETON_INDEX(place) : REDDO2D_NONE;

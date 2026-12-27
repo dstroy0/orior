@@ -313,6 +313,87 @@ static void refusals_checked(void)
     cli_check(refused("skeleton s\nbone \"a\n", REDDO2D_UNKNOWN, 2u), "a quote that does not close is a refusal");
 }
 
+// the text of names that two kinds share, and of names with blanks, commas and brackets
+static const char s_shared[] = "skeleton t\n"
+                               "bone root\n"
+                               "bone \"root.my arm\" length 10\n"
+                               "slot \"root.my arm.a (b)\" attachment \"my, hat\"\n"
+                               "transform sway bones \"root.my arm\" target root\n"
+                               "physics sway bone root rotate 1\n"
+                               "physics alone bone root rotate 1\n"
+                               "slider walk animation walk\n"
+                               "event walk\n"
+                               "skin walk bones root transform sway physics alone sway\n"
+                               "attachment \"root.my arm.a (b).my, hat\" region width 4 height 4\n"
+                               "end\n"
+                               "animation walk\n"
+                               "time 0\n"
+                               "\"root.my arm\".rotate(10)\n"
+                               "\"root.my arm.a (b)\".attachment(\"my, hat\")\n"
+                               "transform sway.mix(0.5)\n"
+                               "physics sway.mix(0.25)\n"
+                               "sway.wind(2)\n"
+                               "alone.wind(3)\n"
+                               "walk.time(1)\n"
+                               "event walk\n"
+                               "end\n"
+                               "animation \"run (fast), left\"\n"
+                               "end\n";
+
+// the target of the key of the timeline `timeline` with the first value `value`, REDDO2D_NONE for none
+static unsigned int keyed_of(unsigned int timeline, double value)
+{
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < s_skeleton.count.keys; at += 1u)
+    {
+        const Reddo2dKey *const key = &s_skeleton.keys[at];
+        found = ((key->timeline == timeline) && near(key->value[0], value)) ? key->target : found;
+    }
+    return found;
+}
+
+// the place of the thing that `name` names in the scope `scope`
+static unsigned int scoped(const char *name, unsigned int scope)
+{
+    return EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .name = name,
+                      .scopes = REDDO2D_SCOPE_BIT(scope));
+}
+
+static void names_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check((read_of(s_shared, &line) == REDDO2D_READ) && (s_skeleton.count.keys == 8u),
+              "a slider, an event, a skin and an animation can share a name, and so can two kinds of constraint");
+    const unsigned int turned = scoped("sway", REDDO2D_SCOPE_CONSTRAINT(REDDO2D_CONSTRAINT_TRANSFORM));
+    const unsigned int sprung = scoped("sway", REDDO2D_SCOPE_CONSTRAINT(REDDO2D_CONSTRAINT_PHYSICS));
+    const unsigned int slid = scoped("walk", REDDO2D_SCOPE_CONSTRAINT(REDDO2D_CONSTRAINT_SLIDER));
+    cli_check((turned != REDDO2D_NONE) && (sprung != REDDO2D_NONE) && (turned != sprung) &&
+                  (keyed_of(REDDO2D_TIMELINE_MIX, 0.5) == turned) && (keyed_of(REDDO2D_TIMELINE_MIX, 0.25) == sprung),
+              "a key with the kind of its constraint goes to that constraint");
+    cli_check(
+        (keyed_of(REDDO2D_TIMELINE_WIND, 2.0) == sprung) && (keyed_of(REDDO2D_TIMELINE_TIME, 1.0) == slid) &&
+            (s_skeleton.constraints[REDDO2D_SKELETON_INDEX(slid)].target == scoped("walk", REDDO2D_SCOPE_ANIMATION)),
+        "a timeline that one kind has needs no kind before the name");
+    const Reddo2dSkin *const skin = &s_skeleton.skins[0];
+    const unsigned int *const links = &s_skeleton.links[skin->first_link];
+    cli_check((skin->links == 4u) && (links[0] == place_of("root")) && (links[1] == turned) &&
+                  (links[2] == place_of("alone")) && (links[3] == sprung),
+              "each list of a skin names the constraints of its kind");
+    cli_check((keyed_of(REDDO2D_TIMELINE_ROTATE, 10.0) == place_of("root.my arm")) &&
+                  same(s_skeleton.slots[0].name, "root.my arm.a (b)") &&
+                  same(s_skeleton.attachments[0].name, "my, hat") &&
+                  same(s_skeleton.animations[1].name, "run (fast), left"),
+              "a name in quotes holds its blanks, its commas and its brackets");
+    cli_check(refused("skeleton s\nbone a\ntransform b bones a target a\nphysics b bone a\nanimation w\ntime 0\n"
+                      "b.mix(1)\nend\n",
+                      REDDO2D_TWICE, 7u),
+              "a key whose name alone names two constraints is a refusal");
+    cli_check(refused("skeleton s\nbone a\nanimation w\nend\nanimation w\nend\n", REDDO2D_TWICE, 5u),
+              "two animations of one name are a refusal");
+    cli_check(refused("skeleton s\nbone \"a b\"\nanimation w\ntime 0\na b.rotate(1)\nend\n", REDDO2D_UNKNOWN, 5u),
+              "a name with a blank and no quotes is a refusal");
+}
+
 // the keys of the long animation, and the bytes of the text of each at most
 #define CHECK_LONG_KEYS 100000u
 #define CHECK_LONG_BYTES 48u
@@ -379,5 +460,6 @@ int program_main(int word_count, char **words)
     animation_checked();
     long_checked();
     refusals_checked();
+    names_checked();
     return cli_on_check();
 }

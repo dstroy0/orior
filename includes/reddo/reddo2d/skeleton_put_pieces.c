@@ -537,8 +537,9 @@ static int pieces_names_freed(const Reddo2dSkeletonCfg *args)
             pieces_name_found(args, pieces_record_line(skeleton, own->place), name) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = own->name, .bytes = REDDO2D_CHAIN_BYTES) != 0);
         changes[at] = changed ? 1u : 0u;
-        taken = taken || (changed && (EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
-                                                 .name = name) != REDDO2D_NONE));
+        taken =
+            taken || (changed && (EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                             .name = name, .scopes = REDDO2D_SCOPE_BIT(own->scope)) != REDDO2D_NONE));
     }
     for (unsigned int at = 0u; taken && (at < count); at += 1u)
     {

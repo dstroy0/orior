@@ -211,8 +211,8 @@ static unsigned int skeleton_event_key(SkeletonRead *read, const StatementWord *
     {
         return answer;
     }
-    const unsigned int place =
-        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name);
+    const unsigned int place = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                          .name = name, .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_EVENT));
     if ((place == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(place) != REDDO2D_SKELETON_EVENT))
     {
         return REDDO2D_NAME_UNKNOWN;
@@ -259,9 +259,10 @@ static unsigned int skeleton_folder_key(SkeletonRead *read, const StatementWord 
     {
         char name[REDDO2D_CHAIN_BYTES];
         const unsigned int answer = statement_name_set(name, words[at]);
-        const unsigned int place = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
-                                                                         .skeleton_read = skeleton, .name = name)
-                                                            : REDDO2D_NONE;
+        const unsigned int place =
+            (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                                  .name = name, .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CHAIN))
+                                     : REDDO2D_NONE;
         if ((place == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(place) != REDDO2D_SKELETON_SLOT))
         {
             return (answer != REDDO2D_READ) ? answer : REDDO2D_NAME_UNKNOWN;
@@ -308,8 +309,9 @@ static unsigned int skeleton_key_attached(const SkeletonRead *read, const Reddo2
 {
     const unsigned int answer = statement_name_set(key->name, skeleton_argument(chain, 0u));
     const int skinned = (chain->arguments > 2u) && statement_word_is(skeleton_argument(chain, 1u), "skin");
-    const unsigned int found = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = read->skeleton,
-                                          .name = skinned ? chain->argument[2] : "default");
+    const unsigned int found =
+        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = read->skeleton,
+                   .name = skinned ? chain->argument[2] : "default", .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_SKIN));
     *at_out = skinned ? 3u : 1u;
     if ((found == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(found) != REDDO2D_SKELETON_SKIN))
     {
@@ -462,54 +464,86 @@ static unsigned int skeleton_values_read(const SkeletonRead *read, const Reddo2d
     return (!whole || (alpha && ((key->value[0] < 0.0) || (key->value[0] > 1.0)))) ? REDDO2D_RANGE : REDDO2D_READ;
 }
 
-// A key of a timeline: the chain of the line, read against the names. The words after its brackets give its own
-// curve. The answer is REDDO2D_READ, or a refusal
+// The place of the thing that the key `line` is about, for the timeline `timeline`. The answer is REDDO2D_READ with the
+// place in `place_out`, REDDO2D_NAME_UNKNOWN where nothing has the name, or REDDO2D_UNKNOWN where the timeline is not
+// one of the thing. It is REDDO2D_TWICE where the name alone names two constraints with that timeline
+static unsigned int skeleton_key_named(const Reddo2dSkeleton *skeleton, const SkeletonKeyLine *line,
+                                       unsigned int timeline, unsigned int *place_out)
+{
+    const SkeletonTimeline *const rule = &s_rules[timeline];
+    const int constrained = rule->kind == REDDO2D_SKELETON_CONSTRAINT;
+    const unsigned int own = (line->kind != REDDO2D_NONE) ? REDDO2D_SCOPE_BIT(line->kind) : ~0u;
+    unsigned int kinds = 0u;
+    *place_out = REDDO2D_NONE;
+    for (unsigned int kind = 0u; constrained && (kind < REDDO2D_CONSTRAINT_KINDS); kind += 1u)
+    {
+        const unsigned int found =
+            ((rule->constraints & own & REDDO2D_SCOPE_BIT(kind)) != 0u)
+                ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = line->name,
+                             .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CONSTRAINT(kind)))
+                : REDDO2D_NONE;
+        *place_out = (found != REDDO2D_NONE) ? found : *place_out;
+        kinds += (found != REDDO2D_NONE) ? 1u : 0u;
+    }
+    if (!constrained && (line->kind == REDDO2D_NONE))
+    {
+        const unsigned int found = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                              .name = line->name, .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CHAIN));
+        const int fits = (found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == rule->kind);
+        *place_out = fits ? found : REDDO2D_NONE;
+        kinds = fits ? 1u : 0u;
+    }
+    if (kinds != 0u)
+    {
+        return (kinds == 1u) ? REDDO2D_READ : REDDO2D_TWICE;
+    }
+    const unsigned int other =
+        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = line->name,
+                   .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CHAIN) | REDDO2D_SCOPE_CONSTRAINTS);
+    return (other != REDDO2D_NONE) ? REDDO2D_UNKNOWN : REDDO2D_NAME_UNKNOWN;
+}
+
+unsigned int skeleton_key_target(const Reddo2dSkeleton *skeleton, const SkeletonKeyLine *line)
+{
+    const char *const open = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line->verb, .cap = line->rest, .byte = '(');
+    // the bracket lies inside the statement
+    const unsigned int length = (open != NULL) ? (unsigned int)(open - line->verb) : line->rest;
+    Reddo2dChain chain;
+    unsigned int place = REDDO2D_NONE;
+    const int read =
+        EMBED_CALL(reddo2d_chain.read, Reddo2dChainCfg, .text = line->verb, .length = length, .verbs = s_timelines,
+                   .verbs_count = SKELETON_TIMELINES, .chain_out = &chain) == REDDO2D_READ;
+    return (read && (skeleton_key_named(skeleton, line, chain.verb, &place) == REDDO2D_READ)) ? place : REDDO2D_NONE;
+}
+
+// A key of a timeline: the start of the line, and then the words in its brackets. The words after its brackets give its
+// own curve. The answer is REDDO2D_READ, or a refusal
 static unsigned int skeleton_chain_key(SkeletonRead *read, const StatementWord *words, unsigned int count,
                                        const char *line, unsigned int whole)
 {
     const Reddo2dSkeleton *const skeleton = read->skeleton;
-    const char *const close = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line, .cap = whole, .byte = ')');
-    // the bracket, where found, lies inside the line
-    const unsigned int length = (close != NULL) ? (unsigned int)(close - line) + 1u : whole;
-    unsigned int tail = count;
-    for (unsigned int at = count; at > 0u; at -= 1u)
-    {
-        tail = (words[at - 1u].text >= (line + length)) ? (at - 1u) : tail;
-    }
-    Reddo2dChain chain;
-    unsigned int answer = EMBED_CALL(reddo2d_chain.read, Reddo2dChainCfg, .text = line, .length = length,
-                                     .names = skeleton->names, .names_count = skeleton->count.names,
-                                     .verbs = s_timelines, .verbs_count = SKELETON_TIMELINES, .chain_out = &chain);
-    if (answer == REDDO2D_UNKNOWN)
-    {
-        // a chain whose last link is a timeline names nothing before it
-        const char *const open = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = length, .byte = '(');
-        // the bracket, where found, lies inside the line
-        const unsigned int links = (open != NULL) ? (unsigned int)(open - line) : length;
-        const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line, .cap = links, .byte = '.');
-        // the dot lies inside the links of the line
-        const unsigned int verb = (dot != NULL) ? (unsigned int)(dot - line) + 1u : 0u;
-        const unsigned int alone =
-            EMBED_CALL(reddo2d_chain.read, Reddo2dChainCfg, .text = line + verb, .length = length - verb,
-                       .verbs = s_timelines, .verbs_count = SKELETON_TIMELINES, .chain_out = &chain);
-        return ((dot != NULL) && (alone == REDDO2D_READ)) ? REDDO2D_NAME_UNKNOWN : answer;
-    }
+    SkeletonKeyLine own;
+    unsigned int answer = skeleton_key_line(line, whole, &own);
     if (answer != REDDO2D_READ)
     {
         return answer;
     }
-    if (chain.name == REDDO2D_NONE)
+    const char *const close =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = own.verb, .cap = own.rest, .byte = ')');
+    const char *const end = (close != NULL) ? (close + 1) : (own.verb + own.rest);
+    unsigned int tail = count;
+    for (unsigned int at = count; at > 0u; at -= 1u)
     {
-        return REDDO2D_NAME_UNKNOWN;
+        tail = (words[at - 1u].text >= end) ? (at - 1u) : tail;
     }
-    const SkeletonTimeline *const rule = &s_rules[chain.verb];
-    const unsigned int kind = REDDO2D_SKELETON_KIND(chain.name);
-    const int constraint_fits =
-        (kind != REDDO2D_SKELETON_CONSTRAINT) ||
-        ((rule->constraints & (1u << skeleton->constraints[REDDO2D_SKELETON_INDEX(chain.name)].kind)) != 0u);
-    if ((kind != rule->kind) || !constraint_fits)
+    Reddo2dChain chain;
+    // the end of the brackets lies inside the line
+    answer = EMBED_CALL(reddo2d_chain.read, Reddo2dChainCfg, .text = own.verb, .length = (unsigned int)(end - own.verb),
+                        .verbs = s_timelines, .verbs_count = SKELETON_TIMELINES, .chain_out = &chain);
+    answer = (answer == REDDO2D_READ) ? skeleton_key_named(skeleton, &own, chain.verb, &chain.name) : answer;
+    if (answer != REDDO2D_READ)
     {
-        return REDDO2D_UNKNOWN;
+        return answer;
     }
     Reddo2dKey *const key = skeleton_key_put(read);
     if (key == NULL)

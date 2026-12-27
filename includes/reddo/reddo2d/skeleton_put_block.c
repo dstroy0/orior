@@ -148,14 +148,15 @@ int skeleton_put_block_taken(Reddo2dSkeleton *skeleton, unsigned int place)
 }
 
 // The name `name` of the block at the place `place` put into the table of names, which has room for it. Each later
-// block of its kind has the place after. 1, or 0 where another record has the name
+// block of its kind has the place after. 1, or 0 where another block of its kind has the name
 static int block_name_put(Reddo2dSkeleton *skeleton, unsigned int place, const char *name)
 {
+    Reddo2dNameKey come = {.place = place, .scope = skeleton_scope(skeleton, place)};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = come.name, .src = name, .bytes = REDDO2D_CHAIN_BYTES);
     unsigned int now = 0u;
     for (unsigned int at = 0u; at < skeleton->count.names; at += 1u)
     {
-        const int order = (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = skeleton->names[at].name, .other = name,
-                                          .bytes = REDDO2D_CHAIN_BYTES);
+        const int order = skeleton_name_order(&skeleton->names[at], &come);
         if (order == 0)
         {
             return 0;
@@ -170,8 +171,7 @@ static int block_name_put(Reddo2dSkeleton *skeleton, unsigned int place, const c
     }
     EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &skeleton->names[now + 1u], .src = &skeleton->names[now],
                .bytes = (skeleton->count.names - now) * sizeof(Reddo2dNameKey));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = skeleton->names[now].name, .src = name, .bytes = REDDO2D_CHAIN_BYTES);
-    skeleton->names[now].place = place;
+    skeleton->names[now] = come;
     skeleton->count.names += 1u;
     return 1;
 }

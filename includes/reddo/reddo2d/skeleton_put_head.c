@@ -6,12 +6,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
 
-// the order of two names, each REDDO2D_CHAIN_BYTES bytes
-static int head_name_order(const char *one, const char *other)
-{
-    return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = REDDO2D_CHAIN_BYTES);
-}
-
 unsigned int skeleton_put_head_found(const Reddo2dSkeleton *skeleton, unsigned int line)
 {
     unsigned int found = REDDO2D_NONE;
@@ -28,16 +22,18 @@ unsigned int skeleton_put_head_found(const Reddo2dSkeleton *skeleton, unsigned i
 }
 
 // The name of the record at `place` in the table of names made `name`. The names between its old place and its new one
-// move by one. 1, or 0 where another record has the name
+// move by one. 1, or 0 where another record of its kind has the name
 static int head_named(Reddo2dSkeleton *skeleton, unsigned int place, const char *name)
 {
     Reddo2dNameKey *const names = skeleton->names;
+    Reddo2dNameKey come = {.place = place, .scope = skeleton_scope(skeleton, place)};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = come.name, .src = name, .bytes = REDDO2D_CHAIN_BYTES);
     unsigned int old = 0u;
     unsigned int now = 0u;
     for (unsigned int at = 0u; at < skeleton->count.names; at += 1u)
     {
         const int own = names[at].place == place;
-        const int order = head_name_order(names[at].name, name);
+        const int order = skeleton_name_order(&names[at], &come);
         if (!own && (order == 0))
         {
             return 0;
@@ -55,8 +51,7 @@ static int head_named(Reddo2dSkeleton *skeleton, unsigned int place, const char 
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &names[old], .src = &names[old + 1u],
                    .bytes = (now - old) * sizeof(Reddo2dNameKey));
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = names[now].name, .src = name, .bytes = REDDO2D_CHAIN_BYTES);
-    names[now].place = place;
+    names[now] = come;
     return 1;
 }
 
@@ -67,7 +62,8 @@ static unsigned int head_skin_put(const Reddo2dSkeletonCfg *args, Reddo2dSkeleto
     Reddo2dSkeleton *const skeleton = args->skeleton;
     Reddo2dSkin *const old = &skeleton->skins[at];
     Reddo2dSkin *const come = &made->skins[0];
-    const int named = head_name_order(old->name, come->name) == 0;
+    const int named =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = old->name, .other = come->name, .bytes = REDDO2D_CHAIN_BYTES) == 0;
     unsigned int line = 0u;
     const unsigned int answer = skeleton_skins_resolved(made, args->text, &line);
     if ((answer != REDDO2D_READ) || (!named && (args->way != REDDO2D_PIECES_RENAME)) ||

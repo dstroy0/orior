@@ -64,8 +64,8 @@ unsigned int skeleton_read_graph_shown_at(const SkeletonReadCfg *args)
     for (unsigned int at = 0u; at < args->state->graph->shown_count; at += 1u)
     {
         const int same = (args->state->graph->shown_curves[at] == args->timeline) &&
-                         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->state->graph->shown_records[at], .other = args->record,
-                                    .cap = REDDO2D_CHAIN_BYTES);
+                         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->state->graph->shown_records[at],
+                                    .other = args->record, .cap = REDDO2D_CHAIN_BYTES);
         found = same ? at : found;
     }
     return found;
@@ -127,7 +127,7 @@ float skeleton_read_moment(const SkeletonReadCfg *args)
 unsigned int skeleton_read_foot(const SkeletonReadCfg *args)
 {
     return (args->state->graph->tab == R2D_SKELETON_EDITOR_GRAPH) ? R2D_SKELETON_EDITOR_GRAPH
-                                                                   : R2D_SKELETON_EDITOR_DOPESHEET;
+                                                                  : R2D_SKELETON_EDITOR_DOPESHEET;
 }
 
 R2dSkeletonFootRowCfg skeleton_read_foot_rows(const SkeletonReadCfg *args)
@@ -136,7 +136,8 @@ R2dSkeletonFootRowCfg skeleton_read_foot_rows(const SkeletonReadCfg *args)
     return (R2dSkeletonFootRowCfg){.graph_read = graph ? args->state->graph->graph : NULL,
                                    .sheet_read = args->state->dopesheet->sheet,
                                    .count = graph ? args->state->graph->graph_rows : args->state->dopesheet->sheet_rows,
-                                   .first = graph ? args->state->graph->graph_first : args->state->dopesheet->sheet_first,
+                                   .first =
+                                       graph ? args->state->graph->graph_first : args->state->dopesheet->sheet_first,
                                    .graph_keys = args->state->graph->graph_keys,
                                    .sheet_keys = args->state->dopesheet->keys};
 }
@@ -149,8 +150,9 @@ unsigned int skeleton_read_animation_found(const SkeletonReadCfg *args)
 
 int skeleton_read_mark_held(const SkeletonReadCfg *args)
 {
-    return EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->state->dopesheet->marks, .count = args->state->dopesheet->mark_count,
-                      .bytes = sizeof(args->state->dopesheet->marks[0]), .name = args->mark, .wide = 1);
+    return EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = args->state->dopesheet->marks,
+                      .count = args->state->dopesheet->mark_count, .bytes = sizeof(args->state->dopesheet->marks[0]),
+                      .name = args->mark, .wide = 1);
 }
 
 unsigned int skeleton_read_sheet_record_found(const SkeletonReadCfg *args)
@@ -162,9 +164,10 @@ unsigned int skeleton_read_sheet_record_found(const SkeletonReadCfg *args)
 
 R2dSkeletonSheetViewCfg skeleton_read_sheet_view_read(const SkeletonReadCfg *args)
 {
-    return (R2dSkeletonSheetViewCfg){.view = {.from = args->state->dopesheet->sheet_view[0], .across = args->state->dopesheet->sheet_view[1]},
-                                     .frames = args->state->play->span.frames,
-                                     .most = R2D_SKELETON_FRAMES_MOST};
+    return (R2dSkeletonSheetViewCfg){
+        .view = {.from = args->state->dopesheet->sheet_view[0], .across = args->state->dopesheet->sheet_view[1]},
+        .frames = args->state->play->span.frames,
+        .most = R2D_SKELETON_FRAMES_MOST};
 }
 
 void skeleton_read_sheet_viewed(const SkeletonReadCfg *args)
@@ -185,9 +188,10 @@ R2dSkeletonTimelineShown skeleton_read_timeline_shown(const SkeletonReadCfg *arg
 
 int skeleton_read_animation_shown(const SkeletonReadCfg *args)
 {
-    return (args->state->tree->tree[args->row].kind == REDDO2D_TREE_ANIMATION) && (args->state->play->span.frames != 0u) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->state->tree->tree[args->row].name, .other = args->state->play->span.name,
-                      .cap = REDDO2D_CHAIN_BYTES);
+    return (args->state->tree->tree[args->row].kind == REDDO2D_TREE_ANIMATION) &&
+           (args->state->play->span.frames != 0u) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->state->tree->tree[args->row].name,
+                      .other = args->state->play->span.name, .cap = REDDO2D_CHAIN_BYTES);
 }
 
 int skeleton_read_synced(const SkeletonReadCfg *args)

@@ -8,9 +8,10 @@
 // the place of the skin with the name `name` in `skeleton`, REDDO2D_NONE where no skin has it
 static unsigned int skin_named(const Reddo2dSkeleton *skeleton, const char *name)
 {
-    const unsigned int found = (name[0] != '\0') ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
-                                                              .skeleton_read = skeleton, .name = name)
-                                                 : REDDO2D_NONE;
+    const unsigned int found = (name[0] != '\0')
+                                   ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                                .name = name, .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_SKIN))
+                                   : REDDO2D_NONE;
     return ((found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == REDDO2D_SKELETON_SKIN))
                ? REDDO2D_SKELETON_INDEX(found)
                : REDDO2D_NONE;

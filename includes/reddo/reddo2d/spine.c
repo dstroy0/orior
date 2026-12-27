@@ -31,14 +31,18 @@ static unsigned long long spine_table_bytes(unsigned long long count, unsigned l
     return ((count * size) + 7ULL) & ~7ULL;
 }
 
-// the order of two records by their names in Spine
+// the order of two records by their names in Spine, and of two constraints of one name by their kinds
 static int spine_record_order(const void *left, const void *right)
 {
     const SpineRecord *const left_record = (const SpineRecord *)left;
     const SpineRecord *const right_record = (const SpineRecord *)right;
     const embed_iword order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = left_record->name, .other = right_record->name,
                                          .bytes = REDDO2D_CHAIN_BYTES);
-    return (order < 0) ? -1 : ((order > 0) ? 1 : 0);
+    if (order != 0)
+    {
+        return (order < 0) ? -1 : 1;
+    }
+    return (left_record->kind < right_record->kind) ? -1 : ((left_record->kind > right_record->kind) ? 1 : 0);
 }
 
 // The version of the import from the member `spine` of the head `skeleton`, as SPINE_VERSION gives it. A version after

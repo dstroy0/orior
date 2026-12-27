@@ -106,7 +106,7 @@ int reddo2d_edit_constraint_made(const Reddo2dEditCfg *args)
     const int slider = args->kind == REDDO2D_CONSTRAINT_SLIDER;
     mmgr_line_put(args->out, s_constraint_kinds[args->kind]);
     mmgr_line_ch(args->out, ' ');
-    mmgr_line_put(args->out, name);
+    statement_name_put(args->out, name);
     if (args->count != 0u)
     {
         mmgr_line_put(args->out, (physics || slider) ? " bone" : " bones");

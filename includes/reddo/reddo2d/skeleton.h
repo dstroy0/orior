@@ -59,6 +59,28 @@ typedef struct
 #define REDDO2D_SKELETON_KIND(place_) ((place_) >> 24u)
 #define REDDO2D_SKELETON_INDEX(place_) ((place_) & 0xffffffu)
 
+// The scopes of the table of names. Two things of one scope do not share a name, and two of different scopes can. The
+// bones and the `slot` records share the scope of the chains. Each kind of constraint has a scope, and so do the
+// events, the skins and the animations, in the order of the kinds above. REDDO2D_SCOPE_BIT is the bit of a scope
+#define REDDO2D_SCOPE_CHAIN 0u
+#define REDDO2D_SCOPE_CONSTRAINT(kind_) (1u + (kind_))
+#define REDDO2D_SCOPE_EVENT 6u
+#define REDDO2D_SCOPE_SKIN 7u
+#define REDDO2D_SCOPE_ANIMATION 8u
+#define REDDO2D_SCOPES 9u
+#define REDDO2D_SCOPE_BIT(scope_) (1u << (scope_))
+#define REDDO2D_SCOPE_CONSTRAINTS 0x3eu
+// the bits of the scopes that a name of the kind `kind` can have
+EMBED_INLINE unsigned int skeleton_kind_scopes(unsigned int kind)
+{
+    if (kind <= REDDO2D_SKELETON_CONSTRAINT)
+    {
+        return (kind == REDDO2D_SKELETON_CONSTRAINT) ? REDDO2D_SCOPE_CONSTRAINTS
+                                                     : REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CHAIN);
+    }
+    return REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_EVENT + (kind - REDDO2D_SKELETON_EVENT));
+}
+
 // The values of a bone. `inherit` is a code of REDDO2D_INHERIT_*, and `color` is 0xRRGGBBAA
 #define REDDO2D_BONE_X 0u
 #define REDDO2D_BONE_Y 1u
@@ -657,7 +679,8 @@ unsigned int reddo2d_skeleton_pieces_put(const Reddo2dSkeletonCfg *args);
 // gives for the counts of `skeleton_read`, and the tables of the copy have no more room. With `counts`, the cell and
 // the tables have the room of those, each at the count of `skeleton_read` or more
 void reddo2d_skeleton_copied(const Reddo2dSkeletonCfg *args);
-// The place in the table of names of the thing that `name` names, REDDO2D_NONE where none has it
+// The place in the table of names of the thing that `name` names, REDDO2D_NONE where none has it. `scopes` has the bits
+// of the scopes that the search looks in, from the first scope on, and 0 looks in each
 unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args);
 // The attachment of `skeleton_read` in the skin `skin` and the `slot` `slot` whose name is `name`, by a binary search,
 // REDDO2D_NONE where none has it
@@ -691,6 +714,7 @@ struct Reddo2dSkeletonCfg
     unsigned int pieces_count;
     unsigned int way;
     const char *name;
+    unsigned int scopes;
     unsigned int skin;
     unsigned int slot;
     unsigned int timeline;

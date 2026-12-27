@@ -13,6 +13,7 @@
 // `slot`. Where an edit gives a vertex other bones, its offsets go into the world of the setup pose, and back onto each
 // new bone
 #include "edit_mesh_internal.h"
+#include "skeleton_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -144,7 +145,7 @@ unsigned int edit_key_carried(const Reddo2dEditCfg *args, const EditKeysRun *run
     }
     const StatementLine line = statement_line(args->text, args->length, at);
     const char *const front = args->text + at;
-    const char *const open = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = '(');
+    const char *const open = skeleton_key_bracket(line);
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ')');
     if ((open == NULL) || (close == NULL))

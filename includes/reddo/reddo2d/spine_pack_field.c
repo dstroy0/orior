@@ -79,6 +79,12 @@ unsigned int spine_pack_record(const SpinePack *pack, const char *at, const char
                       .type = type);
 }
 
+unsigned int spine_pack_list(const SpinePack *pack, const char *name)
+{
+    const unsigned int whole = spine_pack_record(pack, name, "");
+    return (whole != REDDO2D_NONE) ? whole : spine_pack_record(pack, name, name);
+}
+
 SpineRules spine_pack_rules(const SpinePack *pack, unsigned int record)
 {
     SpineRules rules = {NULL, 0u};
@@ -315,7 +321,7 @@ static unsigned int pack_place(SpinePack *pack, SpinePackItem *item, const Reddo
     const unsigned int length = (node != 0u) ? (unsigned int)(token->end - token->start)
                                              : (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fallback,
                                                                         .cap = REDDO2D_RULE_BYTES);
-    const unsigned int list = spine_pack_record(pack, field->other, "");
+    const unsigned int list = spine_pack_list(pack, field->other);
     const unsigned int found = spine_pack_found(pack->names, pack->names_count, text, length, list);
     spine_pack_refused(pack, found == REDDO2D_NONE, REDDO2D_NAME_UNKNOWN);
     if (found == REDDO2D_NONE)
@@ -334,15 +340,15 @@ unsigned int spine_pack_placed(SpinePack *pack, const char *list, unsigned int n
 {
     const CfgJsonToken *const token = &pack->json.tokens[node];
     // a name of the JSON is far inside an unsigned int
-    const unsigned int found =
-        spine_pack_found(pack->names, pack->names_count, pack->json.text + token->start,
-                         (unsigned int)(token->end - token->start), spine_pack_record(pack, list, ""));
+    const unsigned int found = spine_pack_found(pack->names, pack->names_count, pack->json.text + token->start,
+                                                (unsigned int)(token->end - token->start), spine_pack_list(pack, list));
     spine_pack_refused(pack, found == REDDO2D_NONE, REDDO2D_NAME_UNKNOWN);
     return (found == REDDO2D_NONE) ? 0u : pack->names[found].place;
 }
 
-// The places of each name of the lists of names of `item`, as one list with its count
-static void pack_gathered(SpinePack *pack, const SpinePackItem *item, const Reddo2dRule *field)
+// The places of each name of the lists of names of `item`, as one list with its count. Each member is the kind of its
+// names
+static void pack_gathered(SpinePack *pack, const SpinePackItem *item)
 {
     unsigned int count = 0u;
     for (unsigned int pass = 0u; pass < 2u; pass += 1u)
@@ -356,7 +362,7 @@ static void pack_gathered(SpinePack *pack, const SpinePackItem *item, const Redd
             count += (pass == 0u) ? spine_count(&pack->json, array) : 0u;
             for (unsigned int name = 0u; (pass != 0u) && (name < spine_count(&pack->json, array)); name += 1u)
             {
-                spine_pack_varint(pack, spine_pack_placed(pack, field->other, element));
+                spine_pack_varint(pack, spine_pack_placed(pack, row->member, element));
                 element = pack->json.tokens[element].next;
             }
         }
@@ -778,7 +784,7 @@ static void pack_field(SpinePack *pack, SpineRules fields, unsigned int at, Spin
         pack_typed(pack, item, found);
         break;
     case REDDO2D_FIELD_GATHERED:
-        pack_gathered(pack, item, field);
+        pack_gathered(pack, item);
         break;
     case REDDO2D_FIELD_MAPS:
         pack_maps(pack, fields, at, found);

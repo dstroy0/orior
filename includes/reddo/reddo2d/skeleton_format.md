@@ -58,8 +58,19 @@ of the longest front of the attachment's chain. The rest of the chain is the nam
 A bone comes after its parent. A bone takes from its parent through the matrix of the parent alone, as its `inherit`
 gives it. A value that a bone leaves out takes the default of Spine.
 
-Bones, `slot` records, constraints, skins, events and animations share one table of names. Thus two of them must not share a
-name.
+Two things of one kind must not share a name, and the bones and the `slot` records count as one kind here. Things of
+different kinds can share a name, as in Spine. Each of `ik`, `transform`, `path`, `physics` and `slider` is a kind.
+
+A name can hold blanks, commas and brackets. It then stands in double quotes, and so does the name before the timeline
+of a key. A name holds no double quote and no tab.
+
+```
+bone "root.left arm" x 4
+animation "run fast"
+time 0
+"root.left arm".rotate(deg 20)
+end
+```
 
 ## The bounds
 
@@ -399,6 +410,14 @@ A key is a chain: the name of a bone, a `slot` or a constraint, a dot, the timel
 values of a bone go from its setup pose, as Spine gives them. A turn, a place and a shear add to the setup pose, and a
 scale multiplies it. A timeline holds the setup pose before its first key.
 
+Where two constraints of different kinds have one name, a key of one gives its kind first. The kind can stand before
+the name of each other constraint too. A timeline that one of the two kinds has, such as `wind`, needs no kind.
+
+```
+transform sway.mix(0.5)
+physics sway.mix(0.25)
+```
+
 | Of | Timeline | Values |
 |---|---|---|
 | a bone | `rotate` | `deg` or `rad` and the turn |
@@ -510,7 +529,7 @@ the name of the skeleton. The preview only plays: the edits are in the skeleton 
 | `REDDO2D_NUMBER` | a word is not a number, a truth or a color |
 | `REDDO2D_RANGE` | a number is past its range, or a time comes before the time before it |
 | `REDDO2D_TEXT_LONG` | a line, a name or a chain passes its bound |
-| `REDDO2D_TWICE` | a name, or an attachment of a `slot` in a skin, comes twice |
+| `REDDO2D_TWICE` | a name comes twice in its kind, or an attachment of a `slot` comes twice in a skin. The same holds for the name of a key that names two constraints |
 | `REDDO2D_NAME_UNKNOWN` | a chain or a name names nothing, or a bone comes before its parent |
 | `REDDO2D_BLOCK` | a block stays open, or `end` comes at the top |
 | `REDDO2D_BUDGET` | a result passes its budget |

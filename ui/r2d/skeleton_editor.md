@@ -561,7 +561,8 @@ press selects those nodes:
   thing has. A bone takes what is under it with it, and the keys of it. The copies become the selection. A node with no
   option takes its copy at once, with no pane. A root bone takes no Duplicate.
 - **Rename** (`edit_tree_rename.c`): each statement and each key that names the node takes the new name. The pane asks
-  for each selected node in turn. It stays open where the name is that of another thing.
+  for each selected node in turn. It stays open where another thing of its kind has the name. Things of different kinds
+  can have one name, and a name can have blanks, as in Spine.
 - **Delete** (`edit_tree_delete.c`): what names the node goes too. The pane shows the count of the constraints, the
   linked meshes and the attachment keys that go. The weights of a bone go to the other bones of each vertex. The first
   root bone and the skin `default` take no Delete. A selected key of the Dopesheet takes the key `Delete` first. With

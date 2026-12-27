@@ -120,6 +120,40 @@ unsigned int skeleton_walked(SkeletonRead *read, unsigned int at, unsigned int t
 // The string of a record put into the table of strings of `skeleton`, from its place `at` in the text `text`, with its
 // new place in `at`. A place of 0 is no text. 1, or 0 where the table has no room (skeleton.c)
 int skeleton_string_put(Reddo2dSkeleton *skeleton, const char *text, unsigned int *at, unsigned int length);
+// The start of the statement of a key: its name, its timeline and its bracket. `kind` is the kind of a constraint that
+// stands before the name, REDDO2D_NONE for none. The name goes from `from` to before `end`, with its quotes, and `name`
+// has its bytes. `verb` is the first byte of the timeline, and `rest` is the count of the bytes from there on
+typedef struct
+{
+    unsigned int kind;
+    const char *from;
+    const char *end;
+    const char *verb;
+    unsigned int rest;
+    char name[REDDO2D_CHAIN_BYTES];
+} SkeletonKeyLine;
+// The start of the statement of the `length` bytes at `text` into `line`. A statement with no name has an empty one.
+// The answer is REDDO2D_READ, REDDO2D_TEXT_LONG, or REDDO2D_UNKNOWN for a blank before the bracket
+// (skeleton_key_line.c)
+unsigned int skeleton_key_line(const char *text, unsigned int length, SkeletonKeyLine *line);
+// the bracket after the timeline of the key `line`, NULL for none (skeleton_key_line.c)
+const char *skeleton_key_bracket(StatementLine line);
+// The place of the thing that the key `line` is about. It is REDDO2D_NONE where its name or its timeline names none. It
+// is REDDO2D_NONE too where the name alone names two constraints (skeleton_animation.c)
+unsigned int skeleton_key_target(const Reddo2dSkeleton *skeleton, const SkeletonKeyLine *line);
+// The word of the kind `kind` of a constraint, and the kind of the word `word`, REDDO2D_NONE for another word
+// (skeleton_key_line.c)
+const char *skeleton_constraint_word(unsigned int kind);
+unsigned int skeleton_constraint_kind(StatementWord word);
+// the scope of the name of the thing at `place` (skeleton_key_line.c)
+unsigned int skeleton_scope(const Reddo2dSkeleton *skeleton, unsigned int place);
+// whether a constraint of another kind has the name of the constraint `constraint` (skeleton_key_line.c)
+int skeleton_constraint_shared(const Reddo2dSkeleton *skeleton, unsigned int constraint);
+// The name of the constraint `constraint` onto `out` as a key gives it. Its kind comes first where another kind has the
+// name too (skeleton_key_line.c)
+void skeleton_constraint_put(VerbaLinea *out, const Reddo2dSkeleton *skeleton, unsigned int constraint);
+// the order of two keys of the table of names: by name, then by scope (skeleton.c)
+int skeleton_name_order(const void *left, const void *right);
 // The place of the thing of the kind `kind` that the longest front of `name` names, REDDO2D_NONE where none. The front
 // ends before a dot, and `cut_out` takes the length of the front (skeleton_resolve.c)
 unsigned int skeleton_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kind,

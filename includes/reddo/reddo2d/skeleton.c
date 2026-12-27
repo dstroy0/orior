@@ -23,7 +23,8 @@ static unsigned int skeleton_room(unsigned int count, unsigned int bound)
 }
 
 // the counts of the records that one line with `count` words can begin, put on `counts`
-static void skeleton_line_counted(const StatementWord *words, unsigned int count, Reddo2dSkeletonCounts *counts)
+static void skeleton_line_counted(const char *line, const StatementWord *words, unsigned int count,
+                                  Reddo2dSkeletonCounts *counts)
 {
     const StatementWord first = words[0];
     const int path = statement_word_is(first, "path");
@@ -50,8 +51,11 @@ static void skeleton_line_counted(const StatementWord *words, unsigned int count
     counts->events += statement_word_is(first, "event") ? 1u : 0u;
     counts->animations += statement_word_is(first, "animation") ? 1u : 0u;
     counts->tags += statement_word_is(first, "tag") ? 1u : 0u;
-    // a key is an event of an animation, a folder of the draw order, or a chain, which holds a dot
+    // A key is an event of an animation, a folder of the draw order, or a chain, which holds a dot. A chain can begin
+    // with a name in quotes, or with the kind of its constraint
+    const int quoted = first.text != line;
     const int chained =
+        quoted || linked ||
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = first.text, .cap = first.length, .byte = '.') != NULL;
     const int foldered = statement_word_is(first, "draworder");
     counts->keys += (statement_word_is(first, "event") || foldered || chained) ? 1u : 0u;
@@ -83,7 +87,7 @@ unsigned int reddo2d_skeleton_counted(const Reddo2dSkeletonCfg *args)
         if ((line.length != 0u) && (line.length < REDDO2D_STATEMENT) &&
             (statement_words_split(line.text, line.length, words, &count) == REDDO2D_READ) && (count != 0u))
         {
-            skeleton_line_counted(words, count, &counts);
+            skeleton_line_counted(line.text, words, count, &counts);
         }
         at = line.next;
     }
@@ -201,11 +205,13 @@ unsigned int skeleton_walked(SkeletonRead *read, unsigned int at, unsigned int t
     return answer;
 }
 
-// the order of two keys by their names
-static int skeleton_name_order(const void *left, const void *right)
+int skeleton_name_order(const void *left, const void *right)
 {
-    return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ((const Reddo2dNameKey *)left)->name,
-                           .other = ((const Reddo2dNameKey *)right)->name, .bytes = REDDO2D_CHAIN_BYTES);
+    const Reddo2dNameKey *const one = (const Reddo2dNameKey *)left;
+    const Reddo2dNameKey *const other = (const Reddo2dNameKey *)right;
+    const int names =
+        (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name, .bytes = REDDO2D_CHAIN_BYTES);
+    return (names != 0) ? names : ((one->scope < other->scope) ? -1 : ((one->scope > other->scope) ? 1 : 0));
 }
 
 // The names of the records put in the table of names, each with the place of its record and its line in `lines`
@@ -236,6 +242,7 @@ static void skeleton_names_put(Reddo2dSkeleton *skeleton)
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = skeleton->names[at].name, .src = name,
                        .bytes = REDDO2D_CHAIN_BYTES);
             skeleton->names[at].place = REDDO2D_SKELETON_PLACE(which, each);
+            skeleton->names[at].scope = skeleton_scope(skeleton, skeleton->names[at].place);
             at += 1u;
         }
     }
@@ -635,8 +642,15 @@ void reddo2d_skeleton_copied(const Reddo2dSkeletonCfg *args)
 
 unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args)
 {
-    return EMBED_CALL(reddo2d_chain.found, Reddo2dChainCfg, .names = args->skeleton_read->names,
-                      .names_count = args->skeleton_read->count.names, .name = args->name);
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int scope = 0u; (found == REDDO2D_NONE) && (scope < REDDO2D_SCOPES); scope += 1u)
+    {
+        const int looks = (args->scopes == 0u) || ((args->scopes & REDDO2D_SCOPE_BIT(scope)) != 0u);
+        found = looks ? EMBED_CALL(reddo2d_chain.found, Reddo2dChainCfg, .names = args->skeleton_read->names,
+                                   .names_count = args->skeleton_read->count.names, .name = args->name, .scope = scope)
+                      : REDDO2D_NONE;
+    }
+    return found;
 }
 
 unsigned int reddo2d_skeleton_attachment(const Reddo2dSkeletonCfg *args)

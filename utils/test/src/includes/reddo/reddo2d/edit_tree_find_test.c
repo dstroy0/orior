@@ -126,11 +126,11 @@ static void judged_checked(void)
     static const char *const s_swap[2] = {"goal", "arm"};
     static const char *const s_same[2] = {"leg", "leg"};
     static const char *const s_taken[2] = {"goal", "goals"};
-    static const char *const s_wrong[2] = {"", "a b"};
+    static const char *const s_wrong[2] = {"", "a\"b"};
     cli_check(judges(bones, s_swap, 2u, "11") && judges(bones, s_same, 2u, "00") && judges(bones, s_taken, 2u, "11"),
               "two bones can take each other's names, and not the same name");
     cli_check(judges(bones, s_taken, 1u, "0") && judges(bones, s_wrong, 2u, "00"),
-              "a name of another thing, an empty name and a name with a blank do not fit");
+              "a name of another thing, an empty name and a name with a quote do not fit");
     static const char *const s_slot[1] = {"body"};
     cli_check(judges(bones, s_slot, 1u, "0"), "a bone does not take the name of a slot beside it");
     const unsigned int things[3] = {REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, 0u), placed("default"),

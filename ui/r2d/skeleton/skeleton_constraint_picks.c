@@ -25,9 +25,15 @@ void r2d_skeleton_constraint_picks_followed(const R2dSkeletonConstraintPicksCfg 
     {
         const char *const name = args->picks_read->names[at];
         const int picked = ((args->picks_read->picks >> at) & 1ULL) != 0ULL;
-        const unsigned int found = picked ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
-                                                       .skeleton_read = args->skeleton_read, .name = name)
-                                          : REDDO2D_NONE;
+        // Two constraints of different kinds can have one name. The one at the same place comes first
+        const int stays = picked && (at < args->skeleton_read->count.constraints) &&
+                          EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->skeleton_read->constraints[at].name,
+                                     .other = name, .cap = REDDO2D_CHAIN_BYTES);
+        const unsigned int named =
+            picked ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = args->skeleton_read,
+                                .name = name, .scopes = REDDO2D_SCOPE_CONSTRAINTS)
+                   : REDDO2D_NONE;
+        const unsigned int found = stays ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, at) : named;
         if ((found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == REDDO2D_SKELETON_CONSTRAINT))
         {
             const unsigned int place = REDDO2D_SKELETON_INDEX(found) % REDDO2D_CONSTRAINTS;

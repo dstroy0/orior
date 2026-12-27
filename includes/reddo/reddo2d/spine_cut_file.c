@@ -168,6 +168,7 @@ unsigned int spine_cut_parts_laid(SpineCut *cut, Reddo2dNameKey *keys, unsigned 
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         keys[at].place = at;
+        keys[at].scope = 0u;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = done, .val = 0u, .bytes = count);
     cut->parts = keys;

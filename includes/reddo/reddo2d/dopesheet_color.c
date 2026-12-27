@@ -40,7 +40,7 @@ static unsigned int color_byte(float channel)
 int dopesheet_color_statement(const Reddo2dDopesheetCfg *args, unsigned int timeline, float *values, VerbaLinea *out)
 {
     const unsigned int own = timeline - REDDO2D_TIMELINE_RGBA;
-    mmgr_line_put(out, args->skeleton_read->slots[args->slot].name);
+    statement_name_put(out, args->skeleton_read->slots[args->slot].name);
     mmgr_line_put(out, s_color_verbs[own]);
     if (timeline == REDDO2D_TIMELINE_ALPHA)
     {

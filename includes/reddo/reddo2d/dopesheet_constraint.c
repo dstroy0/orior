@@ -7,6 +7,7 @@
 //
 // The key takes the place of the key that the constraint has on the timeline at the frame. That key gives its curve
 #include "dopesheet_internal.h"
+#include "skeleton_internal.h"
 
 // The timelines of a constraint, from `mix` on. Their groups come after those of the events (dopesheet_event.c)
 #define CONSTRAINT_TIMELINES 11u
@@ -67,7 +68,7 @@ static int dopesheet_constraint_put(const Reddo2dDopesheetCfg *args, VerbaLinea 
 {
     const Reddo2dConstraint *const constraint = &args->skeleton_read->constraints[args->constraint];
     const unsigned int count = constraint_values(args);
-    statement_name_put(out, constraint->name);
+    skeleton_constraint_put(out, args->skeleton_read, args->constraint);
     mmgr_line_put(out, s_constraint_verbs[args->timeline - REDDO2D_TIMELINE_MIX]);
     for (unsigned int at = 0u; at < count; at += 1u)
     {

@@ -59,6 +59,8 @@ static const CheckSample s_samples[] = {
     {"4.3/owl", "owl-pro.json", "owl.atlas", "owl.png", "owl43"},
     {"4.3/raptor", "raptor-pro.json", "raptor.atlas", "raptor.png", "raptor43"},
     {"4.3/stretchyman", "stretchyman-pro.json", "stretchyman.atlas", "stretchyman.png", "stretchyman43"},
+    {"4.3/diamond", "diamond-pro.json", "diamond.atlas", "diamond.png", "diamond43"},
+    {"4.3/hero", "hero-pro.json", "hero.atlas", "hero.png", "hero43"},
     {"4.3/vine", "vine-pro.json", "vine.atlas", "vine.png", "vine43"}};
 
 // A skeleton of the shape of version 3.8. It has skins in a list and a curve as parts of the step. It has a `slot` with

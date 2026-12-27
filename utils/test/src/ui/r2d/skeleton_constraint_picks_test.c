@@ -39,6 +39,18 @@ int program_main(int word_count, char **words)
     cli_check((rows[0].selected == 1u) && (rows[1].selected == 0u) && (rows[2].selected == 0u) &&
                   (rows[3].selected == 1u),
               "the row of the constraint lights, and the other rows stay");
+    // two constraints of one name, and the later one is the selection
+    static Reddo2dConstraint s_constraints[2] = {{.name = "aim", .kind = REDDO2D_CONSTRAINT_TRANSFORM},
+                                                 {.name = "aim", .kind = REDDO2D_CONSTRAINT_PHYSICS}};
+    const Reddo2dSkeleton skeleton = {.constraints = s_constraints, .count = {.constraints = 2u}};
+    static R2dSkeletonConstraintPicks s_last;
+    alone.place = 1u;
+    alone.picks_out = &s_last;
+    r2d_skeleton_constraint_picks.alone(&alone);
+    EMBED_CALL(r2d_skeleton_constraint_picks.followed, R2dSkeletonConstraintPicksCfg, .skeleton_read = &skeleton,
+               .picks_read = &s_last, .picks_out = &s_picks);
+    cli_check(s_picks.picks == 2ULL, "the selection stays on its constraint where another kind has the name too");
+    alone.picks_out = &s_picks;
     alone.place = REDDO2D_NONE;
     r2d_skeleton_constraint_picks.alone(&alone);
     cli_check(s_picks.picks == 0ULL, "no constraint is an empty selection");

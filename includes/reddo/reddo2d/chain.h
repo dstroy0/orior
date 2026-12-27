@@ -27,11 +27,14 @@ typedef struct Reddo2dChainCfg Reddo2dChainCfg;
 #define REDDO2D_UNIT_MS 5u
 #define REDDO2D_UNIT_PERCENT 6u
 
-// A name that a file declares and the place of its record. The name fills REDDO2D_CHAIN_BYTES bytes, 0 after its end
+// A name that a file declares, the place of its record, and its scope. Two names of one scope differ, and two of
+// different scopes can be the same. A grammar with one scope has 0 for each name. The name fills REDDO2D_CHAIN_BYTES
+// bytes, 0 after its end
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
     unsigned int place;
+    unsigned int scope;
 } Reddo2dNameKey;
 
 // A row of the table of verbs of a grammar: the verb, 0 after its end, and the code that the grammar gives it. A table
@@ -63,16 +66,16 @@ typedef struct
 //
 // A refusal leaves the chain empty
 unsigned int reddo2d_chain_read(const Reddo2dChainCfg *args);
-// The place of the thing that `name` names among the keys, REDDO2D_NONE where none. Then the place of the parent of
-// `name`: the thing of the longest front of it before a dot, REDDO2D_NONE where no front names a thing
+// The place of the thing that `name` names among the keys of the scope `scope`, REDDO2D_NONE where none. Then the place
+// of the parent of `name`: the thing of the longest front of it before a dot, REDDO2D_NONE where no front names a thing
 unsigned int reddo2d_chain_found(const Reddo2dChainCfg *args);
 unsigned int reddo2d_chain_parent(const Reddo2dChainCfg *args);
 // The word `argument` of `chain_read` as a number from `low` to `high` into `value_out`. The answer is REDDO2D_READ,
 // REDDO2D_NUMBER for a word that is no number, or REDDO2D_RANGE for a number past its range
 unsigned int reddo2d_chain_number(const Reddo2dChainCfg *args);
-// `names_count` keys at `keys` put in the order of their names, through the room at `scratch`, which holds as many.
-// The answer is the place after the first of two keys with one name, 0 where no two share one. Then whether the rows
-// of `verbs` are in order with no row twice: 1, or 0
+// `names_count` keys at `keys` put in the order of their names and their scopes, through the room at `scratch`, which
+// holds as many. The answer is the place after the first of two keys with one name and one scope, 0 where no two share
+// one. Then whether the rows of `verbs` are in order with no row twice: 1, or 0
 unsigned int reddo2d_chain_names_sorted(const Reddo2dChainCfg *args);
 int reddo2d_chain_verbs_sorted(const Reddo2dChainCfg *args);
 
@@ -87,6 +90,7 @@ struct Reddo2dChainCfg
     Reddo2dChain *chain_out;
     const Reddo2dChain *chain_read;
     const char *name;
+    unsigned int scope;
     unsigned int argument;
     double low;
     double high;

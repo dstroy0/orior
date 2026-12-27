@@ -73,6 +73,8 @@ void spine_pack_varint(SpinePack *pack, unsigned int value);
 // The place of the record `bytes` at `at` of the type `type` in the ruleset. An empty `type` is a record with none. The
 // answer is REDDO2D_NONE where the ruleset has none
 unsigned int spine_pack_record(const SpinePack *pack, const char *at, const char *type);
+// The record `bytes` of the list `name`, or that of the type `name`
+unsigned int spine_pack_list(const SpinePack *pack, const char *name);
 // the rules of the record `record` whole, none for REDDO2D_NONE
 SpineRules spine_pack_rules(const SpinePack *pack, unsigned int record);
 // The type of the curve that begins at the key `node`: 0 for none, 1 for a step and 2 for a curve with handles. A node

@@ -41,11 +41,14 @@ typedef struct
     Reddo2dChain *chain;
 } ChainCtx;
 
-// the order of two keys by their names, and of two rows by their verbs
+// the order of two keys by their names and then by their scopes, and of two rows by their verbs
 static int chain_name_order(const void *left, const void *right)
 {
-    return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ((const Reddo2dNameKey *)left)->name,
-                           .other = ((const Reddo2dNameKey *)right)->name, .bytes = REDDO2D_CHAIN_BYTES);
+    const Reddo2dNameKey *const one = (const Reddo2dNameKey *)left;
+    const Reddo2dNameKey *const other = (const Reddo2dNameKey *)right;
+    const int names =
+        (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name, .bytes = REDDO2D_CHAIN_BYTES);
+    return (names != 0) ? names : ((one->scope < other->scope) ? -1 : ((one->scope > other->scope) ? 1 : 0));
 }
 
 static int chain_verb_order(const void *left, const void *right)
@@ -260,6 +263,7 @@ EMBED_INLINE unsigned int chain_named(const ChainCtx *args)
     {
         return REDDO2D_TEXT_LONG;
     }
+    front.scope = 0u;
     unsigned int verb_at = 0u;
     const char *dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = front.name, .cap = args->length, .byte = '.');
     while (dot != NULL)
@@ -329,6 +333,7 @@ unsigned int reddo2d_chain_found(const Reddo2dChainCfg *args)
     {
         return REDDO2D_NONE;
     }
+    sought.scope = args->scope;
     return EMBED_CALL(chain_key_found, ChainCtx, .names = args->names, .names_count = args->names_count,
                       .sought = &sought);
 }
@@ -344,6 +349,7 @@ unsigned int reddo2d_chain_parent(const Reddo2dChainCfg *args)
     {
         return REDDO2D_NONE;
     }
+    front.scope = args->scope;
     const char *dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = front.name, .cap = length, .byte = '.');
     while (dot != NULL)
     {

@@ -88,6 +88,22 @@ static unsigned int pack_default_found(const SpinePack *pack, const SpinePackLis
     return found;
 }
 
+// The record `bytes` of the type of the constraint `node` of the one list `list`. Two constraints of different types
+// can have one name, and thus each type is a list of names. A type with no record is REDDO2D_NONE
+static unsigned int pack_kind_listed(const SpinePack *pack, const SpinePackList *list, unsigned int node)
+{
+    const SpineRules rows = spine_record_rules(&pack->json, list->record);
+    const unsigned int type = spine_ruled_member(&pack->json, node, spine_rule_found(rows, "type"));
+    for (unsigned int kind = 0u; kind < REDDO2D_CONSTRAINT_KINDS; kind += 1u)
+    {
+        if (cfg_json_names(pack->json.text, &pack->json.tokens[type], spine_kind_words[kind]) != 0)
+        {
+            return spine_pack_list(pack, spine_kind_words[kind]);
+        }
+    }
+    return REDDO2D_NONE;
+}
+
 // The names of each list into `names`, or their count alone where `names` is NULL. The answer is the count. The default
 // skin has the place 0 where it has an attachment. It has no place where it has none, as the file then does not hold it
 static unsigned int pack_names_filled(const SpinePack *pack, SpinePackName *names)
@@ -101,6 +117,7 @@ static unsigned int pack_names_filled(const SpinePack *pack, SpinePackName *name
             continue;
         }
         const embed_bool skins = spine_same(pack->json.rules->records[record].at, "skin");
+        const embed_bool kinds = spine_same(pack->json.rules->records[record].at, "constraint");
         const unsigned int first = skins ? pack_default_found(pack, &list) : 0u;
         const embed_bool held = (first != 0u) && (spine_count(&pack->json, pack_attachments_found(pack, first)) != 0u);
         unsigned int place = held ? 1u : 0u;
@@ -118,9 +135,10 @@ static unsigned int pack_names_filled(const SpinePack *pack, SpinePackName *name
             {
                 const CfgJsonToken *const token = &pack->json.tokens[name];
                 // the text of the JSON is REDDO2D_FILE_BYTES at most, which an unsigned int holds
+                const unsigned int typed = kinds ? pack_kind_listed(pack, &list, node) : record;
                 names[count] = (SpinePackName){.text = pack->json.text + token->start,
                                                .length = (unsigned int)(token->end - token->start),
-                                               .list = record,
+                                               .list = typed,
                                                .place = fronted ? 0u : place,
                                                .node = node};
             }

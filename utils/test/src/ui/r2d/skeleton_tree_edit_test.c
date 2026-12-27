@@ -119,9 +119,9 @@ static void edits_checked(void)
     run_ended(&read);
     read = read_of(R2D_SKELETON_TREE_RENAME, 1u);
     read.name = "arm";
-    read.typed = "a b";
+    read.typed = "a..b";
     used(r2d_skeleton_tree_edit_put, &read, s_text, sizeof(s_text) - 1u);
-    cli_check(read.run.line == 0u, "a name with a blank changes nothing");
+    cli_check(read.run.line == 0u, "a name with an empty link changes nothing");
     run_ended(&read);
     read = read_of(R2D_SKELETON_TREE_DELETE, 2u);
     used(r2d_skeleton_tree_edit_put, &read, s_text, sizeof(s_text) - 1u);

@@ -68,8 +68,7 @@ static int star_is(const Reddo2dChain *chain, const char *text)
 }
 
 // the word `argument` of `chain` as a number from `low` to `high` into `value`: the answer of the read
-static unsigned int number_of(const Reddo2dChain *chain, unsigned int argument, double low, double high,
-                              double *value)
+static unsigned int number_of(const Reddo2dChain *chain, unsigned int argument, double low, double high, double *value)
 {
     return EMBED_CALL(reddo2d_chain.number, Reddo2dChainCfg, .chain_read = chain, .argument = argument, .low = low,
                       .high = high, .value_out = value);
@@ -103,8 +102,8 @@ static void chains_read_checked(void)
     cli_check((chain_of("translate(px 3 -2)", &chain) == REDDO2D_READ) && (chain.name == REDDO2D_NONE) &&
                   (chain.verb == VERB_TRANSLATE) && (chain.unit == REDDO2D_UNIT_PX) && (chain.arguments == 2u),
               "a verb alone has no name, and its two words follow the unit");
-    cli_check((chain_of("hero.arm.left.sleeve.attachment(sleeve-up)", &chain) == REDDO2D_READ) &&
-                  (chain.name == 3u) && (chain.verb == VERB_ATTACHMENT) && (chain.unit == REDDO2D_UNIT_NONE),
+    cli_check((chain_of("hero.arm.left.sleeve.attachment(sleeve-up)", &chain) == REDDO2D_READ) && (chain.name == 3u) &&
+                  (chain.verb == VERB_ATTACHMENT) && (chain.unit == REDDO2D_UNIT_NONE),
               "a chain whose name is a `slot` reads, with a word and no unit");
     cli_check(number_of(&chain, 0u, 0.0, 1.0, &value) == REDDO2D_NUMBER, "a name is no number");
     cli_check(number_of(&chain, 1u, 0.0, 1.0, &value) == REDDO2D_NUMBER, "a word past the words is no number");
@@ -151,7 +150,7 @@ int program_main(int word_count, char **words)
                          .name = "hero.arm") == 1u,
               "a name finds its own thing");
 
-    Reddo2dNameKey twice[2] = {{"hero", 0u}, {"hero", 1u}};
+    Reddo2dNameKey twice[2] = {{"hero", 0u, 0u}, {"hero", 1u, 0u}};
     cli_check(EMBED_CALL(reddo2d_chain.names_sorted, Reddo2dChainCfg, .keys = twice, .names_count = 2u,
                          .scratch = scratch) == 1u,
               "a name twice is found by the sort");

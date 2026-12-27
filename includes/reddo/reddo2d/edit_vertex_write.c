@@ -78,7 +78,7 @@ void edit_vertices_put(const Reddo2dEditCfg *args, const char *blank, unsigned i
         {
             const float *const own = &set->number[number + 1u + (3u * bone)];
             mmgr_line_ch(out, ' ');
-            mmgr_line_put(out, args->skeleton_read->bones[set->bone[weight + bone]].name);
+            statement_name_put(out, args->skeleton_read->bones[set->bone[weight + bone]].name);
             edit_number_put(out, own[0], EDIT_PLACE);
             edit_number_put(out, own[1], EDIT_PLACE);
             edit_number_put(out, own[2], EDIT_WEIGHT);

@@ -948,7 +948,7 @@ code noScale 3
 code noScaleOrReflection 4
 
 record bytes at timelines type ik
-field "" place in constraint
+field "" place in ik
 keys "" 0
 flag mix 1 nonzero
 flag mix 2 other
@@ -964,7 +964,7 @@ field softness float when 4
 field curve handles when 128
 
 record bytes at timelines type transform
-field "" place in constraint
+field "" place in transform
 keys "" 0
 field time float
 field mixRotate float
@@ -976,7 +976,7 @@ field mixShearY float
 field curve curve
 
 record bytes at timelines type path
-field "" place in constraint
+field "" place in path
 keys position 0
 field time float
 field value float
@@ -994,7 +994,7 @@ field curve curve
 
 # the place 0 is each physics constraint at once
 record bytes at timelines type physics
-field "" place in constraint more 1
+field "" place in physics more 1
 keys inertia 0
 field time float
 field value float
@@ -1027,7 +1027,7 @@ keys reset 8
 field time float
 
 record bytes at timelines type slider
-field "" place in constraint
+field "" place in slider
 keys time 0
 field time float
 field value float

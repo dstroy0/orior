@@ -246,6 +246,7 @@ static unsigned int game_names_sorted(Reddo2dGame *game, const CellOwner *owner,
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = game->names[at].name, .src = name,
                        .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES));
             game->names[at].place = place;
+            game->names[at].scope = 0u;
             at += 1u;
         }
     }

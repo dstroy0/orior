@@ -12,7 +12,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the bytes of an image name that no name of the file takes. A dot begins a new link of a chain
-#define IMAGE_REPLACED "\" \t\r\n(),.;"
+#define IMAGE_REPLACED "\"\t\r\n.;"
 
 // the names of an attachment: its `slot`, its own name, and the chain of the two
 typedef struct

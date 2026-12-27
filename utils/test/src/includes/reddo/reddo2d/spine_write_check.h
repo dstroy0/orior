@@ -54,6 +54,9 @@ static const CheckSample s_late_samples[] = {{"4.3/spineboy", "spineboy-pro.json
                                              {"4.3/stretchyman", "stretchyman-pro.json", "stretchyman43"},
                                              {"4.3/tank", "tank-pro.json", "tank43"},
                                              {"4.3/vine", "vine-pro.json", "vine43"},
+                                             {"4.3/diamond", "diamond-pro.json", "diamond43"},
+                                             {"4.3/hero", "hero-pro.json", "hero43"},
+                                             {"4.3/snowglobe", "snowglobe-pro.json", "snowglobe43"},
                                              {"4.3/dragon", "dragon-ess.json", "dragon43"}};
 
 // A skeleton with each kind of record. Two bones and two `slot` records have the link `hand`. One `time` gives a curve

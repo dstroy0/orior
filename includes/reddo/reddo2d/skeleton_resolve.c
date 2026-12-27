@@ -23,10 +23,11 @@ static void skeleton_values_filled(double *value, unsigned int given, const Skel
     }
 }
 
-// the place of the thing of the terminated `name`, REDDO2D_NONE where none has it
-static unsigned int skeleton_place(const Reddo2dSkeleton *skeleton, const char *name)
+// the place of the thing of the terminated `name` in the scopes of the bits `scopes`, REDDO2D_NONE where none has it
+static unsigned int skeleton_place(const Reddo2dSkeleton *skeleton, const char *name, unsigned int scopes)
 {
-    return EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name);
+    return EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name,
+                      .scopes = scopes);
 }
 
 unsigned int skeleton_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kind, unsigned int *cut_out)
@@ -42,7 +43,7 @@ unsigned int skeleton_front(const Reddo2dSkeleton *skeleton, const char *name, u
         // the dot lies inside the name, and the bytes from it to the end become 0
         length = (unsigned int)(dot - front);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = front + length, .val = 0, .bytes = REDDO2D_CHAIN_BYTES - length);
-        const unsigned int place = skeleton_place(skeleton, front);
+        const unsigned int place = skeleton_place(skeleton, front, REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CHAIN));
         if ((place != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(place) == kind))
         {
             *cut_out = length;
@@ -54,14 +55,22 @@ unsigned int skeleton_front(const Reddo2dSkeleton *skeleton, const char *name, u
 }
 
 // The links from `first`, `count` of them, each a place of a word in the text, found as the places of the things that
-// they name. A thing must be of a kind of the bits of `kinds`. The answer is REDDO2D_READ, REDDO2D_TEXT_LONG, or
+// they name. A thing must be of a kind of the bits of `kinds`. A link of a skin has the row of its key in its top bits.
+// A key other than `bones` is the kind of a constraint. The answer is REDDO2D_READ, REDDO2D_TEXT_LONG, or
 // REDDO2D_NAME_UNKNOWN
 static unsigned int skeleton_links_found(Reddo2dSkeleton *skeleton, const char *text, unsigned int first,
                                          unsigned int count, unsigned int kinds)
 {
     for (unsigned int at = first; at < (first + count); at += 1u)
     {
-        const char *const word = text + skeleton->links[at];
+        const unsigned int row = skeleton->links[at] >> STATEMENT_LINK_BITS;
+        const char *const word = text + (skeleton->links[at] & STATEMENT_LINK_PLACE);
+        const char *const key = (row != 0u) ? skeleton_rules(SKELETON_RULES_SKIN)->keys[row].word : "";
+        // the word of a key is below REDDO2D_CHAIN_BYTES bytes
+        const unsigned int key_bytes =
+            (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = REDDO2D_CHAIN_BYTES);
+        const unsigned int kind = skeleton_constraint_kind((StatementWord){.text = key, .length = key_bytes});
+        const unsigned int scope = (kind != REDDO2D_NONE) ? REDDO2D_SCOPE_CONSTRAINT(kind) : REDDO2D_SCOPE_CHAIN;
         // A word of a list is never the first of the text. One in quotes starts after its quote and ends at the next
         const char *const ends = (word[-1] == '"') ? "\"" : s_blanks;
         // a word lies in its line, which is below REDDO2D_STATEMENT bytes
@@ -72,7 +81,7 @@ static unsigned int skeleton_links_found(Reddo2dSkeleton *skeleton, const char *
         {
             return REDDO2D_TEXT_LONG;
         }
-        const unsigned int place = skeleton_place(skeleton, name);
+        const unsigned int place = skeleton_place(skeleton, name, REDDO2D_SCOPE_BIT(scope));
         if ((place == REDDO2D_NONE) || ((kinds & (1u << REDDO2D_SKELETON_KIND(place))) == 0u))
         {
             return REDDO2D_NAME_UNKNOWN;
@@ -126,7 +135,10 @@ static unsigned int skeleton_constraints_resolved(Reddo2dSkeleton *skeleton, con
         const unsigned int aimed = slider ? REDDO2D_SKELETON_ANIMATION : REDDO2D_SKELETON_BONE;
         const unsigned int target_kind = (kind == REDDO2D_CONSTRAINT_PATH) ? REDDO2D_SKELETON_SLOT : aimed;
         constraint->target =
-            (kind == REDDO2D_CONSTRAINT_PHYSICS) ? REDDO2D_NONE : skeleton_place(skeleton, constraint->target_name);
+            (kind == REDDO2D_CONSTRAINT_PHYSICS)
+                ? REDDO2D_NONE
+                : skeleton_place(skeleton, constraint->target_name,
+                                 REDDO2D_SCOPE_BIT(slider ? REDDO2D_SCOPE_ANIMATION : REDDO2D_SCOPE_CHAIN));
         if ((answer == REDDO2D_READ) && (kind != REDDO2D_CONSTRAINT_PHYSICS) &&
             ((constraint->target == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(constraint->target) != target_kind)))
         {
@@ -308,7 +320,7 @@ unsigned int skeleton_attachment_headed(const Reddo2dSkeleton *skeleton, Reddo2d
     attachment->end_slot = REDDO2D_NONE;
     if ((attachment->type == REDDO2D_ATTACHMENT_CLIPPING) && (attachment->path[0] != '\0'))
     {
-        const unsigned int end = skeleton_place(skeleton, attachment->path);
+        const unsigned int end = skeleton_place(skeleton, attachment->path, REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CHAIN));
         if ((end == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(end) != REDDO2D_SKELETON_SLOT))
         {
             return REDDO2D_NAME_UNKNOWN;
@@ -458,11 +470,11 @@ unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, const char *tex
         {
             return answer;
         }
-        const unsigned int place = skeleton_place(skeleton, skin);
+        const unsigned int place = skeleton_place(skeleton, skin, REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_SKIN));
         // a linked mesh that names no `slot` has its parent in its own one
         const int apart = slot[0] != '\0';
-        const unsigned int home =
-            apart ? skeleton_place(skeleton, slot) : REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, attachment->slot);
+        const unsigned int home = apart ? skeleton_place(skeleton, slot, REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CHAIN))
+                                        : REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, attachment->slot);
         if ((home == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(home) != REDDO2D_SKELETON_SLOT))
         {
             return REDDO2D_NAME_UNKNOWN;

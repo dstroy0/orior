@@ -12,6 +12,7 @@
 // The change is one run of the text. It goes from the first place where the text changes to the last one, and so one
 // write of the caller puts all of it
 #include "edit_internal.h"
+#include "skeleton_internal.h"
 #include "skeleton_line.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -346,8 +347,7 @@ static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsign
     edit_text_put(args, *at_out, end);
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = ')');
-    const char *const open =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = '(');
+    const char *const open = skeleton_key_bracket(statement);
     if ((open != NULL) && (close != NULL))
     {
         const char *const from = args->text + statement.at;

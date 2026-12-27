@@ -9,6 +9,7 @@
 // curve of its own stays, and the write moves its handles with the new value (dopesheet_curve.c)
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dopesheet_internal.h"
+#include "skeleton_internal.h"
 
 // the degrees of one radian
 #define DOPESHEET_DEGREES (180.0 / 3.14159265358979323846)
@@ -106,8 +107,7 @@ int reddo2d_dopesheet_valued(const Reddo2dDopesheetCfg *args)
         at = statement_line(args->text_out, end, at).next;
     }
     const StatementLine statement = statement_line(args->text_out, end, at);
-    const char *const open =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = '(');
+    const char *const open = skeleton_key_bracket(statement);
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = ')');
     DopesheetBrackets brackets;

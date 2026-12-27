@@ -465,6 +465,7 @@ unsigned int reddo2d_svg_document_read(const Reddo2dSvgDocumentCfg *args)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = document->names[group].name, .src = document->groups[group].name,
                    .bytes = REDDO2D_CHAIN_BYTES);
         document->names[group].place = group;
+        document->names[group].scope = 0u;
     }
     void *const spare = g_platform_guard->temporary_buf_alloc(
         (unsigned long long)document->groups_count * sizeof(Reddo2dNameKey), args->owner);

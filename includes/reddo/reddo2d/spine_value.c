@@ -90,7 +90,7 @@ unsigned int spine_truth(SpineImport *import, unsigned int node, const char *nam
 unsigned int spine_text(SpineImport *import, unsigned int node, const char *name, unsigned int kind, char *out,
                         unsigned int room)
 {
-    static const char *const s_refused[SPINE_LINK + 1u] = {"\"\r\n", "\" \t\r\n()", "\" \t\r\n()."};
+    static const char *const s_refused[SPINE_LINK + 1u] = {"\"\r\n", "\"\t\r\n", "\"\t\r\n."};
     const unsigned int found = (name == NULL) ? node : spine_member(import, node, name);
     out[0] = '\0';
     if ((found == 0u) || (import->tokens[found].type == CFG_JSON_NULL))

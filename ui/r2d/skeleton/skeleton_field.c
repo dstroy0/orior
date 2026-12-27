@@ -15,7 +15,7 @@
 // the bytes that no text of an event takes, as a quoted word of the grammar has no escape
 #define FIELD_UNWORDED "\"\r\n\t"
 // the bytes that no name of a thing takes, as a statement ends the name there
-#define FIELD_UNNAMED "\" \t\r\n(),"
+#define FIELD_UNNAMED "\"\t\r\n"
 // the bytes of the name of a key at most
 #define FIELD_KEY 16ULL
 

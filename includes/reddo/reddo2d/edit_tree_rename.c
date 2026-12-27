@@ -12,7 +12,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the bytes that no name holds
-#define RENAME_REFUSED "\" \t\r\n(),"
+#define RENAME_REFUSED "\"\t\r\n"
 
 // 1 where `name` can stand in each statement. It is not empty, it has none of the bytes of RENAME_REFUSED, and each of
 // its links has a byte

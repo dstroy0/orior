@@ -70,6 +70,17 @@ size_t tree_names_length(const char *name)
     return cellul.len(&(CatenaFinitaCfg){.src = name, .cap = REDDO2D_CHAIN_BYTES});
 }
 
+// the bits of the scopes that a name of a kind of `kinds` can have
+static unsigned int names_scopes(unsigned int kinds)
+{
+    unsigned int scopes = 0u;
+    for (unsigned int kind = REDDO2D_SKELETON_BONE; kind <= REDDO2D_SKELETON_ANIMATION; kind += 1u)
+    {
+        scopes |= (((kinds >> kind) & 1u) != 0u) ? skeleton_kind_scopes(kind) : 0u;
+    }
+    return scopes;
+}
+
 unsigned int tree_names_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kinds, int whole,
                               size_t *length_out)
 {
@@ -82,7 +93,8 @@ unsigned int tree_names_front(const Reddo2dSkeleton *skeleton, const char *name,
     while ((found == REDDO2D_NONE) && (length != 0u))
     {
         const unsigned int place =
-            asks ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = front)
+            asks ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = front,
+                              .scopes = names_scopes(kinds))
                  : REDDO2D_NONE;
         const unsigned int kind = (place != REDDO2D_NONE) ? REDDO2D_SKELETON_KIND(place) : 0u;
         found = (((kinds >> kind) & 1u) != 0u) ? place : REDDO2D_NONE;
@@ -162,21 +174,31 @@ static void names_word_put(TreeNames *names, StatementLine line, StatementWord w
                    TREE_PART_NAME);
 }
 
-// The change of the word `word` where it is the whole name of a thing of a kind of `kinds`. The answer is the place of
-// that thing, REDDO2D_NONE for none
-static unsigned int names_word_named(TreeNames *names, StatementLine line, StatementWord word, unsigned int kinds)
+// The change of the word `word` where it is the whole name of a thing of a kind of `kinds`. `kind` is the kind of a
+// constraint, REDDO2D_NONE for each. The answer is the place of that thing, REDDO2D_NONE for none
+static unsigned int names_word_kinded(TreeNames *names, StatementLine line, StatementWord word, unsigned int kinds,
+                                      unsigned int kind)
 {
+    const unsigned int scopes =
+        (kind != REDDO2D_NONE) ? REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CONSTRAINT(kind)) : names_scopes(kinds);
     char name[REDDO2D_CHAIN_BYTES];
-    const unsigned int place = (statement_name_set(name, word) == REDDO2D_READ)
-                                   ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
-                                                .skeleton_read = names->args->skeleton_read, .name = name)
-                                   : REDDO2D_NONE;
+    const unsigned int place =
+        (statement_name_set(name, word) == REDDO2D_READ)
+            ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = names->args->skeleton_read,
+                         .name = name, .scopes = scopes)
+            : REDDO2D_NONE;
     if ((place == REDDO2D_NONE) || (((kinds >> REDDO2D_SKELETON_KIND(place)) & 1u) == 0u))
     {
         return REDDO2D_NONE;
     }
     names_word_put(names, line, word, tree_names_new(names, place));
     return place;
+}
+
+// the same for a thing of each kind of `kinds`
+static unsigned int names_word_named(TreeNames *names, StatementLine line, StatementWord word, unsigned int kinds)
+{
+    return names_word_kinded(names, line, word, kinds, REDDO2D_NONE);
 }
 
 // the change of the word `word` where it is an attachment of the `slot` `slot`
@@ -275,7 +297,8 @@ static void names_attachment_put(TreeNames *names, StatementLine line, unsigned 
 // The changes of the statement of a constraint. Its keys have one value each, but the list of its bones
 static void names_constraint_put(TreeNames *names, StatementLine line, const StatementWord *words, unsigned int count)
 {
-    const unsigned int place = names_word_named(names, line, words[1], 1u << REDDO2D_SKELETON_CONSTRAINT);
+    const unsigned int place = names_word_kinded(names, line, words[1], REDDO2D_SCOPE_BIT(REDDO2D_SKELETON_CONSTRAINT),
+                                                 skeleton_constraint_kind(words[0]));
     if (place == REDDO2D_NONE)
     {
         return;
@@ -287,13 +310,14 @@ static void names_constraint_put(TreeNames *names, StatementLine line, const Sta
     {
         const int listed = statement_word_is(words[at], "bones") || statement_word_is(words[at], "bone");
         const unsigned int values = listed ? links : 1u;
-        const int naming =
-            listed || statement_word_is(words[at], "target") || statement_word_is(words[at], "animation");
+        const int animated = statement_word_is(words[at], "animation");
+        const int naming = listed || animated || statement_word_is(words[at], "target");
         for (unsigned int value = 1u; naming && (value <= values) && ((at + value) < count); value += 1u)
         {
-            (void)names_word_named(names, line, words[at + value],
-                                   (1u << REDDO2D_SKELETON_BONE) | (1u << REDDO2D_SKELETON_SLOT) |
-                                       (1u << REDDO2D_SKELETON_ANIMATION));
+            (void)names_word_named(
+                names, line, words[at + value],
+                animated ? REDDO2D_SCOPE_BIT(REDDO2D_SKELETON_ANIMATION)
+                         : (REDDO2D_SCOPE_BIT(REDDO2D_SKELETON_BONE) | REDDO2D_SCOPE_BIT(REDDO2D_SKELETON_SLOT)));
         }
         at += values + 1u;
     }
@@ -304,6 +328,7 @@ static void names_skin_put(TreeNames *names, StatementLine line, const Statement
 {
     static const char *const s_keys[] = {"bones", "ik", "transform", "path", "physics", "slider"};
     (void)names_word_named(names, line, words[1], 1u << REDDO2D_SKELETON_SKIN);
+    unsigned int kind = REDDO2D_NONE;
     for (unsigned int at = 2u; at < count; at += 1u)
     {
         int key = 0;
@@ -311,10 +336,11 @@ static void names_skin_put(TreeNames *names, StatementLine line, const Statement
         {
             key = key || statement_word_is(words[at], s_keys[each]);
         }
+        kind = key ? skeleton_constraint_kind(words[at]) : kind;
         if (!key)
         {
-            (void)names_word_named(names, line, words[at],
-                                   (1u << REDDO2D_SKELETON_BONE) | (1u << REDDO2D_SKELETON_CONSTRAINT));
+            const unsigned int named = (kind != REDDO2D_NONE) ? REDDO2D_SKELETON_CONSTRAINT : REDDO2D_SKELETON_BONE;
+            (void)names_word_kinded(names, line, words[at], REDDO2D_SCOPE_BIT(named), kind);
         }
     }
 }
@@ -322,31 +348,38 @@ static void names_skin_put(TreeNames *names, StatementLine line, const Statement
 // The changes of a key: its chain, and the attachment and the skin that a key of an attachment names in its brackets
 static void names_key_put(TreeNames *names, StatementLine line)
 {
-    const char *const open = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = '(');
-    char name[REDDO2D_CHAIN_BYTES];
-    // the bracket lies inside the line, which is under REDDO2D_STATEMENT bytes
-    const unsigned int chain = (open != NULL) ? (unsigned int)(open - line.text) : 0u;
-    size_t length = 0u;
-    if ((chain == 0u) ||
-        (statement_name_set(name, (StatementWord){.text = line.text, .length = chain}) != REDDO2D_READ))
+    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
+    SkeletonKeyLine own;
+    const unsigned int place = (skeleton_key_line(line.text, line.length, &own) == REDDO2D_READ)
+                                   ? skeleton_key_target(skeleton, &own)
+                                   : REDDO2D_NONE;
+    if (place == REDDO2D_NONE)
     {
         return;
     }
-    const unsigned int place = tree_names_front(names->args->skeleton_read, name,
-                                                (1u << REDDO2D_SKELETON_BONE) | (1u << REDDO2D_SKELETON_SLOT) |
-                                                    (1u << REDDO2D_SKELETON_CONSTRAINT),
-                                                1, &length);
-    const char *const front = (place != REDDO2D_NONE) ? tree_names_new(names, place) : NULL;
-    names_part_put(names, line.text, line.text + length, front, TREE_PART_TEXT);
+    const char *const front = tree_names_new(names, place);
+    const unsigned int index = REDDO2D_SKELETON_INDEX(place);
+    const int shared = (REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_CONSTRAINT) && (names->shared[index] != 0u);
+    if ((front != NULL) || shared)
+    {
+        VerbaLinea made = mmgr_line_over(names->line.path, sizeof(names->line.path));
+        mmgr_line_put(&made, shared ? skeleton_constraint_word(skeleton->constraints[index].kind) : "");
+        mmgr_line_put(&made, shared ? " " : "");
+        statement_name_put(&made, (front != NULL) ? front : own.name);
+        names->fits = (mmgr_line_finish(&made) != EMBED_FALSE) && names->fits;
+        names_part_put(names, line.text, own.end, names->line.path, TREE_PART_TEXT);
+    }
     names->line.own = (front != NULL) ? REDDO2D_SKELETON_KIND(place) : 0u;
-    if ((place == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(place) != REDDO2D_SKELETON_SLOT) ||
-        (!tree_names_same(name + length, ".attachment") && !tree_names_same(name + length, ".deform") &&
-         !tree_names_same(name + length, ".sequence")))
+    const char *const open = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = own.verb, .cap = own.rest, .byte = '(');
+    // the bracket lies inside the line, which is under REDDO2D_STATEMENT bytes
+    const StatementWord verb = {.text = own.verb, .length = (open != NULL) ? (unsigned int)(open - own.verb) : 0u};
+    const int shows = statement_word_is(verb, "attachment");
+    if (!shows && !statement_word_is(verb, "deform") && !statement_word_is(verb, "sequence"))
     {
         return;
     }
-    const unsigned int rest = line.length - chain - 1u;
-    const char *const close = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = open + 1, .cap = rest, .byte = ')');
+    const unsigned int rest = (unsigned int)((line.text + line.length) - open) - 1u;
+    const char *const close = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = open + 1, .cap = rest, .byte = ')');
     StatementWord words[REDDO2D_WORDS];
     unsigned int count = 0u;
     // the bracket that closes lies inside the line too
@@ -359,20 +392,19 @@ static void names_key_put(TreeNames *names, StatementLine line)
     {
         return;
     }
-    const unsigned int slot = REDDO2D_SKELETON_INDEX(place);
+    const unsigned int slot = index;
     const int skinned = (count > 2u) && statement_word_is(words[1], "skin");
     char attachment[REDDO2D_CHAIN_BYTES];
     char skin[REDDO2D_CHAIN_BYTES] = "default";
-    if (tree_names_same(name + length, ".attachment") || (statement_name_set(attachment, words[0]) != REDDO2D_READ) ||
+    if (shows || (statement_name_set(attachment, words[0]) != REDDO2D_READ) ||
         (skinned && (statement_name_set(skin, words[2]) != REDDO2D_READ)))
     {
         names_word_attached(names, line, words[0], slot);
         return;
     }
     // a key of `deform` or of `sequence` names the attachment of one skin
-    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
-    const unsigned int owner =
-        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = skin);
+    const unsigned int owner = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                          .name = skin, .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_SKIN));
     const unsigned int found = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
                                           .skin = REDDO2D_SKELETON_INDEX(owner), .slot = slot, .name = attachment);
     const char *const given = (found != REDDO2D_NONE) ? names->attachment[found] : NULL;
@@ -581,6 +613,8 @@ static void names_key_added(NamesCheck *check, const char *name, unsigned int pl
     EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0, .bytes = sizeof(*key));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = key->name, .src = name, .cap = REDDO2D_CHAIN_BYTES);
     key->place = place;
+    // a copy has the scope of its source
+    key->scope = skeleton_scope(check->names->args->skeleton_read, place & ~NAMES_COPY);
     check->named.count.names += 1u;
 }
 
@@ -815,12 +849,35 @@ static int names_key_new(const void *context, const Reddo2dKey *key)
     const int slotted = REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_SLOT;
     const int attached = slotted && (names->slot_named[slot] != 0u);
     const int skinned = REDDO2D_TIMELINE_ATTACHED(key->timeline) && (names->skin[key->skin] != NULL);
-    return attached || skinned || (tree_names_new(names, key->target) != NULL);
+    const int constrained = REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_CONSTRAINT;
+    const int shared = constrained && (names->shared[REDDO2D_SKELETON_INDEX(key->target)] != 0u);
+    return attached || skinned || shared || (tree_names_new(names, key->target) != NULL);
+}
+
+// The constraints with the name of a constraint of another kind after the rename. A constraint that had such a name
+// before it and keeps its name has the kind in its keys already
+static void names_shared_found(TreeNames *names)
+{
+    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        const char *const name = tree_names_after(names, REDDO2D_SKELETON_CONSTRAINT, at);
+        int shared = 0;
+        for (unsigned int other = 0u; !shared && (other < skeleton->count.constraints); other += 1u)
+        {
+            shared = (skeleton->constraints[other].kind != skeleton->constraints[at].kind) &&
+                     tree_names_same(tree_names_after(names, REDDO2D_SKELETON_CONSTRAINT, other), name);
+        }
+        const int kept = (tree_names_new(names, REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, at)) == NULL) &&
+                         skeleton_constraint_shared(skeleton, at);
+        names->shared[at] = (shared && !kept) ? 1u : 0u;
+    }
 }
 
 int tree_names_renamed(TreeNames *names)
 {
     const Reddo2dEditTreeCfg *const args = names->args;
+    names_shared_found(names);
     return tree_names_read(names, 0) &&
            tree_names_walked(
                &(TreeNamesWalk){.names = names, .context = names, .keyed = names_key_new, .walked = names_walked}) &&

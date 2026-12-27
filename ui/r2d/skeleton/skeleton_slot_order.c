@@ -327,7 +327,8 @@ int r2d_skeleton_slot_order_renumbered(const R2dSkeletonSlotOrderCfg *args)
                                                          .other = name, .cap = REDDO2D_CHAIN_BYTES);
         const unsigned int found =
             stays ? REDDO2D_NONE
-                  : EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name);
+                  : EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name,
+                               .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CHAIN));
         const int renumbered = (found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == REDDO2D_SKELETON_SLOT);
         args->order_out[slot] = renumbered ? REDDO2D_SKELETON_INDEX(found) : slot;
         moved = moved || renumbered;

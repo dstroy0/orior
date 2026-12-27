@@ -18,7 +18,7 @@ static int dopesheet_inherit_hit(const Reddo2dDopesheetCfg *args, const Reddo2dK
 // the statement of the `inherit` key of the put
 static int dopesheet_inherit_put(const Reddo2dDopesheetCfg *args, VerbaLinea *out, unsigned int *lines)
 {
-    mmgr_line_put(out, args->skeleton_read->bones[args->bone].name);
+    statement_name_put(out, args->skeleton_read->bones[args->bone].name);
     mmgr_line_put(out, ".inherit(");
     mmgr_line_put(out, skeleton_words()[SKELETON_WORDS_INHERIT].words[args->inherit]);
     mmgr_line_put(out, ")\n");

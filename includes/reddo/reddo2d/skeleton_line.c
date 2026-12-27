@@ -93,10 +93,11 @@ unsigned long long reddo2d_skeleton_line_skins(const Reddo2dSkeletonLineCfg *arg
 
 unsigned int reddo2d_skeleton_line_named(const Reddo2dSkeletonLineCfg *args)
 {
-    const unsigned int found = (args->name[0] != '\0')
-                                   ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
-                                                .skeleton_read = args->skeleton_read, .name = args->name)
-                                   : REDDO2D_NONE;
+    const unsigned int found =
+        (args->name[0] != '\0')
+            ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = args->skeleton_read,
+                         .name = args->name, .scopes = skeleton_kind_scopes(args->kind))
+            : REDDO2D_NONE;
     const int same = (found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == args->kind);
     return same ? REDDO2D_SKELETON_INDEX(found) : REDDO2D_NONE;
 }

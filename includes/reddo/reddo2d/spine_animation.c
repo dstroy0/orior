@@ -12,6 +12,7 @@
 // key holds the place of the rule of its timeline, and the rows after that rule are its values
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "draw_order.h"
+#include "memoria_operor/memoria_operor.h"
 #include "spine_internal.h"
 
 // The degrees of a round, and the most rounds between two keys. Last is the part of a round that the runtimes of Spine
@@ -172,6 +173,32 @@ static unsigned int spine_timeline_named(SpineImport *import, unsigned int key, 
     return ((answer == REDDO2D_READ) && (found->timeline == REDDO2D_NONE)) ? REDDO2D_UNKNOWN : answer;
 }
 
+// whether the constraints at the places `one` and `other` of the table of the constraints have one name
+static embed_bool spine_named_same(const SpineImport *import, unsigned int one, unsigned int other)
+{
+    const SpineRecord *const table = import->records[SPINE_CONSTRAINTS];
+    return (one < import->counts[SPINE_CONSTRAINTS]) && (other < import->counts[SPINE_CONSTRAINTS]) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = table[one].name, .other = table[other].name,
+                       .bytes = REDDO2D_CHAIN_BYTES) == 0);
+}
+
+// The place of the constraint of the kind `kind` with the name of the constraint `place`, REDDO2D_NONE for none. Two
+// constraints of one name lie one after the other, in the order of their kinds
+static unsigned int spine_kind_found(const SpineImport *import, unsigned int place, unsigned int kind)
+{
+    unsigned int first = place;
+    while ((first != 0u) && spine_named_same(import, first - 1u, place))
+    {
+        first -= 1u;
+    }
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int at = first; spine_named_same(import, at, place); at += 1u)
+    {
+        found = (import->records[SPINE_CONSTRAINTS][at].kind == kind) ? at : found;
+    }
+    return found;
+}
+
 // The keys of the object `group` of the records of `targets`, each an object of its timelines. The record `record` of
 // the ruleset gives those timelines. Where it gives one with no name, each record of the group is a list of its keys. A
 // group of a constraint holds the constraints of its kind alone. The answer is REDDO2D_READ, or a refusal
@@ -185,10 +212,10 @@ static unsigned int spine_records_walked(SpineImport *import, unsigned int group
     {
         unsigned int place = 0u;
         answer = spine_record_named(import, key, NULL, targets->table, &place);
-        if ((answer == REDDO2D_READ) && (targets->table == SPINE_CONSTRAINTS) &&
-            (import->records[SPINE_CONSTRAINTS][place].kind != targets->kind))
+        if ((answer == REDDO2D_READ) && (targets->table == SPINE_CONSTRAINTS))
         {
-            answer = REDDO2D_NAME_UNKNOWN;
+            place = spine_kind_found(import, place, targets->kind);
+            answer = (place != REDDO2D_NONE) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
         }
         const unsigned int timelines = key + 1u;
         if ((answer == REDDO2D_READ) && (direct.timeline != REDDO2D_NONE))
@@ -827,7 +854,14 @@ static unsigned int spine_key_put(SpineImport *import, const SpineKey *key)
                                    ? SPINE_CONSTRAINTS
                                    : SPINE_SLOTS;
     const SpineRecord *const record = &import->records[table][key->target];
-    mmgr_line_put(import->out, (table == SPINE_CONSTRAINTS) ? record->name : record->chain);
+    const embed_bool constrained = table == SPINE_CONSTRAINTS;
+    // a key gives the kind of its constraint where another kind has the name too
+    const embed_bool shared =
+        constrained && (((key->target != 0u) && spine_named_same(import, key->target - 1u, key->target)) ||
+                        spine_named_same(import, key->target + 1u, key->target));
+    mmgr_line_put(import->out, shared ? spine_kind_words[record->kind] : "");
+    mmgr_line_put(import->out, shared ? " " : "");
+    statement_name_put(import->out, constrained ? record->name : record->chain);
     mmgr_line_ch(import->out, '.');
     mmgr_line_put(import->out, EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = key->timeline));
     const embed_bool bare = (key->timeline == REDDO2D_TIMELINE_RESET) ||

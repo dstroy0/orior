@@ -400,8 +400,14 @@ void skeleton_edit_tree_picks_found(const SkeletonEditCfg *args)
     const unsigned int constraint =
         SKELETON_READ_FOUND(r2d_skeleton_tree_find.named, .skeleton_read = args->skeleton,
                             .kind = REDDO2D_TREE_CONSTRAINT, .name = args->owns->picked->constraint_name);
-    args->owns->picked->constraint_picked =
+    // Two constraints of different kinds can have one name. The one at the same place comes first
+    const unsigned int kept = args->owns->picked->constraint_picked;
+    const int stays = (kept < args->skeleton->count.constraints) &&
+                      EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->skeleton->constraints[kept].name,
+                                 .other = args->owns->picked->constraint_name, .cap = REDDO2D_CHAIN_BYTES);
+    const unsigned int found =
         (constraint < args->state->tree->rows) ? args->state->tree->tree_places[constraint] : REDDO2D_NONE;
+    args->owns->picked->constraint_picked = stays ? kept : found;
     args->owns->picked->skin_row = skeleton_read_tree_row_kept(&(SkeletonReadCfg){
         .state = args->state,
         .row = SKELETON_READ_FOUND(r2d_skeleton_tree_find.named, .skeleton_read = args->skeleton,

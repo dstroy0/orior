@@ -298,11 +298,63 @@ static void others_checked(void)
     (void)begun(s_whole);
     const unsigned int arm = named("root.arm");
     cli_check(!renamed_one(named("default"), "plain", 0u) && !renamed_one(arm, "", 0u) &&
-                  !renamed_one(arm, "left arm", 0u) && !renamed_one(arm, "arm(1)", 0u) && !renamed_one(arm, "a..b", 0u),
-              "the skin default stays, and a name with a blank or a bracket is a refusal");
+                  !renamed_one(arm, "left\"arm", 0u) && !renamed_one(arm, "left\tarm", 0u) &&
+                  !renamed_one(arm, "a..b", 0u),
+              "the skin default stays, and a name with a quote, a tab or an empty link is a refusal");
     cli_check(!renamed_one(arm, "goal", 0u) && !renamed_one(arm, "goal.arm", 0u) && !renamed_one(arm, "arm", 0u),
               "a name of another thing, a name under another bone and the old name are refusals");
     cli_check(!renamed_one(named("root.arm.hand"), "rotate", 0u), "a bone does not take the word of its keys");
+}
+
+// Names with a blank or a bracket, and names that things of different kinds share
+static void shared_checked(void)
+{
+    static const char s_shared[] = "skeleton t\n"
+                                   "bone root\n"
+                                   "bone root.arm x 1\n"
+                                   "bone root.arm.tip x 2\n"
+                                   "slot root.arm.body attachment sheet\n"
+                                   "transform turn bones root.arm target root\n"
+                                   "physics sway bone root.arm rotate 1\n"
+                                   "physics alone bone root rotate 1\n"
+                                   "event step\n"
+                                   "skin default transform turn physics sway alone\n"
+                                   "attachment root.arm.body.sheet region width 4 height 4\n"
+                                   "end\n"
+                                   "animation walk\n"
+                                   "time 0\n"
+                                   "root.arm.rotate(deg 1)\n"
+                                   "root.arm.body.attachment(sheet)\n"
+                                   "turn.mix(0.5 0.5 1 1 1 1)\n"
+                                   "sway.mix(0.25)\n"
+                                   "sway.wind(2)\n"
+                                   "alone.wind(3)\n"
+                                   "event step\n"
+                                   "end\n";
+    cli_check(begun(s_shared) && renamed_one(named("root.arm"), "my arm", 0u) &&
+                  said("bone \"root.my arm\" x 1\nbone \"root.my arm.tip\" x 2\n") &&
+                  said("transform turn bones \"root.my arm\" target root\n") &&
+                  said("attachment \"root.my arm.body.sheet\" region") &&
+                  said("\"root.my arm\".rotate(deg 1)\n\"root.my arm.body\".attachment(sheet)\n"),
+              "a bone takes a name with a blank, which stands in quotes in each statement");
+    cli_check(renamed_one(named("root.my arm"), "arm", 0u) && !said("my arm") && said("root.arm.rotate(deg 1)\n"),
+              "a name in quotes changes to one with none");
+    cli_check(renamed_one(named("sway"), "turn", 0u) && said("physics turn bone root.arm rotate 1\n") &&
+                  said("skin default transform turn physics turn alone\n") &&
+                  said("transform turn.mix(0.5 0.5 1 1 1 1)\nphysics turn.mix(0.25)\nphysics turn.wind(2)\n") &&
+                  said("\nalone.wind(3)\n"),
+              "a constraint takes the name of one of another kind, and the keys of both give their kinds");
+    const unsigned int sprung =
+        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .name = "turn",
+                   .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CONSTRAINT(REDDO2D_CONSTRAINT_PHYSICS)));
+    cli_check(!renamed_one(sprung, "alone", 0u), "two constraints of one kind do not take one name");
+    cli_check(renamed_one(sprung, "sway (soft)", 0u) && said("\"sway (soft)\".wind(2)\n") &&
+                  said("skin default transform turn physics \"sway (soft)\" alone\n"),
+              "one of the two takes another name, and its keys go with it");
+    const unsigned int things[2] = {named("step"), named("walk")};
+    const char *const one[2] = {"turn", "turn"};
+    cli_check(renamed(things, one, 2u, 0u) && said("event turn\nend\n") && said("animation turn\n"),
+              "an event and an animation take the name of a constraint");
 }
 
 // a `slot` can stand before its bone in the text, and it finds the bone under the new name
@@ -346,6 +398,7 @@ int program_main(int word_count, char **words)
     attachment_checked();
     same_checked();
     others_checked();
+    shared_checked();
     early_checked();
     long_checked();
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no rename needs a read of the whole text");

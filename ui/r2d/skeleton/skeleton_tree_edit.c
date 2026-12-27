@@ -132,12 +132,12 @@ static void tree_plain_made(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeKept
 void r2d_skeleton_tree_edit_kept(const Reddo2dSkeleton *skeleton, void *context)
 {
     R2dSkeletonTreeKept *const kept = (R2dSkeletonTreeKept *)context;
-    const unsigned int slot =
-        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = kept->slot);
-    const unsigned int skin =
-        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = kept->skin);
-    const unsigned int plain =
-        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "default");
+    const unsigned int slot = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                         .name = kept->slot, .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CHAIN));
+    const unsigned int skin = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                         .name = kept->skin, .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_SKIN));
+    const unsigned int plain = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                          .name = "default", .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_SKIN));
     const unsigned int at =
         ((slot != REDDO2D_NONE) && (skin != REDDO2D_NONE))
             ? EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = kept->name,
@@ -345,8 +345,8 @@ static unsigned int tree_copy_found(const Reddo2dSkeleton *skeleton, const R2dSk
     }
     if (kind < REDDO2D_NODE_ATTACHMENT)
     {
-        const unsigned int found =
-            EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name);
+        const unsigned int found = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                              .name = name, .scopes = skeleton_kind_scopes(kind));
         return ((found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == kind)) ? REDDO2D_SKELETON_INDEX(found)
                                                                                    : REDDO2D_NONE;
     }

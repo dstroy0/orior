@@ -95,12 +95,11 @@ int reddo2d_edit_skin_made(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = sizeof(name)});
-    const size_t put = mmgr_line_put(args->out, "skin ") + mmgr_line_put_n(args->out, name, length) +
-                       mmgr_line_put(args->out, "\nend\n");
+    mmgr_line_put(args->out, "skin ");
+    statement_name_put(args->out, name);
+    mmgr_line_put(args->out, "\nend\n");
     *args->lines_out = edit_skin_line(skeleton);
-    // the block is the word, the name, a line break, `end` and a line break
-    return put == (length + 10u);
+    return mmgr_line_ok(args->out) ? 1 : 0;
 }
 
 int edit_attachment_vacant(const Reddo2dSkeleton *skeleton, unsigned int slot, const char *name)
@@ -221,10 +220,15 @@ int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    const size_t put = mmgr_line_put(args->out, "placeholder ") + mmgr_line_put_n(args->out, slot->name, chain) +
-                       mmgr_line_put(args->out, ".") + mmgr_line_put_n(args->out, name, length) +
-                       mmgr_line_put(args->out, "\n");
+    char whole[REDDO2D_CHAIN_BYTES];
+    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    mmgr_line_put(&joined, slot->name);
+    mmgr_line_ch(&joined, '.');
+    mmgr_line_put(&joined, name);
+    (void)mmgr_line_finish(&joined);
+    mmgr_line_put(args->out, "placeholder ");
+    statement_name_put(args->out, whole);
+    mmgr_line_ch(args->out, '\n');
     *args->lines_out = slot->line + 1u;
-    // the statement is the word and a blank, the chain, a dot, the name and a line break
-    return put == (chain + length + 14u);
+    return mmgr_line_ok(args->out) ? 1 : 0;
 }

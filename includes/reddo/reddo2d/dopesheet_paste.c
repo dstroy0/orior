@@ -16,6 +16,7 @@
 #include "dopesheet_internal.h"
 #include "edit_tree.h"
 #include "memoria_operor/memoria_operor.h"
+#include "skeleton_internal.h"
 
 // The first group of a pasted key of a new timeline. It is past each group that a key of the pose gives
 // (dopesheet_key.c)
@@ -37,8 +38,7 @@ static unsigned int dopesheet_paste_start(const char *text, const Reddo2dDopeshe
 static StatementLine dopesheet_paste_timeline(const char *text, const Reddo2dDopesheetEntry *entry)
 {
     StatementLine statement = statement_line(text, entry->from + entry->bytes, dopesheet_paste_start(text, entry));
-    const char *const bracket =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = '(');
+    const char *const bracket = skeleton_key_bracket(statement);
     // the bracket lies inside the statement, and so the words before it are fewer bytes than the statement
     statement.length = (bracket != NULL) ? (unsigned int)(bracket - statement.text) : statement.length;
     return statement;
@@ -66,8 +66,7 @@ static int dopesheet_paste_attached(const char *text, const Reddo2dDopesheetEntr
     }
     const StatementLine statement =
         statement_line(text, entry->from + entry->bytes, dopesheet_paste_start(text, entry));
-    const char *const open =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = '(');
+    const char *const open = skeleton_key_bracket(statement);
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = ')');
     StatementWord words[REDDO2D_WORDS];
@@ -201,18 +200,11 @@ unsigned int reddo2d_dopesheet_paste_source(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const StatementLine words = dopesheet_paste_timeline(args->text, args->pasted);
-    const char *const dot =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = words.text, .cap = words.length, .byte = '.');
+    SkeletonKeyLine own;
     char name[REDDO2D_CHAIN_BYTES];
-    // the dot lies inside the statement
-    if ((dot == NULL) ||
-        (statement_name_set(name, (StatementWord){.text = words.text, .length = (unsigned int)(dot - words.text)}) !=
-         REDDO2D_READ))
-    {
-        return REDDO2D_NONE;
-    }
-    const unsigned int record =
-        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name);
+    const unsigned int record = (skeleton_key_line(words.text, words.length, &own) == REDDO2D_READ)
+                                    ? skeleton_key_target(skeleton, &own)
+                                    : REDDO2D_NONE;
     DopesheetPasteAttached held;
     if ((record == REDDO2D_NONE) || !dopesheet_paste_attached(args->text, args->pasted, &held))
     {
@@ -223,8 +215,8 @@ unsigned int reddo2d_dopesheet_paste_source(const Reddo2dDopesheetCfg *args)
     {
         return REDDO2D_NONE;
     }
-    const unsigned int skinned =
-        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = skin);
+    const unsigned int skinned = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                            .name = skin, .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_SKIN));
     if ((skinned == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(skinned) != REDDO2D_SKELETON_SKIN))
     {
         return REDDO2D_NONE;
@@ -259,11 +251,10 @@ static unsigned int dopesheet_paste_cut(const char *text, const Reddo2dDopesheet
 {
     const unsigned int start = dopesheet_paste_start(text, pasted);
     const StatementLine words = dopesheet_paste_timeline(text, pasted);
-    const char *const dot = (record != NULL) ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = words.text,
-                                                          .cap = words.length, .byte = '.')
-                                             : NULL;
-    // the dot lies inside the statement, after its first byte
-    return (dot != NULL) ? (unsigned int)(dot - (text + start)) : 0u;
+    SkeletonKeyLine own;
+    const int named = (record != NULL) && (skeleton_key_line(words.text, words.length, &own) == REDDO2D_READ);
+    // the name lies inside the statement
+    return (named && (own.name[0] != '\0')) ? (unsigned int)(own.end - (text + start)) : 0u;
 }
 
 // The statement of the key of `args` and the lines under it, put onto `out`. It takes the name `record` where that is
@@ -275,7 +266,10 @@ static void dopesheet_paste_put(const Reddo2dDopesheetCfg *args, const char *rec
     const unsigned int cut = dopesheet_paste_cut(args->text, pasted, record);
     const unsigned int start = dopesheet_paste_start(args->text, pasted) + cut;
     const unsigned int end = pasted->from + pasted->bytes;
-    mmgr_line_put(out, (cut != 0u) ? record : "");
+    if (cut != 0u)
+    {
+        statement_name_put(out, record);
+    }
     if (target != NULL)
     {
         const char *const skin = args->skeleton_read->skins[target->skin].name;
@@ -346,7 +340,8 @@ static int dopesheet_paste_event(const Reddo2dSkeleton *skeleton, const char *te
         char name[REDDO2D_CHAIN_BYTES];
         const unsigned int place =
             (statement_name_set(name, words[at]) == REDDO2D_READ)
-                ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name)
+                ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name,
+                             .scopes = skeleton_kind_scopes(kind))
                 : REDDO2D_NONE;
         named = (place != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(place) == kind);
     }

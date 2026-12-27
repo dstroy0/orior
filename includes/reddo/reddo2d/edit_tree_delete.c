@@ -10,6 +10,7 @@
 #include "edit_mesh_internal.h"
 #include "edit_tree_internal.h"
 #include "edit_weights_internal.h"
+#include "skeleton_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -625,8 +626,8 @@ static void tree_opened(TreeDelete *tree, unsigned int at, unsigned int line, un
     tree->piece = (Reddo2dSkeletonPiece){.line = line, .out = next - line, .from = statement_put_bytes(args->out)};
 }
 
-// 1 where the word `word` names a bone or a constraint that goes
-static int tree_word_lost(const TreeDelete *tree, StatementWord word)
+// 1 where the word `word` names a bone or a constraint that goes, in the scopes of the bits `scopes`
+static int tree_word_lost(const TreeDelete *tree, StatementWord word, unsigned int scopes)
 {
     char name[REDDO2D_CHAIN_BYTES];
     if (statement_name_set(name, word) != REDDO2D_READ)
@@ -634,7 +635,7 @@ static int tree_word_lost(const TreeDelete *tree, StatementWord word)
         return 0;
     }
     const unsigned int place = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
-                                          .skeleton_read = tree->args->skeleton_read, .name = name);
+                                          .skeleton_read = tree->args->skeleton_read, .name = name, .scopes = scopes);
     const unsigned int kind = (place != REDDO2D_NONE) ? REDDO2D_SKELETON_KIND(place) : 0u;
     const unsigned int at = (place != REDDO2D_NONE) ? REDDO2D_SKELETON_INDEX(place) : 0u;
     return ((kind == REDDO2D_SKELETON_BONE) && (tree->gone.bone[at] != 0u)) ||
@@ -654,7 +655,9 @@ static void tree_skin_kept(const TreeDelete *tree, const StatementWord *words, u
             keys = keys || statement_word_is(words[at], s_keys[each]);
         }
         key = keys ? at : key;
-        kept[at] = (!keys && !tree_word_lost(tree, words[at])) ? 1u : 0u;
+        const unsigned int kind = (key != 0u) ? skeleton_constraint_kind(words[key]) : REDDO2D_NONE;
+        const unsigned int scope = (kind != REDDO2D_NONE) ? REDDO2D_SCOPE_CONSTRAINT(kind) : REDDO2D_SCOPE_CHAIN;
+        kept[at] = (!keys && !tree_word_lost(tree, words[at], REDDO2D_SCOPE_BIT(scope))) ? 1u : 0u;
         // a name that stays keeps its key, and the key stands after the name of the skin
         kept[key] |= kept[at];
     }
@@ -673,7 +676,7 @@ static void tree_constraint_kept(const TreeDelete *tree, unsigned int place, con
     }
     for (unsigned int at = list + 1u; (at < count) && (at <= (list + links)); at += 1u)
     {
-        kept[at] = tree_word_lost(tree, words[at]) ? 0u : 1u;
+        kept[at] = tree_word_lost(tree, words[at], REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CHAIN)) ? 0u : 1u;
     }
 }
 

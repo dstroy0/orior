@@ -30,7 +30,7 @@ typedef struct
 // The changes of the line on show in the order of the line. `own` is the kind of the thing that the
 // statement or the key is about, 0 where that thing has no new name. `place` is the place of its record. `held` is 1
 // for a key of `deform` or of `sequence` whose attachment has a new name. Last come the texts of a new chain and of a
-// new `path`
+// new `path`, which a key has for the kind and the name of its constraint
 typedef struct
 {
     TreePart part[TREE_PARTS];
@@ -46,9 +46,10 @@ typedef struct
 // the bones, the slots and the constraints. The new names of the other things follow, NULL for one that stays.
 //
 // `path` is the new name of an attachment under a placeholder, which its key `path` holds. `slot_named` is 1 for a
-// `slot` with an attachment that takes a new name. `keeps` is 1 where each image stays. Then come the line on show, the
-// byte of the text that `out` has, whether a change began, and whether each chain fits. Last is the piece of the run on
-// show.
+// `slot` with an attachment that takes a new name. `shared` is 1 for a constraint that has the name of a constraint of
+// another kind after a rename, and its keys then give its kind. `keeps` is 1 where each image stays. Then come the line
+// on show, the byte of the text that `out` has, whether a change began, and whether each chain fits. Last is the piece
+// of the run on show.
 //
 // `copies` is 1 while a copy of a block goes into that piece, as the lines of its source come before the piece. `own`
 // is the arguments with the text of the lines on show.
@@ -68,6 +69,7 @@ typedef struct TreeNames
     const char *attachment[REDDO2D_ATTACHMENTS];
     const char *path[REDDO2D_ATTACHMENTS];
     unsigned char slot_named[REDDO2D_SLOTS];
+    unsigned char shared[REDDO2D_CONSTRAINTS];
     int keeps;
     TreeLine line;
     unsigned int put;

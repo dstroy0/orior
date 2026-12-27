@@ -29,8 +29,8 @@ void skeleton_make_tree_used(const void *call, const Reddo2dSkeleton *skeleton, 
     }
     args->owns->tree->bones_skinned = skinned;
     skeleton_work_bone_keys_read(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = skeleton});
-    const unsigned int plain =
-        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "default");
+    const unsigned int plain = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                          .name = "default", .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_SKIN));
     const int defaulted = (plain != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(plain) == REDDO2D_SKELETON_SKIN);
     args->owns->tree->skin_plain = defaulted ? REDDO2D_SKELETON_INDEX(plain) : REDDO2D_NONE;
     skeleton_work_skins_foreign(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = skeleton});

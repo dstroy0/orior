@@ -111,9 +111,9 @@ int program_main(int word_count, char **words)
     cli_check(dropped(s_text, &bone, s_images, 3u,
                       "skeleton t\nbone root\nbone root.arm x 2 rotation 90\nslot root.hit attachment old\n"
                       "slot root.head attachment head\nslot root.head2 attachment red/head\n"
-                      "slot root.left-arm-v2 attachment left-arm-v2\n"
+                      "slot \"root.left arm-v2\" attachment \"left arm-v2\"\n"
                       "skin default\nattachment root.head.head region\nattachment root.head2.red/head region\n"
-                      "attachment root.left-arm-v2.left-arm-v2 region path \"left arm.v2\"\n"
+                      "attachment \"root.left arm-v2.left arm-v2\" region path \"left arm.v2\"\n"
                       "attachment root.hit.old region x 3 rotation 20 scaleY 2\nend\n"),
               "a bone takes a new slot for each image, with a number for a taken name and `path` for another name");
     const CheckDrop placed = {.slot = REDDO2D_NONE, .bone = 1u, .attachment = REDDO2D_NONE, .placed = 1};

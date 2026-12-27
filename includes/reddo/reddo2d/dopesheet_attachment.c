@@ -15,7 +15,7 @@ static int dopesheet_attachment_hit(const Reddo2dDopesheetCfg *args, const Reddo
 static int dopesheet_attachment_put(const Reddo2dDopesheetCfg *args, VerbaLinea *out, unsigned int *lines)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    mmgr_line_put(out, skeleton->slots[args->slot].name);
+    statement_name_put(out, skeleton->slots[args->slot].name);
     mmgr_line_put(out, ".attachment(");
     if (args->attachment != REDDO2D_NONE)
     {

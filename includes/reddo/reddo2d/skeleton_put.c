@@ -97,12 +97,6 @@ static const char *put_name_at(const SkeletonPutTable *table, const unsigned cha
     return (const char *)(records + (at * table->bytes) + table->name);
 }
 
-// the order of two names, each REDDO2D_CHAIN_BYTES bytes
-static int put_name_order(const char *one, const char *other)
-{
-    return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = REDDO2D_CHAIN_BYTES);
-}
-
 // the place `place` of a name after the run, REDDO2D_NONE for a record that goes and does not come in again
 static unsigned int put_place_moved(const SkeletonPut *put, unsigned int place)
 {
@@ -142,13 +136,13 @@ static int put_names_merged(SkeletonPut *put, Reddo2dNameKey *names, unsigned in
         const unsigned int kind = REDDO2D_SKELETON_KIND(old->place);
         const unsigned int index = REDDO2D_SKELETON_INDEX(old->place);
         const SkeletonPutTable *const table = (kind <= SKELETON_PUT_NAMED) ? &put->tables[kind - 1u] : NULL;
-        while ((next < come_count) && (put_name_order(come[next].name, old->name) < 0))
+        while ((next < come_count) && (skeleton_name_order(&come[next], old) < 0))
         {
             names[count] = come[next];
             count += 1u;
             next += 1u;
         }
-        const int same = (next < come_count) && (put_name_order(come[next].name, old->name) == 0);
+        const int same = (next < come_count) && (skeleton_name_order(&come[next], old) == 0);
         if ((table != NULL) && (index >= table->first) && (index < (table->first + table->gone)))
         {
             // a name that comes in again under another kind is not the same record
@@ -297,7 +291,8 @@ static int put_below(const SkeletonPut *put, const char *name, int puts)
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) >> 1u);
-        const int below = put_name_order(made->names[middle].name, front) < 0;
+        const int below = EMBED_CALL(memor.cmp, MemoriaCfg, .src = made->names[middle].name, .other = front,
+                                     .bytes = REDDO2D_CHAIN_BYTES) < 0;
         low = below ? (middle + 1u) : low;
         high = below ? high : middle;
     }
@@ -593,6 +588,8 @@ static int put_tables_found(const Reddo2dSkeletonCfg *args, SkeletonPut *put, un
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = made->names[names].name,
                        .src = put_name_at(table, table->made, at), .bytes = REDDO2D_CHAIN_BYTES);
             made->names[names].place = REDDO2D_SKELETON_PLACE(table->kind, table->first + at);
+            // the records that come in stand at the start of the tables of the run
+            made->names[names].scope = skeleton_scope(made, REDDO2D_SKELETON_PLACE(table->kind, at));
             names += 1u;
         }
     }

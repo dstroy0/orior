@@ -77,8 +77,8 @@ unsigned int edit_slot_line(const Reddo2dSkeleton *skeleton)
 
 unsigned int edit_default_line(const Reddo2dSkeleton *skeleton, int *held)
 {
-    const unsigned int plain =
-        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "default");
+    const unsigned int plain = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                          .name = "default", .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_SKIN));
     *held = (plain != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(plain) == REDDO2D_SKELETON_SKIN);
     if (*held)
     {
@@ -120,7 +120,7 @@ static int box_slot_put(const Reddo2dEditCfg *args, const EditPart *part, const 
     mmgr_line_put(args->out, "slot ");
     statement_name_put(args->out, chain);
     mmgr_line_put(args->out, " attachment ");
-    mmgr_line_put(args->out, name);
+    statement_name_put(args->out, name);
     mmgr_line_ch(args->out, '\n');
     return 1;
 }
@@ -240,8 +240,8 @@ static int box_named(const Reddo2dEditCfg *args, char *chain, char *name, char *
     mmgr_line_put(&joined, name);
     // a chain that names a thing of the file finds that thing, and not the attachment
     return named && (mmgr_line_ok(&joined) != EMBED_FALSE) &&
-           (EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = whole) ==
-            REDDO2D_NONE);
+           (EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = whole,
+                       .scopes = REDDO2D_SCOPE_BIT(REDDO2D_SCOPE_CHAIN)) == REDDO2D_NONE);
 }
 
 int reddo2d_edit_bone_slot_made(const Reddo2dEditCfg *args)

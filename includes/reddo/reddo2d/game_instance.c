@@ -167,6 +167,7 @@ static unsigned int instances_parented(Reddo2dGame *game, const char *text, unsi
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = names[named].name, .src = name, .bytes = REDDO2D_CHAIN_BYTES);
             names[named].place = at;
+            names[named].scope = 0u;
             named += 1u;
         }
     }

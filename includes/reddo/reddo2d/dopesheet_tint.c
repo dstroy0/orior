@@ -9,6 +9,7 @@
 #include "dopesheet_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "skeleton_internal.h"
 #include "statement.h"
 
 // the numbers of a bezier for each curve, and the channels of a dark color
@@ -83,9 +84,12 @@ static int tint_key_put(const Reddo2dKey *key, StatementLine line, int tint, Ver
     const char *const verb = tint_verb(key->timeline);
     const unsigned long long verb_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = verb, .cap = REDDO2D_CHAIN_BYTES);
-    const char *const open = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = '(');
-    const char *const close =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ')');
+    const char *const open = skeleton_key_bracket(line);
+    // the brackets of a color hold no name
+    const char *const close = (open != NULL)
+                                  ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = open,
+                                               .cap = (size_t)((line.text + line.length) - open), .byte = ')')
+                                  : NULL;
     if ((open == NULL) || (close == NULL) || (close < open) || ((unsigned long long)(open - line.text) <= verb_length))
     {
         return 0;

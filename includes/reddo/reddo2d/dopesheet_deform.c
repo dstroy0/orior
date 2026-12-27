@@ -122,7 +122,7 @@ static int dopesheet_deform_put(const Reddo2dDopesheetCfg *args, VerbaLinea *out
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     DopesheetDeformWalk walk = {REDDO2D_NONE, REDDO2D_NONE, NULL, 0u};
     dopesheet_deform_walked(args, &walk);
-    mmgr_line_put(out, skeleton->slots[args->slot].name);
+    statement_name_put(out, skeleton->slots[args->slot].name);
     mmgr_line_put(out, ".deform(");
     statement_name_put(out, skeleton->attachments[args->attachment].name);
     const char *const skin = skeleton->skins[skeleton->attachments[args->attachment].skin].name;

@@ -247,8 +247,8 @@ static void tree_renamed_checked(Work *work, const WindowFrame *frame, const cha
     cli_check((key_typed(work, frame, "F2") == (int)WORK_TAKEN) && loom_asks(R2D_SKELETON_TREE_RENAME, "hand") &&
                   shown_read().field_open && shown_read().field_selected && (shown_read().field_length == 4u),
               "F2 opens Rename with the name of the bone selected in the field");
-    (void)field_typed(work, frame, "left paw");
-    cli_check(shown_read().field_length == 4u, "the field takes no blank");
+    (void)field_typed(work, frame, "left\"paw");
+    cli_check(shown_read().field_length == 4u, "the field takes no quote");
     (void)field_typed(work, frame, "paw");
     cli_check((key_typed(work, frame, "Enter") == (int)WORK_EDITED) && loom_closed() &&
                   view_holds(key, "bone root.arm.paw x 4 length 2\n") &&

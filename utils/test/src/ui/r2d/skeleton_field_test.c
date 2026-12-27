@@ -61,9 +61,10 @@ static void typed_checked(void)
     cli_check(typed(R2D_SKELETON_FIELD_VALUES, "*2", 1u) == 3u, "a tool takes an act before its number");
     cli_check(typed(R2D_SKELETON_FIELD_COLOR, "ff00", 4u) == REDDO2D_NONE, "a color has no room past its digits");
     cli_check(typed(R2D_SKELETON_FIELD_COLOR, "g", 0u) == REDDO2D_NONE, "a color takes hex digits alone");
-    cli_check((typed(R2D_SKELETON_FIELD_RENAME, "left arm", 0u) == REDDO2D_NONE) &&
+    cli_check((typed(R2D_SKELETON_FIELD_RENAME, "left\"arm", 0u) == REDDO2D_NONE) &&
+                  (typed(R2D_SKELETON_FIELD_RENAME, "left arm", 0u) == 8u) &&
                   (typed(R2D_SKELETON_FIELD_SEARCH, "left arm", 0u) == 8u),
-              "a name has no blank, and a search can have one");
+              "a name can have a blank and no quote, and a search can have a blank");
     // a letter of two bytes after one of one byte
     static const char s_word[4] = "a\xc3\xa9";
     cli_check(EMBED_CALL(r2d_skeleton_field_rule.erased, R2dSkeletonFieldCfg, .text = s_word, .kept = 3u) == 1u,

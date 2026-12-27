@@ -12,6 +12,7 @@
 //
 // The change is one run of the text, as that of Duplicate is (edit_duplicate.c)
 #include "edit_internal.h"
+#include "skeleton_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -371,8 +372,7 @@ static int parent_key_put(const ParentWalk *walk, const StatementLine *line, con
     VerbaLinea *const out = args->out;
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line->text, .cap = line->length, .byte = ')');
-    const char *const open =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line->text, .cap = line->length, .byte = '(');
+    const char *const open = skeleton_key_bracket(*line);
     if ((open == NULL) || (close == NULL))
     {
         return 0;
@@ -384,7 +384,7 @@ static int parent_key_put(const ParentWalk *walk, const StatementLine *line, con
     (void)mmgr_line_put_n(out, front, (size_t)((stays ? open : line->text) - front));
     if (!stays)
     {
-        mmgr_line_put(out, skeleton->slots[args->slot].name);
+        statement_name_put(out, skeleton->slots[args->slot].name);
         mmgr_line_ch(out, '.');
         mmgr_line_put(out, EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = key->timeline));
     }

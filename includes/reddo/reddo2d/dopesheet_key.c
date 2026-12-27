@@ -77,7 +77,7 @@ static void dopesheet_numbers(const Reddo2dDopesheetCfg *args, double *numbers)
 int dopesheet_bone_statement(const Reddo2dDopesheetCfg *args, const double *numbers, VerbaLinea *out)
 {
     const unsigned int tool = args->tool;
-    mmgr_line_put(out, args->skeleton_read->bones[args->bone].name);
+    statement_name_put(out, args->skeleton_read->bones[args->bone].name);
     mmgr_line_put(out, s_dopesheet_verbs[tool][args->axis]);
     statement_value_put(out, numbers[(args->axis == 2u) ? 1u : 0u]);
     if ((tool != REDDO2D_TOOL_ROTATE) && (args->axis == 0u))

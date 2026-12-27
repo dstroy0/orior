@@ -34,7 +34,7 @@ static int dopesheet_sequence_put(const Reddo2dDopesheetCfg *args, VerbaLinea *o
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAttachment *const attachment = &skeleton->attachments[args->attachment];
     const double *const amounts = args->amounts_read;
-    mmgr_line_put(out, skeleton->slots[attachment->slot].name);
+    statement_name_put(out, skeleton->slots[attachment->slot].name);
     mmgr_line_put(out, ".sequence(");
     statement_name_put(out, attachment->name);
     const char *const skin = skeleton->skins[attachment->skin].name;

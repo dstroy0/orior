@@ -15,7 +15,7 @@ int reddo2d_edit_animation_made(const Reddo2dEditCfg *args)
         return 0;
     }
     mmgr_line_put(args->out, "animation ");
-    mmgr_line_put(args->out, name);
+    statement_name_put(args->out, name);
     mmgr_line_put(args->out, "\nend\n");
     *args->lines_out = 0u;
     return mmgr_line_ok(args->out) ? 1 : 0;

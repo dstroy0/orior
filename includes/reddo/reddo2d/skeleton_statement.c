@@ -214,6 +214,7 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
         skin->line = read->line;
         record.keys = skeleton_rules(SKELETON_RULES_SKIN)->keys;
         record.keys_count = skeleton_rules(SKELETON_RULES_SKIN)->count;
+        record.links_keyed = 1;
         record.first_link = &skin->first_link;
         record.link_count = &skin->links;
         double exports = 1.0;
@@ -347,7 +348,6 @@ static unsigned int skeleton_top_read(SkeletonRead *read, const StatementWord *w
                                       unsigned int next)
 {
     static const char *const heads[] = {"skeleton", "x", "y", "size", "fps", "images", "audio", "referenceScale"};
-    static const char *const constraints[REDDO2D_CONSTRAINT_KINDS] = {"ik", "transform", "path", "physics", "slider"};
     if (!read->headed && !statement_word_is(words[0], "skeleton"))
     {
         return REDDO2D_NO_HEAD;
@@ -359,12 +359,10 @@ static unsigned int skeleton_top_read(SkeletonRead *read, const StatementWord *w
             return ((at == 0u) && read->headed) ? REDDO2D_TWICE : skeleton_head_read(read, words, count);
         }
     }
-    for (unsigned int kind = 0u; kind < REDDO2D_CONSTRAINT_KINDS; kind += 1u)
+    const unsigned int kind = skeleton_constraint_kind(words[0]);
+    if (kind != REDDO2D_NONE)
     {
-        if (statement_word_is(words[0], constraints[kind]))
-        {
-            return skeleton_linked_read(read, words, count, kind);
-        }
+        return skeleton_linked_read(read, words, count, kind);
     }
     if (statement_word_is(words[0], "skin"))
     {
