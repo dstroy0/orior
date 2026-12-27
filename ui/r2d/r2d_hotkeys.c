@@ -74,6 +74,12 @@ static void act_flipped(unsigned int at)
     (void)EMBED_CALL(r2d_skeleton_value.flipped, R2dSkeletonEditorCfg, .at = at);
 }
 
+// the filter `at` turned in the view on show at the foot, the Dopesheet or the Graph
+static void act_filtered(unsigned int at)
+{
+    EMBED_CALL(r2d_skeleton_filter.picked, R2dSkeletonEditorCfg, .at = at, .adds = 1);
+}
+
 // the visibility dot of each row of the tree in the selection turned
 static void act_hidden(unsigned int at)
 {
@@ -164,6 +170,29 @@ static const Hotkey s_hotkeys[] = {
     {.command = "next-key", .act = act_key_shown, .at = HOTKEY_FORWARD, .animates = 1},
     {.command = "previous-key", .act = act_key_shown, .at = HOTKEY_BACKWARD, .animates = 1},
     {.command = "last-key", .act = act_key_shown, .at = HOTKEY_END, .animates = 1},
+    {.command = "filter-rotate", .act = act_filtered, .at = R2D_SKELETON_FILTER_ROTATE, .animates = 1},
+    {.command = "filter-translate", .act = act_filtered, .at = R2D_SKELETON_FILTER_TRANSLATE, .animates = 1},
+    {.command = "filter-translate-x", .act = act_filtered, .at = R2D_SKELETON_FILTER_TRANSLATE_X, .animates = 1},
+    {.command = "filter-translate-y", .act = act_filtered, .at = R2D_SKELETON_FILTER_TRANSLATE_Y, .animates = 1},
+    {.command = "filter-scale", .act = act_filtered, .at = R2D_SKELETON_FILTER_SCALE, .animates = 1},
+    {.command = "filter-scale-x", .act = act_filtered, .at = R2D_SKELETON_FILTER_SCALE_X, .animates = 1},
+    {.command = "filter-scale-y", .act = act_filtered, .at = R2D_SKELETON_FILTER_SCALE_Y, .animates = 1},
+    {.command = "filter-shear", .act = act_filtered, .at = R2D_SKELETON_FILTER_SHEAR, .animates = 1},
+    {.command = "filter-shear-x", .act = act_filtered, .at = R2D_SKELETON_FILTER_SHEAR_X, .animates = 1},
+    {.command = "filter-shear-y", .act = act_filtered, .at = R2D_SKELETON_FILTER_SHEAR_Y, .animates = 1},
+    {.command = "filter-current-tool", .act = act_filtered, .at = R2D_SKELETON_FILTER_TOOL, .animates = 1},
+    {.command = "filter-rgba", .act = act_filtered, .at = R2D_SKELETON_FILTER_RGBA, .animates = 1},
+    {.command = "filter-rgb", .act = act_filtered, .at = R2D_SKELETON_FILTER_RGB, .animates = 1},
+    {.command = "filter-alpha", .act = act_filtered, .at = R2D_SKELETON_FILTER_ALPHA, .animates = 1},
+    {.command = "filter-attach", .act = act_filtered, .at = R2D_SKELETON_FILTER_ATTACH, .animates = 1},
+    {.command = "filter-deform", .act = act_filtered, .at = R2D_SKELETON_FILTER_DEFORM, .animates = 1},
+    {.command = "filter-event", .act = act_filtered, .at = R2D_SKELETON_FILTER_EVENT, .animates = 1},
+    {.command = "filter-draw-order", .act = act_filtered, .at = R2D_SKELETON_FILTER_DRAWORDER, .animates = 1},
+    {.command = "filter-ik", .act = act_filtered, .at = R2D_SKELETON_FILTER_IK, .animates = 1},
+    {.command = "filter-transform", .act = act_filtered, .at = R2D_SKELETON_FILTER_TRANSFORM, .animates = 1},
+    {.command = "filter-path", .act = act_filtered, .at = R2D_SKELETON_FILTER_PATH, .animates = 1},
+    {.command = "filter-physics", .act = act_filtered, .at = R2D_SKELETON_FILTER_PHYSICS, .animates = 1},
+    {.command = "filter-slider", .act = act_filtered, .at = R2D_SKELETON_FILTER_SLIDER, .animates = 1},
     {.command = "cut", .key = "Mod+X", .shared = 1},
     {.command = "copy", .key = "Mod+C", .shared = 1},
     {.command = "paste", .key = "Mod+V", .shared = 1},
@@ -173,6 +202,7 @@ static const Hotkey s_hotkeys[] = {
     {.command = "delete", .key = "Delete", .shared = 1},
     {.command = "frame-selected", .key = "F", .shared = 1},
 };
+_Static_assert(R2D_SKELETON_FILTERS == 23u, "r2d_hotkeys.c: each filter has a command");
 #define HOTKEYS ((unsigned int)(EMBED_SIZEOF(s_hotkeys) / EMBED_SIZEOF(s_hotkeys[0])))
 
 // the start of the name of a key that Shift is down for

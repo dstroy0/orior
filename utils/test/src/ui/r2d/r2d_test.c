@@ -902,7 +902,8 @@ static void r2d_animate_hotkeys_checked(R2d *r2d)
     r2d->work.open = r2d_skeletonview_work_table();
     r2d_viewed(r2d);
     cli_check(!r2d_hotkey_pressed(r2d, "D") && (r2d->shown.playing == 0) &&
-                  (r2d_hotkey_barred(r2d, "play-forward") == 1) && (r2d_hotkey_barred(r2d, "frame-selected") == 0),
+                  (r2d_hotkey_barred(r2d, "play-forward") == 1) && (r2d_hotkey_barred(r2d, "filter-ik") == 1) &&
+                  (r2d_hotkey_barred(r2d, "frame-selected") == 0),
               "setup mode has no hotkey of the playback");
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
     r2d_viewed(r2d);
@@ -924,6 +925,15 @@ static void r2d_animate_hotkeys_checked(R2d *r2d)
     const int backward = r2d_hotkey_pressed(r2d, "A") ? r2d->shown.playing : 0;
     cli_check((forward > 0) && stopped && (backward < 0) && r2d_hotkey_pressed(r2d, "A") && (r2d->shown.playing == 0),
               "D plays forward and stops, and A plays backward and stops");
+    const unsigned int whole = r2d->shown.filter;
+    commands_keys_own(&(MenusCfg){.command = "filter-scale-x", .keys = "Ctrl+M"});
+    const int left = r2d_hotkey_pressed(r2d, "Mod+M") && r2d->shown.filtering &&
+                     (r2d->shown.filter == (whole & ~EMBED_CALL(r2d_skeleton_filter.bits, R2dSkeletonEditorCfg,
+                                                                .at = R2D_SKELETON_FILTER_SCALE_X)));
+    cli_check(left && r2d_hotkey_pressed(r2d, "Mod+M") && (r2d->shown.filter == whole),
+              "the hotkey of a filter takes it out, and a second press puts it back");
+    commands_keys_own(&(MenusCfg){.command = "filter-scale-x", .keys = ""});
+    EMBED_CALL(r2d_skeleton_filter.turned, R2dSkeletonEditorCfg, .key = EMBED_NULL);
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
     r2d_viewed(r2d);
     r2d->work.open = none;
