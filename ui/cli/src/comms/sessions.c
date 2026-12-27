@@ -7,10 +7,10 @@
 #include "../../../../includes/program/command_line/command_line.h"
 #include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/program/install/install.h"
+#include "../../../../includes/program/machine/overseer.h"
 #include "../../../../includes/program/machine/reach.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../machine/overseer.h"
 #include "embed_atomic.h"
 #include "link.h"
 
@@ -318,8 +318,8 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
         mmgr_line_put(args->err_msg, command_line_message("sessions.address-does-not-fit"));
         return 0;
     }
-    EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .role = CLI_OVERSEER_REMOTE,
-               .event = CLI_OVERSEER_CONNECTING);
+    EMBED_CALL(process_overseer.report, OverseerCfg, .name = session.address, .role = OVERSEER_REMOTE,
+               .event = OVERSEER_CONNECTING);
     // a session on this machine has no far end to start. Its place among the sessions on this machine is the
     // caller's, taken already
     session.local = args->local;
@@ -329,13 +329,13 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
                     .spawned = &session.child, .words = args->words, .count = 0u, .folder = EMBED_NULL,
                     .settings = EMBED_NULL, .detached = 0, .err_msg = args->err_msg))
     {
-        EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .event = CLI_OVERSEER_LINK_LOST);
+        EMBED_CALL(process_overseer.report, OverseerCfg, .name = session.address, .event = OVERSEER_LINK_LOST);
         return 0;
     }
     // the link counts as connected at the first whole answer through it
     if (session.local == 0u)
     {
-        EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .event = CLI_OVERSEER_SPAWNED,
+        EMBED_CALL(process_overseer.report, OverseerCfg, .name = session.address, .event = OVERSEER_SPAWNED,
                    .pid = session.child.id);
     }
     const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(
@@ -353,7 +353,7 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
     if (grown == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("sessions.not-enough-memory-another"));
-        EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .event = CLI_OVERSEER_STOPPED);
+        EMBED_CALL(process_overseer.report, OverseerCfg, .name = session.address, .event = OVERSEER_STOPPED);
         return 0;
     }
     if (s_sessions.cell != EMBED_NULL)
@@ -610,7 +610,7 @@ static int cli_sessions_leave_run(const CliSessionsCfg *args)
         return 0;
     }
     EMBED_CALL(session_end, SessionsOpCtx, .at = found);
-    EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = args->address, .event = CLI_OVERSEER_STOPPED);
+    EMBED_CALL(process_overseer.report, OverseerCfg, .name = args->address, .event = OVERSEER_STOPPED);
     // the records after it move down one place
     CliSession moved;
     for (unsigned int at = found + 1u; at < s_sessions.count; at += 1u)
@@ -894,7 +894,7 @@ EMBED_INLINE void session_reported(const SessionsOpCtx *args)
                                                .count = 1u});
         s_sessions.done = 0;
         // no answer is an error on the link. The overseer's tick finds a far end that ended
-        EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session->address, .event = CLI_OVERSEER_LINK_ERROR);
+        EMBED_CALL(process_overseer.report, OverseerCfg, .name = session->address, .event = OVERSEER_LINK_ERROR);
         return;
     }
     // the body: the id, a 0, the mark and the text
@@ -913,8 +913,8 @@ EMBED_INLINE void session_reported(const SessionsOpCtx *args)
     const int ran = body[id + 1ULL] == REACH_DONE;
     s_sessions.done = s_sessions.done && ran;
     // a whole answer is a connected link, and a refusal through it is an error on it
-    EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session->address,
-               .event = ran ? CLI_OVERSEER_READY : CLI_OVERSEER_LINK_ERROR);
+    EMBED_CALL(process_overseer.report, OverseerCfg, .name = session->address,
+               .event = ran ? OVERSEER_READY : OVERSEER_LINK_ERROR);
     command_line_message_put(&(MessageCfg){.id = ran ? "sessions.answered" : "sessions.refused",
                                            .out = out,
                                            .names = (const char *const[]){"address", "answer"},
@@ -988,7 +988,7 @@ static void cli_sessions_close_run(void)
         CliSession ended;
         EMBED_CALL(session_read, SessionsOpCtx, .at = at, .session = &ended);
         EMBED_CALL(session_end, SessionsOpCtx, .at = at);
-        EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = ended.address, .event = CLI_OVERSEER_STOPPED);
+        EMBED_CALL(process_overseer.report, OverseerCfg, .name = ended.address, .event = OVERSEER_STOPPED);
     }
     if (s_sessions.cell != EMBED_NULL)
     {

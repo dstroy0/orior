@@ -8,8 +8,8 @@
 #include "includes/base/job_ring/job_ring.h"
 #include "includes/develop/servers/servers_internal.h"
 #include "includes/develop/toolchains/toolchains.h"
+#include "includes/program/machine/overseer.h"
 #include "ui/cli/src/builds/compile_db.h"
-#include "ui/cli/src/machine/overseer.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----
@@ -222,24 +222,24 @@ static int refresh_given(const CliCompileDbRootDatabaseCfg *args)
 
 static const CliCompileDbRootDatabaseNs s_test_database = {.refresh = refresh_given};
 
-static void report_given(const CliOverseerCfg *args)
+static void report_given(const OverseerCfg *args)
 {
     if (!s_stand)
     {
-        cli_overseer_report(args);
+        overseer_report(args);
         return;
     }
     s_reports += 1u;
 }
 
-static const CliOverseerNs s_test_overseer = {.report = report_given,
-                                              .limits = cli_overseer_limits,
-                                              .tick = cli_overseer_tick,
-                                              .seen = cli_overseer_seen,
-                                              .worst = cli_overseer_worst,
-                                              .lit = cli_overseer_lit,
-                                              .due_ms = cli_overseer_due_ms,
-                                              .logged = cli_overseer_logged};
+static const OverseerNs s_test_overseer = {.report = report_given,
+                                           .limits = overseer_limits,
+                                           .tick = overseer_tick,
+                                           .seen = overseer_seen,
+                                           .worst = overseer_worst,
+                                           .lit = overseer_lit,
+                                           .due_ms = overseer_due_ms,
+                                           .logged = overseer_logged};
 
 // the manifest: the case's text read as the tree reads toolchains.json, its "tools" given back
 static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
@@ -296,7 +296,7 @@ static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
 #define servers_root_internal s_test_root
 #define servers_path_lsp_internal s_test_path_lsp
 #define cli_compile_db_root_database s_test_database
-#define cli_overseer s_test_overseer
+#define process_overseer s_test_overseer
 #define toolchains_json_nodes_more s_test_manifest
 #define wake_internal s_test_wake
 #include "ui/cli/src/servers/servers_changed.c"
@@ -314,7 +314,7 @@ static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
 #undef servers_root_internal
 #undef servers_path_lsp_internal
 #undef cli_compile_db_root_database
-#undef cli_overseer
+#undef process_overseer
 #undef toolchains_json_nodes_more
 #undef wake_internal
 

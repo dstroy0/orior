@@ -968,7 +968,7 @@ utils/test/ui/cli/src/machine/test_cores/test_cores.c	2
 utils/test/ui/cli/src/machine/test_file_cell/test_file_cell.c	7
 utils/test/ui/cli/src/machine/test_home/test_home.c	1
 utils/test/ui/cli/src/machine/test_net/test_net.c	2
-utils/test/ui/cli/src/machine/test_overseer/test_overseer.c	2
+utils/test/includes/program/machine/test_overseer/test_overseer.c	2
 utils/test/ui/cli/src/machine/test_recent/test_recent.c	1
 utils/test/ui/cli/src/machine/test_root/test_root.c	2
 utils/test/ui/cli/src/machine/test_settings_sync/test_settings_sync.c	4
@@ -977,7 +977,7 @@ utils/test/ui/cli/src/machine/test_settings_sync_import/test_settings_sync_impor
 utils/test/ui/cli/src/machine/test_state/test_state.c	3
 utils/test/ui/cli/src/machine/test_trust/test_trust.c	2
 utils/test/ui/cli/src/machine/test_trust_code/test_trust_code.c	3
-utils/test/ui/cli/src/notebooks/test_jupyter_wire/test_jupyter_wire.c	4
+utils/test/includes/develop/jupyter/test_jupyter_wire/test_jupyter_wire.c	4
 utils/test/ui/cli/src/notebooks/test_notebook_merge/test_notebook_merge.c	1
 utils/test/ui/cli/src/notebooks/test_notebook_write/test_notebook_write.c	1
 utils/test/ui/cli/src/plugins/test_plugin_catalog/test_plugin_catalog.c	5
@@ -1021,7 +1021,7 @@ utils/test/ui/cli/src/tests/test_testing_found/test_testing_found.c	2
 utils/test/ui/cli/src/tests/test_tests_pane/test_tests_pane.c	2
 utils/test/ui/cli/src/text/test_base64/test_base64.c	1
 utils/test/includes/text/test_diff/test_diff.c	7
-utils/test/ui/cli/src/text/test_digest/test_digest.c	1
+utils/test/includes/text/test_digest/test_digest.c	1
 utils/test/ui/cli/src/text/test_edits/test_edits.c	9
 utils/test/includes/text/test_keyed/test_keyed.c	2
 utils/test/ui/cli/src/text/test_patterns/test_patterns.c	3

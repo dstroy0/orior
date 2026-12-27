@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "ui/cli/src/databases/mysql.h"
 #include "ui/cli/src/databases/mysql_internal.h"
-#include "ui/cli/src/text/digest.h"
+#include "includes/text/digest.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

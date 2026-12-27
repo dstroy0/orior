@@ -5,10 +5,10 @@
 // goes first, ten of them, each body cut to 1 MiB. Also the stored answers, read back
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/digest.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../text/digest.h"
 #include "requests_internal.h"
 
 // the max that one stored answer takes, written. Also the bytes that the code buffers the answers in before it adds
@@ -63,7 +63,7 @@ EMBED_INLINE void history_by_name(const RequestsHistoryCtx *args)
     unsigned long long size = args->size;
     char digest[65];
     VerbaLinea digest_line = {digest, EMBED_SIZEOF(digest), 0ULL};
-    EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = bytes, .size = size, .text = &digest_line);
+    EMBED_CALL(digest_bytes.sha256_text, DigestBytesCfg, .bytes = bytes, .size = size, .text = &digest_line);
     mmgr_line_put_n(args->out, digest, 16u);
 }
 

@@ -1188,10 +1188,10 @@ static void window_step_called(const GuiWindowCfg *args)
     // The overseer's tick on this, the main thread. The tick reads each process that it watches and applies its
     // limits. A changed state draws the dots again. Each half blink also draws them while a dot blinks
     const int overseen =
-        EMBED_CALL(cli_overseer.tick, CliOverseerCfg, .now_ms = now_ms, .telemetry = cli_door_commands_telemetry());
-    const unsigned long long blink = now_ms / CLI_OVERSEER_BLINK_MS;
+        EMBED_CALL(process_overseer.tick, OverseerCfg, .now_ms = now_ms, .telemetry = cli_door_commands_telemetry());
+    const unsigned long long blink = now_ms / OVERSEER_BLINK_MS;
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = overseen || ((blink != window->dots_blink) && cli_overseer_blinking()));
+               .on = overseen || ((blink != window->dots_blink) && overseer_blinking()));
     window->dots_blink = blink;
     // the free pages go back on a tick that runs for another reason
     EMBED_CALL(gui_memory.release, GuiMemoryCfg, .now_ms = now_ms);

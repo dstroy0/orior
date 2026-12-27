@@ -17,7 +17,7 @@
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/base/pool/pool.h"
 #include "includes/develop/servers/lsp.h"
-#include "ui/cli/src/servers/lsp_internal.h"
+#include "includes/develop/servers/lsp_internal.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -5,9 +5,9 @@
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/base/sort/sort.h"
+#include "../../../../includes/text/digest.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../text/digest.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -149,8 +149,7 @@ int cli_deploy_record_path(const CliDeployIndexPathCtx *args)
     }
     char digest[65];
     VerbaLinea digest_line = {digest, EMBED_SIZEOF(digest), 0ULL};
-    EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = key, .size = key_line.at,
-               .text = &digest_line);
+    EMBED_CALL(digest_bytes.sha256_text, DigestBytesCfg, .bytes = key, .size = key_line.at, .text = &digest_line);
     VerbaLinea line = {args->path_out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, home);
     mmgr_line_put(&line, "/deployed/");
@@ -261,7 +260,7 @@ static void there_walk(const EachNameIsFolderCfg *args)
     }
     char digest[65];
     VerbaLinea digest_line = {digest, EMBED_SIZEOF(digest), 0ULL};
-    EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = bytes, .size = size, .text = &digest_line);
+    EMBED_CALL(digest_bytes.sha256_text, DigestBytesCfg, .bytes = bytes, .size = size, .text = &digest_line);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_deploy_owner);
     EMBED_CALL(there_pair_append, DeployThereCtx, .work = work,
                .path = EMBED_CALL(cli_deploy_pool_internal.text_store, CliDeployPoolCtx, .work = work,

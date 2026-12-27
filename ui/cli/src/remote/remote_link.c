@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_link.c: the session of a link. The ring holds each numbered frame until the other end acknowledges it. The
 // hellos join and resume the session. Each step writes what waits, reads what came and keeps the times (remote.h)
+#include "../../../../includes/program/machine/overseer.h"
 #include "../../../../includes/text/messages/messages.h"
-#include "../machine/overseer.h"
 #include "remote_internal.h"
 
 // the bytes of the ring that one write to the transport takes at most
@@ -89,7 +89,7 @@ int remote_frame_put(CliRemoteLink *link, unsigned int kind, const unsigned char
 // the event `event` of the link reported to the overseer, under its name, as a remote record
 static void remote_reported(const CliRemoteLink *link, unsigned int event)
 {
-    EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = link->name, .role = CLI_OVERSEER_REMOTE, .event = event);
+    EMBED_CALL(process_overseer.report, OverseerCfg, .name = link->name, .role = OVERSEER_REMOTE, .event = event);
 }
 
 // A frame of no number put in `control`, its kind and its `size` bytes of `fields`: 1, or 0 where one waits there
@@ -216,7 +216,7 @@ static void remote_hello_taken(CliRemoteLink *link, const unsigned char *body, u
     if (link->state != CLI_REMOTE_UP)
     {
         link->state = CLI_REMOTE_UP;
-        remote_reported(link, CLI_OVERSEER_READY);
+        remote_reported(link, OVERSEER_READY);
     }
 }
 
@@ -286,7 +286,7 @@ int cli_remote_begun(const CliRemoteCfg *args)
     link->expected = 1ULL;
     link->acknowledged = 1ULL;
     remote_payloads_begun(link);
-    remote_reported(link, CLI_OVERSEER_CONNECTING);
+    remote_reported(link, OVERSEER_CONNECTING);
     return 1;
 }
 
@@ -302,7 +302,7 @@ void cli_remote_attached(const CliRemoteCfg *args)
     link->heard_ms = args->now_ms;
     link->said_ms = args->now_ms;
     link->state = CLI_REMOTE_JOINING;
-    remote_reported(link, CLI_OVERSEER_CONNECTING);
+    remote_reported(link, OVERSEER_CONNECTING);
     if (!link->far)
     {
         remote_hello_put(link, args->now_ms);
@@ -319,7 +319,7 @@ void cli_remote_detached(const CliRemoteCfg *args)
     link->attached = 0;
     link->held_ms = args->now_ms;
     link->state = CLI_REMOTE_HELD;
-    remote_reported(link, CLI_OVERSEER_LINK_ERROR);
+    remote_reported(link, OVERSEER_LINK_ERROR);
 }
 
 unsigned int cli_remote_sent(const CliRemoteCfg *args)
@@ -465,7 +465,7 @@ int cli_remote_step(const CliRemoteCfg *args)
         if ((link->state == CLI_REMOTE_HELD) && ((now_ms - link->held_ms) > CLI_REMOTE_GRACE_MS))
         {
             link->state = CLI_REMOTE_LOST;
-            remote_reported(link, CLI_OVERSEER_LINK_LOST);
+            remote_reported(link, OVERSEER_LINK_LOST);
         }
         return 0;
     }
@@ -512,5 +512,5 @@ void cli_remote_ended(const CliRemoteCfg *args)
     link->ring = EMBED_NULL;
     link->attached = 0;
     link->state = CLI_REMOTE_NONE;
-    remote_reported(link, CLI_OVERSEER_STOPPED);
+    remote_reported(link, OVERSEER_STOPPED);
 }

@@ -32,10 +32,8 @@
     owner_(g_job_runs_owner, "job_runs")                                            \
     owner_(g_leaves_owner, "leaves")                                                \
     owner_(g_line_catalog_owner, "line_catalog")                                    \
-    owner_(g_lsp_files_owner, "lsp_files")                                          \
     owner_(g_maven_model_owner, "maven_model")                                      \
     owner_(g_notebook_open_owner, "notebook_open")                                  \
-    owner_(g_overseer_owner, "overseer")                                            \
     owner_(g_scripts_owner, "scripts")                                              \
     owner_(g_preview_owner, "preview")                                              \
     owner_(g_quick_owner, "quick")                                                  \

@@ -10,9 +10,9 @@
 #include "../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../includes/base/pool/pool.h"
 #include "../../../includes/program/command_line/command_line.h"
+#include "../../../includes/program/machine/overseer.h"
 #include "../../../includes/text/messages/messages.h"
 #include "../../../includes/window/system.h"
-#include "../../cli/src/machine/overseer.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "thread.h"
 
@@ -455,7 +455,7 @@ int program_main(int word_count, char **words)
         EMBED_CALL(main_err, MainCtx, .err_msg = &why);
         cli_scripts_end();
         cli_view_end();
-        cli_overseer_end();
+        overseer_end();
         return 1;
     }
     main_motion(EMBED_NULL);
@@ -473,6 +473,6 @@ int program_main(int word_count, char **words)
     // once every server and session that reports to it stops
     cli_scripts_end();
     cli_view_end();
-    cli_overseer_end();
+    overseer_end();
     return 0;
 }

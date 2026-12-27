@@ -10,10 +10,10 @@
 #include "includes/codecs/ed25519/ed25519.h"
 #include "includes/codecs/ed25519/x25519.h"
 #include "includes/program/command_line/command_line_base.h"
+#include "includes/text/digest.h"
 #include "includes/text/messages/messages.h"
 #include "ui/cli/src/remote/remote_ssh.h"
 #include "ui/cli/src/text/base64.h"
-#include "ui/cli/src/text/digest.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the connection: whether it begins, what a test of its join gives, and the host and the port that it reached
@@ -401,12 +401,12 @@ static void server_offer_sent(void)
 }
 
 // a string's count and bytes taken by the hash `sha`
-static void server_hashed(CliSha256 *sha, const void *bytes, unsigned long long size)
+static void server_hashed(Sha256 *sha, const void *bytes, unsigned long long size)
 {
     unsigned char count[4];
     four_put(count, size);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = sha, .bytes = count, .size = 4ULL);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = sha, .bytes = bytes, .size = size);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = sha, .bytes = count, .size = 4ULL);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = sha, .bytes = bytes, .size = size);
 }
 
 // the 32 bytes of `big` as an mpint into `out`: their count
@@ -428,18 +428,18 @@ static unsigned long long server_mpint(const unsigned char big[32], unsigned cha
 static void server_key(const unsigned char *secret, unsigned long long size, const unsigned char exchange[32],
                        char letter, unsigned char key[64])
 {
-    CliSha256 sha;
-    EMBED_CALL(cli_digest.sha256_begin, CliDigestCfg, .sha = &sha);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = secret, .size = size);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = exchange, .size = 32ULL);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = &letter, .size = 1ULL);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = s_server.session, .size = 32ULL);
-    EMBED_CALL(cli_digest.sha256_end, CliDigestCfg, .sha = &sha, .digest = key);
-    EMBED_CALL(cli_digest.sha256_begin, CliDigestCfg, .sha = &sha);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = secret, .size = size);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = exchange, .size = 32ULL);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = key, .size = 32ULL);
-    EMBED_CALL(cli_digest.sha256_end, CliDigestCfg, .sha = &sha, .digest = &key[32]);
+    Sha256 sha;
+    EMBED_CALL(text_digest.sha256_begin, DigestCfg, .sha = &sha);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = secret, .size = size);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = exchange, .size = 32ULL);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = &letter, .size = 1ULL);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = s_server.session, .size = 32ULL);
+    EMBED_CALL(text_digest.sha256_end, DigestCfg, .sha = &sha, .digest = key);
+    EMBED_CALL(text_digest.sha256_begin, DigestCfg, .sha = &sha);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = secret, .size = size);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = exchange, .size = 32ULL);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = key, .size = 32ULL);
+    EMBED_CALL(text_digest.sha256_end, DigestCfg, .sha = &sha, .digest = &key[32]);
 }
 
 // The server's reply to the client's key of the exchange `init`, of `size` bytes, in the shape `s_reply`. Then its
@@ -471,8 +471,8 @@ static void server_reply_sent(const unsigned char *init, unsigned long long size
     }
     unsigned char mpint[40];
     const unsigned long long mpint_size = server_mpint(shared, mpint);
-    CliSha256 sha;
-    EMBED_CALL(cli_digest.sha256_begin, CliDigestCfg, .sha = &sha);
+    Sha256 sha;
+    EMBED_CALL(text_digest.sha256_begin, DigestCfg, .sha = &sha);
     server_hashed(&sha, s_server.client_version,
                   cellul.len(&(CatenaFinitaCfg){.src = s_server.client_version, .cap = 64u}));
     server_hashed(&sha, TEST_SERVER_VERSION, EMBED_SIZEOF(TEST_SERVER_VERSION) - 1u);
@@ -481,9 +481,9 @@ static void server_reply_sent(const unsigned char *init, unsigned long long size
     server_hashed(&sha, host_blob, host.at);
     server_hashed(&sha, client_public, 32ULL);
     server_hashed(&sha, server_public, 32ULL);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = mpint, .size = mpint_size);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = mpint, .size = mpint_size);
     unsigned char exchange[32];
-    EMBED_CALL(cli_digest.sha256_end, CliDigestCfg, .sha = &sha, .digest = exchange);
+    EMBED_CALL(text_digest.sha256_end, DigestCfg, .sha = &sha, .digest = exchange);
     if (!s_server.named)
     {
         memor.cpy(&(MemoriaCfg){.dst = s_server.session, .src = exchange, .bytes = 32u});

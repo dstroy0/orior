@@ -3,10 +3,10 @@
 // pg_sign.c: a PostgreSQL connection's startup and sign-in. That is the startup message, then a password as the server
 // requires. That goes by SCRAM-SHA-256 as RFC 5802 and 7677 set it out, by md5, or in the clear, until the server
 // reports that it is ready
+#include "../../../../includes/text/digest.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../text/base64.h"
-#include "../text/digest.h"
 #include "pg_internal.h"
 
 #include "../../../../includes/text/text.h"
@@ -115,12 +115,12 @@ int cli_pg_scram_final(const CliPgFailureCtx *args)
     unsigned char server_signature[32];
     char without_proof[CLI_PG_SIGN_TEXT];
     char auth[CLI_PG_SIGN_TEXT * 3u];
-    EMBED_CALL(cli_digest_password.pbkdf2_sha256, CliDigestPasswordCfg, .password = args->password,
+    EMBED_CALL(digest_password.pbkdf2_sha256, DigestPasswordCfg, .password = args->password,
                .password_size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}), .salt = salt,
                .salt_size = salt_size, .rounds = (unsigned int)rounds, .derived = salted);
-    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = salted, .key_size = EMBED_SIZEOF(salted),
+    EMBED_CALL(digest_key.hmac_sha256_bytes, DigestKeyCfg, .key = salted, .key_size = EMBED_SIZEOF(salted),
                .message = "Client Key", .message_size = 10ULL, .signed_digest = client_key);
-    EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = client_key,
+    EMBED_CALL(digest_bytes_size.sha256_bytes, DigestBytesSizeCfg, .bytes = client_key,
                .size = EMBED_SIZEOF(client_key), .digest = stored_key);
     VerbaLinea without = {without_proof, EMBED_SIZEOF(without_proof), 0ULL};
     mmgr_line_put(&without, "c=biws,r=");
@@ -132,18 +132,16 @@ int cli_pg_scram_final(const CliPgFailureCtx *args)
     mmgr_line_put(&auth_line, args->server_first);
     mmgr_line_ch(&auth_line, ',');
     mmgr_line_put(&auth_line, without_proof);
-    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = stored_key,
-               .key_size = EMBED_SIZEOF(stored_key), .message = auth_line.out, .message_size = auth_line.at,
-               .signed_digest = client_signature);
+    EMBED_CALL(digest_key.hmac_sha256_bytes, DigestKeyCfg, .key = stored_key, .key_size = EMBED_SIZEOF(stored_key),
+               .message = auth_line.out, .message_size = auth_line.at, .signed_digest = client_signature);
     for (unsigned int at = 0u; at < EMBED_SIZEOF(proof); at += 1u)
     {
         proof[at] = (unsigned char)(client_key[at] ^ client_signature[at]);
     }
-    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = salted, .key_size = EMBED_SIZEOF(salted),
+    EMBED_CALL(digest_key.hmac_sha256_bytes, DigestKeyCfg, .key = salted, .key_size = EMBED_SIZEOF(salted),
                .message = "Server Key", .message_size = 10ULL, .signed_digest = server_key);
-    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = server_key,
-               .key_size = EMBED_SIZEOF(server_key), .message = auth_line.out, .message_size = auth_line.at,
-               .signed_digest = server_signature);
+    EMBED_CALL(digest_key.hmac_sha256_bytes, DigestKeyCfg, .key = server_key, .key_size = EMBED_SIZEOF(server_key),
+               .message = auth_line.out, .message_size = auth_line.at, .signed_digest = server_signature);
     VerbaLinea final_line = {args->client_final, CLI_PG_SIGN_TEXT, 0ULL};
     mmgr_line_put(&final_line, without_proof);
     mmgr_line_put(&final_line, ",p=");
@@ -215,12 +213,11 @@ EMBED_INLINE int sign_md5(const PgSignCtx *args)
     VerbaLinea inner_line = {inner, EMBED_SIZEOF(inner), 0ULL};
     mmgr_line_put(&line, args->password);
     mmgr_line_put(&line, args->user);
-    EMBED_CALL(cli_digest_bytes.md5_text, CliDigestBytesCfg, .bytes = line.out, .size = line.at, .text = &inner_line);
+    EMBED_CALL(digest_bytes.md5_text, DigestBytesCfg, .bytes = line.out, .size = line.at, .text = &inner_line);
     mmgr_line_put_n(&inner_line, (const char *)body + 4u, (size >= 8u) ? 4ULL : 0ULL);
     line.at = 0ULL;
     mmgr_line_put(&line, "md5");
-    EMBED_CALL(cli_digest_bytes.md5_text, CliDigestBytesCfg, .bytes = inner_line.out, .size = inner_line.at,
-               .text = &line);
+    EMBED_CALL(digest_bytes.md5_text, DigestBytesCfg, .bytes = inner_line.out, .size = inner_line.at, .text = &line);
     return EMBED_CALL(sign_password, PgSignCtx, .pg = args->pg, .text = line.out, .size = line.at, .nul = 1,
                       .failure = args->failure);
 }

@@ -5,9 +5,9 @@
 #include "../../../../includes/program/command_line/command_line.h"
 #include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/program/command_line/command_line_internal.h"
+#include "../../../../includes/program/machine/overseer.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../machine/host.h"
-#include "../machine/overseer.h"
 #include "../scripts/scripts.h"
 
 // What the process works in: the words that it took, what they came to, and the texts of a command that acts in the
@@ -38,7 +38,7 @@ static int impero_with(const ImperoCtx *args)
     EMBED_CALL(command_line_input.run, CommandLineInputCfg, .supplied = scratch->input, .count = words,
                .outcome = &scratch->outcome);
     cli_scripts_end();
-    cli_overseer_end();
+    overseer_end();
     pool_peaks_report();
     if (!scratch->outcome.window)
     {

@@ -137,7 +137,7 @@ includes/program/machine/state.c	json_file_each	files->name[place]	name	1	bounde
 ui/cli/src/machine/trust_code.c	cli_trust_own_code	one->tree	args->tree	1	bounded	54447f0f0c56eb84	one->tree is PATH_MAX_LEN, and the callers pass the roots of trees, PATH_MAX_LEN rooms
 ui/cli/src/machine/trust_code.c	cli_trust_git_words	folder	args->tree	1	bounded	8c67e2bc7890b0af	folder is PATH_MAX_LEN, and the callers pass the roots of trees, PATH_MAX_LEN rooms; the terminal refuses a git command with no tree
 includes/develop/jupyter/jupyter_specs.c	jupyter_entry	listing->entries[listing->entry_count]	args->name	1	bounded	5cd85222eeaeeeb1	the call checks the name below KERNEL_ENTRY, the entry's room, just above
-ui/cli/src/notebooks/jupyter_wire.c	jupyter_sign	block	args->key	1	bounded	b712d0aa63f50bee	a key past the block's 64 bytes goes as its digest instead, just above
+includes/develop/jupyter/jupyter_wire.c	jupyter_sign	block	args->key	1	bounded	3d97c57a17f4dcc3	a key past the block's 64 bytes goes as its digest instead, just above
 includes/develop/jupyter/zmtp.c	zmtp_greet	&ready[at]	args->type	1	bounded	f02a7176d38c2c8a	the one chain of callers gives DEALER or SUB, after 22 bytes of a room of 64
 ui/cli/src/plugins/plugins.c	cli_user_each	user->name[place]	name	1	bounded	dbcbc44fd5b9be3b	cli_user_include refuses a name of NAME_MAX_LEN or more, the room of each name
 ui/cli/src/plugins/plugins.c	plugins_code_each	code->folder	folder	1	bounded	4e4d13a6f39326ce	code->folder is PATH_MAX_LEN; a user plugin's folder is a line-checked PATH_MAX_LEN local, and a bundled one's is empty

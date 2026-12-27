@@ -3,10 +3,10 @@
 // mysql_rsa.c: RSA encryption with a public key, as RFC 8017 sets it out, with OAEP padding by SHA-1. It is how
 // caching_sha2_password sends the password over a connection with no encryption. The numbers are 32-bit words, least
 // first, in capacities of a fixed size. That is enough for a key of 8192 bits and the products that a power of it takes
+#include "../../../../includes/text/digest.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../text/base64.h"
-#include "../text/digest.h"
 #include "mysql_internal.h"
 
 typedef struct
@@ -413,7 +413,7 @@ void cli_mysql_mgf1(const CliMysqlSizeOutCtx *args)
         {
             input[args->size + byte] = (unsigned char)((counter >> (24u - (8u * byte))) & 0xffu);
         }
-        EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = input, .size = args->size + 4u,
+        EMBED_CALL(digest_bytes_size.sha1_bytes, DigestBytesSizeCfg, .bytes = input, .size = args->size + 4u,
                    .digest = digest);
         const unsigned long long at = (unsigned long long)counter * 20ULL;
         const unsigned long long piece = ((args->length - at) < 20u) ? (args->length - at) : 20ULL;
@@ -428,7 +428,7 @@ void cli_mysql_oaep(const CliMysqlSizeLengthCtx *args)
     // the block: the empty label's hash, zeros, a one, then the message
     const unsigned long long block_size = args->length - 21u;
     memor.set(&(MemoriaCfg){.dst = block, .val = 0, .bytes = EMBED_SIZEOF(block)});
-    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = "", .size = 0ULL, .digest = block);
+    EMBED_CALL(digest_bytes_size.sha1_bytes, DigestBytesSizeCfg, .bytes = "", .size = 0ULL, .digest = block);
     block[block_size - args->size - 1u] = 1u;
     memor.cpy(
         &(MemoriaCfg){.dst = block + block_size - args->size, .src = args->message, .bytes = (embed_word)args->size});

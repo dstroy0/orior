@@ -3,9 +3,9 @@
 // mysql.c: a MySQL connection's packets, read off the socket through a capacity of their own, and sent in pieces of at
 // max 16 MiB. Also the handshake and sign-in, by mysql_native_password or caching_sha2_password. Or by the password
 // sealed by the server's RSA key, where caching_sha2_password requests it whole
+#include "../../../../includes/text/digest.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/messages/messages.h"
-#include "../text/digest.h"
 #include "mysql_internal.h"
 
 typedef struct
@@ -231,24 +231,22 @@ unsigned int cli_mysql_answer(const CliMysqlSizePasswordCtx *args)
     const unsigned long long copied_len = (args->size < 64u) ? args->size : 64ULL;
     if (args->caching)
     {
-        EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = args->password,
+        EMBED_CALL(digest_bytes_size.sha256_bytes, DigestBytesSizeCfg, .bytes = args->password,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}), .digest = once);
-        EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = once, .size = width,
-                   .digest = twice);
+        EMBED_CALL(digest_bytes_size.sha256_bytes, DigestBytesSizeCfg, .bytes = once, .size = width, .digest = twice);
         memor.cpy(&(MemoriaCfg){.dst = joined, .src = twice, .bytes = width});
         memor.cpy(&(MemoriaCfg){.dst = joined + width, .src = args->scramble, .bytes = (embed_word)copied_len});
-        EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = joined,
-                   .size = width + copied_len, .digest = mixed);
+        EMBED_CALL(digest_bytes_size.sha256_bytes, DigestBytesSizeCfg, .bytes = joined, .size = width + copied_len,
+                   .digest = mixed);
     }
     else
     {
-        EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = args->password,
+        EMBED_CALL(digest_bytes_size.sha1_bytes, DigestBytesSizeCfg, .bytes = args->password,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}), .digest = once);
-        EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = once, .size = width,
-                   .digest = twice);
+        EMBED_CALL(digest_bytes_size.sha1_bytes, DigestBytesSizeCfg, .bytes = once, .size = width, .digest = twice);
         memor.cpy(&(MemoriaCfg){.dst = joined, .src = args->scramble, .bytes = (embed_word)copied_len});
         memor.cpy(&(MemoriaCfg){.dst = joined + copied_len, .src = twice, .bytes = width});
-        EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = joined, .size = copied_len + width,
+        EMBED_CALL(digest_bytes_size.sha1_bytes, DigestBytesSizeCfg, .bytes = joined, .size = copied_len + width,
                    .digest = mixed);
     }
     for (unsigned int at = 0u; at < width; at += 1u)

@@ -57,6 +57,8 @@
     owner_(g_query_owner, "query")                                                  \
     owner_(g_sea_work_state_owner, "sea_work_state")                                \
     owner_(g_servers_check_work_state_owner, "the tree's check")                    \
+    owner_(g_lsp_files_owner, "lsp_files")                                          \
+    owner_(g_overseer_owner, "overseer")                                            \
     PLATFORM_OWNERS_LIBRARY(owner_) PLATFORM_OWNERS_OWN(owner_)
 // clang-format on
 

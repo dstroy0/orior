@@ -6,7 +6,7 @@
 
 #include "../../../includes/graphics/glass/glass.h"
 #include "../../../includes/program/command_line/command_line_base.h"
-#include "../../cli/src/machine/overseer.h"
+#include "../../../includes/program/machine/overseer.h"
 #include "changes.h"
 #include "comments.h"
 #include "comms.h"
@@ -488,18 +488,18 @@ void gui_pane_draw(const GuiPaneCfg *args)
         const int servers_left =
             EMBED_CALL(gui_dots.draw, GuiDotsCfg, .raster = raster, .palette = args->palette, .clip = inside,
                        .right = inside.x + inside.width - pad, .top = side.y, .height = side_head,
-                       .scale = frame->scale, .role = CLI_OVERSEER_SERVER, .now_ms = now_ms);
+                       .scale = frame->scale, .role = OVERSEER_SERVER, .now_ms = now_ms);
         const int gap = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_DOTS_GAP);
         (void)EMBED_CALL(gui_dots.draw, GuiDotsCfg, .raster = raster, .palette = args->palette, .clip = inside,
                          .right = servers_left - gap, .top = side.y, .height = side_head, .scale = frame->scale,
-                         .role = CLI_OVERSEER_PLUGIN, .now_ms = now_ms);
+                         .role = OVERSEER_PLUGIN, .now_ms = now_ms);
         if ((table != EMBED_NULL) && table->remote_dot)
         {
             const int dot = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_DOTS_SIDE + GUI_DOTS_GAP);
             // the title's end lies inside the side, far inside an int
             (void)EMBED_CALL(gui_dots.draw, GuiDotsCfg, .raster = raster, .palette = args->palette, .clip = inside,
                              .right = (int)title_end + dot, .top = side.y, .height = side_head, .scale = frame->scale,
-                             .role = CLI_OVERSEER_REMOTE, .worst = 1, .now_ms = now_ms);
+                             .role = OVERSEER_REMOTE, .worst = 1, .now_ms = now_ms);
         }
     }
     if (table == EMBED_NULL)

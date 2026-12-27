@@ -60,7 +60,7 @@ unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args)
         EMBED_CALL(window_tip_read.deadline_ms, TipCfg),
         chrome[WINDOW_CHROME_WAKE_BEAD],
         // the overseer's next tick while it has a record, or the next half blink while a dot blinks
-        EMBED_CALL(cli_overseer.due_ms, CliOverseerCfg, .now_ms = now_ms),
+        EMBED_CALL(process_overseer.due_ms, OverseerCfg, .now_ms = now_ms),
         window_hands.due_ms(),
         // the quick open asks for its rows again while the read of the tree runs
         EMBED_CALL(cli_quick.deadline_ms, CliQuickCfg, .at = 0u),

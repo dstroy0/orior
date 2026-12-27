@@ -20,6 +20,7 @@
 #include "../../../../includes/develop/servers/servers_internal.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
 #include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/program/machine/overseer.h"
 #include "../../../../includes/program/machine/settings.h"
 #include "../../../../includes/program/plugins/plugins.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
@@ -30,7 +31,6 @@
 #include "../builds/compile_db.h"
 #include "../code/python_paths.h"
 #include "../code/schema.h"
-#include "../machine/overseer.h"
 #include "../machine/trust.h"
 #include "../toolchains/checkers.h"
 
@@ -748,8 +748,8 @@ Lsp *servers_server(const ServersLanguageCtx *args)
             // the look's reference and the place's go back, and the server stays stopped, and its dot shows the failure
             EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
             EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
-            EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = spec->tool, .role = CLI_OVERSEER_SERVER,
-                       .event = CLI_OVERSEER_FAILED);
+            EMBED_CALL(process_overseer.report, OverseerCfg, .name = spec->tool, .role = OVERSEER_SERVER,
+                       .event = OVERSEER_FAILED);
             EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &reopen);
             return EMBED_NULL;
         }
@@ -4896,7 +4896,7 @@ static void plugins_started(const EachPluginCfg *args)
             ? EMBED_CALL(lsp_err_msg.start, LspErrMsgCfg, .err_msg = start->err_msg, .program = program,
                          .request = words->word_text, .count = words->count, .root = start->root, .options = options,
                          .length = optioned.at, .recv = plugins_recv, .context = plugin, .overseen = start->id,
-                         .overseen_role = CLI_OVERSEER_SERVER, .methods = methods, .method_count = method_count)
+                         .overseen_role = OVERSEER_SERVER, .methods = methods, .method_count = method_count)
             : EMBED_NULL;
     starting->lsp = lsp;
     starting->started = (lsp != EMBED_NULL);

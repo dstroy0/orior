@@ -10,9 +10,9 @@
 // computes, each sign-in works and a query's rows come a page at a time, and MariaDB signs in, reads rows and stops a
 // query. The live cases run on the server orior's tests sign in to: MySQL, or MariaDB, at ORIOR_<name>_ADDRESS, else on
 // 127.0.0.1:3306, with the password ORIOR_<name>_PASSWORD names for root, and are ignored otherwise
+#include "includes/text/digest.h"
 #include "ui/cli/src/databases/mysql.h"
 #include "ui/cli/src/databases/mysql_internal.h"
-#include "ui/cli/src/text/digest.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)
@@ -32,13 +32,11 @@ void test_mysql_native_passwords_answer_is_mysqls(void)
     unsigned char joined[40];
     unsigned char check[20];
     unsigned char answer[32];
-    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = "secret", .size = 6ULL,
-               .digest = once);
-    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = once, .size = 20ULL, .digest = twice);
+    EMBED_CALL(digest_bytes_size.sha1_bytes, DigestBytesSizeCfg, .bytes = "secret", .size = 6ULL, .digest = once);
+    EMBED_CALL(digest_bytes_size.sha1_bytes, DigestBytesSizeCfg, .bytes = once, .size = 20ULL, .digest = twice);
     memor.cpy(&(MemoriaCfg){.dst = joined, .src = s_scramble, .bytes = 20u});
     memor.cpy(&(MemoriaCfg){.dst = joined + 20, .src = twice, .bytes = 20u});
-    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = joined, .size = 40ULL,
-               .digest = check);
+    EMBED_CALL(digest_bytes_size.sha1_bytes, DigestBytesSizeCfg, .bytes = joined, .size = 40ULL, .digest = check);
     TEST_ASSERT_EQUAL_UINT(20u, EMBED_CALL(cli_mysql_size_password_internal.answer, CliMysqlSizePasswordCtx,
                                            .password = "secret", .scramble = s_scramble, .size = 20ULL, .caching = 0,
                                            .answer = answer));

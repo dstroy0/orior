@@ -6,8 +6,8 @@
 // counts them
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/text/digest.h"
 #include "../../../../includes/text/text.h"
-#include "../text/digest.h"
 #include "db_internal.h"
 #include "sql.h"
 
@@ -40,7 +40,7 @@ EMBED_INLINE int history_file(const DbHistoryCtx *args)
     EMBED_CALL(cli_db_connection_out_type.account, CliDbConnectionOutTypeCfg, .connection = &args->open->config,
                .out = &account_line);
     VerbaLinea hash_line = {hash, EMBED_SIZEOF(hash), 0ULL};
-    EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = account_line.out, .size = account_line.at,
+    EMBED_CALL(digest_bytes.sha256_text, DigestBytesCfg, .bytes = account_line.out, .size = account_line.at,
                .text = &hash_line);
     hash_line.at = 16ULL;
     mmgr_line_put(&hash_line, ".jsonl");

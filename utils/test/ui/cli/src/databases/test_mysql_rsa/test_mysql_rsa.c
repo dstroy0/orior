@@ -10,9 +10,9 @@
 // computes, each sign-in works and a query's rows come a page at a time, and MariaDB signs in, reads rows and stops a
 // query. The live cases run on the server orior's tests sign in to: MySQL, or MariaDB, at ORIOR_<name>_ADDRESS, else on
 // 127.0.0.1:3306, with the password ORIOR_<name>_PASSWORD names for root, and are ignored otherwise
+#include "includes/text/digest.h"
 #include "ui/cli/src/databases/mysql.h"
 #include "ui/cli/src/databases/mysql_internal.h"
-#include "ui/cli/src/text/digest.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the rows of a page recorded, the first values of each, and the bytes they use
@@ -570,7 +570,7 @@ void test_an_oaep_block_is_the_empty_labels_hash_then_a_one_and_the_message(void
         // the exclusive or of two bytes is a byte
         block[at] = (unsigned char)(padded[21u + at] ^ mask[at]);
     }
-    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = "", .size = 0ULL, .digest = empty);
+    EMBED_CALL(digest_bytes_size.sha1_bytes, DigestBytesSizeCfg, .bytes = "", .size = 0ULL, .digest = empty);
     TEST_ASSERT_EQUAL_MEMORY(empty, block, 20u);
     TEST_ASSERT_EQUAL_MEMORY("\x01secret\0", block + 107u - 8u, 8u);
 }

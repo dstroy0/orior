@@ -6,9 +6,9 @@
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/base/sort/sort.h"
+#include "../../../../includes/text/digest.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../text/digest.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 
@@ -307,7 +307,7 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
         if (bytes != EMBED_NULL)
         {
             VerbaLinea hash = {run->sent[at].hash, EMBED_SIZEOF(run->sent[at].hash), 0ULL};
-            EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = bytes, .size = size, .text = &hash);
+            EMBED_CALL(digest_bytes.sha256_text, DigestBytesCfg, .bytes = bytes, .size = size, .text = &hash);
             mmgr_line_finish(&hash);
             g_platform_guard->buf_release((void *)(embed_word)bytes, g_deploy_owner);
         }

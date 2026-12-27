@@ -5,7 +5,7 @@
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/base/pool/pool.h"
 #include "includes/develop/servers/lsp.h"
-#include "ui/cli/src/servers/lsp_internal.h"
+#include "includes/develop/servers/lsp_internal.h"
 #include "ui/cli/src/tests/test_runs.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -122,18 +122,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_lsp/test_lsp.c");
-  run_test(test_a_servers_end_is_known, "test_a_servers_end_is_known", 288);
-  run_test(test_what_an_ended_server_had_open_is_recorded, "test_what_an_ended_server_had_open_is_recorded", 295);
-  run_test(test_the_last_thing_an_ended_server_wrote_is_recorded, "test_the_last_thing_an_ended_server_wrote_is_recorded", 301);
-  run_test(test_a_file_open_stores_its_uri_in_a_cell_released_as_the_server_is, "test_a_file_open_stores_its_uri_in_a_cell_released_as_the_server_is", 307);
-  run_test(test_a_server_is_shared_while_a_caller_has_it, "test_a_server_is_shared_while_a_caller_has_it", 314);
-  run_test(test_a_requests_answer_is_the_message_returned_its_result_ended_by_a_0, "test_a_requests_answer_is_the_message_returned_its_result_ended_by_a_0", 331);
-  run_test(test_an_answers_cell_stays_allocated_until_the_caller_releases_it, "test_an_answers_cell_stays_allocated_until_the_caller_releases_it", 351);
-  run_test(test_a_request_the_server_refuses_returns_nothing_and_records_its_reason, "test_a_request_the_server_refuses_returns_nothing_and_records_its_reason", 370);
-  run_test(test_a_request_the_server_does_not_answer_returns_nothing_and_marks_its_time_out, "test_a_request_the_server_does_not_answer_returns_nothing_and_marks_its_time_out", 397);
-  run_test(test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_method_not_found, "test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_method_not_found", 415);
-  run_test(test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_network, "test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_network", 459);
-  run_test(test_a_server_writes_a_folder_that_its_box_lists_beside_its_own, "test_a_server_writes_a_folder_that_its_box_lists_beside_its_own", 473);
+  run_test(test_a_servers_end_is_known, "test_a_servers_end_is_known", 290);
+  run_test(test_what_an_ended_server_had_open_is_recorded, "test_what_an_ended_server_had_open_is_recorded", 297);
+  run_test(test_the_last_thing_an_ended_server_wrote_is_recorded, "test_the_last_thing_an_ended_server_wrote_is_recorded", 303);
+  run_test(test_a_file_open_stores_its_uri_in_a_cell_released_as_the_server_is, "test_a_file_open_stores_its_uri_in_a_cell_released_as_the_server_is", 309);
+  run_test(test_a_server_is_shared_while_a_caller_has_it, "test_a_server_is_shared_while_a_caller_has_it", 316);
+  run_test(test_a_requests_answer_is_the_message_returned_its_result_ended_by_a_0, "test_a_requests_answer_is_the_message_returned_its_result_ended_by_a_0", 333);
+  run_test(test_an_answers_cell_stays_allocated_until_the_caller_releases_it, "test_an_answers_cell_stays_allocated_until_the_caller_releases_it", 353);
+  run_test(test_a_request_the_server_refuses_returns_nothing_and_records_its_reason, "test_a_request_the_server_refuses_returns_nothing_and_records_its_reason", 372);
+  run_test(test_a_request_the_server_does_not_answer_returns_nothing_and_marks_its_time_out, "test_a_request_the_server_does_not_answer_returns_nothing_and_marks_its_time_out", 399);
+  run_test(test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_method_not_found, "test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_method_not_found", 417);
+  run_test(test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_network, "test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_network", 462);
+  run_test(test_a_server_writes_a_folder_that_its_box_lists_beside_its_own, "test_a_server_writes_a_folder_that_its_box_lists_beside_its_own", 476);
 
   return UNITY_END();
 }

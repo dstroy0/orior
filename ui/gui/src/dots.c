@@ -4,20 +4,20 @@
 // blink (dots.h)
 #include "dots.h"
 
+#include "../../../includes/program/machine/overseer.h"
 #include "../../../includes/window/frame.h"
-#include "../../cli/src/machine/overseer.h"
 
 Color gui_dots_color(const GuiDotsCfg *args)
 {
     switch (args->state)
     {
-    case CLI_OVERSEER_STARTING:
-    case CLI_OVERSEER_UP:
+    case OVERSEER_STARTING:
+    case OVERSEER_UP:
         return args->palette->dot_up;
-    case CLI_OVERSEER_STOPPING:
+    case OVERSEER_STOPPING:
         return args->palette->dot_stopping;
-    case CLI_OVERSEER_ERROR:
-    case CLI_OVERSEER_CRITICAL:
+    case OVERSEER_ERROR:
+    case OVERSEER_CRITICAL:
         return args->palette->dot_failed;
     default:
         return RGBA(0u, 0u, 0u, 0u);
@@ -30,7 +30,7 @@ EMBED_INLINE void dots_one_draw(const GuiDotsCfg *args)
 {
     const int side =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_DOTS_SIDE, .scale = args->scale);
-    if (!EMBED_CALL(cli_overseer.lit, CliOverseerCfg, .state = args->state, .now_ms = args->now_ms))
+    if (!EMBED_CALL(process_overseer.lit, OverseerCfg, .state = args->state, .now_ms = args->now_ms))
     {
         return;
     }
@@ -50,8 +50,8 @@ int gui_dots_draw(const GuiDotsCfg *args)
     GuiDotsCfg one = *args;
     if (args->worst)
     {
-        one.state = EMBED_CALL(cli_overseer.worst, CliOverseerCfg, .role = args->role);
-        if (one.state == CLI_OVERSEER_NONE)
+        one.state = EMBED_CALL(process_overseer.worst, OverseerCfg, .role = args->role);
+        if (one.state == OVERSEER_NONE)
         {
             return args->right;
         }
@@ -60,9 +60,9 @@ int gui_dots_draw(const GuiDotsCfg *args)
                    .now_ms = one.now_ms);
         return args->right - side;
     }
-    CliOverseerSeen seen[GUI_DOTS_MAX];
+    OverseerSeen seen[GUI_DOTS_MAX];
     const unsigned int count =
-        EMBED_CALL(cli_overseer.seen, CliOverseerCfg, .role = args->role, .seen_out = seen, .max = GUI_DOTS_MAX);
+        EMBED_CALL(process_overseer.seen, OverseerCfg, .role = args->role, .seen_out = seen, .max = GUI_DOTS_MAX);
     // the dots go right to left, the last name rightmost
     int right = args->right;
     for (unsigned int at = count; at > 0u; at -= 1u)

@@ -7,9 +7,9 @@
 #include "../../../../includes/codecs/chacha20/chacha20.h"
 #include "../../../../includes/codecs/ed25519/ed25519.h"
 #include "../../../../includes/codecs/ed25519/x25519.h"
+#include "../../../../includes/text/digest.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../text/base64.h"
-#include "../text/digest.h"
 
 // the messages of the protocol that the client sends or reads (RFC 4250, section 4.1.2)
 #define SSH_DISCONNECT 1u
@@ -326,13 +326,13 @@ static int ssh_packet_taken(CliRemoteSsh *ssh, unsigned char *payload, unsigned 
 }
 
 // a string's count and bytes taken by the hash `sha`
-static void ssh_hashed_string(CliSha256 *sha, const void *bytes, unsigned long long size)
+static void ssh_hashed_string(Sha256 *sha, const void *bytes, unsigned long long size)
 {
     unsigned char count[4];
     SshWriter writer = {count, EMBED_SIZEOF(count), 0ULL, 0};
     ssh_put_number(&writer, size);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = sha, .bytes = count, .size = 4ULL);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = sha, .bytes = bytes, .size = size);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = sha, .bytes = count, .size = 4ULL);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = sha, .bytes = bytes, .size = size);
 }
 
 // The key of `letter` derived from the secret `shared`, the hash of the exchange, and the session's name. Its 64 bytes
@@ -343,18 +343,18 @@ static void ssh_key_derived(const CliRemoteSsh *ssh, const unsigned char shared[
     unsigned char secret[40];
     SshWriter writer = {secret, EMBED_SIZEOF(secret), 0ULL, 0};
     ssh_put_mpint(&writer, shared);
-    CliSha256 sha;
-    EMBED_CALL(cli_digest.sha256_begin, CliDigestCfg, .sha = &sha);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = secret, .size = writer.at);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = exchange, .size = 32ULL);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = &letter, .size = 1ULL);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = ssh->session_id, .size = 32ULL);
-    EMBED_CALL(cli_digest.sha256_end, CliDigestCfg, .sha = &sha, .digest = key);
-    EMBED_CALL(cli_digest.sha256_begin, CliDigestCfg, .sha = &sha);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = secret, .size = writer.at);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = exchange, .size = 32ULL);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = key, .size = 32ULL);
-    EMBED_CALL(cli_digest.sha256_end, CliDigestCfg, .sha = &sha, .digest = &key[32]);
+    Sha256 sha;
+    EMBED_CALL(text_digest.sha256_begin, DigestCfg, .sha = &sha);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = secret, .size = writer.at);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = exchange, .size = 32ULL);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = &letter, .size = 1ULL);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = ssh->session_id, .size = 32ULL);
+    EMBED_CALL(text_digest.sha256_end, DigestCfg, .sha = &sha, .digest = key);
+    EMBED_CALL(text_digest.sha256_begin, DigestCfg, .sha = &sha);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = secret, .size = writer.at);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = exchange, .size = 32ULL);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = key, .size = 32ULL);
+    EMBED_CALL(text_digest.sha256_end, DigestCfg, .sha = &sha, .digest = &key[32]);
 }
 
 // the offer of the client's algorithms built and sent, and kept for the hash of the exchange
@@ -474,8 +474,8 @@ static void ssh_reply_taken(CliRemoteSsh *ssh, const unsigned char *payload, uns
         return;
     }
     // the hash of the exchange: both versions, both offers, the host key, both keys of the exchange and the secret
-    CliSha256 sha;
-    EMBED_CALL(cli_digest.sha256_begin, CliDigestCfg, .sha = &sha);
+    Sha256 sha;
+    EMBED_CALL(text_digest.sha256_begin, DigestCfg, .sha = &sha);
     ssh_hashed_string(&sha, SSH_CLIENT_VERSION, EMBED_SIZEOF(SSH_CLIENT_VERSION) - 1u);
     ssh_hashed_string(&sha, ssh->server_version, ssh->server_version_size);
     ssh_hashed_string(&sha, ssh->client_offer, ssh->client_offer_size);
@@ -486,9 +486,9 @@ static void ssh_reply_taken(CliRemoteSsh *ssh, const unsigned char *payload, uns
     unsigned char secret[40];
     SshWriter writer = {secret, EMBED_SIZEOF(secret), 0ULL, 0};
     ssh_put_mpint(&writer, shared);
-    EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = secret, .size = writer.at);
+    EMBED_CALL(digest_sha.sha256_alloc, DigestShaCfg, .sha = &sha, .bytes = secret, .size = writer.at);
     unsigned char exchange[32];
-    EMBED_CALL(cli_digest.sha256_end, CliDigestCfg, .sha = &sha, .digest = exchange);
+    EMBED_CALL(text_digest.sha256_end, DigestCfg, .sha = &sha, .digest = exchange);
     if (!ed25519_verify(host_key, exchange, 32u, signature))
     {
         ssh_failed(ssh, "the far host's signature of the key exchange does not verify");
@@ -962,9 +962,9 @@ static void ssh_hmac_sha1(const unsigned char *key, unsigned long long key_size,
         outer[at] = (unsigned char)(padded[at] ^ 0x5Cu);
     }
     memor.cpy(&(MemoriaCfg){.dst = &inner[64], .src = message, .bytes = length});
-    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = inner, .size = 64ULL + length,
+    EMBED_CALL(digest_bytes_size.sha1_bytes, DigestBytesSizeCfg, .bytes = inner, .size = 64ULL + length,
                .digest = &outer[64]);
-    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = outer, .size = EMBED_SIZEOF(outer),
+    EMBED_CALL(digest_bytes_size.sha1_bytes, DigestBytesSizeCfg, .bytes = outer, .size = EMBED_SIZEOF(outer),
                .digest = digest);
 }
 

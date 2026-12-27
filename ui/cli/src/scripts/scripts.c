@@ -13,10 +13,10 @@
 #include "../../../../includes/develop/servers/lsp.h"
 #include "../../../../includes/program/command_line/command_line.h"
 #include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/program/machine/overseer.h"
 #include "../../../../includes/program/plugins/plugins.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/messages/messages.h"
-#include "../machine/overseer.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "scripts_internal.h"
@@ -610,7 +610,7 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
         ready ? EMBED_CALL(lsp_err_msg.start, LspErrMsgCfg, .err_msg = args->err_msg, .program = node, .request = words,
                            .count = 6u, .settings = s_scripts_host_unset, .setting_count = CLI_SCRIPTS_HOST_UNSET,
                            .root = host_folder, .options = options.out, .length = options.at, .recv = scripts_recv,
-                           .context = &s_hosts[args->at], .overseen = args->id, .overseen_role = CLI_OVERSEER_PLUGIN,
+                           .context = &s_hosts[args->at], .overseen = args->id, .overseen_role = OVERSEER_PLUGIN,
                            .methods = s_scripts_host_methods, .method_count = CLI_SCRIPTS_HOST_METHODS)
               : EMBED_NULL;
     g_platform_guard->buf_release(options_text, g_scripts_owner);
@@ -622,7 +622,7 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     ScriptsHostsJob started = {.at = args->at, .lsp = lsp, .now_ms = clock_milliseconds()};
     job_ring_run(&s_hosts_jobs, hosts_started_job, &started);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_hosts_wake);
-    EMBED_CALL(cli_overseer.limits, CliOverseerCfg, .name = args->id, .memory_bytes = resources.memory_bytes,
+    EMBED_CALL(process_overseer.limits, OverseerCfg, .name = args->id, .memory_bytes = resources.memory_bytes,
                .cpu_percent = resources.cpu_percent, .ask_ms = resources.ask_ms, .end = scripts_overseen_end,
                .context = &s_hosts[args->at]);
     // the first start claims the watcher, and a start that the system refused gives the claim back
@@ -736,8 +736,8 @@ int cli_scripts_ask(const CliScriptsCfg *args)
     (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id, .each = scripts_resources_read,
                      .context = &resources);
     LspAnswer answer = {EMBED_NULL, EMBED_NULL, 0ULL};
-    EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = args->id, .role = CLI_OVERSEER_PLUGIN,
-               .event = CLI_OVERSEER_ASKED);
+    EMBED_CALL(process_overseer.report, OverseerCfg, .name = args->id, .role = OVERSEER_PLUGIN,
+               .event = OVERSEER_ASKED);
     const unsigned long long asked_ms = clock_milliseconds();
     const int answered =
         mmgr_line_ok(&params) && EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = lsp,
@@ -746,8 +746,8 @@ int cli_scripts_ask(const CliScriptsCfg *args)
     // the time of the plugin's code for this ask, the start of its host aside
     ScriptsHostsJob timed = {.id = args->id, .spent_ms = clock_milliseconds() - asked_ms};
     job_ring_run(&s_hosts_jobs, hosts_timed_job, &timed);
-    EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = args->id, .role = CLI_OVERSEER_PLUGIN,
-               .event = CLI_OVERSEER_ANSWERED);
+    EMBED_CALL(process_overseer.report, OverseerCfg, .name = args->id, .role = OVERSEER_PLUGIN,
+               .event = OVERSEER_ANSWERED);
     // An ask past its seconds ends the host at once, as the overseer's tick ends a host past a limit. The tick cannot
     // do it, because the end of the wait clears the ask. The place goes free first, because the system can report the
     // process's end late. Thus the next ask starts the host again and does not find the ended one.
@@ -764,7 +764,7 @@ int cli_scripts_ask(const CliScriptsCfg *args)
         {
             EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = lsp);
         }
-        EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = args->id, .event = CLI_OVERSEER_ENDED);
+        EMBED_CALL(process_overseer.report, OverseerCfg, .name = args->id, .event = OVERSEER_ENDED);
         char text[NAME_MAX_LEN + ERR_MSG_MAX_LEN + 16u];
         VerbaLinea notice = {text, EMBED_SIZEOF(text), 0ULL};
         mmgr_line_put(&notice, args->id);
