@@ -46,6 +46,19 @@ def output_read(text):
     return checks, failed, [int(m.group(1)) for m in EXIT_LINE.finditer(text)]
 
 
+def checks_summed(label, text, code):
+    """The checks of the output `text` counted, printed after `label`. Each failed check prints above the count, with
+    the words of its own line. The call gives the failed checks, the files that failed, and every test exit."""
+    checks, failed, exits = output_read(text)
+    # a file ended as stalled printed no exit of its own
+    failing = sum(1 for one in exits if one != 0) + (1 if code == 124 else 0)
+    for line in text.splitlines():
+        if line.startswith("  FAIL "):
+            print("%s: failed: %s" % (label, line[len("  FAIL "):]), flush=True)
+    print("%s: %d checks, %d failed, %d of %d files failing" % (label, checks, failed, failing, len(exits)), flush=True)
+    return failed, failing, exits
+
+
 def bash():
     """The bash the scripts run under: on Windows, Git's, not the System32 one that opens WSL."""
     if os.name != "nt":
@@ -280,9 +293,7 @@ def cmd_cli_coverage_test(a):
     env = dict(harness_unity.suite_env(), ORIOR_COVERAGE="1")
     seen = []
     ran = streamed([bash(), harness_window.GUI_CHECKS], seen=seen, env=env)
-    checks, failed, exits = output_read("".join(seen))
-    failing = sum(1 for one in exits if one != 0) + (1 if ran == 124 else 0)
-    print("window check: %d checks, %d failed, %d of %d files failing" % (checks, failed, failing, len(exits)), flush=True)
+    failed, failing, _ = checks_summed("window check", "".join(seen), ran)
     return code or ran or (1 if (failed or failing) else 0)
 
 

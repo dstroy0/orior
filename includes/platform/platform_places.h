@@ -27,9 +27,12 @@
     owner_(g_checks_owner, "checks")                                                \
     owner_(g_checks_grown_owner, "checks_grown")                                    \
     owner_(g_command_line_owner, "command_line")                                    \
+    owner_(g_comms_owner, "comms")                                                  \
     owner_(g_debug_owner, "debug")                                                  \
     owner_(g_debug_processes_owner, "debug_processes")                              \
+    owner_(g_editor_owner, "editor")                                                \
     owner_(g_executables_owner, "executables")                                      \
+    owner_(g_ipc_owner, "interface")                                                \
     owner_(g_machine_owner, "machine")                                              \
     owner_(g_messages_owner, "messages")                                            \
     owner_(g_notebook_owner, "notebooks")                                           \

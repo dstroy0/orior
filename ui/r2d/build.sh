@@ -49,8 +49,8 @@ MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/includes/embedded_types/i
     -DMMGR_CARCER_OWNERS=1024u -include "$TOP/ui/cli/src/cli_owners.h" -include "$TOP/ui/r2d/r2d_owners.h"
     "${REDDO_REGION_WORDS[@]}")
 WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)part_(PREFERENCES,1u)part_(PREFERENCES_GROUND,2u)part_(DIALOG,1u)part_(DIALOG_GROUND,2u)part_(FLOATED,1u)part_(WORDMARK_UNDER,1u)part_(WORDMARK_NAME,1u)part_(WORDMARK_FLIGHT,1u)part_(WORDMARK_WORK,1u)')
-source "$TOP/ui/cli/lto_words.sh"
-source "$TOP/ui/cli/compile_objects.sh"
+source "$TOP/includes/program/build_parts/lto_words.sh"
+source "$TOP/includes/program/build_parts/compile_objects.sh"
 
 bash "$TOP/ui/cli/build.sh" library "$TARGET" || exit 1
 bash "$TOP/ui/cli/build.sh" window-library "$TARGET" || exit 1

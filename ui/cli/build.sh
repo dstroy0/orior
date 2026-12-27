@@ -25,25 +25,18 @@ fi
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
 
-# the name of a program that the tree builds, by its id in bin_names.tsv at the top of the tree. That file holds every
-# name
-bin_named() {
-    local id="$1"
-    awk -F'\t' -v id="$id" '$1 == id { print $2 }' "$TOP/bin_names.tsv"
-}
+source "$TOP/includes/program/build_parts/library.sh"
 CLI_NAME="$(bin_named cli)"
 BUNDLE_NAME="$(bin_named plugins_bundle)"
 CC="${CC:-clang}"
-# the archiver: LLVM's where the machine has it, else the system's ar, which takes the same words
-AR="${AR:-$(command -v llvm-ar > /dev/null 2>&1 && echo llvm-ar || echo ar)}"
 # the copier of objects that splits off the debug information of a program. It is LLVM's where the machine has it.
 # Else it is the objcopy of the system, which takes the same words
 OBJCOPY="${OBJCOPY:-$(command -v llvm-objcopy > /dev/null 2>&1 && echo llvm-objcopy || echo objcopy)}"
 # the compiles that run at once, one for each processor
 JOBS="${JOBS:-$(nproc 2> /dev/null || echo 4)}"
 # every object bitcode and every program optimized whole at its link; the archive left is bitcode, for an LTO link
-source "$HERE/lto_words.sh"
-source "$TOP/ui/cli/compile_objects.sh"
+source "$TOP/includes/program/build_parts/lto_words.sh"
+source "$TOP/includes/program/build_parts/compile_objects.sh"
 # the folder a build's objects and programs go in, beside the target's name
 BUILD_SUFFIX=""
 # ORIOR_SANITIZE=address, thread, undefined, memory, leak or hwaddress builds every object and link under that
@@ -100,23 +93,11 @@ if [[ -n "${ORIOR_COVERAGE:-}" ]]; then
     esac
 fi
 
-# MMgr's two include roots, embedded_types' headers, and the capabilities that the CMake of orior builds MMgr with. Thus
-# a CLI source that reaches a module header sees the layouts that the compiler gave the module. Each cellblock keeps its
-# high-water mark, in the CLI's objects and in MMgr's alike, because the mark is a member of every cellblock's state.
-# The owner queue and the temporary tier's regions have the room that src/cu/CMakeLists.txt builds MMgr with
-MMGR="$TOP/includes/mmgr"
-EMBEDDED_TYPES="$TOP/includes/embedded_types"
-MMGR_HIGH_WATER=-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1
 # the temporary tier at the top of the pool: sixteen regions of 4 MiB, one for each thread's place, which no other
 # thread shares. Also one large region of 65 MiB that a take over 4 MiB goes to, sized for the print page of 64 MiB. A
 # region's depth never passes its size. 159 MiB of the pool stay with the persistent tier
 MMGR_REGION_WORDS=(-DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u)
-# the program lays its owner table in pool.c, and MMgr's weak defaults for the table stay out of its build. A compiler
-# can fold a read of a weak const object to the default's own value, and that fold refuses every take
-MMGR_OWNERS_WORD=-DMMGR_OWNERS_IN_THIS_UNIT=1
-MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$EMBEDDED_TYPES/include" -DMMGR_ENABLE_DMA=0
-    -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 "$MMGR_HIGH_WATER"
-    -DMMGR_CARCER_OWNERS=1024u "${MMGR_REGION_WORDS[@]}" -include "$TOP/ui/cli/src/cli_owners.h")
+MMGR_WORDS=("${MMGR_LIBRARY_WORDS[@]}" "${MMGR_REGION_WORDS[@]}" -include "$TOP/ui/cli/src/cli_owners.h")
 # the window block's parts of the program's own, after the toolkit's: the tab beads, Preferences' tabs' and the
 # editor's tabs', a segment each. Then the chosen theme's image behind the editor, one segment
 WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)part_(PREFERENCES,1u)part_(PREFERENCES_GROUND,2u)part_(DIALOG,1u)part_(DIALOG_GROUND,2u)part_(FLOATED,1u)part_(WORDMARK_UNDER,1u)part_(WORDMARK_NAME,1u)part_(WORDMARK_FLIGHT,1u)part_(WORDMARK_WORK,1u)')
@@ -149,103 +130,16 @@ GUI_NAME="$(bin_named gui)"
 source "$HERE/build_needs.sh"
 build_needs_met "$((WINDOW && !WINDOW_LIBRARY))" "$TARGET" || exit 1
 
-SOURCES=()
+# the sources of includes, then those of impero and of its queries
+library_sources_found
+SOURCES=("${LIBRARY_SOURCES[@]}")
 while IFS= read -r source; do
     # the code compiles the program's own source apart, for the program alone, not into the library
     case "$source" in
         */command_line/impero.c) ;;
         *) SOURCES+=("$source") ;;
     esac
-done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/base/arith" "$TOP/includes/develop/coverage" "$TOP/includes/graphics/font" "$TOP/includes/graphics/raster" "$TOP/includes/graphics/frame_buffer" \
-              "$TOP/includes/graphics/glass" "$TOP/includes/window" "$TOP/includes/graphics/compositor" "$TOP/includes/graphics/vector" "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d" "$TOP/includes/develop/file_paging" \
-              "$TOP/includes/base/system_calls" "$TOP/includes/base/job_ring" \
-              "$TOP/includes/program/command_line" "$TOP/includes/develop/container" "$TOP/includes/develop/deploy" "$TOP/includes/develop/executables" \
-              "$TOP/includes/program/install" "$TOP/includes/develop/jupyter" "$TOP/includes/compute/learn" \
-              "$TOP/includes/develop/editor" "$TOP/includes/base/pool" "$TOP/includes/program/machine" "$TOP/includes/develop/runner" "$TOP/includes/develop/runs" "$TOP/includes/develop/sea" \
-              "$TOP/includes/develop/servers" "$TOP/includes/compute/tessera_service" "$TOP/includes/text" "$TOP/includes/network/tls" "$TOP/includes/network/comms" \
-              "$TOP/includes/develop/toolchains" "$TOP/includes/develop/tools" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
-# the calls of the command line into the system, from the folders of the platform. They are the files of each
-# system, but not those of the probe, tessera_run and the window, which other programs link. The client of X11, the
-# pads and the sound of each system are the window's alone
-while IFS= read -r source; do
-    SOURCES+=("$source")
-done < <(find "$TOP/includes/platform/windows" "$TOP/includes/platform/posix" -name '*.c' -not -name '*_probe.c' \
-              -not -name '*_tessera_run.c' -not -name '*_tessera_measure.c' -not -name '*_tessera_link.c' -not -name '*_tessera_serve.c' -not -name '*_mmio_read.c' -not -name '*_driver_events.c' -not -name '*_window.c' -not -name 'x11_*.c' -not -name '*_pad.c' \
-              -not -name '*_audio.c' -not -name '*_gcov.c' | sort)
-SOURCES+=("$TOP/includes/platform/folder_watch.c" "$TOP/includes/platform/platform_shared.c"
-          "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c"
-          "$TOP/includes/platform/platform_process.c")
-for source in "$TOP/includes/file_defs/qry/writer"/*.c; do
-    [[ -f "$source" ]] && SOURCES+=("$source")
-done
-SOURCES+=("$TOP/includes/file_defs/qry/qry_read.c" "$TOP/includes/file_defs/qry/qry_writer_files.c"
-          "$TOP/includes/formats/cfg_json/cfg_json.c"
-          "$TOP/includes/file_defs/ksg/ksg_seal.c"
-          "$TOP/includes/file_defs/ksg/ksg_writing.c")
-# the codecs of the remote link: BLAKE3 names each payload, and zstd packs it and reads it back
-SOURCES+=("$TOP/includes/codecs/blake3/blake3.c")
-# the codecs of the link's ssh: X25519 and Ed25519 for its keys, ChaCha20 and Poly1305 for its cipher
-SOURCES+=("$TOP/includes/codecs/ed25519/ed25519.c" "$TOP/includes/codecs/sha512/sha512.c"
-          "$TOP/includes/codecs/chacha20/chacha20.c")
-for source in "$TOP/includes/codecs/zstd"/*.c; do
-    SOURCES+=("$source")
-done
-# the engine's context coder and its tower on the host: the suites of the engine's compression and tower link them
-# from here
-for source in "$TOP/includes/codecs/kcr"/kcr_*.c \
-    "$TOP/includes/codecs/kcr/compression_context.c" \
-    "$TOP/includes/codecs/tower/tower_host.c"; do
-    SOURCES+=("$source")
-done
-# the read of a PNG image, which a theme shows behind the window's editor. Its data comes through the inflate, and the
-# CRC of zip checks each chunk
-for source in "$TOP/includes/codecs/inflate"/*.c; do
-    SOURCES+=("$source")
-done
-SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/formats/jpeg/jpeg.c" "$TOP/includes/formats/jpeg/jpeg_write.c" "$TOP/includes/codecs/zip/zip_crc.c")
-# the files that an animation goes into, a frame at a time
-SOURCES+=("$TOP/includes/formats/gif/gif.c" "$TOP/includes/formats/png/apng.c" "$TOP/includes/formats/avi/avi.c" "$TOP/includes/formats/mov/mov.c" "$TOP/includes/formats/psd/psd.c")
-# the files that a sound comes from, beside the WAV file that the mixer reads itself
-SOURCES+=("$TOP/includes/formats/mp3/mp3.c" "$TOP/includes/formats/ogg/ogg.c" "$TOP/includes/formats/ogg/vorbis_setup.c" "$TOP/includes/formats/ogg/vorbis_block.c")
-# the pages of a PDF file, which the preview draws
-for source in "$TOP/includes/formats/pdf"/pdf_*.c; do
-    SOURCES+=("$source")
-done
-# the base64 of the data url of an SVG image and of the data of a layer of a Tiled map
-SOURCES+=("$TOP/includes/codecs/base64/base64.c")
-# the deflate that the pages of an atlas of reddo2d go through as PNG files
-for source in "$TOP/includes/codecs/deflate"/*.c; do
-    SOURCES+=("$source")
-done
-# the exact integers that the palette places its colors with
-for source in "$TOP/includes/base/exact_types/integers"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c; do
-    SOURCES+=("$source")
-done
-
-# the vector unit that the code of the target is for, into VECTOR_WORDS. ORIOR_VECTOR names one, `avx2` on x86_64, or
-# `none` for the word walks alone. Unset, it is the target's own baseline, SSE2 on x86_64 and NEON on aarch64, which
-# MMgr finds on its own and which needs no word
-vector_words_of() {
-    local target="$1"
-    VECTOR_WORDS=()
-    case "${ORIOR_VECTOR:-}" in
-        avx2) case "$target" in x86_64*) VECTOR_WORDS=(-mavx2) ;; *) ;; esac ;;
-        none) VECTOR_WORDS=(-DMMGR_VECTOR_OFF=1) ;;
-        *) ;;
-    esac
-}
-
-# the atomics of AArch64 on Linux written inline, into ATOMIC_WORDS. Clang's outline atomics call helpers of the
-# compiler's runtime. The helpers choose LSE through getauxval of the C library, and a program of Linux links no C
-# library
-atomic_words_of() {
-    local target="$1"
-    ATOMIC_WORDS=()
-    case "$target" in
-        aarch64*linux*) ATOMIC_WORDS=(-mno-outline-atomics) ;;
-        *) ;;
-    esac
-}
+done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" -name '*.c' -not -path '*/bundle/*' | sort)
 
 # The libraries that a target's program links, into LIBRARIES, and the end of its program's name, into SUFFIX. Also
 # the words that compile for the target, into WORDS. LIBRARY_WORDS holds the words that the libraries ask for
@@ -281,50 +175,6 @@ words_of() {
     fi
 }
 
-# MMgr, built for `target` by the CMake of orior, src/cu, into build/orior_cmake/<target>, as orior builds it, with no
-# search for CUDA. The build takes only its orior_mmgr target, and puts the objects of its host environment's modules
-# into MMGR_OBJECTS. CMake links no program here. Thus its compiler check archives in place of a link, which a
-# sanitizer's runtime would need
-mmgr_built() {
-    local target="$1"
-    local into="$TOP/build/orior_cmake/$target$BUILD_SUFFIX"
-    mkdir -p "$TOP/build/orior_cmake"
-    vector_words_of "$target"
-    atomic_words_of "$target"
-    # A cache that another compiler configured goes first. CMake runs its configure again when the compiler changes.
-    # That run drops the flags of the command line, and MMgr's host entries stay unbuilt. On Windows CMake keeps the
-    # compiler's path in the system's form, which cygpath -m writes the shell's path in
-    local cached
-    cached="$(sed -n 's/^CMAKE_C_COMPILER:[A-Z]*=//p' "$into/CMakeCache.txt" 2>/dev/null)"
-    # A program of Linux takes the four calls of memory that the compiler emits from MMgr's string shim, since it links
-    # no C library. Another system keeps its C library's
-    local targets=(orior_mmgr)
-    case "$target" in
-        *linux*) targets+=(mmgr_string_shim_host) ;;
-        *) ;;
-    esac
-    local found
-    found="$(command -v "$CC" 2>/dev/null)"
-    local system_form
-    system_form="$(cygpath -m "$found" 2>/dev/null || true)"
-    if [[ -n "$cached" ]] && [[ "$cached" != "$CC" ]] && [[ "$cached" != "$found" ]] &&
-        [[ "$cached" != "$system_form" ]]; then
-        rm -rf "$into"
-    fi
-    { cmake -S "$TOP/src/cu" -B "$into" -G Ninja -DCMAKE_C_COMPILER="$CC" -DCMAKE_C_COMPILER_TARGET="$target" \
-        -DCMAKE_BUILD_TYPE=Release -DORIOR_SKIP_CUDA=ON -DORIOR_MMGR_ONLY=ON -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
-        -DCMAKE_C_FLAGS="$MMGR_HIGH_WATER $MMGR_OWNERS_WORD ${VECTOR_WORDS[*]:-} ${ATOMIC_WORDS[*]:-} ${LTO_WORDS[*]:-} ${SANITIZE_WORDS[*]:-}" \
-        && cmake --build "$into" --target "${targets[@]}"; } > "$into.log" 2>&1 || {
-        echo "  build failed: MMgr did not build for $target"
-        tail -20 "$into.log"
-        exit 1
-    }
-    MMGR_OBJECTS=()
-    while IFS= read -r object; do
-        MMGR_OBJECTS+=("$object")
-    done < <(find "$into/includes/mmgr/src" -path '*_host.dir/*' \( -name '*.obj' -o -name '*.o' \) | sort)
-}
-
 # each source compiled for `target` into `objects`, where its object there is not current (compile_objects.sh)
 compiled() {
     local target="$1" objects="$2"
@@ -352,35 +202,6 @@ gcov_built() {
     compiled "$target" "$TOP/build/cli/$target$BUILD_SUFFIX/gcov_objects" "$TOP/includes/platform/posix/linux/linux_gcov.c"
     COVERAGE_WORDS=("${counted[@]}")
     GCOV_OBJECTS=("${OBJECTS[@]}")
-}
-
-# the objects after `listed`, each as a path from the tree's top, one to a line, into the file `listed`. A program run
-# from the top takes it as @listed, which keeps every command line inside what Windows takes
-listed_into() {
-    local listed="$1"
-    shift
-    printf '%s\n' "${@#"$TOP/"}" > "$listed"
-}
-
-# The archive `archive` made anew of the objects after it. It stays where it holds the same objects and is newer than each
-# of them. A link that reads it then has nothing to do again
-archived() {
-    local archive="$1" object newer=""
-    shift
-    if [[ -f "$archive" ]] && [[ -f "$archive.objects" ]] &&
-        [[ "$(printf '%s\n' "${@#"$TOP/"}")" == "$(cat "$archive.objects")" ]]; then
-        for object in "$@"; do
-            [[ ! "$object" -nt "$archive" ]] || newer=1
-        done
-        [[ -n "$newer" ]] || return 0
-    fi
-    rm -f "$archive"
-    listed_into "$archive.objects" "$@"
-    # Apple's ar takes no list file, and on Windows the words would not fit a command line
-    case "$(uname -s)" in
-        Darwin) ( cd "$TOP" && xargs "$AR" rcs "${archive#"$TOP/"}" < "${archive#"$TOP/"}.objects" ) ;;
-        *) ( cd "$TOP" && "$AR" rcs "${archive#"$TOP/"}" "@${archive#"$TOP/"}.objects" ) ;;
-    esac
 }
 
 # The debug information of the program `program` kept in a file next to it, as the linker writes a PDB next to a

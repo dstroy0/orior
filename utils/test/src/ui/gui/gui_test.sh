@@ -70,8 +70,8 @@ MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/includes/embedded_types/i
 WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)part_(PREFERENCES,1u)part_(PREFERENCES_GROUND,2u)part_(DIALOG,1u)part_(DIALOG_GROUND,2u)part_(FLOATED,1u)part_(WORDMARK_UNDER,1u)part_(WORDMARK_NAME,1u)part_(WORDMARK_FLIGHT,1u)part_(WORDMARK_WORK,1u)')
 
 source "$HERE/../sanitized.sh"
-source "$TOP/ui/cli/lto_words.sh"
-source "$TOP/ui/cli/compile_objects.sh"
+source "$TOP/includes/program/build_parts/lto_words.sh"
+source "$TOP/includes/program/build_parts/compile_objects.sh"
 # ORIOR_COVERAGE=1 builds the checks for the scan, as ui/cli/build.sh builds its own objects for it. Each module
 # compiles with the counters of gcov, into build/gui_test-coverage. Each check links the library that build.sh
 # builds for coverage, which holds the runtime of the counters, linux_gcov.c, on Linux. No object is bitcode, as gcov

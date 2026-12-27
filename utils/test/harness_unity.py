@@ -181,7 +181,7 @@ def r2d_words(root):
 
 
 def link_words(root):
-    """The thin LTO link flags matching ui/cli/lto_words.sh. The library is bitcode, and a suite links it through lld."""
+    """The thin LTO link flags matching includes/program/build_parts/lto_words.sh. The library is bitcode, and a suite links it through lld."""
     cache = os.path.join(root, "build", "lto_cache").replace("\\", "/")
     os.makedirs(cache, exist_ok=True)
     words = ["-flto=thin"]

@@ -101,7 +101,7 @@ MINGW* | MSYS* | CYGWIN*)
     # thin LTO at the link. nvcc accepts MSVC alone as its host compiler. Thus the host pass of each .cu stays
     # MSVC's, as plain objects that lld links beside the bitcode
     CC=clang
-    source "$TOP/ui/cli/lto_words.sh"
+    source "$TOP/includes/program/build_parts/lto_words.sh"
     TARGET=x86_64-pc-windows-msvc
     EXACT_TYPES_COMPILE_WORDS=(clang "--target=$TARGET" -std=c11 -O2 -g "${LTO_WORDS[@]}")
     EXACT_TYPES_EXTRA=("${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}")

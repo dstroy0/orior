@@ -540,8 +540,8 @@ press selects those nodes:
 - **Delete** (`edit_tree_delete.c`): what names the node goes too. The pane shows the count of the constraints, the
   linked meshes and the attachment keys that go. The weights of a bone go to the other bones of each vertex. The first
   root bone and the skin `default` take no Delete. A selected key of the Dopesheet takes the key `Delete` first. With
-  Keep current attachment, the attachment of the active skin goes to the `slot` of a deleted skin placeholder. The
-  attachments of the other skins go.
+  Keep current attachment, the attachment of the active skin goes to the `slot` of a deleted skin placeholder, and
+  the others go.
 
 The pane shows only the options that the nodes have a use for (`edit_tree_offers.c`). An option that is on stays on for
 the next pane.
@@ -970,8 +970,9 @@ or a game. Each project opens in a window of its own, and a file outside the tre
 one closes. The old file stays as its last save left it. At the command line, `imp r2d new-project <file>` and the two
 others take the path, and they do not write over a file.
 
-A close of the window with unsaved changes asks first, with the words of Spine (`r2d_unsaved.c`). `Continue without
-saving` closes the window, `Save and continue` saves the file first, and `Cancel` or Escape leaves the window open.
+A close of the window with unsaved changes asks first, with the words of Spine (`r2d_unsaved.c`).
+`Continue without saving` closes the window, `Save and continue` saves the file first, and `Cancel` or Escape leaves the
+window open.
 
 A region or a mesh whose image is not there shows a red picture at the size of the image. With `Missing images` off, that
 picture is black. A bake to files, a game and an export refuse such a skeleton.

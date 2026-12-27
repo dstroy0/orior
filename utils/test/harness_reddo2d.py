@@ -92,9 +92,7 @@ def checks_ran(script, names, label):
     A script that ends with no check fails, and the call prints its exit code"""
     seen = []
     code = harness_cli.streamed([harness_cli.bash(), script, *names], seen=seen, env=harness_unity.suite_env())
-    checks, failed, exits = harness_cli.output_read("".join(seen))
-    failing = sum(1 for one in exits if one != 0) + (1 if code == 124 else 0)
-    print("%s: %d checks, %d failed, %d of %d files failing" % (label, checks, failed, failing, len(exits)), flush=True)
+    failed, failing, exits = harness_cli.checks_summed(label, "".join(seen), code)
     if not exits:
         print("%s: the script ran no check, exit %d" % (label, code), flush=True)
         return code or 1

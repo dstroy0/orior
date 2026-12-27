@@ -12,7 +12,7 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 CC="${CC:-clang}"
 LABEL="${1:-}"
 REPEAT="${2:-5}"
-source "$TOP/ui/cli/lto_words.sh"
+source "$TOP/includes/program/build_parts/lto_words.sh"
 
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"

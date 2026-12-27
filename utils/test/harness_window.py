@@ -810,10 +810,7 @@ def cmd_check(a):
     if a.only:
         env["ORIOR_WINDOW_CHECKS"] = a.only
     code = harness_cli.streamed([harness_cli.bash(), GUI_CHECKS, *a.names], seen=seen, env=env)
-    checks, failed, exits = harness_cli.output_read("".join(seen))
-    # a file ended as stalled printed no exit of its own
-    failing = sum(1 for one in exits if one != 0) + (1 if code == 124 else 0)
-    print("window check: %d checks, %d failed, %d of %d files failing" % (checks, failed, failing, len(exits)), flush=True)
+    failed, failing, _ = harness_cli.checks_summed("window check", "".join(seen), code)
     return code or (1 if (failed or failing) else 0)
 
 

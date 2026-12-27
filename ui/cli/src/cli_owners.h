@@ -13,7 +13,6 @@
     owner_(g_cargo_owner, "cargo_tests")                                            \
     owner_(g_catalog_owner, "catalog")                                              \
     owner_(g_code_owner, "code")                                                    \
-    owner_(g_comms_owner, "comms")                                                  \
     owner_(g_compile_owner, "compile_db")                                           \
     owner_(g_containers_pane_owner, "containers_pane")                              \
     owner_(g_db_owner, "databases")                                                 \
@@ -23,8 +22,6 @@
     owner_(g_deploy_owner, "deploy")                                                \
     owner_(g_devcontainer_owner, "devcontainer")                                    \
     owner_(g_diff_view_owner, "diff_view")                                          \
-    owner_(g_ipc_owner, "interface")                                                \
-    owner_(g_editor_owner, "editor")                                                \
     owner_(g_envs_owner, "envs")                                                    \
     owner_(g_files_views_owner, "files_views")                                      \
     owner_(g_forge_comments_owner, "forge_comments")                                \
