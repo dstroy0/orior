@@ -52,6 +52,9 @@
 #define REDDO2D_DOPESHEET_EASE_IN 5u
 #define REDDO2D_DOPESHEET_PRESETS 6u
 
+// The place of the record of the keys that all the physics constraints with a global value share, after each other
+// record
+#define REDDO2D_DOPESHEET_EVERY REDDO2D_SKELETON_GLOBAL(0xffffffu)
 // the place of the record of the draw order, past those of the events
 #define REDDO2D_DOPESHEET_DRAW_ORDER REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVENT + 1u, 0u)
 // The place of the record of a folder of the draw order, after that of the draw order. `key_` is the place of its first

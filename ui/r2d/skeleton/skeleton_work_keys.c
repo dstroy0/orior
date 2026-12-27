@@ -126,7 +126,7 @@ unsigned int skeleton_work_sheet_places_found(const SkeletonWorkCfg *args)
     for (unsigned int at = 0u; at < args->state->dopesheet->expansions; at += 1u)
     {
         const unsigned int place =
-            EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = args->skeleton,
+            EMBED_CALL(reddo2d_dopesheet_row.found, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton,
                        .name = args->state->dopesheet->expanded[at]);
         args->places_out[count] = place;
         // the search finds a name or not, and so it adds 1 or 0

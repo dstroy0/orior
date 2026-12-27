@@ -158,7 +158,7 @@ int skeleton_read_mark_held(const SkeletonReadCfg *args)
 unsigned int skeleton_read_sheet_record_found(const SkeletonReadCfg *args)
 {
     return (args->name[0] == '\0') ? REDDO2D_NONE
-                                   : EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
+                                   : EMBED_CALL(reddo2d_dopesheet_row.found, Reddo2dDopesheetRowCfg,
                                                 .skeleton_read = args->skeleton, .name = args->name);
 }
 

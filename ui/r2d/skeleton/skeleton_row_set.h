@@ -14,7 +14,8 @@ typedef struct R2dSkeletonRowSetCfg R2dSkeletonRowSetCfg;
 
 // The records of a set in the order of their selection, each as the identity of its row in the tree. Thus an edit of
 // the text that moves a record keeps it in the set. `drawn` is 1 where the draw order shows too. A set with no record
-// and with `drawn` at 0 shows each record.
+// and with `drawn` at 0 shows each record. `sprung` is 1 where a physics constraint of the selection shows the keys of
+// the global values too.
 //
 // `ordered` is 1 where a drag of the rows put bones in order while the set has no record. The identities then give the
 // order of the rows alone, and the set still counts as one with no record
@@ -22,6 +23,7 @@ typedef struct
 {
     unsigned int count;
     unsigned int drawn;
+    unsigned int sprung;
     unsigned int ordered;
     unsigned long long ids[R2D_SKELETON_ROW_SET];
 } R2dSkeletonRowSet;
@@ -32,6 +34,7 @@ typedef struct
 {
     unsigned int each;
     unsigned int drawn;
+    unsigned int sprung;
     unsigned int count;
     unsigned int places[R2D_SKELETON_ROW_SET];
     unsigned int ranks[REDDO2D_BONES];

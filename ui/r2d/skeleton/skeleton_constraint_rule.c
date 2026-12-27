@@ -321,7 +321,7 @@ static void constraint_keys_read(const R2dSkeletonConstraintRuleCfg *args, R2dSk
             EMBED_CALL(reddo2d_skeleton.keyed_place, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
                        .constraint = args->constraint, .timeline = key->timeline);
         const int every = key->target == REDDO2D_SKELETON_GLOBAL(REDDO2D_TIMELINE_RESET);
-        const int own = (place == args->place) && ((key->target == target) || every);
+        const int own = (place == args->place) && (key->target == target);
         const unsigned long long resets = (place == args->place) && (key->timeline == REDDO2D_TIMELINE_RESET);
         read->keyed |= own ? R2D_CONSTRAINT_BIT(key->timeline) : 0u;
         read->reset |=

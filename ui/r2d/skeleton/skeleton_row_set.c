@@ -22,7 +22,8 @@ static unsigned int row_set_at(const unsigned long long *ids, unsigned int count
 
 // The record that shows the keys of the node `node`, a place of the table of names, or REDDO2D_NONE for a node with no
 // row. `drawn` takes 1 for a node of a `slot`
-static unsigned int row_set_owner(const Reddo2dSkeleton *skeleton, unsigned int node, unsigned int *drawn)
+static unsigned int row_set_owner(const Reddo2dSkeleton *skeleton, unsigned int node, unsigned int *drawn,
+                                  unsigned int *sprung)
 {
     const unsigned int kind = REDDO2D_SKELETON_KIND(node);
     const unsigned int index = REDDO2D_SKELETON_INDEX(node);
@@ -32,6 +33,11 @@ static unsigned int row_set_owner(const Reddo2dSkeleton *skeleton, unsigned int 
         attached ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, skeleton->attachments[index].slot) : node;
     const unsigned int own = REDDO2D_SKELETON_KIND(target);
     *drawn |= (own == REDDO2D_SKELETON_SLOT) ? 1u : 0u;
+    const unsigned int place = REDDO2D_SKELETON_INDEX(target);
+    *sprung |= ((own == REDDO2D_SKELETON_CONSTRAINT) && (place < skeleton->count.constraints) &&
+                (skeleton->constraints[place].kind == REDDO2D_CONSTRAINT_PHYSICS))
+                   ? 1u
+                   : 0u;
     if ((own < REDDO2D_SKELETON_BONE) || (own > REDDO2D_SKELETON_EVENT))
     {
         return REDDO2D_NONE;
@@ -62,11 +68,12 @@ void r2d_skeleton_row_set_chosen(const R2dSkeletonRowSetCfg *args)
     unsigned long long fresh[R2D_SKELETON_ROW_SET];
     unsigned int count = 0u;
     unsigned int drawn = args->drawn;
+    unsigned int sprung = 0u;
     int full = 0;
     for (unsigned int at = 0u; !full && (at < args->nodes_count); at += 1u)
     {
         const unsigned long long id =
-            row_set_id(args, row_set_owner(args->skeleton_read, args->nodes_read[at], &drawn));
+            row_set_id(args, row_set_owner(args->skeleton_read, args->nodes_read[at], &drawn, &sprung));
         if ((id == 0ULL) || (row_set_at(fresh, count, id) < count))
         {
             continue;
@@ -80,6 +87,7 @@ void r2d_skeleton_row_set_chosen(const R2dSkeletonRowSetCfg *args)
     }
     count = full ? 0u : count;
     set->drawn = full ? 0u : drawn;
+    set->sprung = full ? 0u : sprung;
     // an order of the rows goes where a record comes in, and else it stays
     set->count = ((set->ordered != 0u) && (count != 0u)) ? 0u : set->count;
     set->ordered = (count != 0u) ? 0u : set->ordered;
@@ -139,6 +147,7 @@ void r2d_skeleton_row_set_placed(const R2dSkeletonRowSetCfg *args)
                                          : EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg,
                                                       .dst = places->places, .count = count, .owner = args->owner);
     places->drawn = set->drawn;
+    places->sprung = set->sprung;
     places->each = ((places->count == 0u) && (set->drawn == 0u)) ? 1u : 0u;
 }
 
@@ -154,25 +163,10 @@ int r2d_skeleton_row_set_shows(const R2dSkeletonRowSetCfg *args)
     {
         return places->drawn != 0u;
     }
-    // a key of each global constraint shows with the bone of any one of them
-    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    const int every = REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_EVERY;
-    int shows = 0;
-    for (unsigned int at = 0u; every && !shows && (at < skeleton->count.constraints); at += 1u)
+    if (REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_EVERY)
     {
-        const int global = (EMBED_CALL(reddo2d_skeleton.keyed_place, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
-                                       .constraint = at, .timeline = key->timeline) == key->target) ||
-                           ((key->timeline == REDDO2D_TIMELINE_RESET) &&
-                            (skeleton->constraints[at].kind == REDDO2D_CONSTRAINT_PHYSICS));
-        const unsigned int bone =
-            EMBED_CALL(reddo2d_dopesheet_row.owner, Reddo2dDopesheetRowCfg, .skeleton_read = skeleton,
-                       .target = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, at));
-        shows = global && EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = places->places,
-                                     .count = places->count, .bytes = sizeof(unsigned int), .name = bone);
-    }
-    if (every)
-    {
-        return shows;
+        // a selected bone alone does not show them, as in Spine
+        return places->sprung != 0u;
     }
     const unsigned int owner = EMBED_CALL(reddo2d_dopesheet_row.owner, Reddo2dDopesheetRowCfg,
                                           .skeleton_read = args->skeleton_read, .target = key->target);
@@ -233,7 +227,8 @@ int r2d_skeleton_row_set_same(const R2dSkeletonRowSetCfg *args)
     const R2dSkeletonRowSet *const one = args->set_read;
     const R2dSkeletonRowSet *const other = args->other_read;
     // the count is at most R2D_SKELETON_ROW_SET, and thus the bytes are inside the table
-    return (one->count == other->count) && (one->drawn == other->drawn) && (one->ordered == other->ordered) &&
+    return (one->count == other->count) && (one->drawn == other->drawn) && (one->sprung == other->sprung) &&
+           (one->ordered == other->ordered) &&
            ((one->count == 0u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->ids, .other = other->ids,
                                               .bytes = (size_t)one->count * sizeof(one->ids[0])) == 0));
 }

@@ -16,7 +16,8 @@ void r2d_skeleton_sheet_row_made(const R2dSkeletonSheetRowCfg *args)
         row->kind = from->kind;
         // the draw order and an event each have one timeline, and the record shows the keys of it
         row->expands = (unsigned int)((from->kind == REDDO2D_DOPESHEET_RECORD) &&
-                                      (REDDO2D_SKELETON_KIND(from->target) < REDDO2D_SKELETON_EVENT));
+                                      ((REDDO2D_SKELETON_KIND(from->target) < REDDO2D_SKELETON_EVENT) ||
+                                       (from->target == REDDO2D_DOPESHEET_EVERY)));
         row->expanded = from->expanded;
         row->line = from->line;
         row->first = from->first;

@@ -350,15 +350,9 @@ int skeleton_step_constraint_keyed_called(const SkeletonStepCfg *args)
     const R2dSkeletonConstraintRule *const rule = args->owns->constraint->rows[args->args->at];
     if ((rule->timeline == REDDO2D_TIMELINE_RESET) && (rule->value == R2D_CONSTRAINT_RESET_ALL))
     {
-        // a reset has no value, and one put of keys takes the key of each constraint
-        const unsigned long long physics = args->owns->constraint->read.physics;
-        for (unsigned int at = 0u; at < REDDO2D_CONSTRAINTS; at += 1u)
-        {
-            const unsigned int bit =
-                (((physics >> (at % 64u)) & 1ULL) != 0ULL) ? R2D_CONSTRAINT_BIT(rule->timeline) : 0u;
-            args->owns->constraint->changed[at] |= bit;
-            args->owns->constraint->keying[at] |= bit;
-        }
+        // a reset has no value, and one key with no name resets all the physics constraints, as in Spine
+        args->owns->constraint->changed[args->owns->constraint->read.constraint] |= R2D_CONSTRAINT_EVERY;
+        args->owns->constraint->keying[args->owns->constraint->read.constraint] |= R2D_CONSTRAINT_EVERY;
         args->owns->changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
         args->owns->constraint->serial += 1ULL;
         return skeleton_step_visible_key(

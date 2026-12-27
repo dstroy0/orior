@@ -1413,7 +1413,7 @@ static void position_checked(Raster *raster, Work *work, const WindowFrame *fram
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
-// Reset All of the physics constraints: a key of each one at the frame on show
+// Reset All of the physics constraints: one key for all of them at the frame on show
 static void reset_checked(Work *work, const WindowFrame *frame)
 {
     static const char s_chime[] = "skeleton chime\n"
@@ -1448,13 +1448,13 @@ static void reset_checked(Work *work, const WindowFrame *frame)
                   (shown_read().constraint.row[constraint_row("Reset All")].state == R2D_SKELETON_EDITOR_KEY_NONE),
               "Reset keys the picked constraint alone");
     cli_check((constraint_pressed(work, frame, "Reset All", R2D_SKELETONVIEW_CONSTRAINT_KEYING) == (int)WORK_EDITED) &&
-                  view_holds(key, "first.reset()\n") && view_holds(key, "second.reset()\n") &&
-                  !view_holds(key, "copy.reset()"),
-              "Reset All keys each physics constraint, and no other constraint");
+                  view_holds(key, "first.reset()\n") && view_holds(key, "physics reset()\n") &&
+                  !view_holds(key, "second.reset()"),
+              "Reset All puts one key for all the physics constraints");
     cli_check(shown_read().constraint.row[constraint_row("Reset All")].state == R2D_SKELETON_EDITOR_KEY_KEYED,
-              "its key button is red where each one has a reset key");
+              "its key button is red where that key stands");
     arm_undone(work, frame, key);
-    cli_check(!view_holds(key, "second.reset()"), "one undo takes them back");
+    cli_check(!view_holds(key, "physics reset()"), "one undo takes it back");
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }

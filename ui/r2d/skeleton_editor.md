@@ -375,8 +375,11 @@ keeps its shape, and with Volume it keeps its area.
 
 Match of a transform constraint sets the offsets, so that they hold the first bone at its place on show. Link sliders
 moves each mix with one of them. A path constraint has the words of its modes under its spacing, its position and its
-rotate mix. With Global on, the physics constraints with that value share one row of keys, as
-in Spine. The row has the name of the value and `Global`. A key or a change of the value at one of them goes to each.
+rotate mix.
+
+With Global on, the physics constraints with that value share one row of keys, as in Spine. The record Global physics
+has those rows and the row of Reset All. It shows with a selected physics constraint, and not with its bone alone. A
+key or a change of the value at one constraint goes to each.
 
 In setup mode a change writes the statement of the constraint, and a value at its default has no key there. In animate
 mode a value with a timeline takes a change that no key holds. Its key button, `K` and Auto Key key each value of the

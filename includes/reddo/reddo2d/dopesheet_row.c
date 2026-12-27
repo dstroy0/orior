@@ -7,6 +7,8 @@
 #include "tree.h"
 #include "tree_folder.h"
 
+#include "cellularum_laboro/cellularum_laboro.h"
+
 // the words of the timelines, in the order of REDDO2D_TIMELINE_*
 static const char *const s_words[REDDO2D_TIMELINES] = {
     [REDDO2D_TIMELINE_ROTATE] = "Rotate",
@@ -43,6 +45,9 @@ static const char *const s_words[REDDO2D_TIMELINES] = {
     [REDDO2D_TIMELINE_EVENT] = "Event",
     [REDDO2D_TIMELINE_FOLDER] = "Draw Order",
 };
+
+// the record of the keys that each constraint with a global value shares
+static const char s_every[] = "Global physics";
 
 // the words of the mix of each kind of constraint, in the order of REDDO2D_CONSTRAINT_*
 static const char *const s_mix_words[REDDO2D_CONSTRAINT_KINDS] = {"IK", "Transform", "Mix", "Mix", "Mix"};
@@ -83,7 +88,16 @@ unsigned int reddo2d_dopesheet_row_owner(const Reddo2dDopesheetRowCfg *args)
     {
         return skeleton->links[skeleton->constraints[index].first_link];
     }
-    return target;
+    return (kind == REDDO2D_SKELETON_EVERY) ? REDDO2D_DOPESHEET_EVERY : target;
+}
+
+unsigned int reddo2d_dopesheet_row_found(const Reddo2dDopesheetRowCfg *args)
+{
+    const unsigned int found = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
+                                          .skeleton_read = args->skeleton_read, .name = args->name);
+    const int every = (found == REDDO2D_NONE) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name,
+                                                            .other = s_every, .cap = sizeof(s_every));
+    return every ? REDDO2D_DOPESHEET_EVERY : found;
 }
 
 unsigned int reddo2d_dopesheet_row_item(const Reddo2dDopesheetRowCfg *args)
@@ -161,11 +175,7 @@ static void row_item_put(const Reddo2dSkeleton *skeleton, unsigned int target, V
     const unsigned int kind = REDDO2D_SKELETON_KIND(target);
     if (kind == REDDO2D_SKELETON_EVERY)
     {
-        // the index of such a target is its timeline
-        const unsigned int timeline = REDDO2D_SKELETON_INDEX(target);
-        (void)mmgr_line_put(out, (timeline == REDDO2D_TIMELINE_MIX) ? s_mix_words[REDDO2D_CONSTRAINT_PHYSICS]
-                                                                    : s_words[timeline % REDDO2D_TIMELINES]);
-        (void)mmgr_line_put(out, ": Global");
+        (void)mmgr_line_put(out, s_every);
     }
     else if (target > REDDO2D_DOPESHEET_DRAW_ORDER)
     {
@@ -197,9 +207,9 @@ void reddo2d_dopesheet_row_named(const Reddo2dDopesheetRowCfg *args)
         row_item_put(skeleton, row->target, args->out);
         return;
     }
-    if ((row->timeline == REDDO2D_TIMELINE_FOLDER) || (REDDO2D_SKELETON_KIND(row->target) == REDDO2D_SKELETON_EVERY))
+    if (row->timeline == REDDO2D_TIMELINE_FOLDER)
     {
-        // the word of the draw order stands before the path of a folder, and that of a global value before `Global`
+        // the word of the draw order stands before the path of a folder
         row_item_put(skeleton, row->target, args->out);
         return;
     }

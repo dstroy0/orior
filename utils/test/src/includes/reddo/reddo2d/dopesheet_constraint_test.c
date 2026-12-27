@@ -136,6 +136,10 @@ static void keys_checked(void)
                               "time 0.4\nphysics wind(0.5) curve stepped\nend\n") &&
                   (s_skeleton.keys[0].target == REDDO2D_SKELETON_GLOBAL(REDDO2D_TIMELINE_WIND)),
               "the constraints with a global value share one key, which has the kind and no name");
+    cli_check(key_matches(s_start, REDDO2D_NONE, REDDO2D_TIMELINE_RESET, s_mixes,
+                          "time 0\nroot.rotate(deg 0)\ntime 0.4\nphysics reset()\nend\n") &&
+                  !key_matches(s_start, REDDO2D_NONE, REDDO2D_TIMELINE_WIND, s_mixes, ""),
+              "a reset of all the physics constraints has one key, and another value needs its constraint");
     static const double s_seconds[1] = {4.0 / 30.0};
     cli_check(key_matches(s_start, CHECK_SLIDER, REDDO2D_TIMELINE_TIME, s_seconds,
                           "time 0\nroot.rotate(deg 0)\ntime 0.4\nglide.time(0.133333333)\nend\n") &&

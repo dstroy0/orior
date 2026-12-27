@@ -48,10 +48,17 @@ static int constraint_timed(unsigned int kind, unsigned int timeline)
            ((timeline == REDDO2D_TIMELINE_TIME) && (kind == REDDO2D_CONSTRAINT_SLIDER));
 }
 
+// The kind of the constraint of the put. A put with no constraint is of all the physics constraints
+static unsigned int constraint_kind(const Reddo2dDopesheetCfg *args)
+{
+    return (args->constraint == REDDO2D_NONE) ? REDDO2D_CONSTRAINT_PHYSICS
+                                              : args->skeleton_read->constraints[args->constraint].kind;
+}
+
 // the count of the values of the key of the put
 static unsigned int constraint_values(const Reddo2dDopesheetCfg *args)
 {
-    const unsigned int kind = args->skeleton_read->constraints[args->constraint].kind;
+    const unsigned int kind = constraint_kind(args);
     const unsigned int alone = (args->timeline == REDDO2D_TIMELINE_RESET) ? 0u : 1u;
     return (args->timeline == REDDO2D_TIMELINE_MIX) ? s_mix_values[kind] : alone;
 }
@@ -59,6 +66,10 @@ static unsigned int constraint_values(const Reddo2dDopesheetCfg *args)
 // the target of the key of the put, which all the constraints with a global value share
 static unsigned int constraint_target(const Reddo2dDopesheetCfg *args)
 {
+    if (args->constraint == REDDO2D_NONE)
+    {
+        return REDDO2D_SKELETON_GLOBAL(args->timeline);
+    }
     return EMBED_CALL(reddo2d_skeleton.keyed_place, Reddo2dSkeletonCfg, .skeleton_read = args->skeleton_read,
                       .constraint = args->constraint, .timeline = args->timeline);
 }
@@ -72,7 +83,7 @@ static int dopesheet_constraint_hit(const Reddo2dDopesheetCfg *args, const Reddo
 // the statement of the key of the constraint of the put
 static int dopesheet_constraint_put(const Reddo2dDopesheetCfg *args, VerbaLinea *out, unsigned int *lines)
 {
-    const Reddo2dConstraint *const constraint = &args->skeleton_read->constraints[args->constraint];
+    const unsigned int kind = constraint_kind(args);
     const unsigned int count = constraint_values(args);
     const char *const verb = s_constraint_verbs[args->timeline - REDDO2D_TIMELINE_MIX];
     const int every = REDDO2D_SKELETON_KIND(constraint_target(args)) == REDDO2D_SKELETON_EVERY;
@@ -89,7 +100,7 @@ static int dopesheet_constraint_put(const Reddo2dDopesheetCfg *args, VerbaLinea 
     mmgr_line_put(out, every ? (verb + 1) : verb);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const int truth = (constraint->kind == REDDO2D_CONSTRAINT_IK) && (at >= s_mix_curves[REDDO2D_CONSTRAINT_IK]);
+        const int truth = (kind == REDDO2D_CONSTRAINT_IK) && (at >= s_mix_curves[REDDO2D_CONSTRAINT_IK]);
         mmgr_line_put(out, (at != 0u) ? " " : "");
         if (truth)
         {
@@ -113,8 +124,10 @@ static int dopesheet_constraint_put(const Reddo2dDopesheetCfg *args, VerbaLinea 
 int reddo2d_dopesheet_constrained(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    if ((args->constraint >= skeleton->count.constraints) || (skeleton->fps <= 0.0) ||
-        !constraint_timed(skeleton->constraints[args->constraint].kind, args->timeline))
+    // a reset can go to all the physics constraints, and each other key is of one constraint
+    const int resets = (args->constraint == REDDO2D_NONE) && (args->timeline == REDDO2D_TIMELINE_RESET);
+    if ((!resets && (args->constraint >= skeleton->count.constraints)) || (skeleton->fps <= 0.0) ||
+        !constraint_timed(constraint_kind(args), args->timeline))
     {
         return 0;
     }
@@ -135,7 +148,7 @@ int reddo2d_dopesheet_constrained(const Reddo2dDopesheetCfg *args)
         const unsigned int place = animation->first_key + key - 1u;
         entry->group = dopesheet_constraint_hit(args, &skeleton->keys[place]) ? place : entry->group;
     }
-    const unsigned int kind = skeleton->constraints[args->constraint].kind;
+    const unsigned int kind = constraint_kind(args);
     const int mixed = args->timeline == REDDO2D_TIMELINE_MIX;
     entry->curves = mixed ? s_mix_curves[kind] : constraint_values(args);
     for (unsigned int curve = 0u; curve < entry->curves; curve += 1u)

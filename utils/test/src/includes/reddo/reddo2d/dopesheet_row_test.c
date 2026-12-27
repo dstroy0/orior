@@ -35,6 +35,7 @@ static const char s_text[] = "skeleton r\n"
                              "end\n"
                              "end\n"
                              "ik reach target root.goal bones root.arm\n"
+                             "physics sway bone root windGlobal true\n"
                              "event step\n"
                              "animation talk\n"
                              "time 0\n"
@@ -46,6 +47,8 @@ static const char s_text[] = "skeleton r\n"
                              "root.face/mouth.deform(lips)\n"
                              "vertices 1\n"
                              "reach.mix(0.5)\n"
+                             "physics wind(1)\n"
+                             "physics reset\n"
                              "event step\n"
                              "time 1\n"
                              "root.rotate(deg 9)\n"
@@ -77,14 +80,14 @@ static int skeleton_read(unsigned int *line)
 // the rows of the animation with each bone expanded, in the order of `ranks`. The answer is their count, 0 for none
 static unsigned int rows_made(const unsigned int *ranks)
 {
-    const unsigned int expanded[3] = {REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 0u),
+    const unsigned int expanded[4] = {REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 0u),
                                       REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 1u),
-                                      REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 2u)};
+                                      REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 2u), REDDO2D_DOPESHEET_EVERY};
     unsigned int rows = 0u;
     unsigned int keys = 0u;
     const unsigned int answer = EMBED_CALL(
         reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u, .ranks_read = ranks,
-        .expanded = expanded, .expansions = 3u, .rows_out = s_rows, .rows_room = CHECK_ROWS, .keys_out = s_keys,
+        .expanded = expanded, .expansions = 4u, .rows_out = s_rows, .rows_room = CHECK_ROWS, .keys_out = s_keys,
         .keys_room = CHECK_KEYS, .rows_count_out = &rows, .keys_count_out = &keys, .owner = g_view_owner);
     return (answer == REDDO2D_READ) ? rows : 0u;
 }
@@ -115,7 +118,7 @@ int program_main(int word_count, char **words)
     unsigned int line = 0u;
     cli_check(skeleton_read(&line) && (line == 0u), "the skeleton of the check reads");
     static const RowRequired s_required[] = {
-        {"talk", "", 8u},
+        {"talk", "", 10u},
         {"root", "root", 4u},
         {"Rotate", "root", 2u},
         {"Attach: face/mouth", "root.face/mouth", 1u},
@@ -125,6 +128,9 @@ int program_main(int word_count, char **words)
         {"Translate X", "root.arm", 1u},
         {"IK: reach", "reach", 1u},
         {"step", "step", 1u},
+        {"Global physics", "Global physics", 2u},
+        {"Wind: Global physics", "Global physics", 1u},
+        {"Reset: Global physics", "Global physics", 1u},
     };
     const unsigned int count = (unsigned int)(sizeof(s_required) / sizeof(s_required[0]));
     int matched = rows_made(NULL) == count;
@@ -147,6 +153,11 @@ int program_main(int word_count, char **words)
     }
     cli_check((rows_made(ranks) == count) && row_matches(1u, &s_required[6]) && row_matches(4u, &s_required[1]) &&
                   row_matches(9u, &s_required[9]),
-              "the bones go in the order that the caller gives, and the event stays last");
+              "the bones go in the order that the caller gives, and the event stays after them");
+    cli_check((EMBED_CALL(reddo2d_dopesheet_row.found, Reddo2dDopesheetRowCfg, .skeleton_read = &s_skeleton,
+                          .name = "Global physics") == REDDO2D_DOPESHEET_EVERY) &&
+                  (EMBED_CALL(reddo2d_dopesheet_row.found, Reddo2dDopesheetRowCfg, .skeleton_read = &s_skeleton,
+                              .name = "root.arm") == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 1u)),
+              "a record is found again by its whole name");
     return cli_on_check();
 }

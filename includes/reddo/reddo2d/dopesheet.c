@@ -172,7 +172,8 @@ static void dopesheet_records_put(DopesheetWalk *walk, const Reddo2dDopesheetCfg
             to += 1u;
         }
         // the draw order and an event have one timeline each, and their record shows its keys
-        const int grouped = REDDO2D_SKELETON_KIND(owner) < REDDO2D_SKELETON_EVENT;
+        const int grouped =
+            (REDDO2D_SKELETON_KIND(owner) < REDDO2D_SKELETON_EVENT) || (owner == REDDO2D_DOPESHEET_EVERY);
         Reddo2dDopesheetRow *const record = dopesheet_row_put(walk, REDDO2D_DOPESHEET_RECORD, owner, REDDO2D_NONE,
                                                               walk->skeleton->keys[walk->orders[from].key].line);
         if (record == NULL)

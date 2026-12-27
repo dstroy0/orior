@@ -28,6 +28,8 @@ typedef struct R2dSkeletonConstraintRuleCfg R2dSkeletonConstraintRuleCfg;
 
 // the timelines of a constraint, from `mix` on, each with a bit
 #define R2D_CONSTRAINT_TIMELINES (REDDO2D_TIMELINE_TIME - REDDO2D_TIMELINE_MIX + 1u)
+// the bit of the reset of all the physics constraints, which is no timeline of one of them
+#define R2D_CONSTRAINT_EVERY (1u << (R2D_CONSTRAINT_TIMELINES))
 #define R2D_CONSTRAINT_BIT(timeline_) (1u << ((timeline_) - REDDO2D_TIMELINE_MIX))
 // the most values of a key of a constraint, and the decimals of a number on show
 #define R2D_CONSTRAINT_AMOUNTS 6u

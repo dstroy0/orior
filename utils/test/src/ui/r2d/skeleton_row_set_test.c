@@ -99,6 +99,19 @@ static void sets_used(const Reddo2dSkeleton *skeleton, void *context)
     cli_check(s_placed.each != 0u, "a set whose records the text lost shows each key");
 }
 
+// a key of the global values shows with a selected physics constraint, and not with its bone alone
+static void sprung_used(const Reddo2dSkeleton *skeleton, void *context)
+{
+    (void)context;
+    s_set = (R2dSkeletonRowSet){.count = 0u};
+    const unsigned int bone = CHECK_BONE(0u);
+    set_chosen(skeleton, &bone, 1u);
+    cli_check(keys_shown(skeleton) == 1u, "a bone alone shows its own keys, and none of the global values");
+    const unsigned int sway = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, 0u);
+    set_chosen(skeleton, &sway, 1u);
+    cli_check(keys_shown(skeleton) == 3u, "a physics constraint shows them");
+}
+
 // the place of the bone `from` with the pointer on the row `row`. Four bones have 1, 3, 1 and 2 rows from the row 1 on
 static unsigned int landed(unsigned int from, unsigned int row)
 {
@@ -158,7 +171,11 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
                      .use = sets_used, .context = &used, .owner = g_view_owner);
     cli_check(used, "the text of the check reads");
+    static const char s_sprung[] = "skeleton r\nfps 10\nbone root\nphysics sway bone root windGlobal true\n"
+                                   "animation walk\ntime 0\nroot.rotate(deg 0)\nphysics wind(2)\nend\n";
     landed_checked();
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_sprung, .length = sizeof(s_sprung) - 1u,
+                     .use = sprung_used, .context = &used, .owner = g_view_owner);
     (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = sizeof(s_text) - 1u,
                      .use = moved_used, .context = &used, .owner = g_view_owner);
     return cli_on_check();
