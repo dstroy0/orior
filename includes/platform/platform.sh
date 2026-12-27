@@ -61,7 +61,7 @@ PLATFORM_SYSTEM+=("$PLATFORM_TOP/posix/posix_kernel_shared.c" "$PLATFORM_TOP/pos
 # another system takes those from its C library, and so the list is empty there: the shim would define them twice
 case "$(uname -s)" in
 Linux) PLATFORM_LINUX_PROGRAM=("$PLATFORM_TOP/posix/linux/linux_runtime.c"
-    "$PLATFORM_TOP/../mmgr/src/config/mmgr_string_shim.c") ;;
+    "$PLATFORM_TOP/../../deps/mmgr/src/config/mmgr_string_shim.c") ;;
 *) PLATFORM_LINUX_PROGRAM=() ;;
 esac
 # The words that compile a program of Linux with no C library, as each build of a program compiles one. No math call sets
@@ -94,7 +94,7 @@ esac
 # The functions of MMgr and embedded_types carry no counters: their own suites and scan measure
 # them, and the report leaves them out. Every check still runs their code. Their counters made a check of sha256 take
 # twelve times its plain time on the Pi 5, and two times without them. A build reaches their sources as
-# includes/mmgr and as includes/file_defs/../mmgr. The filter thus names the folders alone
+# deps/mmgr and as includes/file_defs/../../deps/mmgr. The filter thus names the folders alone
 PLATFORM_COVERAGE_WORDS=()
 if [[ -n "${ORIOR_COVERAGE:-}" ]] && [ "$(uname -s)" = Linux ]; then
     if cc --version 2> /dev/null | grep -qi clang; then

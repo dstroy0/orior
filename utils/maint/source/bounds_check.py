@@ -36,8 +36,6 @@ while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "
     ROOT = os.path.dirname(ROOT)
 
 TREES = ("ui", "includes")
-# MMgr and the embedded types each have their own repository and their own gates
-SKIPPED = tuple(os.path.join("includes", name) + os.sep for name in ("mmgr", "embedded_types"))
 READ = os.path.join(ROOT, "utils", "maint", "source", "bounds_read.tsv")
 DATABASE = os.path.join(ROOT, "build", "bounds", "compile_commands.json")
 START = re.compile(r"memor\.cpy\(\s*&\(MemoriaCfg\)\s*\{")
@@ -117,8 +115,6 @@ def candidates():
                 if not name.endswith(".c"):
                     continue
                 path = os.path.relpath(os.path.join(folder, name), ROOT)
-                if path.startswith(SKIPPED):
-                    continue
                 text = open(os.path.join(ROOT, path), encoding="utf-8", errors="replace").read()
                 seen = {}
                 for match in START.finditer(text):

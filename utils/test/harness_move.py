@@ -28,7 +28,7 @@ C_LIKE = (".c", ".h", ".cu", ".cuh", ".cpp", ".hpp", ".m", ".mm", ".inc", ".def"
 NAMED = (".sh", ".py", ".json", ".ps1", ".cmake", ".txt", ".toml", ".yml", ".yaml", ".md", ".tsv", ".bat")
 INCLUDE = re.compile(r'^([ \t]*#[ \t]*include[ \t]*")([^"\n]+)(")', re.M)
 # the trees under these folders are libraries of their own, and the command reads none of them
-LIBRARIES = ("includes/mmgr/", "includes/embedded_types/")
+LIBRARIES = ("deps/mmgr/", "deps/embedded_types/")
 
 
 def tracked():

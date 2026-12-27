@@ -39,7 +39,7 @@ TOPS = ("src", "includes", "ui", "examples", "evidence")
 SUITES = os.path.join("utils", "test")
 SOURCES = (".c", ".cu", ".cpp")
 # the folders that are not sources of the scan, as sonar-project.properties sets them
-OUTSIDE = ("includes/mmgr/", "includes/embedded_types/", "ui/test/", "ui/docs/", "build/")
+OUTSIDE = ("deps/mmgr/", "deps/embedded_types/", "ui/test/", "ui/docs/", "build/")
 HEAD = ("// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>\n"
         "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational\n")
 # the support of the CLI's suites, which sets up MMgr's cells before each case

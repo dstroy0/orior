@@ -42,7 +42,7 @@ MANAGERS_TABLE = findroot.at("utils", "test", "window_managers.tsv")
 TOOLCHAINS = findroot.at("includes", "develop", "toolchains", "toolchains.json")
 PROBE = findroot.at("utils", "test", "window_host_probe.sh")
 # the parts of the tree the window's build reads, as the Linux image copies them in
-PARTS = ["ui", "utils", "src/cu", "includes", "LICENSES", "LICENSE", "bin_names.tsv"]
+PARTS = ["ui", "utils", "src/cu", "includes", "deps", "LICENSES", "LICENSE", "bin_names.tsv"]
 # what a copy leaves out of the parts: a library's own builds and checkouts, the window suite's runs and Python's caches
 LEFT_OUT = ["build", ".git", "__pycache__", "ui/test/runs"]
 # the folder of the host's own that holds its copy of the tree

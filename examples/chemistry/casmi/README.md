@@ -23,7 +23,7 @@ The driver here is the reference. It runs on the device, as a job on the tessera
 bash examples/chemistry/casmi/build_driver.sh sm_86
 ```
 
-The arguments are the architectures; with none, the build reads the device's own. The build writes `casmi_driver` and `tessera_daemon` under the repository's `build/`. It needs the MMgr and embedded_types submodules (`includes/mmgr`, `includes/embedded_types`), nvcc, and on Windows MSVC.
+The arguments are the architectures; with none, the build reads the device's own. The build writes `casmi_driver` and `tessera_daemon` under the repository's `build/`. It needs the MMgr and embedded_types submodules (`deps/mmgr`, `deps/embedded_types`), nvcc, and on Windows MSVC.
 
 ## Running
 

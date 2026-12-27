@@ -12,10 +12,6 @@ site/
 # template in git, and each machine keeps its own miner.json.
 /examples/miner/miner.json
 
-# A deps/ folder at the root is never carried. The slash anchors it to the root, and a directory
-# named deps anywhere below is carried as usual.
-/deps/
-
 # Python caches. The tools here are run directly and cache next to themselves.
 __pycache__/
 *.pyc
@@ -49,9 +45,7 @@ theory/*/*/*/main.pdf
 # whenever a bench is run from there. Checked before adding: no tracked file matches any of the
 # three. These ignore generated output and no other file.
 #
-# These are extensions and are deliberately unanchored, unlike `deps/`, which had to become
-# `/deps/` after the bare form matched `utils/maint/deps/` at depth and hid two files that were then in
-# no commit in this repository's history.
+# These are extensions and are deliberately unanchored.
 *.pgm
 *.raw
 *.raw.txt

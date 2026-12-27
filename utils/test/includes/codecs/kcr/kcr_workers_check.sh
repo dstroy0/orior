@@ -15,7 +15,7 @@ mkdir -p "$OUT"
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/base/exact_types/exact_types.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
-    "${EXACT_TYPES_FLAGS[@]}" -I "$TOP/includes/embedded_types/include" -o "$OUT/kcr_workers_check" \
+    "${EXACT_TYPES_FLAGS[@]}" -I "$TOP/deps/embedded_types/include" -o "$OUT/kcr_workers_check" \
     "$HERE/kcr_workers_check.c" "$KCR/kcr_range.c" "$KCR/kcr_context.c" "$KCR/kcr_strip.c" "$KCR/kcr_bytes.c" \
     "$TOP/includes/codecs/tower/tower_host.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: kcr_workers_check did not compile"; exit 2; }

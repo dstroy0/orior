@@ -60,8 +60,8 @@ esac
 
 # MMgr's two include roots, embedded_types' headers, and the capabilities that ui/cli/build.sh gives MMgr. A check
 # that includes a CLI header then sees the module layouts that the library has
-MMGR="$TOP/includes/mmgr"
-MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/includes/embedded_types/include" -DMMGR_ENABLE_DMA=0
+MMGR="$TOP/deps/mmgr"
+MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/deps/embedded_types/include" -DMMGR_ENABLE_DMA=0
     -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 -DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1
     -DMMGR_CARCER_OWNERS=1024u -include "$TOP/ui/cli/src/cli_owners.h" -include "$TOP/ui/r2d/r2d_owners.h"
     -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u)

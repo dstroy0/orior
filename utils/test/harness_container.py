@@ -21,7 +21,7 @@ Server 2022, and `macos` is macOS.
 
 A Linux container reads the tree at /host, read-only. It keeps its copy on a volume at /top. It keeps its builds on a
 second volume at /top/build. `rsync` copies in the parts of the tree that the build of the window reads, each file where
-its bytes differ. The parts are ui, utils, src/cu, src/sims, includes, examples, the license texts and bin_names.tsv.
+its bytes differ. The parts are ui, utils, src/cu, src/sims, includes, deps, examples, the license texts and bin_names.tsv.
 An arm64 container runs under the emulation of Docker, at a fraction of the speed of the machine.
 
 The Windows container is the same at C:\\host and C:\\top, and robocopy copies its parts. It runs only while the engine
@@ -194,6 +194,7 @@ def linux_sync():
         "%s /host/src/cu/ /top/src/cu/" % copied,
         "%s /host/src/sims/ /top/src/sims/" % copied,
         "%s /host/includes/ /top/includes/" % copied,
+        "%s /host/deps/ /top/deps/" % copied,
         "%s /host/examples/ /top/examples/" % copied,
         "%s /host/LICENSES/ /top/LICENSES/" % copied,
         "cp /host/LICENSE /top/LICENSE",
@@ -205,7 +206,7 @@ def windows_sync():
     """robocopy's mirror of each part, the folders each copy retains left out on both sides; its exit codes below 8
     are copies made."""
     lines = []
-    for part, retained in (("ui", UI_RETAINED), ("utils", []), ("src\\cu", []), ("src\\sims", []), ("examples", [])):
+    for part, retained in (("ui", UI_RETAINED), ("utils", []), ("src\\cu", []), ("src\\sims", []), ("includes", []), ("deps", []), ("examples", [])):
         left_out = ["__pycache__"]
         for one in retained:
             left_out += ["C:\\host\\%s\\%s" % (part, one.replace("/", "\\")), "C:\\top\\%s\\%s" % (part, one.replace("/", "\\"))]

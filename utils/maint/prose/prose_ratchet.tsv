@@ -6,7 +6,7 @@
 .github/codeql/ui.yml	1
 .github/workflows/codeql.yml	2
 .github/workflows/docs.yml	4
-.gitignore	12
+.gitignore	10
 docs/javascript/mathjax.js	1
 docs/javascript/orior.js	25
 docs/stylesheets/orior.css	32
@@ -730,6 +730,7 @@ utils/maint/tree/reorganize_tools.ps1	7
 utils/maint/tree/write_survey.py	17
 utils/maint/who/who_table.py	4
 utils/maint/who/who_table.sh	1
+utils/test/deps/embedded_types/atomic_device_test.cu	10
 utils/test/examples/c/cell_tracking/check_test.c	47
 utils/test/examples/c/cell_tracking/check_test.sh	3
 utils/test/examples/cu/cell_tracking/faces_test.cu	23
@@ -768,7 +769,6 @@ utils/test/includes/compute/tessera/tessera_run_test.sh	2
 utils/test/includes/compute/tessera/tessera_socket_probe.c	2
 utils/test/includes/compute/tessera/tessera_test.sh	1
 utils/test/includes/develop/coverage/test_coverage/test_coverage.c	1
-utils/test/includes/embedded_types/atomic_device_test.cu	10
 utils/test/includes/file_defs/ksg/ksg_check.c	2
 utils/test/includes/file_defs/ksg/ksg_check.sh	2
 utils/test/includes/file_defs/ksg/test_ksg_seal/test_ksg_seal.c	2

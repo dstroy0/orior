@@ -4,7 +4,7 @@
 // device link of each suite takes them. The device pass has no weak default, and the device link names each hook of
 // MMgr's device modules. The host pass defines no hook. The weak defaults of locus_carcerum.c give the host copy of
 // the owner table
-#include "includes/mmgr/test/support/device_hooks.cu"
+#include "deps/mmgr/test/support/device_hooks.cu"
 
 __device__ CellOwner mmgr_owner_table_device[1] = {{"", 1u, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u)}};
 __device__ const size_t mmgr_owner_table_count_device = 0u;

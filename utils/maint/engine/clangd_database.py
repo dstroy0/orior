@@ -35,7 +35,7 @@ while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "
 sys.path.insert(0, ROOT)
 
 from utils.tools import toolchain_where  # noqa: E402
-TREES = ("src", "includes", os.path.join("utils", "test"), os.path.join("utils", "bench"), "examples", "ui", "evidence")
+TREES = ("src", "includes", "deps", os.path.join("utils", "test"), os.path.join("utils", "bench"), "examples", "ui", "evidence")
 SKIPPED = {"python", "build", "node_modules", ".git"}
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.MULTILINE)
 OUT = os.path.join(ROOT, "build", "compile_commands.json")
@@ -43,7 +43,7 @@ OUT = os.path.join(ROOT, "build", "compile_commands.json")
 # and src folders, and two headers there can share a name. Their headers stay outside the union, and clang reads them
 # as C. Every entry takes the folders and settings that file_defs.sh gives a program that links MMgr
 # (FILE_DEFS_MMGR_FLAGS)
-LIBRARIES = tuple(os.path.join(ROOT, "includes", name) for name in ("mmgr", "embedded_types"))
+LIBRARIES = tuple(os.path.join(ROOT, "deps", name) for name in ("mmgr", "embedded_types"))
 FILE_DEFS = os.path.join(ROOT, "includes", "file_defs", "file_defs.sh")
 ASSIGNED = re.compile(r'^([A-Z_]+)="([^"]*)"$', re.MULTILINE)
 MMGR_FLAGS = re.compile(r"^FILE_DEFS_MMGR_FLAGS=\(([^)]*)\)", re.MULTILINE)

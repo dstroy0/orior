@@ -48,8 +48,8 @@ MACOS_SDK = os.path.join(ROOT, "build", "sdk", "MacOSX14.5.sdk")
 CROSS_TARGETS = ("x86_64-linux-gnu", "aarch64-linux-gnu", "arm64-apple-macos14")
 # The words of the house that a cross compile turns on, and the defines and folders of MMgr that a source reads
 CROSS_WORDS = ["-std=c11", "-fsyntax-only", "-Wall", "-Wextra", "-Wconversion", "-Wsign-conversion", "-Wshorten-64-to-32",
-               "-Wdouble-promotion", "-Wfloat-conversion", "-I", "includes/mmgr/include", "-I", "includes/mmgr/src",
-               "-I", "includes/embedded_types/include", "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0",
+               "-Wdouble-promotion", "-Wfloat-conversion", "-I", "deps/mmgr/include", "-I", "deps/mmgr/src",
+               "-I", "deps/embedded_types/include", "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0",
                "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1",
                "-include", "ui/cli/src/cli_owners.h", "-include", "ui/r2d/r2d_owners.h",
                "-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)part_(PREFERENCES,1u)part_(PREFERENCES_GROUND,2u)part_(DIALOG,1u)part_(DIALOG_GROUND,2u)part_(FLOATED,1u)part_(WORDMARK_UNDER,1u)part_(WORDMARK_NAME,1u)part_(WORDMARK_FLIGHT,1u)part_(WORDMARK_WORK,1u)"]

@@ -520,15 +520,17 @@ def wsl_path(path):
 
 def gitlinks_exported(full, partial):
     """Each gitlink of the commit filled in the export. git archive leaves a gitlink as an empty folder. The tree comes
-    from the repository at the path of the gitlink in this clone, at the commit that the gitlink records. That
-    repository fetches the commit from its origin where it does not hold it. False where the export of a gitlink
-    fails."""
+    from the repository at the path of the gitlink in this clone, at the commit that the gitlink records. Where the
+    clone has no repository at that path, the tree comes from the one of the same name under deps/. That repository
+    fetches the commit from its origin where it does not hold it. False where the export of a gitlink fails."""
     listed = subprocess.run(["git", "-C", ROOT, "ls-tree", "-r", full], capture_output=True, text=True, check=True)
     for row in listed.stdout.splitlines():
         mode, type, sha, path = row.split(None, 3)
         if type != "commit":
             continue
         repository = os.path.join(ROOT, path)
+        if not os.path.isdir(repository):
+            repository = os.path.join(ROOT, "deps", os.path.basename(path))
         held = subprocess.run(["git", "-C", repository, "cat-file", "-e", sha + "^{commit}"], capture_output=True)
         if held.returncode != 0:
             subprocess.run(["git", "-C", repository, "fetch", "--quiet", "origin", sha])

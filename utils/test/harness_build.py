@@ -69,8 +69,8 @@ import harness_unity  # noqa: E402
 ROOT = findroot.root()
 BUILD = os.path.join(ROOT, "build")
 OUT = os.path.join(BUILD, "harness", "out")
-MMGR = os.path.join(ROOT, "includes", "mmgr")
-EMBEDDED_TYPES = os.path.join(ROOT, "includes", "embedded_types")
+MMGR = os.path.join(ROOT, "deps", "mmgr")
+EMBEDDED_TYPES = os.path.join(ROOT, "deps", "embedded_types")
 MMGR_FLAGS = ["-I", os.path.join(MMGR, "include"), "-I", os.path.join(MMGR, "src"), "-I", os.path.join(EMBEDDED_TYPES, "include"), "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32", "-DMMGR_CARCER_OWNERS=1024u",
               "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u",
               "-include", os.path.join(ROOT, "ui", "cli", "src", "cli_owners.h"), "-include", os.path.join(ROOT, "ui", "r2d", "r2d_owners.h")]
@@ -210,7 +210,7 @@ def cmd_source_tidy(a):
     query. They run in the Linux test image with the words of the build. Their reports go under build/sonarqube, and
     the SonarQube scan imports them."""
     os.makedirs(os.path.join(BUILD, "sonarqube"), exist_ok=True)
-    words = "-std=c11 -I includes/mmgr/include -I includes/mmgr/src -I includes/embedded_types/include -DMMGR_ENABLE_DMA=0 -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 -DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1 -DMMGR_CARCER_OWNERS=1024u -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u -include ui/cli/src/cli_owners.h"
+    words = "-std=c11 -I deps/mmgr/include -I deps/mmgr/src -I deps/embedded_types/include -DMMGR_ENABLE_DMA=0 -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 -DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1 -DMMGR_CARCER_OWNERS=1024u -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u -include ui/cli/src/cli_owners.h"
     inside = (
         "find %s -name '*.c' -not -path '*/bundle/*' | sort > build/sonarqube/tidy_files.txt"
         " && xargs -a build/sonarqube/tidy_files.txt -P %d -I{} sh -c \"clang-tidy -quiet -checks='%s' {} -- %s 2>/dev/null\" > %s"
@@ -905,8 +905,7 @@ def messages_named(tops):
     named = {}
     literals = set()
     for top in tops:
-        for folder, folders, names in os.walk(os.path.join(ROOT, *top.split("/"))):
-            folders[:] = [name for name in folders if os.path.join(folder, name) != os.path.join(ROOT, "includes", "mmgr")]
+        for folder, _, names in os.walk(os.path.join(ROOT, *top.split("/"))):
             for name in names:
                 if not (name.endswith((".c", ".h")) or name == "commands.json"):
                     continue
@@ -1103,7 +1102,7 @@ def register(sub):
     p.set_defaults(fn=cmd_source_cells)
     p = source.add_parser("byte-loops", help="each loop that steps one byte at a time over a text, to build/harness/out/byte_loops.tsv")
     p.add_argument("folders", nargs="*", default=["ui", "includes"], help="the folders or sources read, from the top of the tree")
-    p.add_argument("--skip", nargs="*", default=["includes/mmgr"], help="the folders under them left out")
+    p.add_argument("--skip", nargs="*", default=[], help="the folders under them left out")
     p.set_defaults(fn=cmd_source_byte_loops)
     p = source.add_parser("messages", help="each message ID that the code names checked against the catalogs that it reads, to build/harness/out/messages.txt")
     p.set_defaults(fn=cmd_source_messages)

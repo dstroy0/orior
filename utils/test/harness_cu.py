@@ -45,14 +45,11 @@ PROGRAM_ENTRY = re.compile(r"^\s*int\s+main\s*\(", re.M)
 
 
 def sources():
-    """Every .cu under each tree but those of MMgr and embedded_types, which have their own suites. Each comes as its path from
-    the top of the tree with forward slashes, in sorted order."""
+    """Every .cu under each tree, as its path from the top of the tree with forward slashes, in sorted order."""
     found = []
     for tree, _ in TREES:
         folder = os.path.join(ROOT, *tree.split("/"))
-        for top, directories, files in os.walk(folder):
-            if os.path.normpath(top) == os.path.normpath(folder):
-                directories[:] = [name for name in directories if name not in ("mmgr", "embedded_types")]
+        for top, _, files in os.walk(folder):
             found += [os.path.relpath(os.path.join(top, name), ROOT).replace("\\", "/") for name in files if name.endswith(".cu")]
     return sorted(found)
 

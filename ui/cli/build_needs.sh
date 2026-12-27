@@ -35,7 +35,7 @@ needs_found() {
 build_needs_met() {
     local window="$1" target="$2"
     local names=() reasons=() submodules=0
-    if [[ ! -f "$TOP/includes/mmgr/CMakeLists.txt" ]] || [[ ! -d "$TOP/includes/embedded_types/include" ]]; then
+    if [[ ! -f "$TOP/deps/mmgr/CMakeLists.txt" ]] || [[ ! -d "$TOP/deps/embedded_types/include" ]]; then
         submodules=1
     fi
     if ! needs_found "$CC"; then
@@ -87,7 +87,7 @@ build_needs_met() {
         echo "$NEEDS_MARK   ${names[$i]}: ${reasons[$i]}"
     done
     if [[ "$submodules" -eq 1 ]]; then
-        echo "$NEEDS_MARK   includes/mmgr and includes/embedded_types: the submodules that hold MMgr"
+        echo "$NEEDS_MARK   deps/mmgr and deps/embedded_types: the submodules that hold MMgr"
     fi
     echo "$NEEDS_MARK To get them, run these commands:"
     if [[ "$submodules" -eq 1 ]]; then

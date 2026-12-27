@@ -5,7 +5,7 @@ set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../.." && pwd)"
-EMBEDDED_TYPES="$TOP/includes/embedded_types/include"
+EMBEDDED_TYPES="$TOP/deps/embedded_types/include"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp atomic_device_test
 

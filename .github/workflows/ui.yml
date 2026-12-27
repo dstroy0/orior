@@ -20,6 +20,7 @@ on:
     paths:
       - "ui/**"
       - "includes/**"
+      - "deps/**"
       - "src/cu/**"
       - "utils/test/**"
       - ".github/workflows/ui.yml"
@@ -29,6 +30,7 @@ on:
     paths:
       - "ui/**"
       - "includes/**"
+      - "deps/**"
       - "src/cu/**"
       - "utils/test/**"
       - ".github/workflows/ui.yml"

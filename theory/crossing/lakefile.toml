@@ -3,11 +3,11 @@ defaultTargets = ["Crossing"]
 
 [[require]]
 name = "EmbeddedTypes"
-path = "../../includes/embedded_types/theory/embedded_types"
+path = "../../deps/embedded_types/theory/embedded_types"
 
 [[require]]
 name = "LocusCarcerum"
-path = "../../includes/mmgr/theory/locus_carcerum"
+path = "../../deps/mmgr/theory/locus_carcerum"
 
 [[lean_lib]]
 name = "Crossing"

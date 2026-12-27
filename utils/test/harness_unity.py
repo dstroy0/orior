@@ -199,8 +199,8 @@ def link_words(root):
 
 def compile_words(root):
     """The include roots and MMgr's configuration, matching what ui/cli/build.sh compiles the library with."""
-    mmgr = os.path.join(root, "includes", "mmgr")
-    words = ["-I", root, "-I", os.path.join(mmgr, "include"), "-I", os.path.join(mmgr, "src"), "-I", os.path.join(root, "includes", "embedded_types", "include"),
+    mmgr = os.path.join(root, "deps", "mmgr")
+    words = ["-I", root, "-I", os.path.join(mmgr, "include"), "-I", os.path.join(mmgr, "src"), "-I", os.path.join(root, "deps", "embedded_types", "include"),
              "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DMMGR_CARCER_OWNERS=1024u",
              "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u",
              "-include", os.path.join(root, "ui", "cli", "src", "cli_owners.h"), *WINDOW_WORDS]
@@ -278,7 +278,7 @@ def run_folder(root, build_suffix):
 
 
 # The folders under the top of the tree whose files a suite's build reads, which git's object ids key
-KEYED_TOPS = ("ui", "includes", "src", SUITES_FOUND.replace("\\", "/"))
+KEYED_TOPS = ("ui", "includes", "deps", "src", SUITES_FOUND.replace("\\", "/"))
 
 
 def file_opens(path):
@@ -696,7 +696,7 @@ def coverage_report(root):
     # gcovr calls a count past 2**32 suspicious, for the counts that GCC's bug 68080 garbles. Threads that update one
     # counter with no atomics garble it. Each coverage build here updates 64-bit counters with atomics. A nested walk
     # of chain_build.c counts 4865724864 for one line. The threshold 0 thus turns the guard off, as gcovr's manual says
-    filters = ["--exclude", "utils/test/", "--exclude", "build/", "--exclude", "includes/mmgr/", "--exclude", "includes/embedded_types/",
+    filters = ["--exclude", "utils/test/", "--exclude", "build/", "--exclude", "deps/mmgr/", "--exclude", "deps/embedded_types/",
                "--gcov-suspicious-hits-threshold", "0", "-j", str(os.cpu_count() or 1)]
     passes = [("llvm-cov gcov", os.path.join(sonar, "coverage_clang.json"), [folder for folder in coverage_folders(root, target) if os.path.isdir(folder)])]
     gcc_counts = [os.path.join(folder, name) for folder in gcc_counts_folders(root) for name in sorted(os.listdir(folder)) if name.endswith(".gcda")]

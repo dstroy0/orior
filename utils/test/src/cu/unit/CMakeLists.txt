@@ -10,6 +10,7 @@ get_filename_component(ORIOR_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../.." A
 set(ORIOR_CU "${ORIOR_ROOT}/src/cu")
 # the second tree of sources, the includes at the top of the tree, and the folder its wrappers and suites are in
 set(ORIOR_INCLUDES "${ORIOR_ROOT}/includes")
+set(ORIOR_DEPS "${ORIOR_ROOT}/deps")
 set(ORIOR_INCLUDES_UNIT "${ORIOR_ROOT}/utils/test/includes/unit")
 
 # nvcc's host compiler on Windows is MSVC's cl.exe, which harness.py names, and nvcc finds its headers and libraries from it
@@ -33,19 +34,17 @@ if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
     set(CMAKE_CUDA_ARCHITECTURES native)
 endif()
 
-# Every folder under src/cu and includes with a header, but MMgr's and embedded_types', which have a library's own layout. A
-# source reaches those two from their include and src folders. Then the top of the tree, which a wrapper names its source from
+# Every folder under src/cu and includes with a header. A source reaches MMgr and embedded_types, under deps, from their
+# include and src folders. Then the top of the tree, which a wrapper names its source from
 file(GLOB_RECURSE ORIOR_CU_HEADERS "${ORIOR_CU}/*.h" "${ORIOR_CU}/*.cuh" "${ORIOR_CU}/*.hpp"
      "${ORIOR_INCLUDES}/*.h" "${ORIOR_INCLUDES}/*.cuh" "${ORIOR_INCLUDES}/*.hpp")
 set(ORIOR_CU_INCLUDES "${ORIOR_ROOT}" "${ORIOR_CU}" "${ORIOR_INCLUDES}")
 foreach(header ${ORIOR_CU_HEADERS})
-    if(NOT header MATCHES "/includes/(mmgr|embedded_types)/")
-        get_filename_component(folder "${header}" DIRECTORY)
-        list(APPEND ORIOR_CU_INCLUDES "${folder}")
-    endif()
+    get_filename_component(folder "${header}" DIRECTORY)
+    list(APPEND ORIOR_CU_INCLUDES "${folder}")
 endforeach()
 list(REMOVE_DUPLICATES ORIOR_CU_INCLUDES)
-list(APPEND ORIOR_CU_INCLUDES "${ORIOR_INCLUDES}/mmgr/include" "${ORIOR_INCLUDES}/mmgr/src" "${ORIOR_INCLUDES}/embedded_types/include")
+list(APPEND ORIOR_CU_INCLUDES "${ORIOR_DEPS}/mmgr/include" "${ORIOR_DEPS}/mmgr/src" "${ORIOR_DEPS}/embedded_types/include")
 
 set(ORIOR_CU_DEFINES BODY_OVERLAP_BUILD_DLL=1 HEAVIEST_MATCHING_BUILD_DLL=1 SHIFT_AGREEMENT_BUILD_DLL=1
     MMGR_ENABLE_DMA=0 MMGR_ENABLE_EXTRAM=0 MMGR_ALIGN_BYTES=32
@@ -78,17 +77,17 @@ target_compile_definitions(cu_unity PUBLIC UNITY_INCLUDE_DOUBLE)
 target_compile_definitions(cu_unity PRIVATE UNITY_NORETURN=_Noreturn)
 set_property(TARGET cu_unity PROPERTY C_STANDARD 11)
 
-# MMgr's modules, which a source reaches through their tables, from MMgr's own build in includes/mmgr. That build matches
+# MMgr's modules, which a source reaches through their tables, from MMgr's own build in deps/mmgr. That build matches
 # what src/cu configures, with the suites' settings of MMgr. Each device module compiles in both passes of nvcc. It thus gives
 # the same functions to the host link and to the device link
 set(MMGR_BUILD_TESTS OFF)
 set(MMGR_LTO OFF)
 set(MMGR_DEVICE ON)
-set(FETCHCONTENT_SOURCE_DIR_EMBEDDED_TYPES "${ORIOR_INCLUDES}/embedded_types")
+set(FETCHCONTENT_SOURCE_DIR_EMBEDDED_TYPES "${ORIOR_DEPS}/embedded_types")
 set(ORIOR_CU_MMGR_DEFINES ${ORIOR_CU_DEFINES})
 list(FILTER ORIOR_CU_MMGR_DEFINES INCLUDE REGEX "^MMGR_")
 add_compile_definitions(${ORIOR_CU_MMGR_DEFINES})
-add_subdirectory("${ORIOR_INCLUDES}/mmgr" includes/mmgr)
+add_subdirectory("${ORIOR_DEPS}/mmgr" deps/mmgr)
 get_property(ORIOR_CU_MMGR_MODULES GLOBAL PROPERTY MMGR_TARGETS_device)
 
 # A suite is a folder test_<source> that holds test_<source>.cu, which includes the source's wrapper, and the generated unity_runner.cu
@@ -99,9 +98,9 @@ foreach(suite ${ORIOR_CU_SUITES})
     # suite_device_hooks.cu gives the device pass its hooks. MMgr's host_wait.c gives the host pass its hooks, as each device
     # suite of MMgr links it
     add_executable(${name} "${suite}" "${folder}/unity_runner.cu" "${CMAKE_CURRENT_SOURCE_DIR}/suite_device_hooks.cu"
-                   "${ORIOR_INCLUDES}/mmgr/test/support/host_wait.c")
+                   "${ORIOR_DEPS}/mmgr/test/support/host_wait.c")
     target_include_directories(${name} PRIVATE ${ORIOR_CU_INCLUDES} "${CMAKE_CURRENT_SOURCE_DIR}" "${ORIOR_INCLUDES_UNIT}"
-                               "${ORIOR_INCLUDES}/mmgr/test/support")
+                               "${ORIOR_DEPS}/mmgr/test/support")
     target_compile_definitions(${name} PRIVATE ${ORIOR_CU_DEFINES})
     target_compile_options(${name} PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:${ORIOR_CU_OPTIONS}>")
     target_link_libraries(${name} PRIVATE cu_unity ${ORIOR_CU_MMGR_MODULES})

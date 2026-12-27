@@ -23,12 +23,12 @@ from utils.tools import findroot  # noqa: E402
 ROOT = findroot.root()
 STE_CHECK = os.path.join(ROOT, "utils", "maint", "prose", "ste_check.py")
 STE_RATCHET = os.path.join(ROOT, "utils", "maint", "prose", "ste_ratchet.tsv")
-MMGR = os.path.join(ROOT, "includes", "mmgr")
-# The other copies, each compared byte for byte with orior's. MMgr and embedded_types are submodules under includes/,
+MMGR = os.path.join(ROOT, "deps", "mmgr")
+# The other copies, each compared byte for byte with orior's. MMgr and embedded_types are submodules under deps/,
 # and each copy must be there.
 STE_COPIES = (
     (os.path.join(MMGR, "test", "ste_check.py"), True),
-    (os.path.join(ROOT, "includes", "embedded_types", "test", "ste_check.py"), True),
+    (os.path.join(ROOT, "deps", "embedded_types", "test", "ste_check.py"), True),
 )
 
 # A Markdown file whose path starts with one of these is not the tree's own prose, and the STE check skips it.

@@ -3,7 +3,7 @@ defaultTargets = ["NoiseCatalog"]
 
 [[require]]
 name = "EmbeddedTypes"
-path = "../../includes/embedded_types/theory/embedded_types"
+path = "../../deps/embedded_types/theory/embedded_types"
 
 [[lean_lib]]
 name = "NoiseCatalog"

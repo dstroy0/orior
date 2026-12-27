@@ -21,8 +21,8 @@ AR="${AR:-$(command -v llvm-ar > /dev/null 2>&1 && echo llvm-ar || echo ar)}"
 # a source that reaches a module header sees the layouts that the compiler gave the module. Each cellblock keeps its
 # high-water mark, in the objects of the program and in MMgr's alike. The mark is a member of the state of every
 # cellblock. The owner queue has the room that src/cu/CMakeLists.txt builds MMgr with
-MMGR="$TOP/includes/mmgr"
-EMBEDDED_TYPES="$TOP/includes/embedded_types"
+MMGR="$TOP/deps/mmgr"
+EMBEDDED_TYPES="$TOP/deps/embedded_types"
 MMGR_HIGH_WATER=-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1
 # a program lays its owner table in platform_pool.c, and MMgr's weak defaults for the table stay out of its build. A compiler
 # can fold a read of a weak const object to the default's own value, and that fold refuses every take
@@ -176,7 +176,7 @@ mmgr_built() {
     MMGR_OBJECTS=()
     while IFS= read -r object; do
         MMGR_OBJECTS+=("$object")
-    done < <(find "$into/includes/mmgr/src" -path '*_host.dir/*' \( -name '*.obj' -o -name '*.o' \) | sort)
+    done < <(find "$into/deps/mmgr/src" -path '*_host.dir/*' \( -name '*.obj' -o -name '*.o' \) | sort)
 }
 
 # the objects after `listed`, each as a path from the tree's top, one to a line, into the file `listed`. A program run

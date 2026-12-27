@@ -16,7 +16,7 @@ source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/base/exact_types/exact_types.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     -ffunction-sections -fdata-sections -Wl,--gc-sections "${EXACT_TYPES_FLAGS[@]}" \
-    -I "$TOP/includes/embedded_types/include" -I "$TOP" -o "$OUT/rank_form_check" "$HERE/rank_form_check.c" \
+    -I "$TOP/deps/embedded_types/include" -I "$TOP" -o "$OUT/rank_form_check" "$HERE/rank_form_check.c" \
     "$TOP/includes/compute/entry"/entry_{error,files,source}.c "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: rank_form_check did not compile"; exit 2; }
 "$OUT/rank_form_check"

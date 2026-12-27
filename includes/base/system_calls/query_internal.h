@@ -24,22 +24,21 @@
 // MMgr's line: the sources of its text writer and its calls of memory, with no platform under them. A device link takes
 // their device pass beside a tool's .cu files, as exact_types_device_line compiles them. The hook of the vendor's
 // tables (tables_intercept.c) also builds them, into a library that Linux loads before the C library
-static const char *const query_mmgr_line[] = {"includes/mmgr/src/ascii_persona_bitorum/*.c",
-                                              "includes/mmgr/src/verba_scribo/*.c",
-                                              "includes/mmgr/src/cellularum_laboro/*.c",
-                                              "includes/mmgr/src/clz/*.c",
-                                              "includes/mmgr/src/fractio/*.c",
-                                              "includes/mmgr/src/memoria_operor/*.c",
-                                              "includes/mmgr/src/proximus_operor/*.c",
-                                              "includes/mmgr/src/transformo/*.c",
-                                              "includes/mmgr/src/verbum_scrutor/*.c",
-                                              "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
-                                              "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
+static const char *const query_mmgr_line[] = {"deps/mmgr/src/ascii_persona_bitorum/*.c",
+                                              "deps/mmgr/src/verba_scribo/*.c",
+                                              "deps/mmgr/src/cellularum_laboro/*.c",
+                                              "deps/mmgr/src/clz/*.c",
+                                              "deps/mmgr/src/fractio/*.c",
+                                              "deps/mmgr/src/memoria_operor/*.c",
+                                              "deps/mmgr/src/proximus_operor/*.c",
+                                              "deps/mmgr/src/transformo/*.c",
+                                              "deps/mmgr/src/verbum_scrutor/*.c",
+                                              "deps/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
+                                              "deps/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
                                               NULL};
 // MMgr's include folders and settings, which every compile of MMgr's sources gets
-static const char *const query_mmgr_includes[] = {"includes/mmgr/include", "includes/mmgr/src",
-                                                  "includes/embedded_types/include", "includes/mmgr/test/support",
-                                                  NULL};
+static const char *const query_mmgr_includes[] = {"deps/mmgr/include", "deps/mmgr/src", "deps/embedded_types/include",
+                                                  "deps/mmgr/test/support", NULL};
 static const char *const query_mmgr_settings[] = {"-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0",
                                                   "-DMMGR_ALIGN_BYTES=32", "-DMMGR_CARCER_OWNERS=1024u",
 #if defined(__linux__) && defined(__aarch64__)

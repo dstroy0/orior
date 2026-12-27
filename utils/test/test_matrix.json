@@ -192,7 +192,7 @@
         "+<../includes/codecs/obsignatio/*>",
         "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
         "+<../includes/compute/tessera/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "includes/compute/tessera",
@@ -201,12 +201,12 @@
     },
     "atomic_device": {
       "desc": "embedded_types' atomics on the GPU: a grid adding to counters in global memory, each block adding to a counter in shared memory, and the grid claiming slots by compare-and-swap, every add counted and every slot taken once; and the host arm compiled as C++ beside the device arm.",
-      "script": "utils/test/includes/embedded_types/atomic_device_test.sh",
+      "script": "utils/test/deps/embedded_types/atomic_device_test.sh",
       "src": [
-        "+<../includes/embedded_types/include/*>"
+        "+<../deps/embedded_types/include/*>"
       ],
       "tests": [
-        "includes/embedded_types"
+        "deps/embedded_types"
       ]
     },
     "platform_device": {
@@ -250,7 +250,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "includes/base/exact_types/integerfloats/double_fields"
@@ -267,7 +267,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "includes/base/exact_types/integerfloats/edouble"
@@ -305,7 +305,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "includes/base/exact_types/integers"
@@ -349,7 +349,7 @@
       "src": [
         "+<../includes/codecs/obsignatio/*>",
         "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "includes/codecs/obsignatio",
@@ -362,7 +362,7 @@
       "src": [
         "+<../includes/compute/period/*>",
         "+<../includes/base/exact_types/integers/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "includes/compute/period"
@@ -380,7 +380,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/period"
@@ -715,7 +715,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -736,7 +736,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -758,7 +758,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -780,7 +780,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -802,7 +802,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -824,7 +824,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -846,7 +846,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -869,7 +869,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -892,7 +892,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -915,7 +915,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -939,7 +939,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -957,7 +957,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -978,7 +978,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1000,7 +1000,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1021,7 +1021,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1043,7 +1043,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1064,7 +1064,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1086,7 +1086,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1107,7 +1107,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1127,7 +1127,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1144,7 +1144,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1165,7 +1165,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1187,7 +1187,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1208,7 +1208,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle"
@@ -1224,7 +1224,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1245,7 +1245,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1267,7 +1267,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1288,7 +1288,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1310,7 +1310,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1331,7 +1331,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1355,7 +1355,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1379,7 +1379,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1404,7 +1404,7 @@
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
         "+<../includes/file_defs/krep/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/cycle",
@@ -1424,7 +1424,7 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/residual"
@@ -1457,7 +1457,7 @@
       "src": [
         "+<../includes/base/exact_types/integers/*>",
         "+<../includes/compute/tessera/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "includes/compute/tessera",
@@ -1719,7 +1719,7 @@
       "src": [
         "+<cu/engine/analysis/unit_sweep/*>",
         "+<../includes/base/exact_types/integers/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/engine/analysis/unit_sweep"
@@ -1738,7 +1738,7 @@
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
         "+<../includes/file_defs/krep/*>",
-        "+<../includes/mmgr/src/verba_scribo/*>"
+        "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
         "src/cu/transpiler/codegen",

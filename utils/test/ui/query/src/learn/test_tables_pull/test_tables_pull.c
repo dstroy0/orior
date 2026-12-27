@@ -428,9 +428,9 @@ void test_a_pull_captures_and_funnels_each_architecture_that_lacks_a_table(void)
     TEST_ASSERT_TRUE(names(s_captures[0],
                            ":/tree orior-test-system-ubuntu:latest sh /tree/" QUERY_TABLES_SOURCE
                            "/tables_capture.sh /tree/" QUERY_TABLES_OUT "/nvdisasm /tree/" QUERY_TABLES_OUT
-                           "/captures /tree/" QUERY_TABLES_SOURCE "/tables_intercept.c -I/tree/includes/mmgr/include"));
+                           "/captures /tree/" QUERY_TABLES_SOURCE "/tables_intercept.c -I/tree/deps/mmgr/include"));
     TEST_ASSERT_TRUE(names(s_captures[0], " -DMMGR_ENABLE_DMA=0 "));
-    TEST_ASSERT_TRUE(names(s_captures[0], " /tree/includes/mmgr/src/clz/*.c "));
+    TEST_ASSERT_TRUE(names(s_captures[0], " /tree/deps/mmgr/src/clz/*.c "));
     TEST_ASSERT_TRUE(
         names(s_captures[0], " -- /tree/" QUERY_TABLES_OUT "/cubins/sm_86 /tree/" QUERY_TABLES_OUT "/cubins/sm_75"));
 }

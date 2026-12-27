@@ -5,7 +5,7 @@
 #ifndef TEXT_H
 #define TEXT_H
 #include "../base/bounds/bounds.h"
-#include "../mmgr/src/verba_scribo/verba_linea.h"
+#include "../../deps/mmgr/src/verba_scribo/verba_linea.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct TextSizeAtCfg TextSizeAtCfg;
