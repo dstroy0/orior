@@ -6,10 +6,17 @@
 //
 // Its cases come from the first suite test_templates.
 //
-// test_templates.c: project templates: they list in order, a project created from one has its name substituted, binary
-// files copy unchanged, and paths that escape their folder are refused
+// Project templates list in order. A project from a template has its own name in each place, and a binary file copies
+// unchanged. The code refuses a path that leaves its folder. A tree saves as a template whole, or not at all
 #include "includes/base/pool/pool.h"
-#include "ui/cli/src/plugins/templates.h"
+#include "ui/cli/src/editor/files.h"
+
+// the list of the files that the save reads comes through the suite, which can change the tree in that time
+static int listed_each(const FilesRootPathsCfg *args);
+static const CliFilesRootPathsNs s_listed = {.each = listed_each};
+#define cli_files_root_paths s_listed
+#include "ui/cli/src/plugins/templates.c"
+#undef cli_files_root_paths
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_home[PATH_MAX_LEN];
@@ -19,6 +26,69 @@ static char s_parent[PATH_MAX_LEN];
 static char s_created[PATH_MAX_LEN];
 
 static char s_error[1024];
+
+// What the list does before the save reads it. It does nothing, or it gives no list at all. Else a file of it goes, or
+// a folder takes the place of a copy
+typedef enum
+{
+    LISTED_WHOLE = 0,
+    LISTED_NOT,
+    LISTED_GONE,
+    LISTED_BLOCKED
+} Listed;
+
+static Listed s_listed_as;
+
+// the tree that the suite saves as a template
+static char s_tree[PATH_MAX_LEN];
+
+// The files at `view` given to the save, after the change of the case. The context is the call of the save
+static void listed_given(const FilesEachCfg *view)
+{
+    const FilesRootPathsCfg *const args = view->context;
+    char path[PATH_MAX_LEN];
+    if (s_listed_as == LISTED_GONE)
+    {
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "gone.txt", .joined = path);
+        TEST_ASSERT_TRUE(platform_file_removed(path));
+    }
+    if (s_listed_as == LISTED_BLOCKED)
+    {
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_created, .relative = "gone.txt", .joined = path);
+        TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
+    }
+    args->each(&(FilesEachCfg){.context = args->context, .files = view->files});
+}
+
+static int listed_each(const FilesRootPathsCfg *args)
+{
+    // the save passes its call on through the context, which the list gives back as it got it
+    return (s_listed_as != LISTED_NOT) && EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->root,
+                                                     .each = listed_given, .context = (void *)(embed_word)args);
+}
+
+// the tree of two files saved as the template `name`: whether it was
+static int saved(const char *name)
+{
+    static const char *const s_names[2] = {"gone.txt", "stays.txt"};
+    char path[PATH_MAX_LEN];
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = s_names[at], .joined = path);
+        TEST_ASSERT_TRUE(platform_file_written(path, "x\n", 2ULL));
+    }
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    return EMBED_CALL(cli_templates_name.save, CliTemplatesNameCfg, .name = name, .root = s_tree, .made = s_created,
+                      .err_msg = &err_msg);
+}
+
+// whether the template that the last save made has the file `name`
+static int saved_has(const char *name)
+{
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_created, .relative = name, .joined = path);
+    return EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
+}
 
 // a project created from `template_name` as `name`: whether it was
 static int created(const char *template_name, const char *name)
@@ -31,6 +101,8 @@ static int created(const char *template_name, const char *name)
 void setUp(void)
 {
     cli_unity_begun();
+    s_listed_as = LISTED_WHOLE;
+    cli_unity_folder("templates_tree", s_tree);
     char path[PATH_MAX_LEN];
     cli_unity_folder("templates_home", s_home);
     TEST_ASSERT_TRUE(
@@ -91,6 +163,38 @@ void test_a_template_name_that_escapes_its_folder_is_refused(void)
 void test_a_project_name_that_escapes_its_folder_is_refused(void)
 {
     TEST_ASSERT_FALSE(created("script", "a/b"));
+}
+
+void test_a_tree_saved_as_a_template_has_its_files_there(void)
+{
+    TEST_ASSERT_TRUE_MESSAGE(saved("tree"), s_error);
+    TEST_ASSERT_TRUE(saved_has("gone.txt"));
+    TEST_ASSERT_TRUE(saved_has("stays.txt"));
+    TEST_ASSERT_FALSE(saved("tree"));
+}
+
+void test_a_file_gone_after_the_list_is_not_in_the_template(void)
+{
+    s_listed_as = LISTED_GONE;
+    TEST_ASSERT_TRUE_MESSAGE(saved("tree"), s_error);
+    TEST_ASSERT_FALSE(saved_has("gone.txt"));
+    TEST_ASSERT_TRUE(saved_has("stays.txt"));
+}
+
+void test_a_save_that_cannot_copy_leaves_no_template(void)
+{
+    s_listed_as = LISTED_BLOCKED;
+    TEST_ASSERT_FALSE(saved("tree"));
+    TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = s_created));
+    s_listed_as = LISTED_WHOLE;
+    TEST_ASSERT_TRUE_MESSAGE(saved("tree"), s_error);
+}
+
+void test_a_save_with_no_list_of_the_tree_is_refused(void)
+{
+    s_listed_as = LISTED_NOT;
+    TEST_ASSERT_FALSE(saved("tree"));
+    TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = s_created));
 }
 
 void test_every_allocation_is_released(void)

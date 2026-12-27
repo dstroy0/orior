@@ -251,6 +251,11 @@ int cli_templates_create(const CliTemplatesTemplateNameCfg *args)
     }
     const int copied = EMBED_CALL(cli_copy, TemplatesCtx, .from = source, .to = args->made, .name = args->name,
                                   .err_msg = args->err_msg);
+    if (!copied)
+    {
+        // the folder is of this call alone, and a part of a project must not take the name of the next one
+        (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = args->made);
+    }
     return copied;
 }
 
@@ -262,7 +267,8 @@ typedef struct
 } TemplatesCopied;
 
 // Each file of the tree but git's copied into the template's folder, its folders made first. The walk stops at the
-// first file or folder that does not copy, and the result is 0 with why given
+// first file or folder that does not copy, and the result is 0 with why given. A program can take a file away after
+// the list has it. The tree then has no such file, and the walk goes on
 static void templates_files_copied(const FilesEachCfg *view)
 {
     TemplatesCopied *const copy = view->context;
@@ -289,7 +295,8 @@ static void templates_files_copied(const FilesEachCfg *view)
             copy->copied = EMBED_CALL(cli_uncopied, TemplatesCtx, .path = parent, .err_msg = args->err_msg);
             return;
         }
-        if (!EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to))
+        if (!EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to) &&
+            EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = from))
         {
             copy->copied = EMBED_CALL(cli_uncopied, TemplatesCtx, .path = file, .err_msg = args->err_msg);
             return;
@@ -326,7 +333,17 @@ int cli_templates_save(const CliTemplatesNameCfg *args)
         return 0;
     }
     TemplatesCopied copy = {args, 1};
-    (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->root, .each = templates_files_copied,
-                     .context = &copy);
+    // a tree with no file is a template too, and thus its folder comes first
+    if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->made) ||
+        !EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->root, .each = templates_files_copied,
+                    .context = &copy))
+    {
+        copy.copied = EMBED_CALL(cli_uncopied, TemplatesCtx, .path = args->root, .err_msg = args->err_msg);
+    }
+    if (!copy.copied)
+    {
+        // the folder is of this call alone, and a part of a tree must not take the name of the next template
+        (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = args->made);
+    }
     return copy.copied;
 }

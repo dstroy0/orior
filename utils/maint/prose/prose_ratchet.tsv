@@ -997,7 +997,6 @@ utils/test/ui/cli/src/plugins/test_plugins_draft/test_plugins_draft.c	5
 utils/test/ui/cli/src/plugins/test_plugins_palette/test_plugins_palette.c	5
 utils/test/ui/cli/src/plugins/test_plugins_tables/test_plugins_tables.c	5
 utils/test/ui/cli/src/plugins/test_plugins_text/test_plugins_text.c	5
-utils/test/ui/cli/src/plugins/test_templates/test_templates.c	2
 utils/test/ui/cli/src/preview/test_cli_preview/test_cli_preview.c	8
 utils/test/ui/cli/src/preview/test_preview_markdown/test_preview_markdown.c	7
 utils/test/ui/cli/src/print/test_cli_raster/test_cli_raster.c	1
