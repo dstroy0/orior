@@ -30,6 +30,9 @@ typedef struct BlockFramebufferCfg BlockFramebufferCfg;
 //     bytes. They also hold the row counts that a polygon fill keeps.
 //   - the bead part holds the own three groups of beads of the toolkit, a segment each. Those are the beads of the side
 //     menu, of the top menu and of the controls.
+//   - the preferences hold the raster that they draw in and their two grounds. The tab beads have a segment for the
+//   tabs
+//     of the preferences, and one for the tabs of a program.
 //
 // A program adds parts of its own after them through BLOCK_PARTS_OWN. Its build defines that as
 // part_(NAME, segments) lines, none where it defines none
@@ -40,7 +43,8 @@ typedef struct BlockFramebufferCfg BlockFramebufferCfg;
     part_(FRAMES, 2u) part_(BACKGROUND, 2u) part_(BASE_RETAINED, 1u) part_(ICONS, 2u) part_(ICON_COVERS, 1u)           \
         part_(ICON_WORK, 1u) part_(FILL_WORK, 1u) part_(GLYPH_TABLES, 1u) part_(GLYPH_CELLS, 3u)                       \
             part_(GLYPH_MASKS, 1u) part_(GLYPH_WORK, 1u) part_(FACES, 23u) part_(CONTROLS, 1u) part_(BEAD, 3u)         \
-                part_(BUSY, 2u) part_(STAGES, 1u) part_(LATTICE, 8u) part_(BASE_TILES, 1u) BLOCK_PARTS_OWN(part_)
+                part_(BUSY, 2u) part_(STAGES, 1u) part_(LATTICE, 8u) part_(BASE_TILES, 1u) part_(TAB_BEADS, 2u)        \
+                    part_(PREFERENCES, 1u) part_(PREFERENCES_GROUND, 2u) BLOCK_PARTS_OWN(part_)
 #define BLOCK_PART_NAMED(name_, segments_) BLOCK_##name_,
 enum
 {

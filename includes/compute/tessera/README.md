@@ -4,7 +4,7 @@
 
 **Scope:** `includes/compute/tessera`: the daemon (`tessera_daemon_main.c`), the client calls (`tessera.h`,
 `tessera_client_*.c`), and the suite in `utils/test/includes/compute/tessera/`. The theory (the accounting, backfill, the deadline heap) is in
-[tessera_scheduler.md](../../theory/workbooks/engine/tessera_scheduler.md).
+[tessera_scheduler.md](https://github.com/dstroy0/orior/blob/main/theory/workbooks/engine/tessera_scheduler.md).
 
 ## What it does
 

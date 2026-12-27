@@ -394,7 +394,7 @@ EMBED_INLINE float inverse_share(const FontInverseShareCtx *args)
                                               .qx = qx, .qy = qy, .lo = curve->split, .hi = 1.0f)
                                  : 0;
         }
-        // each box holds the curve with its pen, so a pixel far from either box takes no share from the curve
+        // Each box holds the curve with its pen. A pixel far from either box takes no share from the curve
         if ((EMBED_CALL(inverse_box_square, FontInverseCtx, .curve = curve, .qx = args->x, .qy = args->y) >
              near_square) ||
             (EMBED_CALL(inverse_frame_square, FontInverseCtx, .curve = curve, .qx = args->x, .qy = args->y) >
@@ -410,7 +410,7 @@ EMBED_INLINE float inverse_share(const FontInverseShareCtx *args)
         kept[0] = (value > *kept_best) ? toward[0] : kept[0];
         kept[1] = (value > *kept_best) ? toward[1] : kept[1];
         *kept_best = arith_max_f32(*kept_best, value);
-        // A pixel whose center lies a pixel inside a pen is whole. No share is more than whole, so the curves after
+        // A pixel whose center lies a pixel inside a pen is whole. No share is more than whole. The curves after
         // this one cannot change the share
         if (!edge && ((best + reach) >= 1.0f))
         {

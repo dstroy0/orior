@@ -42,7 +42,8 @@ typedef struct FontInputCfg FontInputCfg;
 #define FONT_INPUT_CANCELLED 8u
 
 // The state of one input. The program and the place of its input. Then the keys typed and not yet signs, and the jamo
-// of a Hangul syllable: its first consonant, its vowel in two parts, and its last consonant in two parts, 0 for none.
+// of a Hangul syllable. The jamo are its first consonant, its vowel in two parts, and its last consonant in two parts,
+// 0 for none.
 // Last, the composition and the text to commit, each with its length
 typedef struct
 {

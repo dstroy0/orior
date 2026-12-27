@@ -18,7 +18,7 @@ JOBS="${JOBS:-$(nproc 2> /dev/null || echo 4)}"
 
 # The parts of the window block that a program of reddo adds to those of the toolkit. A source that reads the block sees
 # the same parts in the library and in the program
-REDDO_WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(PREFERENCES,1u)part_(PREFERENCES_GROUND,2u)part_(DIALOG,1u)')
+REDDO_WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(DIALOG,1u)')
 
 # This machine as HOST, the target $1 or this machine as TARGET, and the folder of its programs as OUT. Then come the
 # sources of the body of the system as BODY_SOURCES, and the libraries that they link as LIBRARIES. Last come the end of

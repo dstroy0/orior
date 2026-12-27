@@ -36,13 +36,16 @@ typedef struct TesseraServicePathCfg TesseraServicePathCfg;
 #define PLATFORM_TESSERA_SERVICE_NAME "tessera"
 
 // A job: its word, and orior's tree, whose build holds the daemon and whose sources hold the service's files. `say`
-// hears each line of its account, with `context`. The reason of a failure goes into `err_msg`
+// hears each line of its account, with `context`. `bash` puts the path of bash into `path`, sized PATH_MAX_LEN, for the
+// job that builds the daemon. It gives 1, or 0 with why into its `err_msg`. The reason of a failure goes into
+// `err_msg`
 struct TesseraServiceCfg
 {
     const char *job;
     const char *root;
     void (*say)(void *context, const char *text);
     void *context;
+    int (*bash)(char *path, VerbaLinea *err_msg);
     VerbaLinea *err_msg;
 };
 

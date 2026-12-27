@@ -4,12 +4,11 @@
 // Each function of the source gets a case that shows what it does. The source:
 // includes/compute/tessera_service/tessera_service.c
 //
-// The programs that a job runs, bash's search, orior's own program and the rights of the system are stand-ins. The
+// The programs that a job runs, the search for bash, orior's own program and the rights of the system are stand-ins. The
 // job that holds the rights is a stand-in too. The tree, the temp folder and the account's file are folders and files
 // of the case
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/compute/tessera_service/tessera_service.h"
-#include "includes/develop/executables/executables.h"
 #include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -67,15 +66,14 @@ static long long process_wait_given(const QueryProcessCtx *args)
 // bash: whether the search finds it
 static int s_bash_found;
 
-static int program_given(const ExecutablesToolCfg *args)
+static int bash_given(char *path, VerbaLinea *err_msg)
 {
-    TEST_ASSERT_EQUAL_STRING("bash", args->tool);
     if (!s_bash_found)
     {
-        mmgr_line_put(args->err_msg, "no bash");
+        mmgr_line_put(err_msg, "no bash");
         return 0;
     }
-    mmgr_line_put(&(VerbaLinea){args->path, PATH_MAX_LEN, 0ULL}, "/bin/bash");
+    mmgr_line_put(&(VerbaLinea){path, PATH_MAX_LEN, 0ULL}, "/bin/bash");
     return 1;
 }
 
@@ -161,14 +159,12 @@ static int raised_given(const TesseraServiceCfg *args)
 static const QueryStartedNs s_test_started = {.process_start = process_start_given};
 static const QueryProcessPieceNs s_test_piece = {.process_read = process_read_given};
 static const QueryProcessNs s_test_process = {.process_wait = process_wait_given};
-static const ExecutablesToolNs s_test_tool = {.program = program_given};
 static const FolderNs s_test_folder = {.temp_folder = temp_folder_given};
 static const PathCapacityNs s_test_own = {.program_own = program_own_given};
 
 #define query_started_internal s_test_started
 #define query_process_piece_internal s_test_piece
 #define query_process_internal s_test_process
-#define executables_tool s_test_tool
 #define folder_internal s_test_folder
 #define path_capacity_internal s_test_own
 #define raised_held raised_held_given
@@ -178,7 +174,6 @@ static const PathCapacityNs s_test_own = {.program_own = program_own_given};
 #undef query_started_internal
 #undef query_process_piece_internal
 #undef query_process_internal
-#undef executables_tool
 #undef folder_internal
 #undef path_capacity_internal
 #undef raised_held
@@ -194,7 +189,8 @@ static VerbaLinea s_why;
 // the job `name` in the tree `root`
 static TesseraServiceCfg job_of(const char *name, const char *root)
 {
-    return (TesseraServiceCfg){.job = name, .root = root, .say = say_given, .context = EMBED_NULL, .err_msg = &s_why};
+    return (TesseraServiceCfg){
+        .job = name, .root = root, .say = say_given, .context = EMBED_NULL, .bash = bash_given, .err_msg = &s_why};
 }
 
 // the job `name` asked of the case's tree: what the call answers

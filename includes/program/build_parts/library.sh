@@ -30,7 +30,7 @@ MMGR_OWNERS_WORD=-DMMGR_OWNERS_IN_THIS_UNIT=1
 MMGR_LIBRARY_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$EMBEDDED_TYPES/include" -DMMGR_ENABLE_DMA=0
     -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 "$MMGR_HIGH_WATER" -DMMGR_CARCER_OWNERS=1024u)
 
-source "$TOP/includes/program/build_parts/base_sources.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/base_sources.sh"
 
 # the vector unit that the code of the target is for, into VECTOR_WORDS. ORIOR_VECTOR names one, `avx2` on x86_64, or
 # `none` for the word walks alone. Unset, it is the target's own baseline, SSE2 on x86_64 and NEON on aarch64, which

@@ -11,6 +11,7 @@
 #include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/compute/tessera_service/tessera_service.h"
 #include "../../../../includes/develop/deploy/devcontainer.h"
+#include "../../../../includes/develop/executables/executables.h"
 #include "../../../../includes/develop/install/install.h"
 #include "../../../../includes/develop/runner/runner.h"
 #include "../../../../includes/program/command_line/command_line_internal.h"
@@ -305,6 +306,13 @@ static void console_install_said(void *context, const char *text)
     EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = text);
 }
 
+// the path of bash for the build of tessera's daemon, as the toolchains find it
+static int console_bash(char *path, VerbaLinea *err_msg)
+{
+    return EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "bash", .name = "bash", .path = path,
+                      .err_msg = err_msg);
+}
+
 // a question of the install printed, and the reader's line read from the terminal. 1 where it begins with y. 0 where it
 // does not, or where no terminal is there to answer
 static int console_install_asked(void *context, const char *question)
@@ -381,7 +389,7 @@ EMBED_INLINE int console_tessera(const CommandLineConsoleCtx *args)
         EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = args->named, .root = args->scratch->root,
                    .err_msg = &err_msg) &&
         EMBED_CALL(tessera_service.asked, TesseraServiceCfg, .job = args->word_text, .root = args->scratch->root,
-                   .say = console_install_said, .context = EMBED_NULL, .err_msg = &err_msg);
+                   .say = console_install_said, .context = EMBED_NULL, .bash = console_bash, .err_msg = &err_msg);
     if (!done)
     {
         EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);

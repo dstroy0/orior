@@ -5,7 +5,8 @@
 // runs the job itself. Else orior's own program runs again as `tessera-raised`, and writes its account to a file.
 // This process prints that account once the raised one ends
 #include "tessera_service.h"
-#include "../../develop/executables/executables.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/query_internal.h"
 #include "../../text/messages/messages.h"
 
 // the jobs, as the reader names them
@@ -168,10 +169,8 @@ static int tessera_service_built(const TesseraServiceCfg *args)
 {
     char bash[PATH_MAX_LEN];
     char script[PATH_MAX_LEN];
-    if (!EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "bash", .name = "bash", .path = bash,
-                    .err_msg = args->err_msg) ||
-        !EMBED_CALL(tessera_service_path, TesseraServicePathCfg, .job = args,
-                    .part = TESSERA_SERVICE_SOURCES "/build.sh", .path = script))
+    if (!args->bash(bash, args->err_msg) || !EMBED_CALL(tessera_service_path, TesseraServicePathCfg, .job = args,
+                                                        .part = TESSERA_SERVICE_SOURCES "/build.sh", .path = script))
     {
         return 0;
     }
