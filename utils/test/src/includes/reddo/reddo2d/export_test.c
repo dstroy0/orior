@@ -312,6 +312,35 @@ static void names_checked(void)
               "an image that two attachments show goes in once, and the images go by their names");
 }
 
+// The image body of the skin default, which the skin red shows too. Both skins show the image arm.left, and the skin
+// green shows the image of the skin default alone
+static const char s_dressed[] =
+    "skeleton dressed\nsize 40 40\nfps 10\nimages art.svg\nbone root\nslot root.a\nslot root.b\n"
+    "skin default\nattachment root.a.one region path body\nend\n"
+    "skin red\nattachment root.a.two region path body\nattachment root.b.three region path arm.left\nend\n"
+    "skin hair/blue\nattachment root.b.three region path arm.left\nend\n"
+    "skin green\nattachment root.b.three region path body\nend\n";
+
+static void skins_checked(void)
+{
+    char folder[PATH_MAX_LEN];
+    path_of("dressed", folder);
+    (void)platform_folder_made(folder);
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_export.data, Reddo2dExportCfg, .text = s_dressed, .length = sizeof(s_dressed) - 1u,
+                   .folder = s_root, .out = folder, .form = REDDO2D_EXPORT_JSON, .pack = 1u, .pack_skins = 1,
+                   .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
+    cli_check((answer == REDDO2D_READ) && (atlas_read_of("dressed/dressed.atlas") == 1u) &&
+                  (region_at("body") != REDDO2D_NONE),
+              "the atlas of the skeleton has the images of the skin default");
+    cli_check((atlas_read_of("dressed/dressed-red.atlas") == 1u) && (region_at("arm/left") != REDDO2D_NONE) &&
+                  (file_read("dressed/dressed-red.png") != 0ULL),
+              "a skin has an atlas of its images, with no image of the skin default");
+    cli_check((atlas_read_of("dressed/dressed-hair-blue.atlas") == 1u) && (region_at("arm/left") != REDDO2D_NONE),
+              "two skins with one image have it in both atlases, and a folder of a skin is in the name");
+    cli_check(file_read("dressed/dressed-green.atlas") == 0ULL, "a skin with no image of its own has no atlas");
+}
+
 static void refused_checked(void)
 {
     cli_check((exported(s_lost, sizeof(s_lost) - 1u, "lost", REDDO2D_EXPORT_JSON, 0u, 1u) == REDDO2D_NAME_UNKNOWN) &&
@@ -354,6 +383,7 @@ int program_main(int word_count, char **words)
     packer_checked();
     shapes_checked();
     names_checked();
+    skins_checked();
     refused_checked();
     return cli_on_check();
 }

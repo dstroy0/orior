@@ -1376,6 +1376,8 @@ and the extension. These are the settings:
 - Export all also takes the animations, the skins and the attachments with `export false`.
 - Pack makes a texture atlas beside the data. Pack source is the images that the attachments show, or each image of the
   folder of `images`. Pack target is one atlas with the name of the file, or an atlas for each skeleton.
+- With Atlas per skin, a program can load the images of a skin apart. The atlas of a skin has the name of the skeleton,
+  a dash and the name of the skin. An image of the skin `default` is in the atlas of the skeleton alone.
 
 Spine has no inline shapes. With Pack, a region of inline shapes goes out as an image with one pixel for each unit.
 With no Pack, such a region is a refusal.

@@ -506,7 +506,7 @@ static const ExportRow s_rows[] = {
      .group = 1u,
      .when = EXPORT_AT(pack),
      .when_is = 1u,
-     .words = {"Single atlas", "Atlas per skeleton"}},
+     .words = {"Single atlas", "Atlas per skeleton", "Atlas per skin"}},
     {.label = "Open after export", .formats = EXPORT_DATA | EXPORT_IMAGES, .place = EXPORT_AT(opens), .foot = 1u},
 };
 #define EXPORT_TABLE_ROWS ((unsigned int)(sizeof(s_rows) / sizeof(s_rows[0])))

@@ -13,7 +13,9 @@
 // come the left and the top of its pixels in the art or in the units of its inline shapes, and its size.
 //
 // `covered` is 1 where an attachment shows the covered pixels of the image, as a region does. `meshed` is 1 where a
-// mesh shows it. Then `uvs` is the box of the UVs of its meshes: the left, the top, the right and the foot
+// mesh shows it. Then `uvs` is the box of the UVs of its meshes: the left, the top, the right and the foot.
+//
+// `plain` is 1 where an attachment of the skin `default` shows it, and `skins` has a bit for each other skin that does
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -28,6 +30,8 @@ typedef struct
     unsigned int covered;
     unsigned int meshed;
     float uvs[4];
+    unsigned int plain;
+    unsigned long long skins;
 } ExportImage;
 
 // the images of an export in one cell, in the order of their names, each name once

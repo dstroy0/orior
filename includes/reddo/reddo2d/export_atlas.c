@@ -15,11 +15,12 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
-// An atlas of the export: its call, the images of the attachments, and the images of the folder of the art, none for
-// Attachments
+// An atlas of the export: its call and its name. Then come the images of the attachments, and the images of the folder
+// of the art, none for Attachments
 typedef struct
 {
     const Reddo2dExportCfg *args;
+    const char *name;
     const ExportImages *found;
     Reddo2dFolderImages folder;
 } ExportAtlas;
@@ -164,7 +165,7 @@ static unsigned int export_atlas_ran(ExportAtlas *atlas, const Reddo2dAtlasPackC
     unsigned int refused = REDDO2D_NONE;
     Reddo2dAtlasPackCfg each = *pack;
     each.out = args->out;
-    each.name = (args->project != NULL) ? args->project : args->sheet->skeleton.name;
+    each.name = atlas->name;
     each.draw = export_atlas_drawn;
     each.context = atlas;
     each.refused_out = &refused;
@@ -262,6 +263,83 @@ static unsigned int export_folder_packed(ExportAtlas *atlas, const Reddo2dPackSe
     return answer;
 }
 
+// The images of `found` for the skin `skin` into `own`, which has room for all of them. REDDO2D_NONE takes the images
+// of the skin `default`, and no other skin takes one of those
+static void export_skin_taken(const ExportImages *found, unsigned int skin, ExportImages *own)
+{
+    own->count = 0u;
+    for (unsigned int at = 0u; at < found->count; at += 1u)
+    {
+        const ExportImage *const image = &found->images[at];
+        const int plain = image->plain != 0u;
+        const int takes =
+            (skin == REDDO2D_NONE) ? plain : (!plain && (((image->skins >> (skin % 64u)) & 1ULL) != 0ULL));
+        if (takes)
+        {
+            own->images[own->count] = *image;
+            own->count += 1u;
+        }
+    }
+}
+
+// The name of the atlas of the skin `skin` into `name`, of REDDO2D_ART_PATH bytes, and that of the skeleton for
+// REDDO2D_NONE. 1, or 0 where it does not fit
+static int export_skin_named(const Reddo2dExportCfg *args, const char *base, unsigned int skin, char *name)
+{
+    VerbaLinea line = mmgr_line_over(name, REDDO2D_ART_PATH);
+    mmgr_line_put(&line, base);
+    if (skin != REDDO2D_NONE)
+    {
+        const char *const chain = args->sheet->skeleton.skins[skin].name;
+        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = chain, .cap = REDDO2D_CHAIN_BYTES);
+        size_t from = 0u;
+        while (from < length)
+        {
+            // each step takes the name of a folder, or the name of the skin after them
+            const size_t part =
+                EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = chain + from, .cap = length - from, .other = "/");
+            mmgr_line_ch(&line, '-');
+            (void)mmgr_line_put_n(&line, chain + from, part);
+            from += part + 1u;
+        }
+    }
+    return mmgr_line_finish(&line) != 0u;
+}
+
+// An atlas for the skin `default`, and then one for each other skin with an image of its own. The answer is
+// REDDO2D_READ or a refusal
+static unsigned int export_skins_packed(ExportAtlas *atlas, const Reddo2dPackSettings *settings)
+{
+    const Reddo2dExportCfg *const args = atlas->args;
+    const ExportImages *const found = atlas->found;
+    const char *const base = atlas->name;
+    char name[REDDO2D_ART_PATH];
+    ExportImages own = {
+        .images = g_platform_guard->temporary_buf_alloc((size_t)found->count * sizeof(ExportImage), args->owner)};
+    if (own.images == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    atlas->found = &own;
+    atlas->name = name;
+    unsigned int answer = REDDO2D_READ;
+    // the first step takes the skin `default`
+    for (unsigned int step = 0u; (answer == REDDO2D_READ) && (step <= args->sheet->skeleton.count.skins); step += 1u)
+    {
+        const unsigned int skin = (step == 0u) ? REDDO2D_NONE : (step - 1u);
+        export_skin_taken(found, skin, &own);
+        if (own.count != 0u)
+        {
+            answer = export_skin_named(args, base, skin, name) ? export_attachments_packed(atlas, settings)
+                                                               : REDDO2D_TEXT_LONG;
+        }
+    }
+    atlas->found = found;
+    atlas->name = base;
+    g_platform_guard->buf_release(own.images, args->owner);
+    return answer;
+}
+
 unsigned int export_packed(const Reddo2dExportCfg *args, const ExportImages *found)
 {
     if (found->count == 0u)
@@ -270,8 +348,13 @@ unsigned int export_packed(const Reddo2dExportCfg *args, const ExportImages *fou
     }
     Reddo2dExportSettings defaults;
     const Reddo2dPackSettings *const settings = export_packer(args, &defaults);
-    ExportAtlas atlas = {.args = args, .found = found};
+    ExportAtlas atlas = {
+        .args = args, .name = (args->project != NULL) ? args->project : args->sheet->skeleton.name, .found = found};
     // an SVG file is no folder of images, and its groups are the images of the attachments
     const int folders = (args->pack_source == REDDO2D_PACK_FOLDERS) && (args->sheet->art.kind == REDDO2D_ART_PNG);
-    return folders ? export_folder_packed(&atlas, settings) : export_attachments_packed(&atlas, settings);
+    if (folders)
+    {
+        return export_folder_packed(&atlas, settings);
+    }
+    return args->pack_skins ? export_skins_packed(&atlas, settings) : export_attachments_packed(&atlas, settings);
 }

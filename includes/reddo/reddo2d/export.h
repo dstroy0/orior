@@ -67,6 +67,11 @@ typedef struct
 // files of that folder change the settings (folder_images.h). An SVG file is no folder, and its groups go in as for the
 // attachments.
 //
+// With `pack_skins` at 1, each skin has an atlas of its own, `<skeleton>-<skin>.atlas` with its pages. A `/` in the
+// name of a skin is a `-` there. It has the images that the attachments of the skin show. An image that the skin
+// `default` shows is in `<skeleton>.atlas` alone, and a skin with no other image has no atlas. The image folders stay
+// in one atlas.
+//
 // Spine has no inline shapes. With `pack` at 1, a region of them goes out as a region of an image, with one pixel for
 // each unit. The name of the image is the skin, the `slot` and the name of the attachment. With no Pack, such a region
 // is a refusal at its line.
@@ -135,6 +140,7 @@ struct Reddo2dExportCfg
     unsigned int pack;
     const Reddo2dPackSettings *packer_read;
     unsigned int pack_source;
+    int pack_skins;
     const char *project;
     const char *const *projects_read;
     unsigned int projects;

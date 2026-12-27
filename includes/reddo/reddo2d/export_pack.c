@@ -174,6 +174,8 @@ static void export_boxes_joined(ExportImage *kept, const ExportImage *image)
     const int first = kept->meshed == 0u;
     kept->covered |= image->covered;
     kept->meshed |= image->meshed;
+    kept->plain |= image->plain;
+    kept->skins |= image->skins;
     for (unsigned int side = 0u; (image->meshed != 0u) && (side < 4u); side += 1u)
     {
         const float both = (side < 2u) ? arith_min_f32(kept->uvs[side], image->uvs[side])
@@ -196,10 +198,17 @@ static unsigned int export_images_read(const Reddo2dExportCfg *args, ExportImage
         const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
         const unsigned int images = export_images_of(args, attachment);
         const int shaped = export_shaped(attachment);
+        // an attachment with no skin is as one of the skin `default`
+        const int skinned = (attachment->skin < skeleton->count.skins) &&
+                            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->skins[attachment->skin].name,
+                                        .other = "default", .cap = REDDO2D_CHAIN_BYTES);
         for (unsigned int index = 0u; index < images; index += 1u)
         {
             ExportImage *const image = &found->images[found->count];
-            *image = (ExportImage){.attachment = at, .setup = 1u};
+            *image = (ExportImage){.attachment = at,
+                                   .setup = 1u,
+                                   .plain = skinned ? 0u : 1u,
+                                   .skins = skinned ? (1ULL << (attachment->skin % 64u)) : 0ULL};
             *args->line_out = attachment->line;
             if (shaped ? !export_shapes_named(skeleton, attachment, image)
                        : !export_image_named(attachment, index, image))

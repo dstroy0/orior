@@ -60,10 +60,12 @@ typedef struct Reddo2dExportSettingsCfg Reddo2dExportSettingsCfg;
 // the values of `pack_source`: the images that the attachments show, or each image file of the folder of the images
 #define REDDO2D_PACK_ATTACHMENTS 0u
 #define REDDO2D_PACK_FOLDERS 1u
-// The values of `pack_target`. One is an atlas with the name of the file of the project. The other is an atlas for each
-// skeleton, with the name of that skeleton
+// The values of `pack_target`. One is an atlas with the name of the file of the project. Another is an atlas for each
+// skeleton, with the name of that skeleton. The last one is an atlas for each skin beside that of the skeleton, as
+// Spine 4.3 has it (export.h)
 #define REDDO2D_PACK_SINGLE 0u
 #define REDDO2D_PACK_SKELETONS 1u
+#define REDDO2D_PACK_SKINS 2u
 
 // The versions of Spine that the export writes as a JSON, from the newest one. The place of a version is its
 // number: 4.3, 4.2, 4.1, 4.0, 3.8, 3.7, 3.6 and 3.5
