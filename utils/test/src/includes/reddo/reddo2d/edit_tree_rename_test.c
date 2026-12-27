@@ -57,6 +57,7 @@ static const char s_whole[] = "skeleton t\n"
                               "root.body.deform(copy skin red)\n"
                               "vertices 0 1\n"
                               "root.rail.draworder(-3)\n"
+                              "draworder root.hat root.rail root.body\n"
                               "event step\n"
                               "time 0.5\n"
                               "root.arm.hand.rotate(deg 20) curve stepped\n"
@@ -204,6 +205,7 @@ static void chain_checked(void)
                   said("clipping end root.rail\n") && said("target root.hat\n") && said("root.hat.draworder(-3)\n") &&
                   said("placeholder root.rail.cap\n") && said("root.torso.deform(copy skin red)\n"),
               "two slots change their names with each other at once");
+    cli_check(said("draworder root.rail root.hat root.torso\n"), "a key of a folder takes the new names of its slots");
 }
 
 // Records that take each other's names, and one that takes the name that another one gives up. Those are bones with

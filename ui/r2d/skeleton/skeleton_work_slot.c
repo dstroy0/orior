@@ -148,18 +148,21 @@ const unsigned int *skeleton_work_drawn_order(const SkeletonWorkCfg *args)
 void skeleton_work_drawn_cleared(const SkeletonWorkCfg *args)
 {
     args->owns->drawn->changed = 0;
-    args->owns->drawn->keying = 0;
+    args->owns->drawn->keying = 0u;
 }
 
 void skeleton_work_drawn_keying(const SkeletonWorkCfg *args)
 {
-    args->owns->drawn->keying = args->owns->drawn->changed;
+    args->owns->drawn->keying = args->owns->drawn->changed ? R2D_SKELETON_SLOT_ORDER_NEEDED : 0u;
 }
 
 void skeleton_work_drawn_keyed(const SkeletonWorkCfg *args)
 {
-    args->owns->drawn->changed = args->owns->drawn->changed && !(args->written && args->owns->drawn->keying);
-    args->owns->drawn->keying = 0;
+    SkeletonDrawn *const drawn = args->owns->drawn;
+    // a key of one folder holds the change of its slots, and a change of the others waits
+    const int left = (drawn->keying == R2D_SKELETON_SLOT_ORDER_FOLDER) && drawn->left;
+    drawn->changed = (args->written && (drawn->keying != 0u)) ? left : drawn->changed;
+    drawn->keying = 0u;
 }
 
 R2dSkeletonEventChange *skeleton_work_event_change_found(const SkeletonWorkCfg *args)

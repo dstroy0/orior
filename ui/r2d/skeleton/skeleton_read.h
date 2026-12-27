@@ -92,6 +92,7 @@ typedef struct
     unsigned int other;
     Reddo2dEditWeights *table;
     unsigned long long *slots;
+    unsigned long long *bits_out;
 } SkeletonReadCfg;
 
 // the find `find` with `.kinds`, `.kind` and the like in the rows of the tree on show
@@ -225,6 +226,10 @@ const unsigned long long *skeleton_read_deform_marks(const SkeletonReadCfg *args
 unsigned int skeleton_read_drawn_key_frame(const SkeletonReadCfg *args);
 // the order on show into `order`, the `slot` at each place, with the change that no key holds
 void skeleton_read_drawn_order_shown(const SkeletonReadCfg *args);
+// the order of the keys at the place on show into `order`, with no change
+void skeleton_read_drawn_order_keyed(const SkeletonReadCfg *args);
+// the slots of the folder of the row `row` into `bits_out`, a bit for each, also those of another run of the folder
+void skeleton_read_drawn_folder_slots(const SkeletonReadCfg *args);
 // the rows of the tree with Draw Order, for the calls of skeleton_drawn_row.h
 R2dSkeletonDrawnRowCfg skeleton_read_drawn_rows_read(const SkeletonReadCfg *args);
 // the row after the last row of Draw Order
@@ -237,7 +242,8 @@ R2dSkeletonDrawnRun skeleton_read_drawn_run_read(const SkeletonReadCfg *args);
 int skeleton_read_drawn_held(const SkeletonReadCfg *args);
 // the change of the draw order put into `pose`
 void skeleton_read_drawn_posed(const SkeletonReadCfg *args);
-// The changed draw order put into the take of `put` as a key. 1, or 0 where the take has no room
+// The changed draw order put into the take of `put` as its key and the keys of its folders. 1, or 0 where the take has
+// no room
 int skeleton_read_drawn_put(const SkeletonReadCfg *args);
 // 1 where the row `row` is a folder of slots
 int skeleton_read_drawn_foldered(const SkeletonReadCfg *args);

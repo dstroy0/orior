@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // dopesheet_order_test.c: the check of the draw order. The moves of an order make the same order again. A key takes a
 // statement for each `slot` that moves, in the place of the key that the frame has. A new order of the setup pose puts
-// the `slot` statements in that order, and each key keeps its order. The Dopesheet has one row for the draw order
+// the `slot` statements in that order, and each key keeps its order. The Dopesheet has one row for the draw order.
+//
+// A key of a folder moves the slots of the folder alone, and each folder has a row of its own
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet_row.h"
 #include "../../../../../../includes/reddo/reddo2d/draw_order.h"
@@ -40,6 +42,19 @@ static const char s_turned_head[] = "skeleton o\n"
                                     "slot root.arm.c\n"
                                     "slot root.d\n"
                                     "animation go\n";
+
+// a skeleton with the folder `hair` of four slots, and the folder `long` of the last two of them in it
+static const char s_hair_head[] = "skeleton o\n"
+                                  "fps 10\n"
+                                  "bone root\n"
+                                  "slot root.a\n"
+                                  "slot root.hair/b\n"
+                                  "bone root.arm\n"
+                                  "slot root.arm.hair/c\n"
+                                  "slot root.hair/long/d\n"
+                                  "slot root.hair/long/e\n"
+                                  "slot root.f\n"
+                                  "animation go\n";
 
 // The text of an animation with the head `head` and the body `body` read into the skeleton of the check. The whole text
 // goes into `whole`, CHECK_TEXT bytes. The answer is its length, 0 where it does not read whole
@@ -107,14 +122,16 @@ static int orders_kept(void)
     return kept && (wholes == 120u);
 }
 
-// The order `order` keyed at the frame 4 of the body `body`. 1 where the body is then `wanted`
-static int key_matches(const char *body_text, const unsigned int *order, const char *wanted)
+// The order `order` keyed at the frame 4 of the body `body` under the head `head`. It is the order of a folder of
+// `slots` slots, or of each `slot` where `slots` is 0. 1 where the body is then `wanted`
+static int key_matches(const char *head, const char *body_text, const unsigned int *order, unsigned int slots,
+                       const char *wanted)
 {
     char whole[CHECK_TEXT];
     Reddo2dDopesheetEntry entries[CHECK_KEYS];
     Reddo2dDopesheetBody body;
     unsigned int count = 0u;
-    const unsigned int length = body_read(s_head, body_text, whole);
+    const unsigned int length = body_read(head, body_text, whole);
     if ((length == 0u) ||
         (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
                     .text = whole, .length = length, .body_out = &body, .entries_out = entries,
@@ -125,10 +142,19 @@ static int key_matches(const char *body_text, const unsigned int *order, const c
     static char s_text[2u * CHECK_TEXT];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = whole + body.from, .bytes = body.bytes);
     unsigned int bytes = body.bytes;
-    const int ordered = EMBED_CALL(reddo2d_dopesheet.ordered, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
-                                   .order_read = order, .frame = 4u, .entries = entries, .entries_count = count,
-                                   .entries_room = CHECK_KEYS, .entries_count_out = &count, .text_out = s_text,
-                                   .length = bytes, .text_room = sizeof(s_text), .length_out = &bytes);
+    const Reddo2dDopesheetCfg keyed = {.skeleton_read = &s_skeleton,
+                                       .order_read = order,
+                                       .slots = slots,
+                                       .frame = 4u,
+                                       .entries = entries,
+                                       .entries_count = count,
+                                       .entries_room = CHECK_KEYS,
+                                       .entries_count_out = &count,
+                                       .text_out = s_text,
+                                       .length = bytes,
+                                       .text_room = sizeof(s_text),
+                                       .length_out = &bytes};
+    const int ordered = (slots != 0u) ? reddo2d_dopesheet.foldered(&keyed) : reddo2d_dopesheet.ordered(&keyed);
     char text[CHECK_TEXT];
     VerbaLinea put = mmgr_line_over(text, sizeof(text));
     unsigned int lines = 0u;
@@ -145,17 +171,18 @@ static void keys_checked(void)
     static const unsigned int s_setup[CHECK_SLOTS] = {0u, 1u, 2u, 3u};
     static const unsigned int s_turned[CHECK_SLOTS] = {3u, 2u, 1u, 0u};
     static const unsigned int s_twice[CHECK_SLOTS] = {0u, 0u, 2u, 3u};
-    cli_check(key_matches("time 0\nroot.rotate(deg 0)\n", s_swapped,
+    cli_check(key_matches(s_head, "time 0\nroot.rotate(deg 0)\n", s_swapped, 0u,
                           "time 0\nroot.rotate(deg 0)\ntime 0.4\nroot.arm.c.draworder(-1)\n"),
               "a key of the draw order has a statement for the slot that moves");
-    cli_check(key_matches("time 0.4\nroot.a.draworder(2)\nroot.rotate(deg 0)\nroot.b.draworder(2)\n", s_turned,
+    cli_check(key_matches(s_head, "time 0.4\nroot.a.draworder(2)\nroot.rotate(deg 0)\nroot.b.draworder(2)\n", s_turned,
+                          0u,
                           "time 0.4\nroot.b.draworder(1)\nroot.arm.c.draworder(-1)\nroot.d.draworder(-3)\n"
                           "root.rotate(deg 0)\n"),
               "a new key takes the place of each statement of the key at its frame");
-    cli_check(key_matches("time 0\nroot.a.draworder(2)\n", s_setup,
+    cli_check(key_matches(s_head, "time 0\nroot.a.draworder(2)\n", s_setup, 0u,
                           "time 0\nroot.a.draworder(2)\ntime 0.4\nroot.a.draworder(0)\n"),
               "a key with the order of the setup pose has one move of 0");
-    cli_check(!key_matches("time 0\nroot.a.draworder(2)\n", s_twice, ""),
+    cli_check(!key_matches(s_head, "time 0\nroot.a.draworder(2)\n", s_twice, 0u, ""),
               "an order that holds a slot twice takes no key");
 }
 
@@ -234,6 +261,85 @@ static void setup_checked(void)
               "the order that the setup pose has changes nothing");
 }
 
+// 1 where the draw order of the skeleton of the check at the time `time` is `wanted`, the last letter of each `slot`
+static int order_is(double time, const char *wanted)
+{
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = 0u);
+    EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = &s_pose, .animation = 0u, .time = time);
+    int same = 1;
+    for (unsigned int at = 0u; at < s_skeleton.count.slots; at += 1u)
+    {
+        const char *const name = s_skeleton.slots[s_pose.order[at]].name;
+        same = same && (name[EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES) - 1u] ==
+                        wanted[at]);
+    }
+    return same;
+}
+
+#define HAIR_TURNED "draworder root.hair/long/d root.arm.hair/c root.hair/b root.hair/long/e\n"
+#define LONG_TURNED "draworder root.hair/long/e root.hair/long/d\n"
+
+static void folders_checked(void)
+{
+    char whole[CHECK_TEXT];
+    cli_check((body_read(s_hair_head, "time 0.5\n" LONG_TURNED "time 1\n" HAIR_TURNED "time 2\nroot.a.draworder(5)\n",
+                         whole) != 0u) &&
+                  order_is(0.0, "abcdef") && order_is(0.5, "abcedf") && order_is(1.5, "aecbdf") &&
+                  order_is(2.0, "ecbdfa"),
+              "a key of a folder moves its own slots, the folder in it goes after it, and the draw order goes first");
+    cli_check((body_read(s_hair_head, "time 0\n" LONG_TURNED "time 1\ndraworder root.hair/long/d root.hair/long/e\n",
+                         whole) != 0u) &&
+                  order_is(0.5, "abcedf") && order_is(1.0, "abcdef"),
+              "a key of a folder can have the order of the setup pose");
+    cli_check((body_read(s_hair_head, "time 0\ndraworder root.a root.a\n", whole) == 0u) &&
+                  (body_read(s_hair_head, "time 0\ndraworder root.a root.arm\n", whole) == 0u) &&
+                  (body_read(s_hair_head, "time 0\ndraworder\n", whole) == 0u) &&
+                  (body_read(s_hair_head, "time 0\n" LONG_TURNED LONG_TURNED, whole) == 0u),
+              "a slot twice, a bone, no slot and two keys of one folder at one time are refusals");
+    static const unsigned int s_long[2] = {4u, 3u};
+    static const unsigned int s_twice[2] = {4u, 4u};
+    cli_check(key_matches(s_hair_head, "time 0\nroot.a.draworder(1)\n", s_long, 2u,
+                          "time 0\nroot.a.draworder(1)\ntime 0.4\n" LONG_TURNED),
+              "a key of a folder names the slots of the folder in their order");
+    cli_check(key_matches(s_hair_head,
+                          "time 0.4\nroot.a.draworder(1)\n" HAIR_TURNED
+                          "draworder root.hair/long/d root.hair/long/e\nroot.rotate(deg 0)\n",
+                          s_long, 2u, "time 0.4\nroot.a.draworder(1)\n" HAIR_TURNED LONG_TURNED "root.rotate(deg 0)\n"),
+              "a new key takes the place of the key of its folder alone");
+    cli_check(!key_matches(s_hair_head, "time 0\nroot.a.draworder(1)\n", s_twice, 2u, ""),
+              "a folder that holds a slot twice takes no key");
+}
+
+static void folder_rows_checked(void)
+{
+    char whole[CHECK_TEXT];
+    Reddo2dDopesheetRow rows[8];
+    Reddo2dDopesheetKey keys[CHECK_KEYS];
+    unsigned int rows_count = 0u;
+    unsigned int keys_count = 0u;
+    const int made = (body_read(s_hair_head,
+                                "time 0\n" LONG_TURNED HAIR_TURNED "root.a.draworder(1)\ntime 1\n" LONG_TURNED
+                                "draworder root.f root.a\n",
+                                whole) != 0u) &&
+                     (EMBED_CALL(reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                                 .animation = 0u, .rows_out = rows, .rows_room = 8u, .keys_out = keys,
+                                 .keys_room = CHECK_KEYS, .rows_count_out = &rows_count, .keys_count_out = &keys_count,
+                                 .owner = g_view_owner) == REDDO2D_READ);
+    char names[CHECK_TEXT];
+    VerbaLinea line = mmgr_line_over(names, sizeof(names));
+    for (unsigned int row = 1u; made && (row < rows_count); row += 1u)
+    {
+        EMBED_CALL(reddo2d_dopesheet_row.named, Reddo2dDopesheetRowCfg, .skeleton_read = &s_skeleton, .row = &rows[row],
+                   .out = &line);
+        mmgr_line_ch(&line, ',');
+        mmgr_line_ch(&line, (char)('0' + (int)rows[row].keys));
+        mmgr_line_ch(&line, '\n');
+    }
+    cli_check(
+        made && text_same(names, line.at, "Draw Order,1\nDraw Order: hair,1\nDraw Order: hair/long,2\nDraw Order,1\n"),
+        "each folder with keys has a row of its own after that of the draw order, with its path");
+}
+
 static void row_checked(void)
 {
     char whole[CHECK_TEXT];
@@ -268,5 +374,7 @@ int program_main(int word_count, char **words)
     keys_checked();
     setup_checked();
     row_checked();
+    folders_checked();
+    folder_rows_checked();
     return cli_on_check();
 }

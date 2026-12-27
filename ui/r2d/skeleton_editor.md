@@ -344,6 +344,11 @@ In animate mode a move is a change that no key holds. The key button of Draw Ord
 and Auto Key. The key has a `draworder` statement for each `slot` that moves, and one with 0 for the order of the setup
 pose. The list shows the order at the frame on show, and the Dopesheet has one row for it.
 
+A folder of slots has a key button of its own there, as in Spine 4.3. It keys the order of the slots of the folder
+alone, and the keys of the whole draw order go first. A change of the other slots then waits for its own key. `K` and
+Auto Key key a change inside a folder with keys as a key of that folder. Each other change becomes a key of the draw
+order. The Dopesheet has a row for each folder with keys, such as Draw Order: hair.
+
 New Animation in the Inspector puts an animation at the end of the text while Animations is the selection. The new
 animation becomes the selection and the active animation. A double press on Animations, Events or Skins makes a new one
 too, as in Spine.

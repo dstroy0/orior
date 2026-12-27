@@ -118,6 +118,8 @@ void tree_names_line_put(const TreeNames *names, StatementLine line);
 void tree_names_opened(TreeNames *names, unsigned int at, unsigned int line, unsigned int to, unsigned int next);
 // The new name of the thing at `place`, a REDDO2D_SKELETON_PLACE, NULL where it stays
 const char *tree_names_new(const TreeNames *names, unsigned int place);
+// 1 where the key `key` of a folder of the draw order has a `slot` with a new name
+int tree_names_foldered(const TreeNames *names, const Reddo2dKey *key);
 // The name of the thing `at` of the kind `kind` after the edit. That is its new name, or its own name where it stays
 const char *tree_names_after(const TreeNames *names, unsigned int kind, unsigned int at);
 // the same for the attachment `at`

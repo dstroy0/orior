@@ -934,6 +934,64 @@ static void draw_order_checked(Raster *raster, Work *work, const WindowFrame *fr
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The folders under Draw Order. In animate mode a folder has a key button, which keys the order of its slots alone. A
+// change of the other slots waits for its own key
+static void drawn_folders_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_hair[] =
+        "skeleton hair\nsize 16 16\nfps 2\nbone root\nslot root.red\nslot root.hair/lime\n"
+        "slot root.hair/blue\nslot root.gold\nanimation wave\ntime 0\nroot.rotate(deg 0)\nend\n";
+    file_written("skel/hair.skeleton", s_hair);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/hair.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/hair.skeleton", s_hair, 1ULL);
+    (void)editor_stepped(key, "skel/hair.skeleton");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "wave"));
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    const unsigned int group = tree_row_found(REDDO2D_TREE_GROUP, "Draw Order");
+    const unsigned int folder = tree_row_found(REDDO2D_TREE_FOLDER, "hair");
+    cli_check((shown_read().tree[folder].records == REDDO2D_TREE_DRAWN) &&
+                  (shown_read().tree[folder].key_state == R2D_SKELETON_EDITOR_KEY_OFF),
+              "setup mode has no key button next to a folder of slots");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    (void)editor_stepped(key, "skel/hair.skeleton");
+    cli_check(shown_read().tree[folder].key_state == R2D_SKELETON_EDITOR_KEY_NONE,
+              "animate mode shows a key button next to it");
+    drawn_dragged(work, frame, "hair/lime", "hair/blue", 0);
+    (void)editor_stepped(key, "skel/hair.skeleton");
+    cli_check((shown_read().tree[folder].key_state == R2D_SKELETON_EDITOR_KEY_CHANGED) && !view_holds(key, "draworder"),
+              "a drag in the folder is a change of the folder");
+    drawn_dragged(work, frame, "red", "gold", 0);
+    (void)editor_stepped(key, "skel/hair.skeleton");
+    const unsigned int button = R2D_SKELETONVIEW_ROW_BUTTONS + tree_row_found(REDDO2D_TREE_FOLDER, "hair");
+    cli_check((pressed(work, frame, button) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.rotate(deg 0)\ndraworder root.hair/blue root.hair/lime\nend\n"),
+              "the button of the folder keys the order of its slots alone");
+    (void)editor_stepped(key, "skel/hair.skeleton");
+    cli_check(
+        (shown_read().tree[tree_row_found(REDDO2D_TREE_FOLDER, "hair")].key_state == R2D_SKELETON_EDITOR_KEY_KEYED) &&
+            (shown_read().tree[group].key_state == R2D_SKELETON_EDITOR_KEY_CHANGED),
+        "the change of the other slots waits for its key");
+    const R2dSkeletonEditorShown shown = shown_read();
+    cli_check((shown.sheet_rows == 3u) && (shown.sheet[2].keys == 1u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.sheet[2].name, .other = "Draw Order: hair",
+                             .cap = REDDO2D_CHAIN_BYTES),
+              "the Dopesheet has a row for the folder");
+    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = NULL) &&
+                  view_holds(key, "root.red.draworder(3)\n") &&
+                  view_holds(key, "draworder root.hair/blue root.hair/lime\n"),
+              "K keys the change that waits");
+    (void)editor_stepped(key, "skel/hair.skeleton");
+    drawn_dragged(work, frame, "hair/blue", "hair/lime", 0);
+    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = NULL) &&
+                  view_holds(key, "root.red.draworder(3)\n") &&
+                  view_holds(key, "draworder root.hair/lime root.hair/blue\n"),
+              "K keys a change in a folder with keys as a key of the folder");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // the text `text` typed into the field `field` of the event on show in place of its text, and put with Enter. The
 // answer is that of Enter
 static int event_typed(Work *work, const WindowFrame *frame, unsigned int field, const char *text)
@@ -1673,6 +1731,7 @@ int program_main(int word_count, char **words)
     bone_keys_checked(&room.raster, &room.work, &room.frame, room.palette);
     slot_keys_checked(&room.raster, &room.work, &room.frame, room.palette);
     draw_order_checked(&room.raster, &room.work, &room.frame, room.palette);
+    drawn_folders_checked(&room.work, &room.frame);
     events_checked(&room.raster, &room.work, &room.frame, room.palette);
     constraints_checked(&room.raster, &room.work, &room.frame, room.palette);
     sequences_checked(&room.raster, &room.work, &room.frame, room.palette);

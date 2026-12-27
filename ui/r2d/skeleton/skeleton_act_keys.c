@@ -161,9 +161,13 @@ int skeleton_act_sync_kept(const SkeletonActCfg *args)
     {
         return 1;
     }
-    // the keys of the draw order of each `slot` go on one record
-    const unsigned int target = (args->key_read->timeline == REDDO2D_TIMELINE_DRAWORDER) ? REDDO2D_DOPESHEET_DRAW_ORDER
-                                                                                         : args->key_read->target;
+    const unsigned int target =
+        EMBED_CALL(reddo2d_dopesheet_row.item, Reddo2dDopesheetRowCfg, .skeleton_read = args->skeleton,
+                   .animation = (args->key_read->timeline == REDDO2D_TIMELINE_FOLDER)
+                                    ? skeleton_read_animation_found(
+                                          &(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton})
+                                    : 0u,
+                   .key_read = args->key_read);
     const unsigned int item = skeleton_work_sync_item(
         &(SkeletonWorkCfg){.state = args->state,
                            .target = target,

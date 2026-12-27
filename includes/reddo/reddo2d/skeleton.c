@@ -9,6 +9,7 @@
 // and the keys of each animation once. Each find is a binary search (chain.c)
 #include "../../platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "draw_order.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
 
@@ -49,10 +50,11 @@ static void skeleton_line_counted(const StatementWord *words, unsigned int count
     counts->events += statement_word_is(first, "event") ? 1u : 0u;
     counts->animations += statement_word_is(first, "animation") ? 1u : 0u;
     counts->tags += statement_word_is(first, "tag") ? 1u : 0u;
-    // a key is an event of an animation, or a chain, which holds a dot
+    // a key is an event of an animation, a folder of the draw order, or a chain, which holds a dot
     const int chained =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = first.text, .cap = first.length, .byte = '.') != NULL;
-    counts->keys += (statement_word_is(first, "event") || chained) ? 1u : 0u;
+    const int foldered = statement_word_is(first, "draworder");
+    counts->keys += (statement_word_is(first, "event") || foldered || chained) ? 1u : 0u;
     counts->shapes += path ? 1u : 0u;
     for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_shapes) / sizeof(s_shapes[0])); at += 1u)
     {
@@ -279,7 +281,8 @@ static int skeleton_attachment_order(const void *left, const void *right)
 
 // The order of two keys: by timeline, then by target and time. The keys of the draw order and of the events go by
 // time, then by target. The pose takes all the keys of one time at once. Deform keys and sequence keys go by target,
-// then by the skin and the name of their attachment, then by time
+// then by the skin and the name of their attachment, then by time. The keys of the folders of the draw order go by the
+// slots of their folder, then by time
 int skeleton_key_order(const void *left, const void *right)
 {
     const Reddo2dKey *const one = (const Reddo2dKey *)left;
@@ -290,6 +293,11 @@ int skeleton_key_order(const void *left, const void *right)
     }
     const int timed_first = (one->timeline == REDDO2D_TIMELINE_DRAWORDER) || (one->timeline == REDDO2D_TIMELINE_EVENT);
     const int times = (one->time < other->time) ? -1 : ((one->time > other->time) ? 1 : 0);
+    if (one->timeline == REDDO2D_TIMELINE_FOLDER)
+    {
+        const int folders = draw_order_folder_order(one, other);
+        return (folders != 0) ? folders : times;
+    }
     const int targets = (one->target < other->target) ? -1 : ((one->target > other->target) ? 1 : 0);
     // two keys of one event at one time go by their lines
     const int lines = (one->timeline != REDDO2D_TIMELINE_EVENT)

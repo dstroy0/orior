@@ -68,8 +68,10 @@ int r2d_skeleton_key_put_inherits(const R2dSkeletonKeyPutCfg *args);
 // The color of each `slot` in `pose`. `keying` holds the bits of its parts, and `faded` is not 0 where the keys of the
 // `slot` hold its color and its alpha apart
 int r2d_skeleton_key_put_colors(const R2dSkeletonKeyPutCfg *args);
-// the draw order at `places_read`, NULL for no change of it
+// the draw order at `places_read`, NULL for no change of it. The next one keys the `count` slots at `places_read`, the
+// slots of a folder in their order
 int r2d_skeleton_key_put_order(const R2dSkeletonKeyPutCfg *args);
+int r2d_skeleton_key_put_folder(const R2dSkeletonKeyPutCfg *args);
 // each of the `count` changes of events at `events`
 int r2d_skeleton_key_put_events(const R2dSkeletonKeyPutCfg *args);
 // the values of each constraint at `values_read`, on the timelines whose bits `keying` holds from REDDO2D_TIMELINE_MIX
@@ -126,6 +128,7 @@ typedef struct
     int (*inherits)(const R2dSkeletonKeyPutCfg *args);
     int (*colors)(const R2dSkeletonKeyPutCfg *args);
     int (*order)(const R2dSkeletonKeyPutCfg *args);
+    int (*folder)(const R2dSkeletonKeyPutCfg *args);
     int (*events)(const R2dSkeletonKeyPutCfg *args);
     int (*constraints)(const R2dSkeletonKeyPutCfg *args);
     int (*sequences)(const R2dSkeletonKeyPutCfg *args);
@@ -135,8 +138,8 @@ typedef struct
     void (*lines)(const R2dSkeletonKeyPutCfg *args);
     unsigned int (*color_timeline)(const R2dSkeletonKeyPutCfg *args);
 } R2dSkeletonKeyPutNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonKeyPutNs, bones, deforms, attachments, inherits, colors, order, events, constraints,
-                   sequences, timelines, tools, values, lines, color_timeline);
+EMBED_TABLE_LAYOUT(R2dSkeletonKeyPutNs, bones, deforms, attachments, inherits, colors, order, folder, events,
+                   constraints, sequences, timelines, tools, values, lines, color_timeline);
 EMBED_TABLE_STORAGE R2dSkeletonKeyPutNs r2d_skeleton_key_put EMBED_UNUSED = {
     .bones = r2d_skeleton_key_put_bones,
     .deforms = r2d_skeleton_key_put_deforms,
@@ -144,6 +147,7 @@ EMBED_TABLE_STORAGE R2dSkeletonKeyPutNs r2d_skeleton_key_put EMBED_UNUSED = {
     .inherits = r2d_skeleton_key_put_inherits,
     .colors = r2d_skeleton_key_put_colors,
     .order = r2d_skeleton_key_put_order,
+    .folder = r2d_skeleton_key_put_folder,
     .events = r2d_skeleton_key_put_events,
     .constraints = r2d_skeleton_key_put_constraints,
     .sequences = r2d_skeleton_key_put_sequences,

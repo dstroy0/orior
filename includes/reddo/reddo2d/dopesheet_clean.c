@@ -141,7 +141,10 @@ static int clean_same(const Reddo2dSkeleton *skeleton, const Reddo2dKey *one, co
     {
         return clean_deforms_same(skeleton, one, other);
     }
-    int same = 1;
+    // a key of a folder has the order of its slots in its name, one byte for each
+    int same = (one->timeline != REDDO2D_TIMELINE_FOLDER) ||
+               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name,
+                           .bytes = (size_t)one->value[REDDO2D_FOLDER_COUNT]) == 0);
     for (unsigned int value = 0u; value < REDDO2D_KEY_VALUES; value += 1u)
     {
         same = same && (one->value[value] == other->value[value]);
@@ -161,6 +164,11 @@ static int clean_rested(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
     if (key->timeline == REDDO2D_TIMELINE_DEFORM)
     {
         return clean_deforms_same(skeleton, key, NULL);
+    }
+    if (key->timeline == REDDO2D_TIMELINE_FOLDER)
+    {
+        // the draw order and an outer folder can move the slots, and thus the first key of a folder stays
+        return 0;
     }
     if (key->timeline == REDDO2D_TIMELINE_INHERIT)
     {
@@ -193,7 +201,8 @@ static int clean_rested(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
 // the curve of the key `key`: that of its own, or else that of its `time`
 static unsigned int clean_curve(const Reddo2dKey *key)
 {
-    const int steps = (key->timeline == REDDO2D_TIMELINE_ATTACHMENT) || (key->timeline == REDDO2D_TIMELINE_INHERIT);
+    const int steps = (key->timeline == REDDO2D_TIMELINE_ATTACHMENT) || (key->timeline == REDDO2D_TIMELINE_INHERIT) ||
+                      (key->timeline == REDDO2D_TIMELINE_FOLDER);
     const unsigned int curve = (key->owned != 0u) ? key->own : key->curve;
     return steps ? REDDO2D_CURVE_STEPPED : curve;
 }

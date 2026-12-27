@@ -444,6 +444,17 @@ root.body.sequence(walk skin red hold 3)
 | `pingpong` | to the last image, then back to the first, and again |
 | `onceReverse`, `loopReverse`, `pingpongReverse` | the same, from the last image to the first |
 
+`draworder` with the names of slots after it is a key of a folder of the draw order, as in Spine 4.3. It names each
+`slot` of the folder once, and the first one draws behind the others.
+
+```
+draworder root.hair/back root.hair/side root.hair/front
+```
+
+The key moves the slots that it names, and each other `slot` keeps its place. The keys with the same slots are one
+timeline. They go after the keys of the whole draw order, and a larger folder goes before a folder in it. Such a key has
+no curve.
+
 `event <name>` in an animation is a key of the event at that time. It takes the keys `int`, `float`, `string`, `volume`
 and `balance`, and each key that it leaves out takes the value of the event.
 

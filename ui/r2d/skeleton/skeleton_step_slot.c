@@ -30,6 +30,36 @@ void skeleton_step_drawn_followed(const SkeletonStepCfg *args)
     }
 }
 
+// the state of the key button of each folder under Draw Order. `animates` is 1 where the frame on show can take a key
+static void step_drawn_folder_states(const SkeletonStepCfg *args, int animates)
+{
+    const SkeletonDrawn *const drawn = args->state->drawn;
+    const SkeletonReadCfg read = {.state = args->state};
+    const unsigned int end = skeleton_read_drawn_rows_end(&read);
+    unsigned int shown[REDDO2D_SLOTS] = {0u};
+    skeleton_read_drawn_order_shown(&(SkeletonReadCfg){.state = args->state, .order = shown});
+    for (unsigned int row = drawn->row; row < end; row += 1u)
+    {
+        if (!skeleton_read_drawn_foldered(&(SkeletonReadCfg){.state = args->state, .row = row}))
+        {
+            continue;
+        }
+        unsigned long long bits[R2D_SKELETON_SLOT_ORDER_WORDS];
+        unsigned int keys[REDDO2D_SLOTS] = {0u};
+        skeleton_read_drawn_folder_slots(&(SkeletonReadCfg){.state = args->state, .row = row, .bits_out = bits});
+        skeleton_read_drawn_order_keyed(&(SkeletonReadCfg){.state = args->state, .order = keys});
+        const int changed =
+            drawn->changed && EMBED_CALL(r2d_skeleton_slot_order.joined, R2dSkeletonSlotOrderCfg, .order_out = keys,
+                                         .slots = drawn->slots, .bits_read = bits, .order_read = shown);
+        const int keyed =
+            EMBED_CALL(r2d_skeleton_slot_order.keyed, R2dSkeletonSlotOrderCfg, .moves_read = drawn->moves,
+                       .count = drawn->move_count, .place = skeleton_read_place(&read), .bits_read = bits);
+        const unsigned int held = keyed ? R2D_SKELETON_EDITOR_KEY_KEYED : R2D_SKELETON_EDITOR_KEY_NONE;
+        args->owns->tree->tree[row].key_state =
+            !animates ? R2D_SKELETON_EDITOR_KEY_OFF : (changed ? R2D_SKELETON_EDITOR_KEY_CHANGED : held);
+    }
+}
+
 void skeleton_step_drawn_states(const SkeletonStepCfg *args)
 {
     const SkeletonDrawn *const drawn = args->state->drawn;
@@ -50,10 +80,32 @@ void skeleton_step_drawn_states(const SkeletonStepCfg *args)
                                    : R2D_SKELETON_EDITOR_KEY_NONE;
     const unsigned int state = drawn->changed ? R2D_SKELETON_EDITOR_KEY_CHANGED : keyed;
     // a skeleton with no `slot` has no order to key
-    args->owns->tree->tree[drawn->row].key_state =
-        (skeleton_read_inherit_animates(&(SkeletonReadCfg){.state = args->state}) && (drawn->slots != 0u))
-            ? state
-            : R2D_SKELETON_EDITOR_KEY_OFF;
+    const int animates =
+        skeleton_read_inherit_animates(&(SkeletonReadCfg){.state = args->state}) && (drawn->slots != 0u);
+    args->owns->tree->tree[drawn->row].key_state = animates ? state : R2D_SKELETON_EDITOR_KEY_OFF;
+    step_drawn_folder_states(args, animates);
+}
+
+int skeleton_step_drawn_folder_keyed(const SkeletonStepCfg *args)
+{
+    SkeletonDrawn *const drawn = args->owns->drawn;
+    unsigned int order[REDDO2D_SLOTS] = {0u};
+    unsigned int keys[REDDO2D_SLOTS] = {0u};
+    skeleton_read_drawn_order_shown(&(SkeletonReadCfg){.state = args->state, .order = order});
+    skeleton_read_drawn_order_keyed(&(SkeletonReadCfg){.state = args->state, .order = keys});
+    skeleton_read_drawn_folder_slots(
+        &(SkeletonReadCfg){.state = args->state, .row = args->at, .bits_out = drawn->folder});
+    // the order that the keys show with the new key of the folder
+    (void)EMBED_CALL(r2d_skeleton_slot_order.joined, R2dSkeletonSlotOrderCfg, .order_out = keys, .slots = drawn->slots,
+                     .bits_read = drawn->folder, .order_read = order);
+    drawn->left = EMBED_CALL(memor.cmp, MemoriaCfg, .src = keys, .other = order,
+                             .bytes = (size_t)drawn->slots * sizeof(order[0])) != 0;
+    args->owns->changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = drawn->change, .src = order, .bytes = sizeof(drawn->change));
+    drawn->changed = 1;
+    drawn->keying = R2D_SKELETON_SLOT_ORDER_FOLDER;
+    return skeleton_step_visible_key(
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
 }
 
 int skeleton_step_drawn_changed(const SkeletonStepCfg *args)
@@ -65,7 +117,7 @@ int skeleton_step_drawn_changed(const SkeletonStepCfg *args)
     args->owns->drawn->changed = 1;
     if (args->keys || (args->state->tools->auto_key != 0))
     {
-        args->owns->drawn->keying = 1;
+        args->owns->drawn->keying = args->keys ? R2D_SKELETON_SLOT_ORDER_WHOLE : R2D_SKELETON_SLOT_ORDER_NEEDED;
         return skeleton_step_visible_key(
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_ALONE});
     }

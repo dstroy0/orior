@@ -6,7 +6,8 @@
 int skeleton_read_slot_parents(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && !args->state->picked->skin_adding && (args->state->picked->slot_picked != REDDO2D_NONE);
+    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && !args->state->picked->skin_adding &&
+           (args->state->picked->slot_picked != REDDO2D_NONE);
 }
 
 int skeleton_read_slot_parenting(const SkeletonReadCfg *args)
@@ -102,8 +103,8 @@ int skeleton_read_deform_put(const SkeletonReadCfg *args)
 const unsigned long long *skeleton_read_deform_marks(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    const int shows = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && !args->state->play->playing && (args->state->shape->shape != 0u) &&
-                      (args->state->deform->marked == args->state->shape->shape);
+    const int shows = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && !args->state->play->playing &&
+                      (args->state->shape->shape != 0u) && (args->state->deform->marked == args->state->shape->shape);
     return shows ? args->state->deform->marks : NULL;
 }
 
@@ -122,14 +123,42 @@ void skeleton_read_drawn_order_shown(const SkeletonReadCfg *args)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->order, .src = drawn->change, .bytes = sizeof(drawn->change));
         return;
     }
+    skeleton_read_drawn_order_keyed(args);
+}
+
+void skeleton_read_drawn_order_keyed(const SkeletonReadCfg *args)
+{
+    const SkeletonDrawn *const drawn = args->state->drawn;
     EMBED_CALL(r2d_skeleton_slot_order.shown, R2dSkeletonSlotOrderCfg, .moves_read = drawn->moves,
-               .count = drawn->move_count, .place = skeleton_read_drawn_key_frame(args), .slots = drawn->slots,
-               .order_out = args->order);
+               .count = skeleton_read_inherit_animates(args) ? drawn->move_count : 0u,
+               .place = skeleton_read_place(args), .slots = drawn->slots, .order_out = args->order);
+}
+
+void skeleton_read_drawn_folder_slots(const SkeletonReadCfg *args)
+{
+    const SkeletonTree *const tree = args->state->tree;
+    char path[REDDO2D_CHAIN_BYTES];
+    skeleton_read_folder_path(&(SkeletonReadCfg){.state = args->state, .row = args->row, .path_out = path});
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->bits_out, .val = 0,
+               .bytes = R2D_SKELETON_SLOT_ORDER_WORDS * sizeof(args->bits_out[0]));
+    const unsigned int end = skeleton_read_drawn_rows_end(&(SkeletonReadCfg){.state = args->state});
+    for (unsigned int row = args->state->drawn->row; row < end; row += 1u)
+    {
+        const unsigned int slot = tree->tree_places[row];
+        const int inside = (tree->tree[row].kind == REDDO2D_TREE_DRAWN) && (slot < args->state->drawn->slots) &&
+                           EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = tree->tree[row].name, .other = path,
+                                      .cap = REDDO2D_CHAIN_BYTES);
+        if (inside)
+        {
+            args->bits_out[slot / 64u] |= 1ULL << (slot % 64u);
+        }
+    }
 }
 
 R2dSkeletonDrawnRowCfg skeleton_read_drawn_rows_read(const SkeletonReadCfg *args)
 {
-    return (R2dSkeletonDrawnRowCfg){.rows_read = args->state->tree->tree, .count = args->state->tree->rows, .first = args->state->drawn->row};
+    return (R2dSkeletonDrawnRowCfg){
+        .rows_read = args->state->tree->tree, .count = args->state->tree->rows, .first = args->state->drawn->row};
 }
 
 unsigned int skeleton_read_drawn_rows_end(const SkeletonReadCfg *args)
@@ -169,9 +198,38 @@ void skeleton_read_drawn_posed(const SkeletonReadCfg *args)
 
 int skeleton_read_drawn_put(const SkeletonReadCfg *args)
 {
+    const SkeletonDrawn *const drawn = args->state->drawn;
+    if (drawn->keying == 0u)
+    {
+        return 1;
+    }
+    unsigned int folders[REDDO2D_SLOTS];
+    unsigned int slots[REDDO2D_SLOTS];
+    unsigned int count = 0u;
+    R2dSkeletonSlotOrderCfg read = {.moves_read = drawn->moves,
+                                    .count = skeleton_read_inherit_animates(args) ? drawn->move_count : 0u,
+                                    .place = skeleton_read_place(args),
+                                    .slots = drawn->slots,
+                                    .order_read = drawn->change,
+                                    .bits_read = drawn->folder,
+                                    .keying = drawn->keying,
+                                    .slots_out = slots,
+                                    .folders_out = folders,
+                                    .folders_count_out = &count};
+    const int whole = r2d_skeleton_slot_order.needed(&read);
     R2dSkeletonKeyPutCfg own = *args->put;
-    own.places_read = args->state->drawn->keying ? args->state->drawn->change : NULL;
-    return r2d_skeleton_key_put.order(&own);
+    own.places_read = whole ? drawn->change : NULL;
+    int kept = r2d_skeleton_key_put.order(&own);
+    own.places_read = slots;
+    // the folder of a press goes first, with the number 0
+    const int pressed = drawn->keying == R2D_SKELETON_SLOT_ORDER_FOLDER;
+    for (unsigned int at = pressed ? 0u : 1u; kept && (at <= count); at += 1u)
+    {
+        read.folder = (at == 0u) ? 0u : folders[at - 1u];
+        own.count = r2d_skeleton_slot_order.folder(&read);
+        kept = r2d_skeleton_key_put.folder(&own);
+    }
+    return kept;
 }
 
 int skeleton_read_drawn_foldered(const SkeletonReadCfg *args)
@@ -186,17 +244,20 @@ unsigned int skeleton_read_drawn_slot_picked(const SkeletonReadCfg *args)
     {
         return args->state->picked->slot_picked;
     }
-    return SKELETON_READ_FOUND(r2d_skeleton_tree_find.slot,
-                               .at = skeleton_read_attachment_held(args) ? args->state->picked->attachment_row : args->state->tree->rows);
+    return SKELETON_READ_FOUND(r2d_skeleton_tree_find.slot, .at = skeleton_read_attachment_held(args)
+                                                                      ? args->state->picked->attachment_row
+                                                                      : args->state->tree->rows);
 }
 
 unsigned int skeleton_read_drawn_folder_picked(const SkeletonReadCfg *args)
 {
     const unsigned int row = args->state->picked->folder_row;
-    if (skeleton_read_drawn_foldered(&(SkeletonReadCfg){.state = args->state, .row = row}) || (row >= args->state->tree->rows) ||
-        (args->state->tree->tree[row].records != REDDO2D_TREE_SLOT))
+    if (skeleton_read_drawn_foldered(&(SkeletonReadCfg){.state = args->state, .row = row}) ||
+        (row >= args->state->tree->rows) || (args->state->tree->tree[row].records != REDDO2D_TREE_SLOT))
     {
-        return skeleton_read_drawn_foldered(&(SkeletonReadCfg){.state = args->state, .row = row}) ? row : args->state->tree->rows;
+        return skeleton_read_drawn_foldered(&(SkeletonReadCfg){.state = args->state, .row = row})
+                   ? row
+                   : args->state->tree->rows;
     }
     return SKELETON_READ_FOUND(r2d_skeleton_tree_find.foldered, .kind = REDDO2D_TREE_DRAWN,
                                .name = args->state->tree->tree[row].name);

@@ -316,6 +316,13 @@ static void slots_checked(void)
                            "root.d.draworder(-2)\ntime 2\nroot.arm.rotate(deg 5)\nend\n",
                            2u),
               "the draw order keys of a time go where they give the order before them");
+    cli_check(case_checked("animation go\ntime 0\ndraworder root.b root.a\ntime 0.5\ndraworder root.b root.a\n"
+                           "root.arm.rotate(deg 5)\ntime 1\ndraworder root.a root.b\ntime 2\n"
+                           "root.arm.rotate(deg 5)\nend\n",
+                           "animation go\ntime 0\ndraworder root.b root.a\ntime 0.5\nroot.arm.rotate(deg 5)\n"
+                           "time 1\ndraworder root.a root.b\ntime 2\nroot.arm.rotate(deg 5)\nend\n",
+                           1u),
+              "a key of a folder goes where it gives the order of the key before it");
     cli_check(case_checked("animation go\ntime 0\nroot.reach.mix(0.5)\nroot.arm.inherit(normal)\ntime 0.5\n"
                            "root.reach.mix(0.5)\ntime 1\nroot.reach.mix(1)\nroot.arm.inherit(noScale)\ntime 1.5\n"
                            "root.arm.inherit(noScale)\nroot.reach.mix(1)\nend\n",

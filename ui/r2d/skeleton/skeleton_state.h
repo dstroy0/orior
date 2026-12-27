@@ -777,7 +777,9 @@ typedef struct
 
 // First come the moves of the keys, with their count. Then come the names of the slots of the text, with their count,
 // and the row of Draw Order, REDDO2D_NONE for none. Then come the order of a change and the order of the rows, the
-// `slot` at each place. Last come whether a change waits for a key, and whether the next put of keys keys it
+// `slot` at each place. Then come whether a change waits for a key, and the keys that the next put gives it, a word of
+// R2D_SKELETON_SLOT_ORDER_* or 0 for none. Last come the slots of the folder of a press on its key button, and whether
+// a change waits after that key
 typedef struct
 {
     R2dSkeletonSlotMove moves[R2D_SKELETON_EDITOR_SHEET_KEYS];
@@ -788,7 +790,9 @@ typedef struct
     unsigned int change[REDDO2D_SLOTS];
     unsigned int laid[REDDO2D_SLOTS];
     int changed;
-    int keying;
+    unsigned int keying;
+    unsigned long long folder[R2D_SKELETON_SLOT_ORDER_WORDS];
+    int left;
 } SkeletonDrawn;
 
 // The open pane of the tree: its edit of R2D_SKELETON_TREE_*, and the node that Rename asks for. Then come the options

@@ -11,6 +11,9 @@ typedef struct Reddo2dDopesheetRowCfg Reddo2dDopesheetRowCfg;
 // The record that has the keys of `target` under it, a place of the table of names. The keys of a `slot` go under its
 // bone, and the keys of a constraint under its first bone. Each other place has its keys under itself
 unsigned int reddo2d_dopesheet_row_owner(const Reddo2dDopesheetRowCfg *args);
+// The item of the key `key_read` of the animation `animation`, a place of the table of names. The keys of the draw
+// order have REDDO2D_DOPESHEET_DRAW_ORDER, and those of a folder of it REDDO2D_DOPESHEET_FOLDER of the first of them
+unsigned int reddo2d_dopesheet_row_item(const Reddo2dDopesheetRowCfg *args);
 // The place in the table of attachments of the attachment that the key `key_read` keys, for a deform key and a sequence
 // key. REDDO2D_NONE for each other key, and for a key with no such attachment
 unsigned int reddo2d_dopesheet_row_attachment(const Reddo2dDopesheetRowCfg *args);
@@ -41,14 +44,16 @@ struct Reddo2dDopesheetRowCfg
 typedef struct
 {
     unsigned int (*owner)(const Reddo2dDopesheetRowCfg *args);
+    unsigned int (*item)(const Reddo2dDopesheetRowCfg *args);
     unsigned int (*attachment)(const Reddo2dDopesheetRowCfg *args);
     void (*named)(const Reddo2dDopesheetRowCfg *args);
     void (*whole)(const Reddo2dDopesheetRowCfg *args);
     unsigned int (*line)(const Reddo2dDopesheetRowCfg *args);
 } Reddo2dDopesheetRowNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetRowNs, owner, attachment, named, whole, line);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetRowNs, owner, item, attachment, named, whole, line);
 EMBED_TABLE_STORAGE Reddo2dDopesheetRowNs reddo2d_dopesheet_row EMBED_UNUSED = {
     .owner = reddo2d_dopesheet_row_owner,
+    .item = reddo2d_dopesheet_row_item,
     .attachment = reddo2d_dopesheet_row_attachment,
     .named = reddo2d_dopesheet_row_named,
     .whole = reddo2d_dopesheet_row_whole,

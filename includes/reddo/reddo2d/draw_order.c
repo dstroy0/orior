@@ -107,3 +107,84 @@ int draw_order_whole(const unsigned int *order, unsigned int slots)
     }
     return whole;
 }
+
+_Static_assert((REDDO2D_SLOTS <= REDDO2D_CHAIN_BYTES) && (REDDO2D_SLOTS <= 256u) &&
+                   ((REDDO2D_FOLDER_SET + REDDO2D_FOLDER_WORDS) <= REDDO2D_KEY_VALUES) &&
+                   ((REDDO2D_FOLDER_WORDS * REDDO2D_FOLDER_BITS) >= REDDO2D_SLOTS),
+               "draw_order.c: a key of a folder has room for each slot, one byte each, and for the set of them");
+
+int draw_order_folder_made(Reddo2dKey *key)
+{
+    // the slots are bytes of `name`, each below REDDO2D_SLOTS
+    const unsigned char *const slots = (const unsigned char *)key->name;
+    const unsigned int count = (unsigned int)key->value[REDDO2D_FOLDER_COUNT];
+    unsigned long long set[REDDO2D_FOLDER_WORDS] = {0ULL};
+    unsigned long long twice = 0ULL;
+    unsigned int least = REDDO2D_SLOTS;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int slot = slots[at];
+        const unsigned int word = slot / REDDO2D_FOLDER_BITS;
+        const unsigned long long bit = 1ULL << (slot % REDDO2D_FOLDER_BITS);
+        twice |= set[word] & bit;
+        set[word] |= bit;
+        least = (slot < least) ? slot : least;
+    }
+    for (unsigned int word = 0u; word < REDDO2D_FOLDER_WORDS; word += 1u)
+    {
+        // a word of the set is below 2 to the power 52, which a double holds whole
+        key->value[REDDO2D_FOLDER_SET + word] = (double)set[word];
+    }
+    key->target = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, least);
+    return (twice == 0ULL) && (count != 0u);
+}
+
+int draw_order_folder_order(const Reddo2dKey *one, const Reddo2dKey *other)
+{
+    const double larger = other->value[REDDO2D_FOLDER_COUNT] - one->value[REDDO2D_FOLDER_COUNT];
+    int order = (int)(larger > 0.0) - (int)(larger < 0.0);
+    // the word of the last slots goes first, and thus the last `slot` of one set alone gives the order
+    for (unsigned int word = REDDO2D_FOLDER_WORDS; (order == 0) && (word > 0u); word -= 1u)
+    {
+        const double own = one->value[REDDO2D_FOLDER_SET + word - 1u];
+        const double beside = other->value[REDDO2D_FOLDER_SET + word - 1u];
+        order = (int)(own > beside) - (int)(own < beside);
+    }
+    return order;
+}
+
+void draw_order_folder_put(const Reddo2dKey *key, unsigned int slots, unsigned int *order)
+{
+    const unsigned char *const own = (const unsigned char *)key->name;
+    const unsigned int count = (unsigned int)key->value[REDDO2D_FOLDER_COUNT];
+    unsigned char inside[REDDO2D_SLOTS] = {0u};
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        inside[own[at]] = 1u;
+    }
+    unsigned int next = 0u;
+    for (unsigned int place = 0u; place < slots; place += 1u)
+    {
+        const unsigned int slot = order[place];
+        const unsigned int takes = inside[slot];
+        // `next` is below the count where a `slot` of the folder stands here, and the byte of a full list is in the key
+        order[place] = (takes != 0u) ? own[next] : slot;
+        next += takes;
+    }
+}
+
+void draw_order_folder_written(const unsigned char *order, unsigned int count, const char *const *names,
+                               VerbaLinea *out)
+{
+    mmgr_line_put(out, "draworder");
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const char *const name = names[order[at]];
+        if (name != NULL)
+        {
+            mmgr_line_ch(out, ' ');
+            statement_name_put(out, name);
+        }
+    }
+    mmgr_line_ch(out, '\n');
+}

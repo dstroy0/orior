@@ -330,26 +330,35 @@ static int dopesheet_paste_split(const Reddo2dDopesheetCfg *args, unsigned int t
                            dopesheet_paste_keys(skeleton, animation, both + 2u, target));
 }
 
-// whether `skeleton` has the event that the key `pasted` in `text` names
+// Whether `skeleton` has the event that the key `pasted` in `text` names, or each `slot` of a key of a folder of the
+// draw order
 static int dopesheet_paste_event(const Reddo2dSkeleton *skeleton, const char *text, const Reddo2dDopesheetEntry *pasted)
 {
     const StatementLine line = statement_line(text, pasted->from + pasted->bytes, dopesheet_paste_start(text, pasted));
     StatementWord words[REDDO2D_WORDS];
     unsigned int count = 0u;
-    char name[REDDO2D_CHAIN_BYTES];
-    const int named = (statement_words_split(line.text, line.length, words, &count) == REDDO2D_READ) && (count > 1u) &&
-                      (statement_name_set(name, words[1]) == REDDO2D_READ);
-    const unsigned int place =
-        named ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name)
-              : REDDO2D_NONE;
-    return (place != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_EVENT);
+    const int foldered = pasted->timeline == REDDO2D_TIMELINE_FOLDER;
+    const unsigned int kind = foldered ? REDDO2D_SKELETON_SLOT : REDDO2D_SKELETON_EVENT;
+    int named = (statement_words_split(line.text, line.length, words, &count) == REDDO2D_READ) && (count > 1u);
+    const unsigned int names = foldered ? count : 2u;
+    for (unsigned int at = 1u; named && (at < names); at += 1u)
+    {
+        char name[REDDO2D_CHAIN_BYTES];
+        const unsigned int place =
+            (statement_name_set(name, words[at]) == REDDO2D_READ)
+                ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name)
+                : REDDO2D_NONE;
+        named = (place != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(place) == kind);
+    }
+    return named;
 }
 
 int reddo2d_dopesheet_onto(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dDopesheetEntry *const pasted = args->pasted;
-    const int event = pasted->timeline == REDDO2D_TIMELINE_EVENT;
+    // a key of a folder names its slots in its statement, as a key of an event names its event
+    const int event = (pasted->timeline == REDDO2D_TIMELINE_EVENT) || (pasted->timeline == REDDO2D_TIMELINE_FOLDER);
     const unsigned int node =
         ((args->node != REDDO2D_NONE) || event) ? args->node : reddo2d_dopesheet_paste_source(args);
     const unsigned int kind = (node != REDDO2D_NONE) ? REDDO2D_SKELETON_KIND(node) : REDDO2D_NONE;

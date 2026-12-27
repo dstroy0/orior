@@ -14,6 +14,7 @@
 // The links of the new records take the place of the old ones too. The strings of the new events go after those of the
 // skeleton. The old ones stay in their table until the next whole read, and no record has their place
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "draw_order.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
 
@@ -256,7 +257,22 @@ static int put_places_turned(const SkeletonPut *put, const unsigned int *links, 
     }
     for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
     {
-        found = put_place_turned(put, &skeleton->keys[at].target, moves) && found;
+        Reddo2dKey *const key = &skeleton->keys[at];
+        found = put_place_turned(put, &key->target, moves) && found;
+        // a key of a folder has a byte for each of its slots
+        const unsigned int slots =
+            (key->timeline == REDDO2D_TIMELINE_FOLDER) ? (unsigned int)key->value[REDDO2D_FOLDER_COUNT] : 0u;
+        for (unsigned int each = 0u; each < slots; each += 1u)
+        {
+            unsigned int slot = (unsigned char)key->name[each];
+            found = put_index_turned(put, &slot, REDDO2D_SKELETON_SLOT, moves) && found;
+            // the place of a `slot` is below REDDO2D_SLOTS, which one byte holds
+            key->name[each] = (char)(unsigned char)slot;
+        }
+        if (moves && (slots != 0u))
+        {
+            (void)draw_order_folder_made(key);
+        }
     }
     return found;
 }

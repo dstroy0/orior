@@ -40,9 +40,10 @@ static const unsigned int s_types[] = {
     [REDDO2D_TIMELINE_DEFORM] = R2D_SKELETON_KEY_DEFORM,
     [REDDO2D_TIMELINE_SEQUENCE] = R2D_SKELETON_KEY_SEQUENCE,
     [REDDO2D_TIMELINE_EVENT] = R2D_SKELETON_KEY_EVENT,
+    [REDDO2D_TIMELINE_FOLDER] = R2D_SKELETON_KEY_DRAWORDER,
 };
 #define KEY_TYPE_TIMELINES (sizeof(s_types) / sizeof(s_types[0]))
-_Static_assert(KEY_TYPE_TIMELINES == (REDDO2D_TIMELINE_EVENT + 1u),
+_Static_assert(KEY_TYPE_TIMELINES == REDDO2D_TIMELINES,
                "skeleton_key_type.c: each timeline of the skeleton has a type");
 
 // the type of the mix key of a constraint of each kind

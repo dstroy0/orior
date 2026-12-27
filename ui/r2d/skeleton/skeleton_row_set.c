@@ -150,7 +150,7 @@ int r2d_skeleton_row_set_shows(const R2dSkeletonRowSetCfg *args)
     {
         return 1;
     }
-    if (key->timeline == REDDO2D_TIMELINE_DRAWORDER)
+    if ((key->timeline == REDDO2D_TIMELINE_DRAWORDER) || (key->timeline == REDDO2D_TIMELINE_FOLDER))
     {
         return places->drawn != 0u;
     }

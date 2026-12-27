@@ -269,6 +269,21 @@ static void across_checked(void)
               "an older version leaves it out with a warning");
 }
 
+// a key of a folder of the draw order stays out of an export in an older version, with a warning
+static void folder_checked(void)
+{
+    static const char s_hair[] =
+        "skeleton folder\nsize 8 8\nbone root\nslot root.a\nslot root.b\nanimation go\ntime 0\n"
+        "root.a.draworder(1)\ndraworder root.b root.a\nend\n";
+    cli_check((exported(s_hair, sizeof(s_hair) - 1u, 0u, "folder") == REDDO2D_UNKNOWN) && (s_line == 9u),
+              "the newest version refuses a key of a folder of the draw order");
+    answer_checked(exported(s_hair, sizeof(s_hair) - 1u, CHECK_41, "folder"), "folder");
+    const unsigned long long size = file_read("folder/folder.json");
+    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("9", "folder")) && (size != 0ULL) &&
+                  text_has(s_file, sizeof(s_file), "drawOrder") && !text_has(s_file, sizeof(s_file), "drawOrderFolder"),
+              "an older version leaves it out with a warning, and the draw order stays");
+}
+
 // A sample of an older version of Spine: its path under build/spine_samples, the place of its version and its name.
 // `near` is 1 where a curve moves a value by less than a hundredth. A float does not hold each part of such a step, and
 // the last digit of a handle can then differ from trip to trip
@@ -387,6 +402,7 @@ int program_main(int word_count, char **words)
     maps_checked();
     scaled_checked();
     across_checked();
+    folder_checked();
     meshes_checked();
     turns_checked();
     samples_checked();

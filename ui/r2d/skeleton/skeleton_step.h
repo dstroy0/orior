@@ -261,11 +261,13 @@ int skeleton_step_key_deformed_called(const SkeletonStepCfg *args);
 int skeleton_step_drag_moved(const SkeletonStepCfg *args);
 // The picked slots of the editor found again in `skeleton` by their names, as a new draw order gives new numbers
 void skeleton_step_drawn_followed(const SkeletonStepCfg *args);
-// The rows under Draw Order put in the order on show, and the state of its key button
+// The rows under Draw Order put in the order on show, and the states of its key button and those of its folders
 void skeleton_step_drawn_states(const SkeletonStepCfg *args);
 // The new order `order` as a change of the frame on show, or keyed where Auto Key is on or `keys` is 1. 1 where the
 // text changed
 int skeleton_step_drawn_changed(const SkeletonStepCfg *args);
+// the order on show of the slots of the folder of the row `at` keyed at the frame on show. 1 where the text changed
+int skeleton_step_drawn_folder_keyed(const SkeletonStepCfg *args);
 // The `count` slots from the `slot` `slot` on moved to the place `place` of the draw order, 0 for the back. The others
 // keep their order. 1 where the text changed
 int skeleton_step_drawn_moved(const SkeletonStepCfg *args);

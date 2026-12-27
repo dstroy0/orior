@@ -10,6 +10,7 @@
 // (dopesheet_curve.c)
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dopesheet_internal.h"
+#include "draw_order.h"
 
 // A key in the order of a write: its kept time, its place in the keys, and 1 for the moved copy of a selected key.
 // Last come the places in the order of the next key and of the key before it in its timeline. Each is REDDO2D_NONE
@@ -88,7 +89,9 @@ static int dopesheet_line_order(const void *left, const void *right)
 int dopesheet_same_timeline(const Reddo2dKey *one, const Reddo2dKey *other)
 {
     const int attached = REDDO2D_TIMELINE_ATTACHED(one->timeline);
+    const int foldered = one->timeline == REDDO2D_TIMELINE_FOLDER;
     return (one->timeline == other->timeline) && (one->target == other->target) &&
+           (!foldered || (draw_order_folder_order(one, other) == 0)) &&
            (!attached || ((one->skin == other->skin) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->name,
                                                                    .other = other->name, .cap = REDDO2D_CHAIN_BYTES)));
 }

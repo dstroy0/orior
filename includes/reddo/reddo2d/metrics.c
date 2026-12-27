@@ -12,6 +12,7 @@
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "draw_order.h"
 #include "hull.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -184,7 +185,7 @@ static unsigned int metrics_record(const Reddo2dKey *key)
 }
 
 // The order of the timelines of two keys, 0 where they are one timeline. The keys of a deform and of a sequence have a
-// timeline for each attachment
+// timeline for each attachment. Those of a folder of the draw order have one for its slots
 static int metrics_timelines_order(const Reddo2dKey *one, const Reddo2dKey *other)
 {
     const int timelines = metrics_numbers_order(one->timeline, other->timeline);
@@ -192,6 +193,10 @@ static int metrics_timelines_order(const Reddo2dKey *one, const Reddo2dKey *othe
     const int attached = REDDO2D_TIMELINE_ATTACHED(one->timeline);
     const int skins = attached ? metrics_numbers_order(one->skin, other->skin) : 0;
     const int known = (timelines != 0) ? timelines : ((records != 0) ? records : skins);
+    if ((known == 0) && (one->timeline == REDDO2D_TIMELINE_FOLDER))
+    {
+        return draw_order_folder_order(one, other);
+    }
     if ((known != 0) || !attached ||
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->name, .other = other->name, .cap = REDDO2D_CHAIN_BYTES))
     {

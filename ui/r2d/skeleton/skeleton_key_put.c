@@ -193,6 +193,14 @@ int r2d_skeleton_key_put_order(const R2dSkeletonKeyPutCfg *args)
     return reddo2d_dopesheet.ordered(&key);
 }
 
+int r2d_skeleton_key_put_folder(const R2dSkeletonKeyPutCfg *args)
+{
+    Reddo2dDopesheetCfg key = key_begun(args);
+    key.order_read = args->places_read;
+    key.slots = args->count;
+    return reddo2d_dopesheet.foldered(&key);
+}
+
 int r2d_skeleton_key_put_events(const R2dSkeletonKeyPutCfg *args)
 {
     int kept = 1;

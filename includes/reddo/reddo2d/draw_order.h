@@ -25,4 +25,19 @@ void draw_order_put(const Reddo2dSkeleton *skeleton, const unsigned int *order, 
 // 1 where `order` holds each of the `slots` slots once
 int draw_order_whole(const unsigned int *order, unsigned int slots);
 
+// The slots of a folder in the order of their key `key`: the first of them, then the set of them, from the slots that
+// `name` lists. 1, or 0 where `name` lists a `slot` twice
+int draw_order_folder_made(Reddo2dKey *key);
+// The order of the folders of two keys: the larger one first, then by their slots, and 0 where they have the same
+// slots. Thus the pose puts a folder in a folder on after the outer one. A renumber of the slots that keeps their order
+// keeps this order too
+int draw_order_folder_order(const Reddo2dKey *one, const Reddo2dKey *other);
+// The slots of the folder of `key` put into the draw order `order` of `slots` slots. They take the places that they
+// have now, in the order of the key, and each other `slot` stays
+void draw_order_folder_put(const Reddo2dKey *key, unsigned int slots, unsigned int *order);
+// The `draworder` statement of the `count` slots at `order` onto `out`, as one line. `names` has the chain of each
+// `slot`, and a `slot` whose chain is NULL stays out
+void draw_order_folder_written(const unsigned char *order, unsigned int count, const char *const *names,
+                               VerbaLinea *out);
+
 #endif

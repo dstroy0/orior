@@ -229,9 +229,9 @@ unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args)
     {
         const unsigned int place = animation->first_key + at;
         const Reddo2dKey *const key = &skeleton->keys[place];
-        // the keys of the draw order of each `slot` go on one record
         const unsigned int target =
-            (key->timeline == REDDO2D_TIMELINE_DRAWORDER) ? REDDO2D_DOPESHEET_DRAW_ORDER : key->target;
+            EMBED_CALL(reddo2d_dopesheet_row.item, Reddo2dDopesheetRowCfg, .skeleton_read = skeleton,
+                       .animation = args->animation, .key_read = key);
         const unsigned int attachment = EMBED_CALL(reddo2d_dopesheet_row.attachment, Reddo2dDopesheetRowCfg,
                                                    .skeleton_read = skeleton, .key_read = key);
         const unsigned int owner = EMBED_CALL(reddo2d_dopesheet_row.owner, Reddo2dDopesheetRowCfg,

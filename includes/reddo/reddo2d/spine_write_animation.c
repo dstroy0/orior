@@ -22,11 +22,12 @@
 #define SPINE_GROUP_ATTACHMENTS 7u
 #define SPINE_GROUP_ORDER 8u
 #define SPINE_GROUP_EVENTS 9u
-#define SPINE_GROUPS 10u
+#define SPINE_GROUP_FOLDERS 10u
+#define SPINE_GROUPS 11u
 
 // the type of the timelines of each group in the ruleset
-static const char *const s_groups[SPINE_GROUPS] = {"bone",    "slot",   "ik",         "transform", "path",
-                                                   "physics", "slider", "attachment", "draworder", "event"};
+static const char *const s_groups[SPINE_GROUPS] = {"bone",   "slot",       "ik",        "transform", "path",  "physics",
+                                                   "slider", "attachment", "draworder", "event",     "folder"};
 
 // the numbers of a curve, and the most that two curves of one shape differ by, in parts of the step
 #define SPINE_CURVE_NUMBERS 4u
@@ -58,6 +59,10 @@ static unsigned int spine_group(const Reddo2dSkeleton *skeleton, const Reddo2dKe
     if (key->timeline == REDDO2D_TIMELINE_EVENT)
     {
         return SPINE_GROUP_EVENTS;
+    }
+    if (key->timeline == REDDO2D_TIMELINE_FOLDER)
+    {
+        return SPINE_GROUP_FOLDERS;
     }
     if (REDDO2D_TIMELINE_ATTACHED(key->timeline))
     {
@@ -542,6 +547,8 @@ static void spine_orders_put(SpineWrite *write, SpineRun run)
 static void spine_group_put(SpineWrite *write, unsigned int group, SpineRun run)
 {
     const int listed = (group == SPINE_GROUP_ORDER) || (group == SPINE_GROUP_EVENTS);
+    // a loss of the whole group stands at its first key
+    write->line = run.keys[0].key->line;
     const unsigned int record = spine_write_record(write, "timelines", NULL, s_groups[group]);
     if (record == REDDO2D_NONE)
     {

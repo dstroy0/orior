@@ -65,6 +65,7 @@ static const char s_whole[] = "skeleton t\n"
                               "root.body.deform(sheet)\n"
                               "vertices 0 1 0 1 0 1 0 1 0 1\n"
                               "root.rail.draworder(-3)\n"
+                              "draworder root.hat root.rail root.body\n"
                               "event step\n"
                               "time 0.5\n"
                               "root.arm.hand.rotate(deg 20)\n"
@@ -222,6 +223,8 @@ static void slot_checked(void)
     cli_check(deleted(&rail, 1u, 0u) && !said("rail") && !said("slide") && (s_gone.constraints == 1u) &&
                   said("root.body.draworder(0)\n"),
               "a path constraint goes with the slot of its target, and the key of the draw order stays");
+    cli_check(said("draworder root.hat root.body\n"),
+              "a key of a folder loses the slot, and the others keep their order");
     const unsigned int both[2] = {named("root.hat"), named("root.arm.hand")};
     cli_check(deleted(both, 2u, 0u) && !said("hat") && said("attachment root.body.cut clipping\nvertices"),
               "a clip loses its end with the slot, and the keys of the slot go");

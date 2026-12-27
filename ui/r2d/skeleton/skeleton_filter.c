@@ -9,8 +9,8 @@
 #define FILTER_BIT(filter_) (1u << R2D_SKELETON_FILTER_##filter_)
 // the place of the Pose tool after the tools of REDDO2D_TOOL_*
 #define FILTER_POSE (REDDO2D_TOOL_SHEAR + 1u)
-// the timelines that a curve has, from REDDO2D_TIMELINE_ROTATE to REDDO2D_TIMELINE_EVENT
-#define FILTER_TIMELINES (REDDO2D_TIMELINE_EVENT + 1u)
+// the timelines that a curve has, from REDDO2D_TIMELINE_ROTATE to REDDO2D_TIMELINE_FOLDER
+#define FILTER_TIMELINES REDDO2D_TIMELINES
 
 _Static_assert(R2D_SKELETON_FILTERS <= 32u, "the bits of the filters must fit in one unsigned int");
 _Static_assert((REDDO2D_TOOL_ROTATE == 0u) && (REDDO2D_TOOL_TRANSLATE == 1u) && (REDDO2D_TOOL_SCALE == 2u) &&
@@ -79,6 +79,7 @@ static const unsigned int s_filter_curve[FILTER_TIMELINES][2] = {
     [REDDO2D_TIMELINE_DEFORM] = {FILTER_BIT(DEFORM), FILTER_BIT(DEFORM)},
     [REDDO2D_TIMELINE_SEQUENCE] = {FILTER_BIT(ATTACH), FILTER_BIT(ATTACH)},
     [REDDO2D_TIMELINE_EVENT] = {FILTER_BIT(EVENT), FILTER_BIT(EVENT)},
+    [REDDO2D_TIMELINE_FOLDER] = {FILTER_BIT(DRAWORDER), FILTER_BIT(DRAWORDER)},
 };
 
 // the bit of a mix for each kind of constraint, in the order of REDDO2D_CONSTRAINT_*

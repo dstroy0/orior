@@ -3,10 +3,12 @@
 // dopesheet_row.c: the words and the item of a row of the Dopesheet and of the Graph
 #include "dopesheet_row.h"
 
+#include "draw_order.h"
 #include "tree.h"
+#include "tree_folder.h"
 
 // the words of the timelines, in the order of REDDO2D_TIMELINE_*
-static const char *const s_words[REDDO2D_TIMELINE_EVENT + 1u] = {
+static const char *const s_words[REDDO2D_TIMELINES] = {
     [REDDO2D_TIMELINE_ROTATE] = "Rotate",
     [REDDO2D_TIMELINE_TRANSLATE] = "Translate",
     [REDDO2D_TIMELINE_TRANSLATE_X] = "Translate X",
@@ -39,6 +41,7 @@ static const char *const s_words[REDDO2D_TIMELINE_EVENT + 1u] = {
     [REDDO2D_TIMELINE_DEFORM] = "Deform",
     [REDDO2D_TIMELINE_SEQUENCE] = "Sequence",
     [REDDO2D_TIMELINE_EVENT] = "Event",
+    [REDDO2D_TIMELINE_FOLDER] = "Draw Order",
 };
 
 // the words of the mix of each kind of constraint, in the order of REDDO2D_CONSTRAINT_*
@@ -57,7 +60,7 @@ static const char *row_word(const Reddo2dSkeleton *skeleton, const Reddo2dDopesh
         // the read gives each constraint a kind of the table
         return s_mix_words[skeleton->constraints[index].kind];
     }
-    return (row->timeline <= REDDO2D_TIMELINE_EVENT) ? s_words[row->timeline] : "";
+    return (row->timeline < REDDO2D_TIMELINES) ? s_words[row->timeline] : "";
 }
 
 // the kinds of the tree for the kinds of the table of names, each record of its own kind
@@ -82,6 +85,30 @@ unsigned int reddo2d_dopesheet_row_owner(const Reddo2dDopesheetRowCfg *args)
     return target;
 }
 
+unsigned int reddo2d_dopesheet_row_item(const Reddo2dDopesheetRowCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dKey *const key = args->key_read;
+    if (key->timeline != REDDO2D_TIMELINE_FOLDER)
+    {
+        return (key->timeline == REDDO2D_TIMELINE_DRAWORDER) ? REDDO2D_DOPESHEET_DRAW_ORDER : key->target;
+    }
+    // the keys of an animation go by timeline, and those of the folders go by their slots
+    const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
+    unsigned int low = animation->first_key;
+    unsigned int high = low + animation->keys;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) >> 1u);
+        const Reddo2dKey *const held = &skeleton->keys[middle];
+        const int before = (held->timeline < key->timeline) ||
+                           ((held->timeline == key->timeline) && (draw_order_folder_order(held, key) < 0));
+        low = before ? (middle + 1u) : low;
+        high = before ? high : middle;
+    }
+    return REDDO2D_DOPESHEET_FOLDER(low);
+}
+
 unsigned int reddo2d_dopesheet_row_attachment(const Reddo2dDopesheetRowCfg *args)
 {
     const Reddo2dKey *const key = args->key_read;
@@ -99,16 +126,52 @@ static const Reddo2dAttachment *row_attachment(const Reddo2dSkeleton *skeleton, 
     return attached ? &skeleton->attachments[row->attachment] : NULL;
 }
 
-// the name of the record at `target`, without its parents
-static const char *row_item(const Reddo2dSkeleton *skeleton, unsigned int target)
+// The path of the folder at the item `target` onto `out`, after the word of the draw order and with no slash at its
+// end. It is the path that each `slot` of the first key of the folder has
+static void row_folder_put(const Reddo2dSkeleton *skeleton, unsigned int target, VerbaLinea *out)
+{
+    const Reddo2dKey *const key = &skeleton->keys[target - REDDO2D_DOPESHEET_FOLDER(0u)];
+    // the slots are bytes of the name of the key, each below REDDO2D_SLOTS
+    const unsigned char *const slots = (const unsigned char *)key->name;
+    const unsigned int count = (unsigned int)key->value[REDDO2D_FOLDER_COUNT];
+    const char *first = "";
+    unsigned int path = REDDO2D_CHAIN_BYTES;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const Reddo2dTreeRow tree = {.kind = REDDO2D_TREE_SLOT, .place = slots[at]};
+        const char *const name = EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = &tree);
+        first = (at == 0u) ? name : first;
+        const unsigned int own =
+            (at == 0u) ? EMBED_CALL(reddo2d_tree_folder.path, Reddo2dTreeFolderCfg, .name = name)
+                       : EMBED_CALL(reddo2d_tree_folder.shared, Reddo2dTreeFolderCfg, .name = first, .other = name);
+        path = (own < path) ? own : path;
+    }
+    (void)mmgr_line_put(out, s_words[REDDO2D_TIMELINE_FOLDER]);
+    if (path != 0u)
+    {
+        (void)mmgr_line_put(out, ": ");
+        (void)mmgr_line_put_n(out, first, (size_t)path - 1u);
+    }
+}
+
+// the name of the item at `target` onto `out`, without its parents
+static void row_item_put(const Reddo2dSkeleton *skeleton, unsigned int target, VerbaLinea *out)
 {
     const unsigned int kind = REDDO2D_SKELETON_KIND(target);
-    if (kind > REDDO2D_SKELETON_EVENT)
+    if (target > REDDO2D_DOPESHEET_DRAW_ORDER)
     {
-        return s_words[REDDO2D_TIMELINE_DRAWORDER];
+        row_folder_put(skeleton, target, out);
     }
-    const Reddo2dTreeRow tree = {.kind = s_tree_kinds[kind], .place = REDDO2D_SKELETON_INDEX(target)};
-    return EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = &tree);
+    else if (kind > REDDO2D_SKELETON_EVENT)
+    {
+        (void)mmgr_line_put(out, s_words[REDDO2D_TIMELINE_DRAWORDER]);
+    }
+    else
+    {
+        const Reddo2dTreeRow tree = {.kind = s_tree_kinds[kind], .place = REDDO2D_SKELETON_INDEX(target)};
+        (void)mmgr_line_put(out,
+                            EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = &tree));
+    }
 }
 
 void reddo2d_dopesheet_row_named(const Reddo2dDopesheetRowCfg *args)
@@ -117,9 +180,18 @@ void reddo2d_dopesheet_row_named(const Reddo2dDopesheetRowCfg *args)
     const Reddo2dDopesheetRow *const row = args->row;
     if (row->kind != REDDO2D_DOPESHEET_TIMELINE)
     {
-        (void)mmgr_line_put(args->out, (row->kind == REDDO2D_DOPESHEET_OVERVIEW)
-                                           ? skeleton->animations[args->animation].name
-                                           : row_item(skeleton, row->target));
+        if (row->kind == REDDO2D_DOPESHEET_OVERVIEW)
+        {
+            (void)mmgr_line_put(args->out, skeleton->animations[args->animation].name);
+            return;
+        }
+        row_item_put(skeleton, row->target, args->out);
+        return;
+    }
+    if (row->timeline == REDDO2D_TIMELINE_FOLDER)
+    {
+        // the word of the draw order stands before the path of a folder
+        row_item_put(skeleton, row->target, args->out);
         return;
     }
     (void)mmgr_line_put(args->out, row_word(skeleton, row));
@@ -131,7 +203,7 @@ void reddo2d_dopesheet_row_named(const Reddo2dDopesheetRowCfg *args)
     if (REDDO2D_SKELETON_KIND(row->target) != REDDO2D_SKELETON_BONE)
     {
         (void)mmgr_line_put(args->out, ": ");
-        (void)mmgr_line_put(args->out, row_item(skeleton, row->target));
+        row_item_put(skeleton, row->target, args->out);
     }
     const Reddo2dAttachment *const attachment = row_attachment(skeleton, row);
     if (attachment != NULL)
@@ -165,7 +237,7 @@ void reddo2d_dopesheet_row_whole(const Reddo2dDopesheetRowCfg *args)
         (void)mmgr_line_put(args->out, skeleton->events[index].name);
         break;
     default:
-        (void)mmgr_line_put(args->out, s_words[REDDO2D_TIMELINE_DRAWORDER]);
+        row_item_put(skeleton, row->target, args->out);
         break;
     }
     const Reddo2dAttachment *const attachment = row_attachment(skeleton, row);

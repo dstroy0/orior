@@ -291,6 +291,8 @@ typedef struct
 #define REDDO2D_TIMELINE_DEFORM 29u
 #define REDDO2D_TIMELINE_SEQUENCE 30u
 #define REDDO2D_TIMELINE_EVENT 31u
+#define REDDO2D_TIMELINE_FOLDER 32u
+#define REDDO2D_TIMELINES 33u
 #define REDDO2D_KEY_VALUES 6u
 // whether a key of the timeline `line_` names an attachment of a skin
 #define REDDO2D_TIMELINE_ATTACHED(line_)                                                                               \
@@ -301,6 +303,13 @@ typedef struct
 #define REDDO2D_DEFORM_OFFSET 0u
 #define REDDO2D_DEFORM_FIRST 1u
 #define REDDO2D_DEFORM_COUNT 2u
+
+// The values of a key of a folder of the draw order: the count of its slots, then the set of them. A word of the set
+// has a bit for each of REDDO2D_FOLDER_BITS slots, and a double holds it whole
+#define REDDO2D_FOLDER_COUNT 0u
+#define REDDO2D_FOLDER_SET 1u
+#define REDDO2D_FOLDER_WORDS 5u
+#define REDDO2D_FOLDER_BITS 52u
 
 // The values of a sequence key: its mode, the place of its first image, and the seconds of each image. Then the
 // modes, in the order of Spine
@@ -512,7 +521,11 @@ typedef struct
 // takes each other value from its event or its constraint. Its `text` holds the place and the length of its string, 0
 // for none. `name` is the mesh of a deform key, and its values are REDDO2D_DEFORM_*. `name` is the attachment of a
 // sequence key, and its values are REDDO2D_SEQUENCE_*. `skin` is the place of the skin of that attachment, 0 for each
-// other key
+// other key.
+//
+// A key of a folder of the draw order has the timeline REDDO2D_TIMELINE_FOLDER. `name` has its slots in their order,
+// one byte for the place of each, and no end. Its values are REDDO2D_FOLDER_*, and `target` is the first of its slots
+// in the setup pose
 typedef struct
 {
     unsigned int target;

@@ -4,6 +4,8 @@
 // the time and the curve of the keys after it. A key is a chain that chain.c reads against the sorted names of the
 // skeleton and the rows of the timelines below. Then the timeline of its row reads the words in its brackets. The
 // words after its brackets give its curve of its own (skeleton_curve.c)
+#include "draw_order.h"
+
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
@@ -231,6 +233,43 @@ static unsigned int skeleton_event_key(SkeletonRead *read, const StatementWord *
                                     .text = key->text};
     answer = statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record);
     return answer;
+}
+
+// A key of a folder of the draw order at the open time. The words are the slots of the folder, and the first one draws
+// behind the others. The answer is REDDO2D_READ, or a refusal
+static unsigned int skeleton_folder_key(SkeletonRead *read, const StatementWord *words, unsigned int count)
+{
+    const Reddo2dSkeleton *const skeleton = read->skeleton;
+    if (count < 2u)
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    if ((count - 1u) > REDDO2D_SLOTS)
+    {
+        return REDDO2D_TWICE;
+    }
+    Reddo2dKey *const key = skeleton_key_put(read);
+    if (key == NULL)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    key->timeline = REDDO2D_TIMELINE_FOLDER;
+    key->value[REDDO2D_FOLDER_COUNT] = (double)(count - 1u);
+    for (unsigned int at = 1u; at < count; at += 1u)
+    {
+        char name[REDDO2D_CHAIN_BYTES];
+        const unsigned int answer = statement_name_set(name, words[at]);
+        const unsigned int place = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg,
+                                                                         .skeleton_read = skeleton, .name = name)
+                                                            : REDDO2D_NONE;
+        if ((place == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(place) != REDDO2D_SKELETON_SLOT))
+        {
+            return (answer != REDDO2D_READ) ? answer : REDDO2D_NAME_UNKNOWN;
+        }
+        // the place of a `slot` is below REDDO2D_SLOTS, which one byte holds
+        key->name[at - 1u] = (char)(unsigned char)REDDO2D_SKELETON_INDEX(place);
+    }
+    return draw_order_folder_made(key) ? REDDO2D_READ : REDDO2D_TWICE;
 }
 
 // The mixes of a constraint key into `values`, each word of the chain in its order. A mix that the chain leaves out
@@ -530,6 +569,10 @@ unsigned int skeleton_animation_read(SkeletonRead *read, const StatementWord *wo
     if (!read->timed)
     {
         return REDDO2D_NO_HEAD;
+    }
+    if (statement_word_is(words[0], "draworder"))
+    {
+        return skeleton_folder_key(read, words, count);
     }
     return statement_word_is(words[0], "event") ? skeleton_event_key(read, words, count)
                                                 : skeleton_chain_key(read, words, count, line, length);

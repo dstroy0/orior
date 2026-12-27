@@ -250,7 +250,8 @@ int r2d_skeleton_draw_order_placed(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_draw_order_offered(const R2dSkeletonEditorCfg *args);
 // that `slot` moved by `steps` places toward the front, or toward the back below 0, as far as the list goes
 int r2d_skeleton_draw_order_stepped(const R2dSkeletonEditorCfg *args);
-// the draw order on show keyed at the frame on show. 1 where the text changed
+// The draw order on show keyed at the frame on show. With the row `at` a folder of slots, the key has the slots of the
+// folder alone. 1 where the text changed
 int r2d_skeleton_draw_order_keyed(const R2dSkeletonEditorCfg *args);
 
 typedef struct

@@ -40,10 +40,14 @@ int skeleton_move_dragged_called(const SkeletonMoveCfg *args)
 
 int skeleton_move_draw_order_keyed_called(const SkeletonMoveCfg *args)
 {
-    (void)args->args;
     if (!skeleton_read_inherit_animates(&(SkeletonReadCfg){.state = args->state}) || (args->owns->drawn->slots == 0u))
     {
         return 0;
+    }
+    if (skeleton_read_drawn_foldered(&(SkeletonReadCfg){.state = args->state, .row = args->args->at}))
+    {
+        return skeleton_step_drawn_folder_keyed(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .at = args->args->at});
     }
     unsigned int order[REDDO2D_SLOTS] = {0u};
     skeleton_read_drawn_order_shown(&(SkeletonReadCfg){.state = args->state, .order = order});

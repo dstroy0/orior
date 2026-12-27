@@ -32,6 +32,7 @@
 #define TREE_DEFORM 9u
 #define TREE_ORDER 10u
 #define TREE_SKIN_FRONT 11u
+#define TREE_FOLDER 12u
 
 // Each thing of the skeleton with 1 where it goes. `slot_lost` has 1 for each `slot` that loses an attachment
 typedef struct
@@ -412,6 +413,20 @@ static void tree_order_changed(TreeDelete *tree, unsigned int from, unsigned int
     }
 }
 
+// The slots of the key `key` of a folder that go: 0 for none of them, 1 for some, and 2 for each one
+static unsigned int tree_folder_lost(const TreeDelete *tree, const Reddo2dKey *key)
+{
+    // the slots are bytes of the name of the key, each below REDDO2D_SLOTS
+    const unsigned char *const slots = (const unsigned char *)key->name;
+    const unsigned int count = (unsigned int)key->value[REDDO2D_FOLDER_COUNT];
+    unsigned int lost = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        lost += tree->gone.slot[slots[at]];
+    }
+    return (lost == 0u) ? 0u : ((lost < count) ? 1u : 2u);
+}
+
 // The changes of the lines of the animations and of their keys
 static void tree_animations_changed(TreeDelete *tree)
 {
@@ -448,8 +463,14 @@ static void tree_animations_changed(TreeDelete *tree)
                 at = next;
                 continue;
             }
-            const int lost =
-                tree_key_lost(tree, key) || ((tree->args->keys_read != NULL) && (tree->args->keys_read[at] != 0u));
+            const int foldered = key->timeline == REDDO2D_TIMELINE_FOLDER;
+            const unsigned int parted = foldered ? tree_folder_lost(tree, key) : 0u;
+            const int gone = foldered ? (parted == 2u) : tree_key_lost(tree, key);
+            const int lost = gone || ((tree->args->keys_read != NULL) && (tree->args->keys_read[at] != 0u));
+            if (!lost && (parted != 0u))
+            {
+                tree_change_put(tree, (TreeChange){.line = key->line, .kind = TREE_FOLDER, .place = at});
+            }
             unsigned int weights = REDDO2D_NONE;
             for (unsigned int one = 0u; !lost && (key->timeline == REDDO2D_TIMELINE_DEFORM) && (one < tree->weighted);
                  one += 1u)
@@ -781,6 +802,20 @@ static void tree_order_put(const TreeDelete *tree, const TreeChange *change)
     draw_order_put(skeleton, order, slots, count, tree->args->out, &lines);
 }
 
+// the key of a folder of `change` onto `out`, with the slots that stay
+static void tree_folder_put(const TreeDelete *tree, const TreeChange *change)
+{
+    const Reddo2dSkeleton *const skeleton = tree->args->skeleton_read;
+    const Reddo2dKey *const key = &skeleton->keys[change->place];
+    const char *names[REDDO2D_SLOTS];
+    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
+    {
+        names[slot] = (tree->gone.slot[slot] == 0u) ? skeleton->slots[slot].name : NULL;
+    }
+    draw_order_folder_written((const unsigned char *)key->name, (unsigned int)key->value[REDDO2D_FOLDER_COUNT], names,
+                              tree->args->out);
+}
+
 // The change `change` at the byte `at`. The byte past the text that it takes goes into `to_out`. The answer is the
 // count of the lines of that text
 static unsigned int tree_change_written(TreeDelete *tree, const TreeChange *change, unsigned int at,
@@ -824,6 +859,10 @@ static unsigned int tree_change_written(TreeDelete *tree, const TreeChange *chan
     if (change->kind == TREE_ORDER)
     {
         tree_order_put(tree, change);
+    }
+    if (change->kind == TREE_FOLDER)
+    {
+        tree_folder_put(tree, change);
     }
     if (change->kind == TREE_WEIGHTS)
     {

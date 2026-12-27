@@ -54,6 +54,9 @@
 
 // the place of the record of the draw order, past those of the events
 #define REDDO2D_DOPESHEET_DRAW_ORDER REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVENT + 1u, 0u)
+// The place of the record of a folder of the draw order, after that of the draw order. `key_` is the place of its first
+// key in the table of keys
+#define REDDO2D_DOPESHEET_FOLDER(key_) (REDDO2D_DOPESHEET_DRAW_ORDER + 1u + (key_))
 
 typedef struct Reddo2dDopesheetCfg Reddo2dDopesheetCfg;
 
@@ -157,7 +160,8 @@ typedef struct
 // full table holds the rows and the keys that fit
 //
 // The keys of the draw order have one row, a record at REDDO2D_DOPESHEET_DRAW_ORDER with the name Draw Order. It has
-// the line of its first key, and it does not expand.
+// the line of its first key, and it does not expand. So does the row of each folder of the draw order, at
+// REDDO2D_DOPESHEET_FOLDER, with the path of the folder after the name.
 //
 // `ranks_read` has a number for each of the REDDO2D_BONES bones, each number once, and the bones go in the order of
 // their numbers. NULL gives the order of the bones
@@ -250,6 +254,10 @@ int reddo2d_dopesheet_tinted(const Reddo2dDopesheetCfg *args);
 // `slot` that moves. The answer is 1, or 0 where the order does not hold each `slot` once or a room is full
 // (dopesheet_order.c)
 int reddo2d_dopesheet_ordered(const Reddo2dDopesheetCfg *args);
+// The order of the slots of one folder keyed at the frame `frame`, as `ordered` keys the whole draw order. `order_read`
+// has the `slots` slots of the folder, the back first, and the key moves no other `slot`. The answer is 1, or 0 where a
+// `slot` is there twice or a room is full (dopesheet_order.c)
+int reddo2d_dopesheet_foldered(const Reddo2dDopesheetCfg *args);
 // A key of the event `event` of `skeleton_read`, at the frame `frame` of the animation `animation`. `amounts_read` has
 // the values of the key at the places REDDO2D_EVENT_INT to REDDO2D_EVENT_BALANCE, and `string_read` its string,
 // `string_length` bytes. The key holds each of them, the volume and the balance only for an event with an audio path.
@@ -420,6 +428,7 @@ struct Reddo2dDopesheetCfg
     unsigned int inherit;
     const float *numbers_read;
     const unsigned int *order_read;
+    unsigned int slots;
     unsigned int event;
     unsigned int constraint;
     const double *amounts_read;
@@ -454,11 +463,12 @@ typedef struct
     int (*faded)(const Reddo2dDopesheetCfg *args);
     int (*tinted)(const Reddo2dDopesheetCfg *args);
     int (*ordered)(const Reddo2dDopesheetCfg *args);
+    int (*foldered)(const Reddo2dDopesheetCfg *args);
     int (*evented)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, taken, written, tool, keyed, valued, handled, curved, shaped, pasted, onto,
                    offset, adjusted, deformed, attached, inherited, separated, colored, faded, tinted, ordered,
-                   evented);
+                   foldered, evented);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
 
@@ -482,6 +492,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .faded = reddo2d_dopesheet_faded,
     .tinted = reddo2d_dopesheet_tinted,
     .ordered = reddo2d_dopesheet_ordered,
+    .foldered = reddo2d_dopesheet_foldered,
     .evented = reddo2d_dopesheet_evented,
 };
 

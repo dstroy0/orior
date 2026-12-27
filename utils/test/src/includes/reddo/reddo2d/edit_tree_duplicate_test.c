@@ -59,6 +59,7 @@ static const char s_whole[] = "skeleton t\n"
                               "root.body.deform(copy skin red)\n"
                               "vertices 0 1\n"
                               "root.rail.draworder(-3)\n"
+                              "draworder root.arm.hand.glove root.rail\n"
                               "event step\n"
                               "time 0.5\n"
                               "root.arm.hand.rotate(deg 20) curve stepped\n"
@@ -127,6 +128,10 @@ static unsigned int attached(const char *name, const char *skin, unsigned int ki
     return found;
 }
 
+// the folder of the copies, and the new folder that takes them, NULL for none
+static const char *s_folder;
+static const char *s_folder_made;
+
 // The `count` nodes at `nodes` copied in the text of the check: 1 where the change goes and the new text reads
 static int copied(const unsigned int *nodes, unsigned int count, unsigned int options)
 {
@@ -137,7 +142,8 @@ static int copied(const unsigned int *nodes, unsigned int count, unsigned int op
     PlatformArray *const pieces = pieces_begun();
     if (!EMBED_CALL(reddo2d_edit_tree.duplicated, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton, .text = s_text,
                     .length = s_length, .nodes_read = nodes, .names_out = s_names, .nodes = count, .options = options,
-                    .out = &out, .places_out = places, .pieces_out = pieces, .owner = g_view_owner))
+                    .folder_read = s_folder, .folder_made = s_folder_made, .out = &out, .places_out = places,
+                    .pieces_out = pieces, .owner = g_view_owner))
     {
         return 0;
     }
@@ -162,8 +168,8 @@ static int copied(const unsigned int *nodes, unsigned int count, unsigned int op
                          PLATFORM_TIER_MOVABLE);
     cli_check(EMBED_CALL(reddo2d_edit_tree.duplicated, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
                          .lines = pieces_line_read, .context = &lines, .nodes_read = nodes, .names_out = s_names,
-                         .nodes = count, .options = options, .out = &own, .places_out = places, .pieces_out = &s_own,
-                         .owner = g_view_owner) &&
+                         .nodes = count, .options = options, .folder_read = s_folder, .folder_made = s_folder_made,
+                         .out = &own, .places_out = places, .pieces_out = &s_own, .owner = g_view_owner) &&
                   pieces_same(pieces, s_change, &s_own, s_asked),
               "the copies from the lines that the edit asks for have the same pieces");
     platform_array_ended(&s_own);
@@ -204,6 +210,8 @@ static void bone_checked(void)
               "the keys of the bones have copies, and those of a constraint have none without the option");
     cli_check(said("root.rail.draworder(-4)\n") && !said("root.rail.draworder(-3)\n"),
               "a key of the draw order takes the new slots");
+    cli_check(said("draworder root.arm.hand.glove root.arm2.hand.glove root.rail\n"),
+              "a key of a folder takes the copy of a slot right over the slot");
     (void)begun(s_whole);
     cli_check(copied_one(named("root.arm"), REDDO2D_DUPLICATE_CONSTRAINTS | REDDO2D_DUPLICATE_KEYS) &&
                   said("root.arm2.reach.mix(1 0 true false false)\n"),
@@ -282,6 +290,29 @@ static void taken_checked(void)
 }
 
 // a copy of a bone with one key of a long animation. The setup and the lines of that key come in alone
+// The copies of the slots of a folder of the draw order with keys. The copy of the whole folder has keys of its own
+static void folder_checked(void)
+{
+    static const char s_hair[] = "skeleton t\nfps 10\nbone root\nslot root.a\nslot root.hair/b\nslot root.hair/c\n"
+                                 "animation go\ntime 0\ndraworder root.hair/c root.hair/b\n"
+                                 "draworder root.a root.hair/b\nend\n";
+    (void)begun(s_hair);
+    const unsigned int both[2] = {named("root.hair/b"), named("root.hair/c")};
+    s_folder = "hair/";
+    s_folder_made = "hair2/";
+    cli_check(copied(both, 2u, 0u) &&
+                  said("time 0\ndraworder root.hair/c root.hair/b\ndraworder root.hair2/c root.hair2/b\n"
+                       "draworder root.a root.hair/b\nend\n"),
+              "a copy of a folder of slots has a key for each key of the folder");
+    s_folder = NULL;
+    s_folder_made = NULL;
+    (void)begun(s_hair);
+    cli_check(copied(both, 2u, 0u) &&
+                  said("draworder root.hair/c root.hair/c2 root.hair/b root.hair/b2\ndraworder root.a root.hair/b "
+                       "root.hair/b2\n"),
+              "a copy in the same folder goes into each key of the folder");
+}
+
 static void long_checked(void)
 {
     Reddo2dSkeleton skeleton;
@@ -313,6 +344,7 @@ int program_main(int word_count, char **words)
     attachment_checked();
     others_checked();
     taken_checked();
+    folder_checked();
     long_checked();
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no duplicate needs a read of the whole text");
     return cli_on_check();

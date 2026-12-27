@@ -9,10 +9,10 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // The group of the sequence keys of the first attachment. It comes after those of the constraints
-// (dopesheet_constraint.c), with their ten timelines
+// (dopesheet_constraint.c), with their eleven timelines
 #define SEQUENCE_GROUPS                                                                                                \
     (REDDO2D_KEY_GROUPS + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES + 1u +           \
-     REDDO2D_EVENTS + (REDDO2D_CONSTRAINTS * 10u))
+     REDDO2D_EVENTS + (REDDO2D_CONSTRAINTS * 11u))
 _Static_assert((SEQUENCE_GROUPS + REDDO2D_ATTACHMENTS) <=
                    (REDDO2D_KEY_GROUPS + (REDDO2D_BONES * REDDO2D_TOOLS) + 8192u),
                "dopesheet_sequence.c: the groups of the sequences stay under the groups of a paste");

@@ -195,7 +195,7 @@ static void text_begun(void)
     // the keys of the events and of the mixes leave some values to their records
     mmgr_line_put(&out,
                   "animation walk\ntime 0\nroot.arm.rotate(deg 5)\nroot.leg.rotate(deg 1)\nroot.body.draworder(1)\n"
-                  "root.leg.boot.draworder(-1)\nevent step\nevent ring int 2\n"
+                  "root.leg.boot.draworder(-1)\ndraworder root.leg.boot root.body\nevent step\nevent ring int 2\n"
                   "root.arm.reach.mix(0.4)\nroot.leg.follow.mix(1 0.5 0.5)\ntime 1\n"
                   "root.leg.rotate(deg 2)\nroot.arm.rotate(deg 9)\nend\nanimation run\ntime 0\n"
                   "root.leg.boot.attachment(box)\nroot.body.attachment(shape)\nroot.arm.hand.glove.deform(sheet)\n"

@@ -392,10 +392,12 @@ void pose_animation_put(const Reddo2dPoseCfg *args, const PoseMix *mix)
         const unsigned int line = keys[at].timeline;
         const int whole = (line == REDDO2D_TIMELINE_DRAWORDER) || (line == REDDO2D_TIMELINE_EVENT);
         const int attached = REDDO2D_TIMELINE_ATTACHED(line);
+        const int foldered = line == REDDO2D_TIMELINE_FOLDER;
         unsigned int end = at + 1u;
         // the deform keys and the sequence keys of one `slot` make a timeline for each attachment that they name
         while ((end < animation->keys) && (keys[end].timeline == line) &&
                (whole || ((keys[end].target == keys[at].target) &&
+                          (!foldered || (draw_order_folder_order(&keys[end], &keys[at]) == 0)) &&
                           ((!attached) || ((keys[end].skin == keys[at].skin) &&
                                            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = keys[end].name,
                                                       .other = keys[at].name, .cap = REDDO2D_CHAIN_BYTES))))))
@@ -413,6 +415,14 @@ void pose_animation_put(const Reddo2dPoseCfg *args, const PoseMix *mix)
         if (line == REDDO2D_TIMELINE_DRAWORDER)
         {
             pose_orders_put(pose, keys, at, end, args->time);
+        }
+        else if (foldered)
+        {
+            // the slots of a folder with no key yet keep the order that the draw order gives them
+            if (key != REDDO2D_NONE)
+            {
+                draw_order_folder_put(&keys[key], skeleton->count.slots, pose->order);
+            }
         }
         else if ((key != REDDO2D_NONE) && (kind == REDDO2D_SKELETON_BONE))
         {

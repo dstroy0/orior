@@ -456,10 +456,11 @@ static void names_statement_put(TreeNames *names, StatementLine line, unsigned i
     }
 }
 
-// the changes of a line of an animation: an event or a key
+// the changes of a line of an animation: an event, a key of a folder of the draw order, or a key with a chain
 static void names_animated_put(TreeNames *names, StatementLine line)
 {
-    if (!statement_begins(line, "event"))
+    const int foldered = statement_begins(line, "draworder");
+    if (!foldered && !statement_begins(line, "event"))
     {
         names_key_put(names, line);
         return;
@@ -468,7 +469,13 @@ static void names_animated_put(TreeNames *names, StatementLine line)
     unsigned int count = 0u;
     if ((statement_words_split(line.text, line.length, words, &count) == REDDO2D_READ) && (count > 1u))
     {
-        (void)names_word_named(names, line, words[1], 1u << REDDO2D_SKELETON_EVENT);
+        // an event has its name in the first word, and a key of a folder has the slots of the folder
+        const unsigned int named = foldered ? count : 2u;
+        const unsigned int kinds = foldered ? (1u << REDDO2D_SKELETON_SLOT) : (1u << REDDO2D_SKELETON_EVENT);
+        for (unsigned int at = 1u; at < named; at += 1u)
+        {
+            (void)names_word_named(names, line, words[at], kinds);
+        }
     }
 }
 
@@ -782,11 +789,28 @@ static void names_walked(void *context, TreeSpan span, int animated)
     }
 }
 
+int tree_names_foldered(const TreeNames *names, const Reddo2dKey *key)
+{
+    // the slots are bytes of the name of the key, each below REDDO2D_SLOTS
+    const unsigned char *const slots = (const unsigned char *)key->name;
+    const unsigned int count = (unsigned int)key->value[REDDO2D_FOLDER_COUNT];
+    int renamed = 0;
+    for (unsigned int at = 0u; !renamed && (at < count); at += 1u)
+    {
+        renamed = tree_names_new(names, REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, slots[at])) != NULL;
+    }
+    return renamed;
+}
+
 // 1 where the statement of the key `key` has a name that is new. That is the chain of its target, or its attachment
 // with the skin
 static int names_key_new(const void *context, const Reddo2dKey *key)
 {
     const TreeNames *const names = (const TreeNames *)context;
+    if (key->timeline == REDDO2D_TIMELINE_FOLDER)
+    {
+        return tree_names_foldered(names, key);
+    }
     const unsigned int slot = REDDO2D_SKELETON_INDEX(key->target);
     const int slotted = REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_SLOT;
     const int attached = slotted && (names->slot_named[slot] != 0u);

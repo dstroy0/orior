@@ -168,9 +168,10 @@ static int skeleton_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *othe
 
 // the timelines of the check, each a statement of a key with one number or a second one
 static const char *const s_timelines[] = {
-    "a.rotate(deg ",        "a.translate(px ", "b.rotate(deg ",  "b.scale(",         "c.shear(deg ", "a.s.alpha(",
-    "a.s.attachment(sheet", "a.s.draworder(",  "a.t.draworder(", "a.s.deform(sheet", "event beat"};
-#define CHECK_TIMELINES 11u
+    "a.rotate(deg ", "a.translate(px ",      "b.rotate(deg ",  "b.scale(",       "c.shear(deg ",
+    "a.s.alpha(",    "a.s.attachment(sheet", "a.s.draworder(", "a.t.draworder(", "a.s.deform(sheet",
+    "event beat",    "draworder a.t a.s",    "draworder a.t"};
+#define CHECK_TIMELINES 13u
 
 // A curve of its own or a state at random onto `out`, for a key at `time` with `curves` curves. The next key stands at
 // most a frame of 0.1 seconds later, and the handles lie inside that
@@ -208,7 +209,7 @@ static void key_put(VerbaLinea *out, unsigned int timeline, double time)
     }
     else
     {
-        mmgr_line_put(out, (timeline == 7u) ? "1)" : ((timeline == 8u) ? "-1)" : ((timeline == 10u) ? "" : ")")));
+        mmgr_line_put(out, (timeline == 7u) ? "1)" : ((timeline == 8u) ? "-1)" : ((timeline >= 10u) ? "" : ")")));
         const int strings = s_strings && (timeline == 10u) && (random_below(2u) == 0u);
         mmgr_line_put(out, strings ? " string \"heel " : "");
         mmgr_line_put(out, strings ? ((random_below(2u) == 0u) ? "left\"" : "right foot\"") : "");

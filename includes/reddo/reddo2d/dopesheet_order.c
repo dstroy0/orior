@@ -6,7 +6,10 @@
 // a move of 0.
 //
 // The order of the setup pose is the order of the `slot` statements in the text. A new order puts the statements in
-// their new order on the same lines. Each key of the draw order keeps its order, and thus takes new moves
+// their new order on the same lines. Each key of the draw order keeps its order, and thus takes new moves.
+//
+// A key of a folder is one statement with the slots of the folder in their order. It names each of them, and thus a new
+// order of the setup pose leaves it as it is
 #include "dopesheet_internal.h"
 
 #include "draw_order.h"
@@ -43,6 +46,79 @@ int reddo2d_dopesheet_ordered(const Reddo2dDopesheetCfg *args)
     }
     // the draw order has one timeline in an animation, past those of the color keys (dopesheet_color.c)
     entry->group = REDDO2D_KEY_GROUPS + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES;
+    // the order changes at its key, and so its key has no curve
+    entry->curves = 0u;
+    return 1;
+}
+
+// The group of the first new timeline of a folder. It comes after those of the sequences (dopesheet_sequence.c)
+#define FOLDER_GROUPS                                                                                                  \
+    (REDDO2D_KEY_GROUPS + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES + 1u +           \
+     REDDO2D_EVENTS + (REDDO2D_CONSTRAINTS * 11u) + REDDO2D_ATTACHMENTS)
+_Static_assert((FOLDER_GROUPS + REDDO2D_SLOTS) <= (REDDO2D_KEY_GROUPS + (REDDO2D_BONES * REDDO2D_TOOLS) + 8192u),
+               "dopesheet_order.c: the groups of the folders stay under the groups of a paste");
+
+// whether the key `key` is a key of the folder of the put, whose slots are those of the key `from_read`
+static int dopesheet_folder_hit(const Reddo2dDopesheetCfg *args, const Reddo2dKey *key)
+{
+    return (key->timeline == REDDO2D_TIMELINE_FOLDER) && (draw_order_folder_order(key, args->from_read) == 0);
+}
+
+// the statement of the folder of the put
+static int dopesheet_folder_statement(const Reddo2dDopesheetCfg *args, VerbaLinea *out, unsigned int *lines)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const char *names[REDDO2D_SLOTS];
+    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
+    {
+        names[slot] = skeleton->slots[slot].name;
+    }
+    // the slots are bytes of the name of the key
+    draw_order_folder_written((const unsigned char *)args->from_read->name, args->slots, names, out);
+    *lines = 1u;
+    return mmgr_line_ok(out) ? 1 : 0;
+}
+
+int reddo2d_dopesheet_foldered(const Reddo2dDopesheetCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    Reddo2dKey made = {.timeline = REDDO2D_TIMELINE_FOLDER};
+    made.value[REDDO2D_FOLDER_COUNT] = (double)args->slots;
+    int whole = (args->slots <= skeleton->count.slots) && (skeleton->fps > 0.0);
+    for (unsigned int at = 0u; whole && (at < args->slots); at += 1u)
+    {
+        whole = args->order_read[at] < skeleton->count.slots;
+        // the place of a `slot` is below REDDO2D_SLOTS, which one byte holds
+        made.name[at] = (char)(unsigned char)args->order_read[at];
+    }
+    if (!whole || !draw_order_folder_made(&made))
+    {
+        return 0;
+    }
+    Reddo2dDopesheetCfg own = *args;
+    own.from_read = &made;
+    Reddo2dDopesheetEntry *const entry =
+        dopesheet_key_placed(&own, dopesheet_folder_hit, dopesheet_folder_statement, REDDO2D_TIMELINE_FOLDER);
+    if (entry == NULL)
+    {
+        return 0;
+    }
+    // The timeline of a folder is the place of its first key in the animation. With no key yet it has a group of its
+    // own, after those that the other new folders of the take have
+    unsigned int group = FOLDER_GROUPS;
+    for (unsigned int at = 0u; at < *args->entries_count_out; at += 1u)
+    {
+        const Reddo2dDopesheetEntry *const one = &args->entries[at];
+        const int beside = (one != entry) && (one->timeline == REDDO2D_TIMELINE_FOLDER) && (one->group >= group);
+        group = beside ? (one->group + 1u) : group;
+    }
+    const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
+    for (unsigned int key = animation->keys; key > 0u; key -= 1u)
+    {
+        const unsigned int place = animation->first_key + key - 1u;
+        group = dopesheet_folder_hit(&own, &skeleton->keys[place]) ? place : group;
+    }
+    entry->group = group;
     // the order changes at its key, and so its key has no curve
     entry->curves = 0u;
     return 1;

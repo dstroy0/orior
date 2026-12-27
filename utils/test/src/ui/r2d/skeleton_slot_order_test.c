@@ -96,6 +96,75 @@ static void orders_used(const Reddo2dSkeleton *skeleton, void *context)
               "no slot has no new number");
 }
 
+// `go` turns the slots b, c and d at the frame 1, and c and d, a folder in that folder, at the frame 2
+static const char s_folders[] = "skeleton o\nfps 10\nbone root\nslot root.a\nslot root.b\nslot root.c\nslot root.d\n"
+                                "animation go\ntime 0.1\ndraworder root.d root.c root.b\ntime 0.2\n"
+                                "draworder root.d root.c\ntime 0.3\nroot.a.draworder(3)\nend\n";
+
+// the bits of the slots b, c and d, and of the slots c and d
+static const unsigned long long s_outer[R2D_SKELETON_SLOT_ORDER_WORDS] = {14ULL};
+static const unsigned long long s_inner[R2D_SKELETON_SLOT_ORDER_WORDS] = {12ULL};
+
+static void folders_used(const Reddo2dSkeleton *skeleton, void *context)
+{
+    *(int *)context = 1;
+    R2dSkeletonSlotMove moves[8];
+    unsigned int order[REDDO2D_SLOTS] = {0u};
+    unsigned int folders[REDDO2D_SLOTS] = {0u};
+    unsigned int slots[REDDO2D_SLOTS] = {0u};
+    unsigned int found = 0u;
+    R2dSkeletonSlotOrderCfg read = {.skeleton_read = skeleton,
+                                    .moves_out = moves,
+                                    .room = 8u,
+                                    .moves_read = moves,
+                                    .slots = 4u,
+                                    .order_out = order,
+                                    .slots_out = slots,
+                                    .folders_out = folders,
+                                    .folders_count_out = &found};
+    read.count = r2d_skeleton_slot_order.keys(&read);
+    cli_check((read.count == 6u) && (moves[0].folder == 0u) && (moves[1].folder == 1u) && (moves[1].slot == 3u) &&
+                  (moves[4].folder == 2u) && (moves[5].places == 1LL),
+              "a key of a folder gives a move for each of its slots, and the outer folder comes first");
+    read.place = REDDO2D_DOPESHEET_PARTS;
+    r2d_skeleton_slot_order.shown(&read);
+    cli_check(ordered(order, (const unsigned int[4]){0u, 3u, 2u, 1u}, 4u), "a key of a folder turns its slots");
+    read.place = 3u * REDDO2D_DOPESHEET_PARTS;
+    r2d_skeleton_slot_order.shown(&read);
+    cli_check(ordered(order, (const unsigned int[4]){3u, 2u, 1u, 0u}, 4u),
+              "the draw order moves the slots, and the folders keep their order in it");
+    read.bits_read = s_inner;
+    read.place = 2u * REDDO2D_DOPESHEET_PARTS;
+    cli_check(r2d_skeleton_slot_order.keyed(&read), "a folder with a key at a place is keyed there");
+    read.bits_read = s_outer;
+    cli_check(!r2d_skeleton_slot_order.keyed(&read), "a folder in it does not key the outer one");
+
+    // c and d change places
+    static const unsigned int s_turned[4] = {0u, 2u, 3u, 1u};
+    read.order_read = s_turned;
+    read.keying = R2D_SKELETON_SLOT_ORDER_NEEDED;
+    cli_check(!r2d_skeleton_slot_order.needed(&read) && (found == 2u) && (folders[0] == 1u) && (folders[1] == 2u),
+              "a change in a folder with keys needs the keys of the folders alone");
+    read.folder = 2u;
+    cli_check((r2d_skeleton_slot_order.folder(&read) == 2u) && ordered(slots, (const unsigned int[2]){2u, 3u}, 2u),
+              "the key of a folder has its slots in the new order");
+    read.keying = R2D_SKELETON_SLOT_ORDER_FOLDER;
+    cli_check(!r2d_skeleton_slot_order.needed(&read) && (found == 1u) && (folders[0] == 2u),
+              "a press on the outer folder keys the folder in it that shows another order");
+    read.keying = R2D_SKELETON_SLOT_ORDER_WHOLE;
+    cli_check(r2d_skeleton_slot_order.needed(&read) && (found == 2u), "a press on Draw Order keys the whole order too");
+    static const unsigned int s_front[4] = {3u, 2u, 0u, 1u};
+    read.order_read = s_front;
+    read.keying = R2D_SKELETON_SLOT_ORDER_NEEDED;
+    cli_check(r2d_skeleton_slot_order.needed(&read) && (found == 0u),
+              "a change outside the folders needs a key of the whole order");
+    r2d_skeleton_slot_order.shown(&read);
+    read.order_read = s_turned;
+    cli_check(r2d_skeleton_slot_order.joined(&read) && ordered(order, (const unsigned int[4]){0u, 2u, 3u, 1u}, 4u) &&
+                  !r2d_skeleton_slot_order.joined(&read),
+              "the slots of a folder take the order of another one in their own places");
+}
+
 static R2dSkeletonSeparate s_before;
 static R2dSkeletonSeparate s_after;
 
@@ -141,5 +210,6 @@ int program_main(int word_count, char **words)
     (void)pool_made(1u << 26u);
     text_used(orders_used, s_text, sizeof(s_text) - 1u);
     text_used(separates_used, s_text, sizeof(s_text) - 1u);
+    text_used(folders_used, s_folders, sizeof(s_folders) - 1u);
     return cli_on_check();
 }

@@ -112,12 +112,15 @@ static int copy_named(const TreeCopies *copies, const char *source, size_t front
     if ((slot == REDDO2D_NONE) && (folder != NULL) &&
         EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = source + front, .other = folder, .cap = REDDO2D_CHAIN_BYTES))
     {
-        // the copy keeps its name in the new folder
-        VerbaLinea line = mmgr_line_over(made, REDDO2D_CHAIN_BYTES);
+        // The copy keeps its name in the new folder. `made` can be a row of the names that the look for the name reads
+        char whole[REDDO2D_CHAIN_BYTES];
+        VerbaLinea line = mmgr_line_over(whole, sizeof(whole));
         mmgr_line_put_n(&line, source, front);
         mmgr_line_put(&line, copies->names->args->folder_made);
         mmgr_line_put(&line, source + front + tree_names_length(folder));
-        return (mmgr_line_finish(&line) != 0u) && copy_vacant(copies, made);
+        const int free = (mmgr_line_finish(&line) != 0u) && copy_vacant(copies, whole);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = made, .src = free ? whole : "", .cap = REDDO2D_CHAIN_BYTES);
+        return free;
     }
     char stem[REDDO2D_CHAIN_BYTES];
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = stem, .src = source, .cap = sizeof(stem));
@@ -578,6 +581,35 @@ typedef struct
 
 static void copy_walked(TreeCopies *copies, unsigned int at, unsigned int to, unsigned int number, int animated);
 
+// The key `line` of a folder of the draw order, of the number `number`, with the copies of its slots. A copy in the
+// folder of its source goes right over the source. The copies of a whole folder stand in a folder of their own. They
+// take a key of their own after that of the source
+static void copy_folder_put(TreeCopies *copies, StatementLine line, unsigned int number)
+{
+    TreeNames *const names = copies->names;
+    StatementWord words[REDDO2D_WORDS];
+    unsigned int count = 0u;
+    const int split = statement_words_split(line.text, line.length, words, &count) == REDDO2D_READ;
+    const int apart = names->args->folder_read != NULL;
+    // the first word is that of the key
+    if (!split || (names->line.count == 0u) || (apart && ((names->line.count + 1u) != count)))
+    {
+        return;
+    }
+    const unsigned int next = edit_text_next(&names->edit, &line);
+    tree_names_opened(names, line.at, number, next, number + 1u);
+    if (apart)
+    {
+        edit_text_put(&names->edit, line.at, next);
+    }
+    for (unsigned int part = 0u; !apart && (part < names->line.count); part += 1u)
+    {
+        names->line.part[part].from = names->line.part[part].to;
+        names->line.part[part].how = TREE_PART_ADDED;
+    }
+    tree_names_line_put(names, line);
+}
+
 // The block `block` of an animation once more after its `end`. That is the line `end` of the number `number`. The
 // copy has its new name, and its keys take the copies that the keys of its source take
 static void copy_block_put(TreeCopies *copies, CopyBlock block, StatementLine end, unsigned int number)
@@ -620,6 +652,10 @@ static void copy_walked(TreeCopies *copies, unsigned int at, unsigned int to, un
             {
                 copy_order_put(copies, order);
             }
+        }
+        else if (said && animated && statement_begins(line, "draworder"))
+        {
+            copy_folder_put(copies, line, number);
         }
         else if (copy_line_taken(copies, animated))
         {
@@ -684,6 +720,10 @@ static int copy_key_taken(const void *context, const Reddo2dKey *key)
     if (key->timeline == REDDO2D_TIMELINE_DRAWORDER)
     {
         return copies->orders != 0u;
+    }
+    if (key->timeline == REDDO2D_TIMELINE_FOLDER)
+    {
+        return tree_names_foldered(copies->names, key);
     }
     switch (kind)
     {
