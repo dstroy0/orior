@@ -73,7 +73,8 @@ unsigned int svg_paint_cover_made(SvgPaint *paint, VectorOutline *outline, unsig
     const unsigned int height = (unsigned int)box[3];
     paint_reached(paint, (unsigned int)box[0], (unsigned int)box[1], (unsigned int)box[0] + width,
                   (unsigned int)box[1] + height);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = paint->cover, .val = 0, .bytes = (size_t)width * height * sizeof(float));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = paint->cover, .val = 0,
+               .bytes = (embed_word)width * height * sizeof(float));
     EMBED_CALL(vector_cover.fill, VectorCfg, .outline_read = outline, .rule = rule, .cover = paint->cover,
                .width = width, .height = height, .counts = paint->counts, .work = paint->work->fill,
                .scratch = paint->work->scratch);
@@ -91,9 +92,9 @@ EMBED_INLINE embed_u32 paint_share(float cover, float alpha)
 EMBED_INLINE void paint_span(const float *cover, unsigned int width, unsigned int *span)
 {
     // a cover of 0 is four clear bytes
-    const size_t bytes = (size_t)width * sizeof(float);
-    const size_t clear = EMBED_CALL(memor.run, MemoriaCfg, .src = cover, .bytes = bytes, .val = 0u);
-    const size_t clear_end =
+    const embed_word bytes = (embed_word)width * sizeof(float);
+    const embed_word clear = EMBED_CALL(memor.run, MemoriaCfg, .src = cover, .bytes = bytes, .val = 0u);
+    const embed_word clear_end =
         (clear == bytes) ? 0u : EMBED_CALL(memor.run_last, MemoriaCfg, .src = cover, .bytes = bytes, .val = 0u);
     // a row holds fewer columns than an unsigned int counts
     span[0] = (unsigned int)(clear / sizeof(float));
@@ -148,7 +149,7 @@ static void paint_covered(SvgPaint *paint, VectorOutline *outline, unsigned int 
     for (unsigned int down = 0u; down < (unsigned int)box[3]; down += 1u)
     {
         const unsigned int y = (unsigned int)box[1] + down;
-        const float *const covers = paint->cover + ((size_t)down * width);
+        const float *const covers = paint->cover + ((embed_word)down * width);
         unsigned int span[2];
         paint_span(covers, width, span);
         const int image = (source->kind == PAINT_PATTERN) && (source->pattern.smooth == 1u);
@@ -170,7 +171,7 @@ static void paint_covered(SvgPaint *paint, VectorOutline *outline, unsigned int 
             paint->row[across] = (share == 0u) ? 0u : svg_pixel_scaled(color, share);
         }
         EMBED_CALL(compositor_over, CompositorOverCfg,
-                   .target = layer + ((size_t)y * paint->width) + (unsigned int)box[0] + span[0],
+                   .target = layer + ((embed_word)y * paint->width) + (unsigned int)box[0] + span[0],
                    .source = paint->row + span[0], .count = (span[1] > span[0]) ? (span[1] - span[0]) : 0u);
     }
 }
@@ -404,7 +405,7 @@ static void paint_raster_put(const SvgPaint *paint, Raster *raster, unsigned int
     const unsigned int width = (unsigned int)(paint->right - paint->left);
     for (unsigned int y = (unsigned int)paint->top; y < (unsigned int)paint->bottom; y += 1u)
     {
-        const size_t start = ((size_t)y * raster->width) + (unsigned int)paint->left;
+        const embed_word start = ((embed_word)y * raster->width) + (unsigned int)paint->left;
         if (premultiplied != 0u)
         {
             EMBED_CALL(compositor_over, CompositorOverCfg, .target = raster->pixels + start, .source = pixels + start,
@@ -462,7 +463,7 @@ unsigned int reddo2d_svg_boxed(const Reddo2dSvgPaintCfg *args)
     float most[2] = {0.0f, 0.0f};
     unsigned int found = 0u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->box_out, .val = 0, .bytes = 4u * sizeof(float));
-    void *const cell = g_platform_guard->temporary_buf_alloc((size_t)svg_work_bytes(document), args->owner);
+    void *const cell = g_platform_guard->temporary_buf_alloc((embed_word)svg_work_bytes(document), args->owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -568,7 +569,7 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
     void *const room_cell =
         roomed ? NULL
                : g_platform_guard->temporary_buf_alloc(
-                     (size_t)reddo2d_svg_room(args->document_read, raster->width, raster->height), owner);
+                     (embed_word)reddo2d_svg_room(args->document_read, raster->width, raster->height), owner);
     // Explicit cast takes the room of the caller, or the cell, as its bytes
     unsigned char *const room = (unsigned char *)(roomed ? args->room : room_cell);
     if (room == NULL)
@@ -577,8 +578,8 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
     }
     paint.work = svg_work_laid(args->document_read, room);
     // Explicit casts take the place after the work as the cover, and the place after the cover as the row
-    paint.cover = (float *)(void *)(room + (size_t)svg_work_bytes(args->document_read));
-    paint.row = (embed_u32 *)(void *)(paint.cover + ((size_t)raster->width * raster->height));
+    paint.cover = (float *)(void *)(room + (embed_word)svg_work_bytes(args->document_read));
+    paint.row = (embed_u32 *)(void *)(paint.cover + ((embed_word)raster->width * raster->height));
     paint.counts = (unsigned char *)(paint.row + raster->width);
     // The first layer is the ground of the paint, and the stack starts at it. A clear raster is its own ground, as a
     // paint over clear pixels is the paint itself

@@ -94,17 +94,17 @@ void gaussian_inverse_release(GaussianLoaded *loaded)
 int gaussian_inverse_run(const GaussianLoaded *loaded, const unsigned int *atoms, unsigned int lanes,
                          unsigned int *host_out, unsigned int *device_out, EngineError *error)
 {
-    const size_t out_bytes = (size_t)lanes * loaded->layout.out_limbs * sizeof(unsigned int);
+    const embed_word out_bytes = (embed_word)lanes * loaded->layout.out_limbs * sizeof(unsigned int);
     const CycleRecordHostRequest host = {
         &loaded->layout, {atoms, NULL, NULL}, {lanes, 0ULL, 0ULL}, NULL, lanes, host_out, error};
     const int host_ran = cycle_record_run_host(&host) == (long)lanes;
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
     const int placed =
-        (platform_device_room_taken((size_t)lanes * 2u * sizeof(unsigned int), platform_place_g_program_owner, 1,
+        (platform_device_room_taken((embed_word)lanes * 2u * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                     (void **)&device_atoms)) &&
         (platform_device_room_taken(out_bytes, platform_place_g_program_owner, 1, (void **)&device_record)) &&
-        (platform_device_crossed_into(device_atoms, atoms, (size_t)lanes * 2u * sizeof(unsigned int)));
+        (platform_device_crossed_into(device_atoms, atoms, (embed_word)lanes * 2u * sizeof(unsigned int)));
     int device_ran = 0;
     if (placed != 0)
     {

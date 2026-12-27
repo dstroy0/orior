@@ -13,7 +13,7 @@ typedef struct
 {
     const char *const *words;
     char *output;
-    size_t capacity;
+    embed_word capacity;
     const char *folder;
 } RetentionPartCtx;
 
@@ -23,7 +23,7 @@ EMBED_INLINE int query_output_get(const RetentionPartCtx *args)
 {
     const char *const *words = args->words;
     char *output = args->output;
-    size_t capacity = args->capacity;
+    embed_word capacity = args->capacity;
     PlatformProgram process;
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &process, .words = words,
                     .folder = NULL, .output = QUERY_OUTPUT_PIPED))
@@ -61,7 +61,7 @@ int query_on_the_part(const QueryRetentionRootCtx *args)
     }
     // the lines as the call writes the root, in a cell of their size. Where the pool refuses the cell, the answer is
     // that a program is there. Thus no run passes for one that the part let go
-    const size_t size = cellul.len(&(CatenaFinitaCfg){.src = args->apps, .cap = POOL_BYTES});
+    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->apps, .cap = POOL_BYTES});
     char *const plain = g_platform_guard->temporary_buf_alloc(size + 1u, g_query_owner);
     if (plain == NULL)
     {
@@ -211,7 +211,7 @@ void query_crystals(const QueryRetentionContextOwnCtx *args)
     int newest = 1;
     for (unsigned int at = 0u; at < runs; at += 1u)
     {
-        const size_t length = cellul.len(&(CatenaFinitaCfg){.src = paths[at], .cap = POOL_BYTES});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = paths[at], .cap = POOL_BYTES});
         if ((length < 4u) ||
             (!cellul.eq(&(CatenaFinitaCfg){.src = paths[at] + length - 4u, .other = ".qry", .cap = POOL_BYTES})))
         {
@@ -266,9 +266,9 @@ void query_crystals(const QueryRetentionContextOwnCtx *args)
         {
             EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = paths[at]);
             // the crystal's own line, its end trimmed, and the seconds it took
-            size_t len = cellul.len(&(CatenaFinitaCfg){.src = s_output, .cap = POOL_BYTES});
-            len = (size_t)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = s_output, .at = len,
-                                     .set = "\n\r");
+            embed_word len = cellul.len(&(CatenaFinitaCfg){.src = s_output, .cap = POOL_BYTES});
+            len = (embed_word)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = s_output,
+                                         .at = len, .set = "\n\r");
             mmgr_line_put_max(&line, s_output, len);
             mmgr_line_put(&line, ", in ");
             mmgr_line_decimal(&line, (query_now() - began) * 1000ULL, 0u);

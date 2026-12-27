@@ -111,8 +111,8 @@ EMBED_INLINE int cli_change_append(const WatchCtx *args)
     {
         return 0;
     }
-    memor.cpy(
-        &(MemoriaCfg){.dst = args->changes->text + args->changes->used, .src = args->path, .bytes = (size_t)length});
+    memor.cpy(&(MemoriaCfg){
+        .dst = args->changes->text + args->changes->used, .src = args->path, .bytes = (embed_word)length});
     args->changes->change[args->changes->count] = (CliChange){args->changes->used, args->type};
     args->changes->used += length;
     args->changes->count += 1u;

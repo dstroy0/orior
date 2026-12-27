@@ -19,11 +19,11 @@
 #endif
 #endif
 
-static const size_t CORPUS_LENGTHS[] = {4096u, 16384u, 65536u, 262144u, 1048576u, 4194304u};
+static const embed_word CORPUS_LENGTHS[] = {4096u, 16384u, 65536u, 262144u, 1048576u, 4194304u};
 
 #define NEEDLES_PER_ROW 32u
 
-static const size_t NEEDLE_LENGTHS[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
+static const embed_word NEEDLE_LENGTHS[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
 
 #define TIMED_TRIALS 5u
 
@@ -69,11 +69,11 @@ int program_main(int argc, char **argv)
     };
     static const CorpusType TYPES[] = {CORPUS_UNIFORM, CORPUS_SKEWED, CORPUS_PERIODIC};
 
-    const size_t arm_count = sizeof ARMS / sizeof ARMS[0];
-    const size_t type_count = sizeof TYPES / sizeof TYPES[0];
-    const size_t length_count = sizeof CORPUS_LENGTHS / sizeof CORPUS_LENGTHS[0];
-    const size_t needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
-    const size_t longest = CORPUS_LENGTHS[length_count - 1u];
+    const embed_word arm_count = sizeof ARMS / sizeof ARMS[0];
+    const embed_word type_count = sizeof TYPES / sizeof TYPES[0];
+    const embed_word length_count = sizeof CORPUS_LENGTHS / sizeof CORPUS_LENGTHS[0];
+    const embed_word needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
+    const embed_word longest = CORPUS_LENGTHS[length_count - 1u];
 
     embed_u8 *const corpus =
         (embed_u8 *)platform_cell_taken(longest, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -96,7 +96,7 @@ int program_main(int argc, char **argv)
         platform_cell_released(absent, platform_place_g_program_owner);
         return 2;
     }
-    const size_t absent_bytes = NEEDLE_LENGTHS[needle_count - 1u] * NEEDLES_PER_ROW;
+    const embed_word absent_bytes = NEEDLE_LENGTHS[needle_count - 1u] * NEEDLES_PER_ROW;
 
 #if ORIOR_COUNT_READS
     {
@@ -117,37 +117,37 @@ int program_main(int argc, char **argv)
     }
 #endif
 
-    for (size_t which = 0u; which < type_count; which += 1u)
+    for (embed_word which = 0u; which < type_count; which += 1u)
     {
-        for (size_t step = 0u; step < length_count; step += 1u)
+        for (embed_word step = 0u; step < length_count; step += 1u)
         {
-            const size_t corpus_len = CORPUS_LENGTHS[step];
+            const embed_word corpus_len = CORPUS_LENGTHS[step];
 
             bench_build_bytes(corpus, corpus_len, TYPES[which], CORPUS_SEED);
             bench_build_bytes(absent, absent_bytes, TYPES[which], ABSENT_SEED);
 
-            size_t distinct = 0u;
+            embed_word distinct = 0u;
             const double entropy = bench_collision_entropy(corpus, corpus_len, &distinct);
             const double rate = bench_predicted_rate(entropy, (double)ORIOR_ANCHORS);
 
-            for (size_t pick = 0u; pick < needle_count; pick += 1u)
+            for (embed_word pick = 0u; pick < needle_count; pick += 1u)
             {
-                const size_t needle_len = NEEDLE_LENGTHS[pick];
+                const embed_word needle_len = NEEDLE_LENGTHS[pick];
 
                 if (needle_len >= (corpus_len / 4u))
                 {
                     continue;
                 }
 
-                const size_t alignments = corpus_len - needle_len + 1u;
+                const embed_word alignments = corpus_len - needle_len + 1u;
 
-                const size_t needles = NEEDLES_PER_ROW;
+                const embed_word needles = NEEDLES_PER_ROW;
 
                 for (unsigned present = 0u; present <= 1u; present += 1u)
                 {
-                    size_t reference = 0u;
+                    embed_word reference = 0u;
 
-                    for (size_t draw = 0u; draw < needles; draw += 1u)
+                    for (embed_word draw = 0u; draw < needles; draw += 1u)
                     {
                         const embed_u8 *const needle = (present != 0u)
                                                            ? (corpus + ((draw * 977u) % (corpus_len - needle_len)))
@@ -156,13 +156,13 @@ int program_main(int argc, char **argv)
                         reference += orior_naive(corpus, corpus_len, needle, needle_len);
                     }
 
-                    for (size_t at = 0u; at < arm_count; at += 1u)
+                    for (embed_word at = 0u; at < arm_count; at += 1u)
                     {
-                        size_t found = 0u;
+                        embed_word found = 0u;
 
 #if ORIOR_COUNT_READS
                         orior_counters_reset();
-                        for (size_t draw = 0u; draw < needles; draw += 1u)
+                        for (embed_word draw = 0u; draw < needles; draw += 1u)
                         {
                             const embed_u8 *const needle = (present != 0u)
                                                                ? (corpus + ((draw * 977u) % (corpus_len - needle_len)))
@@ -189,7 +189,8 @@ int program_main(int argc, char **argv)
                             mmgr_line_put(output_line, ",");
                             mmgr_line_decimal(output_line, (unsigned long long)distinct, 1u);
                             mmgr_line_put(output_line, ",");
-                            mmgr_line_fixed(output_line, (double)((double)orior_probe_count() / spread), 6u, 0u, EMBED_FALSE);
+                            mmgr_line_fixed(output_line, (double)((double)orior_probe_count() / spread), 6u, 0u,
+                                            EMBED_FALSE);
                             mmgr_line_put(output_line, ",");
                             mmgr_line_fixed(output_line, (double)((double)orior_verification_count() / spread), 6u, 0u,
                                             EMBED_FALSE);
@@ -203,12 +204,12 @@ int program_main(int argc, char **argv)
 #else
                         embed_u64 best = 0xFFFFFFFFFFFFFFFFULL;
 
-                        for (size_t trial = 0u; trial < TIMED_TRIALS; trial += 1u)
+                        for (embed_word trial = 0u; trial < TIMED_TRIALS; trial += 1u)
                         {
                             const embed_u64 opened = cycles_now();
-                            size_t seen = 0u;
+                            embed_word seen = 0u;
 
-                            for (size_t draw = 0u; draw < needles; draw += 1u)
+                            for (embed_word draw = 0u; draw < needles; draw += 1u)
                             {
                                 const embed_u8 *const needle =
                                     (present != 0u) ? (corpus + ((draw * 977u) % (corpus_len - needle_len)))

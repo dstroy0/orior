@@ -14,11 +14,11 @@
 // The readings of a table differ from a pull. nvcc gives the version and the architectures. The query reads its words
 // and reports a file that is not there. The writers read their words
 #include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
-#include "includes/compute/learn/tables_internal.h"
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/base/system_calls/query_loops.h"
+#include "includes/compute/learn/tables_internal.h"
+#include "includes/text/messages/messages.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];
@@ -260,12 +260,12 @@ static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 static int s_cells_refused;
 
-static void *persistent_refused(size_t size, const CellOwner *owner)
+static void *persistent_refused(embed_word size, const CellOwner *owner)
 {
     return s_cells_refused ? NULL : pool_guard()->persistent_buf_alloc(size, owner);
 }
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return s_cells_refused ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }

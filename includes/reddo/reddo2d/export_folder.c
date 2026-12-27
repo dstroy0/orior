@@ -18,13 +18,14 @@
 // folder
 static int export_paths_meet(const char *one, const Reddo2dAtlasImage *other)
 {
-    const size_t lengths[2] = {export_name_length(one, other),
-                               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = other->name, .cap = REDDO2D_CHAIN_BYTES)};
+    const embed_word lengths[2] = {
+        export_name_length(one, other),
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = other->name, .cap = REDDO2D_CHAIN_BYTES)};
     const int first = lengths[0] >= lengths[1];
     const char *const longer = first ? one : other->name;
     const char *const shorter = first ? other->name : one;
-    const size_t bytes = first ? lengths[1] : lengths[0];
-    const size_t before = (first ? lengths[0] : lengths[1]) - bytes;
+    const embed_word bytes = first ? lengths[1] : lengths[0];
+    const embed_word before = (first ? lengths[0] : lengths[1]) - bytes;
     return (bytes != 0u) && ((before == 0u) || (longer[before - 1u] == '/')) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = longer + before, .other = shorter, .bytes = bytes) == 0);
 }
@@ -58,12 +59,13 @@ static void export_folder_boxed(const ExportImages *found, Reddo2dAtlasImage *im
 // 0 where it does not fit
 static int export_folder_of(const char *path, char *folder)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
     // each mark lies inside the path
-    const size_t ends[2] = {(slash != NULL) ? (size_t)(slash - path) : 0u, (back != NULL) ? (size_t)(back - path) : 0u};
-    const size_t end = (ends[0] > ends[1]) ? ends[0] : ends[1];
+    const embed_word ends[2] = {(slash != NULL) ? (embed_word)(slash - path) : 0u,
+                                (back != NULL) ? (embed_word)(back - path) : 0u};
+    const embed_word end = (ends[0] > ends[1]) ? ends[0] : ends[1];
     VerbaLinea line = mmgr_line_over(folder, REDDO2D_ART_PATH);
     (void)mmgr_line_put_n(&line, path, end);
     mmgr_line_put(&line, (end == 0u) ? "." : "");
@@ -86,7 +88,7 @@ static unsigned int export_project_boxed(const Reddo2dExportCfg *args, const cha
         return REDDO2D_NAME_UNKNOWN;
     }
     // the text is under FOLDER_SKELETON_BYTES, which a size and an unsigned int hold
-    char *const text = g_platform_guard->temporary_buf_alloc((size_t)size + 1u, args->owner);
+    char *const text = g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, args->owner);
     if (text == NULL)
     {
         return REDDO2D_NO_CELL;

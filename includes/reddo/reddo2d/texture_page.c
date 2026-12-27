@@ -59,7 +59,7 @@ static void texture_edges_put(const Reddo2dPackSettings *settings, const Reddo2d
     const unsigned int under = whole[3] ? (((page->height - foot) < down) ? (page->height - foot) : down) : 0u;
     for (unsigned int line = image->y; line < foot; line += 1u)
     {
-        Color *const row = page->pixels + ((size_t)line * page->width);
+        Color *const row = page->pixels + ((embed_word)line * page->width);
         for (unsigned int at = image->x - before; at < image->x; at += 1u)
         {
             row[at] = row[image->x];
@@ -70,17 +70,17 @@ static void texture_edges_put(const Reddo2dPackSettings *settings, const Reddo2d
         }
     }
     const unsigned int from = image->x - before;
-    const size_t bytes = (size_t)(right + after - from) * sizeof(Color);
-    const Color *const first = page->pixels + ((size_t)image->y * page->width) + from;
-    const Color *const last = page->pixels + ((size_t)(foot - 1u) * page->width) + from;
+    const embed_word bytes = (embed_word)(right + after - from) * sizeof(Color);
+    const Color *const first = page->pixels + ((embed_word)image->y * page->width) + from;
+    const Color *const last = page->pixels + ((embed_word)(foot - 1u) * page->width) + from;
     for (unsigned int line = image->y - above; line < image->y; line += 1u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = page->pixels + ((size_t)line * page->width) + from, .src = first,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = page->pixels + ((embed_word)line * page->width) + from, .src = first,
                    .bytes = bytes);
     }
     for (unsigned int line = foot; line < (foot + under); line += 1u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = page->pixels + ((size_t)line * page->width) + from, .src = last,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = page->pixels + ((embed_word)line * page->width) + from, .src = last,
                    .bytes = bytes);
     }
 }
@@ -92,17 +92,17 @@ static void texture_masked_put(const Reddo2dTextureImage *image, const Raster *c
     const unsigned int words = PACK_GROUND_WORDS(image->trim_width);
     for (unsigned int line = 0u; line < image->trim_height; line += 1u)
     {
-        const Color *const from = canvas->pixels + ((size_t)(image->top + line) * canvas->width) + image->left;
+        const Color *const from = canvas->pixels + ((embed_word)(image->top + line) * canvas->width) + image->left;
         for (unsigned int word = 0u; word < words; word += 1u)
         {
-            embed_u64 left = mask[((size_t)line * words) + word];
+            embed_u64 left = mask[((embed_word)line * words) + word];
             while (left != 0ULL)
             {
                 // the place of the lowest bit is below 64
                 const unsigned int at = (word * PACK_GROUND_BITS) + (unsigned int)__builtin_ctzll(left);
                 const unsigned int x = image->x + ((image->turned != 0u) ? line : at);
                 const unsigned int y = image->y + ((image->turned != 0u) ? (image->trim_width - 1u - at) : line);
-                page->pixels[((size_t)y * page->width) + x] = from[at];
+                page->pixels[((embed_word)y * page->width) + x] = from[at];
                 left &= left - 1ULL;
             }
         }
@@ -119,15 +119,15 @@ void texture_image_put(const Reddo2dPackSettings *settings, const Reddo2dTexture
     }
     for (unsigned int line = 0u; line < image->trim_height; line += 1u)
     {
-        const Color *const from = canvas->pixels + ((size_t)(image->top + line) * canvas->width) + image->left;
+        const Color *const from = canvas->pixels + ((embed_word)(image->top + line) * canvas->width) + image->left;
         if (image->turned == 0u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg,
-                       .dst = page->pixels + ((size_t)(image->y + line) * page->width) + image->x, .src = from,
-                       .bytes = (size_t)image->trim_width * sizeof(Color));
+                       .dst = page->pixels + ((embed_word)(image->y + line) * page->width) + image->x, .src = from,
+                       .bytes = (embed_word)image->trim_width * sizeof(Color));
             continue;
         }
-        Color *out = page->pixels + ((size_t)(image->y + image->trim_width - 1u) * page->width) + image->x + line;
+        Color *out = page->pixels + ((embed_word)(image->y + image->trim_width - 1u) * page->width) + image->x + line;
         for (unsigned int at = 0u; at < image->trim_width; at += 1u)
         {
             *out = from[at];
@@ -154,7 +154,7 @@ static Color texture_mean(const Raster *raster, const unsigned char *rings, unsi
     {
         for (unsigned int at = (x != 0u) ? (x - 1u) : x; at <= right; at += 1u)
         {
-            const size_t place = ((size_t)row * raster->width) + at;
+            const embed_word place = ((embed_word)row * raster->width) + at;
             const unsigned int taken = ((rings[place] != 0u) && (rings[place] <= ring)) ? 1u : 0u;
             const Color color = raster->pixels[place];
             sums[0] += taken * RED_OF(color);
@@ -173,13 +173,13 @@ static Color texture_mean(const Raster *raster, const unsigned char *rings, unsi
 static unsigned int texture_bled(const Raster *raster, unsigned int steps, const CellOwner *owner)
 {
     // the sides of a page are REDDO2D_PNG_SIDE at most, and its pixels fit a size
-    const size_t pixels = (size_t)raster->width * raster->height;
+    const embed_word pixels = (embed_word)raster->width * raster->height;
     unsigned char *const rings = g_platform_guard->temporary_buf_alloc(pixels, owner);
     if (rings == NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    for (size_t at = 0u; at < pixels; at += 1u)
+    for (embed_word at = 0u; at < pixels; at += 1u)
     {
         rings[at] = (ALPHA_OF(raster->pixels[at]) != 0u) ? 1u : 0u;
     }
@@ -189,7 +189,7 @@ static unsigned int texture_bled(const Raster *raster, unsigned int steps, const
         {
             for (unsigned int x = 0u; x < raster->width; x += 1u)
             {
-                const size_t place = ((size_t)y * raster->width) + x;
+                const embed_word place = ((embed_word)y * raster->width) + x;
                 if (rings[place] != 0u)
                 {
                     continue;
@@ -210,8 +210,8 @@ static unsigned int texture_bled(const Raster *raster, unsigned int steps, const
 static void texture_outlined(const Raster *raster, unsigned int left, unsigned int top, unsigned int width,
                              unsigned int height)
 {
-    Color *const first = raster->pixels + ((size_t)top * raster->width) + left;
-    Color *const last = first + ((size_t)(height - 1u) * raster->width);
+    Color *const first = raster->pixels + ((embed_word)top * raster->width) + left;
+    Color *const last = first + ((embed_word)(height - 1u) * raster->width);
     for (unsigned int at = 0u; at < width; at += 1u)
     {
         first[at] = TEXTURE_DEBUG;
@@ -219,8 +219,8 @@ static void texture_outlined(const Raster *raster, unsigned int left, unsigned i
     }
     for (unsigned int line = 0u; line < height; line += 1u)
     {
-        first[(size_t)line * raster->width] = TEXTURE_DEBUG;
-        first[((size_t)line * raster->width) + width - 1u] = TEXTURE_DEBUG;
+        first[(embed_word)line * raster->width] = TEXTURE_DEBUG;
+        first[((embed_word)line * raster->width) + width - 1u] = TEXTURE_DEBUG;
     }
 }
 
@@ -231,8 +231,8 @@ unsigned int texture_page_ended(const Reddo2dTexturePackCfg *args, unsigned int 
     // a JPG has no alpha, and its colors stay as they are over black
     if ((settings->premultiply == 0u) && (settings->output_format == REDDO2D_PACK_PNG))
     {
-        const size_t pixels = (size_t)raster->width * raster->height;
-        for (size_t at = 0u; at < pixels; at += 1u)
+        const embed_word pixels = (embed_word)raster->width * raster->height;
+        for (embed_word at = 0u; at < pixels; at += 1u)
         {
             raster->pixels[at] = raster_straight(raster->pixels[at]);
         }

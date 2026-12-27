@@ -5,10 +5,10 @@
 // flipped. Each pair runs through shift_agreement_run and through shift_agreement_host. The second pair starts from the
 // later volume of the first, so the device takes its kept transform. The lag, the padding, the agreement and the counts
 // of the device must equal those of the host, and their signum must equal the signum of the device path
-#include "../../../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
-#include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
+#include "../../../../../../../src/cu/engine/engine.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -242,7 +242,7 @@ int program_main(int argc, char **argv)
                             .bytes = sizeof(answers[0].padded)) == 0) &&
                 (answers[1].agreement == answers[0].agreement) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = answers[1].counts, .other = answers[0].counts,
-                            .bytes = (size_t)entries * sizeof(unsigned int)) == 0),
+                            .bytes = (embed_word)entries * sizeof(unsigned int)) == 0),
             "the device gives the lag, the padding, the agreement and the counts of the host");
         int found = 1;
         for (unsigned int axis = 0u; axis < one->axes; axis++)

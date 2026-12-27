@@ -35,7 +35,7 @@ static const char s_line_ends[] = "\r\n";
 static int record_joined(char *path, const char *folder, const char *name, const char *end)
 {
     VerbaLinea line = mmgr_line_over(path, REDDO2D_ART_PATH);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = folder, .cap = REDDO2D_ART_PATH);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = folder, .cap = REDDO2D_ART_PATH);
     const int slashed = (length == 0u) || (folder[length - 1u] == '/') || (folder[length - 1u] == '\\');
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, slashed ? "" : "/");
@@ -45,13 +45,13 @@ static int record_joined(char *path, const char *folder, const char *name, const
 }
 
 // the bytes of `path` before its name: up to its last slash, that slash among them, or 0 where it holds none
-static size_t record_name_at(const char *path, size_t length)
+static embed_word record_name_at(const char *path, embed_word length)
 {
     return length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = path, .cap = length, .other = s_slashes);
 }
 
 // whether the text `text` of `length` bytes holds a line end, which ends a line of the record
-static int record_line_ends(const char *text, size_t length)
+static int record_line_ends(const char *text, embed_word length)
 {
     return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = s_line_ends) != length;
 }
@@ -61,17 +61,17 @@ static int record_line_ends(const char *text, size_t length)
 // file, or holds a line end
 static unsigned int record_path_read(const char *path)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
     if (length >= REDDO2D_ART_PATH)
     {
         return REDDO2D_TEXT_LONG;
     }
     int inside = (length != 0u) && (path[0] != '/') && (path[0] != '\\') && (path[1] != ':') &&
                  (record_name_at(path, length) != length) && !record_line_ends(path, length);
-    size_t at = 0u;
+    embed_word at = 0u;
     while (inside && (at < length))
     {
-        const size_t part =
+        const embed_word part =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = path + at, .cap = length - at, .other = s_slashes);
         inside = (part != 2u) || (path[at] != '.') || (path[at + 1u] != '.');
         // the part ends at a slash or at the end of the path, and the step goes past the slash
@@ -164,7 +164,7 @@ static int record_file_order(const void *left, const void *right)
 // the file `path` of the last record, or NULL where it has none
 static Reddo2dImportFile *record_file_found(const Reddo2dImportRecord *record, const char *path)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
     if (length >= REDDO2D_ART_PATH)
     {
         return NULL;
@@ -198,7 +198,7 @@ static unsigned int record_last_read(Reddo2dImportRecord *record, const char *pa
         return REDDO2D_READ;
     }
     // the record is below REDDO2D_FILE_BYTES, and its bytes fit a size
-    char *const text = (char *)g_platform_guard->temporary_buf_alloc((size_t)size + 1u, owner);
+    char *const text = (char *)g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, owner);
     record->text_cell = text;
     if (text == NULL)
     {
@@ -218,7 +218,7 @@ static unsigned int record_last_read(Reddo2dImportRecord *record, const char *pa
     {
         return REDDO2D_READ;
     }
-    record->cell = g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(Reddo2dImportFile), owner);
+    record->cell = g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(Reddo2dImportFile), owner);
     if (record->cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -355,12 +355,12 @@ unsigned int reddo2d_import_record_lined(const Reddo2dImportRecordCfg *args)
 // at its last dot, where the name does not begin with that dot. 1, or 0 where the path does not fit
 static int record_new_named(char *out, const char *path)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
     const char *const name = path + record_name_at(path, length);
-    const char *const dot =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = length - (size_t)(name - path), .byte = '.');
+    const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name,
+                                       .cap = length - (embed_word)(name - path), .byte = '.');
     // the dot and the name lie inside the path
-    const size_t stem = ((dot != NULL) && (dot != name)) ? (size_t)(dot - path) : length;
+    const embed_word stem = ((dot != NULL) && (dot != name)) ? (embed_word)(dot - path) : length;
     VerbaLinea line = mmgr_line_over(out, REDDO2D_ART_PATH);
     mmgr_line_put_n(&line, path, stem);
     mmgr_line_put(&line, ".new");
@@ -378,10 +378,10 @@ static unsigned int record_bytes_written(const Reddo2dImportRecordCfg *args, con
     {
         return REDDO2D_TEXT_LONG;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = whole, .cap = REDDO2D_ART_PATH);
-    const size_t name = record_name_at(whole, length);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = whole, .cap = REDDO2D_ART_PATH);
+    const embed_word name = record_name_at(whole, length);
     // the folder loses its last slash, and a root is that slash alone
-    const size_t folder_bytes = (name > 1u) ? (name - 1u) : name;
+    const embed_word folder_bytes = (name > 1u) ? (name - 1u) : name;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder, .src = whole, .bytes = folder_bytes);
     folder[folder_bytes] = '\0';
     const int made = (folder_bytes == 0u) || platform_folders_made(folder, RECORD_FOLDER_MODE);

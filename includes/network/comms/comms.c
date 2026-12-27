@@ -106,10 +106,10 @@ static void comms_end_run(void)
     for (unsigned int at = 0u; at < s_comms.channels; at += 1u)
     {
         CommsStored *const ring = &s_comms.stored[at];
-        size_t front = 0u;
+        embed_word front = 0u;
         (void)anularis.seg_front(&(AnularisCfg){.ring = &ring->ring, .out_index = &front});
-        const size_t stored = anularis.seg_inflight(&(AnularisCfg){.ring = &ring->ring});
-        for (size_t one = 0u; one < stored; one += 1u)
+        const embed_word stored = anularis.seg_inflight(&(AnularisCfg){.ring = &ring->ring});
+        for (embed_word one = 0u; one < stored; one += 1u)
         {
             (void)g_platform_guard->movable_buf_release(ring->last[MMGR_RING_WRAP(front + one, COMMS_STORED_RING)].cell,
                                                         g_comms_owner);
@@ -812,7 +812,7 @@ EMBED_INLINE void comms_store(const CommsCtx *args)
     CommsStoredMsg oldest = {0};
     if (full)
     {
-        size_t front = 0u;
+        embed_word front = 0u;
         (void)anularis.seg_front(&(AnularisCfg){.ring = &ring->ring, .out_index = &front});
         oldest = ring->last[front];
     }
@@ -834,7 +834,7 @@ EMBED_INLINE void comms_store(const CommsCtx *args)
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = from, .bytes = from_size});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = from_size, .src = stored, .bytes = stored_size});
-    size_t segment = 0u;
+    embed_word segment = 0u;
     (void)anularis.seg_next(&(AnularisCfg){.ring = &ring->ring, .out_index = &segment});
     ring->last[segment] = (CommsStoredMsg){cell, from_size, stored_size, fits ? oldest.capacity : need};
     anularis.seg_publish(&(AnularisCfg){.ring = &ring->ring});
@@ -1295,7 +1295,7 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             // the messages stored under an open channel, the oldest first, no more than the size of the cell. The call
             // reads each out of its cell into a temporary cell
             CommsStored *const ring = &s_comms.stored[positioned.index];
-            size_t front = 0u;
+            embed_word front = 0u;
             (void)anularis.seg_front(&(AnularisCfg){.ring = &ring->ring, .out_index = &front});
             // the messages stored are at max COMMS_STORED_MAX, inside an unsigned int
             const unsigned int stored = s_pane.open[positioned.index]

@@ -706,7 +706,7 @@ static unsigned int fits_tile_decoded(const FitsTiling *tiling, const FitsCards 
         (replayable != 0u) ? fits_tile_coded(tiling, scratch, reach, count, scratch->coded, scratch->coded_capacity)
                            : -1LL;
     if ((coded >= 0LL) && ((unsigned long long)coded == bytes) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = scratch->coded, .other = stored, .bytes = (size_t)bytes) == 0))
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = scratch->coded, .other = stored, .bytes = (embed_word)bytes) == 0))
     {
         *kind = FITS_TILE_CODED;
     }
@@ -743,7 +743,7 @@ static unsigned int fits_holes(const FitsTiling *tiling, const FitsCards *cards,
     }
     if (found > 1ULL)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = holes, .scratch = scratch, .count = (size_t)found,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = holes, .scratch = scratch, .count = (embed_word)found,
                          .bytes = sizeof(FitsHole), .order = &fits_hole_order);
     }
     unsigned long long sum = 0ULL;
@@ -835,7 +835,7 @@ unsigned int fits_tiled_written(const unsigned char *kinds, const FitsUnit *unit
     const FitsCards *const cards = &unit->cards;
     // the table of descriptors has no holes: it comes whole, and the holes of the heap follow from it
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + (*file_at - base), .src = literal + *literal_at,
-               .bytes = (size_t)tiling.heap_at);
+               .bytes = (embed_word)tiling.heap_at);
     *file_at += tiling.heap_at;
     *literal_at += tiling.heap_at;
     FitsHole *const holes = (FitsHole *)platform_cell_taken((2ULL * tiling.rows * sizeof(FitsHole)) + 1ULL,
@@ -860,7 +860,7 @@ unsigned int fits_tiled_written(const unsigned char *kinds, const FitsUnit *unit
             break;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + (*file_at - base), .src = literal + *literal_at,
-                   .bytes = (size_t)gap);
+                   .bytes = (embed_word)gap);
         *file_at += gap;
         *literal_at += gap;
         unsigned long long start[ENGINE_ARRAY_RANK];

@@ -29,7 +29,7 @@ static Reddo2dSkeleton s_skeleton;
 static const char s_text[] = CHECK_HEAD CHECK_TAIL;
 
 // 1 where the `length` bytes at `text` read whole into the skeleton of the check
-static int text_read(const char *text, size_t length)
+static int text_read(const char *text, embed_word length)
 {
     Reddo2dSkeletonCounts counts;
     unsigned int line = 0u;

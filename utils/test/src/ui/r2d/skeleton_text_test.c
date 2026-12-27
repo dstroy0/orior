@@ -117,7 +117,7 @@ int program_main(int word_count, char **words)
     R2dSkeletonRun setup = {.line = 0u};
     CheckSeen half = {0};
     skeleton_text_used(&(SkeletonTextCfg){.key = s_key, .use = seen_used, .context = &half, .run = &setup, .setup = 1});
-    const size_t front = sizeof(s_split) - sizeof("animation two\nend\n");
+    const embed_word front = sizeof(s_split) - sizeof("animation two\nend\n");
     cli_check((half.calls == 1u) && (half.count == 2u) && (setup.length == front) && (setup.past == 6u),
               "a run of the setup has each statement of the setup, and ends with a line end");
     text_file_changed(s_key, s_refused);

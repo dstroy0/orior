@@ -25,8 +25,8 @@ typedef struct
 
 unsigned int json_tree_json_tokens_count(const JsonTreeTextCfg *args)
 {
-    // a text far below what a size_t counts
-    return cfg_json_tokens_counted(args->text, (size_t)args->size);
+    // a text far below what an embed_word counts
+    return cfg_json_tokens_counted(args->text, (embed_word)args->size);
 }
 
 // the tree's capacity reserved as json_tree_json_reserve says, its cell taken for `owner` from the temporary tier

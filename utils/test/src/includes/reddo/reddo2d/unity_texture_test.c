@@ -115,7 +115,7 @@ static int meta_read(const char *text, unsigned int length)
     int read = EMBED_CALL(unity_yaml.counted, UnityYamlCfg, .text = text, .length = length, .counts_out = &counts) ==
                REDDO2D_READ;
     s_cell = read ? g_platform_guard->temporary_buf_alloc(
-                        (size_t)EMBED_CALL(unity_yaml.bytes, UnityYamlCfg, .counts = &counts), g_view_owner)
+                        (embed_word)EMBED_CALL(unity_yaml.bytes, UnityYamlCfg, .counts = &counts), g_view_owner)
                   : NULL;
     if (s_cell != NULL)
     {
@@ -169,7 +169,7 @@ static const char *meta_with(const char *text, const char *from, const char *to)
     const char *const at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = length_of(text), .other = from,
                                       .other_cap = length_of(from) + 1u, .other_len = length_of(from));
     VerbaLinea line = mmgr_line_over(s_file, sizeof(s_file));
-    (void)mmgr_line_put_n(&line, text, (at != NULL) ? (size_t)(at - text) : 0u);
+    (void)mmgr_line_put_n(&line, text, (at != NULL) ? (embed_word)(at - text) : 0u);
     mmgr_line_put(&line, to);
     mmgr_line_put(&line, (at != NULL) ? (at + length_of(from)) : "");
     (void)mmgr_line_finish(&line);
@@ -518,7 +518,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     cli_check_folder("unity_texture", s_folder);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     cut_checked();
     whole_checked();
     ids_checked();

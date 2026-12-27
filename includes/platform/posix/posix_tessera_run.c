@@ -52,7 +52,7 @@ int run_record_make(RunChannel *channel, const char *path)
 }
 
 // one signature serves the implementation of each platform, and so this one keeps the type the others take
-void run_record_put(RunChannel *channel, const char *line, size_t length) // NOSONAR
+void run_record_put(RunChannel *channel, const char *line, embed_word length) // NOSONAR
 {
     const kernel_ssize written = kernel_pwrite(channel->record, line, length, 0);
     (void)written;

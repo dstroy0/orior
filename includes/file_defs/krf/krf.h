@@ -57,10 +57,10 @@ extern "C"
 
     // the run's name, query<n>-<datetime> as the writer names its .qry, into `name` of `room` bytes: 1, or 0 with `-`
     // there where no run's writer runs
-    int krf_query_named(char *name, size_t room);
+    int krf_query_named(char *name, embed_word room);
 
     // the .krf beside the k-file at `path`, the same path with its last extension .krf, into `krf` of `room` bytes
-    void krf_path_beside(const char *path, char *krf, size_t room);
+    void krf_path_beside(const char *path, char *krf, embed_word room);
 
     // `rows`, `count` of them, each let go from a k-file of type `type` for `reason` by this run. The call stores them
     // in the .krf at `path` as the run stores it. It starts the file with `krf <part>` where there is none, with the

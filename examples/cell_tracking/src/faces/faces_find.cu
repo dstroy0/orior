@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../includes/platform/platform.h"
 #include "../../../../includes/base/error_frame/error_note.h"
+#include "../../../../includes/platform/platform.h"
 #include "crc.h"
 #include "faces.h"
 #include "hessian.h"
@@ -45,7 +45,7 @@ typedef struct
 {
     FacesFrame frames[2];
     unsigned int *words;
-    size_t word_capacity;
+    embed_word word_capacity;
     unsigned int *chunk;
 } FacesWalk;
 
@@ -65,12 +65,12 @@ typedef struct
     unsigned long long carried;
 } FacesResults;
 
-static int faces_read(PlatformFile *file, void *words, size_t bytes)
+static int faces_read(PlatformFile *file, void *words, embed_word bytes)
 {
     return (bytes == 0u) || (platform_file_read_items(words, 1u, bytes, file) == bytes);
 }
 
-static int faces_write(PlatformFile *file, const void *words, size_t bytes)
+static int faces_write(PlatformFile *file, const void *words, embed_word bytes)
 {
     return (bytes == 0u) || (platform_file_write_items(words, 1u, bytes, file) == bytes);
 }
@@ -108,9 +108,9 @@ static unsigned int faces_crossed(unsigned int axis, long long place, long long 
 // where the pool cannot meet an array
 static int faces_frame_taken(FacesFrame *frame, unsigned int count)
 {
-    const size_t capacity = (size_t)count + 1u;
-    frame->voxels = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
-                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const embed_word capacity = (embed_word)count + 1u;
+    frame->voxels = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY);
     frame->places = (int *)platform_cell_taken(ENGINE_AXES * capacity * sizeof(int), platform_place_g_program_owner,
                                                PLATFORM_TIER_TEMPORARY);
     frame->hessian = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
@@ -119,8 +119,8 @@ static int faces_frame_taken(FacesFrame *frame, unsigned int count)
                                                     PLATFORM_TIER_TEMPORARY);
     frame->out = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
                                                      PLATFORM_TIER_TEMPORARY);
-    frame->ahead = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
-                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    frame->ahead = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
     const int ok = (frame->voxels != NULL) && (frame->places != NULL) && (frame->hessian != NULL) &&
                    (frame->in != NULL) && (frame->out != NULL) && (frame->ahead != NULL);
     frame->capacity = ok ? count : 0u;
@@ -173,13 +173,13 @@ static int faces_file_crc(const char *path, unsigned int *chunk, unsigned long l
 {
     PlatformFile *const file = platform_file_open(path, "rb");
     unsigned char *const bytes = (unsigned char *)chunk;
-    const size_t capacity = (size_t)FACES_CHUNK * sizeof(unsigned int);
+    const embed_word capacity = (embed_word)FACES_CHUNK * sizeof(unsigned int);
     unsigned long long running = ~0ULL;
-    size_t read = 0u;
+    embed_word read = 0u;
     do
     {
         read = (file != NULL) ? platform_file_read_items(bytes, 1u, capacity, file) : 0u;
-        for (size_t at = 0u; at < read; at += 1u)
+        for (embed_word at = 0u; at < read; at += 1u)
         {
             running = crc_step(CRC_TABLE, running, bytes[at]);
         }
@@ -208,21 +208,21 @@ static int faces_frame_read(const char *sample, PlatformFile *points, PlatformFi
     unsigned int agreement = 0u;
     int lag[ENGINE_AXES] = {0, 0, 0};
     int ok = faces_read(points, &count, sizeof(count)) && (count <= voxels) && (count <= read->capacity) &&
-             faces_read(points, read->voxels, (size_t)count * sizeof(unsigned int)) &&
+             faces_read(points, read->voxels, (embed_word)count * sizeof(unsigned int)) &&
              faces_skip(points, faces_frame_bytes(count, head[4]));
     ok = ok && faces_read(drift, &positives, sizeof(positives)) &&
          ((frame == 0u) || (faces_read(drift, lag, sizeof(lag)) && faces_read(drift, &agreement, sizeof(agreement))));
     ok = ok && faces_read(hessian, &shaped, sizeof(shaped)) && (shaped == count) &&
-         faces_read(hessian, read->hessian, (size_t)count * sizeof(unsigned int)) &&
+         faces_read(hessian, read->hessian, (embed_word)count * sizeof(unsigned int)) &&
          faces_skip(hessian, faces_frame_bytes(count, (unsigned long long)HESSIAN_ENTRIES * hessian_limbs));
     for (unsigned int point = 0u; ok && (point < count); point += 1u)
     {
         const unsigned int voxel = read->voxels[point];
         ok = (voxel < voxels) && ((read->hessian[point] & ~FACES_SIX) == 0u);
         // a voxel below the view's voxels, below 2^31, gives places below 2^31, each fitting int
-        read->places[(ENGINE_AXES * (size_t)point) + 0u] = (int)(voxel / plane);
-        read->places[(ENGINE_AXES * (size_t)point) + 1u] = (int)((voxel % plane) / head[3]);
-        read->places[(ENGINE_AXES * (size_t)point) + 2u] = (int)(voxel % head[3]);
+        read->places[(ENGINE_AXES * (embed_word)point) + 0u] = (int)(voxel / plane);
+        read->places[(ENGINE_AXES * (embed_word)point) + 1u] = (int)((voxel % plane) / head[3]);
+        read->places[(ENGINE_AXES * (embed_word)point) + 2u] = (int)(voxel % head[3]);
         read->in[point] = FACES_NONE;
         read->out[point] = FACES_NONE;
         read->ahead[point] = 0u;
@@ -299,7 +299,7 @@ static int faces_pair_read(const char *sample, PlatformFile *links, const unsign
     for (unsigned int done = 0u; done < record[0];)
     {
         const unsigned int batch = ((record[0] - done) < batch_max) ? (record[0] - done) : batch_max;
-        if (faces_read(links, chunk, (size_t)batch * SORT_SOURCE_WORDS * sizeof(unsigned int)) == 0)
+        if (faces_read(links, chunk, (embed_word)batch * SORT_SOURCE_WORDS * sizeof(unsigned int)) == 0)
         {
             {
                 EngineNote engine_note;
@@ -362,7 +362,7 @@ static int faces_pair_read(const char *sample, PlatformFile *links, const unsign
     for (unsigned int done = 0u; done < record[2];)
     {
         const unsigned int batch = ((record[2] - done) < batch_max) ? (record[2] - done) : batch_max;
-        if (faces_read(links, chunk, (size_t)batch * SORT_GATE_WORDS * sizeof(unsigned int)) == 0)
+        if (faces_read(links, chunk, (embed_word)batch * SORT_GATE_WORDS * sizeof(unsigned int)) == 0)
         {
             {
                 EngineNote engine_note;
@@ -466,7 +466,7 @@ static int faces_frame_write(const char *sample, PlatformFile *faces, const unsi
                              FacesResults *results)
 {
     const long long extent[ENGINE_AXES] = {head[1], head[2], head[3]};
-    const size_t words = 1u + (FACES_POINT_WORDS * (size_t)now->count);
+    const embed_word words = 1u + (FACES_POINT_WORDS * (embed_word)now->count);
     if (words > walk->word_capacity)
     {
         {
@@ -485,18 +485,18 @@ static int faces_frame_write(const char *sample, PlatformFile *faces, const unsi
     walk->words[0] = now->count;
     for (unsigned int point = 0u; point < now->count; point += 1u)
     {
-        unsigned int *const word = &walk->words[1u + (FACES_POINT_WORDS * (size_t)point)];
+        unsigned int *const word = &walk->words[1u + (FACES_POINT_WORDS * (embed_word)point)];
         const unsigned int onto = now->out[point];
         const int carried = (frame != 0u) && (next != NULL) && (onto != FACES_NONE);
         unsigned int back = 0u;
         for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
         {
-            const long long place = now->places[(ENGINE_AXES * (size_t)point) + axis];
+            const long long place = now->places[(ENGINE_AXES * (embed_word)point) + axis];
             long long backward = (frame == 0u) ? place : (place - (long long)now->lag[axis]);
             if (carried)
             {
-                const long long motion =
-                    (long long)next->places[(ENGINE_AXES * (size_t)onto) + axis] - place - (long long)next->lag[axis];
+                const long long motion = (long long)next->places[(ENGINE_AXES * (embed_word)onto) + axis] - place -
+                                         (long long)next->lag[axis];
                 backward -= motion;
             }
             if ((backward < -0x80000000LL) || (backward > 0x7FFFFFFFLL))
@@ -806,7 +806,7 @@ extern "C" long faces_find_set(const FacesRequest *request)
     PlatformFile *const report = request->report;
     FacesWalk walk;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
-    walk.chunk = (unsigned int *)platform_cell_taken((size_t)FACES_CHUNK * sizeof(unsigned int),
+    walk.chunk = (unsigned int *)platform_cell_taken((embed_word)FACES_CHUNK * sizeof(unsigned int),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (walk.chunk == NULL)
     {
@@ -829,7 +829,7 @@ extern "C" long faces_find_set(const FacesRequest *request)
             most = (sample_most > most) ? sample_most : most;
         }
     }
-    const size_t word_capacity = 1u + (FACES_POINT_WORDS * (size_t)most);
+    const embed_word word_capacity = 1u + (FACES_POINT_WORDS * (embed_word)most);
     walk.words = (unsigned int *)platform_cell_taken((word_capacity + 1u) * sizeof(unsigned int),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     walk.word_capacity = (walk.words != NULL) ? word_capacity : 0u;

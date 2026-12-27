@@ -52,11 +52,11 @@
  * @param[in]     offset     The needle offset that the probe sits at.
  * @param[in,out] located   Where the call sums the count [BORROWS].
  */
-PLATFORM_DEVICE_KERNEL(scan_kernel, const unsigned char *corpus, size_t alignments, const unsigned char *alive,
-                       unsigned char wanted, size_t offset, unsigned int *located)
+PLATFORM_DEVICE_KERNEL(scan_kernel, const unsigned char *corpus, embed_word alignments, const unsigned char *alive,
+                       unsigned char wanted, embed_word offset, unsigned int *located)
 #if defined(__CUDACC__)
 {
-    const size_t at = (size_t)blockIdx.x * (size_t)blockDim.x + (size_t)threadIdx.x;
+    const embed_word at = (embed_word)blockIdx.x * (embed_word)blockDim.x + (embed_word)threadIdx.x;
     if (at >= alignments)
     {
         return;
@@ -82,7 +82,7 @@ extern "C" int orior_steer_cuda_available(void)
     return (devices > 0) ? 1 : 0;
 }
 
-extern "C" int orior_steer_cuda_describe(char *text, size_t capacity)
+extern "C" int orior_steer_cuda_describe(char *text, embed_word capacity)
 {
     int devices = 0;
     if ((!platform_device_counted(&devices)) || (devices <= 0))
@@ -114,11 +114,11 @@ extern "C" int orior_steer_cuda_describe(char *text, size_t capacity)
  *       orior_steer_truthy_after_portable, which would count it a second time. The loop is the same
  *       one that the portable arm runs.
  */
-static size_t scan_host_fallback(const unsigned char *corpus, size_t alignments, const unsigned char *alive,
-                                 unsigned char wanted, size_t offset)
+static embed_word scan_host_fallback(const unsigned char *corpus, embed_word alignments, const unsigned char *alive,
+                                     unsigned char wanted, embed_word offset)
 {
-    size_t located = 0u;
-    for (size_t at = 0u; at < alignments; at += 1u)
+    embed_word located = 0u;
+    for (embed_word at = 0u; at < alignments; at += 1u)
     {
         if (alive[at] == 0u)
         {
@@ -132,8 +132,9 @@ static size_t scan_host_fallback(const unsigned char *corpus, size_t alignments,
     return located;
 }
 
-extern "C" size_t orior_steer_truthy_after_cuda(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                                embed_u8 wanted, size_t offset, unsigned int place)
+extern "C" embed_word orior_steer_truthy_after_cuda(const embed_u8 *corpus, embed_word alignments,
+                                                    const embed_u8 *alive, embed_u8 wanted, embed_word offset,
+                                                    unsigned int place)
 {
     /* Counted before the argument check. A caller that passes nothing still records that this arm
      * was the one requested. The claim that the counters carry is which arm RAN, and not what it
@@ -147,7 +148,7 @@ extern "C" size_t orior_steer_truthy_after_cuda(const embed_u8 *corpus, size_t a
 
     const unsigned char *host_corpus = (const unsigned char *)corpus;
     const unsigned char *host_alive = (const unsigned char *)alive;
-    const size_t corpus_bytes = alignments + offset;
+    const embed_word corpus_bytes = alignments + offset;
 
     // The corpus and the survivors cross in. The count is a temporary cell of the pool of the device, 0 at the take.
     // The call gives the cells back last first before it returns
@@ -164,7 +165,7 @@ extern "C" size_t orior_steer_truthy_after_cuda(const embed_u8 *corpus, size_t a
     if (ok != 0)
     {
         const unsigned int blocks =
-            (unsigned int)((alignments + (size_t)ORIOR_STEER_GPU_BLOCK - 1u) / (size_t)ORIOR_STEER_GPU_BLOCK);
+            (unsigned int)((alignments + (embed_word)ORIOR_STEER_GPU_BLOCK - 1u) / (embed_word)ORIOR_STEER_GPU_BLOCK);
         PLATFORM_DEVICE_LAUNCH(scan_kernel, blocks, ORIOR_STEER_GPU_BLOCK, 0u, device_corpus, alignments, device_alive,
                                (unsigned char)wanted, offset, device_located);
         ok = (platform_device_waited()) && (platform_device_waited());
@@ -172,9 +173,9 @@ extern "C" size_t orior_steer_truthy_after_cuda(const embed_u8 *corpus, size_t a
     unsigned int host_count = 0u;
     ok = ok && tessera_job_crossed_out(&host_count, device_located, sizeof(unsigned int));
     tessera_job_cells_given(&cells);
-    const size_t answer = (ok != 0) ? (size_t)host_count : (size_t)-1;
+    const embed_word answer = (ok != 0) ? (embed_word)host_count : (embed_word)-1;
 
-    if (answer == (size_t)-1)
+    if (answer == (embed_word)-1)
     {
         return scan_host_fallback(host_corpus, alignments, host_alive, (unsigned char)wanted, offset);
     }

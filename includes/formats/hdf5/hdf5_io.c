@@ -68,7 +68,7 @@ const unsigned char *hdf5_span(Hdf5Cursor *cursor, unsigned long long width)
     const int fits = !cursor->broken && ((unsigned long long)(cursor->length - cursor->at) >= width);
     cursor->broken = !fits;
     const unsigned char *const span = fits ? &cursor->bytes[cursor->at] : NULL;
-    cursor->at += fits ? (size_t)width : 0u;
+    cursor->at += fits ? (embed_word)width : 0u;
     return span;
 }
 
@@ -118,12 +118,12 @@ static embed_u32 hdf5_rotate(embed_u32 value, unsigned int turn)
     return (value << turn) | (value >> (32u - turn));
 }
 
-embed_u32 hdf5_lookup3(const unsigned char *bytes, size_t length)
+embed_u32 hdf5_lookup3(const unsigned char *bytes, embed_word length)
 {
     embed_u32 first = 0xDEADBEEFu + (embed_u32)length;
     embed_u32 second = first;
     embed_u32 third = first;
-    size_t at = 0u;
+    embed_word at = 0u;
     while ((length - at) > 12u)
     {
         first += (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[at], .width = MMGR_ENDIAN_32);
@@ -177,24 +177,24 @@ embed_u32 hdf5_lookup3(const unsigned char *bytes, size_t length)
     return third;
 }
 
-int hdf5_sealed(const unsigned char *bytes, size_t length)
+int hdf5_sealed(const unsigned char *bytes, embed_word length)
 {
     return (length >= HDF5_SEAL_BYTES) &&
            ((embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[length - HDF5_SEAL_BYTES],
                                   .width = MMGR_ENDIAN_32) == hdf5_lookup3(bytes, length - HDF5_SEAL_BYTES));
 }
 
-embed_u32 hdf5_fletcher32(const unsigned char *bytes, size_t length)
+embed_u32 hdf5_fletcher32(const unsigned char *bytes, embed_word length)
 {
     embed_u32 low = 0u;
     embed_u32 high = 0u;
-    size_t remaining = length / 2u;
-    size_t at = 0u;
+    embed_word remaining = length / 2u;
+    embed_word at = 0u;
     while (remaining > 0u)
     {
-        const size_t run = (remaining > 360u) ? 360u : remaining;
+        const embed_word run = (remaining > 360u) ? 360u : remaining;
         remaining -= run;
-        for (size_t step = 0u; step < run; step += 1u)
+        for (embed_word step = 0u; step < run; step += 1u)
         {
             low += ((embed_u32)bytes[at] << 8u) | (embed_u32)bytes[at + 1u];
             high += low;
@@ -237,7 +237,7 @@ int hdf5_fetch(Hdf5File *file, unsigned long long address, unsigned long long by
 
 unsigned char *hdf5_load(Hdf5File *file, unsigned long long address, unsigned long long bytes)
 {
-    const size_t length = (size_t)bytes;
+    const embed_word length = (embed_word)bytes;
     if (file->budget == 0ULL)
     {
         (void)hdf5_error(file, "more reads than any sane file needs");

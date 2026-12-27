@@ -52,9 +52,9 @@ static void linux_template_read(void)
         {
             // Explicit cast reads the address of the segment of a static image, which needs no relocation
             s_linux_start.template_bytes = (const void *)(uintptr_t)segments[at].address;
-            s_linux_start.template_file = (size_t)segments[at].file_bytes;
-            s_linux_start.template_memory = (size_t)segments[at].memory_bytes;
-            s_linux_start.template_align = (segments[at].align < 16U) ? 16U : (size_t)segments[at].align;
+            s_linux_start.template_file = (embed_word)segments[at].file_bytes;
+            s_linux_start.template_memory = (embed_word)segments[at].memory_bytes;
+            s_linux_start.template_align = (segments[at].align < 16U) ? 16U : (embed_word)segments[at].align;
         }
     }
 }
@@ -70,10 +70,10 @@ void linux_start_set(const LinuxStart *start)
     s_linux_start = *start;
 }
 
-size_t linux_storage_bytes(void)
+embed_word linux_storage_bytes(void)
 {
-    const size_t align = s_linux_start.template_align;
-    const size_t storage = (s_linux_start.template_memory + align - 1u) & ~(align - 1u);
+    const embed_word align = s_linux_start.template_align;
+    const embed_word storage = (s_linux_start.template_memory + align - 1u) & ~(align - 1u);
     return storage + LINUX_THREAD_BLOCK_BYTES + align;
 }
 
@@ -83,12 +83,12 @@ size_t linux_storage_bytes(void)
 // storage after it
 void *linux_storage_laid(void *area)
 {
-    const size_t align = s_linux_start.template_align;
+    const embed_word align = s_linux_start.template_align;
     // Explicit cast reads the address of the area as a number, to round it up to the alignment
     const uintptr_t first = ((uintptr_t)area + align - 1u) & ~(uintptr_t)(align - 1u);
 #if defined(__x86_64__)
     // the storage lies below the block of the thread on x86-64 alone
-    const size_t storage = (s_linux_start.template_memory + align - 1u) & ~(align - 1u);
+    const embed_word storage = (s_linux_start.template_memory + align - 1u) & ~(align - 1u);
     // Explicit casts step through the area as bytes, and write the self pointer of the block of the thread
     unsigned char *const block = (unsigned char *)first + storage;
     unsigned char *const data = block - storage;

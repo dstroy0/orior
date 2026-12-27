@@ -13,11 +13,11 @@
 
 #define RASTER_NEEDLE 24u
 
-static void build_field(embed_u8 *corpus, size_t length)
+static void build_field(embed_u8 *corpus, embed_word length)
 {
     embed_u32 state = 2463534242u;
 
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         state ^= state << 13;
         state ^= state >> 17;
@@ -43,11 +43,11 @@ static void build_field(embed_u8 *corpus, size_t length)
     }
 }
 
-static size_t filled_cells(const embed_u8 *pixels, size_t cells)
+static embed_word filled_cells(const embed_u8 *pixels, embed_word cells)
 {
-    size_t filled = 0u;
+    embed_word filled = 0u;
 
-    for (size_t cell = 0u; cell < cells; cell += 1u)
+    for (embed_word cell = 0u; cell < cells; cell += 1u)
     {
         if (pixels[cell] != (embed_u8)ORIOR_RASTER_EMPTY)
         {
@@ -57,9 +57,9 @@ static size_t filled_cells(const embed_u8 *pixels, size_t cells)
     return filled;
 }
 
-static size_t first_difference(const embed_u8 *left, const embed_u8 *right, size_t cells)
+static embed_word first_difference(const embed_u8 *left, const embed_u8 *right, embed_word cells)
 {
-    for (size_t cell = 0u; cell < cells; cell += 1u)
+    for (embed_word cell = 0u; cell < cells; cell += 1u)
     {
         if (left[cell] != right[cell])
         {
@@ -77,7 +77,7 @@ int program_main(int argc, char **argv)
 
     embed_u8 *corpus =
         (embed_u8 *)platform_cell_taken(RASTER_CORPUS, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const size_t cells = (size_t)RASTER_EDGE * RASTER_EDGE;
+    const embed_word cells = (embed_word)RASTER_EDGE * RASTER_EDGE;
     embed_u8 *host_pixels =
         (embed_u8 *)platform_cell_taken(cells, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *device_pixels =
@@ -101,7 +101,7 @@ int program_main(int argc, char **argv)
     embed_u8 needle[RASTER_NEEDLE];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + (RASTER_CORPUS / 3u), .bytes = sizeof(needle));
 
-    const size_t alignments = (RASTER_CORPUS - RASTER_NEEDLE) + 1u;
+    const embed_word alignments = (RASTER_CORPUS - RASTER_NEEDLE) + 1u;
     survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survivors == NULL)
     {
@@ -117,13 +117,13 @@ int program_main(int argc, char **argv)
         return 1;
     }
 
-    size_t spawned[ORIOR_STEER_ANCHORS];
-    const size_t coarms = ORIOR_STEER_CALL(
+    embed_word spawned[ORIOR_STEER_ANCHORS];
+    const embed_word coarms = ORIOR_STEER_CALL(
         orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = spawned,
         .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = RASTER_CORPUS, .needle = needle,
         .needle_len = RASTER_NEEDLE, .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
     OriorRasterProbe steered[ORIOR_STEER_ANCHORS];
-    for (size_t index = 0u; index < coarms; index += 1u)
+    for (embed_word index = 0u; index < coarms; index += 1u)
     {
         steered[index].origin = spawned[index];
         steered[index].step = 1u;
@@ -131,8 +131,8 @@ int program_main(int argc, char **argv)
     }
 
     OriorRasterProbe plain[ORIOR_STEER_ANCHORS];
-    const size_t cell_span = RASTER_NEEDLE / ORIOR_STEER_ANCHORS;
-    for (size_t index = 0u; index < ORIOR_STEER_ANCHORS; index += 1u)
+    const embed_word cell_span = RASTER_NEEDLE / ORIOR_STEER_ANCHORS;
+    for (embed_word index = 0u; index < ORIOR_STEER_ANCHORS; index += 1u)
     {
         plain[index].origin = (index * cell_span) + ((cell_span > 1u) ? ((index * 7u) % cell_span) : 0u);
         plain[index].step = 1u;
@@ -180,7 +180,7 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    size_t reference_filled = 0u;
+    embed_word reference_filled = 0u;
     int reference_taken = 0;
 
     for (unsigned int which_layout = 0u; which_layout < ORIOR_RASTER_LAYOUTS; which_layout += 1u)
@@ -212,7 +212,7 @@ int program_main(int argc, char **argv)
                 continue;
             }
 
-            const size_t filled = filled_cells(host_pixels, cells);
+            const embed_word filled = filled_cells(host_pixels, cells);
 
             if (reference_taken == 0)
             {
@@ -239,7 +239,7 @@ int program_main(int argc, char **argv)
                 }
                 else
                 {
-                    const size_t differ = first_difference(host_pixels, device_pixels, cells);
+                    const embed_word differ = first_difference(host_pixels, device_pixels, cells);
                     if (differ == cells)
                     {
                         agreement = "identical";
@@ -296,7 +296,7 @@ int program_main(int argc, char **argv)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "\n  FRAME RATE, death-level channel, rows layout, ");
-        mmgr_line_decimal(output_line, (size_t)200u, 1u);
+        mmgr_line_decimal(output_line, (embed_word)200u, 1u);
         mmgr_line_put(output_line, " frames each\n");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
@@ -323,14 +323,14 @@ int program_main(int argc, char **argv)
     timing.reduce = ORIOR_REDUCE_MIN;
     timing.gain = 1u;
 
-    const size_t frames = 200u;
+    const embed_word frames = 200u;
     for (unsigned int which = 0u; which < 2u; which += 1u)
     {
         const OriorRasterProbe *set = (which == 0u) ? plain : steered;
-        const size_t count = (which == 0u) ? (size_t)ORIOR_STEER_ANCHORS : coarms;
+        const embed_word count = (which == 0u) ? (embed_word)ORIOR_STEER_ANCHORS : coarms;
 
         const unsigned long long opened = platform_clock_ns();
-        for (size_t frame = 0u; frame < frames; frame += 1u)
+        for (embed_word frame = 0u; frame < frames; frame += 1u)
         {
             (void)orior_raster_host(host_pixels, &timing, corpus, RASTER_CORPUS, needle, RASTER_NEEDLE, set, count);
         }
@@ -382,14 +382,14 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    const size_t volume_edge = 32u;
-    const size_t volume_cells = volume_edge * volume_edge * volume_edge;
+    const embed_word volume_edge = 32u;
+    const embed_word volume_cells = volume_edge * volume_edge * volume_edge;
     embed_u8 *const voxels =
         (embed_u8 *)platform_cell_taken(volume_cells, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const device_voxels =
         (embed_u8 *)platform_cell_taken(volume_cells, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    size_t *const seen = (size_t *)platform_cell_taken(volume_cells * sizeof(size_t), platform_place_g_program_owner,
-                                                       PLATFORM_TIER_TEMPORARY);
+    embed_word *const seen = (embed_word *)platform_cell_taken(volume_cells * sizeof(embed_word),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
     if ((voxels == NULL) || (device_voxels == NULL) || (seen == NULL))
     {
@@ -436,16 +436,16 @@ int program_main(int argc, char **argv)
                     continue;
                 }
 
-                for (size_t cell = 0u; cell < volume_cells; cell += 1u)
+                for (embed_word cell = 0u; cell < volume_cells; cell += 1u)
                 {
                     seen[cell] = 0u;
                 }
 
-                size_t collisions = 0u;
-                const size_t checked = (alignments < volume_cells) ? alignments : volume_cells;
-                for (size_t at = 0u; at < checked; at += 1u)
+                embed_word collisions = 0u;
+                const embed_word checked = (alignments < volume_cells) ? alignments : volume_cells;
+                for (embed_word at = 0u; at < checked; at += 1u)
                 {
-                    const size_t cell = orior_volume_cell_for(&config, at);
+                    const embed_word cell = orior_volume_cell_for(&config, at);
                     if (cell >= volume_cells)
                     {
                         collisions += 1u;
@@ -458,8 +458,8 @@ int program_main(int argc, char **argv)
                     }
                 }
 
-                size_t filled = 0u;
-                for (size_t cell = 0u; cell < volume_cells; cell += 1u)
+                embed_word filled = 0u;
+                for (embed_word cell = 0u; cell < volume_cells; cell += 1u)
                 {
                     if (voxels[cell] != (embed_u8)ORIOR_RASTER_EMPTY)
                     {

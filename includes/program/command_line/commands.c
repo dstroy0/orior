@@ -117,7 +117,7 @@ static int commands_read_run(const CommandsCfg *args)
         return 0;
     }
     CfgJsonParse parse;
-    // a list far below what a embed_word counts
+    // a list far below what an embed_word counts
     if (!cfg_json_parse_metadata(s_commands_text, (embed_word)s_commands_size, s_commands_tokens, tokens, &parse))
     {
         command_line_message_put(
@@ -3036,8 +3036,9 @@ static void reader_read_job(void *context)
     CfgJsonToken *const tokens =
         g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CfgJsonToken), g_command_line_owner);
     CfgJsonParse parse;
-    // the text is within READER_FILE, far below what a size_t counts
-    const int parsed = (tokens != NULL) && cfg_json_parse_metadata(job->text, (size_t)job->size, tokens, count, &parse);
+    // the text is within READER_FILE, far below what an embed_word counts
+    const int parsed =
+        (tokens != NULL) && cfg_json_parse_metadata(job->text, (embed_word)job->size, tokens, count, &parse);
     if (!parsed || (tokens[0].type != CFG_JSON_OBJECT))
     {
         command_line_message_put(&(MessageCfg){

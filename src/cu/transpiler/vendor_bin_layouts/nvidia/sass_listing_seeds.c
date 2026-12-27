@@ -66,12 +66,12 @@ static int seed_text_read(const char *line_from, const char *word, char *operati
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = operands, .bytes = sizeof(*operands), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = operation, .bytes = SEED_OPERATION, .val = 0);
-    const size_t region = (size_t)(word - line_from);
+    const embed_word region = (embed_word)(word - line_from);
     const char *const newline =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line_from, .cap = region, .byte = '\n');
     const char *const line = (newline != NULL) ? (newline + 1) : line_from;
     const char *const address_end =
-        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = (size_t)(word - line), .other = "*/",
+        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = (embed_word)(word - line), .other = "*/",
                    .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
     if (address_end == NULL)
     {
@@ -79,13 +79,13 @@ static int seed_text_read(const char *line_from, const char *word, char *operati
     }
     const char *const from = address_end + 2;
     const char *const to =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = from, .cap = (size_t)(word - from), .byte = ';');
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = from, .cap = (embed_word)(word - from), .byte = ';');
     if (to == NULL)
     {
         return 1;
     }
     char text[SEED_TEXT];
-    const size_t length = (size_t)(to - from);
+    const embed_word length = (embed_word)(to - from);
     if (length >= sizeof(text))
     {
         return 0;
@@ -119,11 +119,11 @@ static unsigned int seed_instructions_walked(const unsigned char *text, unsigned
     {
         const char *const line_from = at;
         const char *const found =
-            EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = (size_t)(end - at), .other = SEED_WORD_MARK,
+            EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = (embed_word)(end - at), .other = SEED_WORD_MARK,
                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
         // a mark with no room after it for its digits and its end holds no word
         if ((found == NULL) ||
-            ((size_t)(end - found) < (SEED_WORD_MARK_BYTES + SEED_WORD_DIGITS + SEED_WORD_END_BYTES)))
+            ((embed_word)(end - found) < (SEED_WORD_MARK_BYTES + SEED_WORD_DIGITS + SEED_WORD_END_BYTES)))
         {
             break;
         }
@@ -131,7 +131,7 @@ static unsigned int seed_instructions_walked(const unsigned char *text, unsigned
         const char *stop = NULL;
         const unsigned long long value =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &stop, .base = 16);
-        if ((stop == NULL) || ((size_t)(stop - at) != SEED_WORD_DIGITS) ||
+        if ((stop == NULL) || ((embed_word)(stop - at) != SEED_WORD_DIGITS) ||
             !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = stop, .cap = SEED_WORD_END_BYTES, .other = SEED_WORD_END,
                         .ci = EMBED_FALSE))
         {
@@ -346,8 +346,9 @@ static int seed_table_written(const char *path)
     const unsigned char *text = NULL;
     unsigned long long size = 0ULL;
     TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
-    // a file that the process holds in one cell has a size that a size_t counts
-    if (!qry_member_file_blob(path, &text, &size) || !tables_set_read(&set, text, (size_t)size) || (set.count == 0u))
+    // a file that the process holds in one cell has a size that an embed_word counts
+    if (!qry_member_file_blob(path, &text, &size) || !tables_set_read(&set, text, (embed_word)size) ||
+        (set.count == 0u))
     {
         seed_said(path, " contains no instruction set", "");
         // the line of the text that passed a bound, where the reader refused the text

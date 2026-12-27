@@ -22,7 +22,7 @@
 typedef struct
 {
     double *zeros;      /**< The zeros in s = t / 2 pi, ascending [OWNS]. */
-    size_t count;       /**< How many. */
+    embed_word count;   /**< How many. */
     embed_i64 n_start;  /**< N at the first F. */
     embed_i64 start_nu; /**< The cell of the first F. */
     embed_i64 end_nu;   /**< The cell of the last F. */
@@ -43,7 +43,7 @@ double tension_theta_pi(double s);
  * @param[out] powers The prime powers [BORROWS]. Allocated.
  * @return            How many.
  */
-size_t tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2]);
+embed_word tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2]);
 
 /**
  * @brief The zeros from the first F where the method certifies N to the last, every one placed.

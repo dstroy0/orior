@@ -16,12 +16,12 @@
 // The folder `rest` names from the folder `ups` folders above the one that holds the source file `file`, into
 // `folder`, `bytes` of it, its separators `/`. Where `file` holds no separator, the folder climbs from where the
 // process is. 1 where the whole folder fit, else 0
-static inline int tree_folder_from(const char *file, unsigned int ups, const char *rest, char *folder, size_t bytes)
+static inline int tree_folder_from(const char *file, unsigned int ups, const char *rest, char *folder, embed_word bytes)
 {
     VerbaLinea line = mmgr_line_over(folder, bytes);
-    size_t end = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = (size_t)-1);
-    size_t slash = end;
-    for (size_t at = 0u; at < end; at += 1u)
+    embed_word end = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = (embed_word)-1);
+    embed_word slash = end;
+    for (embed_word at = 0u; at < end; at += 1u)
     {
         slash = ((file[at] == '/') || (file[at] == '\\')) ? at : slash;
     }
@@ -37,17 +37,17 @@ static inline int tree_folder_from(const char *file, unsigned int ups, const cha
     // A compiler names the file as its command line named it, which can hold `..` and `.`. The call first reads the
     // folders of the file as segments: a `.` is no folder, and a `..` takes off the folder before it. The climb then
     // takes off `ups` of those that remain, and the result holds no `..`
-    size_t starts[TREE_FOLDER_SEGMENTS];
-    size_t lengths[TREE_FOLDER_SEGMENTS];
+    embed_word starts[TREE_FOLDER_SEGMENTS];
+    embed_word lengths[TREE_FOLDER_SEGMENTS];
     unsigned int count = 0u;
-    size_t first = 0u;
-    for (size_t at = 0u; at <= slash; at += 1u)
+    embed_word first = 0u;
+    for (embed_word at = 0u; at <= slash; at += 1u)
     {
         if ((at != slash) && (file[at] != '/') && (file[at] != '\\'))
         {
             continue;
         }
-        const size_t length = at - first;
+        const embed_word length = at - first;
         const int stays = (length == 1u) && (file[first] == '.');
         const int climbs = (length == 2u) && (file[first] == '.') && (file[first + 1u] == '.');
         if (climbs && (count > 0u))
@@ -78,7 +78,7 @@ static inline int tree_folder_from(const char *file, unsigned int ups, const cha
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        for (size_t byte = 0u; byte < lengths[at]; byte += 1u)
+        for (embed_word byte = 0u; byte < lengths[at]; byte += 1u)
         {
             mmgr_line_ch(&line, file[starts[at] + byte]);
         }

@@ -76,18 +76,18 @@ void request_from_header(Sha256ScanRequest *request, const embed_u8 *header)
 void merge_survey(Sha256Survey &into, const Sha256Survey &from)
 {
     into.nonces_evaluated += from.nonces_evaluated;
-    for (size_t at = 0u; at <= 32u; at += 1u)
+    for (embed_word at = 0u; at <= 32u; at += 1u)
     {
         into.leading_zero_count[at] += from.leading_zero_count[at];
     }
-    for (size_t at = 0u; at < 256u; at += 1u)
+    for (embed_word at = 0u; at < 256u; at += 1u)
     {
         into.byte_histogram[at] += from.byte_histogram[at];
         into.bit_one_count[at] += from.bit_one_count[at];
     }
-    for (size_t position = 0u; position < 32u; position += 1u)
+    for (embed_word position = 0u; position < 32u; position += 1u)
     {
-        for (size_t value = 0u; value < 256u; value += 1u)
+        for (embed_word value = 0u; value < 256u; value += 1u)
         {
             into.position_histogram[position][value] += from.position_histogram[position][value];
         }
@@ -517,7 +517,7 @@ void test_hitting_time(const Sha256ScanRequest &base)
     const unsigned trials = 512u;
     // the first success of each trial that succeeds, at most one a trial
     embed_u32 first_success[512];
-    size_t succeeded = 0u;
+    embed_word succeeded = 0u;
 
     // Each trial uses a different ntime. That gives an independent digest stream from the same
     // header, as a different corpus does in the byte corpus experiments of the anchor sift.
@@ -547,14 +547,14 @@ void test_hitting_time(const Sha256ScanRequest &base)
     }
 
     double sum = 0.0;
-    for (size_t at = 0u; at < succeeded; at += 1u)
+    for (embed_word at = 0u; at < succeeded; at += 1u)
     {
         sum += (double)first_success[at];
     }
     const double mean = sum / (double)succeeded;
 
     double variance_sum = 0.0;
-    for (size_t at = 0u; at < succeeded; at += 1u)
+    for (embed_word at = 0u; at < succeeded; at += 1u)
     {
         const double deviation = (double)first_success[at] - mean;
         variance_sum += deviation * deviation;

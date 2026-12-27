@@ -149,7 +149,7 @@ static unsigned long long piece_given(const QueryProcessPieceCtx *args)
     const unsigned long long left = CLI_UNITY_LENGTH(s_output) - s_output_at;
     unsigned long long piece = (left < 5ULL) ? left : 5ULL;
     piece = (piece < args->capacity_u64) ? piece : args->capacity_u64;
-    memor.cpy(&(MemoriaCfg){.dst = args->piece, .src = s_output + s_output_at, .bytes = (size_t)piece});
+    memor.cpy(&(MemoriaCfg){.dst = args->piece, .src = s_output + s_output_at, .bytes = (embed_word)piece});
     s_output_at += piece;
     return piece;
 }
@@ -198,7 +198,7 @@ static const MinimumSecurityGuard *pool_guard(void)
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return s_temporary_refused ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }

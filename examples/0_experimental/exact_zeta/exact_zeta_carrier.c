@@ -76,7 +76,7 @@ static void *carrier_memory(void *block)
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-static void show(const ZetaRational *value, char *text, size_t capacity)
+static void show(const ZetaRational *value, char *text, embed_word capacity)
 {
     OriorExactInteger size;
     z_abs(&value->top, &size);
@@ -86,7 +86,7 @@ static void show(const ZetaRational *value, char *text, size_t capacity)
     pair.numerator = size;
     pair.places = 6;
     text[0] = '-';
-    const size_t skip = (value->top.sign < 0) ? 1u : 0u;
+    const embed_word skip = (value->top.sign < 0) ? 1u : 0u;
     pair_text(&pair, 6, text + skip, capacity - skip);
 }
 
@@ -98,7 +98,7 @@ static void show(const ZetaRational *value, char *text, size_t capacity)
  * @param[in]  capacity Bytes of the buffer.
  * @note A value with no point and no exponent gains ".0". The exponent form starts at 1e16 and below 1e-4.
  */
-static void python_repr(double value, char *text, size_t capacity)
+static void python_repr(double value, char *text, embed_word capacity)
 {
     char digits[64];
     int precision = 1;
@@ -134,7 +134,7 @@ static void python_repr(double value, char *text, size_t capacity)
     significant[0] = digits[negative];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = significant + 1, .src = digits + negative + 2,
                // Explicit cast takes the count of the digits after the point, from 0 to 16, as unsigned
-               .bytes = (precision > 1) ? (size_t)(precision - 1) : 0u);
+               .bytes = (precision > 1) ? (embed_word)(precision - 1) : 0u);
     VerbaLinea buffer_line = mmgr_line_over(text, capacity);
     mmgr_line_put(&buffer_line, negative ? "-" : "");
     if (exponent < 0)
@@ -146,7 +146,7 @@ static void python_repr(double value, char *text, size_t capacity)
             mmgr_line_ch(&buffer_line, '0');
         }
         // Explicit cast takes the count of the digits, from 1 to 17, as unsigned
-        (void)mmgr_line_put_n(&buffer_line, significant, (size_t)precision);
+        (void)mmgr_line_put_n(&buffer_line, significant, (embed_word)precision);
     }
     else
     {
@@ -159,7 +159,7 @@ static void python_repr(double value, char *text, size_t capacity)
         {
             mmgr_line_ch(&buffer_line, '.');
             // Explicit cast takes the count of the digits after the point, from 1 to 16, as unsigned
-            (void)mmgr_line_put_n(&buffer_line, significant + exponent + 1, (size_t)(precision - 1 - exponent));
+            (void)mmgr_line_put_n(&buffer_line, significant + exponent + 1, (embed_word)(precision - 1 - exponent));
         }
         else
         {
@@ -206,7 +206,7 @@ typedef struct
 {
     OriorExactInteger (*ws)[2]; /**< The w of each point [OWNS]. */
     OriorExactInteger *lows;    /**< theta / pi less its bound [OWNS]. */
-    size_t count;               /**< How many points. */
+    embed_word count;           /**< How many points. */
     embed_i64 failed;           /**< The failed host checks. */
 } Listing;
 
@@ -227,8 +227,8 @@ static void listed(const char *binary, const TuringConstants *constants, embed_i
         platform_cell_taken(sizeof(TuringCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger bound;
     turing_run_cell(binary, constants, nu, p, TURING_TRANSFORM, 0, 3, cell, &bound);
-    size_t size = 0u;
-    size_t capacity = 0u;
+    embed_word size = 0u;
+    embed_word capacity = 0u;
     char *const text = turing_listing_read(cell->path, &size, &capacity);
     // The listing lasts past this call until program_main gives it back. No call below the caller holds that life:
     // the persistent tier. The read of the listing counts its points before it fills
@@ -237,7 +237,7 @@ static void listed(const char *binary, const TuringConstants *constants, embed_i
     listing->lows = (OriorExactInteger *)carrier_memory(platform_cell_taken(
         (capacity + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     listing->count = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     for (char *line = turing_listing_line(text, size, &at); line != NULL; line = turing_listing_line(text, size, &at))
     {
         if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -246,7 +246,7 @@ static void listed(const char *binary, const TuringConstants *constants, embed_i
             continue;
         }
         char *words[16];
-        size_t count = 0u;
+        embed_word count = 0u;
         // each word of the line after its tag, a terminator written past each as the walk reaches it
         char *cursor = line + 5;
         while (count < 16u)
@@ -289,7 +289,7 @@ typedef struct
     OriorExactInteger num;     /**< The numerator of the rate. */
     OriorExactInteger den;     /**< The denominator of the rate. */
     unsigned char *characters; /**< The characters, 1 for the long step [OWNS]. */
-    size_t count;              /**< How many. */
+    embed_word count;          /**< How many. */
 } Carrier;
 
 /**
@@ -307,12 +307,12 @@ static void carrier_begin(Carrier *carrier, int which, double rate, const ZetaRa
     carrier->num = exact->top;
     carrier->den = exact->under;
     // The count of marks is small, and a double holds it.
-    carrier->count = ((size_t)((double)span * rate) * 2u) + 8u;
+    carrier->count = ((embed_word)((double)span * rate) * 2u) + 8u;
     // The characters last past this call until program_main gives them back. No call below the caller holds that
     // life: the persistent tier
     carrier->characters = (unsigned char *)carrier_memory(
         platform_cell_cleared(carrier->count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    for (size_t k = 0u; k < carrier->count; k += 1u)
+    for (embed_word k = 0u; k < carrier->count; k += 1u)
     {
         if (carrier->n != 0)
         {
@@ -362,7 +362,7 @@ static int carrier_reached(const Carrier *carrier, const OriorExactInteger *x, e
     if (carrier->n == 0)
     {
         embed_i64 longs_in = 0;
-        for (size_t at = 0u; at < carrier->count; at += 1u)
+        for (embed_word at = 0u; at < carrier->count; at += 1u)
         {
             longs_in += carrier->characters[at];
         }
@@ -429,7 +429,7 @@ static double carrier_guess(const Carrier *carrier, embed_i64 longs, embed_i64 s
     if (carrier->n == 0)
     {
         embed_i64 longs_in = 0;
-        for (size_t at = 0u; at < carrier->count; at += 1u)
+        for (embed_word at = 0u; at < carrier->count; at += 1u)
         {
             longs_in += carrier->characters[at];
         }
@@ -455,17 +455,17 @@ static double carrier_guess(const Carrier *carrier, embed_i64 longs, embed_i64 s
  * @note Each is the first point whose theta / pi less its bound reaches the mark. The search starts from a guess, and
  *       the verdicts alone place the point.
  */
-static size_t carrier_points(const Carrier *carrier, const Listing *listing, const unsigned char *characters,
-                             const ZetaRational *shift, size_t *points)
+static embed_word carrier_points(const Carrier *carrier, const Listing *listing, const unsigned char *characters,
+                                 const ZetaRational *shift, embed_word *points)
 {
     const OriorExactInteger *const origin = &listing->lows[0];
     OriorExactInteger one;
     z_two_to(TURING_SCALE_BITS, &one);
     const double shift_value = rational_to_double(shift);
-    size_t found = 0u;
+    embed_word found = 0u;
     embed_i64 longs = 0;
     embed_i64 shorts = 0;
-    for (size_t k = 0u; k <= carrier->count; k += 1u)
+    for (embed_word k = 0u; k <= carrier->count; k += 1u)
     {
         if (k > 0u)
         {
@@ -476,11 +476,11 @@ static size_t carrier_points(const Carrier *carrier, const Listing *listing, con
         OriorExactInteger target;
         double_to_exact(carrier_guess(carrier, longs, shorts, shift_value) * 4611686018427387904.0, &target);
         z_add(origin, &target, &target);
-        size_t low = 0u;
-        size_t high = listing->count;
+        embed_word low = 0u;
+        embed_word high = listing->count;
         while (low < high)
         {
-            const size_t middle = (low + high) / 2u;
+            const embed_word middle = (low + high) / 2u;
             if (z_cmp(&listing->lows[middle], &target) < 0)
             {
                 low = middle + 1u;
@@ -490,7 +490,7 @@ static size_t carrier_points(const Carrier *carrier, const Listing *listing, con
                 high = middle;
             }
         }
-        size_t j = low;
+        embed_word j = low;
         OriorExactInteger x;
         while (j > 0u)
         {
@@ -528,10 +528,10 @@ static size_t carrier_points(const Carrier *carrier, const Listing *listing, con
  * @param[in]     count   How many.
  * @param[in,out] sums    The totals [BORROWS].
  */
-static void add_moments(const Listing *listing, const size_t *points, size_t count,
+static void add_moments(const Listing *listing, const embed_word *points, embed_word count,
                         OriorExactInteger sums[MOMENT_COUNT])
 {
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const OriorExactInteger *const re = &listing->ws[points[at]][0];
         const OriorExactInteger *const im = &listing->ws[points[at]][1];
@@ -613,7 +613,7 @@ static int reach_of(const ZetaRational *real, const ZetaRational draws[DRAWS], c
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-static void show_mean(const ZetaRational draws[DRAWS], char *text, size_t capacity)
+static void show_mean(const ZetaRational draws[DRAWS], char *text, embed_word capacity)
 {
     ZetaRational total;
     rational_small(0, 1, &total);
@@ -678,15 +678,15 @@ int program_main(int argument_count, char **arguments)
         {
             Carrier carrier;
             carrier_begin(&carrier, which, rate, &exact_rate, span);
-            size_t *const idx = (size_t *)carrier_memory(platform_cell_taken(
-                (carrier.count + 2u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-            size_t *const drawn = (size_t *)carrier_memory(platform_cell_taken(
-                (carrier.count + 2u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            embed_word *const idx = (embed_word *)carrier_memory(platform_cell_taken(
+                (carrier.count + 2u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            embed_word *const drawn = (embed_word *)carrier_memory(platform_cell_taken(
+                (carrier.count + 2u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
             unsigned char *const characters = (unsigned char *)carrier_memory(
                 platform_cell_taken(carrier.count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
             ZetaRational zero;
             rational_small(0, 1, &zero);
-            const size_t idx_count = carrier_points(&carrier, &listing, carrier.characters, &zero, idx);
+            const embed_word idx_count = carrier_points(&carrier, &listing, carrier.characters, &zero, idx);
             add_moments(&listing, idx, idx_count, real[which]);
             // The count of points fits a machine integer.
             counts[which] += (embed_i64)idx_count;
@@ -694,18 +694,18 @@ int program_main(int argument_count, char **arguments)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = characters, .src = carrier.characters, .bytes = carrier.count);
                 twister_shuffle(&twister, characters, carrier.count);
-                const size_t drawn_count = carrier_points(&carrier, &listing, characters, &zero, drawn);
+                const embed_word drawn_count = carrier_points(&carrier, &listing, characters, &zero, drawn);
                 if (which == 0)
                 {
                     given_back = given_back && (drawn_count == idx_count) &&
                                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = drawn, .other = idx,
-                                             .bytes = idx_count * sizeof(size_t)) == 0);
+                                             .bytes = idx_count * sizeof(embed_word)) == 0);
                 }
                 add_moments(&listing, drawn, drawn_count, arms[0][which][d]);
                 arm_counts[0][which][d] += (embed_i64)drawn_count;
                 ZetaRational shift;
                 rational_small(d + 1, DRAWS + 1, &shift);
-                const size_t moved_count = carrier_points(&carrier, &listing, carrier.characters, &shift, drawn);
+                const embed_word moved_count = carrier_points(&carrier, &listing, carrier.characters, &shift, drawn);
                 add_moments(&listing, drawn, moved_count, arms[1][which][d]);
                 arm_counts[1][which][d] += (embed_i64)moved_count;
             }

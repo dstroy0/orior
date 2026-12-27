@@ -609,9 +609,9 @@ int program_main(int argc, char **argv)
     float *device_coefficients = NULL;
     float *device_gain = NULL;
 
-    const size_t image_bytes = (size_t)IMAGE_WIDTH * IMAGE_HEIGHT * 3;
-    const size_t sampled_bytes = (size_t)IMAGE_WIDTH * IMAGE_HEIGHT * sizeof(float);
-    const size_t direction_bytes = sampled_bytes * 3;
+    const embed_word image_bytes = (embed_word)IMAGE_WIDTH * IMAGE_HEIGHT * 3;
+    const embed_word sampled_bytes = (embed_word)IMAGE_WIDTH * IMAGE_HEIGHT * sizeof(float);
+    const embed_word direction_bytes = sampled_bytes * 3;
 
     if (!platform_device_room_taken(image_bytes, platform_place_g_program_owner, 1, (void **)&image) ||
         !platform_device_room_taken(sampled_bytes, platform_place_g_program_owner, 1, (void **)&sampled) ||
@@ -677,7 +677,7 @@ int program_main(int argc, char **argv)
         mmgr_line_ch(&line, ' ');
         mmgr_line_decimal_signed(&line, IMAGE_HEIGHT);
         mmgr_line_put(&line, "\n255\n");
-        const size_t length = mmgr_line_finish(&line);
+        const embed_word length = mmgr_line_finish(&line);
         (void)platform_file_write_items(head, 1u, length, out);
     }
     (void)platform_file_write_items(host_image, 1u, image_bytes, out);
@@ -698,8 +698,8 @@ int program_main(int argc, char **argv)
     (void)platform_file_write_items(header, sizeof(int), 4u, out);
     (void)platform_file_write_items(coefficients, sizeof(float), COEFFICIENT_COUNT, out);
     (void)platform_file_write_items(base_gain, sizeof(float), DEGREE_CEILING + 1, out);
-    (void)platform_file_write_items(host_directions, sizeof(float), (size_t)IMAGE_WIDTH * IMAGE_HEIGHT * 3, out);
-    (void)platform_file_write_items(host_sampled, sizeof(float), (size_t)IMAGE_WIDTH * IMAGE_HEIGHT, out);
+    (void)platform_file_write_items(host_directions, sizeof(float), (embed_word)IMAGE_WIDTH * IMAGE_HEIGHT * 3, out);
+    (void)platform_file_write_items(host_sampled, sizeof(float), (embed_word)IMAGE_WIDTH * IMAGE_HEIGHT, out);
     (void)platform_file_close(out);
 
     long hits = 0;

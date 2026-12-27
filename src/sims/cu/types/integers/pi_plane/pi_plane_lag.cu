@@ -57,10 +57,10 @@ int plane_lag_device(SimResults *results, const unsigned char *bits, unsigned in
                      unsigned int *device_longest, unsigned int *longest)
 {
     int ok = sim_status_check(results, !platform_device_crossed_into(device_bits, bits, count), "bits to the device");
-    ok = ok &&
-         sim_status_check(
-             results, !platform_device_filled(device_longest, (unsigned char)(0), (size_t)count * sizeof(unsigned int)),
-             "lag clear");
+    ok = ok && sim_status_check(results,
+                                !platform_device_filled(device_longest, (unsigned char)(0),
+                                                        (embed_word)count * sizeof(unsigned int)),
+                                "lag clear");
     if (ok)
     {
         // the block count is below 2^8 for the bits this sim stores
@@ -68,9 +68,10 @@ int plane_lag_device(SimResults *results, const unsigned char *bits, unsigned in
         PLATFORM_DEVICE_LAUNCH(plane_lag_kernel, blocks, PLANE_THREADS, count, device_bits, count, device_longest);
         ok = sim_status_check(results, !platform_device_waited(), "lag kernel launch");
     }
-    ok = ok && sim_status_check(
-                   results, !platform_device_crossed_out(longest, device_longest, (size_t)count * sizeof(unsigned int)),
-                   "lag read");
+    ok = ok &&
+         sim_status_check(
+             results, !platform_device_crossed_out(longest, device_longest, (embed_word)count * sizeof(unsigned int)),
+             "lag read");
     return ok;
 }
 
@@ -128,13 +129,13 @@ void plane_depth(const PlaneExtent &extent, unsigned int *depth)
     // the cells of one level and of the next, each in a cell of the temporary tier: a cell is on one level alone
     long long *frontier = (long long *)plane_taken(extent.cell_count, sizeof(long long), 1);
     long long *next = (long long *)plane_taken(extent.cell_count, sizeof(long long), 1);
-    size_t frontier_count = 0u;
+    embed_word frontier_count = 0u;
     for (long long row = 0LL; row < height; row += 1LL)
     {
         for (long long column = 0LL; column < width; column += 1LL)
         {
             // the row and column are inside the shape. The index is never negative
-            const size_t index = (size_t)((row * width) + column);
+            const embed_word index = (embed_word)((row * width) + column);
             if (extent.cell[index] < 0LL)
             {
                 continue;
@@ -155,8 +156,8 @@ void plane_depth(const PlaneExtent &extent, unsigned int *depth)
     }
     for (unsigned int level = 2u; frontier_count != 0u; level += 1u)
     {
-        size_t next_count = 0u;
-        for (size_t at = 0u; at < frontier_count; at += 1u)
+        embed_word next_count = 0u;
+        for (embed_word at = 0u; at < frontier_count; at += 1u)
         {
             const long long index = frontier[at];
             const long long row = index / width;
@@ -170,7 +171,7 @@ void plane_depth(const PlaneExtent &extent, unsigned int *depth)
                     continue;
                 }
                 // the neighbor is inside the shape. Its index is never negative
-                const size_t near = (size_t)((near_row * width) + near_column);
+                const embed_word near = (embed_word)((near_row * width) + near_column);
                 if (depth[near] == 0u)
                 {
                     depth[near] = level;
@@ -187,7 +188,7 @@ void plane_depth(const PlaneExtent &extent, unsigned int *depth)
     }
     plane_given(next);
     plane_given(frontier);
-    for (size_t index = 0u; index < extent.cell_count; index += 1u)
+    for (embed_word index = 0u; index < extent.cell_count; index += 1u)
     {
         depth[index] = (depth[index] < PLANE_DEPTHS) ? depth[index] : PLANE_DEPTHS;
     }
@@ -202,7 +203,7 @@ unsigned long long plane_depth_spread(const PlaneExtent &extent, const unsigned 
         ones[level] = 0ULL;
         sizes[level] = 0ULL;
     }
-    for (size_t index = 0u; index < extent.cell_count; index += 1u)
+    for (embed_word index = 0u; index < extent.cell_count; index += 1u)
     {
         if (extent.cell[index] >= 0LL)
         {

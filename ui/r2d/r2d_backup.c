@@ -45,17 +45,17 @@ static int backup_named(const char *path, char *out)
     {
         return 0;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN);
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
     // each mark lies inside the path
-    const size_t first = (slash != NULL) ? ((size_t)(slash - path) + 1u) : 0u;
-    const size_t other = (back != NULL) ? ((size_t)(back - path) + 1u) : 0u;
+    const embed_word first = (slash != NULL) ? ((embed_word)(slash - path) + 1u) : 0u;
+    const embed_word other = (back != NULL) ? ((embed_word)(back - path) + 1u) : 0u;
     const char *const name = path + ((first > other) ? first : other);
-    const size_t name_length = length - (size_t)(name - path);
+    const embed_word name_length = length - (embed_word)(name - path);
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = name_length, .byte = '.');
     // the dot lies inside the name
-    const size_t stem = (dot != NULL) ? (size_t)(dot - name) : name_length;
+    const embed_word stem = (dot != NULL) ? (embed_word)(dot - name) : name_length;
     VerbaLinea line = mmgr_line_over(out, PATH_MAX_LEN);
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
@@ -85,7 +85,7 @@ int r2d_backup_copied(const R2dBackupCfg *args)
         return 0;
     }
     // a file of r2d is far smaller than a size counts
-    char *const bytes = g_platform_guard->temporary_buf_alloc((size_t)size + 1u, g_r2d_owner);
+    char *const bytes = g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, g_r2d_owner);
     if (bytes == NULL)
     {
         return 0;

@@ -231,7 +231,7 @@ static int lines_held(PlatformText *one, PlatformText *other)
     }
     // the lines of a text of the check are far below the bytes of a size
     StatementLine *const lines =
-        g_platform_guard->temporary_buf_alloc(2u * (size_t)count * sizeof(StatementLine), g_view_owner);
+        g_platform_guard->temporary_buf_alloc(2u * (embed_word)count * sizeof(StatementLine), g_view_owner);
     if (lines == NULL)
     {
         return 0;
@@ -409,7 +409,7 @@ static void rows_checked(void)
 static unsigned int s_line;
 
 // The bytes of the skeleton `text` onto s_file, with their count into `size`. The answer is that of the export
-static unsigned int packed(const char *text, size_t *size)
+static unsigned int packed(const char *text, embed_word *size)
 {
     PlatformText file;
     platform_text_begun(&file, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
@@ -421,21 +421,21 @@ static unsigned int packed(const char *text, size_t *size)
     const unsigned long long count = platform_text_size(&file);
     const int held = (count < CHECK_FILE) && platform_text_read(&file, 0ULL, s_file, count);
     // the count is below CHECK_FILE
-    *size = held ? (size_t)count : 0u;
+    *size = held ? (embed_word)count : 0u;
     platform_text_ended(&file);
     return answer;
 }
 
 // Whether s_file of `size` bytes holds the `length` bytes at `bytes`, a 0 among them. The search jumps to each byte
 // that is the first of them
-static int file_has(size_t size, const char *bytes, size_t length)
+static int file_has(embed_word size, const char *bytes, embed_word length)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     while ((at + length) <= size)
     {
         const char *const found = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s_file + at,
                                                            .val = (unsigned char)bytes[0], .bytes = size - at);
-        if ((found == NULL) || (((size_t)(found - s_file) + length) > size))
+        if ((found == NULL) || (((embed_word)(found - s_file) + length) > size))
         {
             return 0;
         }
@@ -444,7 +444,7 @@ static int file_has(size_t size, const char *bytes, size_t length)
             return 1;
         }
         // the byte lies inside the file
-        at = (size_t)(found - s_file) + 1u;
+        at = (embed_word)(found - s_file) + 1u;
     }
     return 0;
 }
@@ -459,7 +459,7 @@ static void sequence_checked(void)
     static const char s_images[] = {5, 2, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0};
     // the time 0.5, the code 2 of `loop` below the place 3, and the seconds 0.25
     static const char s_key[] = {0x3f, 0, 0, 0, 0, 0, 0, 0x32, 0x3e, (char)0x80, 0, 0};
-    size_t size = 0u;
+    embed_word size = 0u;
     const unsigned int answer = packed(s_sequence, &size);
     const unsigned int answers[3] = {answer, (unsigned int)size, s_line};
     trip_checked(answer == REDDO2D_READ, "sequence", " goes out, with its answer, its bytes and its line", answers);
@@ -478,12 +478,12 @@ static void essential_checked(void)
         "vertices 0 0 1 0 1 1\nend\nend\n";
     static const char s_images[] = "./images/";
     static const char s_color[] = {0x10, 0x20, 0x30, 0x40};
-    size_t whole = 0u;
+    embed_word whole = 0u;
     const int full = (packed(s_colored, &whole) == REDDO2D_READ) && file_has(whole, s_images, sizeof(s_images) - 1u) &&
                      file_has(whole, s_color, sizeof(s_color));
     cli_check(full, "a binary with the nonessential values has the path of the images and the color of a box");
     s_essential = 1;
-    size_t size = 0u;
+    embed_word size = 0u;
     const int fewer = (packed(s_colored, &size) == REDDO2D_READ) && (size != 0u) && (size < whole);
     cli_check(fewer && !file_has(size, s_images, sizeof(s_images) - 1u) && !file_has(size, s_color, sizeof(s_color)),
               "a binary with no nonessential values has neither");
@@ -499,7 +499,7 @@ static void refusals_checked(void)
 {
     static const char s_mesh[] = "skeleton a\nbone root\nslot root.a\nskin default\nattachment root.a.b mesh hull 4\n"
                                  "uvs 0 0 1 0 1 1 0 1\ntriangles 0 1 2\nvertices 0 0 1 0 1 1 0 1\nend\nend\n";
-    size_t size = 1u;
+    embed_word size = 1u;
     cli_check((packed(s_mesh, &size) == REDDO2D_RANGE) && (size == 0u),
               "a mesh whose triangles do not agree with its hull is a refusal with no bytes");
     static const char s_shape[] = "skeleton a\nbone root\nslot root.a\nskin default\nattachment root.a.b region\n"

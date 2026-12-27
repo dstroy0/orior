@@ -15,7 +15,7 @@
  *
  * @note Exact integer arithmetic. The host and device ramps cannot drift apart by a rounding.
  */
-static embed_u8 raster_value(size_t level, size_t probe_count, int matched)
+static embed_u8 raster_value(embed_word level, embed_word probe_count, int matched)
 {
     if (matched != 0)
     {
@@ -23,7 +23,7 @@ static embed_u8 raster_value(size_t level, size_t probe_count, int matched)
     }
     (void)probe_count;
 
-    const size_t scaled = 1u + (level * ORIOR_RASTER_STEP);
+    const embed_word scaled = 1u + (level * ORIOR_RASTER_STEP);
     return (embed_u8)((scaled > ORIOR_RASTER_CEILING) ? ORIOR_RASTER_CEILING : scaled);
 }
 
@@ -33,16 +33,17 @@ static embed_u8 raster_value(size_t level, size_t probe_count, int matched)
  * @param[out] matched Set non-zero where the full compare confirmed an occurrence [BORROWS].
  * @return             Probe index that rejected it, or `probe_count` where none did.
  */
-static size_t raster_death_level(const embed_u8 *corpus, const embed_u8 *needle, size_t needle_len,
-                                 const OriorRasterProbe *probes, size_t probe_count, size_t at, int *matched)
+static embed_word raster_death_level(const embed_u8 *corpus, const embed_u8 *needle, embed_word needle_len,
+                                     const OriorRasterProbe *probes, embed_word probe_count, embed_word at,
+                                     int *matched)
 {
     *matched = 0;
 
-    for (size_t index = 0u; index < probe_count; index += 1u)
+    for (embed_word index = 0u; index < probe_count; index += 1u)
     {
-        for (size_t step = 0u; step < probes[index].length; step += 1u)
+        for (embed_word step = 0u; step < probes[index].length; step += 1u)
         {
-            const size_t offset = probes[index].origin + (step * probes[index].step);
+            const embed_word offset = probes[index].origin + (step * probes[index].step);
             if (corpus[at + offset] != needle[offset])
             {
                 return index;
@@ -53,7 +54,7 @@ static size_t raster_death_level(const embed_u8 *corpus, const embed_u8 *needle,
     /* Survived every probe. The full compare decides an occurrence, and a survivor that fails it
      * is a false positive that the probe set could not refute cheaply. Both outcomes are worth a
      * look, and they take different values. */
-    for (size_t step = 0u; step < needle_len; step += 1u)
+    for (embed_word step = 0u; step < needle_len; step += 1u)
     {
         if (corpus[at + step] != needle[step])
         {
@@ -65,41 +66,41 @@ static size_t raster_death_level(const embed_u8 *corpus, const embed_u8 *needle,
 }
 
 /** @brief Counts what the object under examination holds. */
-void raster_census(OriorRasterCensus *census, const embed_u8 *corpus, size_t corpus_len)
+void raster_census(OriorRasterCensus *census, const embed_u8 *corpus, embed_word corpus_len)
 {
-    for (size_t symbol = 0u; symbol < 256u; symbol += 1u)
+    for (embed_word symbol = 0u; symbol < 256u; symbol += 1u)
     {
         census->occurrences[symbol] = 0u;
     }
-    for (size_t at = 0u; at < corpus_len; at += 1u)
+    for (embed_word at = 0u; at < corpus_len; at += 1u)
     {
         census->occurrences[corpus[at]] += 1u;
     }
     census->total = (embed_u64)corpus_len;
 }
 
-size_t orior_raster_cell(const OriorRasterConfig *config, size_t at, size_t alignments)
+embed_word orior_raster_cell(const OriorRasterConfig *config, embed_word at, embed_word alignments)
 {
-    const size_t cells = config->width * config->height;
+    const embed_word cells = config->width * config->height;
 
     /* Corpus order maps onto a linear cell index by integer division first. Every layout below is
      * then a permutation of that index. That keeps each transform a bijection, and keeps the count of
      * alignments that reach a cell independent of the layout chosen. */
-    const size_t linear = (at * cells) / alignments;
-    const size_t row = linear / config->width;
-    const size_t column = linear % config->width;
+    const embed_word linear = (at * cells) / alignments;
+    const embed_word row = linear / config->width;
+    const embed_word column = linear % config->width;
 
     switch (config->layout)
     {
     case ORIOR_LAYOUT_SERPENTINE: {
-        const size_t flipped = ((row % 2u) == 0u) ? column : (config->width - 1u - column);
+        const embed_word flipped = ((row % 2u) == 0u) ? column : (config->width - 1u - column);
         return (row * config->width) + flipped;
     }
     case ORIOR_LAYOUT_COLUMNS: {
         /* Transposed through the shorter side so the index stays inside the raster on a
          * rectangle. Reading down a column puts corpus neighbors a row apart. */
-        const size_t turned_row = linear % config->height;
-        const size_t turned_column = linear / config->height;
+        const embed_word turned_row = linear % config->height;
+        const embed_word turned_column = linear / config->height;
         if (turned_column >= config->width)
         {
             return linear;
@@ -107,7 +108,7 @@ size_t orior_raster_cell(const OriorRasterConfig *config, size_t at, size_t alig
         return (turned_row * config->width) + turned_column;
     }
     case ORIOR_LAYOUT_DIAGONAL: {
-        const size_t shifted = (column + row) % config->width;
+        const embed_word shifted = (column + row) % config->width;
         return (row * config->width) + shifted;
     }
     case ORIOR_LAYOUT_ROWS:
@@ -118,8 +119,8 @@ size_t orior_raster_cell(const OriorRasterConfig *config, size_t at, size_t alig
 }
 
 embed_u8 orior_raster_sample(const OriorRasterConfig *config, const embed_u8 *corpus, const embed_u8 *needle,
-                             size_t needle_len, const OriorRasterProbe *probes, size_t probe_count, size_t at,
-                             const embed_u64 *occurrences, embed_u64 total)
+                             embed_word needle_len, const OriorRasterProbe *probes, embed_word probe_count,
+                             embed_word at, const embed_u64 *occurrences, embed_u64 total)
 {
     const embed_u8 gain = (config->gain == 0u) ? 1u : config->gain;
 
@@ -145,24 +146,24 @@ embed_u8 orior_raster_sample(const OriorRasterConfig *config, const embed_u8 *co
          * value, so that a minimum reduction behaves as the conjunction that this channel needs. A
          * cell stays proven only while the probes refuted every alignment under it. */
         int matched = 0;
-        const size_t level = raster_death_level(corpus, needle, needle_len, probes, probe_count, at, &matched);
+        const embed_word level = raster_death_level(corpus, needle, needle_len, probes, probe_count, at, &matched);
         return (level < probe_count) ? (embed_u8)ORIOR_RASTER_PROVEN : (embed_u8)ORIOR_RASTER_UNDETERMINED;
     }
     case ORIOR_CHANNEL_SURVIVED: {
         int matched = 0;
-        const size_t level = raster_death_level(corpus, needle, needle_len, probes, probe_count, at, &matched);
+        const embed_word level = raster_death_level(corpus, needle, needle_len, probes, probe_count, at, &matched);
         return (level >= probe_count) ? (embed_u8)ORIOR_RASTER_MATCH : 1u;
     }
     case ORIOR_CHANNEL_DEATH_LEVEL:
     default: {
         int matched = 0;
-        const size_t level = raster_death_level(corpus, needle, needle_len, probes, probe_count, at, &matched);
-        return raster_value(level * (size_t)gain, probe_count, matched);
+        const embed_word level = raster_death_level(corpus, needle, needle_len, probes, probe_count, at, &matched);
+        return raster_value(level * (embed_word)gain, probe_count, matched);
     }
     }
 }
 
-void raster_reduce(embed_u8 *values, embed_u8 *filled, size_t cell, embed_u8 value, OriorRasterReduce reduce)
+void raster_reduce(embed_u8 *values, embed_u8 *filled, embed_word cell, embed_u8 value, OriorRasterReduce reduce)
 {
     // The first arrival in a cell fills it, and every later arrival meets the reduction. Zero is a
     // value that a cell holds, and not the mark of an empty one. A zero byte under ORIOR_REDUCE_MIN
@@ -186,8 +187,9 @@ void raster_reduce(embed_u8 *values, embed_u8 *filled, size_t cell, embed_u8 val
     }
 }
 
-int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus, size_t corpus_len,
-                      const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count)
+int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus, embed_word corpus_len,
+                      const embed_u8 *needle, embed_word needle_len, const OriorRasterProbe *probes,
+                      embed_word probe_count)
 {
     if ((pixels == NULL) || (config == NULL) || (corpus == NULL) || (needle == NULL) || (config->width == 0u) ||
         (config->height == 0u) || (needle_len == 0u) || (needle_len > corpus_len))
@@ -199,7 +201,7 @@ int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const e
         return 0;
     }
 
-    const size_t cells = config->width * config->height;
+    const embed_word cells = config->width * config->height;
     // which cells an alignment reached; a cell nothing reaches writes ORIOR_RASTER_EMPTY
     embed_u8 *const filled =
         (embed_u8 *)platform_cell_cleared((unsigned long long)(cells), (unsigned long long)(1u),
@@ -208,7 +210,7 @@ int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const e
     {
         return 0;
     }
-    for (size_t cell = 0u; cell < cells; cell += 1u)
+    for (embed_word cell = 0u; cell < cells; cell += 1u)
     {
         pixels[cell] = (embed_u8)ORIOR_RASTER_EMPTY;
     }
@@ -216,8 +218,8 @@ int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const e
     OriorRasterCensus census;
     raster_census(&census, corpus, corpus_len);
 
-    const size_t alignments = (corpus_len - needle_len) + 1u;
-    for (size_t at = 0u; at < alignments; at += 1u)
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
+    for (embed_word at = 0u; at < alignments; at += 1u)
     {
         const embed_u8 value = orior_raster_sample(config, corpus, needle, needle_len, probes, probe_count, at,
                                                    census.occurrences, census.total);
@@ -274,8 +276,9 @@ const char *orior_raster_channel_name(OriorRasterChannel channel)
     }
 }
 
-int orior_raster_render(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus, size_t corpus_len,
-                        const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count)
+int orior_raster_render(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus,
+                        embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                        const OriorRasterProbe *probes, embed_word probe_count)
 {
     /* DEVICE FIRST WHERE THERE IS ONE. Both arms make the same bytes. This is a performance choice
      * and never a correctness one. A machine that carries a device must use it, with no request from

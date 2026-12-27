@@ -68,8 +68,7 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    NoiseClips *const clips =
-        (NoiseClips *)platform_cell_taken(sizeof(NoiseClips), place, PLATFORM_TIER_TEMPORARY);
+    NoiseClips *const clips = (NoiseClips *)platform_cell_taken(sizeof(NoiseClips), place, PLATFORM_TIER_TEMPORARY);
     ok = ok && NOISE_DETECTOR_CHECK(clips != NULL, &clips, error, ENGINE_ERROR_RESOURCE);
     const unsigned long long began = platform_epoch_microseconds();
     for (unsigned int sample = 0u; ok && (sample < request->count); sample += 1u)
@@ -131,7 +130,8 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
 // stack is one exposure of the same pixels. A fixed pattern, a hot pixel or a dust shadow repeats in both halves, and
 // the cells, which differ between the halves, do not.
 static long noise_pixels_sample(const unsigned short *volume, const unsigned long long extent[4],
-                                unsigned long long *maps, unsigned long long *ceiling, unsigned int place, EngineError *error)
+                                unsigned long long *maps, unsigned long long *ceiling, unsigned int place,
+                                EngineError *error)
 {
     const unsigned long long frames = extent[0];
     const unsigned long long depth = extent[1];
@@ -145,14 +145,14 @@ static long noise_pixels_sample(const unsigned short *volume, const unsigned lon
         return NOISE_DETECTOR_ERROR;
     }
     unsigned char *const mask =
-        (unsigned char *)platform_cell_taken((size_t)voxels, place, PLATFORM_TIER_TEMPORARY);
+        (unsigned char *)platform_cell_taken((embed_word)voxels, place, PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK(mask != NULL, &mask, error, ENGINE_ERROR_RESOURCE) &&
              NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 0u, mask, ceiling, place) != 0, mask, error,
                                   ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = maps,
-                   .bytes = (size_t)NOISE_PIXEL_CELLS(plane_voxels) * sizeof(unsigned long long), .val = 0);
+                   .bytes = (embed_word)NOISE_PIXEL_CELLS(plane_voxels) * sizeof(unsigned long long), .val = 0);
         const unsigned long long middle = depth / 2ULL;
         // frame by frame and plane by plane. The code reads the volume in order, and the first frame also counts the
         // voxels
@@ -267,8 +267,8 @@ extern "C" long noise_pixels_set(const NoiseSetRequest *request)
         if (ok && (cells > max_cells))
         {
             platform_cell_released(maps, place);
-            maps = (unsigned long long *)platform_cell_taken((size_t)cells * sizeof(unsigned long long),
-                                                             place, PLATFORM_TIER_TEMPORARY);
+            maps = (unsigned long long *)platform_cell_taken((embed_word)cells * sizeof(unsigned long long), place,
+                                                             PLATFORM_TIER_TEMPORARY);
             max_cells = (maps != NULL) ? cells : 0ULL;
             ok = NOISE_DETECTOR_CHECK(maps != NULL, &maps, error, ENGINE_ERROR_RESOURCE);
         }

@@ -70,13 +70,13 @@ static void psd_half(PsdLine *line, unsigned int value)
         EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = line->out + line->at, .val = value, .width = MMGR_ENDIAN_16);
 }
 
-static void psd_bytes(PsdLine *line, const void *from, size_t count)
+static void psd_bytes(PsdLine *line, const void *from, embed_word count)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line->out + line->at, .src = from, .bytes = count);
     line->at += count;
 }
 
-static void psd_zeros(PsdLine *line, size_t count)
+static void psd_zeros(PsdLine *line, embed_word count)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = line->out + line->at, .val = 0u, .bytes = count);
     line->at += count;
@@ -318,14 +318,14 @@ unsigned int psd_merged(const PsdCfg *args)
 
 // The character of the `left` bytes of UTF-8 at `from`, and its bytes into `taken`. A sequence that UTF-8 does not have
 // gives PSD_UNREAD and takes one byte
-static unsigned int psd_character(const unsigned char *from, size_t left, size_t *taken)
+static unsigned int psd_character(const unsigned char *from, embed_word left, embed_word *taken)
 {
     const unsigned int first = from[0];
-    const size_t length = (first < 0x80u) ? 1u : ((first < 0xe0u) ? 2u : ((first < 0xf0u) ? 3u : 4u));
+    const embed_word length = (first < 0x80u) ? 1u : ((first < 0xe0u) ? 2u : ((first < 0xf0u) ? 3u : 4u));
     static const unsigned int s_least[5] = {0u, 0u, 0x80u, 0x800u, 0x10000u};
     int whole = (length <= left) && ((first < 0x80u) || ((first >= 0xc2u) && (first < 0xf5u)));
     unsigned int character = (length == 1u) ? first : (first & (0x7fu >> length));
-    for (size_t at = 1u; whole && (at < length); at += 1u)
+    for (embed_word at = 1u; whole && (at < length); at += 1u)
     {
         whole = (from[at] & 0xc0u) == 0x80u;
         character = (character << 6u) | (from[at] & 0x3fu);
@@ -336,14 +336,14 @@ static unsigned int psd_character(const unsigned char *from, size_t left, size_t
 }
 
 // The `length` bytes of UTF-8 at `name` put as UTF-16, with their count of units first
-static void psd_units(PsdLine *line, const char *name, size_t length)
+static void psd_units(PsdLine *line, const char *name, embed_word length)
 {
     PsdLine count = *line;
     unsigned int units = 0u;
     line->at += 4ULL;
-    for (size_t at = 0u; at < length;)
+    for (embed_word at = 0u; at < length;)
     {
-        size_t taken = 1u;
+        embed_word taken = 1u;
         const unsigned int character = psd_character((const unsigned char *)name + at, length - at, &taken);
         const unsigned int past = character - 0x10000u;
         const int paired = character >= 0x10000u;
@@ -360,7 +360,7 @@ static void psd_units(PsdLine *line, const char *name, size_t length)
 
 unsigned int psd_record(const PsdCfg *args)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = PSD_NAME_MAX + 1u);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = PSD_NAME_MAX + 1u);
     const unsigned int extra = psd_extra(args->names);
     if (!psd_whole(args) || !psd_sized(args) || (length > args->names) || (args->blend > PSD_SCREEN))
     {
@@ -401,7 +401,7 @@ unsigned int psd_record(const PsdCfg *args)
     const unsigned long long end = line.at + block;
     psd_units(&line, args->name, length);
     // the units of a name are not more than its bytes, and thus end inside the block
-    psd_zeros(&line, (size_t)(end - line.at));
+    psd_zeros(&line, (embed_word)(end - line.at));
     *args->size_out = line.at;
     return PSD_WRITTEN;
 }
@@ -409,7 +409,7 @@ unsigned int psd_record(const PsdCfg *args)
 unsigned int psd_end(const PsdCfg *args)
 {
     // the layers end at an even byte, and each part before the channels has an even count of bytes
-    const size_t zeros = 4u + (size_t)(args->bytes & 1ULL);
+    const embed_word zeros = 4u + (embed_word)(args->bytes & 1ULL);
     if (args->room < zeros)
     {
         return PSD_LARGE;

@@ -31,7 +31,7 @@
 #include "verba_scribo/verba_scribo.h"
 #include "wide_relation.h"
 
-static inline int forms_text_order(const char *left, const char *right, size_t cap);
+static inline int forms_text_order(const char *left, const char *right, embed_word cap);
 static int forms_operand_typed(const char *types, unsigned int operand, const char *type);
 static void forms_relation_named(char *relation, KhwAnswered *answered);
 static unsigned int forms_operand_type(const char *types, unsigned int operand);
@@ -207,13 +207,13 @@ void khw_variant_added(KhwVariant *variants, unsigned int *count, unsigned long 
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int forms_text_order(const char *left, const char *right, size_t cap)
+static inline int forms_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -225,7 +225,7 @@ static inline int forms_text_order(const char *left, const char *right, size_t c
 
 // the opening of a form line at `*at`, `<operation> <types> 0x<low> 0x<high>`, into its parts, each into its room.
 // `*at` moves past it. The result is 1, or 0 where the text does not open so
-int khw_form_line_read(const char **at, char *operation, size_t operation_room, char *types, size_t types_room,
+int khw_form_line_read(const char **at, char *operation, embed_word operation_room, char *types, embed_word types_room,
                        unsigned long long *low, unsigned long long *high)
 {
     return line_word(at, operation, operation_room) && line_word(at, types, types_room) && line_number(at, 1, low) &&
@@ -260,7 +260,7 @@ int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigne
 }
 
 int khw_form_listed_text(const unsigned char *bytes, unsigned long long size, unsigned long long low,
-                         unsigned long long high, char *text, size_t room)
+                         unsigned long long high, char *text, embed_word room)
 {
     unsigned long long at = 0ULL;
     char line[512];
@@ -340,7 +340,7 @@ unsigned int khw_forms_runs_read(const char *text, unsigned int *operand, unsign
             return 0;
         }
         runs += 1u;
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ";");
         at += length + ((at[length] == ';') ? 1u : 0u);
     }
@@ -440,11 +440,11 @@ static void forms_relation_named(char *relation, KhwAnswered *answered)
     answered->anchor = (unsigned int)LADDER_ANCHOR_COUNT;
     answered->frame = (unsigned int)FRAME_RELATION_COUNT;
     answered->wide = (unsigned int)WIDE_RELATION_COUNT;
-    const size_t ladder_prefix =
+    const embed_word ladder_prefix =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = KHW_READS_LADDER, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t frame_prefix =
+    const embed_word frame_prefix =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = FRAME_READS, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t wide_prefix =
+    const embed_word wide_prefix =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = WIDE_READS, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if (forms_text_order(relation, WIDE_READS, wide_prefix) == 0)
     {
@@ -576,7 +576,7 @@ int khw_machine_form_answered(const char *line, KhwAnswered *answered)
     answered->runs = khw_forms_runs_read(runs, operand, answered->first, answered->last, answered->place, tied);
     for (unsigned int run = 0u; run < answered->runs; run += 1u)
     {
-        answered->type[run] = (tied[run] != 0u)                        ? KHW_TYPE_TIED
+        answered->type[run] = (tied[run] != 0u)                         ? KHW_TYPE_TIED
                               : (operand[run] == SASS_MACHINE_OPERANDS) ? forms_unprinted_type(answered, run)
                                                                         : forms_operand_type(types, operand[run]);
     }
@@ -594,13 +594,13 @@ int khw_machine_form_answered(const char *line, KhwAnswered *answered)
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-int khw_written_text_order(const char *left, const char *right, size_t cap)
+int khw_written_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -613,7 +613,7 @@ int khw_written_text_order(const char *left, const char *right, size_t cap)
 // the relation that `form` answered, as the answers and the working set write it, into `written` of `room` bytes. It
 // is `wide.<relation>`, `ladder.<anchor>` or `frame.<relation>`. Where `with_reading` is not 0, the read of the frame
 // comes after a dot. A form with no relation of the three names the empty text. The text
-const char *khw_relation_named(const KhwAnswered *answered, int with_reading, char *written, size_t room)
+const char *khw_relation_named(const KhwAnswered *answered, int with_reading, char *written, embed_word room)
 {
     if (khw_form_is_wide(answered))
     {

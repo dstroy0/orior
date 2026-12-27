@@ -197,10 +197,10 @@ static void edit_fresh_read(EditWalk *walk)
     walk->fresh_cell =
         walk->whole
             ? g_platform_guard->temporary_buf_alloc(
-                  (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), args->owner)
+                  (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), args->owner)
             : NULL;
     walk->fresh =
-        g_platform_guard->temporary_buf_alloc(((size_t)args->fresh_count + 1u) * sizeof(EditFresh), args->owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)args->fresh_count + 1u) * sizeof(EditFresh), args->owner);
     walk->whole = walk->whole && (walk->fresh_cell != NULL) && (walk->fresh != NULL);
     if (!walk->whole)
     {
@@ -746,7 +746,7 @@ static StatementLine edit_line_read(EditWalk *walk, unsigned int line)
 // the last line that the walk read put onto the lines that go out, with its line end
 static void edit_line_taken(EditWalk *walk)
 {
-    (void)mmgr_line_put_n(&walk->taken.line, walk->line.cell, (size_t)platform_text_size(&walk->line));
+    (void)mmgr_line_put_n(&walk->taken.line, walk->line.cell, (embed_word)platform_text_size(&walk->line));
     mmgr_line_ch(&walk->taken.line, '\n');
 }
 
@@ -1338,7 +1338,7 @@ static void edit_tables_put(EditWalk *walk)
     }
     if (walk->whole && (read->count.strings > 1u))
     {
-        (void)mmgr_line_put_n(&edit->strings.line, read->strings + 1u, (size_t)read->count.strings - 1u);
+        (void)mmgr_line_put_n(&edit->strings.line, read->strings + 1u, (embed_word)read->count.strings - 1u);
         walk->whole = mmgr_line_ok(&edit->strings.line);
     }
 }
@@ -1427,9 +1427,9 @@ static void edit_closed(EditWalk *walk)
     // the runs of an edit are below the lines of its text
     const unsigned int count = (unsigned int)walk->runs.count;
     unsigned int *const lines =
-        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(unsigned int), walk->args->owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(unsigned int), walk->args->owner);
     DopesheetShift *const shifts =
-        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(DopesheetShift), walk->args->owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(DopesheetShift), walk->args->owner);
     walk->whole = walk->whole && (runs != NULL) && (lines != NULL) && (shifts != NULL) &&
                   (statement_sorted(runs, count, sizeof(EditRun), edit_run_order, walk->args->owner) != REDDO2D_NONE);
     if (walk->whole)
@@ -1526,13 +1526,13 @@ int reddo2d_dopesheet_edit_made(const Reddo2dDopesheetEditCfg *args)
     {
         edit_fresh_read(&walk);
     }
-    const size_t room = (size_t)args->places_count + args->fresh_count + 1u;
+    const embed_word room = (embed_word)args->places_count + args->fresh_count + 1u;
     walk.segments = g_platform_guard->temporary_buf_alloc(room * sizeof(EditSegment), args->owner);
     walk.whole = walk.whole && (walk.segments != NULL);
     walk.count = walk.whole ? edit_segments_found(&walk) : 0u;
-    walk.keys = g_platform_guard->temporary_buf_alloc(((size_t)walk.count + 1u) * sizeof(EditKey), args->owner);
+    walk.keys = g_platform_guard->temporary_buf_alloc(((embed_word)walk.count + 1u) * sizeof(EditKey), args->owner);
     EditAt *const lists =
-        g_platform_guard->temporary_buf_alloc(((2u * (size_t)walk.count) + 2u) * sizeof(EditAt), args->owner);
+        g_platform_guard->temporary_buf_alloc(((2u * (embed_word)walk.count) + 2u) * sizeof(EditAt), args->owner);
     walk.whole = walk.whole && (walk.keys != NULL) && (lists != NULL);
     if (walk.whole)
     {
@@ -1623,9 +1623,9 @@ int reddo2d_dopesheet_edit_taken(const Reddo2dDopesheetEditCfg *args)
     EditWalk walk;
     edit_walk_begun(&walk, args);
     walk.count = edit_taken_listed(&walk, NULL);
-    walk.keys = g_platform_guard->temporary_buf_alloc(((size_t)walk.count + 1u) * sizeof(EditKey), args->owner);
+    walk.keys = g_platform_guard->temporary_buf_alloc(((embed_word)walk.count + 1u) * sizeof(EditKey), args->owner);
     EditAt *const leaves =
-        g_platform_guard->temporary_buf_alloc(((size_t)walk.count + 1u) * sizeof(EditAt), args->owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)walk.count + 1u) * sizeof(EditAt), args->owner);
     walk.whole = walk.whole && (walk.keys != NULL) && (leaves != NULL);
     if (walk.whole)
     {

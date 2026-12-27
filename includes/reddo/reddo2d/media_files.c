@@ -66,7 +66,7 @@ static void media_entry(void *context, const char *name, int folder)
         return;
     }
     walk->path[was] = '/';
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->path + was + 1u, .src = name, .bytes = (size_t)length + 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->path + was + 1u, .src = name, .bytes = (embed_word)length + 1u);
     walk->length = whole;
     if (folder)
     {
@@ -82,7 +82,7 @@ static void media_entry(void *context, const char *name, int folder)
         if (walk->names != NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->names[walk->count], .src = walk->path + walk->base,
-                       .bytes = (size_t)(whole - walk->base) + 1u);
+                       .bytes = (embed_word)(whole - walk->base) + 1u);
         }
         walk->count += 1u;
     }
@@ -125,7 +125,7 @@ static unsigned int media_begun(MediaWalk *walk, const Reddo2dMediaFilesCfg *arg
 // `spare_out`. 1, or 0 where the pool has no cell
 static int media_cells_taken(const Reddo2dMediaFilesCfg *args, unsigned int count, void **spare_out)
 {
-    const size_t bytes = (size_t)count * REDDO2D_CHAIN_BYTES;
+    const embed_word bytes = (embed_word)count * REDDO2D_CHAIN_BYTES;
     void *const cell = g_platform_guard->persistent_buf_alloc(bytes, args->owner);
     void *const spare = (cell != NULL) ? g_platform_guard->temporary_buf_alloc(bytes, args->owner) : NULL;
     if (spare == NULL)
@@ -155,7 +155,7 @@ static void media_sorted(const Reddo2dMediaFilesCfg *args, void *spare)
 // 1 where the name of the group `group` of an SVG file names an image
 static int media_grouped(const char *group)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = group, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = group, .cap = REDDO2D_CHAIN_BYTES);
     return (length != 0u) && (length < REDDO2D_CHAIN_BYTES);
 }
 

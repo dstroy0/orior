@@ -177,11 +177,11 @@ static int lattice_write_npy(const char *path, const SimScene *scene, const unsi
     {
         return 0;
     }
-    // a cell that the process holds has a size that a size_t counts
-    VerbaLinea whole = mmgr_line_over(file, (size_t)(bytes + 1ULL));
+    // a cell that the process holds has a size that an embed_word counts
+    VerbaLinea whole = mmgr_line_over(file, (embed_word)(bytes + 1ULL));
     (void)mmgr_line_put_n(&whole, (const char *)magic, sizeof(magic));
-    (void)mmgr_line_put_n(&whole, head, (size_t)line.at);
-    (void)mmgr_line_put_n(&whole, (const char *)lanes, (size_t)lanes_bytes);
+    (void)mmgr_line_put_n(&whole, head, (embed_word)line.at);
+    (void)mmgr_line_put_n(&whole, (const char *)lanes, (embed_word)lanes_bytes);
     const int written =
         (mmgr_line_ok(&whole) != 0) && (whole.at == bytes) && (qry_member_written(path, file, whole.at) != 0ULL);
     platform_cell_released(file, (unsigned int)platform_place_g_program_owner);
@@ -200,8 +200,8 @@ static int lattice_write_truth(const char *path, const SimScene *scene, const un
     {
         return 0;
     }
-    // a cell that the process holds has a size that a size_t counts
-    VerbaLinea line = mmgr_line_over(table, (size_t)room);
+    // a cell that the process holds has a size that an embed_word counts
+    VerbaLinea line = mmgr_line_over(table, (embed_word)room);
     mmgr_line_put(&line, "frame\tbody\tparent\tmass\tsum_z\tsum_y\tsum_x\n");
     for (unsigned long long frame = 0ULL; frame < scene->frames; frame += 1ULL)
     {
@@ -313,29 +313,29 @@ int program_main(int count, char **arguments)
     const unsigned long long truth_words = scene.frames * scene.bodies * SIM_TRUTH_FIELDS;
 
     unsigned short *lanes =
-        (unsigned short *)platform_cell_taken((unsigned long long)((size_t)lanes_count * sizeof(unsigned short)),
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned short)),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *again =
-        (unsigned short *)platform_cell_taken((unsigned long long)((size_t)lanes_count * sizeof(unsigned short)),
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned short)),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *signal =
-        (unsigned int *)platform_cell_taken((unsigned long long)((size_t)lanes_count * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned int)),
                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *truth = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((size_t)truth_words * sizeof(unsigned long long)),
+        (unsigned long long)((embed_word)truth_words * sizeof(unsigned long long)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *reference = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((size_t)truth_words * sizeof(unsigned long long)),
+        (unsigned long long)((embed_word)truth_words * sizeof(unsigned long long)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     unsigned int *device_signal = NULL;
     int ok = (lanes != NULL) && (again != NULL) && (signal != NULL) && (truth != NULL) && (reference != NULL);
     sim_check(&results, ok, "host buffers");
     // the lanes and the signal, beside a render. The first render takes the truth and so the most cells
-    ok = ok && sim_job_submit(&results, "nbody_lattice", count, arguments,
-                              platform_cell_bytes(lanes_count * sizeof(unsigned short)) +
-                                  platform_cell_bytes(lanes_count * sizeof(unsigned int)) +
-                                  sim_render_bytes(&scene, 1));
+    ok =
+        ok && sim_job_submit(&results, "nbody_lattice", count, arguments,
+                             platform_cell_bytes(lanes_count * sizeof(unsigned short)) +
+                                 platform_cell_bytes(lanes_count * sizeof(unsigned int)) + sim_render_bytes(&scene, 1));
     ok = ok && sim_status_check(&results,
                                 !platform_device_room_taken(lanes_count * sizeof(unsigned short),
                                                             platform_place_g_program_owner, 1, (void **)&device_lanes),
@@ -359,7 +359,7 @@ int program_main(int count, char **arguments)
         lattice_print_scene(&results, &scene, truth);
         sim_check(&results,
                   EMBED_CALL(memor.cmp, MemoriaCfg, .src = truth, .other = reference,
-                             .bytes = (size_t)truth_words * sizeof(unsigned long long)) == 0,
+                             .bytes = (embed_word)truth_words * sizeof(unsigned long long)) == 0,
                   "every body's device truth equals the host walk of its box");
         unsigned long long signal_differ = 0ULL;
         for (unsigned long long index = 0ULL; index < lanes_count; index += 1ULL)
@@ -410,7 +410,7 @@ int program_main(int count, char **arguments)
     {
         sim_check(&results,
                   EMBED_CALL(memor.cmp, MemoriaCfg, .src = lanes, .other = again,
-                             .bytes = (size_t)lanes_count * sizeof(unsigned short)) == 0,
+                             .bytes = (embed_word)lanes_count * sizeof(unsigned short)) == 0,
                   "a second render of the same key is identical");
     }
     if (ok && (out != NULL))

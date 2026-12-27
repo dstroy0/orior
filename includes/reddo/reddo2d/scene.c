@@ -57,7 +57,7 @@ static void scene_folder_put(VerbaLinea *line, const char *path)
     if (last != NULL)
     {
         // the separator lies inside the path, after its start
-        (void)mmgr_line_put_n(line, path, (size_t)(last - path) + 1u);
+        (void)mmgr_line_put_n(line, path, (embed_word)(last - path) + 1u);
     }
 }
 
@@ -333,8 +333,8 @@ static unsigned int scene_companion_path(char *path, const char *base, const cha
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = base, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '\\');
     const int named = (dot != NULL) && ((slash == NULL) || (dot > slash)) && ((back == NULL) || (dot > back));
     // a dot lies inside the path, after its start
-    const size_t stem = named ? (size_t)(dot - base)
-                              : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = base, .cap = REDDO2D_MAP_PATH_BYTES);
+    const embed_word stem = named ? (embed_word)(dot - base)
+                                  : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = base, .cap = REDDO2D_MAP_PATH_BYTES);
     VerbaLinea line = mmgr_line_over(path, REDDO2D_MAP_PATH_BYTES);
     (void)mmgr_line_put_n(&line, base, stem);
     mmgr_line_put(&line, suffix);
@@ -632,7 +632,7 @@ unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args)
     }
     scene_layers_placed(scene, args->game_read, args->maps);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scene->drawn_frames, .src = scene->frames,
-               .bytes = (size_t)scene->frames_count * sizeof(Reddo2dSceneFrame));
+               .bytes = (embed_word)scene->frames_count * sizeof(Reddo2dSceneFrame));
     scene->drawn_scale = 1u;
     for (unsigned int image = 0u; image < REDDO2D_SCENE_IMAGES; image += 1u)
     {

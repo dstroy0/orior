@@ -76,16 +76,16 @@ static unsigned int lane_assembles(const char *lane_text, unsigned long long len
         // the end of the line, or of the lane where no line feed follows. Explicit casts take the bytes left as a count
         // in memory, and read the found byte as a byte of the lane
         const void *const ended =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = &lane_text[at], .bytes = (size_t)(length - at), .val = '\n');
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = &lane_text[at], .bytes = (embed_word)(length - at), .val = '\n');
         const unsigned long long stop =
             (ended != NULL) ? (unsigned long long)((const char *)ended - lane_text) : length;
         // the line and its newline, cut where it passes the room of a line
         char line[LANE_LINE_BYTES];
         VerbaLinea line_text = mmgr_line_over(line, sizeof(line));
-        (void)mmgr_line_put_n(&line_text, &lane_text[at], (size_t)(stop - at));
+        (void)mmgr_line_put_n(&line_text, &lane_text[at], (embed_word)(stop - at));
         mmgr_line_ch(&line_text, '\n');
-        const size_t size = mmgr_line_finish(&line_text);
-        const size_t character = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line, .cap = size, .other = " \t");
+        const embed_word size = mmgr_line_finish(&line_text);
+        const embed_word character = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line, .cap = size, .other = " \t");
         // a label, a note, a directive and a blank line are not instructions and assemble to nothing
         const int instruction =
             (character < (size - 1u)) && (line[character] != '.') && (line[character] != '/') &&
@@ -174,7 +174,7 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     while (line_at != NULL)
     {
         const char *const line_end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line_at,
-                                                .cap = (size_t)((lane_text + length) - line_at), .byte = '\n');
+                                                .cap = (embed_word)((lane_text + length) - line_at), .byte = '\n');
         lines += (line_end != NULL) ? 1u : 0u;
         line_at = (line_end != NULL) ? (line_end + 1) : NULL;
     }
@@ -258,12 +258,12 @@ int program_main(int argc, char **argv)
         lane_decide(&program, reuse, queried, &positioned);
         // the two tables the program reads through, sized as the host oracle sizes them
         // both tables end with this pass: cells of the temporary tier
-        unsigned int *const wide = (unsigned int *)platform_cell_taken(
-            (unsigned long long)(512u * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
-        unsigned int *const narrow = (unsigned int *)platform_cell_taken(
-            (unsigned long long)(4096u * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
+        unsigned int *const wide =
+            (unsigned int *)platform_cell_taken((unsigned long long)(512u * sizeof(unsigned int)),
+                                                (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const narrow =
+            (unsigned int *)platform_cell_taken((unsigned long long)(4096u * sizeof(unsigned int)),
+                                                (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         host_tables(&program, wide, narrow);
         lane_decide(&program, reuse, queried, &positioned);
         platform_cell_released(wide, (unsigned int)platform_place_g_program_owner);

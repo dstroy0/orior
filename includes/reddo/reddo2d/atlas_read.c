@@ -131,7 +131,8 @@ static AtlasPiece atlas_trimmed(AtlasPiece piece)
 // whether the piece holds the bytes of the terminated `word`
 static int atlas_is(AtlasPiece piece, const char *word)
 {
-    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = (size_t)piece.length + 1u) == piece.length) &&
+    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = (embed_word)piece.length + 1u) ==
+            piece.length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = piece.text, .other = word, .bytes = piece.length) == 0);
 }
 

@@ -162,7 +162,7 @@ unsigned int r2d_skeleton_clipboard_pasted(const R2dSkeletonClipboardCfg *args)
     }
     Reddo2dDopesheetEntry *const keys = dopesheet_array_copied(&clip->keys, args->owner);
     unsigned int *const sources =
-        g_platform_guard->temporary_buf_alloc((size_t)clip->count * sizeof(unsigned int), args->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)clip->count * sizeof(unsigned int), args->owner);
     ClipPaste paste = {.args = args, .keys = keys, .text = platform_text_bytes(&clip->text), .sources = sources};
     unsigned int made = 0u;
     if ((keys != NULL) && (sources != NULL) && (paste.text != NULL))

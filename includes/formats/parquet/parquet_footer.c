@@ -94,7 +94,7 @@ static int parquet_schema_element_read(ParquetCursor *cursor, ParquetFooter *foo
         path[parent->path_bytes] = '.';
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + parent->path_bytes + separator, .src = name,
-               .bytes = (size_t)name_bytes);
+               .bytes = (embed_word)name_bytes);
     path[path_bytes] = '\0';
     if (children == 0ULL)
     {
@@ -105,7 +105,7 @@ static int parquet_schema_element_read(ParquetCursor *cursor, ParquetFooter *foo
             return 0;
         }
         ParquetLeaf *const leaf = &footer->leaf[footer->leaf_count];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = leaf->path, .src = path, .bytes = (size_t)path_bytes + 1u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = leaf->path, .src = path, .bytes = (embed_word)path_bytes + 1u);
         leaf->physical = (ParquetPhysical)physical;
         leaf->fixed_bytes = (unsigned int)fixed_bytes;
         leaf->definition_max = definition;
@@ -175,7 +175,7 @@ static int parquet_path_match(ParquetCursor *cursor, const char *leaf_path)
         }
         matches =
             matches && ((at + length) < PARQUET_PATH_BYTES) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = leaf_path + at, .other = name, .bytes = (size_t)length) == 0);
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = leaf_path + at, .other = name, .bytes = (embed_word)length) == 0);
         at += length;
     }
     return matches && (cursor->broken == 0u) && (at < PARQUET_PATH_BYTES) && (leaf_path[at] == '\0');
@@ -400,9 +400,8 @@ int parquet_footer_read(const EngineIngestTools *tools, const char *path, Parque
         return 0;
     }
     // the bytes of the footer end with this call: the temporary tier
-    unsigned char *const text = (unsigned char *)platform_cell_taken((size_t)footer_bytes + 1u,
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned char *const text = (unsigned char *)platform_cell_taken(
+        (embed_word)footer_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!PARQUET_CHECK(text != NULL, &text, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;

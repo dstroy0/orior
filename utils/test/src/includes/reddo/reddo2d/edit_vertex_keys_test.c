@@ -119,7 +119,7 @@ static int written(const unsigned int *sources, const char *key)
     VerbaLinea all = mmgr_line_over(s_whole, sizeof(s_whole));
     (void)mmgr_line_put_n(&all, s_text, line_byte(places[0]));
     (void)mmgr_line_put_n(&all, s_change, out.at);
-    (void)mmgr_line_put_n(&all, s_text + to, (size_t)s_length - to);
+    (void)mmgr_line_put_n(&all, s_text + to, (embed_word)s_length - to);
     (void)mmgr_line_finish(&all);
     pieces_carried(reddo2d_edit_vertices.carried,
                    &(Reddo2dEditCfg){.skeleton_read = &s_skeleton,
@@ -153,7 +153,7 @@ static int deleted(unsigned int vertex)
 // 1 where the text of the check holds the terminated `part`
 static int said(const char *part)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_TEXT);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_TEXT);
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_text, .cap = s_length, .other = part,
                       .other_len = length) != NULL;
 }

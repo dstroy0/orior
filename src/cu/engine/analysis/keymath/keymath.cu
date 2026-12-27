@@ -78,7 +78,7 @@ static int encode_row_copied(PlatformArray *into, const PlatformArray *from)
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->cell, .src = from->cell,
-               .bytes = (size_t)(from->count * from->element));
+               .bytes = (embed_word)(from->count * from->element));
     return 1;
 }
 
@@ -497,9 +497,10 @@ extern "C" long keymath_record_encode(const KeymathRecordRequest *request)
         platform_cell_released(terms, KEYMATH_PLACE);
         return KEYMATH_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = terms, .bytes = (size_t)(count * sizeof(EngineRecordTerm)), .val = 0u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = never_negative, .bytes = (size_t)count, .val = 0u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = forms, .bytes = (size_t)(count * sizeof(KeymathCoreAffine)), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = terms, .bytes = (embed_word)(count * sizeof(EngineRecordTerm)), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = never_negative, .bytes = (embed_word)count, .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = forms, .bytes = (embed_word)(count * sizeof(KeymathCoreAffine)),
+               .val = 0u);
     unsigned int bound[KEYMATH_BOUND_LIMBS];
     KeymathCoreEncode encoding{};
     encoding.steps = request->steps;
@@ -560,7 +561,7 @@ extern "C" long keymath_record_encode(const KeymathRecordRequest *request)
         return KEYMATH_ERROR;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->output, .src = request->outputs,
-               .bytes = (size_t)request->output_count * sizeof(unsigned int));
+               .bytes = (embed_word)request->output_count * sizeof(unsigned int));
     key->steps = request->count;
     key->members = request->members;
     key->outputs = request->output_count;
@@ -574,9 +575,9 @@ extern "C" long keymath_record_encode(const KeymathRecordRequest *request)
             // index_bits is at max 32, and the entry count at max 2^32, which an unsigned long long represents
             words += (1ULL << request->tables[table].index_bits) * ((request->tables[table].out_bits + 31u) / 32u);
         }
-        key->table = (EngineRecordTable *)platform_cell_taken(
-            (unsigned long long)request->table_count * sizeof(EngineRecordTable), KEYMATH_PLACE,
-            PLATFORM_TIER_PERSISTENT);
+        key->table = (EngineRecordTable *)platform_cell_taken((unsigned long long)request->table_count *
+                                                                  sizeof(EngineRecordTable),
+                                                              KEYMATH_PLACE, PLATFORM_TIER_PERSISTENT);
         key->table_values = (unsigned int *)platform_cell_taken((words + 1ULL) * sizeof(unsigned int), KEYMATH_PLACE,
                                                                 PLATFORM_TIER_PERSISTENT);
         if (!KEYMATH_CHECK((key->table != NULL) && (key->table_values != NULL), key, error, ENGINE_ERROR_RESOURCE))
@@ -594,7 +595,7 @@ extern "C" long keymath_record_encode(const KeymathRecordRequest *request)
             key->table[table].out_bits = source->out_bits;
             key->table[table].values = NULL;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &key->table_values[at], .src = source->values,
-                       .bytes = (size_t)(entries * out_limbs * sizeof(unsigned int)));
+                       .bytes = (embed_word)(entries * out_limbs * sizeof(unsigned int)));
             at += entries * out_limbs;
         }
         key->table_word_count = words;

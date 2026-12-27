@@ -17,7 +17,7 @@
 typedef struct
 {
     const char *text;
-    size_t length;
+    embed_word length;
     unsigned int line;
     unsigned int lines;
     const char *from;
@@ -45,7 +45,7 @@ void r2d_skeleton_vertex_text_read(const Reddo2dSkeleton *skeleton, void *contex
 }
 
 // The write of `bytes` bytes made whole, in the place of the lines of `block`
-static void vertex_span_put(const R2dSkeletonVertexTextCfg *args, const VertexBlock *block, size_t bytes)
+static void vertex_span_put(const R2dSkeletonVertexTextCfg *args, const VertexBlock *block, embed_word bytes)
 {
     R2dSkeletonVertexWrite *const write = args->write_out;
     const char *const end = block->from + block->from_length;
@@ -59,10 +59,10 @@ static void vertex_span_put(const R2dSkeletonVertexTextCfg *args, const VertexBl
     write->first = (unsigned long long)block->line - 1ULL;
     write->last = write->first + (unsigned long long)block->lines - 1ULL;
     // the line stops after it starts
-    write->units = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = last, .size = (size_t)(stop - last));
+    write->units = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = last, .size = (embed_word)(stop - last));
     write->length = bytes;
     // the span lies inside the text, and so its length is not negative
-    write->differs = (bytes != (size_t)(stop - block->from)) ||
+    write->differs = (bytes != (embed_word)(stop - block->from)) ||
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = write->put, .other = block->from, .bytes = bytes) != 0);
     write->made = 1;
 }
@@ -85,7 +85,7 @@ static int vertex_block_put(const R2dSkeletonVertexTextCfg *args, const VertexBl
         return 0;
     }
     // the rest of the block lies inside it
-    const size_t tail = block->length - (size_t)(rest - block->text);
+    const embed_word tail = block->length - (embed_word)(rest - block->text);
     if (mmgr_line_put_n(&out, rest, tail) != tail)
     {
         return 0;
@@ -180,7 +180,7 @@ int r2d_skeleton_vertex_text_stated(const R2dSkeletonVertexTextCfg *args)
                                    .value_word = on ? "false" : "true"};
     // the line stops after it starts
     block.text = from;
-    block.length = (size_t)(stop - from);
+    block.length = (embed_word)(stop - from);
     block.lines = 1u;
     const int freezes = args->change == R2D_SKELETON_MESH_FREEZES;
     const int put = vertex_block_put(args, &block,
@@ -203,9 +203,9 @@ static int vertex_run_differs(const R2dSkeletonRun *run)
         char *const from = EMBED_CALL(r2d_skeleton_run.taken, R2dSkeletonRunCfg, .run = &read, .line = piece.line,
                                       .last = piece.line + piece.out - 1u, .length_out = &length);
         // the last line of a piece has its line end, and the lines of the text come with none
-        differs = (from == NULL) || (piece.bytes != ((size_t)length + 1u)) ||
+        differs = (from == NULL) || (piece.bytes != ((embed_word)length + 1u)) ||
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = run->cell + piece.from, .other = from,
-                              .bytes = (size_t)length) != 0);
+                              .bytes = (embed_word)length) != 0);
         if (from != NULL)
         {
             g_platform_guard->buf_release(from, run->owner);

@@ -5,12 +5,12 @@
 #include "pi_plane_internal.h"
 
 // ring k contains floor(pi 2^k) bits, floor(pi 2^(k + 1)) = 2 floor(pi 2^k) + pi's bit k + 1; the rings that fit max
-void plane_ring_sizes(const unsigned char *bits, size_t count, unsigned long long max, PlaneRings *rings)
+void plane_ring_sizes(const unsigned char *bits, embed_word count, unsigned long long max, PlaneRings *rings)
 {
     rings->count = 0u;
     unsigned long long size = 3ULL;
     unsigned long long total = 0ULL;
-    for (size_t level = 0u; (level < count) && (total + size <= max); level += 1u)
+    for (embed_word level = 0u; (level < count) && (total + size <= max); level += 1u)
     {
         if (rings->count == PLANE_RINGS_MAX)
         {
@@ -26,7 +26,7 @@ void plane_ring_sizes(const unsigned char *bits, size_t count, unsigned long lon
 unsigned long long plane_ring_total(const PlaneRings *rings)
 {
     unsigned long long total = 0ULL;
-    for (size_t ring = 0u; ring < rings->count; ring += 1u)
+    for (embed_word ring = 0u; ring < rings->count; ring += 1u)
     {
         total += rings->size[ring];
     }
@@ -37,7 +37,7 @@ unsigned long long plane_ring_total(const PlaneRings *rings)
 static unsigned long long plane_ring_largest(const PlaneRings *rings)
 {
     unsigned long long largest = 0ULL;
-    for (size_t ring = 0u; ring < rings->count; ring += 1u)
+    for (embed_word ring = 0u; ring < rings->count; ring += 1u)
     {
         largest = (rings->size[ring] > largest) ? rings->size[ring] : largest;
     }
@@ -55,12 +55,12 @@ PlaneRingMeasurement plane_ring_read(const PlaneRings *rings, const unsigned cha
     unsigned long long *run = (unsigned long long *)plane_taken(largest, sizeof(unsigned long long), 1);
     unsigned long long start = 0ULL;
     unsigned long long previous_start = 0ULL;
-    for (size_t ring = 0u; ring < rings->count; ring += 1u)
+    for (embed_word ring = 0u; ring < rings->count; ring += 1u)
     {
         const unsigned long long size = rings->size[ring];
         for (unsigned long long place = 0ULL; place < size; place += 1ULL)
         {
-            run[(size_t)place] = 1ULL;
+            run[(embed_word)place] = 1ULL;
         }
         for (unsigned long long place = 0ULL; (ring > 0u) && (place < size); place += 1ULL)
         {
@@ -68,10 +68,10 @@ PlaneRingMeasurement plane_ring_read(const PlaneRings *rings, const unsigned cha
             const int same = bits[start + place] == bits[previous_start + parent];
             measurement.pairs += 1ULL;
             measurement.agree += same ? 1ULL : 0ULL;
-            run[(size_t)place] = same ? (previous_run[(size_t)parent] + 1ULL) : 1ULL;
-            if (run[(size_t)place] > measurement.run)
+            run[(embed_word)place] = same ? (previous_run[(embed_word)parent] + 1ULL) : 1ULL;
+            if (run[(embed_word)place] > measurement.run)
             {
-                measurement.run = run[(size_t)place];
+                measurement.run = run[(embed_word)place];
                 measurement.run_ring = ring;
                 measurement.run_place = place;
             }
@@ -93,15 +93,16 @@ int plane_ring_unrolled(const PlaneRings *rings, const unsigned char *bits, cons
     const unsigned long long width = PLANE_RING_UNROLLED_WIDTH;
     const unsigned long long height = rings->count * PLANE_RING_ROW;
     unsigned char *const pixels = (unsigned char *)plane_taken(width * height, 1u, 1);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .bytes = (size_t)(width * height), .val = PLANE_EMPTY_SHADE);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .bytes = (embed_word)(width * height), .val = PLANE_EMPTY_SHADE);
     unsigned long long *const ones = (unsigned long long *)plane_taken(width, sizeof(unsigned long long), 1);
     unsigned long long *const counted = (unsigned long long *)plane_taken(width, sizeof(unsigned long long), 1);
     unsigned long long start = 0ULL;
-    for (size_t ring = 0u; ring < rings->count; ring += 1u)
+    for (embed_word ring = 0u; ring < rings->count; ring += 1u)
     {
         const unsigned long long size = rings->size[ring];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = (size_t)width * sizeof(unsigned long long), .val = 0u);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = counted, .bytes = (size_t)width * sizeof(unsigned long long),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = (embed_word)width * sizeof(unsigned long long),
+                   .val = 0u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = counted, .bytes = (embed_word)width * sizeof(unsigned long long),
                    .val = 0u);
         for (unsigned long long place = 0ULL; place < size; place += 1ULL)
         {
@@ -110,8 +111,8 @@ int plane_ring_unrolled(const PlaneRings *rings, const unsigned char *bits, cons
             const unsigned long long to = (reach > (from + 1ULL)) ? reach : (from + 1ULL);
             for (unsigned long long column = from; column < to; column += 1ULL)
             {
-                ones[(size_t)column] += (unsigned long long)bits[start + place];
-                counted[(size_t)column] += 1ULL;
+                ones[(embed_word)column] += (unsigned long long)bits[start + place];
+                counted[(embed_word)column] += 1ULL;
             }
         }
         for (unsigned long long row = 1ULL; row + 1ULL < PLANE_RING_ROW; row += 1ULL)
@@ -119,8 +120,8 @@ int plane_ring_unrolled(const PlaneRings *rings, const unsigned char *bits, cons
             for (unsigned long long column = 0ULL; column < width; column += 1ULL)
             {
                 // the share of ones, scaled to 255, is at max 255
-                pixels[(size_t)((((ring * PLANE_RING_ROW) + row) * width) + column)] =
-                    (unsigned char)((255ULL * ones[(size_t)column]) / counted[(size_t)column]);
+                pixels[(embed_word)((((ring * PLANE_RING_ROW) + row) * width) + column)] =
+                    (unsigned char)((255ULL * ones[(embed_word)column]) / counted[(embed_word)column]);
             }
         }
         start += size;
@@ -221,18 +222,18 @@ static void plane_turn_point(const PlaneTurn &turn, unsigned long long place, un
 
 // The rings as circles, ring k at radius 2^(k - 1) times the scale, bit j at the fraction j / c_k of the turn. Each
 // pixel is the share of ones on it, and the ground is gray
-int plane_ring_circle(const PlaneRings *rings, const unsigned char *bits, const PlaneTurn &turn, size_t ring_count,
+int plane_ring_circle(const PlaneRings *rings, const unsigned char *bits, const PlaneTurn &turn, embed_word ring_count,
                       long long scale, const char *path)
 {
     const long long range = ((1LL << (ring_count - 2u)) * scale) + 4LL;
     const unsigned long long side = (unsigned long long)((2LL * range) + 1LL);
-    const size_t area = (size_t)(side * side);
+    const embed_word area = (embed_word)(side * side);
     unsigned long long *const ones = (unsigned long long *)plane_taken(area, sizeof(unsigned long long), 1);
     unsigned long long *const counted = (unsigned long long *)plane_taken(area, sizeof(unsigned long long), 1);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = area * sizeof(unsigned long long), .val = 0u);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = counted, .bytes = area * sizeof(unsigned long long), .val = 0u);
     unsigned long long start = 0ULL;
-    for (size_t ring = 0u; ring < ring_count; ring += 1u)
+    for (embed_word ring = 0u; ring < ring_count; ring += 1u)
     {
         // the sim draws ring 0, radius a half, at the center
         const long long radius = (ring == 0u) ? 0LL : ((1LL << (ring - 1u)) * scale);
@@ -242,8 +243,8 @@ int plane_ring_circle(const PlaneRings *rings, const unsigned char *bits, const 
             long long row = 0LL;
             plane_turn_point(turn, place, rings->size[ring], radius, &column, &row);
             // the point lies within the radius of the center. The index is never negative
-            const size_t index =
-                (size_t)(((unsigned long long)(row + range) * side) + (unsigned long long)(column + range));
+            const embed_word index =
+                (embed_word)(((unsigned long long)(row + range) * side) + (unsigned long long)(column + range));
             ones[index] += (unsigned long long)bits[start + place];
             counted[index] += 1ULL;
         }
@@ -251,7 +252,7 @@ int plane_ring_circle(const PlaneRings *rings, const unsigned char *bits, const 
     }
     unsigned char *const pixels = (unsigned char *)plane_taken(area, 1u, 1);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .bytes = area, .val = PLANE_EMPTY_SHADE);
-    for (size_t index = 0u; index < area; index += 1u)
+    for (embed_word index = 0u; index < area; index += 1u)
     {
         if (counted[index] != 0ULL)
         {
@@ -267,13 +268,14 @@ int plane_ring_circle(const PlaneRings *rings, const unsigned char *bits, const 
 }
 
 // the `count` bits into `drawn`, then a keyed Fisher-Yates shuffle of them
-void plane_shuffle(const unsigned char *bits, size_t count, unsigned int draw, unsigned char *drawn)
+void plane_shuffle(const unsigned char *bits, embed_word count, unsigned int draw, unsigned char *drawn)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = drawn, .src = bits, .bytes = count);
-    for (size_t place = count - 1u; place > 0u; place -= 1u)
+    for (embed_word place = count - 1u; place > 0u; place -= 1u)
     {
-        // the draw is below place + 1, a bit's index. It narrows to size_t exactly
-        const size_t other = (size_t)sim_draw_below(PLANE_KEY ^ ((unsigned long long)draw << 32u), place, place + 1u);
+        // the draw is below place + 1, a bit's index. It narrows to embed_word exactly
+        const embed_word other =
+            (embed_word)sim_draw_below(PLANE_KEY ^ ((unsigned long long)draw << 32u), place, place + 1u);
         const unsigned char held = drawn[place];
         drawn[place] = drawn[other];
         drawn[other] = held;
@@ -300,7 +302,7 @@ static unsigned long long plane_ring_slope(const PlaneRings *rings, const unsign
     unsigned long long start = rings->size[0];
     unsigned long long previous_start = 0ULL;
     *pairs = 0ULL;
-    for (size_t ring = 1u; ring < rings->count; ring += 1u)
+    for (embed_word ring = 1u; ring < rings->count; ring += 1u)
     {
         // the sizes are below 2^15. They fit a signed word, and every product below stays under 2^45
         const long long size = (long long)rings->size[ring];
@@ -346,7 +348,7 @@ static unsigned long long plane_ring_spirals(const PlaneRings *rings, const unsi
 }
 
 // one block of the rings' bits, `count` of them, read for spirals against keyed shuffles of the same block
-void plane_ring_spiral_read(SimResults *results, const PlaneRings *rings, const unsigned char *block, size_t count,
+void plane_ring_spiral_read(SimResults *results, const PlaneRings *rings, const unsigned char *block, embed_word count,
                             unsigned int draws, const char *label)
 {
     VerbaLinea *const line = &results->line;

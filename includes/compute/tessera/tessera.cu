@@ -35,7 +35,7 @@ PLATFORM_DEVICE_KERNEL(tessera_device_run, TesseraLedger *ledger, const TesseraC
 
 // One array of the ledger on the device. It is a persistent cell of the device pool, which the device keeps until it
 // closes. The call takes it once, at its count
-static int tessera_device_array_taken(void **items, unsigned long long *held, unsigned long long count, size_t size)
+static int tessera_device_array_taken(void **items, unsigned long long *held, unsigned long long count, embed_word size)
 {
     if (!tessera_job_persistent_taken(count * size, TESSERA_DEVICE_PLACE, items))
     {
@@ -119,8 +119,8 @@ int tessera_device_calls(TesseraDevice *device, const TesseraCall *calls, unsign
     unsigned long long reached = 0ULL;
     if (ok)
     {
-        PLATFORM_DEVICE_LAUNCH(tessera_device_run, 1, 1, 0u, device->ledger, device_calls, 0ULL, count,
-                               device_answers, stopped);
+        PLATFORM_DEVICE_LAUNCH(tessera_device_run, 1, 1, 0u, device->ledger, device_calls, 0ULL, count, device_answers,
+                               stopped);
         ok = (platform_device_waited()) && tessera_job_crossed_out(&reached, stopped, sizeof(reached)) &&
              tessera_job_crossed_out(&device->host_ledger, device->ledger, sizeof(TesseraLedger));
     }
@@ -159,11 +159,11 @@ int tessera_device_read(const TesseraDevice *device, TesseraLedger *copy)
     copy->heap_capacity = host_ledger.heap_count + 1ULL;
     // The copy lasts past this call until tessera_ledger_close. No call below the caller holds that life: the
     // persistent tier
-    copy->jobs = (TesseraJob *)platform_cell_taken((size_t)copy->job_capacity * sizeof(TesseraJob),
+    copy->jobs = (TesseraJob *)platform_cell_taken((embed_word)copy->job_capacity * sizeof(TesseraJob),
                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    copy->history = (TesseraHistory *)platform_cell_taken((size_t)copy->history_capacity * sizeof(TesseraHistory),
+    copy->history = (TesseraHistory *)platform_cell_taken((embed_word)copy->history_capacity * sizeof(TesseraHistory),
                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    copy->heap = (TesseraDeadline *)platform_cell_taken((size_t)copy->heap_capacity * sizeof(TesseraDeadline),
+    copy->heap = (TesseraDeadline *)platform_cell_taken((embed_word)copy->heap_capacity * sizeof(TesseraDeadline),
                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     const int read =
         (copy->jobs != NULL) && (copy->history != NULL) && (copy->heap != NULL) &&

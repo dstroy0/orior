@@ -38,7 +38,7 @@ static int word_web_bytes_order(const unsigned char *left, unsigned int left_len
     if (shared != 0u)
     {
         const embed_iword differ =
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = (size_t)shared);
+            EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = (embed_word)shared);
         if (differ != 0)
         {
             return (differ < 0) ? -1 : 1;
@@ -143,8 +143,8 @@ static int word_web_sorted(void *records, unsigned long long count, unsigned lon
     {
         return 0;
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = records, .bytes = (size_t)size, .scratch = spare,
-                     .count = (size_t)count, .order = order);
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = records, .bytes = (embed_word)size, .scratch = spare,
+                     .count = (embed_word)count, .order = order);
     platform_cell_released(spare, place);
     return 1;
 }

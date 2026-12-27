@@ -4,8 +4,8 @@
 // period in it, a needle from the corpus and two probes. It renders each layout, channel and reduce rule as a sheet
 // and as a volume, of two sizes each, on the device and on the host. The device must answer each case, its bytes must
 // equal the bytes of the host, and the signum of all its bytes must equal the signum of the device path
-#include "../../../../../../src/cu/engine/render/orior_raster.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../src/cu/engine/render/orior_raster.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -70,8 +70,8 @@ int program_main(int argc, char **argv)
     (void)argv;
     // the signum of every byte that the device renders, the answer of the device path
     static const unsigned long long SIGNUM = 0x1911c81159f171b6ULL;
-    static const size_t SHEETS[2][2] = {{48u, 40u}, {64u, 64u}};
-    static const size_t VOLUMES[2][3] = {{12u, 10u, 8u}, {16u, 16u, 16u}};
+    static const embed_word SHEETS[2][2] = {{48u, 40u}, {64u, 64u}};
+    static const embed_word VOLUMES[2][3] = {{12u, 10u, 8u}, {16u, 16u, 16u}};
     const unsigned int place = platform_place_g_program_owner;
     unsigned char *const corpus =
         (unsigned char *)platform_cell_taken(RASTER_TEST_CORPUS, place, PLATFORM_TIER_TEMPORARY);
@@ -106,7 +106,7 @@ int program_main(int argc, char **argv)
                 {
                     for (unsigned int volume = 0u; volume < 2u; volume++)
                     {
-                        size_t cells = 0u;
+                        embed_word cells = 0u;
                         int drawn = 0;
                         int hosted = 0;
                         EMBED_CALL(memor.set, MemoriaCfg, .dst = device_cells, .bytes = RASTER_TEST_CELLS, .val = 0xA5);

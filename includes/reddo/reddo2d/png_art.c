@@ -59,7 +59,7 @@ unsigned int reddo2d_png_part_named(const Reddo2dPngArtCfg *args)
         return REDDO2D_UNKNOWN;
     }
     const unsigned int body = length - PNG_ART_END_BYTES;
-    if (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = path, .cap = body, .other = s_not_link) != (size_t)body)
+    if (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = path, .cap = body, .other = s_not_link) != (embed_word)body)
     {
         return REDDO2D_UNKNOWN;
     }
@@ -69,7 +69,7 @@ unsigned int reddo2d_png_part_named(const Reddo2dPngArtCfg *args)
     const unsigned int mark_at = (mark != NULL) ? (unsigned int)(mark - path) : body;
     const unsigned int digits = (mark != NULL) ? (body - mark_at - 1u) : 0u;
     const unsigned int framed = (digits != 0u) && (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = path + mark_at + 1u,
-                                                              .cap = digits, .other = s_decimal) == (size_t)digits);
+                                                              .cap = digits, .other = s_decimal) == (embed_word)digits);
     if ((framed == 1u) && (digits > REDDO2D_PNG_INDEX_DIGITS))
     {
         return REDDO2D_RANGE;
@@ -135,7 +135,7 @@ unsigned int reddo2d_png_parts_sorted(const Reddo2dPngArtCfg *args)
 
 unsigned int reddo2d_png_part_found(const Reddo2dPngArtCfg *args)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
     if (length >= REDDO2D_CHAIN_BYTES)
     {
         return REDDO2D_NONE;
@@ -158,7 +158,7 @@ unsigned int reddo2d_png_part_found(const Reddo2dPngArtCfg *args)
 
 unsigned int reddo2d_png_part_imaged(const Reddo2dPngArtCfg *args)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
     const unsigned int alone = EMBED_CALL(reddo2d_png_art.found, Reddo2dPngArtCfg, .parts_read = args->parts_read,
                                           .count = args->count, .name = args->name, .index = -1);
     // the name as the path of its file gives the part that the art has for that file
@@ -201,7 +201,7 @@ unsigned int reddo2d_png_read(const Reddo2dPngArtCfg *args)
     }
     Raster *const raster = args->raster_out;
     // the pixels of a PNG of art are far inside the range of a size
-    const size_t bytes_of = (size_t)pixels * sizeof(Color);
+    const embed_word bytes_of = (embed_word)pixels * sizeof(Color);
     *raster =
         (Raster){.pixels = (args->persistent != 0u) ? g_platform_guard->persistent_buf_alloc(bytes_of, args->owner)
                                                     : g_platform_guard->temporary_buf_alloc(bytes_of, args->owner)};

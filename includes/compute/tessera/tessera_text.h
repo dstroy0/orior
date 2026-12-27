@@ -17,7 +17,7 @@ extern "C"
     void tessera_bytes_hex(VerbaLinea *line, const unsigned char *bytes, unsigned int count);
 
     // Gives the count of lower-case hex digits at the start of `text`, `cap` at most.
-    size_t tessera_hex_span(const char *text, size_t cap);
+    embed_word tessera_hex_span(const char *text, embed_word cap);
 
     // Gives the value of the first `digits` hex digits of `text`. The count is 16 at most, and the caller checks the
     // digits with tessera_hex_span first.

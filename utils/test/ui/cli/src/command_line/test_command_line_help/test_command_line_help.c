@@ -54,7 +54,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -128,15 +128,15 @@ void tearDown(void)
 
 void test_a_long_usage_wraps_onto_more_than_one_line(void)
 {
-    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage,
-               .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
+    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage, .width = 40ULL,
+               .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     TEST_ASSERT_GREATER_THAN_UINT(1u, s_lines.count);
 }
 
 void test_every_wrapped_line_is_40_characters_at_max(void)
 {
-    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage,
-               .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
+    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage, .width = 40ULL,
+               .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     for (unsigned int at = 0u; at < s_lines.count; at += 1u)
     {
         TEST_ASSERT_LESS_OR_EQUAL_UINT64(40ULL, EMBED_CALL(text_size_byte.characters, TextSizeByteCfg,
@@ -147,12 +147,11 @@ void test_every_wrapped_line_is_40_characters_at_max(void)
 
 void test_every_line_after_the_first_is_indented_two_spaces(void)
 {
-    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage,
-               .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
+    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage, .width = 40ULL,
+               .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     for (unsigned int at = 1u; at < s_lines.count; at += 1u)
     {
-        TEST_ASSERT_TRUE(
-            cellul.starts(&(CatenaFinitaCfg){.src = s_lines.line[at], .other = "  ", .cap = POOL_BYTES}));
+        TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_lines.line[at], .other = "  ", .cap = POOL_BYTES}));
         TEST_ASSERT_FALSE(
             cellul.starts(&(CatenaFinitaCfg){.src = s_lines.line[at], .other = "   ", .cap = POOL_BYTES}));
     }
@@ -162,8 +161,8 @@ void test_the_lines_trimmed_and_joined_restore_the_text(void)
 {
     char joined[512];
     VerbaLinea whole = {joined, sizeof(joined), 0ULL};
-    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage,
-               .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
+    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage, .width = 40ULL,
+               .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     for (unsigned int at = 0u; at < s_lines.count; at += 1u)
     {
         unsigned long long from = 0ULL;
@@ -178,8 +177,8 @@ void test_the_lines_trimmed_and_joined_restore_the_text(void)
 
 void test_a_short_text_is_one_line(void)
 {
-    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = "short",
-               .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
+    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = "short", .width = 40ULL,
+               .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     TEST_ASSERT_EQUAL_UINT(1u, s_lines.count);
     TEST_ASSERT_EQUAL_STRING("short", s_lines.line[0]);
 }
@@ -205,8 +204,8 @@ void test_the_help_names_every_command_of_every_menu(void)
     {
         char word[LABEL_MAX_LEN];
         EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = menu, .word_out = word);
-        const unsigned int items = EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
-                                              .menu = menu, .items = s_items, .capacity = ITEMS_MAX);
+        const unsigned int items = EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg, .menu = menu,
+                                              .items = s_items, .capacity = ITEMS_MAX);
         for (unsigned int at = 0u; at < items; at += 1u)
         {
             char usage[LABEL_MAX_LEN * 2u + 16u];
@@ -227,8 +226,8 @@ static int completions_for(const char *shell)
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     VerbaLinea out = {s_help, sizeof(s_help) - 1u, 0ULL};
-    const int written = EMBED_CALL(command_line_out_err_msg_shell_internal.completions,
-                                   CommandLineOutErrMsgShellCtx, .out = &out, .err_msg = &err_msg, .shell = shell);
+    const int written = EMBED_CALL(command_line_out_err_msg_shell_internal.completions, CommandLineOutErrMsgShellCtx,
+                                   .out = &out, .err_msg = &err_msg, .shell = shell);
     s_help[out.at] = '\0';
     if (!written)
     {

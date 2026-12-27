@@ -374,7 +374,8 @@ long cycle_record_run_host(const CycleRecordHostRequest *request)
             atom[member] = &request->in[member][(ok ? body : 0ULL) * layout->in_limbs[member]];
         }
         unsigned int *const record = &request->out[written * layout->out_limbs];
-        memor.set(&(MemoriaCfg){.dst = record, .bytes = (size_t)layout->out_limbs * sizeof(unsigned int), .val = 0u});
+        memor.set(
+            &(MemoriaCfg){.dst = record, .bytes = (embed_word)layout->out_limbs * sizeof(unsigned int), .val = 0u});
         for (unsigned int at = 0u; ok && (at < layout->steps); at += 1u)
         {
             const DeviceRecordStep *const step = &layout->step_table[at];
@@ -491,9 +492,8 @@ long cycle_record_sum_host(const CycleRecordSumRequest *request)
         return CYCLE_ERROR;
     }
     const unsigned int limbs = request->sum_limbs;
-    unsigned int *const value =
-        (unsigned int *)platform_cell_taken((unsigned long long)limbs * sizeof(unsigned int), CYCLE_PLACE,
-                                            PLATFORM_TIER_TEMPORARY);
+    unsigned int *const value = (unsigned int *)platform_cell_taken((unsigned long long)limbs * sizeof(unsigned int),
+                                                                    CYCLE_PLACE, PLATFORM_TIER_TEMPORARY);
     if (!CYCLE_CHECK(value != NULL, request, error, ENGINE_ERROR_RESOURCE))
     {
         return CYCLE_ERROR;
@@ -565,10 +565,9 @@ long cycle_record_sort_host(const CycleRecordSortRequest *request)
     {
         return CYCLE_ERROR;
     }
-    // a run of at max 2^32 records goes into host memory, its count below SIZE_MAX
-    unsigned int *const spare =
-        (unsigned int *)platform_cell_taken(request->group * sizeof(unsigned int), CYCLE_PLACE,
-                                            PLATFORM_TIER_TEMPORARY);
+    // a run of at max 2^32 records goes into host memory, its count below MMGR_WORD_MAX
+    unsigned int *const spare = (unsigned int *)platform_cell_taken(request->group * sizeof(unsigned int), CYCLE_PLACE,
+                                                                    PLATFORM_TIER_TEMPORARY);
     if (!CYCLE_CHECK(spare != NULL, request, error, ENGINE_ERROR_RESOURCE))
     {
         return CYCLE_ERROR;
@@ -601,7 +600,7 @@ long cycle_record_sort_host(const CycleRecordSortRequest *request)
                     spare[out] = take_right ? order[right++] : order[left++];
                 }
             }
-            memor.cpy(&(MemoriaCfg){.dst = order, .src = spare, .bytes = (size_t)group * sizeof(unsigned int)});
+            memor.cpy(&(MemoriaCfg){.dst = order, .src = spare, .bytes = (embed_word)group * sizeof(unsigned int)});
         }
     }
     platform_cell_released(spare, CYCLE_PLACE);

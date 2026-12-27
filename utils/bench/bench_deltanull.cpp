@@ -106,7 +106,7 @@ void run_round(embed_u32 *state, embed_u32 schedule_word)
 }
 
 /** @brief The pairs of the bench. */
-const size_t PAIRS = 2000000u;
+const embed_word PAIRS = 2000000u;
 
 /**
  * @brief The word-0 outputs of the first member and of the second, one of each a pair. Then which right element pairs
@@ -145,9 +145,9 @@ int mass_order(const void *left, const void *right)
  * @note The delta is right[order[i]] xor rotr(left[i], FRAME): the rotational-XOR difference. The
  *       identity as order gives the real measurement. A permutation gives one draw from the null.
  */
-void deltas_tallied(size_t count)
+void deltas_tallied(embed_word count)
 {
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         g_deltas[at] = g_right[g_order[at]] ^ rotate_right(g_left[at], FRAME);
     }
@@ -160,11 +160,11 @@ void deltas_tallied(size_t count)
  * @param[in] count The pairs.
  * @return          Frequency of the most common delta under the pair order of g_order.
  */
-double concentration(size_t count)
+double concentration(embed_word count)
 {
     deltas_tallied(count);
     embed_u32 best = 0u;
-    for (size_t at = 0u; at < count;)
+    for (embed_word at = 0u; at < count;)
     {
         best = bench_max(best, bench_tally_run(g_deltas, count, &at).count);
     }
@@ -346,8 +346,8 @@ int program_main(int argc, char **argv)
         // Unbiased estimator of the collision probability. The naive sum of squared frequencies has
         // an upward bias at this sparsity, and would invent structure that is not there.
         long double collision_pairs = 0.0L;
-        size_t distinct = 0u;
-        for (size_t at = 0u; at < pairs;)
+        embed_word distinct = 0u;
+        for (embed_word at = 0u; at < pairs;)
         {
             const long double count = (long double)bench_tally_run(g_deltas, pairs, &at).count;
             collision_pairs += count * (count - 1.0L);
@@ -390,8 +390,8 @@ int program_main(int argc, char **argv)
         // it for a measurement.
         long double root_mass = 0.0L;
         embed_u32 largest = 0u;
-        size_t singletons = 0u;
-        for (size_t at = 0u; at < pairs;)
+        embed_word singletons = 0u;
+        for (embed_word at = 0u; at < pairs;)
         {
             const BenchTallyRun entry = bench_tally_run(g_deltas, pairs, &at);
             root_mass += arith_root((long double)entry.count / (long double)pairs);
@@ -455,8 +455,8 @@ int program_main(int argc, char **argv)
         deltas_tallied(pairs);
 
         // the count of each distinct delta, highest first
-        size_t mass_count = 0u;
-        for (size_t at = 0u; at < pairs;)
+        embed_word mass_count = 0u;
+        for (embed_word at = 0u; at < pairs;)
         {
             g_masses[mass_count] = bench_tally_run(g_deltas, pairs, &at).count;
             mass_count += 1u;
@@ -484,7 +484,7 @@ int program_main(int argc, char **argv)
         for (double share : wanted)
         {
             embed_u64 running = 0u;
-            size_t needed = 0u;
+            embed_word needed = 0u;
             while ((needed < mass_count) && ((double)running < (share * (double)pairs)))
             {
                 running += masses[needed];

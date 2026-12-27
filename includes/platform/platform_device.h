@@ -422,13 +422,13 @@ extern "C"
         int (*create)(void **program, const char *source, const char *name, int headers, const char *const *texts,
                       const char *const *names);
         int (*compile)(void *program, int count, const char *const *options);
-        int (*cubin_size)(void *program, size_t *size);
+        int (*cubin_size)(void *program, embed_word *size);
         int (*cubin)(void *program, char *bytes);
-        int (*ltoir_size)(void *program, size_t *size);
+        int (*ltoir_size)(void *program, embed_word *size);
         int (*ltoir)(void *program, char *bytes);
-        int (*ptx_size)(void *program, size_t *size);
+        int (*ptx_size)(void *program, embed_word *size);
         int (*ptx)(void *program, char *bytes);
-        int (*log_size)(void *program, size_t *size);
+        int (*log_size)(void *program, embed_word *size);
         int (*log)(void *program, char *bytes);
         int (*destroy)(void **program);
     } PlatformDeviceCompiler;
@@ -438,11 +438,11 @@ extern "C"
     typedef struct PlatformDeviceLinker
     {
         int (*create)(void **handle, unsigned int count, const char **options);
-        int (*add)(void *handle, int kind, const void *bytes, size_t size, const char *name);
+        int (*add)(void *handle, int kind, const void *bytes, embed_word size, const char *name);
         int (*complete)(void *handle);
-        int (*cubin_size)(void *handle, size_t *size);
+        int (*cubin_size)(void *handle, embed_word *size);
         int (*cubin)(void *handle, void *bytes);
-        int (*log_size)(void *handle, size_t *size);
+        int (*log_size)(void *handle, embed_word *size);
         int (*log)(void *handle, char *bytes);
         int (*destroy)(void **handle);
     } PlatformDeviceLinker;
@@ -456,7 +456,7 @@ extern "C"
     // The folder of the images that the compilers built, which each process of the machine reads, into `folder` of
     // `bytes`. That is $CYCLE_CACHE, else the cache folder of the user, then cycle. 1, or 0 where there is none or it
     // does not fit
-    PLATFORM_DEVICE_EXPORT int platform_device_cache_folder(char *folder, size_t bytes);
+    PLATFORM_DEVICE_EXPORT int platform_device_cache_folder(char *folder, embed_word bytes);
 
     // The image that the cache holds for the `length` bytes of `source`, in a cell of the temporary tier with a byte 0
     // after it. The caller gives the cell back. A file of the cache holds its source, and the call uses it only where

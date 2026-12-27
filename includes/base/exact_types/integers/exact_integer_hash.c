@@ -8,7 +8,7 @@ embed_u64 orior_exact_hash(const OriorExactInteger *value)
     // FNV-1a over the limbs, with the sign folded in last so two magnitudes that differ only in
     // sign do not take one hash.
     embed_u64 hash = 0xCBF29CE484222325u;
-    for (size_t at = 0u; at < (size_t)ORIOR_EXACT_LIMBS; at++)
+    for (embed_word at = 0u; at < (embed_word)ORIOR_EXACT_LIMBS; at++)
     {
         hash ^= (embed_u64)value->limb[at];
         hash *= 0x100000001B3u;
@@ -31,20 +31,20 @@ embed_u64 orior_exact_hash(const OriorExactInteger *value)
  *       It matches a displaced position to the last entry equal to it, which keeps the last value at a
  *       repeated position.
  */
-static size_t agreement_without_order(int (*equal)(const OriorExactInteger *left, const OriorExactInteger *right),
-                                      const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                                      const OriorExactInteger *lag)
+static embed_word agreement_without_order(int (*equal)(const OriorExactInteger *left, const OriorExactInteger *right),
+                                          const OriorExactInteger *positions, const embed_u64 *values, embed_word count,
+                                          const OriorExactInteger *lag)
 {
     EXACT_VALUE(moved);
     if (!EXACT_SCRATCH_VALID(moved))
     {
         return 0u;
     }
-    size_t agreed = 0u;
-    for (size_t at = 0u; at < count; at++)
+    embed_word agreed = 0u;
+    for (embed_word at = 0u; at < count; at++)
     {
         int repeated_later = 0;
-        for (size_t later = at + 1u; later < count; later++)
+        for (embed_word later = at + 1u; later < count; later++)
         {
             if (equal(&positions[later], &positions[at]) != 0)
             {
@@ -61,8 +61,8 @@ static size_t agreement_without_order(int (*equal)(const OriorExactInteger *left
         {
             continue;
         }
-        size_t found = count;
-        for (size_t other = 0u; other < count; other++)
+        embed_word found = count;
+        for (embed_word other = 0u; other < count; other++)
         {
             if (equal(&positions[other], moved) != 0)
             {
@@ -82,7 +82,7 @@ static size_t agreement_without_order(int (*equal)(const OriorExactInteger *left
 typedef struct
 {
     embed_u64 hash;
-    size_t at;
+    embed_word at;
 } ExactPlace;
 
 /**
@@ -107,13 +107,13 @@ static int exact_place_order(const void *left, const void *right)
  * @param[in] hash  The hash to find.
  * @return          The place, `count` where every hash is below `hash`.
  */
-static size_t exact_place_first(const ExactPlace *order, size_t count, embed_u64 hash)
+static embed_word exact_place_first(const ExactPlace *order, embed_word count, embed_u64 hash)
 {
-    size_t low = 0u;
-    size_t high = count;
+    embed_word low = 0u;
+    embed_word high = count;
     while (low < high)
     {
-        const size_t middle = low + ((high - low) / 2u);
+        const embed_word middle = low + ((high - low) / 2u);
         if (order[middle].hash < hash)
         {
             low = middle + 1u;
@@ -126,15 +126,15 @@ static size_t exact_place_first(const ExactPlace *order, size_t count, embed_u64
     return low;
 }
 
-size_t orior_exact_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                             const OriorExactInteger *lag)
+embed_word orior_exact_agreement(const OriorExactInteger *positions, const embed_u64 *values, embed_word count,
+                                 const OriorExactInteger *lag)
 {
     return orior_exact_agreement_using(orior_exact_equal, positions, values, count, lag);
 }
 
-size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, const OriorExactInteger *right),
-                                   const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                                   const OriorExactInteger *lag)
+embed_word orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, const OriorExactInteger *right),
+                                       const OriorExactInteger *positions, const embed_u64 *values, embed_word count,
+                                       const OriorExactInteger *lag)
 {
     // What the measure requires of the set is membership: is there a point exactly one lag away, and
     // does it carry the same value. The order is of the positions' hashes and not of the positions. Thus
@@ -152,8 +152,8 @@ size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, c
     }
 
     // The order and the room its sort writes are two places an entry. Past this bound their size in
-    // bytes wraps size_t, and the scan below needs no allocation to answer.
-    const size_t widest = (~(size_t)0) / (2u * sizeof(ExactPlace));
+    // bytes wraps embed_word, and the scan below needs no allocation to answer.
+    const embed_word widest = (~(embed_word)0) / (2u * sizeof(ExactPlace));
     if (count > widest)
     {
         return agreement_without_order(equal, positions, values, count, lag);
@@ -171,7 +171,7 @@ size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, c
     // The first pass: each entry's place, the places sorted once by their hash. The sort is stable. Thus
     // the entries of one hash keep the order they came in. An entry that a later entry of its hash
     // repeats gets the mark `count`, and each position keeps its last entry.
-    for (size_t at = 0u; at < count; at++)
+    for (embed_word at = 0u; at < count; at++)
     {
         order[at].hash = orior_exact_hash(&positions[at]);
         order[at].at = at;
@@ -181,17 +181,17 @@ size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, c
                                    .count = count,
                                    .bytes = sizeof(ExactPlace),
                                    .order = exact_place_order});
-    size_t first = 0u;
+    embed_word first = 0u;
     while (first < count)
     {
-        size_t end = first + 1u;
+        embed_word end = first + 1u;
         while ((end < count) && (order[end].hash == order[first].hash))
         {
             end++;
         }
-        for (size_t earlier = first; earlier < end; earlier++)
+        for (embed_word earlier = first; earlier < end; earlier++)
         {
-            for (size_t later = earlier + 1u; later < end; later++)
+            for (embed_word later = earlier + 1u; later < end; later++)
             {
                 if (equal(&positions[order[later].at], &positions[order[earlier].at]) != 0)
                 {
@@ -210,10 +210,10 @@ size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, c
         return agreement_without_order(equal, positions, values, count, lag);
     }
     // The second pass: each position that stays moved one lag, and found by its hash
-    size_t agreed = 0u;
-    for (size_t place = 0u; place < count; place++)
+    embed_word agreed = 0u;
+    for (embed_word place = 0u; place < count; place++)
     {
-        const size_t at = order[place].at;
+        const embed_word at = order[place].at;
         if (at == count)
         {
             continue;
@@ -223,7 +223,7 @@ size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, c
             continue;
         }
         const embed_u64 hash = orior_exact_hash(moved);
-        for (size_t found = exact_place_first(order, count, hash); (found < count) && (order[found].hash == hash);
+        for (embed_word found = exact_place_first(order, count, hash); (found < count) && (order[found].hash == hash);
              found++)
         {
             if ((order[found].at != count) && (equal(&positions[order[found].at], moved) != 0))

@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../includes/platform/platform.h"
 #include "../../../../includes/base/error_frame/error_note.h"
+#include "../../../../includes/base/exact_types/integers/exact_word.h"
+#include "../../../../includes/platform/platform.h"
 #include "embed_types.h"
 #include "score_sample.h"
-#include "../../../../includes/base/exact_types/integers/exact_word.h"
 
 #include "../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../src/cu/engine/analysis/golden_bands/golden_bands.h"
@@ -116,24 +116,20 @@ static int score_print_match(const char *sample, TreeFrame *frames, unsigned int
         return 0;
     }
     unsigned int *const frame_first = (unsigned int *)platform_cell_taken(
-        ((size_t)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const pair_start = (unsigned int *)platform_cell_taken(
-        ((size_t)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const index = (unsigned int *)platform_cell_taken(((size_t)capacity + 1u) * 2u * sizeof(unsigned int),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY);
-    unsigned int *const before = (unsigned int *)platform_cell_taken(((size_t)capacity + 1u) * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
-    unsigned int *const after = (unsigned int *)platform_cell_taken(((size_t)capacity + 1u) * sizeof(unsigned int),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY);
-    unsigned int *const weight = (unsigned int *)platform_cell_taken(((size_t)capacity + 1u) * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
-    unsigned char *const chosen = (unsigned char *)platform_cell_taken((size_t)capacity + 1u,
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+        ((embed_word)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const index =
+        (unsigned int *)platform_cell_taken(((embed_word)capacity + 1u) * 2u * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const before = (unsigned int *)platform_cell_taken(
+        ((embed_word)capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const after = (unsigned int *)platform_cell_taken(
+        ((embed_word)capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const weight = (unsigned int *)platform_cell_taken(
+        ((embed_word)capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const chosen = (unsigned char *)platform_cell_taken(
+        (embed_word)capacity + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (frame_first != NULL) && (pair_start != NULL) && (index != NULL) && (before != NULL) && (after != NULL) &&
              (weight != NULL) && (chosen != NULL);
     unsigned int made = 0u;
@@ -268,7 +264,7 @@ static int score_velocity_sweep(const char *sample, const char *pass, const Tree
                                 const unsigned int *index, unsigned int lanes)
 {
     const unsigned int out_limbs = cycle_record_out_limbs(rules->velocity_record);
-    const size_t words = (size_t)lanes * out_limbs;
+    const embed_word words = (embed_word)lanes * out_limbs;
     unsigned int *const device = (unsigned int *)platform_cell_taken(
         (words + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host = (unsigned int *)platform_cell_taken(
@@ -299,7 +295,7 @@ static int score_velocity_sweep(const char *sample, const char *pass, const Tree
     unsigned int differ = 0u;
     for (unsigned int lane = 0u; ok && (lane < lanes); lane += 1u)
     {
-        const unsigned int *const record = &device[(size_t)lane * out_limbs];
+        const unsigned int *const record = &device[(embed_word)lane * out_limbs];
         for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
         {
             agree[axis] +=
@@ -307,7 +303,7 @@ static int score_velocity_sweep(const char *sample, const char *pass, const Tree
         }
         agree[ENGINE_AXES] +=
             (unsigned int)score_field_truthy(record, offset[VELOCITY_ALL_AGREE], bits[VELOCITY_ALL_AGREE]);
-        differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record, .other = &host[(size_t)lane * out_limbs],
+        differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record, .other = &host[(embed_word)lane * out_limbs],
                               .bytes = out_limbs * sizeof(unsigned int)) != 0)
                       ? 1u
                       : 0u;
@@ -363,15 +359,15 @@ static int score_velocity(const char *sample, const TreeFrame *frames, unsigned 
         return 0;
     }
     unsigned int *const frame_first = (unsigned int *)platform_cell_taken(
-        ((size_t)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const lags =
-        (unsigned int *)platform_cell_taken(((size_t)bodies * ENGINE_AXES + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)bodies * ENGINE_AXES + 1u) * sizeof(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const checked =
-        (unsigned int *)platform_cell_taken(((size_t)bodies * VELOCITY_MEMBERS + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)bodies * VELOCITY_MEMBERS + 1u) * sizeof(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const predicted =
-        (unsigned int *)platform_cell_taken(((size_t)bodies * VELOCITY_MEMBERS + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)bodies * VELOCITY_MEMBERS + 1u) * sizeof(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (frame_first != NULL) && (lags != NULL) && (checked != NULL) && (predicted != NULL);
     unsigned int checks = 0u;
@@ -432,11 +428,11 @@ static unsigned long long score_division_capacity(const TreeFrame *frames, unsig
     {
         const TreeFrame *const later = &frames[frame];
         const unsigned int parents = frames[frame - 1u].leaf_count;
-        start[frame] = (later->backward != NULL)
-                           ? (unsigned int *)platform_cell_cleared((size_t)parents + 2u, sizeof(unsigned int),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY)
-                           : NULL;
+        start[frame] =
+            (later->backward != NULL)
+                ? (unsigned int *)platform_cell_cleared((embed_word)parents + 2u, sizeof(unsigned int),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                : NULL;
         for (unsigned int leaf = 0u; (start[frame] != NULL) && (leaf < later->leaf_count); leaf += 1u)
         {
             const int parent = later->backward[leaf];
@@ -454,10 +450,10 @@ static unsigned long long score_division_capacity(const TreeFrame *frames, unsig
 
 static unsigned int *score_key_successors(const AnswerKey *key)
 {
-    // node_count widens from unsigned int to size_t; node_count + 1 cannot wrap before calloc sees it
-    unsigned int *const successors = (unsigned int *)platform_cell_cleared(
-        (size_t)key->node_count + 1u, 3u * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    // node_count widens from unsigned int to embed_word; node_count + 1 cannot wrap before calloc sees it
+    unsigned int *const successors =
+        (unsigned int *)platform_cell_cleared((embed_word)key->node_count + 1u, 3u * sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned int edge = 0u; (successors != NULL) && (edge < key->edge_count); edge += 1u)
     {
         const long source = node_index_of(key, key->edge_ends[2u * edge]);
@@ -485,9 +481,9 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
         return 0;
     }
     unsigned int *const frame_first = (unsigned int *)platform_cell_taken(
-        ((size_t)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int **const start = (unsigned int **)platform_cell_cleared(
-        (size_t)frame_count + 1u, sizeof(unsigned int *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)frame_count + 1u, sizeof(unsigned int *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (frame_first != NULL) && (start != NULL);
     const unsigned long long capacity = ok ? score_division_capacity(frames, frame_count, start) : 0ULL;
     if (ok && (capacity > 0x3FFFFFFFULL))
@@ -506,11 +502,11 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
         ok = 0;
     }
     unsigned int *const index =
-        ok ? (unsigned int *)platform_cell_taken(((size_t)capacity * DIVISION_MEMBERS + 1u) * sizeof(unsigned int),
+        ok ? (unsigned int *)platform_cell_taken(((embed_word)capacity * DIVISION_MEMBERS + 1u) * sizeof(unsigned int),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     unsigned int *const children =
-        ok ? (unsigned int *)platform_cell_taken(((size_t)bodies + 1u) * sizeof(unsigned int),
+        ok ? (unsigned int *)platform_cell_taken(((embed_word)bodies + 1u) * sizeof(unsigned int),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     ok = ok && (index != NULL) && (children != NULL);
@@ -560,15 +556,15 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
     }
     const unsigned int *const magnitudes = &rules->flattened[first * rules->flattened_limbs];
     const unsigned int out_limbs = cycle_record_out_limbs(rules->division_record);
-    const size_t words = (size_t)lanes * out_limbs;
-    unsigned int *const device = ok ? (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int),
-                                                                          platform_place_g_program_owner,
-                                                                          PLATFORM_TIER_TEMPORARY)
-                                    : NULL;
-    unsigned int *const host = ok ? (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int),
-                                                                        platform_place_g_program_owner,
-                                                                        PLATFORM_TIER_TEMPORARY)
-                                  : NULL;
+    const embed_word words = (embed_word)lanes * out_limbs;
+    unsigned int *const device =
+        ok ? (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_TEMPORARY)
+           : NULL;
+    unsigned int *const host =
+        ok ? (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_TEMPORARY)
+           : NULL;
     unsigned long long sweep = 0ULL;
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -595,12 +591,12 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
     unsigned int differ = 0u;
     for (unsigned int lane = 0u; ok && (lane < lanes); lane += 1u)
     {
-        const unsigned int *const record = &device[(size_t)lane * out_limbs];
+        const unsigned int *const record = &device[(embed_word)lane * out_limbs];
         for (unsigned int output = 0u; output < DIVISION_OUTPUTS; output += 1u)
         {
             output_true[output] += (unsigned int)score_field_truthy(record, offset[output], bits[output]);
         }
-        differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record, .other = &host[(size_t)lane * out_limbs],
+        differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record, .other = &host[(embed_word)lane * out_limbs],
                               .bytes = out_limbs * sizeof(unsigned int)) != 0)
                       ? 1u
                       : 0u;
@@ -623,9 +619,9 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
             continue;
         }
         truths += 1u;
-        const int time = key->node_coordinates[(size_t)node * 4u];
-        const int child_time = key->node_coordinates[(size_t)node_successors[1] * 4u];
-        const int sibling_time = key->node_coordinates[(size_t)node_successors[2] * 4u];
+        const int time = key->node_coordinates[(embed_word)node * 4u];
+        const int child_time = key->node_coordinates[(embed_word)node_successors[1] * 4u];
+        const int sibling_time = key->node_coordinates[(embed_word)node_successors[2] * 4u];
         const int parent_leaf = node_leaf[node];
         const int child_leaf = node_leaf[node_successors[1]];
         const int sibling_leaf = node_leaf[node_successors[2]];
@@ -665,7 +661,7 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
                 among += 1u;
                 for (unsigned int output = 0u; output < DIVISION_OUTPUTS; output += 1u)
                 {
-                    truth_true[output] += (unsigned int)score_field_truthy(&device[(size_t)lane * out_limbs],
+                    truth_true[output] += (unsigned int)score_field_truthy(&device[(embed_word)lane * out_limbs],
                                                                            offset[output], bits[output]);
                 }
             }
@@ -775,8 +771,8 @@ typedef struct
     unsigned int question_count;
     unsigned int source_count;
     unsigned int option_count;
-    size_t source_capacity;
-    size_t option_capacity;
+    embed_word source_capacity;
+    embed_word option_capacity;
     unsigned int *queried_leaf;
     unsigned int *queried_frame;
 } ScoreMarginalSet;
@@ -786,7 +782,8 @@ static unsigned int score_best_null(const TreeFrame *tree, unsigned int leaf)
     unsigned int best = 0u;
     for (unsigned int draw = 0u; draw < tree->null_count; draw += 1u)
     {
-        const unsigned int drawn = tree->null_final_score[((size_t)draw * ((size_t)tree->leaf_count + 1u)) + leaf];
+        const unsigned int drawn =
+            tree->null_final_score[((embed_word)draw * ((embed_word)tree->leaf_count + 1u)) + leaf];
         best = (drawn > best) ? drawn : best;
     }
     return best;
@@ -838,12 +835,13 @@ static unsigned int score_marginal_leaves(const ScoreChoices *choices, const uns
 }
 
 // the options of the query: the choices of each of its `leaves` leaves
-static size_t score_marginal_wanted(const ScoreChoices *choices, const unsigned int *local_leaf, unsigned int leaves)
+static embed_word score_marginal_wanted(const ScoreChoices *choices, const unsigned int *local_leaf,
+                                        unsigned int leaves)
 {
-    size_t wanted = 0u;
+    embed_word wanted = 0u;
     for (unsigned int local = 0u; local < leaves; local += 1u)
     {
-        wanted += (size_t)(choices->start[local_leaf[local] + 1u] - choices->start[local_leaf[local]]);
+        wanted += (embed_word)(choices->start[local_leaf[local] + 1u] - choices->start[local_leaf[local]]);
     }
     return wanted;
 }
@@ -851,13 +849,14 @@ static size_t score_marginal_wanted(const ScoreChoices *choices, const unsigned 
 // The sources and options that the query of `leaf` takes at most, added to `sources` and `options`. The query in
 // context holds the leaf alone and more, and so its need bounds the need of the query alone
 static void score_marginal_need(const ScoreChoices *choices, const unsigned int *target_start,
-                                const unsigned int *target_sources, unsigned int leaf, size_t *sources, size_t *options)
+                                const unsigned int *target_sources, unsigned int leaf, embed_word *sources,
+                                embed_word *options)
 {
     unsigned int local_leaf[MARGINAL_SOURCES_MAX];
     unsigned int leaves = score_marginal_leaves(choices, target_start, target_sources, leaf, 0, local_leaf);
     leaves =
         (leaves != 0u) ? leaves : score_marginal_leaves(choices, target_start, target_sources, leaf, 1, local_leaf);
-    *sources += (size_t)leaves;
+    *sources += (embed_word)leaves;
     *options += score_marginal_wanted(choices, local_leaf, leaves);
 }
 
@@ -867,16 +866,15 @@ static int score_marginal_query(ScoreMarginalSet *set, const TreeFrame *tree, co
 {
     unsigned int local_leaf[MARGINAL_SOURCES_MAX];
     unsigned int local_target[MARGINAL_TARGETS_MAX];
-    const unsigned int leaves =
-        score_marginal_leaves(choices, target_start, target_sources, leaf, alone, local_leaf);
+    const unsigned int leaves = score_marginal_leaves(choices, target_start, target_sources, leaf, alone, local_leaf);
     if (leaves == 0u)
     {
         return 0;
     }
     unsigned int targets = 0u;
-    const size_t wanted = score_marginal_wanted(choices, local_leaf, leaves);
+    const embed_word wanted = score_marginal_wanted(choices, local_leaf, leaves);
     // the count pass sized the set, and a query past it is a fault of that count
-    if (((set->source_count + (size_t)leaves) > set->source_capacity) ||
+    if (((set->source_count + (embed_word)leaves) > set->source_capacity) ||
         ((set->option_count + wanted) > set->option_capacity))
     {
         return -1;
@@ -982,25 +980,25 @@ static int score_box(const char *sample, const TreeFrame *frames, unsigned int f
         }
         return 0;
     }
-    size_t starts = 0u;
+    embed_word starts = 0u;
     for (unsigned int frame = 0u; frame < frame_count; frame += 1u)
     {
-        starts += (size_t)frames[frame].leaf_count + 1u;
+        starts += (embed_word)frames[frame].leaf_count + 1u;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stars, .bytes = sizeof(*stars), .val = 0);
     // The stars last past this call until score_stars_release. No call below the caller holds that life: the
     // persistent tier
-    stars->choices = (ScoreChoices *)platform_cell_cleared((size_t)frame_count + 1u, sizeof(ScoreChoices),
+    stars->choices = (ScoreChoices *)platform_cell_cleared((embed_word)frame_count + 1u, sizeof(ScoreChoices),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     stars->start = (unsigned int *)platform_cell_cleared(starts + 1u, sizeof(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    stars->target = (unsigned int *)platform_cell_taken(((size_t)box.entries + 1u) * sizeof(unsigned int),
+    stars->target = (unsigned int *)platform_cell_taken(((embed_word)box.entries + 1u) * sizeof(unsigned int),
                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    stars->weight = (unsigned int *)platform_cell_taken(((size_t)box.entries + 1u) * sizeof(unsigned int),
+    stars->weight = (unsigned int *)platform_cell_taken(((embed_word)box.entries + 1u) * sizeof(unsigned int),
                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int ok = (stars->choices != NULL) && (stars->start != NULL) && (stars->target != NULL) && (stars->weight != NULL);
     unsigned int *const frame_offset = (unsigned int *)platform_cell_cleared(
-        (size_t)frame_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)frame_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (frame_offset != NULL);
     for (unsigned int frame = 0u; ok && (frame < frame_count); frame += 1u)
     {
@@ -1143,8 +1141,8 @@ static_assert(CLIMB_MACHINE_EXTENT_FIELDS == BOX_HISTORY_EXTENT_FIELDS,
 static void score_box_history_series(const char *role, const TreeFrame *tree, unsigned int leaf,
                                      const unsigned int *counts, unsigned int windows)
 {
-    // leaf widens from unsigned int to size_t before the multiply; leaf * 6 cannot wrap in 32 bits
-    const unsigned int *const extent = &tree->extents[(size_t)leaf * BOX_HISTORY_EXTENT_FIELDS];
+    // leaf widens from unsigned int to embed_word before the multiply; leaf * 6 cannot wrap in 32 bits
+    const unsigned int *const extent = &tree->extents[(embed_word)leaf * BOX_HISTORY_EXTENT_FIELDS];
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, " ");
@@ -1219,7 +1217,7 @@ static int score_box_history(const char *set, const char *sample, const TreeFram
         return 0;
     }
     unsigned int *const frame_first = (unsigned int *)platform_cell_taken(
-        ((size_t)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int steps_succeeded = (frame_first != NULL);
     unsigned int bodies = 0u;
     for (unsigned int frame = 0u; steps_succeeded && (frame < frame_count); frame += 1u)
@@ -1229,22 +1227,22 @@ static int score_box_history(const char *set, const char *sample, const TreeFram
         steps_succeeded = (frames[frame].extents != NULL) || (frames[frame].leaf_count == 0u);
     }
     const unsigned int windows = (unsigned int)history.windows;
-    unsigned int *const extents = steps_succeeded
-                                      ? (unsigned int *)platform_cell_taken(
-                                            ((size_t)bodies + 1u) * BOX_HISTORY_EXTENT_FIELDS * sizeof(unsigned int),
-                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                      : NULL;
-    unsigned int *const counts = steps_succeeded
-                                     ? (unsigned int *)platform_cell_taken(
-                                           ((size_t)bodies * windows + 1u) * ENGINE_HISTORY_BITS * sizeof(unsigned int),
-                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                     : NULL;
+    unsigned int *const extents =
+        steps_succeeded ? (unsigned int *)platform_cell_taken(((embed_word)bodies + 1u) * BOX_HISTORY_EXTENT_FIELDS *
+                                                                  sizeof(unsigned int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                        : NULL;
+    unsigned int *const counts =
+        steps_succeeded ? (unsigned int *)platform_cell_taken(((embed_word)bodies * windows + 1u) *
+                                                                  ENGINE_HISTORY_BITS * sizeof(unsigned int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                        : NULL;
     steps_succeeded = steps_succeeded && (extents != NULL) && (counts != NULL);
     for (unsigned int frame = 0u; steps_succeeded && (frame < frame_count); frame += 1u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &extents[(size_t)frame_first[frame] * BOX_HISTORY_EXTENT_FIELDS],
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &extents[(embed_word)frame_first[frame] * BOX_HISTORY_EXTENT_FIELDS],
                    .src = frames[frame].extents,
-                   .bytes = (size_t)frames[frame].leaf_count * BOX_HISTORY_EXTENT_FIELDS * sizeof(unsigned int));
+                   .bytes = (embed_word)frames[frame].leaf_count * BOX_HISTORY_EXTENT_FIELDS * sizeof(unsigned int));
     }
     if (steps_succeeded)
     {
@@ -1282,7 +1280,7 @@ static int score_box_history(const char *set, const char *sample, const TreeFram
     for (unsigned int node = 0u; steps_succeeded && (node < key->node_count); node += 1u)
     {
         const unsigned int *const node_successors = &successors[3u * node];
-        const int time = key->node_coordinates[(size_t)node * 4u];
+        const int time = key->node_coordinates[(embed_word)node * 4u];
         if ((node_successors[0] != 2u) || (time < 0) || (((unsigned int)time + 1u) >= volume_frames) ||
             (tree_index_of_time[time] < 0) || (node_leaf[node] < 0))
         {
@@ -1302,11 +1300,11 @@ static int score_box_history(const char *set, const char *sample, const TreeFram
         }
         score_box_history_series(
             "parent", &frames[frame], (unsigned int)node_leaf[node],
-            &counts[(size_t)(frame_first[frame] + (unsigned int)node_leaf[node]) * windows * ENGINE_HISTORY_BITS],
+            &counts[(embed_word)(frame_first[frame] + (unsigned int)node_leaf[node]) * windows * ENGINE_HISTORY_BITS],
             windows);
         for (unsigned int child = 1u; child <= 2u; child += 1u)
         {
-            const int child_time = key->node_coordinates[(size_t)node_successors[child] * 4u];
+            const int child_time = key->node_coordinates[(embed_word)node_successors[child] * 4u];
             const int child_leaf = node_leaf[node_successors[child]];
             const int child_frame =
                 ((child_time >= 0) && ((unsigned int)child_time < volume_frames)) ? tree_index_of_time[child_time] : -1;
@@ -1319,10 +1317,10 @@ static int score_box_history(const char *set, const char *sample, const TreeFram
                 }
                 continue;
             }
-            score_box_history_series(
-                "child", &frames[child_frame], (unsigned int)child_leaf,
-                &counts[(size_t)(frame_first[child_frame] + (unsigned int)child_leaf) * windows * ENGINE_HISTORY_BITS],
-                windows);
+            score_box_history_series("child", &frames[child_frame], (unsigned int)child_leaf,
+                                     &counts[(embed_word)(frame_first[child_frame] + (unsigned int)child_leaf) *
+                                             windows * ENGINE_HISTORY_BITS],
+                                     windows);
         }
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -1331,14 +1329,14 @@ static int score_box_history(const char *set, const char *sample, const TreeFram
         }
     }
     unsigned int *const leaf_node_count =
-        steps_succeeded ? (unsigned int *)platform_cell_cleared((size_t)bodies + 1u, sizeof(unsigned int),
+        steps_succeeded ? (unsigned int *)platform_cell_cleared((embed_word)bodies + 1u, sizeof(unsigned int),
                                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                         : NULL;
     steps_succeeded = steps_succeeded && (leaf_node_count != NULL);
     unsigned int placed_nodes = 0u;
     for (unsigned int node = 0u; steps_succeeded && (node < key->node_count); node += 1u)
     {
-        const int time = key->node_coordinates[(size_t)node * 4u];
+        const int time = key->node_coordinates[(embed_word)node * 4u];
         if ((time < 0) || ((unsigned int)time >= volume_frames) || (tree_index_of_time[time] < 0) ||
             (node_leaf[node] < 0))
         {
@@ -1406,7 +1404,7 @@ static const unsigned long long *score_core_fields(const ClimbMachineCore *core,
 {
     const unsigned int width_first = core->width_first[climber];
     const unsigned int width_count = core->width_first[climber + 1u] - width_first;
-    return (width < width_count) ? &core->fields[(size_t)(width_first + width) * CLIMB_MACHINE_CORE_FIELDS] : NULL;
+    return (width < width_count) ? &core->fields[(embed_word)(width_first + width) * CLIMB_MACHINE_CORE_FIELDS] : NULL;
 }
 
 static int score_core(const char *sample, ClimbMachine *machine, const ClimbMachineBox *box)
@@ -1431,7 +1429,7 @@ static int score_core(const char *sample, ClimbMachine *machine, const ClimbMach
         const unsigned int width_count = core.width_first[climber + 1u] - core.width_first[climber];
         max_widths = (width_count > max_widths) ? width_count : max_widths;
     }
-    const size_t capacity = (size_t)max_widths + 1u;
+    const embed_word capacity = (embed_word)max_widths + 1u;
     unsigned long long *const climbers_at = (unsigned long long *)platform_cell_cleared(
         capacity, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const mass_at = (unsigned long long *)platform_cell_cleared(
@@ -1586,9 +1584,10 @@ static int score_marginal_targets(const ScoreChoices *choices, unsigned int leaf
                                   unsigned int **target_start, unsigned int **target_sources)
 {
     unsigned int *const start = (unsigned int *)platform_cell_cleared(
-        (size_t)targets + 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const sources = (unsigned int *)platform_cell_taken(
-        ((size_t)choices->count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)targets + 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const sources =
+        (unsigned int *)platform_cell_taken(((embed_word)choices->count + 1u) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     *target_start = start;
     *target_sources = sources;
     const int ok = (start != NULL) && (sources != NULL);
@@ -1631,19 +1630,19 @@ static int score_marginal(const char *sample, const TreeFrame *frames, unsigned 
     {
         leaves += frames[frame].leaf_count;
     }
-    set.questions = (MarginalQuestion *)platform_cell_taken(((size_t)leaves + 1u) * sizeof(MarginalQuestion),
+    set.questions = (MarginalQuestion *)platform_cell_taken(((embed_word)leaves + 1u) * sizeof(MarginalQuestion),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    set.queried_leaf = (unsigned int *)platform_cell_taken(((size_t)leaves + 1u) * sizeof(unsigned int),
+    set.queried_leaf = (unsigned int *)platform_cell_taken(((embed_word)leaves + 1u) * sizeof(unsigned int),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    set.queried_frame = (unsigned int *)platform_cell_taken(((size_t)leaves + 1u) * sizeof(unsigned int),
+    set.queried_frame = (unsigned int *)platform_cell_taken(((embed_word)leaves + 1u) * sizeof(unsigned int),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int **const question_of = (unsigned int **)platform_cell_cleared(
-        (size_t)frame_count + 1u, sizeof(unsigned int *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)frame_count + 1u, sizeof(unsigned int *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok =
         (set.questions != NULL) && (set.queried_leaf != NULL) && (set.queried_frame != NULL) && (question_of != NULL);
     // The count pass: the sources and options that the queries take at most. Each table is then one take at its count
-    size_t source_room = 0u;
-    size_t option_room = 0u;
+    embed_word source_room = 0u;
+    embed_word option_room = 0u;
     for (unsigned int frame = 0u; ok && (frame < frame_count); frame += 1u)
     {
         const TreeFrame *const tree = &frames[frame];
@@ -1704,9 +1703,9 @@ static int score_marginal(const char *sample, const TreeFrame *frames, unsigned 
         }
         unsigned int *target_start = NULL;
         unsigned int *target_sources = NULL;
-        question_of[frame] = (unsigned int *)platform_cell_taken(((size_t)tree->leaf_count + 1u) * sizeof(unsigned int),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
+        question_of[frame] =
+            (unsigned int *)platform_cell_taken(((embed_word)tree->leaf_count + 1u) * sizeof(unsigned int),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = score_marginal_targets(&choices, tree->leaf_count, frames[frame + 1u].leaf_count, &target_start,
                                     &target_sources) &&
              (question_of[frame] != NULL);
@@ -1737,8 +1736,8 @@ static int score_marginal(const char *sample, const TreeFrame *frames, unsigned 
         platform_cell_released(target_start, platform_place_g_program_owner);
         platform_cell_released(target_sources, platform_place_g_program_owner);
     }
-    const size_t question_words = (size_t)set.question_count * MARGINAL_SUMS * MARGINAL_LIMBS;
-    const size_t option_words = (size_t)set.option_count * MARGINAL_LIMBS;
+    const embed_word question_words = (embed_word)set.question_count * MARGINAL_SUMS * MARGINAL_LIMBS;
+    const embed_word option_words = (embed_word)set.option_count * MARGINAL_LIMBS;
     unsigned int *const device_questions =
         ok ? (unsigned int *)platform_cell_taken((question_words + 1u) * sizeof(unsigned int),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
@@ -1783,8 +1782,8 @@ static int score_marginal(const char *sample, const TreeFrame *frames, unsigned 
         {
             continue;
         }
-        const int time = key->node_coordinates[(size_t)source * 4u];
-        const int next_time = key->node_coordinates[(size_t)target * 4u];
+        const int time = key->node_coordinates[(embed_word)source * 4u];
+        const int next_time = key->node_coordinates[(embed_word)target * 4u];
         if ((time < 0) || (next_time != time + 1) || ((unsigned int)next_time >= volume_frames) ||
             (tree_index_of_time[time] < 0) || (node_leaf[source] < 0) || (node_leaf[target] < 0))
         {
@@ -1803,14 +1802,14 @@ static int score_marginal(const char *sample, const TreeFrame *frames, unsigned 
         const ScoreChoices choices = score_choices_of(frames, stars, frame);
         const MarginalSource *const own = &set.sources[set.questions[question].source_first];
         const unsigned int *best =
-            &device_questions[((size_t)question * MARGINAL_SUMS + MARGINAL_ABSENT) * MARGINAL_LIMBS];
+            &device_questions[((embed_word)question * MARGINAL_SUMS + MARGINAL_ABSENT) * MARGINAL_LIMBS];
         int context_leaf = -1;
         unsigned int heaviest = 0u;
         int weight_leaf = -1;
         for (unsigned int option = 0u; option < own->options; option += 1u)
         {
             const unsigned int triple = choices.start[leaf] + option;
-            const unsigned int *const sum = &device_options[(size_t)(own->option_first + option) * MARGINAL_LIMBS];
+            const unsigned int *const sum = &device_options[(embed_word)(own->option_first + option) * MARGINAL_LIMBS];
             const int ahead = (score_limbs_order(sum, best) > 0);
             best = ahead ? sum : best;
             context_leaf = ahead ? (int)choices.target[triple] : context_leaf;
@@ -1900,13 +1899,13 @@ static int score_contact_side(const char *sample, const TreeFrame *frames, unsig
     {
         return 0;
     }
-    size_t capacity = 0u;
+    embed_word capacity = 0u;
     for (unsigned int frame = 0u; frame < frame_count; frame += 1u)
     {
-        capacity += (size_t)frames[frame].joined_count;
+        capacity += (embed_word)frames[frame].joined_count;
     }
     unsigned int *const frame_first = (unsigned int *)platform_cell_taken(
-        ((size_t)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)frame_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const pairs =
         (unsigned int *)platform_cell_taken(((capacity * 2u * CONTACT_SIDE_MEMBERS) + 1u) * sizeof(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -1937,13 +1936,13 @@ static int score_contact_side(const char *sample, const TreeFrame *frames, unsig
             {
                 continue;
             }
-            unsigned int *const lane = &pairs[(size_t)contacts * 2u * CONTACT_SIDE_MEMBERS];
+            unsigned int *const lane = &pairs[(embed_word)contacts * 2u * CONTACT_SIDE_MEMBERS];
             lane[0] = frame_first[frame] + one;
             lane[1] = frame_first[frame] + other;
             lane[2] = frame_first[frame + 1u] + (unsigned int)one_after;
             lane[3] = frame_first[frame + 1u] + (unsigned int)other_after;
-            sides[(size_t)contacts * CONTACT_SIDE_MEMBERS] = 2u * contacts;
-            sides[((size_t)contacts * CONTACT_SIDE_MEMBERS) + 1u] = (2u * contacts) + 1u;
+            sides[(embed_word)contacts * CONTACT_SIDE_MEMBERS] = 2u * contacts;
+            sides[((embed_word)contacts * CONTACT_SIDE_MEMBERS) + 1u] = (2u * contacts) + 1u;
             landed_together += (one_after == other_after) ? 1u : 0u;
             contacts += 1u;
         }
@@ -1952,8 +1951,8 @@ static int score_contact_side(const char *sample, const TreeFrame *frames, unsig
     const unsigned int apart_limbs = cycle_record_out_limbs(rules->contact_difference_record);
     const unsigned int retained_limbs = cycle_record_out_limbs(rules->contact_retained_record);
     const unsigned int differences = 2u * contacts;
-    const size_t apart_words = (size_t)differences * apart_limbs;
-    const size_t retained_words = (size_t)contacts * retained_limbs;
+    const embed_word apart_words = (embed_word)differences * apart_limbs;
+    const embed_word retained_words = (embed_word)contacts * retained_limbs;
     unsigned int *const apart_device =
         ok ? (unsigned int *)platform_cell_taken((apart_words + 1u) * sizeof(unsigned int),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
@@ -2016,14 +2015,14 @@ static int score_contact_side(const char *sample, const TreeFrame *frames, unsig
     unsigned int retained_differ = 0u;
     for (unsigned int contact = 0u; ok && (contact < contacts); contact += 1u)
     {
-        const unsigned int *const record = &retained_device[(size_t)contact * retained_limbs];
+        const unsigned int *const record = &retained_device[(embed_word)contact * retained_limbs];
         retained += (unsigned int)score_field_truthy(record, offset[CONTACT_SIDE_SAME], bits[CONTACT_SIDE_SAME]);
         crossed += (unsigned int)score_field_truthy(record, offset[CONTACT_SIDE_CROSSED], bits[CONTACT_SIDE_CROSSED]);
-        retained_differ +=
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record, .other = &retained_host[(size_t)contact * retained_limbs],
-                        .bytes = retained_limbs * sizeof(unsigned int)) != 0)
-                ? 1u
-                : 0u;
+        retained_differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record,
+                                       .other = &retained_host[(embed_word)contact * retained_limbs],
+                                       .bytes = retained_limbs * sizeof(unsigned int)) != 0)
+                               ? 1u
+                               : 0u;
     }
     if (ok)
     {
@@ -2091,7 +2090,7 @@ static int score_truth_load(const char *source, const char *sample, AnswerKey *k
     mmgr_line_put(&formed_line_1, ".geff");
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
-    if ((written <= 0) || ((size_t)written >= sizeof(path)))
+    if ((written <= 0) || ((embed_word)written >= sizeof(path)))
     {
         {
             EngineNote engine_note;
@@ -2188,9 +2187,9 @@ int score_sample(const char *set, const char *source, const char *sample, const 
     const unsigned int volume_frames = header[0];
 
     unsigned char *const reached = (unsigned char *)platform_cell_cleared(
-        (size_t)volume_frames + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int *const tree_index_of_time = (int *)platform_cell_taken(
-        ((size_t)volume_frames + 1u) * sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)volume_frames + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const tree_index_of_time = (int *)platform_cell_taken(((embed_word)volume_frames + 1u) * sizeof(int),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((reached == NULL) || (tree_index_of_time == NULL))
     {
         platform_cell_released(volume, platform_place_g_program_owner);
@@ -2210,7 +2209,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         frame_count += (reached[time] != 0u) ? 1u : 0u;
     }
     TreeFrame *const frames = (TreeFrame *)platform_cell_cleared(
-        (size_t)frame_count + 1u, sizeof(TreeFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)frame_count + 1u, sizeof(TreeFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (frames != NULL)
     {
         unsigned int written = 0u;
@@ -2230,35 +2229,36 @@ int score_sample(const char *set, const char *source, const char *sample, const 
     buffers.depth = header[1];
     buffers.height = header[2];
     buffers.width = header[3];
-    const size_t voxels = (size_t)buffers.depth * buffers.height * buffers.width;
+    const embed_word voxels = (embed_word)buffers.depth * buffers.height * buffers.width;
     buffers.peak_capacity = ((buffers.depth + 1u) / 2u) * ((buffers.height + 1u) / 2u) * ((buffers.width + 1u) / 2u);
     buffers.pair_capacity = 1u << 18u;
     buffers.overlap_capacity = 1u << 16u;
     buffers.volume = (unsigned short *)platform_cell_taken(voxels * sizeof(unsigned short),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    buffers.peak_indices = (unsigned int *)platform_cell_taken((size_t)buffers.peak_capacity * sizeof(unsigned int),
+    buffers.peak_indices = (unsigned int *)platform_cell_taken((embed_word)buffers.peak_capacity * sizeof(unsigned int),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    buffers.sizes = (unsigned int *)platform_cell_taken((size_t)buffers.peak_capacity * sizeof(unsigned int),
+    buffers.sizes = (unsigned int *)platform_cell_taken((embed_word)buffers.peak_capacity * sizeof(unsigned int),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    buffers.sums = (unsigned long long *)platform_cell_taken(
-        (size_t)buffers.peak_capacity * 3u * sizeof(unsigned long long), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    buffers.peak_limbs = (unsigned int *)platform_cell_taken((size_t)buffers.peak_capacity * ENGINE_RESIDUAL_LIMBS *
+    buffers.sums =
+        (unsigned long long *)platform_cell_taken((embed_word)buffers.peak_capacity * 3u * sizeof(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    buffers.peak_limbs = (unsigned int *)platform_cell_taken((embed_word)buffers.peak_capacity * ENGINE_RESIDUAL_LIMBS *
                                                                  sizeof(unsigned int),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    buffers.bodies = (EngineBody *)platform_cell_taken((size_t)buffers.peak_capacity * sizeof(EngineBody),
+    buffers.bodies = (EngineBody *)platform_cell_taken((embed_word)buffers.peak_capacity * sizeof(EngineBody),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    buffers.adjacency = (unsigned int *)platform_cell_taken((size_t)buffers.pair_capacity * 2u * sizeof(unsigned int),
-                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    buffers.joined = (unsigned int *)platform_cell_taken((size_t)buffers.pair_capacity * 2u * sizeof(unsigned int),
+    buffers.adjacency =
+        (unsigned int *)platform_cell_taken((embed_word)buffers.pair_capacity * 2u * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    buffers.joined = (unsigned int *)platform_cell_taken((embed_word)buffers.pair_capacity * 2u * sizeof(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const size_t overlap_bytes = (size_t)buffers.overlap_capacity * sizeof(unsigned int);
-    buffers.overlap_before = (unsigned int *)platform_cell_taken(overlap_bytes, platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
-    buffers.overlap_after = (unsigned int *)platform_cell_taken(overlap_bytes, platform_place_g_program_owner,
-                                                                PLATFORM_TIER_TEMPORARY);
-    buffers.overlap_shared = (unsigned int *)platform_cell_taken(overlap_bytes, platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
+    const embed_word overlap_bytes = (embed_word)buffers.overlap_capacity * sizeof(unsigned int);
+    buffers.overlap_before =
+        (unsigned int *)platform_cell_taken(overlap_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    buffers.overlap_after =
+        (unsigned int *)platform_cell_taken(overlap_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    buffers.overlap_shared =
+        (unsigned int *)platform_cell_taken(overlap_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned int target_at = 0u; target_at < 2u; target_at += 1u)
     {
         buffers.labels[target_at] = (unsigned int *)platform_cell_taken(
@@ -2268,22 +2268,21 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if ((rules->climb != 0) || (rules->cast != 0) || (rules->parallax != 0))
         {
-            buffers.leaf_at_peak[target_at] = (int *)platform_cell_taken(voxels * sizeof(int),
-                                                                         platform_place_g_program_owner,
-                                                                         PLATFORM_TIER_TEMPORARY);
-            buffers.leaf_start[target_at] = (unsigned int *)platform_cell_taken(
-                ((size_t)buffers.peak_capacity + 2u) * sizeof(unsigned int), platform_place_g_program_owner,
-                PLATFORM_TIER_TEMPORARY);
+            buffers.leaf_at_peak[target_at] = (int *)platform_cell_taken(
+                voxels * sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            buffers.leaf_start[target_at] =
+                (unsigned int *)platform_cell_taken(((embed_word)buffers.peak_capacity + 2u) * sizeof(unsigned int),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             buffers.leaf_voxels[target_at] = (unsigned int *)platform_cell_taken(
                 voxels * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            for (size_t voxel = 0u; (buffers.leaf_at_peak[target_at] != NULL) && (voxel < voxels); voxel += 1u)
+            for (embed_word voxel = 0u; (buffers.leaf_at_peak[target_at] != NULL) && (voxel < voxels); voxel += 1u)
             {
                 buffers.leaf_at_peak[target_at][voxel] = -1;
             }
         }
     }
 
-    int *const node_leaf = (int *)platform_cell_taken(((size_t)key.node_count + 1u) * sizeof(int),
+    int *const node_leaf = (int *)platform_cell_taken(((embed_word)key.node_count + 1u) * sizeof(int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (node_leaf != NULL)
     {
@@ -2314,19 +2313,19 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                          PLATFORM_TIER_MOVABLE);
     platform_array_begun(&object_leaf_runs, 2u * sizeof(unsigned int), platform_place_g_program_owner,
                          PLATFORM_TIER_MOVABLE);
-    size_t object_run_count = 0u;
-    size_t object_leaf_count = 0u;
-    unsigned int *const object_first_run = (unsigned int *)platform_cell_cleared(
-        ((size_t)frame_count + 1u) * object, sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    embed_word object_run_count = 0u;
+    embed_word object_leaf_count = 0u;
+    unsigned int *const object_first_run =
+        (unsigned int *)platform_cell_cleared(((embed_word)frame_count + 1u) * object, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const object_leaf_code = (unsigned int *)platform_cell_cleared(
         voxels * object, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (!object || (object_first_run && object_leaf_code));
     for (unsigned int frame = 0u; (ok != 0) && (frame < frame_count); frame += 1u)
     {
         unsigned long long mark = engine_clock_microseconds();
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buffers.volume, .src = &volume[(size_t)frames[frame].time * voxels],
-                   .bytes = voxels * sizeof(unsigned short));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buffers.volume,
+                   .src = &volume[(embed_word)frames[frame].time * voxels], .bytes = voxels * sizeof(unsigned short));
         clocks.read += engine_clock_microseconds() - mark;
         mark = engine_clock_microseconds();
         ok = (ok != 0) && (track_frame_bodies(&buffers, 1u, &frames[frame]) != 0);
@@ -2385,10 +2384,10 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             platform_cell_released(contacts, platform_place_g_program_owner);
             if ((ok != 0) && (rules->box_history != 0))
             {
-                // leaf_count widens from unsigned int to size_t. (leaf_count + 1) * 6 cannot wrap before malloc sees
-                // it
+                // leaf_count widens from unsigned int to embed_word. (leaf_count + 1) * 6 cannot wrap before malloc
+                // sees it
                 frames[frame].extents = (unsigned int *)platform_cell_taken(
-                    ((size_t)frames[frame].leaf_count + 1u) * CLIMB_MACHINE_EXTENT_FIELDS * sizeof(unsigned int),
+                    ((embed_word)frames[frame].leaf_count + 1u) * CLIMB_MACHINE_EXTENT_FIELDS * sizeof(unsigned int),
                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 const ClimbMachineExtentsRequest extents_request = {frames[frame].time, frames[frame].extents};
                 ok = (frames[frame].extents != NULL) && (climb_machine_extents(buffers.machine, &extents_request) != 0);
@@ -2405,8 +2404,8 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             const TreeFrame *const tree = &frames[frame];
             const unsigned int *const labels = buffers.labels[1];
             const unsigned long long *const positive = buffers.positive[1];
-            size_t positives = 0u;
-            for (size_t word = 0u; word < (voxels + 63u) / 64u; word += 1u)
+            embed_word positives = 0u;
+            for (embed_word word = 0u; word < (voxels + 63u) / 64u; word += 1u)
             {
                 positives += exact_word_population(positive[word]);
             }
@@ -2414,9 +2413,9 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             // each leaf, and the runs of the frame in the object. The frame gives them back before the next frame
             unsigned int *const runs = (unsigned int *)platform_cell_taken(
                 (positives + 2u) * 3u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            unsigned int *const leaf_runs = (unsigned int *)platform_cell_taken(
-                ((size_t)tree->leaf_count + 1u) * 2u * sizeof(unsigned int), platform_place_g_program_owner,
-                PLATFORM_TIER_TEMPORARY);
+            unsigned int *const leaf_runs =
+                (unsigned int *)platform_cell_taken(((embed_word)tree->leaf_count + 1u) * 2u * sizeof(unsigned int),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             unsigned int *const frame_object_runs = (unsigned int *)platform_cell_taken(
                 (positives + 1u) * 2u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             ok = (runs != NULL) && (leaf_runs != NULL) && (frame_object_runs != NULL);
@@ -2432,8 +2431,8 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                 runs[1] = 0u;
                 runs[2] = 0u;
             }
-            size_t count = 0u;
-            size_t voxel = 0u;
+            embed_word count = 0u;
+            embed_word voxel = 0u;
             for (unsigned int row = 0u; ok && (row < buffers.depth * buffers.height); row += 1u)
             {
                 unsigned int previous = 0u;
@@ -2445,7 +2444,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                     const unsigned int begins = coded & (unsigned int)(code != previous);
                     runs[3u * (count + 1u)] = (unsigned int)voxel;
                     count += begins;
-                    const size_t target_at = count * coded;
+                    const embed_word target_at = count * coded;
                     runs[(3u * target_at) + 1u] = code - coded;
                     runs[(3u * target_at) + 2u] = (unsigned int)voxel - runs[3u * target_at];
                     previous = code;
@@ -2458,7 +2457,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                 leaf_runs[2u * leaf] = 0u;
                 leaf_runs[(2u * leaf) + 1u] = 0u;
             }
-            for (size_t target_at = 1u; ok && (target_at <= count); target_at += 1u)
+            for (embed_word target_at = 1u; ok && (target_at <= count); target_at += 1u)
             {
                 leaf_runs[(2u * runs[(3u * target_at) + 1u]) + 1u] += 1u;
             }
@@ -2470,10 +2469,10 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             }
             // Two words a run in the object: its first voxel in the frame, and its length. The runs of the frame
             // start at object_run_count in the object
-            for (size_t target_at = 1u; ok && (target_at <= count); target_at += 1u)
+            for (embed_word target_at = 1u; ok && (target_at <= count); target_at += 1u)
             {
                 unsigned int *const cursor = &leaf_runs[2u * runs[(3u * target_at) + 1u]];
-                const size_t at = (size_t)*cursor - object_run_count;
+                const embed_word at = (embed_word)*cursor - object_run_count;
                 frame_object_runs[2u * at] = runs[3u * target_at];
                 frame_object_runs[(2u * at) + 1u] = runs[(3u * target_at) + 2u] + 1u;
                 *cursor += 1u;
@@ -2483,14 +2482,14 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                 leaf_runs[2u * leaf] -= leaf_runs[(2u * leaf) + 1u];
             }
             // The runs and the leaf ranges of the frame go after those of the frames before, in one span each
-            const size_t pair_bytes = 2u * sizeof(unsigned int);
+            const embed_word pair_bytes = 2u * sizeof(unsigned int);
             ok = ok && (platform_array_counted(&object_runs, object_run_count + count) != 0) &&
                  (platform_array_counted(&object_leaf_runs, object_leaf_count + tree->leaf_count) != 0);
             ok = ok && ((count == 0u) || (platform_movable_written(object_runs.movable, object_run_count * pair_bytes,
                                                                    frame_object_runs, count * pair_bytes) != 0));
             ok = ok && ((tree->leaf_count == 0u) ||
                         (platform_movable_written(object_leaf_runs.movable, object_leaf_count * pair_bytes, leaf_runs,
-                                                  (size_t)tree->leaf_count * pair_bytes) != 0));
+                                                  (embed_word)tree->leaf_count * pair_bytes) != 0));
             platform_cell_released(frame_object_runs, platform_place_g_program_owner);
             platform_cell_released(leaf_runs, platform_place_g_program_owner);
             platform_cell_released(runs, platform_place_g_program_owner);
@@ -2506,17 +2505,17 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             TreeFrame *const tree = &frames[frame];
             platform_cell_released(tree->moments, platform_place_g_program_owner);
             tree->moments = (unsigned long long *)platform_cell_cleared(
-                (size_t)tree->leaf_count * 6u + 1u, sizeof(unsigned long long), platform_place_g_program_owner,
+                (embed_word)tree->leaf_count * 6u + 1u, sizeof(unsigned long long), platform_place_g_program_owner,
                 PLATFORM_TIER_TEMPORARY);
-            tree->exposed = (unsigned int *)platform_cell_cleared((size_t)tree->leaf_count + 1u, sizeof(unsigned int),
-                                                                  platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_TEMPORARY);
-            tree->contact_faces = (unsigned int *)platform_cell_cleared(
-                (size_t)tree->joined_count + 1u, sizeof(unsigned int), platform_place_g_program_owner,
-                PLATFORM_TIER_TEMPORARY);
+            tree->exposed =
+                (unsigned int *)platform_cell_cleared((embed_word)tree->leaf_count + 1u, sizeof(unsigned int),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            tree->contact_faces =
+                (unsigned int *)platform_cell_cleared((embed_word)tree->joined_count + 1u, sizeof(unsigned int),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             ok = (tree->moments != NULL) && (tree->exposed != NULL) && (tree->contact_faces != NULL);
             const unsigned int plane = buffers.height * buffers.width;
-            for (size_t voxel = 0u; (ok != 0) && (voxel < voxels); voxel += 1u)
+            for (embed_word voxel = 0u; (ok != 0) && (voxel < voxels); voxel += 1u)
             {
                 if (((buffers.positive[1][voxel / 64u] >> (voxel % 64u)) & 1ULL) == 0ULL)
                 {
@@ -2530,7 +2529,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                 const unsigned long long z = (unsigned long long)(voxel / plane);
                 const unsigned long long y = (unsigned long long)((voxel % plane) / buffers.width);
                 const unsigned long long x = (unsigned long long)((voxel % plane) % buffers.width);
-                unsigned long long *const moment = &tree->moments[(size_t)(unsigned int)leaf * 6u];
+                unsigned long long *const moment = &tree->moments[(embed_word)(unsigned int)leaf * 6u];
                 moment[0] += z * z;
                 moment[1] += y * y;
                 moment[2] += x * x;
@@ -2549,8 +2548,8 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                         tree->exposed[(unsigned int)leaf] += 1u;
                         continue;
                     }
-                    const size_t near =
-                        (size_t)((near_z * (long)buffers.height + near_y) * (long)buffers.width + near_x);
+                    const embed_word near =
+                        (embed_word)((near_z * (long)buffers.height + near_y) * (long)buffers.width + near_x);
                     if (((buffers.positive[1][near / 64u] >> (near % 64u)) & 1ULL) == 0ULL)
                     {
                         tree->exposed[(unsigned int)leaf] += 1u;
@@ -2590,13 +2589,13 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         }
         for (unsigned int node = 0u; node < key.node_count; node += 1u)
         {
-            const int *const place = &key.node_coordinates[(size_t)node * 4u];
+            const int *const place = &key.node_coordinates[(embed_word)node * 4u];
             if ((place[0] < 0) || ((unsigned int)place[0] != frames[frame].time))
             {
                 continue;
             }
-            const size_t voxel =
-                ((size_t)place[1] * buffers.height + (size_t)place[2]) * buffers.width + (size_t)place[3];
+            const embed_word voxel =
+                ((embed_word)place[1] * buffers.height + (embed_word)place[2]) * buffers.width + (embed_word)place[3];
             node_leaf[node] =
                 engine_leaf_of_peak(frames[frame].peaks, frames[frame].leaf_count, buffers.labels[1][voxel]);
         }
@@ -2648,14 +2647,13 @@ int score_sample(const char *set, const char *source, const char *sample, const 
     }
     const unsigned int draw_capacity = (floors != 0u) ? floors : rules->null_draws;
     // The cells of the null pairs, counted first: four for each draw of each frame that the climb scored
-    size_t null_frames = 0u;
+    embed_word null_frames = 0u;
     for (unsigned int frame = 0u; frame < frame_count; frame += 1u)
     {
         null_frames += (frames[frame].forward_final_score != NULL) ? 1u : 0u;
     }
-    int **const null_scratch = (int **)platform_cell_taken(
-        ((null_frames * 4u * draw_capacity) + 1u) * sizeof(int *), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    int **const null_scratch = (int **)platform_cell_taken(((null_frames * 4u * draw_capacity) + 1u) * sizeof(int *),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int null_scratch_count = 0u;
     ok = (ok != 0) && (null_scratch != NULL);
     for (unsigned int frame = 0u;
@@ -2667,7 +2665,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             continue;
         }
         tree->null_final_score = (unsigned int *)platform_cell_cleared(
-            ((size_t)tree->leaf_count + 1u) * draw_capacity, sizeof(unsigned int), platform_place_g_program_owner,
+            ((embed_word)tree->leaf_count + 1u) * draw_capacity, sizeof(unsigned int), platform_place_g_program_owner,
             PLATFORM_TIER_TEMPORARY);
         ok = (tree->null_final_score != NULL);
         unsigned int aimed[ENGINE_HISTORY_WINDOWS_MAX];
@@ -2723,16 +2721,17 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             pair.earlier_peaks = tree->peaks;
             pair.later_leaves = null_frame->leaf_count;
             pair.later_peaks = null_frame->peaks;
-            pair.forward_lags = (int *)platform_cell_taken(((size_t)tree->leaf_count + 1u) * 3u * sizeof(int),
+            pair.forward_lags = (int *)platform_cell_taken(((embed_word)tree->leaf_count + 1u) * 3u * sizeof(int),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            pair.forward = (int *)platform_cell_taken(((size_t)tree->leaf_count + 1u) * sizeof(int),
+            pair.forward = (int *)platform_cell_taken(((embed_word)tree->leaf_count + 1u) * sizeof(int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            pair.backward_lags = (int *)platform_cell_taken(((size_t)null_frame->leaf_count + 1u) * 3u * sizeof(int),
-                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            pair.backward = (int *)platform_cell_taken(((size_t)null_frame->leaf_count + 1u) * sizeof(int),
+            pair.backward_lags =
+                (int *)platform_cell_taken(((embed_word)null_frame->leaf_count + 1u) * 3u * sizeof(int),
+                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            pair.backward = (int *)platform_cell_taken(((embed_word)null_frame->leaf_count + 1u) * sizeof(int),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             pair.forward_final_score =
-                &tree->null_final_score[(size_t)tree->null_count * ((size_t)tree->leaf_count + 1u)];
+                &tree->null_final_score[(embed_word)tree->null_count * ((embed_word)tree->leaf_count + 1u)];
             null_scratch[null_scratch_count] = pair.forward_lags;
             null_scratch[null_scratch_count + 1u] = pair.forward;
             null_scratch[null_scratch_count + 2u] = pair.backward_lags;
@@ -2744,19 +2743,19 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         }
     }
     // the cells of the arm pairs, counted first: three for each arm of each frame
-    int **const arm_scratch = (int **)platform_cell_taken(
-        (((size_t)frame_count * 3u * rules->arms) + 1u) * sizeof(int *), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    int **const arm_scratch =
+        (int **)platform_cell_taken((((embed_word)frame_count * 3u * rules->arms) + 1u) * sizeof(int *),
+                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int arm_scratch_count = 0u;
     ok = (ok != 0) && (arm_scratch != NULL);
     for (unsigned int frame = 0u;
          (ok != 0) && (rules->arms != 0u) && (buffers.machine != NULL) && (frame < frame_count); frame += 1u)
     {
         TreeFrame *const tree = &frames[frame];
-        tree->arm_forward = (int *)platform_cell_taken(((size_t)tree->leaf_count + 1u) * rules->arms * sizeof(int),
+        tree->arm_forward = (int *)platform_cell_taken(((embed_word)tree->leaf_count + 1u) * rules->arms * sizeof(int),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = (tree->arm_forward != NULL);
-        for (size_t target_at = 0u; (ok != 0) && (target_at < ((size_t)tree->leaf_count + 1u) * rules->arms);
+        for (embed_word target_at = 0u; (ok != 0) && (target_at < ((embed_word)tree->leaf_count + 1u) * rules->arms);
              target_at += 1u)
         {
             tree->arm_forward[target_at] = CLIMB_MACHINE_NO_LEAF;
@@ -2781,13 +2780,13 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             pair.earlier_peaks = tree->peaks;
             pair.later_leaves = far->leaf_count;
             pair.later_peaks = far->peaks;
-            pair.forward_lags = (int *)platform_cell_taken(((size_t)tree->leaf_count + 1u) * 3u * sizeof(int),
+            pair.forward_lags = (int *)platform_cell_taken(((embed_word)tree->leaf_count + 1u) * 3u * sizeof(int),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            pair.backward_lags = (int *)platform_cell_taken(((size_t)far->leaf_count + 1u) * 3u * sizeof(int),
+            pair.backward_lags = (int *)platform_cell_taken(((embed_word)far->leaf_count + 1u) * 3u * sizeof(int),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            pair.backward = (int *)platform_cell_taken(((size_t)far->leaf_count + 1u) * sizeof(int),
+            pair.backward = (int *)platform_cell_taken(((embed_word)far->leaf_count + 1u) * sizeof(int),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-            pair.forward = &tree->arm_forward[(size_t)arm * ((size_t)tree->leaf_count + 1u)];
+            pair.forward = &tree->arm_forward[(embed_word)arm * ((embed_word)tree->leaf_count + 1u)];
             arm_scratch[arm_scratch_count] = pair.forward_lags;
             arm_scratch[arm_scratch_count + 1u] = pair.backward_lags;
             arm_scratch[arm_scratch_count + 2u] = pair.backward;
@@ -2869,15 +2868,15 @@ int score_sample(const char *set, const char *source, const char *sample, const 
 
     for (unsigned int frame = 0u; (ok != 0) && (rules->tower != 0) && (frame < frame_count); frame += 1u)
     {
-        frames[frame].majority_target = (unsigned int *)platform_cell_taken(
-            ((size_t)frames[frame].leaf_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
-        frames[frame].majority_count = (unsigned int *)platform_cell_cleared(
-            (size_t)frames[frame].leaf_count + 1u, sizeof(unsigned int), platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
-        frames[frame].majority_agreed_rounds = (unsigned int *)platform_cell_cleared(
-            (size_t)frames[frame].leaf_count + 1u, sizeof(unsigned int), platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
+        frames[frame].majority_target =
+            (unsigned int *)platform_cell_taken(((embed_word)frames[frame].leaf_count + 1u) * sizeof(unsigned int),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        frames[frame].majority_count =
+            (unsigned int *)platform_cell_cleared((embed_word)frames[frame].leaf_count + 1u, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        frames[frame].majority_agreed_rounds =
+            (unsigned int *)platform_cell_cleared((embed_word)frames[frame].leaf_count + 1u, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = (frames[frame].majority_target != NULL) && (frames[frame].majority_count != NULL) &&
              (frames[frame].majority_agreed_rounds != NULL);
         for (unsigned int leaf = 0u; (ok != 0) && (leaf < frames[frame].leaf_count); leaf += 1u)
@@ -2886,9 +2885,9 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         }
     }
     unsigned int **const was_target = (unsigned int **)platform_cell_cleared(
-        (size_t)frame_count + 1u, sizeof(unsigned int *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)frame_count + 1u, sizeof(unsigned int *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const was_count = (unsigned int *)platform_cell_cleared(
-        (size_t)frame_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)frame_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int rounds =
         ((rules->tower != 0) && (was_target != NULL) && (was_count != NULL)) ? TOWER_ROUNDS : 1u;
     unsigned int turned = 0u;
@@ -2978,17 +2977,17 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                 (unsigned int)((links == was_count[frame]) && (was_target[frame] != NULL) &&
                                ((links == 0u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = was_target[frame],
                                                              .other = frames[frame].link_target,
-                                                             .bytes = (size_t)links * sizeof(unsigned int)) == 0)));
+                                                             .bytes = (embed_word)links * sizeof(unsigned int)) == 0)));
             moving += (unsigned int)(same == 0u);
             unsigned int *const retained =
-                (links != 0u) ? (unsigned int *)platform_cell_taken((size_t)links * sizeof(unsigned int),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY)
-                              : NULL;
+                (links != 0u)
+                    ? (unsigned int *)platform_cell_taken((embed_word)links * sizeof(unsigned int),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                    : NULL;
             if (retained != NULL)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = retained, .src = frames[frame].link_target,
-                           .bytes = (size_t)links * sizeof(unsigned int));
+                           .bytes = (embed_word)links * sizeof(unsigned int));
             }
             platform_cell_released(was_target[frame], platform_place_g_program_owner);
             was_target[frame] = retained;
@@ -3027,7 +3026,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &index, .bytes = sizeof(index), .val = 0);
     index.frame_count = frame_count;
     index.frames = frames;
-    index.node_offset = (unsigned int *)platform_cell_cleared((size_t)frame_count + 1u, sizeof(unsigned int),
+    index.node_offset = (unsigned int *)platform_cell_cleared((embed_word)frame_count + 1u, sizeof(unsigned int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = (ok != 0) && (index.node_offset != NULL);
     for (unsigned int frame = 0u; (ok != 0) && (frame < frame_count); frame += 1u)
@@ -3035,10 +3034,10 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         index.node_offset[frame + 1u] = index.node_offset[frame] + frames[frame].object_count;
     }
     index.node_count = (ok != 0) ? index.node_offset[frame_count] : 0u;
-    index.node_frame = (unsigned int *)platform_cell_taken(((size_t)index.node_count + 1u) * sizeof(unsigned int),
+    index.node_frame = (unsigned int *)platform_cell_taken(((embed_word)index.node_count + 1u) * sizeof(unsigned int),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const parent =
-        (unsigned int *)platform_cell_taken(((size_t)index.node_count + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)index.node_count + 1u) * sizeof(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = (ok != 0) && (index.node_frame != NULL) && (parent != NULL);
     for (unsigned int frame = 0u; (ok != 0) && (frame < frame_count); frame += 1u)
@@ -3053,8 +3052,9 @@ int score_sample(const char *set, const char *source, const char *sample, const 
     unsigned int rejoined = 0u;
     // Each step of a walk goes one frame on. A walk thus holds at most frame_count + 1 steps
     const unsigned int visited_capacity = frame_count + 1u;
-    unsigned int *const visited = (unsigned int *)platform_cell_taken(
-        (size_t)visited_capacity * 2u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const visited =
+        (unsigned int *)platform_cell_taken((embed_word)visited_capacity * 2u * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = (ok != 0) && (visited != NULL);
     for (unsigned int frame = 0u; (ok != 0) && (rules->resolve != 0) && (frame < frame_count); frame += 1u)
     {
@@ -3130,15 +3130,15 @@ int score_sample(const char *set, const char *source, const char *sample, const 
     platform_cell_released(visited, platform_place_g_program_owner);
 
     unsigned int *const unified_of =
-        (unsigned int *)platform_cell_taken(((size_t)index.node_count + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)index.node_count + 1u) * sizeof(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const rank_of_root =
-        (unsigned int *)platform_cell_taken(((size_t)index.node_count + 1u) * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken(((embed_word)index.node_count + 1u) * sizeof(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = (ok != 0) && (unified_of != NULL) && (rank_of_root != NULL);
     unsigned int unified_count = 0u;
     unsigned int *const unified_first = (unsigned int *)platform_cell_cleared(
-        (size_t)frame_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)frame_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = (ok != 0) && (unified_first != NULL);
     for (unsigned int frame = 0u; (ok != 0) && (frame < frame_count); frame += 1u)
     {
@@ -3169,7 +3169,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         }
     }
     unsigned long long *const unified_link =
-        (unsigned long long *)platform_cell_taken(((size_t)link_total + 1u) * sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_taken(((embed_word)link_total + 1u) * sizeof(unsigned long long),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = (ok != 0) && (unified_link != NULL);
     unsigned int unified_links = 0u;
@@ -3193,7 +3193,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
     }
     unified_links = (ok != 0) ? engine_sort_unique(unified_link, unified_links) : 0u;
     unsigned int *const unified_start = (unsigned int *)platform_cell_cleared(
-        (size_t)unified_count + 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)unified_count + 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = (ok != 0) && (unified_start != NULL);
     for (unsigned int link = 0u; (ok != 0) && (link < unified_links); link += 1u)
     {
@@ -3205,9 +3205,9 @@ int score_sample(const char *set, const char *source, const char *sample, const 
     }
 
     unsigned int *const successors = (unsigned int *)platform_cell_cleared(
-        (size_t)key.node_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)key.node_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     signed char *const edge_status = (signed char *)platform_cell_taken(
-        (size_t)key.edge_count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)key.edge_count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = (ok != 0) && (successors != NULL) && (edge_status != NULL);
     for (unsigned int edge = 0u; (ok != 0) && (edge < key.edge_count); edge += 1u)
     {
@@ -3229,8 +3229,8 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         {
             continue;
         }
-        const int source_time = key.node_coordinates[(size_t)source * 4u];
-        const int target_time = key.node_coordinates[(size_t)target * 4u];
+        const int source_time = key.node_coordinates[(embed_word)source * 4u];
+        const int target_time = key.node_coordinates[(embed_word)target * 4u];
         if ((source_time < 0) || (target_time < 0) || ((unsigned int)source_time >= volume_frames) ||
             ((unsigned int)target_time >= volume_frames))
         {
@@ -3298,8 +3298,8 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         }
         const long source = node_index_of(&key, key.edge_ends[2u * edge]);
         const long target = node_index_of(&key, key.edge_ends[2u * edge + 1u]);
-        const int *const from = &key.node_coordinates[(size_t)source * 4u];
-        const int *const to = &key.node_coordinates[(size_t)target * 4u];
+        const int *const from = &key.node_coordinates[(embed_word)source * 4u];
+        const int *const to = &key.node_coordinates[(embed_word)target * 4u];
         const TreeFrame *const tree = &frames[tree_index_of_time[from[0]]];
         const unsigned int leaf = (unsigned int)node_leaf[source];
         const int *const carried = (tree->forward_lag != NULL) ? &tree->forward_lag[3u * leaf] : tree->lag_to_next;
@@ -3308,7 +3308,8 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         unsigned int null_best = 0u;
         for (unsigned int draw = 0u; (tree->null_final_score != NULL) && (draw < tree->null_count); draw += 1u)
         {
-            const unsigned int drawn = tree->null_final_score[((size_t)draw * ((size_t)tree->leaf_count + 1u)) + leaf];
+            const unsigned int drawn =
+                tree->null_final_score[((embed_word)draw * ((embed_word)tree->leaf_count + 1u)) + leaf];
             null_at_least += (drawn >= final_score) ? 1u : 0u;
             null_best = (drawn > null_best) ? drawn : null_best;
         }
@@ -3327,7 +3328,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             edge_seen = NULL;
             const int joined = (frame_contacts(tree, &edge_near_start, &edge_nearby) != 0) &&
                                (frame_contacts(next_tree, &edge_later_near_start, &edge_later_nearby) != 0);
-            edge_seen = (unsigned int *)platform_cell_cleared((size_t)tree->leaf_count + 2u, sizeof(unsigned int),
+            edge_seen = (unsigned int *)platform_cell_cleared((embed_word)tree->leaf_count + 2u, sizeof(unsigned int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             if ((joined == 0) || (edge_seen == NULL))
             {
@@ -3466,7 +3467,8 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         {
             mmgr_line_put(platform_file_line(rules->edges), (draw == 0u) ? "" : ",");
             mmgr_line_decimal(platform_file_line(rules->edges),
-                              tree->null_final_score[((size_t)draw * ((size_t)tree->leaf_count + 1u)) + leaf], 1u);
+                              tree->null_final_score[((embed_word)draw * ((embed_word)tree->leaf_count + 1u)) + leaf],
+                              1u);
         }
         const int pool_present = (rules->pool != NULL) && (tree->pool_start != NULL);
         const unsigned int pool_first = (pool_present != 0) ? tree->pool_start[own_object] : 0u;
@@ -3591,7 +3593,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
     for (unsigned int frame = 0u; (ok != 0) && (rules->nodes != NULL) && (frame < frame_count); frame += 1u)
     {
         const TreeFrame *const tree = &frames[frame];
-        const size_t plane = (size_t)buffers.height * buffers.width;
+        const embed_word plane = (embed_word)buffers.height * buffers.width;
         for (unsigned int leaf = 0u; (tree->peaks != NULL) && (leaf < tree->leaf_count); leaf += 1u)
         {
             const unsigned int peak = tree->peaks[leaf];
@@ -3615,7 +3617,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             for (unsigned int draw = 0u; (tree->null_final_score != NULL) && (draw < tree->null_count); draw += 1u)
             {
                 const unsigned int drawn =
-                    tree->null_final_score[((size_t)draw * ((size_t)tree->leaf_count + 1u)) + leaf];
+                    tree->null_final_score[((embed_word)draw * ((embed_word)tree->leaf_count + 1u)) + leaf];
                 null_at_least += (unsigned int)(drawn >= final_score_here);
                 null_best = (drawn > null_best) ? drawn : null_best;
             }
@@ -3721,14 +3723,14 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         if (ok && object)
         {
             // The export reads the runs and the leaf ranges whole, each one time into one cell taken at its count
-            const size_t pair_bytes = 2u * sizeof(unsigned int);
+            const embed_word pair_bytes = 2u * sizeof(unsigned int);
             unsigned int *const runs = (unsigned int *)platform_cell_taken(
                 (object_run_count + 1u) * pair_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             unsigned int *const leaf_runs = (unsigned int *)platform_cell_taken(
                 (object_leaf_count + 1u) * pair_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             ok = (runs != NULL) && (leaf_runs != NULL);
-            ok = ok && ((object_run_count == 0u) || (platform_movable_read(object_runs.movable, 0u, runs,
-                                                                           object_run_count * pair_bytes) != 0));
+            ok = ok && ((object_run_count == 0u) ||
+                        (platform_movable_read(object_runs.movable, 0u, runs, object_run_count * pair_bytes) != 0));
             ok = ok && ((object_leaf_count == 0u) || (platform_movable_read(object_leaf_runs.movable, 0u, leaf_runs,
                                                                             object_leaf_count * pair_bytes) != 0));
             object_first_run[frame_count] = (unsigned int)object_run_count;

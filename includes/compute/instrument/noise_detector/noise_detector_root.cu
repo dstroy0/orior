@@ -80,7 +80,7 @@ static void noise_root_pattern(const int *values, const unsigned long long box[4
     unsigned long long extent[4];
     noise_root_extent(term, box, extent);
     const unsigned long long cells = extent[0] * extent[1] * extent[2] * extent[3];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .bytes = (size_t)cells * sizeof(unsigned long long), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .bytes = (embed_word)cells * sizeof(unsigned long long), .val = 0);
     unsigned long long place[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     for (unsigned long long at = 0ULL; at < voxels; at += 1ULL)
     {
@@ -142,15 +142,14 @@ extern "C" long noise_root_box(const NoiseRootRequest *request)
     NoiseRootMeasurement *const measurement = request->measurement;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = measurement, .bytes = sizeof(*measurement), .val = 0);
     measurement->root = NOISE_ROOT_TERMS;
-    int *const values = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                   place, PLATFORM_TIER_TEMPORARY);
-    int *const residual = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                     place, PLATFORM_TIER_TEMPORARY);
-    int *const pattern = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                    place, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const sums =
-        (unsigned long long *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(unsigned long long)),
-                                                  place, PLATFORM_TIER_TEMPORARY);
+    int *const values = (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(int)), place,
+                                                   PLATFORM_TIER_TEMPORARY);
+    int *const residual = (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(int)), place,
+                                                     PLATFORM_TIER_TEMPORARY);
+    int *const pattern = (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(int)), place,
+                                                    PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const sums = (unsigned long long *)platform_cell_taken(
+        (unsigned long long)((embed_word)voxels * sizeof(unsigned long long)), place, PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK((values != NULL) && (residual != NULL) && (pattern != NULL) && (sums != NULL),
                                   &values, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
@@ -185,14 +184,14 @@ extern "C" long noise_root_box(const NoiseRootRequest *request)
     if (ok && (request->residual != NULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->residual,
-                   .src = (root < NOISE_ROOT_TERMS) ? residual : values, .bytes = (size_t)voxels * sizeof(int));
+                   .src = (root < NOISE_ROOT_TERMS) ? residual : values, .bytes = (embed_word)voxels * sizeof(int));
     }
     if (ok && (request->pattern != NULL) && (root < NOISE_ROOT_TERMS))
     {
         unsigned long long extent[4];
         noise_root_extent(root, box, extent);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->pattern, .src = pattern,
-                   .bytes = (size_t)(extent[0] * extent[1] * extent[2] * extent[3]) * sizeof(int));
+                   .bytes = (embed_word)(extent[0] * extent[1] * extent[2] * extent[3]) * sizeof(int));
     }
     platform_cell_released(values, place);
     platform_cell_released(residual, place);

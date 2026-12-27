@@ -73,7 +73,7 @@ static int tree_name_matched(const Regexp *regexp, const char *name)
 int r2d_skeleton_tree_search_matched(const R2dSkeletonTreeSearchCfg *args)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->matched_out, .val = 0,
-               .bytes = (size_t)args->rows * sizeof(*args->matched_out));
+               .bytes = (embed_word)args->rows * sizeof(*args->matched_out));
     const unsigned long long length = args->length;
     if ((length == 0ULL) || (args->rows == 0u) || (length >= R2D_SKELETON_SEARCH_BYTES))
     {

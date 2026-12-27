@@ -129,7 +129,7 @@ int query_file_copy(const QueryFromCtx *args)
     {
         // a read that gave bytes gave a positive count, which a write puts whole or fails. They are the bytes of a
         // file, and the call makes no path of them
-        whole = kernel_write(target, piece, (size_t)got) == got; // NOSONAR
+        whole = kernel_write(target, piece, (embed_word)got) == got; // NOSONAR
         got = kernel_read(source, piece, sizeof(piece));
     }
     kernel_close(source);
@@ -159,7 +159,7 @@ int query_file_write(const QueryPathBytesSizeCtx *args)
     while (whole && (put < args->size))
     {
         const kernel_ssize wrote =
-            kernel_write(file, (const unsigned char *)args->bytes + put, (size_t)(args->size - put));
+            kernel_write(file, (const unsigned char *)args->bytes + put, (embed_word)(args->size - put));
         whole = wrote > 0;
         // a write that put bytes put a positive count
         put += whole ? (unsigned long long)wrote : 0ULL;
@@ -247,7 +247,7 @@ unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args)
         args->line[0] = '\0';
         return QRY_MEMBER_UNREAD;
     }
-    size_t length = 0u;
+    embed_word length = 0u;
     unsigned long long whole = 0ULL;
     int read_any = 0;
     int going = 1;
@@ -292,7 +292,8 @@ void query_terminal_write(const QueryErrorsCtx *args)
     unsigned long long put = 0ULL;
     while (put < args->length)
     {
-        const kernel_ssize wrote = kernel_write(args->errors ? 2 : 1, args->text + put, (size_t)(args->length - put));
+        const kernel_ssize wrote =
+            kernel_write(args->errors ? 2 : 1, args->text + put, (embed_word)(args->length - put));
         if (wrote <= 0)
         {
             return;

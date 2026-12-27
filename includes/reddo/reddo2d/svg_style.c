@@ -56,8 +56,8 @@ typedef struct
     const char *name;
     unsigned int kind;
     unsigned int inherits;
-    size_t offset;
-    size_t size;
+    embed_word offset;
+    embed_word size;
     const StyleWord *words;
     unsigned int word_count;
 } StyleProperty;
@@ -123,7 +123,7 @@ static const StyleProperty *style_property_found(const char *text, Reddo2dXmlPie
 }
 
 // the `size` bytes at `value` put in the field of the style at `offset`
-static void style_field_put(Reddo2dSvgStyle *style, size_t offset, const void *value, size_t size)
+static void style_field_put(Reddo2dSvgStyle *style, embed_word offset, const void *value, embed_word size)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (unsigned char *)style + offset, .src = value, .bytes = size);
 }
@@ -197,7 +197,7 @@ static unsigned int style_property_set(const SvgStyleCtx *set, const StyleProper
     if (svg_is(text, value, "inherit"))
     {
         // the three markers lie one after another in the style
-        const size_t bytes = (property->kind == STYLE_MARKER) ? (3u * sizeof(Reddo2dXmlPiece)) : property->size;
+        const embed_word bytes = (property->kind == STYLE_MARKER) ? (3u * sizeof(Reddo2dXmlPiece)) : property->size;
         style_field_put(style, property->offset, (const unsigned char *)set->parent + property->offset, bytes);
         style->dash_count = (property->kind == STYLE_DASHES) ? set->parent->dash_count : style->dash_count;
         return REDDO2D_READ;

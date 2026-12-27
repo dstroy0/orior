@@ -250,8 +250,9 @@ static inline int concept_qualified(const ConceptProduct *product, const Carrier
 // the order of two row keys as their bytes order
 static inline int concept_key_order(const char *left, const char *right)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t right_length =
+    const embed_word left_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word right_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int bytes = EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right,
                                  .bytes = (left_length < right_length) ? left_length : right_length);
@@ -343,7 +344,8 @@ static inline void concept_product_made(const ConceptReads *reads, const unsigne
     for (unsigned int at = 0u; at < reads->count; at += 1u)
     {
         const char *const read = reads->read[at].name.text;
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = read, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = read, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         const int high = (length > 3u) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &read[length - 3u], .other = ".hi",
                                                       .bytes = 3u) == 0);
         const CarrierPiece base = {read, high ? (length - 3u) : length};
@@ -497,7 +499,7 @@ static inline int concept_identity(const ConceptProduct *product, const ConceptC
         }
         const char mark = (row.value == (CONCEPT_ALIKE | CONCEPT_APART)) ? '?'
                           : (row.value == CONCEPT_ALIKE)                 ? '='
-                                                                          : 'x';
+                                                                         : 'x';
         hashed = (hashed ^ (unsigned char)mark) * 0x100000001b3ULL;
         hashed = (hashed ^ (unsigned char)';') * 0x100000001b3ULL;
     }

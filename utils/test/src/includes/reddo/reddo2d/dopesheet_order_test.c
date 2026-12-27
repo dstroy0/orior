@@ -81,7 +81,7 @@ static unsigned int body_read(const char *head, const char *body, char *whole)
 }
 
 // 1 where the `length` bytes at `text` are the text `wanted`
-static int text_same(const char *text, size_t length, const char *wanted)
+static int text_same(const char *text, embed_word length, const char *wanted)
 {
     return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = wanted, .cap = CHECK_TEXT) == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = wanted, .bytes = length) == 0);

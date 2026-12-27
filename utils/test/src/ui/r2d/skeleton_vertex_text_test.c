@@ -53,9 +53,9 @@ static R2dSkeletonVertexRead used(void (*use)(const Reddo2dSkeleton *skeleton, v
 }
 
 // 1 where the `bytes` bytes at `text` have `said` in them
-static int holds(const char *text, size_t bytes, const char *said)
+static int holds(const char *text, embed_word bytes, const char *said)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = said, .cap = 1024u);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = said, .cap = 1024u);
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = bytes, .other = said, .other_len = length) !=
            NULL;
 }
@@ -64,7 +64,7 @@ static int holds(const char *text, size_t bytes, const char *said)
 static int writes(unsigned long long first, unsigned long long last, const char *said)
 {
     return s_write.made && s_write.differs && (s_write.first == first) && (s_write.last == last) &&
-           holds(s_write.put, (size_t)s_write.length, said);
+           holds(s_write.put, (embed_word)s_write.length, said);
 }
 
 static void stated(const Reddo2dSkeleton *skeleton, void *context)
@@ -165,7 +165,7 @@ static void blocks_checked(void)
     (void)used(put, MESH_LINE, 0u);
     cli_check(s_answer && writes(5ULL, 9ULL, "1 0"), "the block of the mesh takes its new vertices");
     (void)used(put, MESH_LINE, 1u);
-    cli_check(s_answer && writes(5ULL, 9ULL, "rotation 30") && holds(s_write.put, (size_t)s_write.length, "1 0"),
+    cli_check(s_answer && writes(5ULL, 9ULL, "rotation 30") && holds(s_write.put, (embed_word)s_write.length, "1 0"),
               "a head goes onto the first line of the block");
     R2dSkeletonVertexRead read = used(carried, MESH_LINE, 0u);
     cli_check(s_answer && (read.run.line == MESH_LINE), "a change with its keys goes onto the run of the read");

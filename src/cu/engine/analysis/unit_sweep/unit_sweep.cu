@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/compute/tessera/tessera_job.h"
+#include "../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "unit_sweep.h"
 
@@ -110,7 +110,7 @@ PLATFORM_DEVICE_KERNEL(unit_sweep_axis_kernel, unsigned int *planes, UnitSweepEx
                      : ((axis == 1u) ? (((line / extent.extent[2]) * plane) + (line % extent.extent[2]))
                                      : (line * extent.extent[2]));
     unsigned int *front = shared_line;
-    unsigned int *back = &shared_line[(size_t)length * limbs];
+    unsigned int *back = &shared_line[(embed_word)length * limbs];
     const unsigned int input_limbs = (bits + 31u) / 32u;
     for (unsigned int place = threadIdx.x; place < length; place += blockDim.x)
     {
@@ -215,7 +215,7 @@ PLATFORM_DEVICE_KERNEL(unit_sweep_comb_kernel, unsigned int *planes, UnitSweepEx
                      : ((axis == 1u) ? (((line / extent.extent[2]) * plane) + (line % extent.extent[2]))
                                      : (line * extent.extent[2]));
     unsigned int *const front = shared_line;
-    unsigned int *const back = &shared_line[(size_t)length * limbs];
+    unsigned int *const back = &shared_line[(embed_word)length * limbs];
     const unsigned int input_limbs = (bits + 31u) / 32u;
     for (unsigned int place = threadIdx.x; place < length; place += blockDim.x)
     {
@@ -283,7 +283,7 @@ PLATFORM_DEVICE_KERNEL(unit_sweep_spaced_kernel, unsigned int *planes, UnitSweep
                      : ((axis == 1u) ? (((line / extent.extent[2]) * plane) + (line % extent.extent[2]))
                                      : (line * extent.extent[2]));
     unsigned int *front = shared_line;
-    unsigned int *back = &shared_line[(size_t)length * limbs];
+    unsigned int *back = &shared_line[(embed_word)length * limbs];
     const unsigned int input_limbs = (bits + 31u) / 32u;
     for (unsigned int place = threadIdx.x; place < length; place += blockDim.x)
     {
@@ -444,7 +444,7 @@ static int unit_sweep_combs(unsigned int *planes, const UnitSweepExtent *extent,
             continue;
         }
         const unsigned long long lines = extent->voxels / extent->extent[axis];
-        const size_t shared_bytes = 2u * (size_t)extent->extent[axis] * limbs * sizeof(unsigned int);
+        const embed_word shared_bytes = 2u * (embed_word)extent->extent[axis] * limbs * sizeof(unsigned int);
         ok = UNIT_SWEEP_CHECK(lines <= 0x7FFFFFFFULL, &extent->extent[axis], error, ENGINE_ERROR_REQUEST) &&
              UNIT_SWEEP_CHECK(shared_bytes <= UNIT_SWEEP_SHARED_BYTES_MAX, &extent->extent[axis], error,
                               ENGINE_ERROR_REQUEST);
@@ -478,7 +478,7 @@ static int unit_sweep_axes(unsigned int *planes, const UnitSweepExtent *extent, 
             continue;
         }
         const unsigned long long lines = extent->voxels / extent->extent[axis];
-        const size_t shared_bytes = 2u * (size_t)extent->extent[axis] * limbs * sizeof(unsigned int);
+        const embed_word shared_bytes = 2u * (embed_word)extent->extent[axis] * limbs * sizeof(unsigned int);
         ok = UNIT_SWEEP_CHECK(lines <= 0x7FFFFFFFULL, &extent->extent[axis], error, ENGINE_ERROR_REQUEST) &&
              UNIT_SWEEP_CHECK(shared_bytes <= UNIT_SWEEP_SHARED_BYTES_MAX, &extent->extent[axis], error,
                               ENGINE_ERROR_REQUEST);
@@ -512,7 +512,7 @@ static int unit_sweep_spaced(unsigned int *planes, const UnitSweepExtent *extent
                 continue;
             }
             const unsigned long long lines = extent->voxels / extent->extent[axis];
-            const size_t shared_bytes = 2u * (size_t)extent->extent[axis] * limbs * sizeof(unsigned int);
+            const embed_word shared_bytes = 2u * (embed_word)extent->extent[axis] * limbs * sizeof(unsigned int);
             ok = UNIT_SWEEP_CHECK(lines <= 0x7FFFFFFFULL, &extent->extent[axis], error, ENGINE_ERROR_REQUEST) &&
                  UNIT_SWEEP_CHECK(shared_bytes <= UNIT_SWEEP_SHARED_BYTES_MAX, &extent->extent[axis], error,
                                   ENGINE_ERROR_REQUEST);

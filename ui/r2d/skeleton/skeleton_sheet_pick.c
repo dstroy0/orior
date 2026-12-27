@@ -59,7 +59,7 @@ unsigned int r2d_skeleton_sheet_pick_chosen(const R2dSkeletonSheetPickCfg *args)
     // the selection holds only the lines of keys, each once, and thus the keys outside it have room
     const unsigned int joined = (args->adds && args->held) ? 0u : args->under;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->lines_out[kept], .src = args->under_read,
-               .bytes = (size_t)joined * sizeof(unsigned int));
+               .bytes = (embed_word)joined * sizeof(unsigned int));
     return kept + joined;
 }
 

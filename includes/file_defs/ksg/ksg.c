@@ -39,13 +39,13 @@ static KsaApproval s_required[KSG_APPROVERS_MAX];
 
 // the program's report and the bytes it contains so far
 static char s_output[1u << 16u];
-static size_t s_output_at;
+static embed_word s_output_at;
 
 void ksg_print_flush(void)
 {
     {
         VerbaLinea *const output_line = platform_line_out();
-        (void)mmgr_line_put_n(output_line, (const char *)(s_output), (size_t)(1u) * (size_t)(s_output_at));
+        (void)mmgr_line_put_n(output_line, (const char *)(s_output), (embed_word)(1u) * (embed_word)(s_output_at));
         platform_line_out_ended();
     }
     s_output_at = 0u;
@@ -53,7 +53,7 @@ void ksg_print_flush(void)
 
 void ksg_print(const char *text)
 {
-    size_t next =
+    embed_word next =
         verba_textus.put(&(VerbaTextusCfg){.out = s_output, .cap = sizeof(s_output), .at = s_output_at, .text = text});
     if (next == sizeof(s_output))
     {
@@ -91,7 +91,7 @@ void ksg_print_hex(const unsigned char *bytes, unsigned int count)
 
 int ksg_path_with(const char *path, const char *suffix, char *out)
 {
-    size_t at = verba_textus.put(&(VerbaTextusCfg){.out = out, .cap = KSG_PATH_MAX_LEN, .at = 0u, .text = path});
+    embed_word at = verba_textus.put(&(VerbaTextusCfg){.out = out, .cap = KSG_PATH_MAX_LEN, .at = 0u, .text = path});
     at = verba_textus.put(&(VerbaTextusCfg){.out = out, .cap = KSG_PATH_MAX_LEN, .at = at, .text = suffix});
     return verba_finis.finish(&(VerbaFinisCfg){.out = out, .cap = KSG_PATH_MAX_LEN, .at = at}) != 0u;
 }
@@ -141,7 +141,7 @@ static int ksg_file_sealed(const char *path)
     int whole = 1;
     for (;;)
     {
-        const size_t got = platform_file_read_items(s_read, 1u, sizeof(s_read), file);
+        const embed_word got = platform_file_read_items(s_read, 1u, sizeof(s_read), file);
         whole = whole && ksg_seal_bytes(&s_seal, s_read, got);
         if (got < sizeof(s_read))
         {

@@ -160,13 +160,13 @@ static int sign_of(const OriorExactInteger *value)
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-static void list_text(const OriorExactInteger *values, size_t count, char *text, size_t capacity)
+static void list_text(const OriorExactInteger *values, embed_word count, char *text, embed_word capacity)
 {
     VerbaLinea formed_line_1 = mmgr_line_over(text, capacity);
     mmgr_line_put(&formed_line_1, "[");
     (void)mmgr_line_finish(&formed_line_1);
-    size_t used = (size_t)(int)formed_line_1.at;
-    for (size_t at = 0u; at < count; at += 1u)
+    embed_word used = (embed_word)(int)formed_line_1.at;
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         char number[8192];
         z_text(&values[at], number, sizeof(number));
@@ -174,7 +174,7 @@ static void list_text(const OriorExactInteger *values, size_t count, char *text,
         mmgr_line_put(&formed_line_2, (at > 0u) ? ", " : "");
         mmgr_line_put(&formed_line_2, number);
         (void)mmgr_line_finish(&formed_line_2);
-        used += (size_t)(int)formed_line_2.at;
+        used += (embed_word)(int)formed_line_2.at;
     }
     {
         VerbaLinea buffer_line = mmgr_line_over(text + used, capacity - used);
@@ -330,7 +330,7 @@ static void riemann_ended(Riemann *riemann)
  * @param[in]  index   The index.
  * @param[out] verdict The verdict [BORROWS].
  */
-static void riemann_verdict_read(const Riemann *riemann, size_t index, RiemannVerdict *verdict)
+static void riemann_verdict_read(const Riemann *riemann, embed_word index, RiemannVerdict *verdict)
 {
     if (platform_array_read(&riemann->verdicts, index, verdict) == 0)
     {
@@ -346,7 +346,7 @@ static void riemann_verdict_read(const Riemann *riemann, size_t index, RiemannVe
  * @param[in]     count   How many.
  * @param[out]    indices The index of each point, count of them [BORROWS].
  */
-static void riemann_points(Riemann *riemann, const DecimalPair *asked, size_t count, size_t *indices)
+static void riemann_points(Riemann *riemann, const DecimalPair *asked, embed_word count, embed_word *indices)
 {
     gram_interned(&riemann->points, asked, count, indices);
     if (platform_array_counted(&riemann->verdicts, riemann->points.points.count) == 0)
@@ -362,18 +362,18 @@ static void riemann_points(Riemann *riemann, const DecimalPair *asked, size_t co
  * @param[in]     indices The points [BORROWS].
  * @param[in]     count   How many.
  */
-static void riemann_sweep(Riemann *riemann, const size_t *indices, size_t count)
+static void riemann_sweep(Riemann *riemann, const embed_word *indices, embed_word count)
 {
-    size_t *const open = (size_t *)siegel_memory(
-        platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_word *const open = (embed_word *)siegel_memory(platform_cell_taken(
+        (count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_i32 *const places = (embed_i32 *)siegel_memory(
         platform_cell_taken((count + 1u) * sizeof(embed_i32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     // The points of the search fit the memory of the machine.
     unsigned char *const seen = (unsigned char *)siegel_memory(platform_cell_cleared(
-        (size_t)riemann->points.points.count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t open_count = 0u;
+        (embed_word)riemann->points.points.count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_word open_count = 0u;
     RiemannVerdict verdict;
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         riemann_verdict_read(riemann, indices[at], &verdict);
         if (!seen[indices[at]] && (verdict.sign == 0))
@@ -387,8 +387,8 @@ static void riemann_sweep(Riemann *riemann, const size_t *indices, size_t count)
     platform_cell_released(seen, platform_place_g_program_owner);
     while (open_count > 0u)
     {
-        size_t next = 0u;
-        for (size_t at = 0u; at < open_count; at += 1u)
+        embed_word next = 0u;
+        for (embed_word at = 0u; at < open_count; at += 1u)
         {
             riemann->asked += 1u;
             CarriedZ carried;
@@ -436,24 +436,21 @@ static void riemann_sweep(Riemann *riemann, const size_t *indices, size_t count)
  * @param[out]    settled  The settled bracket at each index [BORROWS].
  * @return                 How many further cuts.
  */
-static size_t riemann_settle(Riemann *riemann, const GramBracket *brackets, size_t count, GramSearch *walk, int *signs,
-                             GramBracket *settled)
+static embed_word riemann_settle(Riemann *riemann, const GramBracket *brackets, embed_word count, GramSearch *walk,
+                                 int *signs, GramBracket *settled)
 {
-    GramBracket *const open = (GramBracket *)siegel_memory(
-        platform_cell_taken((count + 1u) * sizeof(GramBracket), platform_place_g_program_owner,
-                            PLATFORM_TIER_TEMPORARY));
+    GramBracket *const open = (GramBracket *)siegel_memory(platform_cell_taken(
+        (count + 1u) * sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open, .src = brackets, .bytes = count * sizeof(GramBracket));
-    size_t open_count = count;
-    size_t cuts = 0u;
+    embed_word open_count = count;
+    embed_word cuts = 0u;
     while (open_count > 0u)
     {
-        size_t *const ends = (size_t *)siegel_memory(
-            platform_cell_taken((2u * open_count + 1u) * sizeof(size_t), platform_place_g_program_owner,
-                                PLATFORM_TIER_TEMPORARY));
-        DecimalPair *const asked = (DecimalPair *)siegel_memory(
-            platform_cell_taken((2u * open_count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner,
-                                PLATFORM_TIER_TEMPORARY));
-        for (size_t at = 0u; at < open_count; at += 1u)
+        embed_word *const ends = (embed_word *)siegel_memory(platform_cell_taken(
+            (2u * open_count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        DecimalPair *const asked = (DecimalPair *)siegel_memory(platform_cell_taken(
+            (2u * open_count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        for (embed_word at = 0u; at < open_count; at += 1u)
         {
             asked[2u * at] = open[at].low;
             asked[(2u * at) + 1u] = open[at].high;
@@ -461,9 +458,9 @@ static size_t riemann_settle(Riemann *riemann, const GramBracket *brackets, size
         riemann_points(riemann, asked, 2u * open_count, ends);
         platform_cell_released(asked, platform_place_g_program_owner);
         riemann_sweep(riemann, ends, 2u * open_count);
-        size_t next = 0u;
+        embed_word next = 0u;
         RiemannVerdict verdict;
-        for (size_t at = 0u; at < open_count; at += 1u)
+        for (embed_word at = 0u; at < open_count; at += 1u)
         {
             riemann_verdict_read(riemann, ends[2u * at], &verdict);
             const int low = verdict.sign;
@@ -607,7 +604,7 @@ static void euler_maclaurin(const DecimalPair *u, embed_i32 places, OriorExactIn
     point.t = t;
     OriorExactInteger value[2];
     static OriorExactInteger gaps[64];
-    size_t count = 0u;
+    embed_word count = 0u;
     (void)zeta_agreed_value(&point, digits, value, gaps, &count);
     OriorExactInteger first;
     OriorExactInteger second;
@@ -733,10 +730,10 @@ static void sign_row(embed_i64 n, embed_i64 m, const int *coarser, int *row)
  * @param[out] changes The places [BORROWS], or NULL for the count alone.
  * @return             How many changes.
  */
-size_t sign_changes(const int *row, size_t count, embed_i64 *changes)
+embed_word sign_changes(const int *row, embed_word count, embed_i64 *changes)
 {
-    size_t found = 0u;
-    for (size_t j = 0u; (j + 1u) < count; j += 1u)
+    embed_word found = 0u;
+    for (embed_word j = 0u; (j + 1u) < count; j += 1u)
     {
         if (row[j] != row[j + 1u])
         {
@@ -762,33 +759,34 @@ size_t sign_changes(const int *row, size_t count, embed_i64 *changes)
  * @return              How many zeros.
  * @note The count m grows from 6 until the two counts agree.
  */
-static size_t curve_zeros(embed_i64 n, embed_i64 bits, OriorExactInteger *found, embed_i64 *parts)
+static embed_word curve_zeros(embed_i64 n, embed_i64 bits, OriorExactInteger *found, embed_i64 *parts)
 {
     embed_i64 m = 6;
-    int *row = (int *)siegel_memory(platform_cell_taken((((size_t)1 << m) + 1u) * sizeof(int),
+    int *row = (int *)siegel_memory(platform_cell_taken((((embed_word)1 << m) + 1u) * sizeof(int),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    int *finer = (int *)siegel_memory(platform_cell_taken((((size_t)1 << (m + 1)) + 1u) * sizeof(int),
+    int *finer = (int *)siegel_memory(platform_cell_taken((((embed_word)1 << (m + 1)) + 1u) * sizeof(int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     sign_row(n, m, NULL, row);
     sign_row(n, m + 1, row, finer);
-    while (sign_changes(row, ((size_t)1 << m) + 1u, NULL) != sign_changes(finer, ((size_t)1 << (m + 1)) + 1u, NULL))
+    while (sign_changes(row, ((embed_word)1 << m) + 1u, NULL) !=
+           sign_changes(finer, ((embed_word)1 << (m + 1)) + 1u, NULL))
     {
         m += 1;
         platform_cell_released(row, platform_place_g_program_owner);
         row = finer;
-        finer = (int *)siegel_memory(platform_cell_taken((((size_t)1 << (m + 1)) + 1u) * sizeof(int),
+        finer = (int *)siegel_memory(platform_cell_taken((((embed_word)1 << (m + 1)) + 1u) * sizeof(int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         sign_row(n, m + 1, row, finer);
     }
-    const size_t length = ((size_t)1 << (m + 1)) + 1u;
+    const embed_word length = ((embed_word)1 << (m + 1)) + 1u;
     embed_i64 *const changes = (embed_i64 *)siegel_memory(
         platform_cell_taken(length * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    const size_t count = sign_changes(finer, length, changes);
+    const embed_word count = sign_changes(finer, length, changes);
     if (count > 64u)
     {
         zeta_stop("more than 64 zeros of one curve");
     }
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         OriorExactInteger low;
         z_set(&low, changes[at]);
@@ -834,10 +832,10 @@ static void curve_edge(embed_i64 n, embed_i64 counts[2])
     for (embed_i64 m = 14; m <= 15; m += 1)
     {
         const embed_i64 base = ((embed_i64)1 << m) - ((embed_i64)1 << (m - 6));
-        const size_t length = ((size_t)1 << (m - 6)) + 1u;
+        const embed_word length = ((embed_word)1 << (m - 6)) + 1u;
         int *const row = (int *)siegel_memory(
             platform_cell_taken(length * sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        for (size_t j = 0u; j < length; j += 1u)
+        for (embed_word j = 0u; j < length; j += 1u)
         {
             if ((m == 15) && ((j % 2u) == 0u))
             {
@@ -866,7 +864,7 @@ static void curve_edge(embed_i64 n, embed_i64 counts[2])
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-static void dyadic(const OriorExactInteger *a, embed_i64 bits, embed_i32 places, char *text, size_t capacity)
+static void dyadic(const OriorExactInteger *a, embed_i64 bits, embed_i32 places, char *text, embed_word capacity)
 {
     OriorExactInteger value = *a;
     zeta_require(orior_exact_scale_by_ten(&value, (embed_u32)places), "scale");
@@ -875,9 +873,10 @@ static void dyadic(const OriorExactInteger *a, embed_i64 bits, embed_i32 places,
     z_floor_div(&value, &power, &value);
     char digits[4096];
     z_text(&value, digits, sizeof(digits));
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = digits, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = digits, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     // The places are small, and the pad fits an int.
-    const int pad = (length < (size_t)places) ? (int)((size_t)places - length) : 0;
+    const int pad = (length < (embed_word)places) ? (int)((embed_word)places - length) : 0;
     if (pad == 0)
     {
         VerbaLinea buffer_line = mmgr_line_over(text, capacity);
@@ -890,7 +889,7 @@ static void dyadic(const OriorExactInteger *a, embed_i64 bits, embed_i32 places,
         VerbaLinea formed_line_3 = mmgr_line_over(text, capacity);
         mmgr_line_put(&formed_line_3, "0.");
         (void)mmgr_line_finish(&formed_line_3);
-        size_t used = (size_t)(int)formed_line_3.at;
+        embed_word used = (embed_word)(int)formed_line_3.at;
         for (int at = 0; (at < pad) && ((used + 1u) < capacity); at += 1)
         {
             text[used] = '0';
@@ -1006,7 +1005,7 @@ int main_report(const char *height_text, int bits)
     DecimalPair top;
     u_of(&height, &top);
     GramBracket *found = NULL;
-    const size_t found_count = gram_walk(&walk, &top, &found);
+    const embed_word found_count = gram_walk(&walk, &top, &found);
     if (found_count == 0u)
     {
         zeta_stop("no Gram point below the height");
@@ -1055,7 +1054,7 @@ int main_report(const char *height_text, int bits)
         mmgr_line_put(platform_file_line(out), "\n");
     }
     embed_i64 every = 1;
-    for (size_t at = 0u; (at < found_count) && (at < 16u); at += 1u)
+    for (embed_word at = 0u; (at < found_count) && (at < 16u); at += 1u)
     {
         const int held = holds(&placed[at].low, &placed[at].high, ZETA_GRAM_PUBLISHED[at]);
         every *= held;
@@ -1097,13 +1096,13 @@ int main_report(const char *height_text, int bits)
     riemann_begun(&riemann, 1);
     // The indices run 0 to last_index, one bracket each, as the consecutive verdict checks.
     int *const signs = (int *)siegel_memory(platform_cell_cleared(
-        (size_t)last_index + 1u, sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (embed_word)last_index + 1u, sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     GramBracket *const settled = (GramBracket *)siegel_memory(platform_cell_cleared(
-        (size_t)last_index + 1u, sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    const size_t cuts = riemann_settle(&riemann, placed, found_count, &walk, signs, settled);
+        (embed_word)last_index + 1u, sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    const embed_word cuts = riemann_settle(&riemann, placed, found_count, &walk, signs, settled);
     const embed_i64 spent = now_ms() - begun;
     platform_file_text_put("  the sign of (-1)^n Z(g_n) by Riemann-Siegel:\n", out);
-    for (size_t row = 0u; row < found_count; row += 32u)
+    for (embed_word row = 0u; row < found_count; row += 32u)
     {
         {
             mmgr_line_put(platform_file_line(out), "    ");
@@ -1117,16 +1116,16 @@ int main_report(const char *height_text, int bits)
             }
             mmgr_line_put(platform_file_line(out), "  ");
         }
-        for (size_t at = row; (at < found_count) && (at < (row + 32u)); at += 1u)
+        for (embed_word at = row; (at < found_count) && (at < (row + 32u)); at += 1u)
         {
             platform_file_char_put((signs[found[at].index] > 0) ? '+' : '-', out);
         }
         platform_file_text_put("\n", out);
     }
     platform_file_text_put("  Gram's law fails at n = ", out);
-    size_t bad_count = 0u;
+    embed_word bad_count = 0u;
     embed_i64 first_bad = -1;
-    for (size_t at = 0u; at < found_count; at += 1u)
+    for (embed_word at = 0u; at < found_count; at += 1u)
     {
         if (signs[found[at].index] == -1)
         {
@@ -1139,7 +1138,7 @@ int main_report(const char *height_text, int bits)
         }
     }
     platform_file_text_put((bad_count == 0u) ? "none\n" : "\n", out);
-    for (size_t at = 0u; at < found_count; at += 1u)
+    for (embed_word at = 0u; at < found_count; at += 1u)
     {
         if (signs[found[at].index] == -1)
         {
@@ -1155,21 +1154,21 @@ int main_report(const char *height_text, int bits)
             platform_file_text_put("]\n", out);
         }
     }
-    size_t short_count = 0u;
+    embed_word short_count = 0u;
     {
         // The ends of the settled brackets and their indices last for this count alone: the temporary tier
         DecimalPair *const ends = (DecimalPair *)siegel_memory(platform_cell_taken(
             (2u * found_count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        size_t *const indices = (size_t *)siegel_memory(platform_cell_taken(
-            (2u * found_count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        for (size_t at = 0u; at < found_count; at += 1u)
+        embed_word *const indices = (embed_word *)siegel_memory(platform_cell_taken(
+            (2u * found_count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        for (embed_word at = 0u; at < found_count; at += 1u)
         {
             ends[2u * at] = settled[found[at].index].low;
             ends[(2u * at) + 1u] = settled[found[at].index].high;
         }
         riemann_points(&riemann, ends, 2u * found_count, indices);
         RiemannVerdict verdict;
-        for (size_t at = 0u; at < (2u * found_count); at += 1u)
+        for (embed_word at = 0u; at < (2u * found_count); at += 1u)
         {
             riemann_verdict_read(&riemann, indices[at], &verdict);
             short_count += verdict.reach == 1;
@@ -1279,13 +1278,13 @@ int main_report(const char *height_text, int bits)
     Riemann null;
     riemann_begun(&null, 0);
     int *const null_signs = (int *)siegel_memory(platform_cell_cleared(
-        (size_t)last_index + 1u, sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (embed_word)last_index + 1u, sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     GramBracket *const null_settled = (GramBracket *)siegel_memory(platform_cell_cleared(
-        (size_t)last_index + 1u, sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (embed_word)last_index + 1u, sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     (void)riemann_settle(&null, placed, found_count, &walk, null_signs, null_settled);
     platform_file_text_put("  drawn null, R left out: the sign of (-1)^n Z(g_n) differs at n = ", out);
-    size_t flipped = 0u;
-    for (size_t at = 0u; at < found_count; at += 1u)
+    embed_word flipped = 0u;
+    for (embed_word at = 0u; at < found_count; at += 1u)
     {
         const embed_i64 n = found[at].index;
         if (null_signs[n] != signs[n])
@@ -1314,7 +1313,7 @@ int main_report(const char *height_text, int bits)
     {
         const ZetaRow *const row = rs_d_row(&tables, n);
         int matched = (int)row->count == ZETA_MATHWORLD_COUNTS[n];
-        for (size_t k = 0u; k < row->count; k += 1u)
+        for (embed_word k = 0u; k < row->count; k += 1u)
         {
             // k is at most 3n / 4, and fits a machine integer.
             const embed_i64 m = (3 * n) - (4 * (embed_i64)k);
@@ -1348,7 +1347,7 @@ int main_report(const char *height_text, int bits)
     }
     const ZetaRow *const row_eight = rs_d_row(&tables, 8);
     int table_two = row_eight->count == 7u;
-    for (size_t k = 0u; table_two && (k < 7u); k += 1u)
+    for (embed_word k = 0u; table_two && (k < 7u); k += 1u)
     {
         OriorExactInteger printed;
         z_set(&printed, TABLE_II_ROW_8[k]);
@@ -1428,7 +1427,7 @@ int main_report(const char *height_text, int bits)
     {
         OriorExactInteger zeros[64];
         embed_i64 parts = 0;
-        const size_t count = curve_zeros(n, ZERO_BITS, zeros, &parts);
+        const embed_word count = curve_zeros(n, ZERO_BITS, zeros, &parts);
         // The count is at most 64.
         counts[n] = (embed_i64)count;
         {
@@ -1447,7 +1446,7 @@ int main_report(const char *height_text, int bits)
             mmgr_line_decimal_signed(platform_file_line(out), (long long)parts);
             mmgr_line_put(platform_file_line(out), "  ");
         }
-        for (size_t at = 0u; at < count; at += 1u)
+        for (embed_word at = 0u; at < count; at += 1u)
         {
             char z_text_buffer[256];
             char p_low[256];
@@ -1594,13 +1593,13 @@ int cell_sign_of(embed_i64 nu)
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-void signed_text(const OriorExactInteger *value, embed_i32 places, char *text, size_t capacity)
+void signed_text(const OriorExactInteger *value, embed_i32 places, char *text, embed_word capacity)
 {
     DecimalPair pair;
     z_abs(value, &pair.numerator);
     pair.places = places;
     text[0] = '-';
-    const size_t skip = (value->sign < 0) ? 1u : 0u;
+    const embed_word skip = (value->sign < 0) ? 1u : 0u;
     pair_text(&pair, places, text + skip, capacity - skip);
 }
 
@@ -1706,9 +1705,9 @@ void point_of(embed_i64 nu, const DecimalPair *p, OriorExactInteger *unit, Orior
  * @param[out] powers Their exponents [BORROWS].
  * @return            How many primes.
  */
-size_t factored(embed_i64 n, embed_i64 primes[64], embed_i64 powers[64])
+embed_word factored(embed_i64 n, embed_i64 primes[64], embed_i64 powers[64])
 {
-    size_t count = 0u;
+    embed_word count = 0u;
     for (embed_i64 d = 2; (d * d) <= n; d += 1)
     {
         if ((n % d) != 0)
@@ -1906,9 +1905,8 @@ static void omitted_side(embed_i64 nu, embed_i64 cut, embed_i64 terms, embed_i64
     z_ten_to(digits + ZETA_GUARD, &scale);
     OriorExactInteger unit;
     z_set(&unit, steps);
-    OriorExactInteger *const f = (OriorExactInteger *)siegel_memory(
-        platform_cell_taken(((size_t)steps + 1u) * sizeof(*f), platform_place_g_program_owner,
-                            PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger *const f = (OriorExactInteger *)siegel_memory(platform_cell_taken(
+        ((embed_word)steps + 1u) * sizeof(*f), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     orior_exact_zero(result);
     for (embed_i64 j = 0; j <= steps; j += 1)
     {
@@ -1970,10 +1968,10 @@ static void omitted_begin(Omitted *omitted, embed_i64 nu, embed_i64 cut, embed_i
     omitted->nu = nu;
     z_ten_to(work, &omitted->scale);
     const OriorExactInteger *const scale = &omitted->scale;
-    OriorExactInteger *const series = (OriorExactInteger *)siegel_memory(
-        platform_cell_cleared((size_t)count, sizeof(*series), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    OriorExactInteger *const weight = (OriorExactInteger *)siegel_memory(
-        platform_cell_cleared((size_t)count, sizeof(*weight), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger *const series = (OriorExactInteger *)siegel_memory(platform_cell_cleared(
+        (embed_word)count, sizeof(*series), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger *const weight = (OriorExactInteger *)siegel_memory(platform_cell_cleared(
+        (embed_word)count, sizeof(*weight), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     // The curve holds C_(cut + 1) through C_(cut + terms) to the count. It and each row of coefficients last for this
     // call alone: the temporary tier
     ZetaCurve curve;
@@ -2020,9 +2018,9 @@ static void omitted_begin(Omitted *omitted, embed_i64 nu, embed_i64 cut, embed_i
     }
     rs_curve_free(&curve);
     // The two rows last past this call until omitted_free. No call below the caller holds that life: the persistent
-    // tier. The count is small and fits a size_t.
-    row_taken(&omitted->series, (size_t)count, PLATFORM_TIER_PERSISTENT);
-    row_taken(&omitted->lifted, (size_t)count, PLATFORM_TIER_PERSISTENT);
+    // tier. The count is small and fits an embed_word.
+    row_taken(&omitted->series, (embed_word)count, PLATFORM_TIER_PERSISTENT);
+    row_taken(&omitted->lifted, (embed_word)count, PLATFORM_TIER_PERSISTENT);
     for (embed_i64 n = 0; n < count; n += 1)
     {
         row_push(&omitted->series, &series[n]);
@@ -2060,7 +2058,7 @@ static void horner(const ZetaRow *row, const OriorExactInteger *a, embed_i64 bit
     OriorExactInteger power;
     z_two_to(bits, &power);
     orior_exact_zero(result);
-    for (size_t at = row->count; at > 0u; at -= 1u)
+    for (embed_word at = row->count; at > 0u; at -= 1u)
     {
         z_mul(result, a, result);
         z_floor_div(result, &power, result);
@@ -2127,33 +2125,33 @@ static void omitted_row(const Omitted *omitted, embed_i64 depth, int *row)
  * @return             How many.
  * @note The changes come at 2^(m+1) and 2^(m+2) parts. The count m grows from 6 until the two counts agree.
  */
-static size_t omitted_zeros(const Omitted *omitted, embed_i64 bits, OriorExactInteger *found)
+static embed_word omitted_zeros(const Omitted *omitted, embed_i64 bits, OriorExactInteger *found)
 {
     embed_i64 m = 6;
-    int *row = (int *)siegel_memory(platform_cell_taken((((size_t)2 << m) + 1u) * sizeof(int),
+    int *row = (int *)siegel_memory(platform_cell_taken((((embed_word)2 << m) + 1u) * sizeof(int),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    int *finer = (int *)siegel_memory(platform_cell_taken((((size_t)4 << m) + 1u) * sizeof(int),
+    int *finer = (int *)siegel_memory(platform_cell_taken((((embed_word)4 << m) + 1u) * sizeof(int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     omitted_row(omitted, m, row);
     omitted_row(omitted, m + 1, finer);
-    while (sign_changes(row, ((size_t)2 << m) + 1u, NULL) != sign_changes(finer, ((size_t)4 << m) + 1u, NULL))
+    while (sign_changes(row, ((embed_word)2 << m) + 1u, NULL) != sign_changes(finer, ((embed_word)4 << m) + 1u, NULL))
     {
         m += 1;
         platform_cell_released(row, platform_place_g_program_owner);
         row = finer;
-        finer = (int *)siegel_memory(platform_cell_taken((((size_t)4 << m) + 1u) * sizeof(int),
+        finer = (int *)siegel_memory(platform_cell_taken((((embed_word)4 << m) + 1u) * sizeof(int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         omitted_row(omitted, m + 1, finer);
     }
-    const size_t length = ((size_t)4 << m) + 1u;
+    const embed_word length = ((embed_word)4 << m) + 1u;
     embed_i64 *const changes = (embed_i64 *)siegel_memory(
         platform_cell_taken(length * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    const size_t count = sign_changes(finer, length, changes);
+    const embed_word count = sign_changes(finer, length, changes);
     if (count > 64u)
     {
         zeta_stop("more than 64 zeros of the omitted curves");
     }
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         OriorExactInteger low;
         z_set(&low, changes[at] - ((embed_i64)2 << m));
@@ -2188,16 +2186,16 @@ static size_t omitted_zeros(const Omitted *omitted, embed_i64 bits, OriorExactIn
  * @param[out] result  The side [BORROWS].
  * @return             How many zeros.
  */
-static size_t omitted_area(const Omitted *omitted, embed_i64 bits, OriorExactInteger *result)
+static embed_word omitted_area(const Omitted *omitted, embed_i64 bits, OriorExactInteger *result)
 {
     OriorExactInteger ends[66];
     z_two_to(bits, &ends[0]);
     z_neg(&ends[0], &ends[0]);
-    const size_t count = omitted_zeros(omitted, bits, &ends[1]);
+    const embed_word count = omitted_zeros(omitted, bits, &ends[1]);
     z_two_to(bits, &ends[count + 1u]);
     OriorExactInteger total;
     orior_exact_zero(&total);
-    for (size_t at = 0u; at <= count; at += 1u)
+    for (embed_word at = 0u; at <= count; at += 1u)
     {
         OriorExactInteger left;
         OriorExactInteger right;
@@ -2239,15 +2237,15 @@ int omitted_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64 terms
 {
     PlatformFile *const out = platform_file_output();
     const embed_i64 bits = 4 * (digits + ZETA_GUARD);
-    OriorExactInteger *const sides = (OriorExactInteger *)siegel_memory(platform_cell_cleared(
-        (size_t)(last - first) + 2u, sizeof(OriorExactInteger), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger *const sides = (OriorExactInteger *)siegel_memory(
+        platform_cell_cleared((embed_word)(last - first) + 2u, sizeof(OriorExactInteger),
+                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         const embed_i64 begun = now_ms();
         embed_i64 count = 32;
         OriorExactInteger reads[2];
-        size_t found = 0u;
+        embed_word found = 0u;
         for (;;)
         {
             for (int which = 0; which < 2; which += 1)
@@ -2526,9 +2524,8 @@ static void functional(embed_i64 nu, const DecimalPair *p, embed_i64 cut, embed_
     OriorExactInteger drift;
     theta_floor(&t, n_sum, work, &drift);
     // The unit wave of each prime, indexed by the prime.
-    OriorExactInteger(*const waves)[2] = (OriorExactInteger(*)[2])siegel_memory(
-        platform_cell_cleared((size_t)nu + 1u, sizeof(OriorExactInteger[2]), platform_place_g_program_owner,
-                              PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger(*const waves)[2] = (OriorExactInteger(*)[2])siegel_memory(platform_cell_cleared(
+        (embed_word)nu + 1u, sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_i64 prime = 2; prime <= nu; prime += 1)
     {
         if (!is_prime(prime))
@@ -2566,9 +2563,9 @@ static void functional(embed_i64 nu, const DecimalPair *p, embed_i64 cut, embed_
         orior_exact_zero(&unit_wave[1]);
         embed_i64 primes[64];
         embed_i64 powers[64];
-        const size_t count = factored(n, primes, powers);
+        const embed_word count = factored(n, primes, powers);
         embed_i64 factors = 0;
-        for (size_t at = 0u; at < count; at += 1u)
+        for (embed_word at = 0u; at < count; at += 1u)
         {
             for (embed_i64 repeat = 0; repeat < powers[at]; repeat += 1)
             {

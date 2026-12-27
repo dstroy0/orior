@@ -77,7 +77,7 @@ EMBED_INLINE void cli_type_append(const SymbolsHeadsCtx *args)
     }
     const unsigned long long capacity = CLI_SYMBOLS_TYPE - 1ULL - *at;
     const unsigned long long copied = (length < capacity) ? length : capacity;
-    // a type's text is under CLI_SYMBOLS_TYPE bytes, which a embed_word holds
+    // a type's text is under CLI_SYMBOLS_TYPE bytes, which an embed_word holds
     memor.cpy(&(MemoriaCfg){.dst = args->type->text + *at, .src = text, .bytes = (embed_word)copied});
     *at += copied;
     args->type->text[*at] = '\0';

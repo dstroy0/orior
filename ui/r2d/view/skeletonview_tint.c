@@ -41,7 +41,7 @@ static int tint_area_row(const WindowImageRowCfg *args)
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out, .src = &s_tint_area.pixels[(args->y * TINT_SIDE) + args->x],
-               .bytes = (size_t)args->width * sizeof(Color));
+               .bytes = (embed_word)args->width * sizeof(Color));
     return 1;
 }
 

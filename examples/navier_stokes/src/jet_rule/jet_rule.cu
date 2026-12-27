@@ -219,7 +219,8 @@ static void jet_rule_tidy(JetRuleWork *work, JetRuleMonomial *tidy, SimRational 
             }
             for (long long step = 0LL; (step < size) && (step <= 4096LL); step += 1LL)
             {
-                *coefficient = sim_rational_product(*coefficient, (whole > 0LL) ? sim_rational(2LL, 1LL) : sim_rational(1LL, 2LL));
+                *coefficient =
+                    sim_rational_product(*coefficient, (whole > 0LL) ? sim_rational(2LL, 1LL) : sim_rational(1LL, 2LL));
             }
         }
         if ((factor.a_numerator != 0LL) || (factor.b_numerator != 0LL))
@@ -309,9 +310,9 @@ static void jet_rule_settled(JetRule *made, JetRule *out)
 {
     if (made->count > 1u)
     {
-        JetRuleTerm *const room = (JetRuleTerm *)platform_cell_taken(
-            (unsigned long long)made->count * sizeof(JetRuleTerm), platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
+        JetRuleTerm *const room =
+            (JetRuleTerm *)platform_cell_taken((unsigned long long)made->count * sizeof(JetRuleTerm),
+                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         s_jet_rule_wide |= (room == NULL) ? 1 : 0;
         if (room != NULL)
         {
@@ -410,7 +411,7 @@ static unsigned int jet_rule_place(const char *name, int constant, unsigned int 
             return JET_RULE_NAMED + index;
         }
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = JET_RULE_NAME);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = JET_RULE_NAME);
     if ((s_jet_rule_place_count >= JET_RULE_PLACES) || (length >= JET_RULE_NAME))
     {
         s_jet_rule_wide = 1;
@@ -448,7 +449,7 @@ unsigned int jet_rule_function(const char *name)
             return index;
         }
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = JET_RULE_NAME);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = JET_RULE_NAME);
     if ((s_jet_rule_function_count >= JET_RULE_FUNCTIONS) || (length >= JET_RULE_NAME))
     {
         s_jet_rule_wide = 1;

@@ -371,7 +371,7 @@ static int begins(const char *put, unsigned long long length, const char *expect
 {
     const unsigned long long bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = 4096u);
     return (bytes <= length) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = expected, .bytes = (size_t)bytes) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = expected, .bytes = (embed_word)bytes) == 0);
 }
 
 // the blocks of the path and of the soft path, and the key of an attachment

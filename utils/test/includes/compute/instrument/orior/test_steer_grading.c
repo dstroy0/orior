@@ -15,23 +15,23 @@
  *                           on TOTAL reads, and a probe set of size zero reads nothing through the
  *                           probes while still deciding every alignment through the compare.
  */
-static size_t count_with_probes(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                                const OriorProbe *probes, size_t probe_count, embed_u64 *reads,
-                                embed_u64 *verifications)
+static embed_word count_with_probes(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                                    embed_word needle_len, const OriorProbe *probes, embed_word probe_count,
+                                    embed_u64 *reads, embed_u64 *verifications)
 {
-    size_t found = 0u;
+    embed_word found = 0u;
     embed_u64 taken = 0u;
     embed_u64 verified = 0u;
 
-    for (size_t at = 0u; (at + needle_len) <= corpus_len; at += 1u)
+    for (embed_word at = 0u; (at + needle_len) <= corpus_len; at += 1u)
     {
-        size_t index = 0u;
+        embed_word index = 0u;
         while (index < probe_count)
         {
             int agrees = 1;
-            for (size_t step = 0u; step < probes[index].length; step += 1u)
+            for (embed_word step = 0u; step < probes[index].length; step += 1u)
             {
-                const size_t offset = probes[index].origin + (step * probes[index].step);
+                const embed_word offset = probes[index].origin + (step * probes[index].step);
                 taken += 1u;
                 if (corpus[at + offset] != needle[offset])
                 {
@@ -60,7 +60,7 @@ static size_t count_with_probes(const embed_u8 *corpus, size_t corpus_len, const
 }
 
 /** @brief Reads a file whole. Returns 0 and leaves `length` at zero where it cannot. */
-embed_u8 *read_whole_file(const char *path, size_t *length)
+embed_u8 *read_whole_file(const char *path, embed_word *length)
 {
     *length = 0u;
     PlatformFile *handle = platform_file_open(path, "rb");
@@ -84,13 +84,13 @@ embed_u8 *read_whole_file(const char *path, size_t *length)
     // The bytes last past this call until the caller gives them back. No call below the caller holds that life:
     // the persistent tier
     embed_u8 *bytes =
-        (embed_u8 *)platform_cell_taken((size_t)span, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        (embed_u8 *)platform_cell_taken((embed_word)span, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (bytes == NULL)
     {
         platform_file_close(handle);
         return NULL;
     }
-    const size_t elapsed = platform_file_read_items(bytes, 1u, (size_t)span, handle);
+    const embed_word elapsed = platform_file_read_items(bytes, 1u, (embed_word)span, handle);
     platform_file_close(handle);
     if (elapsed == 0u)
     {
@@ -115,10 +115,10 @@ embed_u8 *read_whole_file(const char *path, size_t *length)
  * reads are the measurement. Anything that moves the count is a defect, and it is graded at exactly
  * zero difference and not against a tolerance.
  */
-int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
+int grade_field(const char *label, const embed_u8 *corpus, embed_word corpus_len)
 {
     int failed = 0;
-    const size_t needle_len = 24u;
+    const embed_word needle_len = 24u;
     if (corpus_len < (needle_len * 4u))
     {
         {
@@ -135,7 +135,7 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
     embed_u8 needle[24];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + (corpus_len / 3u), .bytes = sizeof(needle));
 
-    const size_t alignments = (corpus_len - needle_len) + 1u;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
     embed_u8 *survivors =
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survivors == NULL)
@@ -151,7 +151,7 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
         return 1;
     }
 
-    const size_t want = orior_naive(corpus, corpus_len, needle, needle_len);
+    const embed_word want = orior_naive(corpus, corpus_len, needle, needle_len);
 
     /* READS PER ALIGNMENT IS THE MEASURE, AND ITS FLOOR IS EXACTLY ONE. Every alignment has to be
      * looked at at least once to be rejected. No probe arrangement can read fewer than one byte
@@ -192,8 +192,8 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
 
     /* Spatial placement, unsteered, as the engine did before any of this. */
     OriorProbe spatial[ORIOR_STEER_ANCHORS];
-    const size_t cell = needle_len / ORIOR_STEER_ANCHORS;
-    for (size_t at = 0u; at < ORIOR_STEER_ANCHORS; at += 1u)
+    const embed_word cell = needle_len / ORIOR_STEER_ANCHORS;
+    for (embed_word at = 0u; at < ORIOR_STEER_ANCHORS; at += 1u)
     {
         spatial[at].origin = (at * cell) + ((cell > 1u) ? ((at * 7u) % cell) : 0u);
         spatial[at].step = 1u;
@@ -201,24 +201,24 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
     }
     embed_u64 spatial_reads = 0u;
     embed_u64 spatial_verifications = 0u;
-    const size_t spatial_count = count_with_probes(corpus, corpus_len, needle, needle_len, spatial, ORIOR_STEER_ANCHORS,
-                                                   &spatial_reads, &spatial_verifications);
+    const embed_word spatial_count = count_with_probes(corpus, corpus_len, needle, needle_len, spatial,
+                                                       ORIOR_STEER_ANCHORS, &spatial_reads, &spatial_verifications);
     print_route_row("spatial, unsteered", ORIOR_STEER_ANCHORS, spatial_count, spatial_reads, alignments,
                     spatial_count == want);
     failed += (spatial_count == want) ? 0 : 1;
 
     /* Recursive reorder of those same placements. */
-    size_t reordered[ORIOR_STEER_ANCHORS];
-    for (size_t at = 0u; at < ORIOR_STEER_ANCHORS; at += 1u)
+    embed_word reordered[ORIOR_STEER_ANCHORS];
+    for (embed_word at = 0u; at < ORIOR_STEER_ANCHORS; at += 1u)
     {
         reordered[at] = spatial[at].origin;
     }
-    const size_t depth = ORIOR_STEER_CALL(
+    const embed_word depth = ORIOR_STEER_CALL(
         orior_steer_plan_recursive, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = reordered,
         .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = corpus_len, .needle = needle,
         .needle_len = needle_len, .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
     OriorProbe recursive[ORIOR_STEER_ANCHORS];
-    for (size_t at = 0u; at < depth; at += 1u)
+    for (embed_word at = 0u; at < depth; at += 1u)
     {
         recursive[at].origin = reordered[at];
         recursive[at].step = 1u;
@@ -226,19 +226,19 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
     }
     embed_u64 recursive_reads = 0u;
     embed_u64 recursive_verifications = 0u;
-    const size_t recursive_count = count_with_probes(corpus, corpus_len, needle, needle_len, recursive, depth,
-                                                     &recursive_reads, &recursive_verifications);
+    const embed_word recursive_count = count_with_probes(corpus, corpus_len, needle, needle_len, recursive, depth,
+                                                         &recursive_reads, &recursive_verifications);
     print_route_row("recursive reorder", depth, recursive_count, recursive_reads, alignments, recursive_count == want);
     failed += (recursive_count == want) ? 0 : 1;
 
     /* Coarms spawned wherever the field specifies, and not where a spread rule put them. */
-    size_t spawned[ORIOR_STEER_ANCHORS];
-    const size_t coarms = ORIOR_STEER_CALL(
+    embed_word spawned[ORIOR_STEER_ANCHORS];
+    const embed_word coarms = ORIOR_STEER_CALL(
         orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = spawned,
         .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = corpus_len, .needle = needle,
         .needle_len = needle_len, .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
     OriorProbe coarm_probes[ORIOR_STEER_ANCHORS];
-    for (size_t at = 0u; at < coarms; at += 1u)
+    for (embed_word at = 0u; at < coarms; at += 1u)
     {
         coarm_probes[at].origin = spawned[at];
         coarm_probes[at].step = 1u;
@@ -246,20 +246,20 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
     }
     embed_u64 coarm_reads = 0u;
     embed_u64 coarm_verifications = 0u;
-    const size_t coarm_count = count_with_probes(corpus, corpus_len, needle, needle_len, coarm_probes, coarms,
-                                                 &coarm_reads, &coarm_verifications);
+    const embed_word coarm_count = count_with_probes(corpus, corpus_len, needle, needle_len, coarm_probes, coarms,
+                                                     &coarm_reads, &coarm_verifications);
     print_route_row("coarms spawned", coarms, coarm_count, coarm_reads, alignments, coarm_count == want);
     failed += (coarm_count == want) ? 0 : 1;
 
     /* Eyes allowed. A line probe reads more per alignment and has to prune harder to earn it. */
     OriorProbe swept[ORIOR_STEER_ANCHORS];
-    const size_t eyes =
+    const embed_word eyes =
         ORIOR_STEER_CALL(orior_steer_sweep_probes, OriorSteerSweep, .probes = swept, .count = ORIOR_STEER_ANCHORS,
                          .corpus = corpus, .corpus_len = corpus_len, .needle = needle, .needle_len = needle_len,
                          .max_length = 3u, .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
     embed_u64 eye_reads = 0u;
     embed_u64 eye_verifications = 0u;
-    const size_t eye_count =
+    const embed_word eye_count =
         count_with_probes(corpus, corpus_len, needle, needle_len, swept, eyes, &eye_reads, &eye_verifications);
     print_route_row("eyes and arms swept", eyes, eye_count, eye_reads, alignments, eye_count == want);
     failed += (eye_count == want) ? 0 : 1;
@@ -269,7 +269,7 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
         mmgr_line_put(output_line, "    shapes spawned:");
         platform_line_out_ended();
     }
-    for (size_t at = 0u; at < eyes; at += 1u)
+    for (embed_word at = 0u; at < eyes; at += 1u)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, " ");
@@ -316,7 +316,7 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
     // that shows the floor is a property of the problem and not an artifact of the steering.
     embed_u64 bare_reads = 0u;
     embed_u64 bare_verifications = 0u;
-    const size_t bare_count =
+    const embed_word bare_count =
         count_with_probes(corpus, corpus_len, needle, needle_len, NULL, 0u, &bare_reads, &bare_verifications);
     failed += (bare_count == want) ? 0 : 1;
 
@@ -353,7 +353,7 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
     const embed_u64 floor_total[5] = {spatial_reads + spatial_verifications, recursive_reads + recursive_verifications,
                                       coarm_reads + coarm_verifications, eye_reads + eye_verifications,
                                       bare_reads + bare_verifications};
-    for (size_t route = 0u; route < 5u; route += 1u)
+    for (embed_word route = 0u; route < 5u; route += 1u)
     {
         if (floor_total[route] < (embed_u64)alignments)
         {
@@ -394,10 +394,10 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
  * on the portable count alone, which is correct and not a waiver: there is nothing to have
  * failed to wire.
  */
-int check_arm_is_wired(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
+int check_arm_is_wired(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len)
 {
     int failed = 0;
-    const size_t alignments = (corpus_len - needle_len) + 1u;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
     embed_u8 *survivors =
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survivors == NULL)
@@ -425,7 +425,7 @@ int check_arm_is_wired(const embed_u8 *corpus, size_t corpus_len, const embed_u8
     }
 
     orior_steer_scan_counters_reset();
-    size_t spawned[ORIOR_STEER_ANCHORS];
+    embed_word spawned[ORIOR_STEER_ANCHORS];
     (void)ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
                            .offsets = spawned, .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = corpus_len,
                            .needle = needle, .needle_len = needle_len, .survivors = survivors,
@@ -524,7 +524,7 @@ int check_arm_is_wired(const embed_u8 *corpus, size_t corpus_len, const embed_u8
 }
 
 /** @brief Equality oracle over bytes. The engine never learns that these are bytes. */
-int byte_same_at(const void *field, size_t corpus_at, size_t needle_at)
+int byte_same_at(const void *field, embed_word corpus_at, embed_word needle_at)
 {
     const ByteField *const byte_field = (const ByteField *)field;
 
@@ -532,7 +532,7 @@ int byte_same_at(const void *field, size_t corpus_at, size_t needle_at)
 }
 
 /** @brief Equality oracle over 32 bit samples, corpus position against needle position. */
-int sample_same_at(const void *field, size_t corpus_at, size_t needle_at)
+int sample_same_at(const void *field, embed_word corpus_at, embed_word needle_at)
 {
     const SampleField *const sample_field = (const SampleField *)field;
 
@@ -547,7 +547,7 @@ int sample_same_at(const void *field, size_t corpus_at, size_t needle_at)
  *       field positions. Handing the first to orior_field_project indexes the needle with a field
  *       position and reads past its end. That is how this was found.
  */
-int sample_same_in_field(const void *field, size_t left, size_t right)
+int sample_same_in_field(const void *field, embed_word left, embed_word right)
 {
     const embed_u32 *const samples = (const embed_u32 *)field;
 
@@ -565,7 +565,7 @@ int sample_same_in_field(const void *field, size_t left, size_t right)
  *       field and a grouping that stopped at the first matching representative would put agreeing
  *       positions in different classes.
  */
-int near_same_in_field(const void *field, size_t left, size_t right)
+int near_same_in_field(const void *field, embed_word left, embed_word right)
 {
     const embed_u32 *const values = (const embed_u32 *)field;
     const embed_u32 a = values[left];

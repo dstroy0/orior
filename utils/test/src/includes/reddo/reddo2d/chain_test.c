@@ -35,10 +35,10 @@ static char s_built[2u * REDDO2D_CHAIN_BYTES];
 // answer is s_built
 static const char *chain_built(const char *front, unsigned int links, const char *back)
 {
-    const size_t front_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = front, .cap = REDDO2D_CHAIN_BYTES);
-    const size_t back_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = back, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word front_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = front, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word back_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = back, .cap = REDDO2D_CHAIN_BYTES);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_built, .src = front, .bytes = front_length);
-    size_t at = front_length;
+    embed_word at = front_length;
     for (unsigned int link = 0u; link < links; link += 1u)
     {
         s_built[at] = 'a';

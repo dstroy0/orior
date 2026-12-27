@@ -237,7 +237,7 @@ void glyphs_free(const GlyphsCfg *args)
 int glyphs_pen_put(const GlyphsPenCfg *args)
 {
     Glyphs *const glyphs = &s_glyphs;
-    const size_t length =
+    const embed_word length =
         (args->tag != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->tag, .cap = FONT_PROGRAM_TAG) : 0u;
     if ((args->count > PEN_FACES) ||
         ((args->count != 0u) &&

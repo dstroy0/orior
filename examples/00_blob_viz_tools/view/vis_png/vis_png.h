@@ -19,7 +19,7 @@ typedef struct
     unsigned int source_leaf;
     unsigned int cell;
     unsigned int true_target;
-    size_t cell_size;
+    embed_word cell_size;
     unsigned int leaves;
     unsigned int target_size;
     unsigned long long agree_view;

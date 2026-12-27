@@ -93,9 +93,9 @@ static const char *truth(int value)
  * @param[in,out] vectors The fields [BORROWS].
  * @param[in]     count   How many.
  */
-static void vectors_free(TorusVector *vectors, size_t count)
+static void vectors_free(TorusVector *vectors, embed_word count)
 {
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         vec_free(&vectors[at]);
     }
@@ -107,9 +107,9 @@ static void vectors_free(TorusVector *vectors, size_t count)
  * @param[in,out] scalars The fields [BORROWS].
  * @param[in]     count   How many.
  */
-static void scalars_free(TorusScalar *scalars, size_t count)
+static void scalars_free(TorusScalar *scalars, embed_word count)
 {
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         scalar_free(&scalars[at]);
     }
@@ -432,7 +432,7 @@ static embed_i64 mode_reach(const TorusVector *vector)
     ModeList list;
     modes_of(vector, &list);
     embed_i64 largest = 0;
-    for (size_t at = 0u; at < list.count; at += 1u)
+    for (embed_word at = 0u; at < list.count; at += 1u)
     {
         const embed_i64 size =
             mode_size(list.modes[at][0]) + mode_size(list.modes[at][1]) + mode_size(list.modes[at][2]);
@@ -448,11 +448,11 @@ static embed_i64 mode_reach(const TorusVector *vector)
  * @param[in] vector The field [BORROWS].
  * @return           The count.
  */
-static size_t mode_count(const TorusVector *vector)
+static embed_word mode_count(const TorusVector *vector)
 {
     ModeList list;
     modes_of(vector, &list);
-    const size_t count = list.count;
+    const embed_word count = list.count;
     platform_cell_released(list.modes, platform_place_g_program_owner);
     return count;
 }
@@ -556,7 +556,7 @@ static int report_horizon(PlatformFile *out)
 
     embed_i64 radii[ORDER + 1u];
     embed_i64 reaches[ORDER + 1u];
-    size_t counts[ORDER + 1u];
+    embed_word counts[ORDER + 1u];
     for (unsigned step = 0u; step <= ORDER; step += 1u)
     {
         radii[step] = vec_mode_radius(&velocities[step]);

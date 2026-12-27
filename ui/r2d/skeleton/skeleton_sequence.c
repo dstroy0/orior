@@ -237,9 +237,9 @@ void r2d_skeleton_sequence_amounts(const R2dSkeletonSequenceCfg *args)
 // The bytes of `path` before the digits at its end, and those digits into `digits`. The walk jumps from run to run
 static unsigned int sequence_stem(const char *path, unsigned int *digits)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_CHAIN_BYTES);
-    size_t at = 0u;
-    size_t run = 0u;
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_CHAIN_BYTES);
+    embed_word at = 0u;
+    embed_word run = 0u;
     while (at < length)
     {
         at += run;

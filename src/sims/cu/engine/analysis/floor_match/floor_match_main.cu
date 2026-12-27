@@ -17,43 +17,43 @@ int program_main(int count, char **arguments)
     SimResults results;
     sim_open(&results, line_buffer);
     unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken((unsigned long long)((size_t)MATCH_SAMPLES * sizeof(unsigned short)),
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)MATCH_SAMPLES * sizeof(unsigned short)),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int *const crystal = (int *)platform_cell_taken((unsigned long long)((size_t)MATCH_SAMPLES * sizeof(int)),
-                                                    (unsigned int)platform_place_g_program_owner,
-                                                    PLATFORM_TIER_TEMPORARY);
-    int *const corner = (int *)platform_cell_taken((unsigned long long)((size_t)MATCH_FLOOR_VALUES * sizeof(int)),
-                                                   (unsigned int)platform_place_g_program_owner,
-                                                   PLATFORM_TIER_TEMPORARY);
-    unsigned short *const floor_values =
-        (unsigned short *)platform_cell_taken((unsigned long long)((size_t)MATCH_FLOOR_VALUES * sizeof(unsigned short)),
-                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const crystal =
+        (int *)platform_cell_taken((unsigned long long)((embed_word)MATCH_SAMPLES * sizeof(int)),
+                                   (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const corner =
+        (int *)platform_cell_taken((unsigned long long)((embed_word)MATCH_FLOOR_VALUES * sizeof(int)),
+                                   (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *const floor_values = (unsigned short *)platform_cell_taken(
+        (unsigned long long)((embed_word)MATCH_FLOOR_VALUES * sizeof(unsigned short)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const work =
-        (long long *)platform_cell_taken((unsigned long long)((size_t)MATCH_SAMPLES * sizeof(long long)),
+        (long long *)platform_cell_taken((unsigned long long)((embed_word)MATCH_SAMPLES * sizeof(long long)),
                                          (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const before =
-        (long long *)platform_cell_taken((unsigned long long)((size_t)MATCH_SAMPLES * sizeof(long long)),
+        (long long *)platform_cell_taken((unsigned long long)((embed_word)MATCH_SAMPLES * sizeof(long long)),
                                          (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const floor_host =
-        (long long *)platform_cell_taken((unsigned long long)((size_t)MATCH_FLOOR_VALUES * sizeof(long long)),
+        (long long *)platform_cell_taken((unsigned long long)((embed_word)MATCH_FLOOR_VALUES * sizeof(long long)),
                                          (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const planes = (unsigned int *)platform_cell_taken(
-        (unsigned long long)((size_t)(MATCH_BITS * MATCH_WORDS) * sizeof(unsigned int)),
+        (unsigned long long)((embed_word)(MATCH_BITS * MATCH_WORDS) * sizeof(unsigned int)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const queries =
-        (unsigned int *)platform_cell_taken((unsigned long long)((size_t)MATCH_QUERIES * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)MATCH_QUERIES * sizeof(unsigned int)),
                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const matches = (unsigned int *)platform_cell_taken(
-        (unsigned long long)((size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int)),
+        (unsigned long long)((embed_word)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const reads = (unsigned char *)platform_cell_taken(
-        (unsigned long long)((size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char)),
+        (unsigned long long)((embed_word)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const present = (unsigned char *)platform_cell_cleared(
-        (unsigned long long)((size_t)MATCH_VALUES_MAX), (unsigned long long)(sizeof(unsigned char)),
+        (unsigned long long)((embed_word)MATCH_VALUES_MAX), (unsigned long long)(sizeof(unsigned char)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const expected =
-        (unsigned int *)platform_cell_taken((unsigned long long)((size_t)MATCH_WORDS * sizeof(unsigned int)),
+        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)MATCH_WORDS * sizeof(unsigned int)),
                                             (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (lanes != NULL) && (crystal != NULL) && (corner != NULL) && (floor_values != NULL) && (work != NULL) &&
              (before != NULL) && (floor_host != NULL) && (planes != NULL) && (queries != NULL) && (matches != NULL) &&
@@ -86,12 +86,12 @@ int program_main(int count, char **arguments)
     // The frame's lanes stay to the end. Beside them goes the render, or the tower's pool for the frame with the floor,
     // the planes, the queries, the matches and the reads
     const unsigned long long render = sim_render_bytes(&scene, 0);
-    const unsigned long long matched =
-        tower_reserve_bytes(MATCH_SAMPLES) + platform_cell_bytes(MATCH_FLOOR_VALUES * sizeof(unsigned short)) +
-        platform_cell_bytes(MATCH_BITS * MATCH_WORDS * sizeof(unsigned int)) +
-        platform_cell_bytes(MATCH_QUERIES * sizeof(unsigned int)) +
-        platform_cell_bytes(MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int)) +
-        platform_cell_bytes(MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char));
+    const unsigned long long matched = tower_reserve_bytes(MATCH_SAMPLES) +
+                                       platform_cell_bytes(MATCH_FLOOR_VALUES * sizeof(unsigned short)) +
+                                       platform_cell_bytes(MATCH_BITS * MATCH_WORDS * sizeof(unsigned int)) +
+                                       platform_cell_bytes(MATCH_QUERIES * sizeof(unsigned int)) +
+                                       platform_cell_bytes(MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int)) +
+                                       platform_cell_bytes(MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char));
     ok = ok && sim_job_submit(&results, "floor_match", count, arguments,
                               platform_cell_bytes(MATCH_SAMPLES * sizeof(unsigned short)) +
                                   ((render > matched) ? render : matched));
@@ -103,17 +103,17 @@ int program_main(int count, char **arguments)
     unsigned int *device_matches = NULL;
     unsigned char *device_reads = NULL;
     ok = ok && sim_status_check(&results,
-                                !platform_device_room_taken((size_t)MATCH_SAMPLES * sizeof(unsigned short),
+                                !platform_device_room_taken((embed_word)MATCH_SAMPLES * sizeof(unsigned short),
                                                             platform_place_g_program_owner, 1, (void **)&device_lanes),
                                 "device frame");
     unsigned long long clipped = 0ULL;
     ok = ok && sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped);
     sim_check(&results, ok && (clipped == 0ULL), "the frame renders with nothing clipped");
-    ok =
-        ok && (clipped == 0ULL) &&
-        sim_status_check(
-            &results, !platform_device_crossed_out(lanes, device_lanes, (size_t)MATCH_SAMPLES * sizeof(unsigned short)),
-            "frame read");
+    ok = ok && (clipped == 0ULL) &&
+         sim_status_check(
+             &results,
+             !platform_device_crossed_out(lanes, device_lanes, (embed_word)MATCH_SAMPLES * sizeof(unsigned short)),
+             "frame read");
 
     // floor 2 from the engine, checked against the host's own lifting at every coefficient
     ok = ok && match_floor_engine(&results, device_lanes, crystal, corner, floor_values);
@@ -132,16 +132,16 @@ int program_main(int count, char **arguments)
     // the planes, arranged once on the device from floor 2's values
     ok = ok &&
          sim_status_check(&results,
-                          !platform_device_room_taken((size_t)MATCH_FLOOR_VALUES * sizeof(unsigned short),
+                          !platform_device_room_taken((embed_word)MATCH_FLOOR_VALUES * sizeof(unsigned short),
                                                       platform_place_g_program_owner, 1, (void **)&device_floor),
                           "device floor") &&
          sim_status_check(&results,
-                          !platform_device_room_taken((size_t)(MATCH_BITS * MATCH_WORDS) * sizeof(unsigned int),
+                          !platform_device_room_taken((embed_word)(MATCH_BITS * MATCH_WORDS) * sizeof(unsigned int),
                                                       platform_place_g_program_owner, 1, (void **)&device_planes),
                           "device planes") &&
          sim_status_check(&results,
                           !platform_device_crossed_into(device_floor, floor_values,
-                                                        (size_t)MATCH_FLOOR_VALUES * sizeof(unsigned short)),
+                                                        (embed_word)MATCH_FLOOR_VALUES * sizeof(unsigned short)),
                           "floor write");
     if (ok)
     {
@@ -151,8 +151,8 @@ int program_main(int count, char **arguments)
         ok = sim_status_check(&results, !platform_device_waited(), "planes launch") &&
              sim_status_check(&results, !platform_device_waited(), "planes run") &&
              sim_status_check(&results,
-                              !platform_device_crossed_out(planes, device_planes,
-                                                           (size_t)(MATCH_BITS * MATCH_WORDS) * sizeof(unsigned int)),
+                              !platform_device_crossed_out(
+                                  planes, device_planes, (embed_word)(MATCH_BITS * MATCH_WORDS) * sizeof(unsigned int)),
                               "planes read");
     }
     unsigned long long bits_matched = 0ULL;
@@ -195,20 +195,20 @@ int program_main(int count, char **arguments)
     }
     ok = ok &&
          sim_status_check(&results,
-                          !platform_device_room_taken((size_t)MATCH_QUERIES * sizeof(unsigned int),
+                          !platform_device_room_taken((embed_word)MATCH_QUERIES * sizeof(unsigned int),
                                                       platform_place_g_program_owner, 1, (void **)&device_queries),
                           "device queries") &&
          sim_status_check(&results,
-                          !platform_device_room_taken((size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int),
+                          !platform_device_room_taken((embed_word)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int),
                                                       platform_place_g_program_owner, 1, (void **)&device_matches),
                           "device matches") &&
          sim_status_check(&results,
-                          !platform_device_room_taken((size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char),
+                          !platform_device_room_taken((embed_word)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char),
                                                       platform_place_g_program_owner, 1, (void **)&device_reads),
                           "device reads") &&
          sim_status_check(
              &results,
-             !platform_device_crossed_into(device_queries, queries, (size_t)MATCH_QUERIES * sizeof(unsigned int)),
+             !platform_device_crossed_into(device_queries, queries, (embed_word)MATCH_QUERIES * sizeof(unsigned int)),
              "queries write");
     if (ok)
     {
@@ -219,13 +219,14 @@ int program_main(int count, char **arguments)
                                device_reads);
         ok = sim_status_check(&results, !platform_device_waited(), "query launch") &&
              sim_status_check(&results, !platform_device_waited(), "query run") &&
+             sim_status_check(
+                 &results,
+                 !platform_device_crossed_out(matches, device_matches,
+                                              (embed_word)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int)),
+                 "matches read") &&
              sim_status_check(&results,
-                              !platform_device_crossed_out(matches, device_matches,
-                                                           (size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int)),
-                              "matches read") &&
-             sim_status_check(&results,
-                              !platform_device_crossed_out(reads, device_reads,
-                                                           (size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char)),
+                              !platform_device_crossed_out(
+                                  reads, device_reads, (embed_word)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char)),
                               "reads read");
     }
 
@@ -236,7 +237,7 @@ int program_main(int count, char **arguments)
     for (unsigned int query = 0u; ok && (query < MATCH_QUERIES); query += 1u)
     {
         MatchSide *const side = &sides[query / MATCH_QUERIES_EACH];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = expected, .bytes = (size_t)MATCH_WORDS * sizeof(unsigned int),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = expected, .bytes = (embed_word)MATCH_WORDS * sizeof(unsigned int),
                    .val = 0);
         for (unsigned long long at = 0ULL; at < MATCH_FLOOR_VALUES; at += 1ULL)
         {

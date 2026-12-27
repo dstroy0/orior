@@ -27,9 +27,9 @@ static char s_line[CHECK_LINE_BYTES];
 static unsigned char s_message[CHECK_LINE_BYTES / 2u];
 
 // the hex digits at `text` up to the first character that is not one, into `bytes`: the bytes written
-static size_t check_hex(const char *text, unsigned char *bytes, size_t room)
+static embed_word check_hex(const char *text, unsigned char *bytes, embed_word room)
 {
-    size_t written = 0u;
+    embed_word written = 0u;
     while ((written < room) && (text[0] != '\0') && (text[1] != '\0'))
     {
         unsigned int value = 0u;
@@ -48,7 +48,7 @@ static size_t check_hex(const char *text, unsigned char *bytes, size_t room)
 // the text after `name = ` where `line` begins with it, or NULL
 static const char *check_value(const char *line, const char *name)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = name,
                      .ci = EMBED_FALSE)) ||
         (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = &line[length], .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -70,7 +70,7 @@ static int check_messages(const char *path, unsigned int *passed, unsigned int *
     }
     // a byte file counts its length in bits too, every one a multiple of 8
     unsigned long long bits = 0ULL;
-    size_t message_bytes = 0u;
+    embed_word message_bytes = 0u;
     int have_length = 0;
     int have_message = 0;
     while (platform_file_text_read(s_line, sizeof(s_line), file) != NULL)

@@ -3,14 +3,14 @@
 #include "embed_types.h"
 #include "exact_integer_internal.h"
 
-static size_t magnitude_trailing_zeros(const embed_u32 *value)
+static embed_word magnitude_trailing_zeros(const embed_u32 *value)
 {
-    for (size_t at = 0u; at < (size_t)ORIOR_EXACT_LIMBS; at++)
+    for (embed_word at = 0u; at < (embed_word)ORIOR_EXACT_LIMBS; at++)
     {
         embed_u32 word = value[at];
         if (word != 0u)
         {
-            size_t zeros = at * LIMB_BITS;
+            embed_word zeros = at * LIMB_BITS;
             while ((word & 1u) == 0u)
             {
                 zeros++;
@@ -22,26 +22,26 @@ static size_t magnitude_trailing_zeros(const embed_u32 *value)
     return 0u;
 }
 
-static void magnitude_shift_down(embed_u32 *value, size_t bits)
+static void magnitude_shift_down(embed_u32 *value, embed_word bits)
 {
-    const size_t limb_shift = bits / LIMB_BITS;
+    const embed_word limb_shift = bits / LIMB_BITS;
     const unsigned int part = (unsigned int)(bits % LIMB_BITS);
-    for (size_t at = 0u; at < (size_t)ORIOR_EXACT_LIMBS; at++)
+    for (embed_word at = 0u; at < (embed_word)ORIOR_EXACT_LIMBS; at++)
     {
-        const size_t from = at + limb_shift;
-        const embed_u32 low = (from < (size_t)ORIOR_EXACT_LIMBS) ? value[from] : 0u;
-        const embed_u32 high = ((from + 1u) < (size_t)ORIOR_EXACT_LIMBS) ? value[from + 1u] : 0u;
+        const embed_word from = at + limb_shift;
+        const embed_u32 low = (from < (embed_word)ORIOR_EXACT_LIMBS) ? value[from] : 0u;
+        const embed_u32 high = ((from + 1u) < (embed_word)ORIOR_EXACT_LIMBS) ? value[from + 1u] : 0u;
         value[at] = (part == 0u) ? low : ((low >> part) | (high << (LIMB_BITS - part)));
     }
 }
 
 // result[0, left_count + right_count) = left . right on the ladder. The transform runs once both reach its rung, and
 // Karatsuba or long multiplication runs below it. Each steps down where the pool cannot meet its workspace
-void limbs_ladder_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
-                          size_t right_count)
+void limbs_ladder_product(embed_u32 *result, const embed_u32 *left, embed_word left_count, const embed_u32 *right,
+                          embed_word right_count)
 {
-    const size_t shorter = (left_count < right_count) ? left_count : right_count;
-    if ((shorter >= (size_t)ORIOR_EXACT_TRANSFORM_LIMBS) &&
+    const embed_word shorter = (left_count < right_count) ? left_count : right_count;
+    if ((shorter >= (embed_word)ORIOR_EXACT_TRANSFORM_LIMBS) &&
         (transform_product(result, left, left_count, right, right_count) != 0))
     {
         return;
@@ -54,7 +54,7 @@ void limbs_ladder_product(embed_u32 *result, const embed_u32 *left, size_t left_
 
 // left . right modulo 2^(32 limbs) into result's low limbs, the rest of result zeroed: the multiply on the ladder and
 // the mask; work contains 2 limbs words
-static void magnitude_low_product(const embed_u32 *left, const embed_u32 *right, size_t limbs, embed_u32 *result,
+static void magnitude_low_product(const embed_u32 *left, const embed_u32 *right, embed_word limbs, embed_u32 *result,
                                   embed_u32 *work)
 {
     limbs_ladder_product(work, left, limbs, right, limbs);
@@ -65,7 +65,7 @@ static void magnitude_low_product(const embed_u32 *left, const embed_u32 *right,
 // the inverse of an odd magnitude modulo 2^(32 limbs) by Newton's step x (2 - d x), which doubles the bits that are
 // right. Each step works only to the doubled precision; 2 - t is the two's complement negation of t plus two;
 // work contains four widths
-static void magnitude_odd_inverse(const embed_u32 *odd, size_t limbs, embed_u32 *inverse, embed_u32 *work)
+static void magnitude_odd_inverse(const embed_u32 *odd, embed_word limbs, embed_u32 *inverse, embed_u32 *work)
 {
     embed_u32 *const guess = work;
     embed_u32 *const step = &work[EXACT_LIMBS];
@@ -73,14 +73,14 @@ static void magnitude_odd_inverse(const embed_u32 *odd, size_t limbs, embed_u32 
     memor.set(&(MemoriaCfg){.dst = guess, .bytes = EXACT_LIMBS * sizeof(embed_u32), .val = 0u});
     guess[0] = odd[0];
     // d . d = 1 modulo 8 for every odd d
-    size_t right_bits = 3u;
+    embed_word right_bits = 3u;
     while (right_bits < (limbs * LIMB_BITS))
     {
-        const size_t doubled = ((2u * right_bits) < (limbs * LIMB_BITS)) ? (2u * right_bits) : (limbs * LIMB_BITS);
-        const size_t range = (doubled + LIMB_BITS - 1u) / LIMB_BITS;
+        const embed_word doubled = ((2u * right_bits) < (limbs * LIMB_BITS)) ? (2u * right_bits) : (limbs * LIMB_BITS);
+        const embed_word range = (doubled + LIMB_BITS - 1u) / LIMB_BITS;
         magnitude_low_product(odd, guess, range, step, product);
         embed_u64 carry = 2u;
-        for (size_t at = 0u; at < range; at++)
+        for (embed_word at = 0u; at < range; at++)
         {
             // ~t + 1 + 2 in the first limb, the carry thereafter
             const embed_u64 total = (embed_u64)(embed_u32)(~step[at]) + carry + ((at == 0u) ? 1u : 0u);
@@ -116,12 +116,12 @@ OriorExactStatus orior_exact_divide_exact(const OriorExactInteger *numerator, co
     embed_u32 *const back = &work[3u * EXACT_LIMBS];
     embed_u32 *const inverse_work = &work[5u * EXACT_LIMBS];
     embed_u32 *const inverse = &work[9u * EXACT_LIMBS];
-    const size_t twos = magnitude_trailing_zeros(divisor->limb);
+    const embed_word twos = magnitude_trailing_zeros(divisor->limb);
     memor.cpy(&(MemoriaCfg){.dst = odd, .src = divisor->limb, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
     memor.cpy(&(MemoriaCfg){.dst = top, .src = numerator->limb, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
     magnitude_shift_down(odd, twos);
     magnitude_shift_down(top, twos);
-    const size_t limbs = magnitude_used(top);
+    const embed_word limbs = magnitude_used(top);
     memor.set(&(MemoriaCfg){.dst = low_product, .bytes = EXACT_LIMBS * sizeof(embed_u32), .val = 0u});
     if (limbs != 0u)
     {
@@ -129,8 +129,8 @@ OriorExactStatus orior_exact_divide_exact(const OriorExactInteger *numerator, co
         magnitude_low_product(top, inverse, limbs, low_product, inverse_work);
     }
     // multiplied back, the quotient must give the numerator's magnitude
-    const size_t low_product_used = magnitude_used(low_product);
-    const size_t divisor_used = magnitude_used(divisor->limb);
+    const embed_word low_product_used = magnitude_used(low_product);
+    const embed_word divisor_used = magnitude_used(divisor->limb);
     OriorExactStatus status = ORIOR_EXACT_NOT_EXACT;
     if ((low_product_used != 0u) && ((low_product_used + divisor_used) <= (2u * EXACT_LIMBS)))
     {
@@ -152,9 +152,9 @@ OriorExactStatus orior_exact_divide_exact(const OriorExactInteger *numerator, co
 }
 
 // the 32 bits of value from bit `from` up, and zero for each bit past the top
-static embed_u64 limbs_window(const embed_u32 *value, size_t used, size_t from)
+static embed_u64 limbs_window(const embed_u32 *value, embed_word used, embed_word from)
 {
-    const size_t limb_shift = from / LIMB_BITS;
+    const embed_word limb_shift = from / LIMB_BITS;
     const unsigned int part = (unsigned int)(from % LIMB_BITS);
     const embed_u64 low = (limb_shift < used) ? (embed_u64)value[limb_shift] : 0u;
     const embed_u64 high = ((limb_shift + 1u) < used) ? (embed_u64)value[limb_shift + 1u] : 0u;
@@ -165,14 +165,14 @@ static embed_u64 limbs_window(const embed_u32 *value, size_t used, size_t from)
 // 2^32 in magnitude, and of opposite signs or zero. The caller knows that the combination is not negative. other
 // contains count + 1
 static void limbs_combine(embed_u32 *result, const embed_u32 *first, embed_i64 first_factor, const embed_u32 *second,
-                          embed_i64 second_factor, size_t count, embed_u32 *other)
+                          embed_i64 second_factor, embed_word count, embed_u32 *other)
 {
     // the magnitudes are below 2^32
     const embed_u64 first_size = (embed_u64)((first_factor < 0) ? -first_factor : first_factor);
     const embed_u64 second_size = (embed_u64)((second_factor < 0) ? -second_factor : second_factor);
     embed_u64 first_carry = 0u;
     embed_u64 second_carry = 0u;
-    for (size_t at = 0u; at < count; at++)
+    for (embed_word at = 0u; at < count; at++)
     {
         const embed_u64 first_total = (first_size * (embed_u64)first[at]) + first_carry;
         const embed_u64 second_total = (second_size * (embed_u64)second[at]) + second_carry;
@@ -220,9 +220,9 @@ OriorExactStatus orior_exact_gcd(const OriorExactInteger *left, const OriorExact
     {
         return ORIOR_EXACT_WILL_NOT_FIT;
     }
-    const size_t width = EXACT_LIMBS + 1u;
+    const embed_word width = EXACT_LIMBS + 1u;
     embed_u32 *buffer[4] = {work, &work[width], &work[2u * width], &work[3u * width]};
-    size_t range[4] = {width, width, width, width};
+    embed_word range[4] = {width, width, width, width};
     embed_u32 *const other = &work[4u * width];
     embed_u32 *const quotient = &work[5u * width];
     embed_u32 *const divide_work = &work[(5u * width) + EXACT_LIMBS];
@@ -234,13 +234,13 @@ OriorExactStatus orior_exact_gcd(const OriorExactInteger *left, const OriorExact
         .dst = buffer[1], .src = left_larger ? right->limb : left->limb, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
     // u in buffer[current], v in buffer[current + 1], the next pair in the other two
     unsigned int current = 0u;
-    size_t larger_used = limbs_used(buffer[0], width);
-    size_t smaller_used = limbs_used(buffer[1], width);
+    embed_word larger_used = limbs_used(buffer[0], width);
+    embed_word smaller_used = limbs_used(buffer[1], width);
     while (smaller_used > 2u)
     {
         const embed_u32 *const larger = buffer[current];
         const embed_u32 *const smaller = buffer[current + 1u];
-        const size_t top =
+        const embed_word top =
             ((larger_used - 1u) * LIMB_BITS) + (LIMB_BITS - limb_leading_zeros(larger[larger_used - 1u]));
         embed_i64 larger_head = (embed_i64)limbs_window(larger, larger_used, top - LIMB_BITS);
         embed_i64 smaller_head = (embed_i64)limbs_window(smaller, smaller_used, top - LIMB_BITS);
@@ -276,7 +276,7 @@ OriorExactStatus orior_exact_gcd(const OriorExactInteger *left, const OriorExact
         }
         else
         {
-            const size_t count = larger_used;
+            const embed_word count = larger_used;
             limbs_combine(buffer[into], larger, first_u, smaller, second_u, count, other);
             limbs_combine(buffer[into + 1u], larger, first_v, smaller, second_v, count, other);
             for (unsigned int side = 0u; side < 2u; side++)

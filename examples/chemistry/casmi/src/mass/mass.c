@@ -59,7 +59,8 @@ static long long mass_monoisotope_search(const char *symbol, unsigned long long 
         const CasmiIsotope *const entry = &casmi_isotope[isotope];
         if ((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = entry->symbol, .cap = PLATFORM_TEXT_TO_TERMINATOR) !=
              length) ||
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry->symbol, .other = symbol, .bytes = (size_t)length) != 0))
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry->symbol, .other = symbol, .bytes = (embed_word)length) !=
+             0))
         {
             continue;
         }
@@ -247,8 +248,8 @@ long long casmi_adduct_read(const CasmiAdductRead *args)
             return ENGINE_BYTES_ERROR;
         }
         const unsigned long long term_start = at;
-        // Explicit cast takes the bytes left of the text as a count in memory, which a size_t counts
-        at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .cap = (size_t)(length - at),
+        // Explicit cast takes the bytes left of the text as a count in memory, which an embed_word counts
+        at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .cap = (embed_word)(length - at),
                          .other = "+-]");
         if (!mass_formula_add(text, term_start, at, sign * times, &added))
         {

@@ -209,7 +209,7 @@ static unsigned int page_kept(void *context, unsigned int page, const Raster *ra
     s_page.pages = page + 1u;
     s_page.width = raster->width;
     s_page.height = raster->height;
-    const size_t count = (size_t)raster->width * raster->height;
+    const embed_word count = (embed_word)raster->width * raster->height;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page.pixels, .src = raster->pixels,
                .bytes = ((count < ASEPRITE_FILE_PIXELS) ? count : ASEPRITE_FILE_PIXELS) * sizeof(Color));
     return REDDO2D_READ;

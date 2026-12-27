@@ -9,7 +9,7 @@
 // the header of PTX for the device into `header`, `room` bytes of it. The call asks NVRTC for it with a compile of an
 // empty kernel to PTX: the .version, .target and .address_size lines. The answer is its length, 0 where NVRTC does not
 // answer
-size_t probe_header(int major, int minor, char *header, size_t room)
+embed_word probe_header(int major, int minor, char *header, embed_word room)
 {
     const char question[] = "extern \"C\" __global__ void interface_header(void)\n{\n}\n";
     VerbaLinea lines = mmgr_line_over(header, room);
@@ -29,7 +29,7 @@ size_t probe_header(int major, int minor, char *header, size_t room)
         (void)mmgr_line_finish(&buffer_line);
     }
     const char *const options[] = {architecture};
-    size_t size = 0u;
+    embed_word size = 0u;
     if ((compiler->compile(program, 1, options) == PLATFORM_DEVICE_COMPILER_DONE) &&
         (compiler->ptx_size(program, &size) == PLATFORM_DEVICE_COMPILER_DONE) && (size > 1u))
     {
@@ -50,7 +50,7 @@ size_t probe_header(int major, int minor, char *header, size_t room)
                 if (end != NULL)
                 {
                     // a line ends past its start
-                    (void)mmgr_line_put_n(&lines, found, (size_t)(end - found));
+                    (void)mmgr_line_put_n(&lines, found, (embed_word)(end - found));
                     mmgr_line_ch(&lines, '\n');
                 }
             }
@@ -58,7 +58,7 @@ size_t probe_header(int major, int minor, char *header, size_t room)
         platform_cell_released(ptx, platform_place_g_program_owner);
     }
     compiler->destroy(&program);
-    const size_t length = mmgr_line_finish(&lines);
+    const embed_word length = mmgr_line_finish(&lines);
     return mmgr_line_ok(&lines) ? length : 0u;
 }
 
@@ -154,7 +154,7 @@ static const char *probe_text(PlatformText *text, unsigned long long *size)
 
 // The text of the kernel, assembled by nvJitLink for the device. The return is 1 with the cubin, `*size` bytes of it,
 // in a cell of the temporary tier that the caller gives back before its work ends. It is 0 with the log printed
-static int probe_assemble(PlatformText *text, int major, int minor, char **cubin, size_t *size)
+static int probe_assemble(PlatformText *text, int major, int minor, char **cubin, embed_word *size)
 {
     *cubin = NULL;
     *size = 0u;
@@ -181,9 +181,9 @@ static int probe_assemble(PlatformText *text, int major, int minor, char **cubin
     }
     unsigned long long length = 0ULL;
     const char *const bytes = probe_text(text, &length);
-    size_t linked_size = 0u;
+    embed_word linked_size = 0u;
     const int linked = (bytes != NULL) &&
-                       (linker->add(handle, PLATFORM_DEVICE_LINKER_PTX, bytes, (size_t)length + 1u,
+                       (linker->add(handle, PLATFORM_DEVICE_LINKER_PTX, bytes, (embed_word)length + 1u,
                                     "interface_probe") == PLATFORM_DEVICE_LINKER_DONE) &&
                        (linker->complete(handle) == PLATFORM_DEVICE_LINKER_DONE) &&
                        (linker->cubin_size(handle, &linked_size) == PLATFORM_DEVICE_LINKER_DONE) && (linked_size != 0u);
@@ -194,7 +194,7 @@ static int probe_assemble(PlatformText *text, int major, int minor, char **cubin
     if (!taken)
     {
         platform_cell_released(taken_cell, platform_place_g_program_owner);
-        size_t log_size = 0u;
+        embed_word log_size = 0u;
         char *log = NULL;
         if ((linker->log_size(handle, &log_size) == PLATFORM_DEVICE_LINKER_DONE) && (log_size > 1u))
         {
@@ -227,7 +227,7 @@ static int probe_assemble(PlatformText *text, int major, int minor, char **cubin
 static int probe_build(PlatformText *text, int major, int minor, void **library, void **kernel)
 {
     char *cubin = NULL;
-    size_t size = 0u;
+    embed_word size = 0u;
     const int built = probe_assemble(text, major, minor, &cubin, &size) &&
                       platform_device_library_loaded(cubin, library) &&
                       platform_device_library_kernel(*library, "interface_probe", kernel);
@@ -239,7 +239,7 @@ static int probe_build(PlatformText *text, int major, int minor, void **library,
 static int probe_write(PlatformText *text, int major, int minor, const char *path)
 {
     char *cubin = NULL;
-    size_t size = 0u;
+    embed_word size = 0u;
     if (!probe_assemble(text, major, minor, &cubin, &size))
     {
         return 0;
@@ -377,8 +377,8 @@ static int probe_run(void *kernel, const unsigned int *in, unsigned int *out, un
 {
     unsigned int *device_in = NULL;
     unsigned int *device_out = NULL;
-    const size_t in_bytes = (size_t)count * PROBE_IN_WORDS * sizeof(unsigned int);
-    const size_t out_bytes = (size_t)count * PROBE_OUT_WORDS * sizeof(unsigned int);
+    const embed_word in_bytes = (embed_word)count * PROBE_IN_WORDS * sizeof(unsigned int);
+    const embed_word out_bytes = (embed_word)count * PROBE_OUT_WORDS * sizeof(unsigned int);
     int status = (platform_device_room_taken(in_bytes, platform_place_g_program_owner, 1, (void **)&device_in) ? 0 : 1);
     status =
         (status == 0)
@@ -508,8 +508,8 @@ static int probe_question_checked(ProbeWriter *writer, const char *header, const
     unsigned int seen_count = 0u;
     for (unsigned int number = 0u; number < PROBE_CASES; number += 1u)
     {
-        const unsigned int *const case_in = &s_probe_in[(size_t)number * PROBE_IN_WORDS];
-        const unsigned int *const case_out = &s_probe_out[(size_t)number * PROBE_OUT_WORDS];
+        const unsigned int *const case_in = &s_probe_in[(embed_word)number * PROBE_IN_WORDS];
+        const unsigned int *const case_out = &s_probe_out[(embed_word)number * PROBE_OUT_WORDS];
         unsigned int wanted[PROBE_OUT_WORDS] = {0u, 0u, 0u, 0u};
         if (!question->rule(case_in, wanted))
         {
@@ -589,7 +589,7 @@ int probe_membership(ProbeWriter *writer, const char *header, int major, int min
     }
     for (unsigned int number = 0u; number < PROBE_CASES; number += 1u)
     {
-        probe_case(number, &s_probe_in[(size_t)number * PROBE_IN_WORDS]);
+        probe_case(number, &s_probe_in[(embed_word)number * PROBE_IN_WORDS]);
     }
     unsigned int disagreed = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)

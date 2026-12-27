@@ -232,9 +232,8 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
 {
     const embed_i32 digits = digits_for(n0);
     // The sieve of least prime factors.
-    embed_i64 *const least = (embed_i64 *)arrival_memory(
-        platform_cell_taken(((size_t)top + 1u) * sizeof(embed_i64), platform_place_g_program_owner,
-                            PLATFORM_TIER_TEMPORARY));
+    embed_i64 *const least = (embed_i64 *)arrival_memory(platform_cell_taken(
+        ((embed_word)top + 1u) * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_i64 m = 0; m <= top; m += 1)
     {
         least[m] = m;
@@ -254,7 +253,7 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
     }
     // Each wave keeps u, r, q (two parts each) and m^(-1/2) at the work scale.
     OriorExactInteger(*const retained)[7] = (OriorExactInteger(*)[7])arrival_memory(
-        platform_cell_taken(((size_t)top + 1u) * sizeof(OriorExactInteger[7]), platform_place_g_program_owner,
+        platform_cell_taken(((embed_word)top + 1u) * sizeof(OriorExactInteger[7]), platform_place_g_program_owner,
                             PLATFORM_TIER_TEMPORARY));
     OriorExactInteger one;
     z_two_to(WORK_BITS, &one);
@@ -304,14 +303,14 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
     // The rows last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     embed_i64 *const rows = (embed_i64 *)arrival_memory(platform_cell_taken(
-        (size_t)top * 7u * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (embed_word)top * 7u * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     for (embed_i64 m = 1; m <= top; m += 1)
     {
         for (unsigned part = 0u; part < 7u; part += 1u)
         {
             OriorExactInteger value;
             shift_right(&retained[m][part], WORK_BITS - SCALE_BITS, &value);
-            rows[((size_t)(m - 1) * 7u) + part] = z_small(&value);
+            rows[((embed_word)(m - 1) * 7u) + part] = z_small(&value);
         }
     }
     platform_cell_released(retained, platform_place_g_program_owner);
@@ -323,7 +322,7 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
 typedef struct
 {
     embed_i64 first;               /**< The first n. */
-    size_t count;                  /**< How many boundaries the table spans. */
+    embed_word count;              /**< How many boundaries the table spans. */
     unsigned char *present;        /**< Which n have a value [OWNS]. */
     OriorExactInteger (*value)[2]; /**< The value at each n [OWNS]. */
 } BoundaryValues;
@@ -366,7 +365,7 @@ static void run_device(const char *binary, embed_i64 n0, embed_i64 top, embed_i6
     const embed_i64 header[6] = {top, n0, sweeps, FLOORS, (top < CHECKED) ? top : CHECKED, top};
     platform_file_write_items(header, sizeof(embed_i64), 6u, input);
     embed_i64 *const rows = seeds(n0, top);
-    platform_file_write_items(rows, sizeof(embed_i64), (size_t)top * 7u, input);
+    platform_file_write_items(rows, sizeof(embed_i64), (embed_word)top * 7u, input);
     platform_cell_released(rows, platform_place_g_program_owner);
     platform_file_close(input);
     const char *const run[4] = {binary, given, taken, NULL};
@@ -378,7 +377,7 @@ static void run_device(const char *binary, embed_i64 n0, embed_i64 top, embed_i6
         zeta_stop("the device wrote no output");
     }
     values->first = n0;
-    values->count = (size_t)(sweeps * FLOORS) + 2u;
+    values->count = (embed_word)(sweeps * FLOORS) + 2u;
     // The values last past this call until values_free. No call below the caller holds that life: the persistent tier
     values->present = (unsigned char *)arrival_memory(
         platform_cell_cleared(values->count, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
@@ -424,7 +423,7 @@ static void run_device(const char *binary, embed_i64 n0, embed_i64 top, embed_i6
         char *cursor = line;
         const embed_i64 n =
             (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = cursor, .end = (const char **)(&cursor));
-        if ((n < n0) || ((size_t)(n - n0) >= values->count))
+        if ((n < n0) || ((embed_word)(n - n0) >= values->count))
         {
             continue;
         }
@@ -478,7 +477,8 @@ static void run_device(const char *binary, embed_i64 n0, embed_i64 top, embed_i6
  */
 static const OriorExactInteger *value_at(const BoundaryValues *values, embed_i64 n)
 {
-    if ((n < values->first) || ((size_t)(n - values->first) >= values->count) || !values->present[n - values->first])
+    if ((n < values->first) || ((embed_word)(n - values->first) >= values->count) ||
+        !values->present[n - values->first])
     {
         zeta_stop("the device gave no value at a boundary");
     }
@@ -564,7 +564,7 @@ typedef struct
     OriorExactInteger im;         /**< The imaginary part of the tally. */
     embed_i64 run;                /**< The count. */
     embed_i64 first;              /**< The first boundary that holds a mean. */
-    size_t count;                 /**< How many boundaries the means span. */
+    embed_word count;             /**< How many boundaries the means span. */
     unsigned char *present;       /**< Which boundaries hold a mean [OWNS]. */
     OriorExactInteger (*mean)[2]; /**< The tally at each boundary [OWNS]. */
     embed_i64 *runs;              /**< The run at each boundary [OWNS]. */
@@ -577,7 +577,7 @@ typedef struct
  * @param[in]  first The first boundary.
  * @param[in]  count How many boundaries.
  */
-static void tally_begin(Tally *tally, embed_i64 first, size_t count)
+static void tally_begin(Tally *tally, embed_i64 first, embed_word count)
 {
     orior_exact_zero(&tally->re);
     orior_exact_zero(&tally->im);
@@ -651,7 +651,7 @@ static void tally_read(Tally *tally, embed_i64 n, const OriorExactInteger v[2], 
     z_floor_div(&part, &size, &part);
     z_add(&tally->im, &part, &tally->im);
     tally->run += 1;
-    if ((n >= tally->first) && ((size_t)(n - tally->first) < tally->count))
+    if ((n >= tally->first) && ((embed_word)(n - tally->first) < tally->count))
     {
         tally->present[n - tally->first] = 1u;
         tally->mean[n - tally->first][0] = tally->re;
@@ -669,7 +669,7 @@ static void tally_read(Tally *tally, embed_i64 n, const OriorExactInteger v[2], 
  */
 static int tally_has(const Tally *tally, embed_i64 n)
 {
-    return (n >= tally->first) && ((size_t)(n - tally->first) < tally->count) && tally->present[n - tally->first];
+    return (n >= tally->first) && ((embed_word)(n - tally->first) < tally->count) && tally->present[n - tally->first];
 }
 
 /**
@@ -681,7 +681,7 @@ static int tally_has(const Tally *tally, embed_i64 n)
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-static void spread_at(const Tally *tally, embed_i64 n, embed_i32 places, char *text, size_t capacity)
+static void spread_at(const Tally *tally, embed_i64 n, embed_i32 places, char *text, embed_word capacity)
 {
     const OriorExactInteger *const mean = tally->mean[n - tally->first];
     OriorExactInteger first;
@@ -746,8 +746,8 @@ typedef struct
 static void binary_heard(void *context, const char *name, int folder)
 {
     BinarySearch *const search = (BinarySearch *)context;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t tail_length =
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word tail_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = search->tail, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if (!folder || (length < tail_length) ||
         !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name + length - tail_length, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -857,15 +857,15 @@ static void arrival_window_reached(embed_i64 reach[ARRIVAL_PLACES_BOUND], embed_
  */
 static void arrival_constants_stated(const embed_i64 reach[ARRIVAL_PLACES_BOUND])
 {
-    size_t count = 0u;
+    embed_word count = 0u;
     for (embed_i32 places = 0; places < ARRIVAL_PLACES_BOUND; places += 1)
     {
-        count += (reach[places] > 0) ? (1u + (size_t)reach[places]) : 0u;
+        count += (reach[places] > 0) ? (1u + (embed_word)reach[places]) : 0u;
     }
     // The keys serve this call alone, which gives them to zeta_constants_stated: the temporary tier
-    ZetaConstantKey *const keys = (ZetaConstantKey *)arrival_memory(platform_cell_taken(
-        count * sizeof(ZetaConstantKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t at = 0u;
+    ZetaConstantKey *const keys = (ZetaConstantKey *)arrival_memory(
+        platform_cell_taken(count * sizeof(ZetaConstantKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_word at = 0u;
     for (embed_i32 places = 0; places < ARRIVAL_PLACES_BOUND; places += 1)
     {
         if (reach[places] > 0)
@@ -891,13 +891,13 @@ static void arrival_constants_stated(const embed_i64 reach[ARRIVAL_PLACES_BOUND]
  * @param[in] count   How many windows.
  * @return            The exit code: 0 where every check lands.
  */
-static int main_windows(PlatformFile *out, const embed_i64 *windows, size_t count)
+static int main_windows(PlatformFile *out, const embed_i64 *windows, embed_word count)
 {
     {
         // the control from n0 = 0 to its eight sweeps of floors, then each window
         embed_i64 reach[ARRIVAL_PLACES_BOUND] = {0};
         arrival_window_reached(reach, 0, 8 * FLOORS);
-        for (size_t which = 0u; which < count; which += 1u)
+        for (embed_word which = 0u; which < count; which += 1u)
         {
             arrival_window_reached(reach, windows[which], windows[which] + WINDOW);
         }
@@ -958,7 +958,7 @@ static int main_windows(PlatformFile *out, const embed_i64 *windows, size_t coun
     platform_file_flush(out);
 
     int every = held && same;
-    for (size_t which = 0u; which < count; which += 1u)
+    for (embed_word which = 0u; which < count; which += 1u)
     {
         const embed_i64 n0 = windows[which];
         begun = seconds_now();
@@ -973,7 +973,7 @@ static int main_windows(PlatformFile *out, const embed_i64 *windows, size_t coun
         }
         static const embed_i64 marks[4] = {16, 64, 256, 1024};
         char text[1024];
-        size_t used = 0u;
+        embed_word used = 0u;
         text[0] = '\0';
         for (unsigned mark = 0u; mark < 4u; mark += 1u)
         {
@@ -991,7 +991,7 @@ static int main_windows(PlatformFile *out, const embed_i64 *windows, size_t coun
             mmgr_line_put(&formed_line_1, ": ");
             mmgr_line_put(&formed_line_1, spread);
             (void)mmgr_line_finish(&formed_line_1);
-            used += (size_t)(int)formed_line_1.at;
+            used += (embed_word)(int)formed_line_1.at;
         }
         const double spent = seconds_now() - begun;
         // The second route of the window: its first and last boundaries, summed directly on the host.
@@ -1069,10 +1069,9 @@ static int main_stretch(PlatformFile *out, embed_i64 n0, embed_i64 count)
         mmgr_line_put(platform_file_line(out), "\n");
     }
     Tally whole;
-    tally_begin(&whole, n0, (size_t)(count * WINDOW) + 2u);
-    double *const spreads = (double *)arrival_memory(
-        platform_cell_cleared((size_t)count + 1u, sizeof(double), platform_place_g_program_owner,
-                              PLATFORM_TIER_TEMPORARY));
+    tally_begin(&whole, n0, (embed_word)(count * WINDOW) + 2u);
+    double *const spreads = (double *)arrival_memory(platform_cell_cleared(
+        (embed_word)count + 1u, sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     int every = 1;
     const double begun = seconds_now();
     OriorExactInteger bar;
@@ -1163,7 +1162,7 @@ static int main_stretch(PlatformFile *out, embed_i64 n0, embed_i64 count)
     }
     const embed_i64 first = (n0 > 2) ? n0 : 2;
     embed_i64 marks[66];
-    size_t mark_count = 0u;
+    embed_word mark_count = 0u;
     for (embed_i64 k = 0; (((embed_i64)1) << k) <= count; k += 1)
     {
         marks[mark_count] = first + (WINDOW << k) - 1;
@@ -1172,10 +1171,10 @@ static int main_stretch(PlatformFile *out, embed_i64 n0, embed_i64 count)
     marks[mark_count] = n0 + (count * WINDOW) - 1;
     mark_count += 1u;
     // The marks in ascending order, each once.
-    for (size_t at = 1u; at < mark_count; at += 1u)
+    for (embed_word at = 1u; at < mark_count; at += 1u)
     {
         const embed_i64 moving = marks[at];
-        size_t place = at;
+        embed_word place = at;
         while ((place > 0u) && (moving < marks[place - 1u]))
         {
             marks[place] = marks[place - 1u];
@@ -1183,7 +1182,7 @@ static int main_stretch(PlatformFile *out, embed_i64 n0, embed_i64 count)
         }
         marks[place] = moving;
     }
-    for (size_t at = 0u; at < mark_count; at += 1u)
+    for (embed_word at = 0u; at < mark_count; at += 1u)
     {
         if (((at > 0u) && (marks[at] == marks[at - 1u])) || !tally_has(&whole, marks[at]))
         {
@@ -1234,7 +1233,7 @@ int program_main(int argument_count, char **arguments)
     }
     static const embed_i64 defaults[4] = {1000, 10000, 100000, 1000000};
     embed_i64 given[64];
-    size_t count = 0u;
+    embed_word count = 0u;
     for (int at = 1; (at < argument_count) && (count < 64u); at += 1)
     {
         given[count] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[at], .end = NULL);

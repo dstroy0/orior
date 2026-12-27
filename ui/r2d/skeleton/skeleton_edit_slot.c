@@ -37,7 +37,7 @@ void skeleton_edit_deform_moved(const SkeletonEditCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg,
                .dst = args->owns->deform->cell + EMBED_CALL(r2d_skeleton_deform.first, R2dSkeletonDeformCfg,
                                                             .skeleton = args->skeleton, .at = target),
-               .src = args->made_read->number, .bytes = (size_t)args->made_read->numbers * sizeof(float));
+               .src = args->made_read->number, .bytes = (embed_word)args->made_read->numbers * sizeof(float));
     args->owns->deform->changed[target / 64u] |= 1ULL << (target % 64u);
     // a change of another frame went with that frame
     args->owns->changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});

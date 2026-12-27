@@ -472,7 +472,7 @@ const char *cli_git_field(const CliGitAtCtx *args)
     const char *const start = *at;
     // the field's stop, else the end of the output
     const char *const found = (const char *)memor.chr(
-        &(MemoriaCfg){.src = start, .bytes = (size_t)(args->end - start), .val = (embed_u8)args->stop});
+        &(MemoriaCfg){.src = start, .bytes = (embed_word)(args->end - start), .val = (embed_u8)args->stop});
     const char *const place = (found != NULL) ? found : args->end;
     *length = (unsigned long long)(place - start);
     *at = place + 1;

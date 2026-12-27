@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../includes/platform/platform.h"
 #include "../../../../includes/base/error_frame/error_note.h"
+#include "../../../../includes/platform/platform.h"
 #include "relate_frames.h"
 
 #include "../../../../src/cu/engine/analysis/golden_bands/golden_bands.h"
@@ -127,9 +127,9 @@ int frame_contacts(const TreeFrame *tree, unsigned int **contact_start, unsigned
 {
     // The contacts last past this call until the caller gives them back. No call below the caller holds that life:
     // the persistent tier
-    *contact_start = (unsigned int *)platform_cell_cleared((size_t)tree->leaf_count + 2u, sizeof(unsigned int),
+    *contact_start = (unsigned int *)platform_cell_cleared((embed_word)tree->leaf_count + 2u, sizeof(unsigned int),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    *contacts = (unsigned int *)platform_cell_taken(((size_t)tree->joined_count + 1u) * 2u * sizeof(unsigned int),
+    *contacts = (unsigned int *)platform_cell_taken(((embed_word)tree->joined_count + 1u) * 2u * sizeof(unsigned int),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if ((*contact_start == NULL) || (*contacts == NULL))
     {
@@ -187,7 +187,7 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
         motion.after = buffers->positive[1];
         motion.counts = NULL;
         ShiftAgreementRequest again = motion;
-        size_t padded_total = 1u;
+        embed_word padded_total = 1u;
         for (unsigned int axis = 0u; axis < 3u; axis += 1u)
         {
             unsigned long long power = 1ULL;
@@ -195,16 +195,14 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
             {
                 power <<= 1u;
             }
-            padded_total *= (size_t)power;
+            padded_total *= (embed_word)power;
         }
         if (rules->motion_check != 0)
         {
-            motion.counts = (unsigned int *)platform_cell_taken(padded_total * sizeof(unsigned int),
-                                                                platform_place_g_program_owner,
-                                                                PLATFORM_TIER_TEMPORARY);
+            motion.counts = (unsigned int *)platform_cell_taken(
+                padded_total * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             again.counts = (unsigned int *)platform_cell_taken(padded_total * sizeof(unsigned int),
-                                                               platform_place_g_program_owner,
-                                                               PLATFORM_TIER_TEMPORARY);
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         }
         int moved_ok = ((rules->motion_check == 0) || ((motion.counts != NULL) && (again.counts != NULL))) &&
                        (shift_agreement_run(&motion) == 0L);
@@ -248,9 +246,9 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
 
     // The links of the frames last past this call with the frames, until each frame goes back. No call below the
     // caller holds that life: the persistent tier
-    earlier->forward = (int *)platform_cell_taken(((size_t)earlier->leaf_count + 1u) * sizeof(int),
+    earlier->forward = (int *)platform_cell_taken(((embed_word)earlier->leaf_count + 1u) * sizeof(int),
                                                   platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    later->backward = (int *)platform_cell_taken(((size_t)later->leaf_count + 1u) * sizeof(int),
+    later->backward = (int *)platform_cell_taken(((embed_word)later->leaf_count + 1u) * sizeof(int),
                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if ((earlier->forward == NULL) || (later->backward == NULL))
     {
@@ -269,9 +267,9 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
     }
     else
     {
-        earlier->forward_lag = (int *)platform_cell_taken(((size_t)earlier->leaf_count + 1u) * 3u * sizeof(int),
+        earlier->forward_lag = (int *)platform_cell_taken(((embed_word)earlier->leaf_count + 1u) * 3u * sizeof(int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-        later->backward_lag = (int *)platform_cell_taken(((size_t)later->leaf_count + 1u) * 3u * sizeof(int),
+        later->backward_lag = (int *)platform_cell_taken(((embed_word)later->leaf_count + 1u) * 3u * sizeof(int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         int climbed = (earlier->forward_lag != NULL) && (later->backward_lag != NULL);
         if ((climbed != 0) && (rules->climb != 2))
@@ -292,24 +290,24 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
             pair.forward = earlier->forward;
             pair.backward_lags = later->backward_lag;
             pair.backward = later->backward;
-            earlier->forward_final_score = (unsigned int *)platform_cell_taken(
-                ((size_t)earlier->leaf_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-                PLATFORM_TIER_PERSISTENT);
+            earlier->forward_final_score =
+                (unsigned int *)platform_cell_taken(((embed_word)earlier->leaf_count + 1u) * sizeof(unsigned int),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
             pair.forward_final_score = earlier->forward_final_score;
             climbed = (earlier->forward_final_score != NULL) && (climb_machine_pend(buffers->machine, &pair) != 0);
         }
         if ((climbed != 0) && (rules->climb >= 2))
         {
             int *const forward_lags =
-                (rules->climb == 2) ? earlier->forward_lag
-                                    : (int *)platform_cell_taken(((size_t)earlier->leaf_count + 1u) * 3u * sizeof(int),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_PERSISTENT);
+                (rules->climb == 2)
+                    ? earlier->forward_lag
+                    : (int *)platform_cell_taken(((embed_word)earlier->leaf_count + 1u) * 3u * sizeof(int),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
             int *const backward_lags =
-                (rules->climb == 2) ? later->backward_lag
-                                    : (int *)platform_cell_taken(((size_t)later->leaf_count + 1u) * 3u * sizeof(int),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_PERSISTENT);
+                (rules->climb == 2)
+                    ? later->backward_lag
+                    : (int *)platform_cell_taken(((embed_word)later->leaf_count + 1u) * 3u * sizeof(int),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
             earlier->check_forward_lag = (rules->climb == 3) ? forward_lags : NULL;
             later->check_backward_lag = (rules->climb == 3) ? backward_lags : NULL;
             unsigned int *contact_start[2] = {NULL, NULL};
@@ -394,15 +392,15 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
         platform_cell_released(buffers->overlap_shared, platform_place_g_program_owner);
         // The overlap rooms last across the frames of a set until the buffers go back. No call below the
         // caller holds that life: the persistent tier
-        buffers->overlap_before = (unsigned int *)platform_cell_taken(
-            (size_t)buffers->overlap_capacity * sizeof(unsigned int), platform_place_g_program_owner,
-            PLATFORM_TIER_PERSISTENT);
-        buffers->overlap_after = (unsigned int *)platform_cell_taken(
-            (size_t)buffers->overlap_capacity * sizeof(unsigned int), platform_place_g_program_owner,
-            PLATFORM_TIER_PERSISTENT);
-        buffers->overlap_shared = (unsigned int *)platform_cell_taken(
-            (size_t)buffers->overlap_capacity * sizeof(unsigned int), platform_place_g_program_owner,
-            PLATFORM_TIER_PERSISTENT);
+        buffers->overlap_before =
+            (unsigned int *)platform_cell_taken((embed_word)buffers->overlap_capacity * sizeof(unsigned int),
+                                                platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        buffers->overlap_after =
+            (unsigned int *)platform_cell_taken((embed_word)buffers->overlap_capacity * sizeof(unsigned int),
+                                                platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        buffers->overlap_shared =
+            (unsigned int *)platform_cell_taken((embed_word)buffers->overlap_capacity * sizeof(unsigned int),
+                                                platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         if ((buffers->overlap_before == NULL) || (buffers->overlap_after == NULL) || (buffers->overlap_shared == NULL))
         {
             return 0;
@@ -411,15 +409,13 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
     const unsigned int pairs = (unsigned int)total;
     // The triples last past this call with the frame, until the frame goes back. No call below the caller holds
     // that life: the persistent tier
-    earlier->triple_start = (unsigned int *)platform_cell_cleared(
-        (size_t)earlier->leaf_count + 1u, sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_PERSISTENT);
-    earlier->triple_after = (unsigned int *)platform_cell_taken(((size_t)pairs + 1u) * sizeof(unsigned int),
-                                                                platform_place_g_program_owner,
-                                                                PLATFORM_TIER_PERSISTENT);
-    earlier->triple_shared = (unsigned int *)platform_cell_taken(((size_t)pairs + 1u) * sizeof(unsigned int),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_PERSISTENT);
+    earlier->triple_start =
+        (unsigned int *)platform_cell_cleared((embed_word)earlier->leaf_count + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    earlier->triple_after = (unsigned int *)platform_cell_taken(
+        ((embed_word)pairs + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    earlier->triple_shared = (unsigned int *)platform_cell_taken(
+        ((embed_word)pairs + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if ((earlier->triple_start == NULL) || (earlier->triple_after == NULL) || (earlier->triple_shared == NULL))
     {
         return 0;
@@ -465,10 +461,10 @@ unsigned long long leaf_disagreement(const TreeFrame *earlier, unsigned int leaf
                                      unsigned int other, const unsigned int *band)
 {
     const int *const lag =
-        (earlier->forward_lag != NULL) ? &earlier->forward_lag[3u * (size_t)leaf] : earlier->lag_to_next;
-    const int *const came = (earlier->backward_lag != NULL) ? &earlier->backward_lag[3u * (size_t)leaf] : NULL;
-    const int *const back = (later->backward_lag != NULL) ? &later->backward_lag[3u * (size_t)other] : NULL;
-    const int *const onward = (later->forward_lag != NULL) ? &later->forward_lag[3u * (size_t)other] : NULL;
+        (earlier->forward_lag != NULL) ? &earlier->forward_lag[3u * (embed_word)leaf] : earlier->lag_to_next;
+    const int *const came = (earlier->backward_lag != NULL) ? &earlier->backward_lag[3u * (embed_word)leaf] : NULL;
+    const int *const back = (later->backward_lag != NULL) ? &later->backward_lag[3u * (embed_word)other] : NULL;
+    const int *const onward = (later->forward_lag != NULL) ? &later->forward_lag[3u * (embed_word)other] : NULL;
     const int other_lag[3] = {(back != NULL) ? back[0] : -lag[0], (back != NULL) ? back[1] : -lag[1],
                               (back != NULL) ? back[2] : -lag[2]};
     const long long ahead = (long long)((later->step_back != 0u) ? later->step_back : 1u);
@@ -532,7 +528,7 @@ static unsigned int cast_touched(const EngineBuffers *buffers, const TreeFrame *
     const unsigned int *const labels = buffers->labels[1];
     const int *const leaf_at_peak = buffers->leaf_at_peak[1];
     const int *const lag =
-        (earlier->forward_lag != NULL) ? &earlier->forward_lag[3u * (size_t)leaf] : earlier->lag_to_next;
+        (earlier->forward_lag != NULL) ? &earlier->forward_lag[3u * (embed_word)leaf] : earlier->lag_to_next;
     unsigned int met = 0u;
     const unsigned int triple_first = (earlier->triple_start != NULL) ? earlier->triple_start[leaf] : 0u;
     const unsigned int triple_end = (earlier->triple_start != NULL) ? earlier->triple_start[leaf + 1u] : 0u;
@@ -577,23 +573,26 @@ static unsigned int cast_touched(const EngineBuffers *buffers, const TreeFrame *
 static int cast_triples(EngineBuffers *buffers, TreeFrame *earlier, const TreeFrame *later)
 {
     int *const leaf_at_peak = buffers->leaf_at_peak[1];
-    unsigned int *const counts = (unsigned int *)platform_cell_cleared(
-        (size_t)later->leaf_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const largest_shared = (unsigned int *)platform_cell_cleared(
-        (size_t)later->leaf_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const stamp = (unsigned int *)platform_cell_cleared(
-        (size_t)later->leaf_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const touched = (unsigned int *)platform_cell_taken(
-        ((size_t)later->leaf_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    unsigned int *const sort_scratch = (unsigned int *)platform_cell_taken(
-        ((size_t)later->leaf_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const counts =
+        (unsigned int *)platform_cell_cleared((embed_word)later->leaf_count + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const largest_shared =
+        (unsigned int *)platform_cell_cleared((embed_word)later->leaf_count + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const stamp =
+        (unsigned int *)platform_cell_cleared((embed_word)later->leaf_count + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const touched =
+        (unsigned int *)platform_cell_taken(((embed_word)later->leaf_count + 1u) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const sort_scratch =
+        (unsigned int *)platform_cell_taken(((embed_word)later->leaf_count + 1u) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // The starts, the after and the shared become the triples of the frame, and they last until the frame goes back.
     // No call below the caller holds that life: the persistent tier
-    unsigned int *const starts = (unsigned int *)platform_cell_cleared(
-        (size_t)earlier->leaf_count + 2u, sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_PERSISTENT);
+    unsigned int *const starts =
+        (unsigned int *)platform_cell_cleared((embed_word)earlier->leaf_count + 2u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int ok = (counts != NULL) && (largest_shared != NULL) && (stamp != NULL) && (touched != NULL) &&
              (sort_scratch != NULL) && (starts != NULL);
     for (unsigned int leaf = 0u; (ok != 0) && (leaf < later->leaf_count); leaf += 1u)
@@ -601,18 +600,18 @@ static int cast_triples(EngineBuffers *buffers, TreeFrame *earlier, const TreeFr
         leaf_at_peak[later->peaks[leaf]] = (int)leaf;
     }
     // The first pass counts the triples of each leaf. The after and the shared take their cells one time at the sum
-    size_t total = 0u;
+    embed_word total = 0u;
     for (unsigned int leaf = 0u; (ok != 0) && (leaf < earlier->leaf_count); leaf += 1u)
     {
         const unsigned int met =
             cast_touched(buffers, earlier, leaf, leaf + 1u, counts, largest_shared, stamp, touched);
         starts[leaf + 1u] = met;
-        total += (size_t)met;
+        total += (embed_word)met;
     }
     if (ok != 0)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = stamp,
-                   .bytes = ((size_t)later->leaf_count + 1u) * sizeof(unsigned int), .val = 0);
+                   .bytes = ((embed_word)later->leaf_count + 1u) * sizeof(unsigned int), .val = 0);
     }
     unsigned int *const after = (unsigned int *)platform_cell_taken(
         (total + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
@@ -626,7 +625,7 @@ static int cast_triples(EngineBuffers *buffers, TreeFrame *earlier, const TreeFr
             cast_touched(buffers, earlier, leaf, leaf + 1u, counts, largest_shared, stamp, touched);
         // the leaves met in their order, by the sort of MMgr, a merge through the scratch cell
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = touched, .bytes = sizeof(unsigned int), .scratch = sort_scratch,
-                         .count = (size_t)met, .order = cast_touched_order);
+                         .count = (embed_word)met, .order = cast_touched_order);
         for (unsigned int step = 0u; (ok != 0) && (step < met); step += 1u)
         {
             after[retained] = touched[step];
@@ -678,7 +677,7 @@ static void object_center(const TreeFrame *frame, unsigned int object, long long
         voxels += (unsigned long long)frame->sizes[leaf];
         for (unsigned int axis = 0u; axis < 3u; axis += 1u)
         {
-            sums[axis] += frame->sums[(3u * (size_t)leaf) + axis];
+            sums[axis] += frame->sums[(3u * (embed_word)leaf) + axis];
         }
     }
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
@@ -752,9 +751,9 @@ static int still_triples(EngineBuffers *buffers, TreeFrame *earlier, const TreeF
     platform_cell_released(earlier->triple_still, platform_place_g_program_owner);
     // The still triples last past this call with the frame, until the frame goes back. No call below the caller
     // holds that life: the persistent tier
-    earlier->triple_still = (unsigned int *)platform_cell_cleared((size_t)earlier->triple_count + 1u,
-                                                                  sizeof(unsigned int), platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_PERSISTENT);
+    earlier->triple_still =
+        (unsigned int *)platform_cell_cleared((embed_word)earlier->triple_count + 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int ok = (earlier->triple_still != NULL) ? 1 : 0;
     for (unsigned int leaf = 0u; (ok != 0) && (leaf < later->leaf_count); leaf += 1u)
     {
@@ -772,8 +771,8 @@ static int still_triples(EngineBuffers *buffers, TreeFrame *earlier, const TreeF
             long long step[3];
             for (unsigned int axis = 0u; axis < 3u; axis += 1u)
             {
-                const unsigned long long mine = earlier->sums[(3u * (size_t)leaf) + axis];
-                const unsigned long long theirs = later->sums[(3u * (size_t)other) + axis];
+                const unsigned long long mine = earlier->sums[(3u * (embed_word)leaf) + axis];
+                const unsigned long long theirs = later->sums[(3u * (embed_word)other) + axis];
                 const long long from = (long long)(((mine * 2ULL) + own_voxels) / (own_voxels * 2ULL));
                 const long long to = (long long)(((theirs * 2ULL) + other_voxels) / (other_voxels * 2ULL));
                 step[axis] = to - from;

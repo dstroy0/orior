@@ -39,7 +39,7 @@ extern "C"
      * @warning Must be a pure function of the two positions for the duration of a call. The engine reads the same
      *          position more than once, and assumes that the answer does not move under it.
      */
-    typedef int (*OriorSameAt)(const void *field, size_t corpus_at, size_t needle_at);
+    typedef int (*OriorSameAt)(const void *field, embed_word corpus_at, embed_word needle_at);
 
     /**
      * @brief A field of any symbol type, reached only through equality.
@@ -52,15 +52,15 @@ extern "C"
      */
     typedef struct
     {
-        OriorSameAt same;  /**< Equality oracle. Never null. */
-        const void *field; /**< Passed to the oracle untouched, never dereferenced here [BORROWS]. May
-                            *   be null ONLY where the ORACLE does not dereference it either: an oracle
-                            *   that reaches its data some other way. The engine never uses it. "if
-                            *   unused" reads as a condition always met, and the condition is on the
-                            *   oracle. A null to an oracle that reads it faults inside the oracle,
-                            *   where the engine cannot see it. */
-        size_t alignments; /**< Positions that can host the pattern. Non-zero. */
-        size_t needle_len; /**< Positions the pattern contains. Non-zero. */
+        OriorSameAt same;      /**< Equality oracle. Never null. */
+        const void *field;     /**< Passed to the oracle untouched, never dereferenced here [BORROWS]. May
+                                *   be null ONLY where the ORACLE does not dereference it either: an oracle
+                                *   that reaches its data some other way. The engine never uses it. "if
+                                *   unused" reads as a condition always met, and the condition is on the
+                                *   oracle. A null to an oracle that reads it faults inside the oracle,
+                                *   where the engine cannot see it. */
+        embed_word alignments; /**< Positions that can host the pattern. Non-zero. */
+        embed_word needle_len; /**< Positions the pattern contains. Non-zero. */
     } OriorField;
 
     /**
@@ -170,7 +170,7 @@ extern "C"
                                            *   dereference it either: an oracle that reaches its data
                                            *   some other way. A null to an oracle that reads it faults
                                            *   inside the oracle, and the engine cannot see that. */
-        size_t length;                    /**< Positions to project. Non-zero. */
+        embed_word length;                /**< Positions to project. Non-zero. */
         embed_u8 *ranks;                  /**< One rarity rank per position, written whole [BORROWS]. */
         embed_u32 *class_of_position;     /**< Which class each position fell in, one entry per position,
                                            *   written during the call [BORROWS]. */
@@ -178,9 +178,9 @@ extern "C"
                                            *   written during the call [BORROWS]. */
         embed_u32 *rarity_place_of_class; /**< Where each class sits in the rarity order, indexed by the
                                            *   class, written during the call [BORROWS]. */
-        size_t classes_length;            /**< Entries each of the three above contains. Must reach
+        embed_word classes_length;        /**< Entries each of the three above contains. Must reach
                                            *   `length`, since every position can be its own class. */
-        size_t *distinct;                 /**< Where the call writes the class count, or NULL [BORROWS]. */
+        embed_word *distinct;             /**< Where the call writes the class count, or NULL [BORROWS]. */
     } OriorFieldProjection;
 
     int orior_field_project(const OriorFieldProjection *args);
@@ -214,8 +214,8 @@ extern "C"
         const void *field;                /**< Passed to the oracle untouched, never dereferenced here
                                            *   [BORROWS]. May be null ONLY where the oracle reaches its
                                            *   data some other way. */
-        size_t corpus_length;             /**< Corpus positions, at joint `0` onward. Non-zero. */
-        size_t needle_length;             /**< Needle positions, at joint `corpus_length` onward.
+        embed_word corpus_length;         /**< Corpus positions, at joint `0` onward. Non-zero. */
+        embed_word needle_length;         /**< Needle positions, at joint `corpus_length` onward.
                                            *   Non-zero, and no longer than `corpus_length`. */
         embed_u8 *corpus_ranks;           /**< `corpus_length` ranks for the corpus side [BORROWS]. */
         embed_u8 *needle_ranks;           /**< `needle_length` ranks for the needle side [BORROWS]. */
@@ -225,10 +225,10 @@ extern "C"
                                            *   class, written during the call [BORROWS]. */
         embed_u32 *rarity_place_of_class; /**< Where each class sits in the one rarity order, indexed by
                                            *   the class, written during the call [BORROWS]. */
-        size_t classes_length;            /**< Entries each of the three above contains. Must reach
+        embed_word classes_length;        /**< Entries each of the three above contains. Must reach
                                            *   `corpus_length + needle_length`, since every joint
                                            *   position can be its own class. */
-        size_t *distinct;                 /**< Where the call writes the class count over the JOINT
+        embed_word *distinct;             /**< Where the call writes the class count over the JOINT
                                            *   field, or NULL [BORROWS]. */
     } OriorFieldPairProjection;
 
@@ -257,7 +257,7 @@ extern "C"
      *
      * @note Errors, and writes nothing, where `args` or any pointer but `distinct` is null, or where either length is
      *       zero. It also errors where `needle_length` exceeds `corpus_length`, or where the joint length
-     *       `corpus_length + needle_length` would wrap `size_t`. It errors where that joint length exceeds
+     *       `corpus_length + needle_length` would wrap `embed_word`. It errors where that joint length exceeds
      *       `UINT32_MAX`, because class labels are 32 bit positions and a wider field would alias two of them onto one
      *       label. Last, it errors where `classes_length` does not reach the joint length. The return value is the
      *       whole report, as it is for orior_field_project.

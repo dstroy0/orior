@@ -60,10 +60,11 @@ static unsigned int ed25519_digit(char digit)
 }
 
 // the hex `text` as bytes into `bytes`: how many
-static size_t ed25519_bytes_of(const char *text, unsigned char *bytes)
+static embed_word ed25519_bytes_of(const char *text, unsigned char *bytes)
 {
-    const size_t count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) / 2u;
-    for (size_t at = 0u; at < count; at += 1u)
+    const embed_word count =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) / 2u;
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         // two hex digits make one byte
         bytes[at] = (unsigned char)((ed25519_digit(text[2u * at]) << 4u) | ed25519_digit(text[(2u * at) + 1u]));
@@ -109,7 +110,7 @@ int program_main(int argc, char **argv)
     {
         (void)ed25519_bytes_of(s_vectors[at].seed, seed);
         (void)ed25519_bytes_of(s_vectors[at].public_key, public_key);
-        const size_t length = ed25519_bytes_of(s_vectors[at].message, message);
+        const embed_word length = ed25519_bytes_of(s_vectors[at].message, message);
         (void)ed25519_bytes_of(s_vectors[at].signature, signature);
         ed25519_public_of(seed, made);
         ed25519_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = made, .other = public_key, .bytes = sizeof(made)) == 0,
@@ -139,7 +140,7 @@ int program_main(int argc, char **argv)
         signature[32u + at] = (unsigned char)(sum & 0xffu);
         carry = sum >> 8u;
     }
-    const size_t length = ed25519_bytes_of(s_vectors[2].message, message);
+    const embed_word length = ed25519_bytes_of(s_vectors[2].message, message);
     ed25519_check(!ed25519_verify(public_key, message, length, signature),
                   "a signature with L added to its S is refused, no second form of it verifying");
     VerbaLinea line = {s_line_bytes, sizeof(s_line_bytes), 0ULL, NULL, NULL, 0ULL};

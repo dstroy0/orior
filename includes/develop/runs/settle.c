@@ -149,7 +149,7 @@ EMBED_INLINE int query_leaf_settled(const SettleCtx *args)
     const unsigned char *const tree = platform_file_mapped(args->what, &tree_size);
     const int same = (tree != NULL) && (tree_size == stored_size) &&
                      ((tree_size == 0ULL) ||
-                      (memor.cmp(&(MemoriaCfg){.src = tree, .other = stored, .bytes = (size_t)stored_size}) == 0));
+                      (memor.cmp(&(MemoriaCfg){.src = tree, .other = stored, .bytes = (embed_word)stored_size}) == 0));
     int refused = 0;
     if (!same)
     {
@@ -218,8 +218,8 @@ EMBED_INLINE int query_filed_settled(const SettleCtx *args)
         mmgr_line_put(args->err_msg, command_line_message("settle.filed-names-do-not-fit"));
         return 0;
     }
-    // a cell of the temporary tier fits half the address space, whose bytes a size_t counts
-    memor.set(&(MemoriaCfg){.dst = filed, .val = 0, .bytes = (size_t)bytes});
+    // a cell of the temporary tier fits half the address space, whose bytes an embed_word counts
+    memor.set(&(MemoriaCfg){.dst = filed, .val = 0, .bytes = (embed_word)bytes});
     unsigned int names = 0u;
     at = 0ULL;
     while ((names < count) && qry_member_read(&at, &record))

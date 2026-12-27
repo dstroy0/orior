@@ -501,13 +501,14 @@ unsigned int reddo2d_pack_rects_put(const Reddo2dPackRectsCfg *args)
         return answer;
     }
     // The count widens before the products. The boxes of a pack are far below 2^28, and the slots of a page fit a size
-    const size_t orders = (size_t)args->count * sizeof(PackOrder);
-    const size_t places = (size_t)args->count * sizeof(PackPlace);
-    const size_t slots = (size_t)SKYLINE_SLOTS(pack.most[0] + pack.padding[0]) * sizeof(embed_u16);
+    const embed_word orders = (embed_word)args->count * sizeof(PackOrder);
+    const embed_word places = (embed_word)args->count * sizeof(PackPlace);
+    const embed_word slots = (embed_word)SKYLINE_SLOTS(pack.most[0] + pack.padding[0]) * sizeof(embed_u16);
     pack.ground =
         (PackGround){.height = pack.most[1] - (2u * pack.edge[1]), .padding = {pack.padding[0], pack.padding[1]}};
-    const size_t bits =
-        (pack.masks != 0u) ? ((size_t)pack.ground.height * PACK_GROUND_STRIDE(pack.most[0]) * sizeof(embed_u64)) : 0u;
+    const embed_word bits =
+        (pack.masks != 0u) ? ((embed_word)pack.ground.height * PACK_GROUND_STRIDE(pack.most[0]) * sizeof(embed_u64))
+                           : 0u;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
         bits + ((PACK_ORDERS + 1u) * orders) + (2u * places) + (3u * slots), args->owner);
     if (cell == NULL)

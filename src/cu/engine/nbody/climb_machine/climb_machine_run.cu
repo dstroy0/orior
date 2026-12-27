@@ -41,14 +41,15 @@ extern "C" const unsigned int *climb_machine_labels(const ClimbMachine *machine,
     const unsigned int resident = (unsigned int)(machine->scratch_frame[1] == frame);
     const unsigned int has = (unsigned int)((frame != CLIMB_MACHINE_EMPTY) && ((machine->scratch_frame[0] == frame) ||
                                                                                (machine->scratch_frame[1] == frame)));
-    return (has != 0u) ? &machine->scratch_labels[(size_t)resident * (size_t)machine->geometry.voxels] : NULL;
+    return (has != 0u) ? &machine->scratch_labels[(embed_word)resident * (embed_word)machine->geometry.voxels] : NULL;
 }
 
 extern "C" const unsigned long long *climb_machine_positive(const ClimbMachine *machine, unsigned int frame)
 {
     const unsigned int resident = (machine != NULL) ? machine_resident_of(machine, frame) : CLIMB_MACHINE_EMPTY;
-    return (resident == CLIMB_MACHINE_EMPTY) ? NULL
-                                             : &machine->positive[(size_t)resident * (size_t)machine->geometry.words];
+    return (resident == CLIMB_MACHINE_EMPTY)
+               ? NULL
+               : &machine->positive[(embed_word)resident * (embed_word)machine->geometry.words];
 }
 
 extern "C" int climb_machine_pend(ClimbMachine *machine, const ClimbMachinePair *pair)
@@ -81,9 +82,9 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
         return 1;
     }
     const MachineGeometry geometry = machine->geometry;
-    const size_t sides = 2u * (size_t)pairs;
-    size_t climbers = 0u;
-    size_t entries = 0u;
+    const embed_word sides = 2u * (embed_word)pairs;
+    embed_word climbers = 0u;
+    embed_word entries = 0u;
     for (unsigned int pair = 0u; pair < pairs; pair += 1u)
     {
         ClimbMachinePair pending_pair;
@@ -103,15 +104,15 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
             {
                 return 0;
             }
-            climbers += (size_t)machine->resident_leaves[resident];
-            entries += (size_t)leaf_bundles[machine->resident_leaves[resident]];
+            climbers += (embed_word)machine->resident_leaves[resident];
+            entries += (embed_word)leaf_bundles[machine->resident_leaves[resident]];
             for (unsigned int leaf = 0u; (contact_start != NULL) && (leaf < machine->resident_leaves[resident]);
                  leaf += 1u)
             {
                 for (unsigned int contact = contact_start[leaf]; contact < contact_start[leaf + 1u]; contact += 1u)
                 {
                     const unsigned int near = machine->resident_contacts[resident][contact];
-                    entries += (size_t)(leaf_bundles[near + 1u] - leaf_bundles[near]);
+                    entries += (embed_word)(leaf_bundles[near + 1u] - leaf_bundles[near]);
                 }
             }
         }
@@ -125,7 +126,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
     }
     if ((ok != 0) && (climbers + 1u > machine->climber_capacity))
     {
-        const size_t capacity = climbers + (climbers / 2u) + 1u;
+        const embed_word capacity = climbers + (climbers / 2u) + 1u;
         ok = ok && machine_grow((void **)&machine->climber_side, (void **)&machine->device_climber_side,
                                 capacity * sizeof(unsigned int));
         ok = ok && machine_grow((void **)&machine->climber_peak, (void **)&machine->device_climber_peak,
@@ -144,7 +145,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
     }
     if ((ok != 0) && (entries + 1u > machine->entry_capacity))
     {
-        const size_t capacity = entries + (entries / 2u) + 1u;
+        const embed_word capacity = entries + (entries / 2u) + 1u;
         ok = ok && machine_grow((void **)&machine->entry_first, (void **)&machine->device_entry_first,
                                 capacity * sizeof(unsigned int));
         ok = ok && machine_grow((void **)&machine->entry_end, (void **)&machine->device_entry_end,
@@ -181,7 +182,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
             const unsigned int *const peaks = (side == 0u) ? pending->earlier_peaks : pending->later_peaks;
             const unsigned int *const leaf_bundles = machine->resident_leaf_bundles[own];
             const unsigned int *const contact_start = machine->resident_contact_start[own];
-            const unsigned int run_base = (unsigned int)((size_t)own * machine->run_capacity);
+            const unsigned int run_base = (unsigned int)((embed_word)own * machine->run_capacity);
             machine->side_residents[2u * index] = own;
             machine->side_residents[(2u * index) + 1u] = (side == 0u) ? later : earlier;
             for (unsigned int leaf = 0u; leaf < machine->resident_leaves[own]; leaf += 1u)

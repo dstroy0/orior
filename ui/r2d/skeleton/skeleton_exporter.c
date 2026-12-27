@@ -431,15 +431,15 @@ void r2d_skeleton_exporter_straightened(const R2dSkeletonExporterCfg *args)
 static void exporter_warnings_kept(PlatformText *notes)
 {
     const char *const bytes = platform_text_bytes(notes);
-    const size_t size = (bytes != NULL) ? (size_t)platform_text_size(notes) : 0u;
-    size_t kept = 0u;
+    const embed_word size = (bytes != NULL) ? (embed_word)platform_text_size(notes) : 0u;
+    embed_word kept = 0u;
     s_exporter.warnings_count = 0u;
     while ((kept < size) && (s_exporter.warnings_count < EXPORTER_WARNINGS))
     {
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = bytes + kept, .cap = size - kept, .byte = '\n');
         // the end lies after the bytes that are kept
-        const size_t next = (end != NULL) ? ((size_t)(end - bytes) + 1u) : size;
+        const embed_word next = (end != NULL) ? ((embed_word)(end - bytes) + 1u) : size;
         if (next >= sizeof(s_exporter.warnings))
         {
             break;
@@ -733,7 +733,7 @@ static void exporter_saved(int packs)
     char path[PATH_MAX_LEN];
     VerbaLinea line = mmgr_line_over(path, sizeof(path));
     mmgr_line_put(&line, s_exporter.picked);
-    const size_t end = sizeof(s_settings_end) - 1u;
+    const embed_word end = sizeof(s_settings_end) - 1u;
     const int ends =
         (line.at > end) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_exporter.picked + (line.at - end),
                                       .other = s_settings_end, .cap = sizeof(s_settings_end));

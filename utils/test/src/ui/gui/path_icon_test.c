@@ -5,9 +5,9 @@
 // A raster with no size, past the most, or not a square is a refusal. The pair for a window has the two sides that the
 // systems take
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/reddo/icon/reddo_icon.h"
 #include "../../../../../includes/window/path_icon.h"
 #include "../../../../../includes/window/window_thread/window_thread_calls.h"
-#include "../../../../../includes/reddo/icon/reddo_icon.h"
 #include "../cli/cli_check.h"
 
 // the units of the square of the icon, 768 across
@@ -93,11 +93,11 @@ static void window_checked(void)
     }
     (void)drawn(ICON_LARGE, ICON_LARGE);
     cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = taskbar.pixels, .other = s_pixels,
-                         .bytes = (size_t)ICON_LARGE * ICON_LARGE * sizeof(Color)) == 0,
+                         .bytes = (embed_word)ICON_LARGE * ICON_LARGE * sizeof(Color)) == 0,
               "the icon of the taskbar is the icon at its side");
     (void)drawn(THREAD_ICON_SMALL, THREAD_ICON_SMALL);
     cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = title.pixels, .other = s_pixels,
-                         .bytes = (size_t)THREAD_ICON_SMALL * THREAD_ICON_SMALL * sizeof(Color)) == 0,
+                         .bytes = (embed_word)THREAD_ICON_SMALL * THREAD_ICON_SMALL * sizeof(Color)) == 0,
               "the icon of the title is the icon at its side");
     g_platform_guard->buf_release(title.pixels, g_view_owner);
 }

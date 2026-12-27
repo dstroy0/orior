@@ -11,7 +11,7 @@
 #define SHA256_BLOCK_BYTES 64u
 
 // the digest of the `bytes` bytes at `data` into `digest`
-void sha256(const void *data, size_t bytes, unsigned char digest[SHA256_BYTES]);
+void sha256(const void *data, embed_word bytes, unsigned char digest[SHA256_BYTES]);
 
 // the digest of the first `bits` bits at `data` into `digest`, each byte's bits read from its most significant down,
 // as FIPS 180-4 and the published vectors order them. A count that is a multiple of 8 gives what sha256 gives

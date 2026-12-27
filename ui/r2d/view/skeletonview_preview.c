@@ -248,7 +248,7 @@ static void preview_slider_draw(const SkeletonviewCtx *args)
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, s_preview_sliders[args->at]);
     mmgr_line_put(&line, " ");
-    const size_t word = line.at;
+    const embed_word word = line.at;
     // a value of a slider is from 0 to 2, and its hundredths are far inside an unsigned int
     const unsigned int hundredths = (unsigned int)arith_round_f32(value * 100.0f);
     mmgr_line_decimal(&line, hundredths / 100u, 1u);

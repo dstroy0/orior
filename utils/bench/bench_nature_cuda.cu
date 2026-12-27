@@ -30,7 +30,7 @@ namespace
 const unsigned LAG_LIMIT = 4096u;
 
 /** @brief Bytes read from each corpus. */
-const size_t SAMPLE_CAP = 2000000u;
+const embed_word SAMPLE_CAP = 2000000u;
 
 /**
  * @brief Histograms the differences of both languages at one lag per block.
@@ -41,7 +41,7 @@ const size_t SAMPLE_CAP = 2000000u;
  * @note Shared memory first, and global once at the end. A global atomic per byte over two million
  *       bytes and four thousand lags is sixteen billion round trips to memory. A shared atomic is not.
  */
-PLATFORM_DEVICE_KERNEL(histogram_lags, const unsigned char *seats, size_t length, unsigned *counts)
+PLATFORM_DEVICE_KERNEL(histogram_lags, const unsigned char *seats, embed_word length, unsigned *counts)
 #if defined(__CUDACC__)
 {
     __shared__ unsigned by_xor[256];
@@ -55,10 +55,10 @@ PLATFORM_DEVICE_KERNEL(histogram_lags, const unsigned char *seats, size_t length
     }
     __syncthreads();
 
-    if ((size_t)lag < length)
+    if ((embed_word)lag < length)
     {
-        const size_t pairs = length - lag;
-        for (size_t at = threadIdx.x; at < pairs; at += blockDim.x)
+        const embed_word pairs = length - lag;
+        for (embed_word at = threadIdx.x; at < pairs; at += blockDim.x)
         {
             const unsigned char left = seats[at];
             const unsigned char right = seats[at + lag];
@@ -68,7 +68,7 @@ PLATFORM_DEVICE_KERNEL(histogram_lags, const unsigned char *seats, size_t length
     }
     __syncthreads();
 
-    unsigned *const out = &counts[(size_t)blockIdx.x * 512u];
+    unsigned *const out = &counts[(embed_word)blockIdx.x * 512u];
     for (unsigned bin = threadIdx.x; bin < 256u; bin += blockDim.x)
     {
         out[bin] = by_xor[bin];
@@ -93,11 +93,11 @@ struct Reading
  * @param[in] length How many bytes.
  * @return           Best grip and where it sat, per language.
  */
-Reading sweep(const unsigned char *seats, size_t length)
+Reading sweep(const unsigned char *seats, embed_word length)
 {
     embed_u64 marginal[256];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         marginal[seats[at]] += 1u;
     }
@@ -107,16 +107,16 @@ Reading sweep(const unsigned char *seats, size_t length)
     unsigned char *device_seats = nullptr;
     unsigned *device_counts = nullptr;
     (void)platform_device_room_taken(length, platform_place_g_program_owner, 1, (void **)&device_seats);
-    (void)platform_device_room_taken((size_t)LAG_LIMIT * 512u * sizeof(unsigned), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken((embed_word)LAG_LIMIT * 512u * sizeof(unsigned), platform_place_g_program_owner, 1,
                                      (void **)&device_counts);
     (void)platform_device_crossed_into(device_seats, seats, length);
-    (void)platform_device_filled(device_counts, (unsigned char)(0), (size_t)LAG_LIMIT * 512u * sizeof(unsigned));
+    (void)platform_device_filled(device_counts, (unsigned char)(0), (embed_word)LAG_LIMIT * 512u * sizeof(unsigned));
 
     PLATFORM_DEVICE_LAUNCH(histogram_lags, LAG_LIMIT, 256, 0u, device_seats, length, device_counts);
     (void)platform_device_waited();
 
     // the counts of every lag, static for their size; one sweep reads them at a time
-    static unsigned counts[(size_t)LAG_LIMIT * 512u];
+    static unsigned counts[(embed_word)LAG_LIMIT * 512u];
     (void)platform_device_crossed_out(counts, device_counts, sizeof(counts));
     platform_device_given(device_seats, platform_place_g_program_owner);
     platform_device_given(device_counts, platform_place_g_program_owner);
@@ -124,11 +124,11 @@ Reading sweep(const unsigned char *seats, size_t length)
     Reading out = {0.0, 0.0, 0u, 0u};
     for (unsigned lag = 1u; lag <= LAG_LIMIT; lag += 1u)
     {
-        if ((size_t)lag >= length)
+        if ((embed_word)lag >= length)
         {
             break;
         }
-        const unsigned *const row = &counts[(size_t)(lag - 1u) * 512u];
+        const unsigned *const row = &counts[(embed_word)(lag - 1u) * 512u];
         embed_u64 wide_xor[256];
         embed_u64 wide_add[256];
         for (unsigned bin = 0u; bin < 256u; bin += 1u)
@@ -155,9 +155,9 @@ Reading sweep(const unsigned char *seats, size_t length)
 }
 
 /** @brief Builds a sequence one language reads exactly and the other cannot. */
-size_t built_control(unsigned char *out, int additive, size_t length, unsigned period)
+embed_word built_control(unsigned char *out, int additive, embed_word length, unsigned period)
 {
-    size_t made = 0u;
+    embed_word made = 0u;
 
     unsigned char block[64];
     embed_u32 state = 20260908u;
@@ -236,11 +236,11 @@ int program_main(int argc, char **argv)
     {
         const unsigned designed = 8u;
         unsigned char *const made = g_stream;
-        const size_t made_size = built_control(made, additive, SAMPLE_CAP, designed);
+        const embed_word made_size = built_control(made, additive, SAMPLE_CAP, designed);
 
         embed_u64 marginal[256];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
-        for (size_t at = 0u; at < made_size; at += 1u)
+        for (embed_word at = 0u; at < made_size; at += 1u)
         {
             marginal[made[at]] += 1u;
         }
@@ -249,8 +249,8 @@ int program_main(int argc, char **argv)
         embed_u64 by_add[256];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = by_xor, .bytes = sizeof(by_xor), .val = 0);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = by_add, .bytes = sizeof(by_add), .val = 0);
-        const size_t pairs = made_size - designed;
-        for (size_t at = 0u; at < pairs; at += 1u)
+        const embed_word pairs = made_size - designed;
+        for (embed_word at = 0u; at < pairs; at += 1u)
         {
             by_xor[made[at] ^ made[at + designed]] += 1u;
             by_add[(unsigned char)(made[at] - made[at + designed])] += 1u;
@@ -286,7 +286,7 @@ int program_main(int argc, char **argv)
             continue;
         }
         unsigned char *const body = g_stream;
-        const size_t read = platform_file_read_items(body, 1u, SAMPLE_CAP, handle);
+        const embed_word read = platform_file_read_items(body, 1u, SAMPLE_CAP, handle);
         platform_file_close(handle);
         if (read < 100000u)
         {
@@ -295,16 +295,16 @@ int program_main(int argc, char **argv)
 
         // the name of the file past its last folder, and before its last dot, 34 characters at most
         const char *label = argv[at];
-        const size_t named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = label, .cap = ~(size_t)0);
+        const embed_word named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = label, .cap = ~(embed_word)0);
         const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = label, .cap = named, .byte = '/');
         const char *const backslash =
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = label, .cap = named, .byte = '\\');
         const char *const folder =
             ((slash != nullptr) && ((backslash == nullptr) || (slash > backslash))) ? slash : backslash;
         label = (folder != nullptr) ? folder + 1u : label;
-        const size_t rest = named - (size_t)(label - argv[at]);
+        const embed_word rest = named - (embed_word)(label - argv[at]);
         const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = label, .cap = rest, .byte = '.');
-        const size_t retained = (dot != nullptr) ? (size_t)(dot - label) : rest;
+        const embed_word retained = (dot != nullptr) ? (embed_word)(dot - label) : rest;
         const int shown = (int)((retained < 34u) ? retained : 34u);
 
         const Reading found = sweep(body, read);
@@ -312,7 +312,7 @@ int program_main(int argc, char **argv)
         {
             char piece_1[64];
             VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
-            mmgr_line_put_max(&piece_1_line, label, (size_t)(shown));
+            mmgr_line_put_max(&piece_1_line, label, (embed_word)(shown));
             (void)mmgr_line_finish(&piece_1_line);
             mmgr_line_put_columns(platform_line_out(), piece_1, 34u);
         }

@@ -77,7 +77,7 @@ static void linux_pad_state_read(int descriptor, const GamepadEvdev *evdev, Game
             const unsigned short type = LINUX_PAD_EV_KEY;
             const unsigned short key = (unsigned short)code;
             const int value = 1;
-            unsigned char *const event = events + ((size_t)count * GAMEPAD_EVDEV_EVENT_BYTES) + time_bytes;
+            unsigned char *const event = events + ((embed_word)count * GAMEPAD_EVDEV_EVENT_BYTES) + time_bytes;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event, .src = &type, .bytes = 2u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event + 2, .src = &key, .bytes = 2u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event + 4, .src = &value, .bytes = 4u);
@@ -92,7 +92,7 @@ static void linux_pad_state_read(int descriptor, const GamepadEvdev *evdev, Game
         {
             const unsigned short type = LINUX_PAD_EV_ABSOLUTE;
             const unsigned short axis = (unsigned short)code;
-            unsigned char *const event = events + ((size_t)count * GAMEPAD_EVDEV_EVENT_BYTES) + time_bytes;
+            unsigned char *const event = events + ((embed_word)count * GAMEPAD_EVDEV_EVENT_BYTES) + time_bytes;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event, .src = &type, .bytes = 2u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event + 2, .src = &axis, .bytes = 2u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event + 4, .src = &facts[0], .bytes = 4u);
@@ -112,8 +112,8 @@ static void linux_pad_joined(const char *name)
         return;
     }
     char path[LINUX_PAD_PATH_BYTES] = LINUX_PAD_FOLDER "/";
-    const size_t folder = sizeof(LINUX_PAD_FOLDER);
-    const size_t length =
+    const embed_word folder = sizeof(LINUX_PAD_FOLDER);
+    const embed_word length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = LINUX_PAD_PATH_BYTES - folder - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + folder, .src = name, .bytes = length);
     const int descriptor = kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_NONBLOCK | KERNEL_O_CLOEXEC, 0);
@@ -222,8 +222,8 @@ static void linux_pads_noticed(void)
     kernel_ssize got = kernel_read(s_pads.notify, notices, sizeof(notices));
     while (got > 0)
     {
-        size_t at = 0u;
-        while ((at + sizeof(KernelNotice)) <= (size_t)got)
+        embed_word at = 0u;
+        while ((at + sizeof(KernelNotice)) <= (embed_word)got)
         {
             const KernelNotice *const notice = (const KernelNotice *)(void *)(notices + at);
             const unsigned int handle = (notice->len > 0u) ? linux_pad_number(notice->name) : 0u;

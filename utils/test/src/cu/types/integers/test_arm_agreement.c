@@ -22,7 +22,7 @@
  *
  * @warning This is a negative control and it is expected to FAIL before the repair it accompanies.
  *          On a kernel where choose_offsets clamps a zero length needle to needle_len - 1u, that
- *          expression wraps to SIZE_MAX on size_t and the arms read far outside both pointers. The
+ *          expression wraps to MMGR_WORD_MAX on embed_word and the arms read far outside both pointers. The
  *          run may crash and not print a row, and a crash here is the finding.
  */
 
@@ -38,7 +38,7 @@
 
 /* The lengths under test. Zero and one are the bounds this driver exists for. The rest are ordinary
  * lengths present, a failure at a bound is distinguishable from an arm that is simply broken. */
-static const size_t AGREEMENT_LENGTHS[] = {0u, 1u, 2u, 3u, 4u, 16u, 64u};
+static const embed_word AGREEMENT_LENGTHS[] = {0u, 1u, 2u, 3u, 4u, 16u, 64u};
 
 static unsigned failures = 0u;
 
@@ -50,11 +50,11 @@ static unsigned failures = 0u;
  * @note A small alphabet makes anchor agreement common. The arms actually reach their verify
  *       step instead of refuting on the first probe everywhere.
  */
-static void fill_corpus(embed_u8 *corpus, size_t corpus_len)
+static void fill_corpus(embed_u8 *corpus, embed_word corpus_len)
 {
     embed_u64 state = 0x9E3779B97F4A7C15uLL;
 
-    for (size_t at = 0u; at < corpus_len; at += 1u)
+    for (embed_word at = 0u; at < corpus_len; at += 1u)
     {
         state ^= state << 13;
         state ^= state >> 7;
@@ -71,7 +71,7 @@ static void fill_corpus(embed_u8 *corpus, size_t corpus_len)
  * @param[in] measured What the arm returned.
  * @param[in] expected What the naive arm returned.
  */
-static void grade(const char *what, size_t measured, size_t expected)
+static void grade(const char *what, embed_word measured, embed_word expected)
 {
     const int agrees = (measured == expected);
 
@@ -133,11 +133,11 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    for (size_t which = 0u; which < (sizeof AGREEMENT_LENGTHS / sizeof AGREEMENT_LENGTHS[0]); which += 1u)
+    for (embed_word which = 0u; which < (sizeof AGREEMENT_LENGTHS / sizeof AGREEMENT_LENGTHS[0]); which += 1u)
     {
-        const size_t needle_len = AGREEMENT_LENGTHS[which];
+        const embed_word needle_len = AGREEMENT_LENGTHS[which];
         const embed_u8 *const needle = corpus + AGREEMENT_NEEDLE_AT;
-        const size_t expected = orior_naive(corpus, AGREEMENT_CORPUS_BYTES, needle, needle_len);
+        const embed_word expected = orior_naive(corpus, AGREEMENT_CORPUS_BYTES, needle, needle_len);
         char label[64];
 
         {
@@ -184,12 +184,12 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    grade("orior_choose is naive", (size_t)(orior_choose(NULL) == orior_naive), 1u);
-    grade("orior_anchors_for", orior_anchors_for(NULL), (size_t)ORIOR_ANCHORS);
+    grade("orior_choose is naive", (embed_word)(orior_choose(NULL) == orior_naive), 1u);
+    grade("orior_anchors_for", orior_anchors_for(NULL), (embed_word)ORIOR_ANCHORS);
 
     {
         const embed_u8 *const needle = corpus + AGREEMENT_NEEDLE_AT;
-        const size_t expected = orior_naive(corpus, AGREEMENT_CORPUS_BYTES, needle, 16u);
+        const embed_word expected = orior_naive(corpus, AGREEMENT_CORPUS_BYTES, needle, 16u);
 
         grade("orior_run on a null plan", orior_run(NULL, corpus, AGREEMENT_CORPUS_BYTES, needle, 16u), expected);
     }

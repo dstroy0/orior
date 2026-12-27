@@ -83,7 +83,7 @@ static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 static int s_refused;
 
-static void *persistent_refused(size_t size, const CellOwner *owner)
+static void *persistent_refused(embed_word size, const CellOwner *owner)
 {
     return s_refused ? NULL : pool_guard()->persistent_buf_alloc(size, owner);
 }

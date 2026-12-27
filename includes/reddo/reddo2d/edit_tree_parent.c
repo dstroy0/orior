@@ -14,16 +14,16 @@
 #define PARENT_ADDS 256u
 
 // 1 where `name` is the chain `front` of `length` bytes, or a chain under it
-static int parent_under(const char *name, const char *front, size_t length)
+static int parent_under(const char *name, const char *front, embed_word length)
 {
     return (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name, .other = front, .cap = REDDO2D_CHAIN_BYTES) !=
             EMBED_FALSE) &&
            ((name[length] == '\0') || (name[length] == '.'));
 }
 
-int edit_chain_vacant(const Reddo2dSkeleton *skeleton, const char *name, const char *from, size_t from_length)
+int edit_chain_vacant(const Reddo2dSkeleton *skeleton, const char *name, const char *from, embed_word from_length)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = REDDO2D_CHAIN_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = REDDO2D_CHAIN_BYTES});
     int vacant = 1;
     for (unsigned int at = 0u; vacant && (at < skeleton->count.bones); at += 1u)
     {
@@ -61,7 +61,7 @@ static int parent_named(const TreeNames *names, const char *from, char *made)
 {
     const Reddo2dEditTreeCfg *const args = names->args;
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    const size_t length = tree_names_length(from);
+    const embed_word length = tree_names_length(from);
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = from, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
     const char *const link = (dot != NULL) ? (dot + 1) : from;
@@ -140,7 +140,7 @@ static int parent_nodes_named(TreeNames *names)
 static void parent_bone_put(TreeNames *names, StatementLine line, unsigned int bone)
 {
     const Reddo2dEditTreeCfg *const args = names->args;
-    const size_t room = (size_t)line.length + PARENT_ADDS;
+    const embed_word room = (embed_word)line.length + PARENT_ADDS;
     char *const cell = g_platform_guard->temporary_buf_alloc(room, args->owner);
     Reddo2dPoseValues values;
     const unsigned int changed = edit_bone_carried(args->poses, bone, args->parent, &values);
@@ -154,7 +154,7 @@ static void parent_bone_put(TreeNames *names, StatementLine line, unsigned int b
     {
         const char *const text = args->text;
         // the blanks before the statement stay with it
-        (void)mmgr_line_put_n(args->out, text + line.at, (size_t)(line.text - (text + line.at)));
+        (void)mmgr_line_put_n(args->out, text + line.at, (embed_word)(line.text - (text + line.at)));
         // a statement is under REDDO2D_STATEMENT bytes
         const StatementLine valued = statement_line(cell, (unsigned int)made.at, 0u);
         names->own.text = cell;
@@ -206,7 +206,7 @@ static void parent_lines_ordered(const Reddo2dEditTreeCfg *args, const char *tex
             if (late == (pass != 0u))
             {
                 // each line of a span has its line end
-                (void)mmgr_line_put_n(args->out, text + at, (size_t)(line.next - at));
+                (void)mmgr_line_put_n(args->out, text + at, (embed_word)(line.next - at));
             }
             at = line.next;
         }

@@ -214,13 +214,13 @@ static void graph_rows_put(const GraphCurve *curve, const Reddo2dDopesheetRow *r
 R2dSkeletonCurvesCount r2d_skeleton_curves_made(const R2dSkeletonCurvesCfg *args)
 {
     Reddo2dDopesheetRow *const rows =
-        g_platform_guard->temporary_buf_alloc((size_t)args->sheet_rows * sizeof(Reddo2dDopesheetRow), args->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)args->sheet_rows * sizeof(Reddo2dDopesheetRow), args->owner);
     Reddo2dDopesheetKey *const sheet_keys =
-        g_platform_guard->temporary_buf_alloc((size_t)args->sheet_keys * sizeof(Reddo2dDopesheetKey), args->owner);
-    Reddo2dGraphKey *const keys =
-        g_platform_guard->temporary_buf_alloc((size_t)R2D_SKELETON_GRAPH_KEYS * sizeof(Reddo2dGraphKey), args->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)args->sheet_keys * sizeof(Reddo2dDopesheetKey), args->owner);
+    Reddo2dGraphKey *const keys = g_platform_guard->temporary_buf_alloc(
+        (embed_word)R2D_SKELETON_GRAPH_KEYS * sizeof(Reddo2dGraphKey), args->owner);
     Reddo2dGraphPoint *const points = g_platform_guard->temporary_buf_alloc(
-        (size_t)R2D_SKELETON_GRAPH_POINTS * sizeof(Reddo2dGraphPoint), args->owner);
+        (embed_word)R2D_SKELETON_GRAPH_POINTS * sizeof(Reddo2dGraphPoint), args->owner);
     R2dSkeletonCurvesCount count = {0u, 0u, 0u, 0u};
     if ((rows != NULL) && (sheet_keys != NULL) && (keys != NULL) && (points != NULL))
     {

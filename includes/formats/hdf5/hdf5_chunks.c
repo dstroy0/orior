@@ -6,8 +6,8 @@
 #include "hdf5_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-static long long hdf5_decode(const Hdf5File *file, EngineCodec codec, const unsigned char *in, size_t in_bytes,
-                             unsigned char *out, size_t capacity)
+static long long hdf5_decode(const Hdf5File *file, EngineCodec codec, const unsigned char *in, embed_word in_bytes,
+                             unsigned char *out, embed_word capacity)
 {
     const EngineBytesDecode decode = file->tools->decode[codec];
     if (decode == NULL)
@@ -19,8 +19,8 @@ static long long hdf5_decode(const Hdf5File *file, EngineCodec codec, const unsi
     return ((made < 0LL) || ((unsigned long long)made > (unsigned long long)capacity)) ? -1LL : made;
 }
 
-static long long hdf5_lz4_frames(const Hdf5File *file, const unsigned char *in, size_t length, unsigned char *out,
-                                 size_t capacity)
+static long long hdf5_lz4_frames(const Hdf5File *file, const unsigned char *in, embed_word length, unsigned char *out,
+                                 embed_word capacity)
 {
     if (length < 12u)
     {
@@ -34,7 +34,7 @@ static long long hdf5_lz4_frames(const Hdf5File *file, const unsigned char *in, 
     {
         return -1LL;
     }
-    size_t at = 12u;
+    embed_word at = 12u;
     unsigned long long made = 0ULL;
     while (made < total)
     {
@@ -52,41 +52,41 @@ static long long hdf5_lz4_frames(const Hdf5File *file, const unsigned char *in, 
         }
         if (packed == piece)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[made], .src = &in[at], .bytes = (size_t)piece);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[made], .src = &in[at], .bytes = (embed_word)piece);
         }
-        else if (hdf5_decode(file, ENGINE_CODEC_LZ4, &in[at], (size_t)packed, &out[made], (size_t)piece) !=
+        else if (hdf5_decode(file, ENGINE_CODEC_LZ4, &in[at], (embed_word)packed, &out[made], (embed_word)piece) !=
                  (long long)piece)
         {
             return -1LL;
         }
-        at += (size_t)packed;
+        at += (embed_word)packed;
         made += piece;
     }
     return (long long)made;
 }
 
-static long long hdf5_unshuffle(const unsigned char *in, size_t length, unsigned char *out, unsigned int width)
+static long long hdf5_unshuffle(const unsigned char *in, embed_word length, unsigned char *out, unsigned int width)
 {
-    const size_t count = (width > 1u) ? (length / width) : 0u;
-    for (size_t lane = 0u; lane < ((count > 0u) ? width : 0u); lane += 1u)
+    const embed_word count = (width > 1u) ? (length / width) : 0u;
+    for (embed_word lane = 0u; lane < ((count > 0u) ? width : 0u); lane += 1u)
     {
-        for (size_t element = 0u; element < count; element += 1u)
+        for (embed_word element = 0u; element < count; element += 1u)
         {
             out[(element * width) + lane] = in[(lane * count) + element];
         }
     }
-    const size_t settled = count * width;
+    const embed_word settled = count * width;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[settled], .src = &in[settled], .bytes = length - settled);
     return (long long)length;
 }
 
-static long long hdf5_fletcher(const unsigned char *in, size_t length, unsigned char *out)
+static long long hdf5_fletcher(const unsigned char *in, embed_word length, unsigned char *out)
 {
     if (length < HDF5_SEAL_BYTES)
     {
         return -1LL;
     }
-    const size_t body = length - HDF5_SEAL_BYTES;
+    const embed_word body = length - HDF5_SEAL_BYTES;
     const embed_u32 stored =
         (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &in[body], .width = MMGR_ENDIAN_32);
     const embed_u32 computed = hdf5_fletcher32(in, body);
@@ -99,8 +99,8 @@ static long long hdf5_fletcher(const unsigned char *in, size_t length, unsigned 
     return (long long)body;
 }
 
-static int hdf5_unfilter(Hdf5Gather *gather, unsigned char **data, unsigned char **spare, size_t *length,
-                         size_t capacity, unsigned int mask)
+static int hdf5_unfilter(Hdf5Gather *gather, unsigned char **data, unsigned char **spare, embed_word *length,
+                         embed_word capacity, unsigned int mask)
 {
     Hdf5File *const file = gather->file;
     const Hdf5Object *const object = gather->object;
@@ -132,7 +132,7 @@ static int hdf5_unfilter(Hdf5Gather *gather, unsigned char **data, unsigned char
         {
             *spare = *data;
             *data = out;
-            *length = (size_t)made;
+            *length = (embed_word)made;
         }
     }
     return 1;
@@ -143,7 +143,7 @@ static void hdf5_chunk_copy(const Hdf5Gather *gather, const unsigned char *chunk
 {
     const unsigned int rank = gather->object->rank;
     const unsigned long long element = gather->object->element_bytes;
-    const size_t run = (size_t)((high[rank - 1u] - low[rank - 1u]) * element);
+    const embed_word run = (embed_word)((high[rank - 1u] - low[rank - 1u]) * element);
     unsigned long long position[ENGINE_ARRAY_RANK];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = position, .src = low, .bytes = rank * sizeof(position[0u]));
     int more = 1;
@@ -210,17 +210,17 @@ int hdf5_chunk_place(Hdf5Gather *gather, const unsigned long long *origin, unsig
     {
         return hdf5_error(file, "a chunk that lies past the end of the file");
     }
-    const size_t capacity = (((size_t)stored > gather->chunk_bytes) ? (size_t)stored : gather->chunk_bytes) + 64u;
+    const embed_word capacity =
+        (((embed_word)stored > gather->chunk_bytes) ? (embed_word)stored : gather->chunk_bytes) + 64u;
     // the chunk and its spare end with this call: cells of the temporary tier
     unsigned char *data =
         (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned char *spare =
-        filtered
-            ? (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
+    unsigned char *spare = filtered ? (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner,
+                                                                           PLATFORM_TIER_TEMPORARY)
+                                    : NULL;
     int ok = (data != NULL) && (!filtered || (spare != NULL));
     ok = ok ? hdf5_fetch(file, address, stored, data) : hdf5_error(file, "no memory for a chunk");
-    size_t length = (size_t)stored;
+    embed_word length = (embed_word)stored;
     ok = ok && (!filtered || hdf5_unfilter(gather, &data, &spare, &length, capacity, mask));
     ok = ok && ((length == gather->chunk_bytes) || hdf5_error(file, "a chunk that does not decode to the chunk size"));
     if (ok)
@@ -237,9 +237,9 @@ int hdf5_chunk_tree(Hdf5Gather *gather, unsigned long long address, unsigned int
     Hdf5File *const file = gather->file;
     const Hdf5Object *const object = gather->object;
     const unsigned int dimensions = object->rank + 1u;
-    const size_t key_bytes = 8u + (8u * (size_t)dimensions);
-    const size_t pointer_bytes = file->offset_bytes;
-    const size_t head = 8u + (2u * pointer_bytes);
+    const embed_word key_bytes = 8u + (8u * (embed_word)dimensions);
+    const embed_word pointer_bytes = file->offset_bytes;
+    const embed_word head = 8u + (2u * pointer_bytes);
     unsigned char prefix[24u];
     if (depth > HDF5_TREE_LEVELS)
     {
@@ -250,8 +250,8 @@ int hdf5_chunk_tree(Hdf5Gather *gather, unsigned long long address, unsigned int
         return 0;
     }
     const unsigned int node_level = prefix[5u];
-    const size_t entries =
-        (size_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[6u], .width = MMGR_ENDIAN_16);
+    const embed_word entries =
+        (embed_word)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[6u], .width = MMGR_ENDIAN_16);
     if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = prefix, .other = "TREE", .bytes = 4u) != 0) || (prefix[4u] != 1u) ||
         (!root && (node_level != level)))
     {
@@ -267,7 +267,7 @@ int hdf5_chunk_tree(Hdf5Gather *gather, unsigned long long address, unsigned int
         return 0;
     }
     int ok = 1;
-    for (size_t child = 0u; ok && (child < entries); child += 1u)
+    for (embed_word child = 0u; ok && (child < entries); child += 1u)
     {
         const unsigned char *const key = &node[head + (child * (key_bytes + pointer_bytes))];
         const unsigned char *const next = &key[key_bytes + pointer_bytes];
@@ -329,7 +329,7 @@ int hdf5_fixed_open(Hdf5File *file, const Hdf5Object *object, const Hdf5Gather *
         return 1;
     }
     const unsigned int offset_bytes = file->offset_bytes;
-    const size_t header_bytes = 8u + (size_t)file->length_bytes + offset_bytes + HDF5_SEAL_BYTES;
+    const embed_word header_bytes = 8u + (embed_word)file->length_bytes + offset_bytes + HDF5_SEAL_BYTES;
     unsigned char *const header = hdf5_load(file, object->data_address, header_bytes);
     if (header == NULL)
     {
@@ -371,8 +371,8 @@ int hdf5_fixed_open(Hdf5File *file, const Hdf5Object *object, const Hdf5Gather *
     fixed->page_count = (fixed->count > fixed->page_elements)
                             ? ((fixed->count + fixed->page_elements - 1ULL) / fixed->page_elements)
                             : 0ULL;
-    fixed->head_bytes = 6u + (size_t)offset_bytes;
-    fixed->prefix_bytes = fixed->head_bytes + (size_t)((fixed->page_count + 7ULL) / 8ULL) + HDF5_SEAL_BYTES;
+    fixed->head_bytes = 6u + (embed_word)offset_bytes;
+    fixed->prefix_bytes = fixed->head_bytes + (embed_word)((fixed->page_count + 7ULL) / 8ULL) + HDF5_SEAL_BYTES;
     const unsigned long long loaded = (fixed->page_count == 0ULL)
                                           ? (fixed->head_bytes + (fixed->count * fixed->entry_bytes) + HDF5_SEAL_BYTES)
                                           : fixed->prefix_bytes;
@@ -382,7 +382,7 @@ int hdf5_fixed_open(Hdf5File *file, const Hdf5Object *object, const Hdf5Gather *
         return 0;
     }
     const int block_sound =
-        hdf5_sealed(fixed->prefix, (size_t)loaded) &&
+        hdf5_sealed(fixed->prefix, (embed_word)loaded) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = fixed->prefix, .other = "FADB", .bytes = 4u) == 0) &&
         (fixed->prefix[4u] == 0u) && (fixed->prefix[5u] == client) &&
         (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &fixed->prefix[6u],
@@ -410,13 +410,14 @@ int hdf5_fixed_entry(Hdf5File *file, Hdf5Fixed *fixed, unsigned long long linear
     const unsigned char *entry = NULL;
     if (fixed->page_count == 0ULL)
     {
-        entry = &fixed->prefix[fixed->head_bytes + (size_t)(linear * fixed->entry_bytes)];
+        entry = &fixed->prefix[fixed->head_bytes + (embed_word)(linear * fixed->entry_bytes)];
     }
     else
     {
         const unsigned long long page = linear / fixed->page_elements;
         const unsigned long long within = linear % fixed->page_elements;
-        if ((fixed->prefix[fixed->head_bytes + (size_t)(page / 8ULL)] & (0x80u >> (unsigned int)(page % 8ULL))) == 0u)
+        if ((fixed->prefix[fixed->head_bytes + (embed_word)(page / 8ULL)] & (0x80u >> (unsigned int)(page % 8ULL))) ==
+            0u)
         {
             return 1;
         }
@@ -434,7 +435,7 @@ int hdf5_fixed_entry(Hdf5File *file, Hdf5Fixed *fixed, unsigned long long linear
             {
                 return 0;
             }
-            if (!hdf5_sealed(fixed->page, (size_t)page_bytes))
+            if (!hdf5_sealed(fixed->page, (embed_word)page_bytes))
             {
                 platform_cell_released(fixed->page, platform_place_g_program_owner);
                 fixed->page = NULL;
@@ -442,7 +443,7 @@ int hdf5_fixed_entry(Hdf5File *file, Hdf5Fixed *fixed, unsigned long long linear
             }
             fixed->page_loaded = page + 1ULL;
         }
-        entry = &fixed->page[(size_t)(within * fixed->entry_bytes)];
+        entry = &fixed->page[(embed_word)(within * fixed->entry_bytes)];
     }
     *address = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = entry, .width = (mmgr_endian_width)file->offset_bytes);
     if (fixed->filtered)

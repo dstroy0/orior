@@ -270,7 +270,7 @@ extern "C"
      * @note That quantum must be an error and never a quiet loss.
      * @note On an error the call does not change `value`.
      */
-    OriorExactStatus orior_exact_from_decimal(const char *text, size_t length, embed_u32 digits,
+    OriorExactStatus orior_exact_from_decimal(const char *text, embed_word length, embed_u32 digits,
                                               OriorExactInteger *value);
 
     /**
@@ -299,7 +299,7 @@ extern "C"
      *       zero uncertainty with `carried` at 1: its source states the value as exact.
      * @note On an error the call does not change `value`, `uncertainty` or `carried`.
      */
-    OriorExactStatus orior_exact_from_measured(const char *text, size_t length, embed_u32 digits,
+    OriorExactStatus orior_exact_from_measured(const char *text, embed_word length, embed_u32 digits,
                                                OriorExactInteger *value, OriorExactInteger *uncertainty, int *carried);
 
     /**
@@ -332,8 +332,8 @@ extern "C"
      * @note representation.exact.placed makes its lookup the same way. The two arms return one count on the
      *       same list.
      */
-    size_t orior_exact_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                                 const OriorExactInteger *lag);
+    embed_word orior_exact_agreement(const OriorExactInteger *positions, const embed_u64 *values, embed_word count,
+                                     const OriorExactInteger *lag);
 
     /**
      * @brief The same count, with an equality test that the caller supplies.
@@ -350,9 +350,9 @@ extern "C"
      * @note orior_exact_agreement documents how the count takes a repeated position.
      * @note Where the call cannot get the order, a quadratic scan gives the same count and needs no memory.
      */
-    size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, const OriorExactInteger *right),
-                                       const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                                       const OriorExactInteger *lag);
+    embed_word orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, const OriorExactInteger *right),
+                                           const OriorExactInteger *positions, const embed_u64 *values,
+                                           embed_word count, const OriorExactInteger *lag);
 
     /**
      * @brief The sums of a least-squares line through points that each carry a count.

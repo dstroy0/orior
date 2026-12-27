@@ -101,7 +101,7 @@ int period_shuffled(const PeriodRequest *request, const PeriodLattice *lattice, 
     (void)error;
     unsigned short *const shuffled = s_period_host_resident.shuffled;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled, .src = request->lanes,
-               .bytes = (size_t)lattice->voxels * sizeof(unsigned short));
+               .bytes = (embed_word)lattice->voxels * sizeof(unsigned short));
     const unsigned long long stride = lattice->stride[axis];
     const unsigned int extent = lattice->extent[axis];
     const unsigned long long lines = lattice->voxels / extent;

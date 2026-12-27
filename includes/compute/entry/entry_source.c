@@ -11,10 +11,10 @@
 
 int entry_ends(const char *path, const char *suffix)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = suffix, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = suffix, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     int same = (length >= size);
-    for (size_t at = 0u; same && (at < size); at += 1u)
+    for (embed_word at = 0u; same && (at < size); at += 1u)
     {
         const char character = path[length - size + at];
         // Explicit cast reads the byte as its code point
@@ -35,7 +35,8 @@ static int entry_zip_names(const char *path, const char *member)
     {
         return archive != NULL;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = member, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = member, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     int named = 0;
     for (unsigned long long at = 0ULL; (named == 0) && (at < archive->entries); at += 1ULL)
     {
@@ -356,9 +357,9 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
     const EngineArrayExtent *const array_extent = &source->extent;
     const unsigned int rank = array_extent->rank;
     char axes[ENGINE_ARRAY_RANK];
-    const size_t stated = (request->axes != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = request->axes,
-                                                               .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                                                  : 0u;
+    const embed_word stated = (request->axes != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = request->axes,
+                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                                                      : 0u;
     int ok = (rank != 0u) && ((request->axes == NULL) || (stated == rank));
     // a c axis, at max one, gives its lanes at the channel requested; every other axis is one of t z y x
     int channel_axis = -1;
@@ -443,7 +444,7 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
     extent[0] *= planes;
     const unsigned long long bytes = elements * array_extent->element_bytes;
     unsigned char *const raw = ok ? (unsigned char *)platform_cell_taken(
-                                        (size_t)bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                        (embed_word)bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                                   : NULL;
     ok = ok && (raw != NULL) && (entry_source_bytes(source, raw, bytes, request->side, error) == (long long)bytes);
     if (ok == 0)
@@ -483,8 +484,9 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
         platform_cell_released(source, platform_place_g_program_owner);
         return 0L;
     }
-    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        (size_t)elements * planes * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *const lanes =
+        (unsigned short *)platform_cell_taken((embed_word)elements * planes * sizeof(unsigned short),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (lanes == NULL)
     {
         platform_cell_released(raw, platform_place_g_program_owner);
@@ -772,7 +774,7 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
         return 0;
     }
     unsigned char *const member = (unsigned char *)platform_cell_taken(
-        (size_t)largest + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)largest + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = ENGINE_CHECK(member != NULL, &member, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long leaf = 0ULL; ok && (leaf < leaves); leaf += 1ULL)
     {
@@ -794,7 +796,7 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
     return ok;
 }
 
-int engine_source_find(const char *source, const char *sample, char *out, size_t capacity)
+int engine_source_find(const char *source, const char *sample, char *out, embed_word capacity)
 {
     for (unsigned int suffix = 0u; suffix < ENTRY_SOURCE_SUFFIX_COUNT; suffix += 1u)
     {
@@ -805,7 +807,7 @@ int engine_source_find(const char *source, const char *sample, char *out, size_t
         mmgr_line_put(&formed_line_1, ENTRY_SOURCE_SUFFIXES[suffix]);
         (void)mmgr_line_finish(&formed_line_1);
         const int written = (int)formed_line_1.at;
-        if ((written > 0) && ((size_t)written < capacity) && entry_exists(out))
+        if ((written > 0) && ((embed_word)written < capacity) && entry_exists(out))
         {
             return 1;
         }

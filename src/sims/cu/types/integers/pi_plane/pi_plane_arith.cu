@@ -175,7 +175,7 @@ void plane_extent_given(PlaneExtent *extent)
 // the name of a shape, terminated, which the run ends on where it passes the room
 void plane_name_set(PlaneExtent *extent, const char *name)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if (length >= PLANE_NAME_BYTES)
     {
         plane_refused("the name of a shape passes its room");
@@ -185,14 +185,14 @@ void plane_name_set(PlaneExtent *extent, const char *name)
 
 // the shape's pixels from the place of each of `count` bits; 0 where two bits land on one pixel
 int plane_extent_place(PlaneExtent *extent, const char *name, const long long *rows, const long long *columns,
-                       size_t count)
+                       embed_word count)
 {
     plane_name_set(extent, name);
     long long top = rows[0];
     long long bottom = rows[0];
     long long left = columns[0];
     long long right = columns[0];
-    for (size_t bit = 1u; bit < count; bit += 1u)
+    for (embed_word bit = 1u; bit < count; bit += 1u)
     {
         top = (rows[bit] < top) ? rows[bit] : top;
         bottom = (rows[bit] > bottom) ? rows[bit] : bottom;
@@ -202,16 +202,16 @@ int plane_extent_place(PlaneExtent *extent, const char *name, const long long *r
     // both spans are at least one and below the bit count. They widen to unsigned exactly
     extent->height = (unsigned long long)(bottom - top + 1LL);
     extent->width = (unsigned long long)(right - left + 1LL);
-    extent->cell_count = (size_t)(extent->height * extent->width);
+    extent->cell_count = (embed_word)(extent->height * extent->width);
     extent->cell = (long long *)plane_taken(extent->cell_count, sizeof(long long), 0);
     // every byte 0xFF makes every cell -1
     EMBED_CALL(memor.set, MemoriaCfg, .dst = extent->cell, .bytes = extent->cell_count * sizeof(long long),
                .val = 0xFFu);
-    for (size_t bit = 0u; bit < count; bit += 1u)
+    for (embed_word bit = 0u; bit < count; bit += 1u)
     {
         // the offsets from the top left corner are never negative
-        const size_t index =
-            (size_t)((unsigned long long)(rows[bit] - top) * extent->width + (unsigned long long)(columns[bit] - left));
+        const embed_word index = (embed_word)((unsigned long long)(rows[bit] - top) * extent->width +
+                                              (unsigned long long)(columns[bit] - left));
         if (extent->cell[index] >= 0LL)
         {
             return 0;

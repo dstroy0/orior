@@ -27,7 +27,7 @@ void poly_negate(PiPoly *poly);
 void poly_conj(const PiPoly *poly, PiPoly *result);
 void ratio_real_part(const RingRatio *ratio, RingRatio *result);
 int mode_compare(const embed_i32 left[TORUS_AXES], const embed_i32 right[TORUS_AXES]);
-void scalar_reserve(TorusScalar *scalar, size_t count);
+void scalar_reserve(TorusScalar *scalar, embed_word count);
 void scalar_push(TorusScalar *scalar, const embed_i32 mode[TORUS_AXES], PiPoly *poly);
 void scalar_begin(TorusScalar *scalar);
 void scalar_finish(TorusScalar *scalar, const OriorExactInteger *denominator);

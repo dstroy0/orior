@@ -9,11 +9,11 @@
 // test_query_learn.c: the learn's passes and the stick. The learn passes files with forward slashes. It reads the
 // carrier's words and the steps' words. The part's files are beside the bridge. The paths that the learn gives to the
 // vendor are native on Windows and on Linux. The learn compiles the stick again only where its text changed
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/compute/learn/learn_internal.h"
 #include "includes/file_defs/qry/writer/qry_member.h"
 #include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/compute/learn/learn_internal.h"
-#include "includes/base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----
@@ -76,8 +76,8 @@ static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
     if (!fails && s_cubin_written && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "nvcc.txt", .cap = 64u}))
     {
         char folder[QUERY_PATH_MAX_LEN];
-        TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->words[5],
-                                    .out = folder));
+        TEST_ASSERT_TRUE(
+            EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->words[5], .out = folder));
         TEST_ASSERT_TRUE(
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
@@ -109,7 +109,7 @@ static const MinimumSecurityGuard *pool_guard(void)
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static void *persistent_refused(size_t size, const CellOwner *owner)
+static void *persistent_refused(embed_word size, const CellOwner *owner)
 {
     if (s_cell_refused)
     {

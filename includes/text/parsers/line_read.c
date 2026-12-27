@@ -10,13 +10,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int line_read_text_order(const char *left, const char *right, size_t cap)
+static inline int line_read_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -26,17 +26,17 @@ static inline int line_read_text_order(const char *left, const char *right, size
     return (int)(unsigned char)left[differs] - (int)(unsigned char)right[differs];
 }
 
-int line_read(const unsigned char *bytes, unsigned long long size, unsigned long long *at, char *line, size_t room)
+int line_read(const unsigned char *bytes, unsigned long long size, unsigned long long *at, char *line, embed_word room)
 {
     if (*at >= size)
     {
         return 0;
     }
-    // the rest of the text, which a size_t counts as the text is in memory
+    // the rest of the text, which an embed_word counts as the text is in memory
     const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + *at,
-                                                                       .bytes = (size_t)(size - *at), .val = '\n');
-    const size_t length = (end != NULL) ? (size_t)(end - (bytes + *at)) : (size_t)(size - *at);
-    const size_t copy_len = (length < room) ? length : (room - 1u);
+                                                                       .bytes = (embed_word)(size - *at), .val = '\n');
+    const embed_word length = (end != NULL) ? (embed_word)(end - (bytes + *at)) : (embed_word)(size - *at);
+    const embed_word copy_len = (length < room) ? length : (room - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = bytes + *at, .bytes = copy_len);
     line[copy_len] = '\0';
     *at += (unsigned long long)length + 1ULL;
@@ -49,9 +49,9 @@ unsigned long long line_longest(const unsigned char *bytes, unsigned long long s
     unsigned long long at = 0ULL;
     while (at < size)
     {
-        // the rest of the text, which a size_t counts as the text is in memory
-        const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + at,
-                                                                           .bytes = (size_t)(size - at), .val = '\n');
+        // the rest of the text, which an embed_word counts as the text is in memory
+        const unsigned char *const end = (const unsigned char *)EMBED_CALL(
+            memor.chr, MemoriaCfg, .src = bytes + at, .bytes = (embed_word)(size - at), .val = '\n');
         const unsigned long long length = (end != NULL) ? (unsigned long long)(end - (bytes + at)) : (size - at);
         longest = (length > longest) ? length : longest;
         at += length + 1ULL;
@@ -75,10 +75,10 @@ static int line_word_ended(char character)
            (character == '\0');
 }
 
-int line_word(const char **at, char *word, size_t room)
+int line_word(const char **at, char *word, embed_word room)
 {
     line_spaces_passed(at);
-    size_t length = 0u;
+    embed_word length = 0u;
     while (!line_word_ended((*at)[length]))
     {
         length += 1u;
@@ -93,11 +93,11 @@ int line_word(const char **at, char *word, size_t room)
     return 1;
 }
 
-int line_until(const char **at, char end, char *text, size_t room)
+int line_until(const char **at, char end, char *text, embed_word room)
 {
     // the bytes that stop the text: `end` and the line ends. An `end` of 0 is the terminator, which stops it already
     const char stops[4] = {'\r', '\n', end, '\0'};
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = *at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = stops);
     if ((length == 0u) || (length >= room))
     {
@@ -153,8 +153,8 @@ int line_number(const char **at, int hex, unsigned long long *value)
 int line_characters(const char **at, const char *text)
 {
     line_spaces_passed(at);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    if (line_read_text_order(*at, text, (size_t)(length)) != 0)
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    if (line_read_text_order(*at, text, (embed_word)(length)) != 0)
     {
         return 0;
     }

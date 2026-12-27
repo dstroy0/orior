@@ -42,22 +42,25 @@ static long table_file_limbs(TableProgram *program)
 // reversed order must not, since a chain collapses onto the floor in order.
 static void table_compose(TableResults *results)
 {
-    unsigned int *const values_f = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_ALPHABET * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const values_g = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_ALPHABET * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const values_h = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_ALPHABET * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const values_f =
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_ALPHABET * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const values_g =
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_ALPHABET * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const values_h =
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_ALPHABET * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const atoms = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const two = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const one = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const oracle = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const reversed = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (values_f != NULL) && (values_g != NULL) && (values_h != NULL) && (atoms != NULL) && (two != NULL) &&
              (one != NULL) && (oracle != NULL) && (reversed != NULL);
 
@@ -139,7 +142,7 @@ static void table_compose(TableResults *results)
     ok = ok && table_run_host(&oracle_h, atoms, TABLE_TEST_LANES, oracle, &limbs);
     ok = ok && table_run_device(&single, atoms, TABLE_TEST_LANES, one, &limbs);
     ok = ok && table_run_host(&reverse_step, atoms, TABLE_TEST_LANES, reversed, &limbs);
-    const size_t bytes = (size_t)TABLE_TEST_LANES * sizeof(unsigned int);
+    const embed_word bytes = (embed_word)TABLE_TEST_LANES * sizeof(unsigned int);
     table_check(results, ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = two, .other = oracle, .bytes = bytes) == 0),
                 "a table read through a table equals the ops");
     table_check(results, ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = oracle, .bytes = bytes) == 0),
@@ -182,13 +185,13 @@ static void table_reuse(TableResults *results)
     chain.output_count = 1u;
 
     unsigned int *const atoms = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const limbs =
-        (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int),
-                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const reused =
-        (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int),
-                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const limbs = (unsigned int *)platform_cell_taken(
+        (embed_word)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const reused = (unsigned int *)platform_cell_taken(
+        (embed_word)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     int ok = (atoms != NULL) && (limbs != NULL) && (reused != NULL);
     for (unsigned int lane = 0u; lane < TABLE_TEST_LANES; lane += 1u)
     {
@@ -205,7 +208,7 @@ static void table_reuse(TableResults *results)
     table_check(results,
                 ok && (a == b) &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = limbs, .other = reused,
-                                .bytes = (size_t)TABLE_TEST_LANES * a * sizeof(unsigned int)) == 0),
+                                .bytes = (embed_word)TABLE_TEST_LANES * a * sizeof(unsigned int)) == 0),
                 "register reuse leaves the output unchanged");
     table_check(results, (file_limbs > 0L) && (file_reused > 0L) && (file_reused < file_limbs),
                 "register reuse shrinks the file");
@@ -291,8 +294,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = TABLE_TEST_LINE;
-    results.line.out =
-        (char *)platform_cell_taken((size_t)TABLE_TEST_LINE, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    results.line.out = (char *)platform_cell_taken((embed_word)TABLE_TEST_LINE, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {

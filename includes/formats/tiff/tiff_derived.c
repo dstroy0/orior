@@ -208,8 +208,8 @@ static unsigned char *tiff_derived_taken(TiffFile *file, unsigned long long widt
         return NULL;
     }
     unsigned char *const level =
-        ((unsigned long long)(size_t)*bytes == *bytes)
-            ? (unsigned char *)platform_cell_cleared((size_t)*bytes + 1u, 1u, platform_place_g_program_owner, tier)
+        ((unsigned long long)(embed_word)*bytes == *bytes)
+            ? (unsigned char *)platform_cell_cleared((embed_word)*bytes + 1u, 1u, platform_place_g_program_owner, tier)
             : NULL;
     if (level == NULL)
     {
@@ -350,7 +350,7 @@ static int tiff_derived_matched(TiffFile *file, TiffScratch *scratch, const Tiff
             matched =
                 EMBED_CALL(memor.cmp, MemoriaCfg, .src = scratch->chunk + (row * page->chunk_width * element_bytes),
                            .other = level + ((((top + row) * page->width) + left) * element_bytes),
-                           .bytes = (size_t)(columns * element_bytes)) == 0;
+                           .bytes = (embed_word)(columns * element_bytes)) == 0;
         }
         matched = matched && tiff_chunk_record(file, page, scratch, offsets[index], counts[index], rows, columns) &&
                   (scratch->record != 0u);
@@ -548,7 +548,7 @@ int tiff_derived_fill(TiffFile *file, const TiffDerived *derived, const TiffPage
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scratch->chunk + (row * page->chunk_width * element_bytes),
                    .src = derived->level + ((((top + row) * page->width) + left) * element_bytes),
-                   .bytes = (size_t)(columns * element_bytes));
+                   .bytes = (embed_word)(columns * element_bytes));
     }
     return file->reason == NULL;
 }

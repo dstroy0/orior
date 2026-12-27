@@ -147,16 +147,16 @@ static int pi_tower_bbp_tail_build(PiTowerBbp *bbp, EngineError *error)
     const unsigned int out_bits = (4u * (rows - 1u)) + 1u;
     const unsigned int row_limbs = (out_bits + 31u) / 32u;
     // the table's rows in a cell of the temporary tier, every limb 0, as keymath copies the table into the key
-    unsigned int *const values = (unsigned int *)platform_cell_cleared(
-        (unsigned long long)rows * row_limbs, sizeof(unsigned int), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const values =
+        (unsigned int *)platform_cell_cleared((unsigned long long)rows * row_limbs, sizeof(unsigned int),
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (values == NULL)
     {
         pi_tower_refused("the pool gave no cell");
     }
     for (unsigned int row = 0u; row < rows; row += 1u)
     {
-        values[((size_t)row * row_limbs) + ((4u * row) / 32u)] = 1u << ((4u * row) % 32u);
+        values[((embed_word)row * row_limbs) + ((4u * row) / 32u)] = 1u << ((4u * row) % 32u);
     }
     const EngineRecordTable table = {bbp->tail_bits, out_bits, values};
     const unsigned int field_bits[1] = {bbp->tail_bits};

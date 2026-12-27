@@ -245,7 +245,7 @@ static embed_i64 phase_at(const ZetaPoint *point, embed_i64 jitters)
         OriorExactInteger one[2];
         OriorExactInteger two[2];
         OriorExactInteger gaps[64];
-        size_t count = 0u;
+        embed_word count = 0u;
         (void)zeta_agreed_value(point, places, one, gaps, &count);
         (void)zeta_agreed_value(point, 2 * places, two, gaps, &count);
         Rotated first;
@@ -462,7 +462,7 @@ static int report_line(PlatformFile *out, embed_i64 top)
 {
     platform_file_text_put("  the line Re(s) = 1/2 from t = 14 to t = 15, the phase of zeta in turns\n", out);
     embed_i64 columns[8];
-    size_t column_count = 0u;
+    embed_word column_count = 0u;
     for (embed_i64 power = 1, k = 0; k < 8; k += 1, power *= 4)
     {
         if (power <= top)
@@ -476,7 +476,7 @@ static int report_line(PlatformFile *out, embed_i64 top)
         mmgr_line_put_columns(platform_file_line(out), "t", 6u);
         mmgr_line_put(platform_file_line(out), " ");
     }
-    for (size_t at = 0u; at < column_count; at += 1u)
+    for (embed_word at = 0u; at < column_count; at += 1u)
     {
         char label[32];
         {
@@ -499,7 +499,7 @@ static int report_line(PlatformFile *out, embed_i64 top)
         pair_small(5, 1, &point.sigma);
         pair_small(140 + step, 1, &point.t);
         embed_i64 readings[8];
-        for (size_t at = 0u; at < column_count; at += 1u)
+        for (embed_word at = 0u; at < column_count; at += 1u)
         {
             readings[at] = phase_at(&point, columns[at]);
         }
@@ -524,7 +524,7 @@ static int report_line(PlatformFile *out, embed_i64 top)
             mmgr_line_put_columns(platform_file_line(out), t_text, 6u);
             mmgr_line_put(platform_file_line(out), " ");
         }
-        for (size_t at = 0u; at < column_count; at += 1u)
+        for (embed_word at = 0u; at < column_count; at += 1u)
         {
             if (at > 0u)
             {
@@ -562,7 +562,7 @@ static int report_flips(PlatformFile *out, embed_i64 jitters)
     const embed_i64 quarter = (8 * jitters) / 4;
     DecimalPair lows[64];
     DecimalPair highs[64];
-    size_t bracket_count = 0u;
+    embed_word bracket_count = 0u;
     int has_last = 0;
     DecimalPair last_t;
     embed_i64 last_index = 0;
@@ -600,15 +600,15 @@ static int report_flips(PlatformFile *out, embed_i64 jitters)
         pair_make(&next, 2, &point.t);
     }
     int every = 1;
-    for (size_t at = 0u; at < bracket_count; at += 1u)
+    for (embed_word at = 0u; at < bracket_count; at += 1u)
     {
-        size_t inside = 0u;
+        embed_word inside = 0u;
         platform_file_text_put("  [", out);
         pair_print(&lows[at], 2, out);
         platform_file_text_put(", ", out);
         pair_print(&highs[at], 2, out);
         platform_file_text_put("]  holds ", out);
-        for (size_t which = 0u; which < 40u; which += 1u)
+        for (embed_word which = 0u; which < 40u; which += 1u)
         {
             DecimalPair ordinate;
             pair_units(ZETA_PUBLISHED_ZEROS[which], &ordinate);
@@ -626,8 +626,8 @@ static int report_flips(PlatformFile *out, embed_i64 jitters)
     }
     DecimalPair start;
     pair_small(14, 0, &start);
-    size_t published = 0u;
-    for (size_t which = 0u; which < 40u; which += 1u)
+    embed_word published = 0u;
+    for (embed_word which = 0u; which < 40u; which += 1u)
     {
         DecimalPair ordinate;
         pair_units(ZETA_PUBLISHED_ZEROS[which], &ordinate);
@@ -656,7 +656,7 @@ static int report_flips(PlatformFile *out, embed_i64 jitters)
 static void phase_constants_stated(void)
 {
     ZetaConstantKey keys[(2 * PHASE_DOUBLINGS) + 4];
-    size_t count = 0u;
+    embed_word count = 0u;
     for (embed_i32 doubling = 0; doubling < PHASE_DOUBLINGS; doubling += 1)
     {
         const embed_i32 digits = (8 << doubling) + ZETA_GUARD;

@@ -326,11 +326,11 @@ static int held_written(void)
     {
         return 1;
     }
-    const size_t bytes = (size_t)platform_text_size(&s_held.net.text);
+    const embed_word bytes = (embed_word)platform_text_size(&s_held.net.text);
     Reddo2dDopesheetRun *const runs = dopesheet_array_copied(&s_held.net.runs, g_skeleton_owner);
     char *const text = g_platform_guard->temporary_buf_alloc(bytes + 1u, g_skeleton_owner);
     FilePageEdit *const edits =
-        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(FilePageEdit), g_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(FilePageEdit), g_skeleton_owner);
     int whole = (runs != NULL) && (text != NULL) && (edits != NULL) &&
                 ((bytes == 0u) || platform_text_read(&s_held.net.text, 0ULL, text, bytes));
     for (unsigned int at = 0u; whole && (at < count); at += 1u)
@@ -449,7 +449,7 @@ int r2d_skeleton_held_edited(const R2dSkeletonHeldCfg *args)
     unsigned int *const places = dopesheet_array_copied(&s_held.places, g_skeleton_owner);
     Reddo2dDopesheetEntry *const fresh = dopesheet_array_copied(&s_held.fresh, g_skeleton_owner);
     unsigned int *const lines =
-        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(unsigned int), g_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(unsigned int), g_skeleton_owner);
     const char *const text = platform_text_bytes(&s_held.text);
     // A copy puts the new keys in and leaves the keys of the hold. A copy that stays on its key is no copy
     const int still = (args->shift < HELD_STILL) && (args->shift > -HELD_STILL);
@@ -656,7 +656,7 @@ int r2d_skeleton_held_replaced(const R2dSkeletonHeldCfg *args)
         return 0;
     }
     // a key has a statement on one of its lines at the least, and each statement can come in
-    size_t room = s_held.homes.count + 1u;
+    embed_word room = s_held.homes.count + 1u;
     for (unsigned int at = 0u; at < args->entries_count; at += 1u)
     {
         room += (args->entries[at].timeline == REDDO2D_TIMELINE_DRAWORDER) ? args->entries[at].lines : 1u;

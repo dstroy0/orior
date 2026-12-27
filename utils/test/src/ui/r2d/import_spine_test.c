@@ -48,7 +48,7 @@ int r2d_refused(const R2dCfg *args)
 // whether the terminated `text` holds the terminated `part`
 static int text_has(const char *text, const char *part)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_SHOWN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_SHOWN_BYTES);
     return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = text, .cap = CHECK_SHOWN_BYTES, .other = part,
                       .other_len = length)
                ? 1
@@ -318,7 +318,8 @@ static void refusals_checked(void)
         "/pages/gone.png: ", "/pages/odd.png: ", "/pages/hero.atlas:15: ", "/pages/hero.atlas:18: "};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_refused[at], .cap = CHECK_SHOWN_BYTES);
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_refused[at], .cap = CHECK_SHOWN_BYTES);
         const char *const first = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_shown, .cap = CHECK_SHOWN_BYTES,
                                              .other = s_refused[at], .other_len = length);
         cli_check((first != NULL) && !text_has(first + length, s_refused[at]), s_refused[at]);

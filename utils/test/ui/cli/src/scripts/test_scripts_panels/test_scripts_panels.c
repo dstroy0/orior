@@ -101,16 +101,16 @@ static void wait_given(const WakeCtx *args)
 }
 
 static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
-                                      .wake_read = system_calls_wake_read,
-                                      .wake_wait_seen = wait_given,
-                                      .wake_wait_for = system_calls_wake_wait_for,
-                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
+                                   .wake_read = system_calls_wake_read,
+                                   .wake_wait_seen = wait_given,
+                                   .wake_wait_for = system_calls_wake_wait_for,
+                                   .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // The test's guard: the pool's, which refuses its next movable or temporary cell where the case asks
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
     if (s_movable_refused)
     {
@@ -122,7 +122,7 @@ static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *own
 
 static void fields_grown(void);
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     if (s_temporary_refused)
     {

@@ -50,14 +50,14 @@ static void word_put(unsigned char *at, unsigned long long value)
 static const char s_head[] = "ARCHITECTURE \"Test\"\n";
 static const char s_class[] = "CLASS \"a\"\n";
 
-static size_t archive_made(unsigned char *bytes)
+static embed_word archive_made(unsigned char *bytes)
 {
-    size_t at = 16u;
+    embed_word at = 16u;
     // block 1: the token's literal nibble at 15, the rest of the count in bytes of 255 and a last one
-    const size_t literals = TABLES_BLOCK;
+    const embed_word literals = TABLES_BLOCK;
     bytes[at] = 0xf0u;
     at += 1u;
-    size_t left = literals - 15u;
+    embed_word left = literals - 15u;
     while (left >= 255u)
     {
         bytes[at] = 255u;
@@ -73,7 +73,7 @@ static size_t archive_made(unsigned char *bytes)
     word_put(bytes + 8u, TABLES_BLOCK);
     word_put(bytes + 12u, (unsigned long long)(at - 16u));
     // block 2: 10 literals and a match of 20 at offset 10, the count 16 past the nibble's 4 as one more byte
-    const size_t block2 = at;
+    const embed_word block2 = at;
     at += 8u;
     bytes[at] = 0xafu;
     at += 1u;
@@ -86,7 +86,7 @@ static size_t archive_made(unsigned char *bytes)
     word_put(bytes + block2, 30ULL);
     word_put(bytes + block2 + 4u, (unsigned long long)(at - block2 - 8u));
     // block 3: no literal and a match of 12 at the offset of the whole text so far
-    const size_t block3 = at;
+    const embed_word block3 = at;
     at += 8u;
     bytes[at] = 0x08u;
     bytes[at + 1u] = (unsigned char)((TABLES_BLOCK + 30u) & 0xffu);
@@ -99,8 +99,8 @@ static size_t archive_made(unsigned char *bytes)
     return at;
 }
 
-static size_t record_put(unsigned char *capture, size_t at, unsigned long long to, unsigned long long from,
-                         const unsigned char *bytes, size_t size)
+static embed_word record_put(unsigned char *capture, embed_word at, unsigned long long to, unsigned long long from,
+                             const unsigned char *bytes, embed_word size)
 {
     // The head of a record: two words of 64 bits in base 16 and a size, at max 64 bytes. Explicit cast writes the
     // capture as its bytes of text
@@ -124,7 +124,7 @@ int program_main(int argc, char **argv)
     static unsigned char s_archive[TABLES_BLOCK + 256u];
     static unsigned char s_capture[2u * TABLES_BLOCK + 2048u];
     static unsigned char s_expected[TABLES_BLOCK + 64u];
-    const size_t archive = archive_made(s_archive);
+    const embed_word archive = archive_made(s_archive);
     check_that(tables_archive(s_archive, archive), "archive: its own count, a zero and a first block of TABLES_BLOCK");
     unsigned char other[32];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = other, .src = s_archive, .bytes = 16u);
@@ -137,7 +137,7 @@ int program_main(int argc, char **argv)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_expected, .src = s_head, .bytes = sizeof(s_head) - 1u);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_expected + sizeof(s_head) - 1u,
                .bytes = TABLES_BLOCK - (sizeof(s_head) - 1u), .val = '.');
-    size_t expected = TABLES_BLOCK;
+    embed_word expected = TABLES_BLOCK;
     for (unsigned int times = 0u; times < 3u; times += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_expected + expected, .src = s_class, .bytes = 10u);
@@ -155,13 +155,13 @@ int program_main(int argc, char **argv)
     const unsigned char first[] = "\nOPERATION SETS\n    int_pipe = {";
     const unsigned char middle[] = "no table here";
     const unsigned char last[] = "A,B};\n";
-    size_t at = 0u;
+    embed_word at = 0u;
     at = record_put(s_capture, at, 0x2000ULL, 0x1000ULL, first, sizeof(first) - 1u);
     at = record_put(s_capture, at, 0x3000ULL, 0x4000ULL, middle, sizeof(middle) - 1u);
     at = record_put(s_capture, at, 0x5000ULL, 0x5000ULL, s_archive, archive);
     at = record_put(s_capture, at, 0x1000ULL, 0x1000ULL, first, sizeof(first) - 1u);
     at = record_put(s_capture, at, 0x2100ULL, 0x1000ULL, last, sizeof(last) - 1u);
-    size_t read_at = 0u;
+    embed_word read_at = 0u;
     TablesRecord record;
     unsigned int records = 0u;
     while (tables_record_read(s_capture, at, &read_at, &record))

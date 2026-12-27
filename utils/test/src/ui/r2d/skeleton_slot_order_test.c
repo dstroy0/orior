@@ -195,7 +195,7 @@ static void separates_used(const Reddo2dSkeleton *skeleton, void *context)
 }
 
 // the text read, and `use` called with its skeleton
-static void text_used(void (*use)(const Reddo2dSkeleton *skeleton, void *context), const char *text, size_t length)
+static void text_used(void (*use)(const Reddo2dSkeleton *skeleton, void *context), const char *text, embed_word length)
 {
     int used = 0;
     (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = text, .length = length, .use = use,

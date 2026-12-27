@@ -28,7 +28,7 @@ static unsigned int settings_read(const char *text, Reddo2dExportSettings *setti
 {
     // a text of the check is a few hundred bytes
     const unsigned int length =
-        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = (size_t)CHECK_TEXT);
+        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = (embed_word)CHECK_TEXT);
     return EMBED_CALL(reddo2d_export_settings.read, Reddo2dExportSettingsCfg, .text = text, .length = length,
                       .settings = settings, .owner = g_view_owner, .line_out = &s_line);
 }

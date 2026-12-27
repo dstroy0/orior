@@ -28,7 +28,7 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 // the test's facts of the system, whose case folding a case sets
 static SystemFacts s_test_facts;
 
-static void *temporary_counted(size_t size, const CellOwner *owner)
+static void *temporary_counted(embed_word size, const CellOwner *owner)
 {
     if ((owner == g_compile_owner) && (s_grants != ~0u))
     {
@@ -107,8 +107,8 @@ static void filled(const char *folder, const char *name, const char *text, const
     {
         if (at[0] == '@')
         {
-            EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line,
-                       .text = values[value], .length = CLI_UNITY_LENGTH(values[value]));
+            EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = values[value],
+                       .length = CLI_UNITY_LENGTH(values[value]));
             value += 1u;
         }
         else

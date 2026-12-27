@@ -222,7 +222,7 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 static unsigned int s_refused_at;
 static unsigned int s_taken;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused_at) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);

@@ -15,31 +15,32 @@ static int terms_static_columns(const unsigned short *lanes, unsigned long long 
 {
     const unsigned long long voxels = TERMS_DEPTH * TERMS_HEIGHT * TERMS_WIDTH;
     unsigned long long *const totals = (unsigned long long *)platform_cell_cleared(
-        (unsigned long long)((size_t)voxels), (unsigned long long)(sizeof(unsigned long long)),
+        (unsigned long long)((embed_word)voxels), (unsigned long long)(sizeof(unsigned long long)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const squares = (unsigned long long *)platform_cell_cleared(
-        (unsigned long long)((size_t)voxels), (unsigned long long)(sizeof(unsigned long long)),
+        (unsigned long long)((embed_word)voxels), (unsigned long long)(sizeof(unsigned long long)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *const least = (unsigned short *)platform_cell_taken(
-        (unsigned long long)((size_t)voxels * sizeof(unsigned short)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned short *const least =
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(unsigned short)),
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *const max = (unsigned short *)platform_cell_cleared(
-        (unsigned long long)((size_t)voxels), (unsigned long long)(sizeof(unsigned short)),
+        (unsigned long long)((embed_word)voxels), (unsigned long long)(sizeof(unsigned short)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const mask =
-        (unsigned char *)platform_cell_taken((unsigned long long)((size_t)voxels),
+        (unsigned char *)platform_cell_taken((unsigned long long)((embed_word)voxels),
                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const counted = (unsigned long long *)platform_cell_cleared(
-        (unsigned long long)((size_t)TERMS_LANE_VALUES), (unsigned long long)(sizeof(unsigned long long)),
+        (unsigned long long)((embed_word)TERMS_LANE_VALUES), (unsigned long long)(sizeof(unsigned long long)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int ok = (totals != NULL) && (squares != NULL) && (least != NULL) && (max != NULL) && (mask != NULL) &&
                    (counted != NULL);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = columns, .bytes = (size_t)TERMS_WIDTH * sizeof(unsigned long long),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = columns, .bytes = (embed_word)TERMS_WIDTH * sizeof(unsigned long long),
                .val = 0);
     *ceiling = 0ULL;
     if (ok != 0)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = least, .bytes = (size_t)voxels * sizeof(unsigned short), .val = 0xFF);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = least, .bytes = (embed_word)voxels * sizeof(unsigned short),
+                   .val = 0xFF);
         for (unsigned long long frame = 0ULL; frame < TERMS_FRAMES; frame += 1ULL)
         {
             const unsigned short *const lane = &lanes[frame * voxels];
@@ -249,7 +250,8 @@ void terms_crosstalk(SimResults *results, const unsigned short *lanes, unsigned 
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     NoiseCrosstalkMeasurement measurement;
-    const int ok = noise_crosstalk_volume(lanes, TERMS_EXTENT, &measurement, platform_place_g_program_owner, &error) == 0L;
+    const int ok =
+        noise_crosstalk_volume(lanes, TERMS_EXTENT, &measurement, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the crosstalk pass read the volume");
     if (ok == 0)
     {
@@ -299,7 +301,8 @@ void terms_charge(SimResults *results, const unsigned short *bias, const unsigne
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     NoiseChargeMeasurement measurement;
-    const int ok = noise_charge_series(bias, dark, TERMS_EXTENT, &measurement, platform_place_g_program_owner, &error) == 0L;
+    const int ok =
+        noise_charge_series(bias, dark, TERMS_EXTENT, &measurement, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the charge pass read the series");
     if (ok == 0)
     {
@@ -337,7 +340,8 @@ void terms_thinned(SimResults *results, const unsigned short *bias, const unsign
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     NoiseChargeMeasurement measurement;
-    const int ok = noise_charge_series(bias, lit, TERMS_EXTENT, &measurement, platform_place_g_program_owner, &error) == 0L;
+    const int ok =
+        noise_charge_series(bias, lit, TERMS_EXTENT, &measurement, platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok && (measurement.gain_read != 0), "the charge pass read the lit series against the bias");
     if ((ok == 0) || (measurement.gain_read == 0))
     {

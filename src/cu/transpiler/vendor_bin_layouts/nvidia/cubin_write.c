@@ -28,7 +28,7 @@ static const ContainerLayout *cubin_layout(void)
         char path[1024];
         {
             VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
-            mmgr_line_put_max(&buffer_line, file, (size_t)(folder));
+            mmgr_line_put_max(&buffer_line, file, (embed_word)(folder));
             mmgr_line_put(&buffer_line, "elf64_nvidia.tsv");
             (void)mmgr_line_finish(&buffer_line);
         }

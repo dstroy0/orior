@@ -168,7 +168,7 @@ struct QueryPairsPartNameCtx
 {
     const char *part;
     char *name;
-    size_t capacity;
+    embed_word capacity;
 };
 
 struct QueryPairsWordsCtx

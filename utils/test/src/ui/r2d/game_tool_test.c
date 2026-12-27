@@ -169,7 +169,7 @@ static void text_copied(const EachTextLengthCfg *args)
 {
     // Explicit cast reads the context as the text of the check
     char *const out = (char *)args->context;
-    const size_t bytes = (args->length < 1023ULL) ? (size_t)args->length : 1023u;
+    const embed_word bytes = (args->length < 1023ULL) ? (embed_word)args->length : 1023u;
     memor.cpy(&(MemoriaCfg){.dst = out, .src = args->text, .bytes = bytes});
     out[bytes] = '\0';
 }
@@ -179,7 +179,7 @@ static int view_holds(const char *line)
 {
     char text[1024] = {0};
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = text);
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
     return cellul.has(&(CatenaFinitaCfg){
         .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
 }
@@ -494,7 +494,7 @@ static void room_checked(void)
     static unsigned char *s_cells[ROOM_CELLS];
     unsigned int taken = 0u;
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
-    for (size_t bytes = (size_t)64u << 20u; (bytes >= 4096u) && (taken < ROOM_CELLS);)
+    for (embed_word bytes = (embed_word)64u << 20u; (bytes >= 4096u) && (taken < ROOM_CELLS);)
     {
         s_cells[taken] = g_platform_guard->persistent_buf_alloc(bytes, g_checks_owner);
         bytes = (s_cells[taken] == NULL) ? (bytes / 2u) : bytes;

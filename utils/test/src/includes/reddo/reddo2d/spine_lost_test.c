@@ -67,7 +67,7 @@ static void path_of(const char *relative, char *path)
 
 // The `length` bytes at `text` exported as a JSON in the version `version` into the folder `out` of the check. The
 // warnings go into s_notes, and the answer is that of the export
-static unsigned int exported(const char *text, size_t length, unsigned int version, const char *out)
+static unsigned int exported(const char *text, embed_word length, unsigned int version, const char *out)
 {
     static const Reddo2dExportSettings s_none;
     Reddo2dExportSettings settings = s_none;
@@ -119,7 +119,7 @@ static unsigned long long file_read(const char *relative)
 }
 
 // 1 where the terminated `text` of at most `room` bytes holds `part`
-static int text_has(const char *text, size_t room, const char *part)
+static int text_has(const char *text, embed_word room, const char *part)
 {
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = room, .other = part,
                       .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = room)) != NULL;
@@ -329,7 +329,7 @@ static void samples_checked(void)
         platform_text_begun(&texts[1], CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
         cli_check(imported(size, sample->name, &texts[0]) == REDDO2D_READ, sample->path);
         const char *const first = platform_text_bytes(&texts[0]);
-        const size_t length = (size_t)platform_text_size(&texts[0]);
+        const embed_word length = (embed_word)platform_text_size(&texts[0]);
         cli_check((first != NULL) && (exported(first, length, sample->version, "samples") == REDDO2D_READ),
                   "a sample goes out in its own version");
         cli_check(s_notes[0] == '\0', (s_notes[0] == '\0') ? "with no warning" : s_notes);
@@ -345,13 +345,14 @@ static void samples_checked(void)
         const char *const second = platform_text_bytes(&texts[1]);
         sample_kept(sample->name, "-first", &texts[0]);
         sample_kept(sample->name, "-second", &texts[1]);
-        const unsigned int answer = exported(second, (size_t)platform_text_size(&texts[1]), sample->version, "samples");
+        const unsigned int answer =
+            exported(second, (embed_word)platform_text_size(&texts[1]), sample->version, "samples");
         PlatformText last;
         platform_text_begun(&last, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
         cli_check((answer == REDDO2D_READ) && (imported(file_read(relative), sample->name, &last) == REDDO2D_READ),
                   "the text of that import makes the trip too");
         const int same = EMBED_CALL(memor.cmp, MemoriaCfg, .src = platform_text_bytes(&last), .other = second,
-                                    .bytes = (size_t)platform_text_size(&last)) == 0;
+                                    .bytes = (embed_word)platform_text_size(&last)) == 0;
         cli_check((platform_text_size(&last) == platform_text_size(&texts[1])) && (same || (sample->near != 0u)),
                   "the texts of the two trips are the same");
         sample_kept(sample->name, "-last", &last);
@@ -374,7 +375,7 @@ static void turns_checked(void)
     platform_text_begun(&text, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     const unsigned int answer = imported(sizeof(s_turns) - 1u, "turns", &text);
     const char *const bytes = platform_text_bytes(&text);
-    const size_t size = (size_t)platform_text_size(&text);
+    const embed_word size = (embed_word)platform_text_size(&text);
     cli_check((answer == REDDO2D_READ) && (bytes != NULL) && text_has(bytes, size, "time 0\nroot.rotate(-10)\n") &&
                   text_has(bytes, size, "time 1\nroot.rotate(10) curve bezier 1.25 10 1.75 -20\n") &&
                   text_has(bytes, size, "time 2\nroot.rotate(-20)\n") &&

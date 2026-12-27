@@ -58,9 +58,9 @@ typedef struct
     const char *name;
     unsigned int form;
     unsigned int formats;
-    size_t place;
+    embed_word place;
     unsigned int room;
-    size_t count_place;
+    embed_word count_place;
     const SettingWords *words;
     unsigned int read_alone;
 } SettingRow;
@@ -474,7 +474,8 @@ static unsigned int setting_list_read(SpineImport *import, unsigned int node, co
         }
         else if (row->form == SETTING_TEXTS)
         {
-            answer = spine_text(import, element, NULL, SPINE_TEXT, (char *)place + ((size_t)at * row->room), row->room);
+            answer =
+                spine_text(import, element, NULL, SPINE_TEXT, (char *)place + ((embed_word)at * row->room), row->room);
         }
         else
         {
@@ -579,7 +580,7 @@ static unsigned int setting_json_read(const Reddo2dExportSettingsCfg *args)
     const unsigned int bound = cfg_json_tokens_counted(args->text, args->length);
     // the tokens are no more than the bytes of the file, and so their bytes fit a size
     CfgJsonToken *const tokens =
-        g_platform_guard->temporary_buf_alloc(((size_t)bound * sizeof(CfgJsonToken)) + 8u, args->owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)bound * sizeof(CfgJsonToken)) + 8u, args->owner);
     if (tokens == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -681,7 +682,7 @@ static void setting_list_put(SpineWrite *write, const SettingRow *row, const uns
         }
         else if (row->form == SETTING_TEXTS)
         {
-            setting_quoted(write, (const char *)place + ((size_t)at * row->room), row->room);
+            setting_quoted(write, (const char *)place + ((embed_word)at * row->room), row->room);
         }
         else
         {

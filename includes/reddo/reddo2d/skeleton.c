@@ -420,7 +420,7 @@ static int skeleton_key_strings_put(Reddo2dSkeleton *skeleton, const char *text)
 
 // Whether the `count` records of `size` bytes at `records` are in the order `order`. `ties` is 1 where two records can
 // be the same in it
-static int skeleton_in_order(const void *records, unsigned int count, size_t size,
+static int skeleton_in_order(const void *records, unsigned int count, embed_word size,
                              int (*order)(const void *left, const void *right), int ties)
 {
     const unsigned char *const bytes = (const unsigned char *)records;
@@ -434,7 +434,7 @@ static int skeleton_in_order(const void *records, unsigned int count, size_t siz
 
 unsigned int skeleton_attachments_ordered(Reddo2dSkeleton *skeleton, const CellOwner *owner)
 {
-    const size_t size = sizeof(Reddo2dAttachment);
+    const embed_word size = sizeof(Reddo2dAttachment);
     const unsigned int same =
         skeleton_in_order(skeleton->attachments, skeleton->count.attachments, size, skeleton_attachment_order, 0)
             ? 0u
@@ -604,7 +604,7 @@ void reddo2d_skeleton_copied(const Reddo2dSkeletonCfg *args)
     {
         void *to;
         const void *from;
-        size_t bytes;
+        embed_word bytes;
     } parts[SKELETON_TABLES] = {
         {tables.bones, from->bones, from->count.bones * sizeof(Reddo2dBone)},
         {tables.slots, from->slots, from->count.slots * sizeof(Reddo2dSlot)},

@@ -135,7 +135,7 @@ typedef struct
     char field[6][65];
 } LinuxNames;
 
-int kernel_gethostname(char *name, size_t capacity)
+int kernel_gethostname(char *name, embed_word capacity)
 {
     LinuxNames names;
     const long answer = linux_call1(LINUX_CALL_UNAME, (long)&names);
@@ -144,7 +144,7 @@ int kernel_gethostname(char *name, size_t capacity)
     {
         return -1;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names.field[1], .cap = 64u);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names.field[1], .cap = 64u);
     if (length >= capacity)
     {
         return (int)linux_answered(-KERNEL_ENAMETOOLONG);
@@ -227,7 +227,7 @@ struct KernelThread
     void (*run)(void *context);  // What it runs.
     void *context;               // Its context [BORROWS].
     void *area;                  // The pages of its stack, its storage and this record.
-    size_t area_bytes;           // Their bytes.
+    embed_word area_bytes;       // Their bytes.
     volatile embed_u32 detached; // 1 where the thread gives back its pages as it ends.
 };
 
@@ -328,14 +328,14 @@ static long linux_thread_cloned(KernelThread *thread, void *stack, void *pointer
 }
 #endif
 
-int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, size_t stack_bytes,
+int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, embed_word stack_bytes,
                           int detached)
 {
     // the pages of the thread: its stack, then its storage, then its record, each from a page boundary or an alignment
-    const size_t page = kernel_page_bytes();
-    const size_t stack = (stack_bytes + page - 1u) & ~(page - 1u);
-    const size_t storage = linux_storage_bytes();
-    const size_t bytes = stack + storage + sizeof(KernelThread) + 64u;
+    const embed_word page = kernel_page_bytes();
+    const embed_word stack = (stack_bytes + page - 1u) & ~(page - 1u);
+    const embed_word storage = linux_storage_bytes();
+    const embed_word bytes = stack + storage + sizeof(KernelThread) + 64u;
     void *const area = kernel_mmap(NULL, bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
                                    KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
     if (area == KERNEL_MAP_FAILED)

@@ -42,9 +42,9 @@ static embed_u32 limbs_draw(void)
 #define PATTERN_SPARSE 2u
 #define PATTERNS 3u
 
-static void limbs_fill(embed_u32 *limbs, size_t count, unsigned int pattern)
+static void limbs_fill(embed_u32 *limbs, embed_word count, unsigned int pattern)
 {
-    for (size_t at = 0u; at < count; at++)
+    for (embed_word at = 0u; at < count; at++)
     {
         const embed_u32 drawn = limbs_draw();
         if (pattern == PATTERN_ONES)
@@ -64,21 +64,21 @@ static void limbs_fill(embed_u32 *limbs, size_t count, unsigned int pattern)
 
 // ---- the frozen reference, as the source had it ----
 
-static void reference_long_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
-                                   size_t right_count)
+static void reference_long_product(embed_u32 *result, const embed_u32 *left, embed_word left_count,
+                                   const embed_u32 *right, embed_word right_count)
 {
-    for (size_t at = 0u; at < (left_count + right_count); at++)
+    for (embed_word at = 0u; at < (left_count + right_count); at++)
     {
         result[at] = 0u;
     }
-    for (size_t low = 0u; low < left_count; low++)
+    for (embed_word low = 0u; low < left_count; low++)
     {
         if (left[low] == 0u)
         {
             continue;
         }
         embed_u64 carry = 0u;
-        for (size_t high = 0u; high < right_count; high++)
+        for (embed_word high = 0u; high < right_count; high++)
         {
             const embed_u64 total =
                 ((embed_u64)left[low] * (embed_u64)right[high]) + (embed_u64)result[low + high] + carry;
@@ -89,13 +89,13 @@ static void reference_long_product(embed_u32 *result, const embed_u32 *left, siz
     }
 }
 
-static int reference_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
-                             size_t right_count);
+static int reference_product(embed_u32 *result, const embed_u32 *left, embed_word left_count, const embed_u32 *right,
+                             embed_word right_count);
 
-static int reference_karatsuba(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t count)
+static int reference_karatsuba(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, embed_word count)
 {
-    const size_t low = count / 2u;
-    const size_t high = count - low;
+    const embed_word low = count / 2u;
+    const embed_word high = count - low;
     if ((reference_product(result, left, low, right, low) == 0) ||
         (reference_product(&result[2u * low], &left[low], high, &right[low], high) == 0))
     {
@@ -109,7 +109,7 @@ static int reference_karatsuba(embed_u32 *result, const embed_u32 *left, const e
     embed_u32 *const left_sum = work;
     embed_u32 *const right_sum = &work[high + 1u];
     embed_u32 *const middle = &work[2u * (high + 1u)];
-    for (size_t at = 0u; at < high; at++)
+    for (embed_word at = 0u; at < high; at++)
     {
         left_sum[at] = left[low + at];
         right_sum[at] = right[low + at];
@@ -123,26 +123,26 @@ static int reference_karatsuba(embed_u32 *result, const embed_u32 *left, const e
     }
     (void)limbs_deduct(middle, 2u * (high + 1u), result, 2u * low);
     (void)limbs_deduct(middle, 2u * (high + 1u), &result[2u * low], 2u * high);
-    const size_t remaining = (2u * count) - low;
-    const size_t middle_count = (2u * (high + 1u) < remaining) ? (2u * (high + 1u)) : remaining;
+    const embed_word remaining = (2u * count) - low;
+    const embed_word middle_count = (2u * (high + 1u) < remaining) ? (2u * (high + 1u)) : remaining;
     (void)limbs_accumulate(&result[low], remaining, middle, middle_count);
     exact_work_released(work);
     return 1;
 }
 
-static int reference_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
-                             size_t right_count)
+static int reference_product(embed_u32 *result, const embed_u32 *left, embed_word left_count, const embed_u32 *right,
+                             embed_word right_count)
 {
     if (left_count < right_count)
     {
         const embed_u32 *const swap = left;
         left = right;
         right = swap;
-        const size_t count_swap = left_count;
+        const embed_word count_swap = left_count;
         left_count = right_count;
         right_count = count_swap;
     }
-    if (right_count < (size_t)ORIOR_EXACT_KARATSUBA_LIMBS)
+    if (right_count < (embed_word)ORIOR_EXACT_KARATSUBA_LIMBS)
     {
         reference_long_product(result, left, left_count, right, right_count);
         return 1;
@@ -156,13 +156,13 @@ static int reference_product(embed_u32 *result, const embed_u32 *left, size_t le
     {
         return 0;
     }
-    for (size_t at = 0u; at < (left_count + right_count); at++)
+    for (embed_word at = 0u; at < (left_count + right_count); at++)
     {
         result[at] = 0u;
     }
-    for (size_t start = 0u; start < left_count; start += right_count)
+    for (embed_word start = 0u; start < left_count; start += right_count)
     {
-        const size_t piece = ((left_count - start) < right_count) ? (left_count - start) : right_count;
+        const embed_word piece = ((left_count - start) < right_count) ? (left_count - start) : right_count;
         if (reference_product(slice, &left[start], piece, right, right_count) == 0)
         {
             exact_work_released(slice);
@@ -182,9 +182,9 @@ void test_exact_integer_limbs_long_product_matches_the_rows_at_every_pair_of_len
 {
     for (unsigned int pattern = 0u; pattern < PATTERNS; pattern++)
     {
-        for (size_t left_count = 1u; left_count <= 48u; left_count++)
+        for (embed_word left_count = 1u; left_count <= 48u; left_count++)
         {
-            for (size_t right_count = 1u; right_count <= 48u; right_count++)
+            for (embed_word right_count = 1u; right_count <= 48u; right_count++)
             {
                 limbs_fill(s_left, left_count, pattern);
                 limbs_fill(s_right, right_count, pattern);
@@ -202,9 +202,9 @@ void test_exact_integer_limbs_product_matches_the_reference_at_every_pair_of_len
 {
     for (unsigned int pattern = 0u; pattern < PATTERNS; pattern++)
     {
-        for (size_t left_count = 1u; left_count <= 96u; left_count++)
+        for (embed_word left_count = 1u; left_count <= 96u; left_count++)
         {
-            for (size_t right_count = 1u; right_count <= 96u; right_count++)
+            for (embed_word right_count = 1u; right_count <= 96u; right_count++)
             {
                 limbs_fill(s_left, left_count, pattern);
                 limbs_fill(s_right, right_count, pattern);
@@ -219,14 +219,14 @@ void test_exact_integer_limbs_product_matches_the_reference_at_every_pair_of_len
 // Long operands: Karatsuba many levels deep, slices whose last piece is short, and an operand of one limb
 void test_exact_integer_limbs_product_matches_the_reference_on_long_operands(void)
 {
-    static const size_t PAIRS[][2] = {{1000u, 1000u}, {2500u, 2501u}, {4097u, 333u}, {7000u, 64u},
-                                      {5003u, 1u},    {3333u, 3333u}, {6000u, 4000u}};
+    static const embed_word PAIRS[][2] = {{1000u, 1000u}, {2500u, 2501u}, {4097u, 333u}, {7000u, 64u},
+                                          {5003u, 1u},    {3333u, 3333u}, {6000u, 4000u}};
     for (unsigned int pattern = 0u; pattern < PATTERNS; pattern++)
     {
-        for (size_t pair = 0u; pair < (sizeof(PAIRS) / sizeof(PAIRS[0])); pair++)
+        for (embed_word pair = 0u; pair < (sizeof(PAIRS) / sizeof(PAIRS[0])); pair++)
         {
-            const size_t left_count = PAIRS[pair][0];
-            const size_t right_count = PAIRS[pair][1];
+            const embed_word left_count = PAIRS[pair][0];
+            const embed_word right_count = PAIRS[pair][1];
             limbs_fill(s_left, left_count, pattern);
             limbs_fill(s_right, right_count, pattern);
             TEST_ASSERT_EQUAL_INT(1, limbs_product(s_product, s_left, left_count, s_right, right_count));
@@ -240,13 +240,13 @@ void test_exact_integer_limbs_product_matches_the_reference_on_long_operands(voi
 // the reference's
 void test_exact_integer_limbs_ladder_matches_the_reference_past_the_transform(void)
 {
-    static const size_t PAIRS[][2] = {{8192u, 8192u}, {9000u, 8200u}, {16384u, 12000u}};
+    static const embed_word PAIRS[][2] = {{8192u, 8192u}, {9000u, 8200u}, {16384u, 12000u}};
     for (unsigned int pattern = 0u; pattern < PATTERNS; pattern++)
     {
-        for (size_t pair = 0u; pair < (sizeof(PAIRS) / sizeof(PAIRS[0])); pair++)
+        for (embed_word pair = 0u; pair < (sizeof(PAIRS) / sizeof(PAIRS[0])); pair++)
         {
-            const size_t left_count = PAIRS[pair][0];
-            const size_t right_count = PAIRS[pair][1];
+            const embed_word left_count = PAIRS[pair][0];
+            const embed_word right_count = PAIRS[pair][1];
             limbs_fill(s_left, left_count, pattern);
             limbs_fill(s_right, right_count, pattern);
             limbs_ladder_product(s_product, s_left, left_count, s_right, right_count);
@@ -260,17 +260,17 @@ void test_exact_integer_limbs_ladder_matches_the_reference_past_the_transform(vo
 void test_exact_integer_limbs_product_of_zero_is_zero(void)
 {
     limbs_fill(s_left, 70u, PATTERN_ONES);
-    for (size_t at = 0u; at < 70u; at++)
+    for (embed_word at = 0u; at < 70u; at++)
     {
         s_right[at] = 0u;
     }
     TEST_ASSERT_EQUAL_INT(1, limbs_product(s_product, s_left, 70u, s_right, 70u));
-    for (size_t at = 0u; at < 140u; at++)
+    for (embed_word at = 0u; at < 140u; at++)
     {
         TEST_ASSERT_EQUAL_HEX32(0u, s_product[at]);
     }
     limbs_long_product(s_product, s_left, 5u, s_right, 3u);
-    for (size_t at = 0u; at < 8u; at++)
+    for (embed_word at = 0u; at < 8u; at++)
     {
         TEST_ASSERT_EQUAL_HEX32(0u, s_product[at]);
     }

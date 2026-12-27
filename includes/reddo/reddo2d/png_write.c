@@ -185,7 +185,7 @@ static void png_write_row_read(const Reddo2dPngCfg *args, unsigned int y, unsign
         // red and blue change places, and the word then has the order of the format from its low byte up
         const Color pixel = pixels[x];
         const Color turned = (pixel & 0xff00ff00u) | ((pixel >> 16u) & 0xffu) | ((pixel & 0xffu) << 16u);
-        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = row + ((size_t)x * PNG_WRITE_PIXEL), .val = turned,
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = row + ((embed_word)x * PNG_WRITE_PIXEL), .val = turned,
                          .width = MMGR_ENDIAN_32);
     }
 }
@@ -206,7 +206,7 @@ static void png_write_filled(void *context, void *room, unsigned long long from,
 {
     // Explicit cast reads the context as what the write gave
     const Reddo2dPngCfg *const args = ((const PngWriteRows *)context)->args;
-    const size_t row_bytes = (size_t)PNG_WRITE_PIXEL * args->width;
+    const embed_word row_bytes = (embed_word)PNG_WRITE_PIXEL * args->width;
     const unsigned long long stride = row_bytes + 1ULL;
     // Explicit cast takes the room as bytes
     unsigned char *above = (unsigned char *)room;

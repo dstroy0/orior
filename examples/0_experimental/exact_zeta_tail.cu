@@ -27,12 +27,12 @@
 // of L hex limbs follow, the records of the device. The last line is "host 1" where the same program on the host
 // gives the records of the device word for word, else "host 0". The host runs it on the exact integer library.
 
+#include "../../includes/base/error_frame/error_note.h"
 #include "../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../includes/base/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
@@ -212,7 +212,7 @@ int program_main(int count, char **arguments)
     read = read && (point_records != NULL) && (shared != NULL);
     for (unsigned long long at = 0ULL; read && (at < points); at += 1ULL)
     {
-        read = tail_words(in, &point_records[(size_t)(at * in_limbs[0])], in_limbs[0]);
+        read = tail_words(in, &point_records[(embed_word)(at * in_limbs[0])], in_limbs[0]);
     }
     read = read && tail_words(in, shared, in_limbs[1]);
     platform_file_close(in);
@@ -265,8 +265,8 @@ int program_main(int count, char **arguments)
     ok = ok && (index != NULL) && (device_out != NULL) && (host_out != NULL);
     for (unsigned long long lane = 0ULL; ok && (lane < points); lane += 1ULL)
     {
-        index[(size_t)(2ULL * lane)] = (unsigned int)lane;
-        index[(size_t)(2ULL * lane + 1ULL)] = 0u;
+        index[(embed_word)(2ULL * lane)] = (unsigned int)lane;
+        index[(embed_word)(2ULL * lane + 1ULL)] = 0u;
     }
     unsigned int *device_points = NULL;
     unsigned int *device_shared = NULL;
@@ -327,7 +327,7 @@ int program_main(int count, char **arguments)
                 {
                     mmgr_line_ch(platform_file_line(out), ' ');
                 }
-                mmgr_line_hex(platform_file_line(out), device_out[(size_t)(lane * out_limbs + limb)], 1u);
+                mmgr_line_hex(platform_file_line(out), device_out[(embed_word)(lane * out_limbs + limb)], 1u);
             }
             {
                 mmgr_line_put(platform_file_line(out), "\n");

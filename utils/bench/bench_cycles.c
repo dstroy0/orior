@@ -17,7 +17,7 @@
 
 #define CORPUS_BYTES 65536u
 
-static const size_t NEEDLE_LENGTHS[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
+static const embed_word NEEDLE_LENGTHS[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
 
 #define NEEDLES_PER_ROW 64u
 
@@ -35,23 +35,23 @@ static embed_u64 cycles_now(void)
 #endif
 }
 
-static void fill_uniform(embed_u8 *corpus, size_t length, embed_u32 seed)
+static void fill_uniform(embed_u8 *corpus, embed_word length, embed_u32 seed)
 {
     embed_u8 digest[SHA256_BYTES];
     embed_u8 counter[8];
-    size_t written = 0u;
+    embed_word written = 0u;
     embed_u32 step = 0u;
 
     while (written < length)
     {
-        for (size_t at = 0u; at < 4u; at += 1u)
+        for (embed_word at = 0u; at < 4u; at += 1u)
         {
             counter[at] = (embed_u8)((seed >> (8u * at)) & 0xFFu);
             counter[at + 4u] = (embed_u8)((step >> (8u * at)) & 0xFFu);
         }
         sha256(counter, sizeof counter, digest);
 
-        size_t taking = length - written;
+        embed_word taking = length - written;
         if (taking > SHA256_BYTES)
         {
             taking = SHA256_BYTES;
@@ -62,15 +62,15 @@ static void fill_uniform(embed_u8 *corpus, size_t length, embed_u32 seed)
     }
 }
 
-static void fill_skewed(embed_u8 *corpus, size_t length)
+static void fill_skewed(embed_u8 *corpus, embed_word length)
 {
     embed_u8 table[256];
-    size_t filled = 0u;
+    embed_word filled = 0u;
     embed_u8 symbol = 0u;
 
     while ((filled < sizeof table) && (symbol < 27u))
     {
-        size_t width = (sizeof table - filled) / 2u;
+        embed_word width = (sizeof table - filled) / 2u;
         if (width == 0u)
         {
             width = 1u;
@@ -89,31 +89,31 @@ static void fill_skewed(embed_u8 *corpus, size_t length)
         table[filled] = (embed_u8)' ';
         filled += 1u;
     }
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         corpus[at] = table[corpus[at]];
     }
 }
 
-static void fill_periodic(embed_u8 *corpus, size_t length)
+static void fill_periodic(embed_u8 *corpus, embed_word length)
 {
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         corpus[at] = (embed_u8)(at % 16u);
     }
 }
 
-static double collision_entropy(const embed_u8 *corpus, size_t length, size_t *distinct)
+static double collision_entropy(const embed_u8 *corpus, embed_word length, embed_word *distinct)
 {
-    size_t counts[256] = {0};
+    embed_word counts[256] = {0};
     double squared = 0.0;
-    size_t used = 0u;
+    embed_word used = 0u;
 
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         counts[corpus[at]] += 1u;
     }
-    for (size_t index = 0u; index < 256u; index += 1u)
+    for (embed_word index = 0u; index < 256u; index += 1u)
     {
         if (counts[index] != 0u)
         {
@@ -135,21 +135,21 @@ typedef struct
 typedef struct
 {
     const char *name;
-    void (*fill)(embed_u8 *corpus, size_t length);
+    void (*fill)(embed_u8 *corpus, embed_word length);
 } Corpus;
 
-static void corpus_uniform(embed_u8 *corpus, size_t length)
+static void corpus_uniform(embed_u8 *corpus, embed_word length)
 {
     fill_uniform(corpus, length, 0xD7723247u);
 }
 
-static void corpus_skewed(embed_u8 *corpus, size_t length)
+static void corpus_skewed(embed_u8 *corpus, embed_word length)
 {
     fill_uniform(corpus, length, 0xD7723247u);
     fill_skewed(corpus, length);
 }
 
-static void corpus_periodic(embed_u8 *corpus, size_t length)
+static void corpus_periodic(embed_u8 *corpus, embed_word length)
 {
     fill_periodic(corpus, length);
 }
@@ -169,9 +169,9 @@ int program_main(int argc, char **argv)
         {"uniform", corpus_uniform},
         {"periodic16", corpus_periodic},
     };
-    const size_t arm_count = sizeof ARMS / sizeof ARMS[0];
-    const size_t corpus_count = sizeof CORPORA / sizeof CORPORA[0];
-    const size_t length_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
+    const embed_word arm_count = sizeof ARMS / sizeof ARMS[0];
+    const embed_word corpus_count = sizeof CORPORA / sizeof CORPORA[0];
+    const embed_word length_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
     double timed[sizeof ARMS / sizeof ARMS[0]];
     int disagreed = 0;
 
@@ -190,36 +190,36 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    for (size_t which = 0u; which < corpus_count; which += 1u)
+    for (embed_word which = 0u; which < corpus_count; which += 1u)
     {
         CORPORA[which].fill(corpus, CORPUS_BYTES);
 
-        size_t distinct = 0u;
+        embed_word distinct = 0u;
         const double entropy = collision_entropy(corpus, CORPUS_BYTES, &distinct);
 
-        for (size_t step = 0u; step < length_count; step += 1u)
+        for (embed_word step = 0u; step < length_count; step += 1u)
         {
-            const size_t needle_len = NEEDLE_LENGTHS[step];
-            size_t starts[NEEDLES_PER_ROW];
-            size_t reference = 0u;
+            const embed_word needle_len = NEEDLE_LENGTHS[step];
+            embed_word starts[NEEDLES_PER_ROW];
+            embed_word reference = 0u;
 
-            for (size_t pick = 0u; pick < NEEDLES_PER_ROW; pick += 1u)
+            for (embed_word pick = 0u; pick < NEEDLES_PER_ROW; pick += 1u)
             {
                 starts[pick] = (pick * 977u) % (CORPUS_BYTES - needle_len);
                 reference += orior_naive(corpus, CORPUS_BYTES, corpus + starts[pick], needle_len);
             }
 
-            for (size_t at = 0u; at < arm_count; at += 1u)
+            for (embed_word at = 0u; at < arm_count; at += 1u)
             {
                 embed_u64 best = 0xFFFFFFFFFFFFFFFFULL;
-                size_t total_found = 0u;
+                embed_word total_found = 0u;
 
-                for (size_t trial = 0u; trial < TIMED_TRIALS; trial += 1u)
+                for (embed_word trial = 0u; trial < TIMED_TRIALS; trial += 1u)
                 {
                     const embed_u64 opened = cycles_now();
-                    size_t seen = 0u;
+                    embed_word seen = 0u;
 
-                    for (size_t pick = 0u; pick < NEEDLES_PER_ROW; pick += 1u)
+                    for (embed_word pick = 0u; pick < NEEDLES_PER_ROW; pick += 1u)
                     {
                         seen += ARMS[at].run(corpus, CORPUS_BYTES, corpus + starts[pick], needle_len);
                     }
@@ -270,16 +270,16 @@ int program_main(int argc, char **argv)
             };
             const OriorEngine chosen = orior_choose(&plan);
 
-            size_t fastest = 0u;
-            size_t picked = 0u;
-            for (size_t at = 1u; at < arm_count; at += 1u)
+            embed_word fastest = 0u;
+            embed_word picked = 0u;
+            for (embed_word at = 1u; at < arm_count; at += 1u)
             {
                 if (timed[at] < timed[fastest])
                 {
                     fastest = at;
                 }
             }
-            for (size_t at = 0u; at < arm_count; at += 1u)
+            for (embed_word at = 0u; at < arm_count; at += 1u)
             {
                 if (ARMS[at].run == chosen)
                 {

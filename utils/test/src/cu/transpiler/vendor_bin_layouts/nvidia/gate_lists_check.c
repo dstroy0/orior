@@ -54,7 +54,7 @@ static void check_encoding(unsigned int place, unsigned long long *low, unsigned
 
 // the lines of a timed list into `line`: a gated line `<low> <high>` for each place, or a lesson line where `lessons`
 // is 1. The return is the count of bytes, or 0 where the text passes the room of the line
-static size_t check_list_written(VerbaLinea *line, int lessons)
+static embed_word check_list_written(VerbaLinea *line, int lessons)
 {
     for (unsigned int place = 0u; place < CHECK_LIST_LINES; place += 1u)
     {
@@ -74,7 +74,7 @@ static size_t check_list_written(VerbaLinea *line, int lessons)
 // and half are not. The check prints the microseconds of each list
 static void check_timed(void)
 {
-    const size_t room = (size_t)CHECK_LIST_LINES * 64u;
+    const embed_word room = (embed_word)CHECK_LIST_LINES * 64u;
     char *const text = (char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (text == NULL)
     {
@@ -82,11 +82,11 @@ static void check_timed(void)
         return;
     }
     VerbaLinea gated_line = mmgr_line_over(text, room);
-    const size_t gated_size = check_list_written(&gated_line, 0);
+    const embed_word gated_size = check_list_written(&gated_line, 0);
     check_that((gated_size != 0u) && cubin_safe_verdict_read(text, gated_size, NULL, 0ULL),
                "time: the gated list reads");
     VerbaLinea lessons_line = mmgr_line_over(text, room);
-    const size_t lessons_size = check_list_written(&lessons_line, 1);
+    const embed_word lessons_size = check_list_written(&lessons_line, 1);
     check_that((lessons_size != 0u) && cubin_safe_admitted_read(text, lessons_size), "time: the lessons read");
     platform_cell_released(text, platform_place_g_program_owner);
     unsigned int gated_found = 0u;

@@ -75,7 +75,7 @@ void *dopesheet_array_copied(const PlatformArray *array, const CellOwner *owner)
 {
     // one element more, so that an empty array has a cell too
     unsigned char *const copy =
-        g_platform_guard->temporary_buf_alloc((size_t)((array->count + 1ULL) * array->element), owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)((array->count + 1ULL) * array->element), owner);
     int whole = copy != NULL;
     for (unsigned long long at = 0ULL; whole && (at < array->count); at += 1ULL)
     {
@@ -215,7 +215,7 @@ static void put_run_moved(const EditPut *put, unsigned int at, unsigned int adde
     Reddo2dKey *const after = &put->skeleton->keys[first + added];
     const MemoriaCfg run = {.dst = (put->way != 0u) ? before : after,
                             .src = (put->way != 0u) ? after : before,
-                            .bytes = (size_t)(end - first) * sizeof(Reddo2dKey)};
+                            .bytes = (embed_word)(end - first) * sizeof(Reddo2dKey)};
     if (up)
     {
         memor.move_up(&run);
@@ -345,7 +345,7 @@ int reddo2d_dopesheet_edit_applied(const Reddo2dDopesheetEditCfg *args)
     // the tables of an edit have at most a line of the text for each element, which an unsigned int counts
     const unsigned int count = (unsigned int)edit->runs.count;
     DopesheetShift *const shifts =
-        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(DopesheetShift), args->owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(DopesheetShift), args->owner);
     const EditPut put = {.skeleton = args->skeleton,
                          .edit = edit,
                          .shifts = shifts,
@@ -415,7 +415,7 @@ static void net_lines_put(const EditSide *side, unsigned int at, unsigned int fr
                                              .end = last, .lines = line - run->line);
         const char *const ended = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = begun,
                                              .end = last, .lines = stop - line);
-        (void)mmgr_line_put_n(out, begun, (size_t)(ended - begun));
+        (void)mmgr_line_put_n(out, begun, (embed_word)(ended - begun));
         line = stop;
     }
 }
@@ -487,7 +487,7 @@ int reddo2d_dopesheet_edit_netted(const Reddo2dDopesheetEditCfg *args)
         sides[side] = (EditSide){.runs = dopesheet_array_copied(&edits[side]->runs, args->owner)};
         // an edit before its make has no runs, and each count of runs is below the count of the lines
         sides[side].count = edits[side]->made ? (unsigned int)edits[side]->runs.count : 0u;
-        texts[side] = g_platform_guard->temporary_buf_alloc((size_t)bytes + 1u, args->owner);
+        texts[side] = g_platform_guard->temporary_buf_alloc((embed_word)bytes + 1u, args->owner);
         sides[side].text = texts[side];
         whole = whole && (sides[side].runs != NULL) && (texts[side] != NULL) &&
                 ((bytes == 0ULL) || platform_text_read(&edits[side]->text, 0ULL, texts[side], bytes));
@@ -510,7 +510,7 @@ int reddo2d_dopesheet_edit_netted(const Reddo2dDopesheetEditCfg *args)
         const unsigned long long bytes = platform_text_size(&now);
         const int same =
             whole && (platform_text_size(&was) == bytes) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = was.cell, .other = now.cell, .bytes = (size_t)bytes) == 0);
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = was.cell, .other = now.cell, .bytes = (embed_word)bytes) == 0);
         if (whole && !same)
         {
             // a text of an edit is below REDDO2D_FILE_BYTES, which an unsigned int holds
@@ -519,7 +519,7 @@ int reddo2d_dopesheet_edit_netted(const Reddo2dDopesheetEditCfg *args)
                                              .in = in,
                                              .to = (unsigned int)platform_text_size(&net->text),
                                              .put = (unsigned int)bytes};
-            (void)mmgr_line_put_n(&net->text.line, now.cell, (size_t)bytes);
+            (void)mmgr_line_put_n(&net->text.line, now.cell, (embed_word)bytes);
             whole = mmgr_line_ok(&net->text.line) && platform_array_appended(&net->runs, &run);
         }
     }
@@ -552,7 +552,7 @@ unsigned int reddo2d_dopesheet_edit_before(const Reddo2dDopesheetEditCfg *args)
         }
         if (args->line < (run.line + run.out))
         {
-            char *const lines = g_platform_guard->temporary_buf_alloc((size_t)run.bytes + 1u, args->owner);
+            char *const lines = g_platform_guard->temporary_buf_alloc((embed_word)run.bytes + 1u, args->owner);
             if ((lines != NULL) && platform_text_read(&edit->text, run.from, lines, run.bytes))
             {
                 const char *const end = lines + run.bytes;
@@ -560,7 +560,7 @@ unsigned int reddo2d_dopesheet_edit_before(const Reddo2dDopesheetEditCfg *args)
                                                      .text = lines, .end = end, .lines = args->line - run.line);
                 const char *const stop =
                     EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = first, .end = end);
-                (void)mmgr_line_put_n(args->out, first, (size_t)(stop - first));
+                (void)mmgr_line_put_n(args->out, first, (embed_word)(stop - first));
             }
             if (lines != NULL)
             {

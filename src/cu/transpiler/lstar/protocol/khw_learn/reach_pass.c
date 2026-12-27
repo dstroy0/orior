@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reach_pass.c: the reach pass (passes.h)
-#include "passes.h"
 #include "../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../vendor_bin_layouts/nvidia/sass_machine.h"
 #include "lines_written.h"
 #include "memoria_operor/memoria_operor.h"
+#include "passes.h"
 #include "runs_cases.h"
 
 // The reach pass. A whole code of the fewest registers sets one register to a word, and each thread stores
@@ -61,8 +61,8 @@ static unsigned int s_reach_places[KHW_REACH_TEXTS];
 // The texts of the reach question whose word goes in R`named`, composed from the ruleset and assembled. Past
 // KHW_REACH_LEAST, R`named` takes the word and R0 copies it. At KHW_REACH_LEAST, R0 takes the word. The result is 1,
 // or 0 with the reason printed
-static int khw_reach_composed(const KhwPassCfg *args, const char *ruleset, size_t ruleset_size, const char *schema,
-                              size_t schema_size, unsigned int named)
+static int khw_reach_composed(const KhwPassCfg *args, const char *ruleset, embed_word ruleset_size, const char *schema,
+                              embed_word schema_size, unsigned int named)
 {
     static char s_texts[KHW_REACH_TEXTS][KHW_COMPOSED_TEXT_BYTES];
     static KhwComposedForm s_forms[KHW_REACH_FORMS];
@@ -204,8 +204,8 @@ unsigned int khw_reach_queried(const KhwPassCfg *args)
         unsigned int reached = 0u;
         for (unsigned int named = count - 1u; (reached == 0u) && (named >= KHW_REACH_LEAST); named -= 1u)
         {
-            reached = (khw_reach_composed(args, (const char *)ruleset, (size_t)ruleset_size, (const char *)schema,
-                                          (size_t)schema_size, named) &&
+            reached = (khw_reach_composed(args, (const char *)ruleset, (embed_word)ruleset_size, (const char *)schema,
+                                          (embed_word)schema_size, named) &&
                        khw_reach_asked(args, count, named))
                           ? named
                           : 0u;

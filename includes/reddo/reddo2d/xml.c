@@ -133,7 +133,7 @@ static unsigned int xml_node_put(XmlCtx *read, unsigned int kind, unsigned int a
 static unsigned int xml_text_put(XmlCtx *read, unsigned int from, unsigned int to)
 {
     if ((to <= from) || (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = read->text + from, .cap = to - from,
-                                    .other = s_blanks) == (size_t)(to - from)))
+                                    .other = s_blanks) == (embed_word)(to - from)))
     {
         return REDDO2D_READ;
     }
@@ -355,7 +355,7 @@ unsigned int reddo2d_xml_read(const Reddo2dXmlCfg *args)
 int reddo2d_xml_is(const Reddo2dXmlCfg *args)
 {
     const Reddo2dXmlPiece piece = args->piece;
-    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = (size_t)piece.length + 1u) ==
+    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = (embed_word)piece.length + 1u) ==
             piece.length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->xml_read->text + piece.at, .other = args->name,
                        .bytes = piece.length) == 0);
@@ -393,7 +393,7 @@ static int xml_entity_point(const char *entity, unsigned int length, unsigned in
     const unsigned int digits_at = hex ? 2u : 1u;
     if ((length <= digits_at) || (entity[0] != '#') ||
         (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = entity + digits_at, .cap = length - digits_at,
-                    .other = hex ? s_hex : s_decimal) != (size_t)(length - digits_at)))
+                    .other = hex ? s_hex : s_decimal) != (embed_word)(length - digits_at)))
     {
         return 0;
     }

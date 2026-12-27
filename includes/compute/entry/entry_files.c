@@ -8,7 +8,7 @@
 #include "entry_crystal.h"
 #include "memoria_operor/memoria_operor.h"
 
-static int entry_directory_end(const char *walk, size_t at, size_t length, int include_last)
+static int entry_directory_end(const char *walk, embed_word at, embed_word length, int include_last)
 {
     const int separator = (walk[at] == '/') || (walk[at] == '\\');
     const int last = (at == length) && (include_last != 0);
@@ -19,7 +19,7 @@ static int entry_directory_end(const char *walk, size_t at, size_t length, int i
 int entry_directories_make(const char *path, int include_last, unsigned int *made)
 {
     *made = 0u;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     char *const walk =
         (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (walk == NULL)
@@ -28,7 +28,7 @@ int entry_directories_make(const char *path, int include_last, unsigned int *mad
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk, .src = path, .bytes = length + 1u);
     int ok = 1;
-    for (size_t at = 1u; ok && (at <= length); at += 1u)
+    for (embed_word at = 1u; ok && (at <= length); at += 1u)
     {
         if (entry_directory_end(walk, at, length, include_last) == 0)
         {
@@ -53,7 +53,7 @@ void entry_directories_remove(const char *path, int include_last, unsigned int m
     {
         return;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     char *const walk =
         (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (walk == NULL)
@@ -62,7 +62,7 @@ void entry_directories_remove(const char *path, int include_last, unsigned int m
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk, .src = path, .bytes = length + 1u);
     unsigned int left = made;
-    for (size_t at = length; (left != 0u) && (at >= 1u); at -= 1u)
+    for (embed_word at = length; (left != 0u) && (at >= 1u); at -= 1u)
     {
         if (entry_directory_end(walk, at, length, include_last) == 0)
         {
@@ -81,7 +81,7 @@ int engine_directories_make(const char *path, int include_last)
     return entry_directories_make(path, include_last, &made);
 }
 
-int engine_program_directory(char *out, size_t capacity)
+int engine_program_directory(char *out, embed_word capacity)
 {
     if ((out == NULL) || (capacity < 2u))
     {
@@ -108,7 +108,7 @@ int engine_program_directory(char *out, size_t capacity)
     return 1;
 }
 
-int engine_sample_path(char *out, size_t capacity, const char *set, const char *sample, const char *suffix)
+int engine_sample_path(char *out, embed_word capacity, const char *set, const char *sample, const char *suffix)
 {
     VerbaLinea formed_line_1 = mmgr_line_over(out, capacity);
     mmgr_line_put(&formed_line_1, set);
@@ -119,7 +119,7 @@ int engine_sample_path(char *out, size_t capacity, const char *set, const char *
     mmgr_line_put(&formed_line_1, suffix);
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
-    return (written > 0) && ((size_t)written < capacity);
+    return (written > 0) && ((embed_word)written < capacity);
 }
 
 static long long entry_raw_decode(const EngineBytesRequest *request)
@@ -128,7 +128,7 @@ static long long entry_raw_decode(const EngineBytesRequest *request)
     {
         return ENGINE_BYTES_ERROR;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->out, .src = request->in, .bytes = (size_t)request->in_bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->out, .src = request->in, .bytes = (embed_word)request->in_bytes);
     return (long long)request->in_bytes;
 }
 
@@ -312,7 +312,7 @@ static long long entry_span_read(const EngineFileRange *range)
         return stack_file_read(range);
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = range->out, .src = span->bytes + (range->offset - span->first),
-               .bytes = (size_t)range->bytes);
+               .bytes = (embed_word)range->bytes);
     // the check above bounds a range's bytes to the span's length, which a long long holds
     return (long long)range->bytes;
 }
@@ -361,7 +361,7 @@ long engine_source_prefetch(const char *source, const char *sample, EngineError 
     // The table of spans keeps the bytes across reads until the close of the platform, and no call holds that life.
     // The bytes thus go on the persistent tier
     at->bytes = (end > begin) ? (unsigned char *)platform_cell_taken(
-                                    (size_t)(end - begin), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+                                    (embed_word)(end - begin), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                               : NULL;
     if (!ENGINE_CHECK(at->bytes != NULL, &at->bytes, error, ENGINE_ERROR_RESOURCE))
     {
@@ -426,7 +426,7 @@ int entry_is_file(const char *path)
     return !platform_folder_is(path) && platform_file_size(path, &bytes);
 }
 
-int entry_joined(char *out, size_t capacity, const char *root, const char *leaf)
+int entry_joined(char *out, embed_word capacity, const char *root, const char *leaf)
 {
     VerbaLinea formed_line_2 = mmgr_line_over(out, capacity);
     mmgr_line_put(&formed_line_2, root);
@@ -434,7 +434,7 @@ int entry_joined(char *out, size_t capacity, const char *root, const char *leaf)
     mmgr_line_put(&formed_line_2, leaf);
     (void)mmgr_line_finish(&formed_line_2);
     const int written = (int)formed_line_2.at;
-    return (written > 0) && ((size_t)written < capacity);
+    return (written > 0) && ((embed_word)written < capacity);
 }
 
 void entry_json_release(EntryJson *json)
@@ -444,7 +444,7 @@ void entry_json_release(EntryJson *json)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = json, .bytes = sizeof(*json), .val = 0);
 }
 
-static int entry_file_read_all(const char *path, char **bytes, size_t *length)
+static int entry_file_read_all(const char *path, char **bytes, embed_word *length)
 {
     const long long size = stack_file_size(path);
     if (size < 0LL)
@@ -453,7 +453,7 @@ static int entry_file_read_all(const char *path, char **bytes, size_t *length)
     }
     // the call that reads the JSON gives the text back before it returns: a cell of the temporary tier
     char *const text =
-        (char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (char *)platform_cell_taken((embed_word)size + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EngineFileRange range;
     range.path = path;
     range.offset = 0ULL;
@@ -466,7 +466,7 @@ static int entry_file_read_all(const char *path, char **bytes, size_t *length)
     }
     text[size] = '\0';
     *bytes = text;
-    *length = (size_t)size;
+    *length = (embed_word)size;
     return 1;
 }
 
@@ -478,7 +478,7 @@ int entry_json_load(const char *path, EntryJson *json)
         return 0;
     }
     const unsigned int capacity = (unsigned int)(json->length / 2u) + 4u;
-    json->tokens = (CfgJsonToken *)platform_cell_taken((size_t)capacity * sizeof(CfgJsonToken),
+    json->tokens = (CfgJsonToken *)platform_cell_taken((embed_word)capacity * sizeof(CfgJsonToken),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     CfgJsonParse parse;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &parse, .bytes = sizeof(parse), .val = 0);
@@ -525,7 +525,7 @@ unsigned int entry_json_element(const EntryJson *json, unsigned int array, unsig
     return at;
 }
 
-int entry_json_text(const EntryJson *json, unsigned int token, char *out, size_t capacity)
+int entry_json_text(const EntryJson *json, unsigned int token, char *out, embed_word capacity)
 {
     return (token != 0u) && cfg_json_string(json->text, &json->tokens[token], out, capacity);
 }
@@ -565,7 +565,7 @@ int entry_element_named(const char *name, EngineArrayExtent *extent, unsigned in
             return 1;
         }
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int ordered =
         (length >= 3u) && ((name[0] == '<') || (name[0] == '>') || (name[0] == '|') || (name[0] == '='));
     const char type = ordered ? name[1] : '\0';

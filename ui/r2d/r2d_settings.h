@@ -60,7 +60,7 @@ const char *r2d_spine_key(unsigned int at);
 #define SCENE_KEY "r2d.scene:"
 
 // The setting `name` read into `value`, sized for `capacity`. 1, or 0 where the setting is not there or is empty
-int r2d_setting_read(const char *name, char *value, size_t capacity);
+int r2d_setting_read(const char *name, char *value, embed_word capacity);
 
 // the view settings that are on now, a bit for each
 unsigned int r2d_spine_states(void);
@@ -90,7 +90,7 @@ void r2d_preferences_nothing(void *context);
 
 // The key of the game of `r2d` into the `capacity` bytes of `key`, and orior's folder into `folder`. 1, or 0 where the
 // path does not fit or there is no folder
-int r2d_scene_keyed(const R2d *r2d, char *key, size_t capacity, char *folder);
+int r2d_scene_keyed(const R2d *r2d, char *key, embed_word capacity, char *folder);
 
 // the state of the key `key` in `folder` put into the open editor
 void r2d_scene_put(const char *folder, const char *key);

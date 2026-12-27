@@ -253,20 +253,20 @@ unsigned int bake_covered(const Raster *raster, const unsigned int *within, unsi
 {
     const unsigned int whole[4] = {0u, 0u, raster->width, raster->height};
     const unsigned int *const bounds = (within != NULL) ? within : whole;
-    const size_t row_bytes = (size_t)bounds[2] * sizeof(Color);
+    const embed_word row_bytes = (embed_word)bounds[2] * sizeof(Color);
     unsigned int top = raster->height;
     unsigned int bottom = 0u;
     unsigned int left = raster->width;
     unsigned int right = 0u;
     for (unsigned int y = bounds[1]; y < (bounds[1] + bounds[3]); y += 1u)
     {
-        const Color *const row = raster->pixels + ((size_t)y * raster->width) + bounds[0];
-        const size_t clear = EMBED_CALL(memor.run, MemoriaCfg, .src = row, .bytes = row_bytes, .val = 0u);
+        const Color *const row = raster->pixels + ((embed_word)y * raster->width) + bounds[0];
+        const embed_word clear = EMBED_CALL(memor.run, MemoriaCfg, .src = row, .bytes = row_bytes, .val = 0u);
         if (clear == row_bytes)
         {
             continue;
         }
-        const size_t clear_end = EMBED_CALL(memor.run_last, MemoriaCfg, .src = row, .bytes = row_bytes, .val = 0u);
+        const embed_word clear_end = EMBED_CALL(memor.run_last, MemoriaCfg, .src = row, .bytes = row_bytes, .val = 0u);
         // a row holds fewer pixels than an unsigned int counts
         const unsigned int first = bounds[0] + (unsigned int)(clear / sizeof(Color));
         const unsigned int last = bounds[0] + bounds[2] - (unsigned int)(clear_end / sizeof(Color));
@@ -286,8 +286,8 @@ void bake_cleared(const Raster *raster, const unsigned int *box)
 {
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = raster->pixels + ((size_t)(box[1] + y) * raster->width) + box[0],
-                   .val = 0u, .bytes = (size_t)box[2] * sizeof(Color));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = raster->pixels + ((embed_word)(box[1] + y) * raster->width) + box[0],
+                   .val = 0u, .bytes = (embed_word)box[2] * sizeof(Color));
     }
 }
 
@@ -461,8 +461,8 @@ static unsigned int art_groups_placed(Bake *bake)
                      .height = (unsigned int)arith_ceil_f32(art->height)};
     raster.width = (raster.width == 0u) ? 1u : raster.width;
     raster.height = (raster.height == 0u) ? 1u : raster.height;
-    const size_t pixels = (size_t)raster.width * raster.height * sizeof(Color);
-    const size_t boxes = (size_t)art->groups_count * BAKE_GROUP_INTS * sizeof(unsigned int);
+    const embed_word pixels = (embed_word)raster.width * raster.height * sizeof(Color);
+    const embed_word boxes = (embed_word)art->groups_count * BAKE_GROUP_INTS * sizeof(unsigned int);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(pixels + boxes + 8u, args->owner);
     if (cell == NULL)
     {
@@ -567,12 +567,12 @@ unsigned int bake_art_made(Bake *bake)
 {
     const Reddo2dBakeCfg *const args = bake->args;
     const unsigned long long bytes = bake->measure->text;
-    bake->shapes_text = bake_cell_taken(args, (size_t)bytes);
+    bake->shapes_text = bake_cell_taken(args, (embed_word)bytes);
     if (bake->shapes_text == NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    VerbaLinea line = mmgr_line_over(bake->shapes_text, (size_t)bytes);
+    VerbaLinea line = mmgr_line_over(bake->shapes_text, (embed_word)bytes);
     art_text_put(bake, &line);
     // the text of the document is far shorter than an unsigned int counts
     const unsigned int length = (unsigned int)mmgr_line_finish(&line);
@@ -581,13 +581,13 @@ unsigned int bake_art_made(Bake *bake)
                                      .persistent = (args->pose_bake != NULL) ? 1u : 0u, .line_out = args->refused_out);
     const unsigned int shapes = bake->shapes.document.shapes_count;
     bake->images = (answer == REDDO2D_READ)
-                       ? bake_cell_taken(args, (size_t)((shapes == 0u) ? 1u : shapes) * sizeof(Raster *))
+                       ? bake_cell_taken(args, (embed_word)((shapes == 0u) ? 1u : shapes) * sizeof(Raster *))
                        : NULL;
     answer = ((answer == REDDO2D_READ) && (bake->images == NULL)) ? REDDO2D_NO_CELL : answer;
     if (answer == REDDO2D_READ)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->images, .val = 0u,
-                   .bytes = (size_t)((shapes == 0u) ? 1u : shapes) * sizeof(Raster *));
+                   .bytes = (embed_word)((shapes == 0u) ? 1u : shapes) * sizeof(Raster *));
     }
     if (answer != REDDO2D_READ)
     {

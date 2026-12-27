@@ -74,8 +74,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = GUIDE_TEST_LINE;
-    results.line.out =
-        (char *)platform_cell_taken((size_t)GUIDE_TEST_LINE, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    results.line.out = (char *)platform_cell_taken((embed_word)GUIDE_TEST_LINE, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
@@ -141,10 +141,10 @@ int program_main(int count, char **arguments)
     const unsigned long long arranged = (ok != 0) ? layout_device_bytes(&device_request, key.arena_capacity) : 0ULL;
     const unsigned long long loaded = (ok != 0) ? cycle_record_load_bytes(&layout) : 0ULL;
     const unsigned long long swept =
-        (ok != 0) ? (cycle_record_bytes(&layout) + (3ULL * platform_cell_bytes(member_bytes)) +
-                     platform_cell_bytes(sizeof(unsigned int)) +
-                     cycle_record_run_bytes(layout.out_limbs, GUIDE_TEST_BODIES))
-                  : 0ULL;
+        (ok != 0)
+            ? (cycle_record_bytes(&layout) + (3ULL * platform_cell_bytes(member_bytes)) +
+               platform_cell_bytes(sizeof(unsigned int)) + cycle_record_run_bytes(layout.out_limbs, GUIDE_TEST_BODIES))
+            : 0ULL;
     unsigned long long declared = (arranged > loaded) ? arranged : loaded;
     declared = (swept > declared) ? swept : declared;
     ok = ok && sim_job_submit(&job, "record_guide_test", count, arguments, declared);
@@ -162,15 +162,19 @@ int program_main(int count, char **arguments)
     guide_check(&results, ok, "the example program loads");
 
     // the bodies (member 0) and the one time step (member 1), paired by the index
-    unsigned int *const bodies = (unsigned int *)platform_cell_cleared(
-        (size_t)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const bodies =
+        (unsigned int *)platform_cell_cleared((embed_word)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int step_record[1] = {0u};
-    unsigned int *const index = (unsigned int *)platform_cell_taken(
-        (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const index =
+        (unsigned int *)platform_cell_taken((embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out =
+        (unsigned int *)platform_cell_cleared((embed_word)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out =
+        (unsigned int *)platform_cell_cleared((embed_word)GUIDE_TEST_BODIES * 2u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const long long dt = 37;
     guide_put(step_record, 0u, 16u, dt);
     for (unsigned int body = 0u; body < GUIDE_TEST_BODIES; body += 1u)
@@ -187,16 +191,17 @@ int program_main(int count, char **arguments)
     unsigned int *device_index = NULL;
     unsigned int *device_record = NULL;
     ok = ok && (bodies != NULL) && (index != NULL) && (host_out != NULL) && (device_out != NULL) &&
-         (platform_device_room_taken((size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
+         (platform_device_room_taken((embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_bodies)) &&
          (platform_device_room_taken(sizeof(unsigned int), platform_place_g_program_owner, 1, (void **)&device_step)) &&
-         (platform_device_room_taken((size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
+         (platform_device_room_taken((embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_index)) &&
-         (platform_device_room_taken((size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
+         (platform_device_room_taken((embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_record)) &&
-         (platform_device_crossed_into(device_bodies, bodies, (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int))) &&
+         (platform_device_crossed_into(device_bodies, bodies,
+                                       (embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int))) &&
          (platform_device_crossed_into(device_step, step_record, sizeof(unsigned int))) &&
-         (platform_device_crossed_into(device_index, index, (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)));
+         (platform_device_crossed_into(device_index, index, (embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {record,
@@ -208,7 +213,7 @@ int program_main(int count, char **arguments)
                                            &error};
         ok = (cycle_record_run(&run) == (long)GUIDE_TEST_BODIES) &&
              (platform_device_crossed_out(device_out, device_record,
-                                          (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)));
+                                          (embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)));
     }
     guide_check(&results, ok, "the example sweeps on the device");
     const CycleRecordHostRequest host = {&layout, {bodies, step_record, NULL}, {GUIDE_TEST_BODIES, 1ULL, 0ULL},
@@ -218,7 +223,7 @@ int program_main(int count, char **arguments)
     guide_check(&results, host_ran, "the example runs on the host");
     guide_check(&results,
                 host_ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                        .bytes = (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)) == 0),
+                                        .bytes = (embed_word)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)) == 0),
                 "the device's records equal the host's word for word");
     int right = host_ran;
     for (unsigned int body = 0u; (right != 0) && (body < GUIDE_TEST_BODIES); body += 1u)

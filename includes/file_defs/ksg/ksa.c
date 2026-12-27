@@ -21,13 +21,13 @@ static void ksa_ed25519_public_of(const unsigned char *secret, unsigned char *ke
     ed25519_public_of(secret, key);
 }
 
-static void ksa_ed25519_signed(const unsigned char *secret, const unsigned char *key, const void *message, size_t bytes,
-                               unsigned char *signature)
+static void ksa_ed25519_signed(const unsigned char *secret, const unsigned char *key, const void *message,
+                               embed_word bytes, unsigned char *signature)
 {
     ed25519_signed(secret, key, message, bytes, signature);
 }
 
-static int ksa_ed25519_verify(const unsigned char *key, const void *message, size_t bytes,
+static int ksa_ed25519_verify(const unsigned char *key, const void *message, embed_word bytes,
                               const unsigned char *signature)
 {
     return ed25519_verify(key, message, bytes, signature);
@@ -83,10 +83,10 @@ const KsaScheme *ksa_scheme_tagged(const char *tag)
 const char *ksa_scheme_names(void)
 {
     static char s_names[256];
-    size_t used = 0u;
+    embed_word used = 0u;
     for (unsigned int at = 0u; at < KSA_SCHEMES; at += 1u)
     {
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_schemes[at].name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if ((used + length + 2u) > sizeof(s_names))
         {

@@ -800,9 +800,9 @@ int program_main(int argc, char **argv)
                                .ci = EMBED_FALSE) != NULL),
                "refused: a condition past the bound of its text refuses the text, with its line");
     tables_set_freed(&past);
-    for (size_t each = 0u; each < sizeof(s_refused) / sizeof(s_refused[0]); each += 1u)
+    for (embed_word each = 0u; each < sizeof(s_refused) / sizeof(s_refused[0]); each += 1u)
     {
-        const size_t size =
+        const embed_word size =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_refused[each].text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         check_that(
             !tables_set_read(&past, (const unsigned char *)s_refused[each].text, size) &&

@@ -13,13 +13,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int engine_listing_text_order(const char *left, const char *right, size_t cap)
+static inline int engine_listing_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -96,7 +96,8 @@ static void entry_listing_named(void *context, const char *name, int folder)
         listing->refused = 1;
         return;
     }
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
+    const embed_word size =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
     // the name goes back to the caller with its list, and the caller gives it back. No call holds that life: the
     // persistent tier
     char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
@@ -145,7 +146,7 @@ static unsigned int entry_listing(const char *directory, char ***names, int samp
         void *const sort_room = platform_cell_taken(count * (unsigned long long)(sizeof(char *)),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = listed, .bytes = sizeof(char *), .scratch = sort_room,
-                         .count = (size_t)count, .order = entry_order_names);
+                         .count = (embed_word)count, .order = entry_order_names);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
     *names = listed;
@@ -198,7 +199,7 @@ static long long entry_geff_array(const char *root, const char *leaf, unsigned l
     }
     *rows = layout.extent.sizes[0];
     unsigned char *const out = (unsigned char *)platform_cell_taken(
-        (size_t)(elements * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)(elements * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ZarrReadRequest read;
     read.root = array_root;
     read.layout = &layout;
@@ -243,10 +244,10 @@ long engine_geff_read(const char *path, EngineGeff *geff)
     ok = ok && (entry_geff_array(path, "edges/ids", 2ULL, &geff->edges, &edges) >= 0LL);
     // the caller gives the graph back with engine_geff_release before its call returns: cells of the temporary tier
     geff->node_identity =
-        ok ? (unsigned long long *)platform_cell_taken((size_t)(geff->nodes + 1ULL) * sizeof(unsigned long long),
+        ok ? (unsigned long long *)platform_cell_taken((embed_word)(geff->nodes + 1ULL) * sizeof(unsigned long long),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
-    geff->node_place = ok ? (long long *)platform_cell_taken((size_t)(geff->nodes + 1ULL) * 4u * sizeof(long long),
+    geff->node_place = ok ? (long long *)platform_cell_taken((embed_word)(geff->nodes + 1ULL) * 4u * sizeof(long long),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                           : NULL;
     ok = ok && (geff->node_identity != NULL) && (geff->node_place != NULL);
@@ -316,7 +317,7 @@ unsigned long long entry_lanes(const unsigned long long extent[4])
 // the scratch of the host's tower over `extent`, as the tower sizes it
 static int *entry_tower_scratch(const unsigned long long extent[4])
 {
-    return (int *)platform_cell_taken((size_t)tower_host_scratch_ints(extent) * sizeof(int),
+    return (int *)platform_cell_taken((embed_word)tower_host_scratch_ints(extent) * sizeof(int),
                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 }
 
@@ -407,7 +408,7 @@ static CompressionContextDecodeRequest entry_decode_request(const EngineStream *
 static int *entry_coefficients_taken(const EngineStream *stream)
 {
     const unsigned long long count = entry_lanes(stream->extent);
-    return (count != 0ULL) ? (int *)platform_cell_taken((size_t)count * sizeof(int), platform_place_g_program_owner,
+    return (count != 0ULL) ? (int *)platform_cell_taken((embed_word)count * sizeof(int), platform_place_g_program_owner,
                                                         PLATFORM_TIER_TEMPORARY)
                            : NULL;
 }
@@ -429,11 +430,12 @@ static int entry_bytes_decoded(const EngineStream *stream, unsigned short *rebui
     const unsigned long long length = stream->bits / 8ULL;
     const int raw = KREP_BASIS_FORM(stream->basis) == KREP_FORM_RAW;
     unsigned char *const code = (unsigned char *)platform_cell_taken(
-        (size_t)length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const laid =
-        (raw || (code == NULL)) ? NULL
-                                : (unsigned char *)platform_cell_taken(
-                                      (size_t)(2ULL * count), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (raw || (code == NULL))
+            ? NULL
+            : (unsigned char *)platform_cell_taken((embed_word)(2ULL * count), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     int ok = ENGINE_CHECK((code != NULL) && (raw || (laid != NULL)), &code, error, ENGINE_ERROR_RESOURCE) &&
              ENGINE_CHECK(!raw || (length == (2ULL * count)), stream, error, ENGINE_ERROR_REQUEST);
     if (ok != 0)
@@ -632,15 +634,15 @@ static int entry_ranks_decode(const EngineStream *stream, const unsigned short *
     entry_rank_views(stream, &rank_view, &table_view);
     // the cells go back before the call returns: the temporary tier
     unsigned short *const ranks =
-        ok ? (unsigned short *)platform_cell_taken((size_t)count * sizeof(unsigned short),
+        ok ? (unsigned short *)platform_cell_taken((embed_word)count * sizeof(unsigned short),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     unsigned short *const words =
-        ok ? (unsigned short *)platform_cell_taken((size_t)(planes * side * side) * sizeof(unsigned short),
+        ok ? (unsigned short *)platform_cell_taken((embed_word)(planes * side * side) * sizeof(unsigned short),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     unsigned long long *const keys =
-        ok ? (unsigned long long *)platform_cell_taken((size_t)stream->ranks * sizeof(unsigned long long),
+        ok ? (unsigned long long *)platform_cell_taken((embed_word)stream->ranks * sizeof(unsigned long long),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     ok = ok &&
@@ -821,7 +823,7 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
 {
     const unsigned long long count = entry_lanes(extent);
     int *const coefficients = (count != 0ULL)
-                                  ? (int *)platform_cell_taken((size_t)count * sizeof(int),
+                                  ? (int *)platform_cell_taken((embed_word)count * sizeof(int),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                                   : NULL;
     int ok = entry_lattice_lifted(lanes, values, extent, planes, coefficients, floors, error);
@@ -896,7 +898,7 @@ static int entry_flat_coded(const unsigned short *lanes, const unsigned long lon
                             CompressionCells *flat_cells, EngineStream *flat, EngineError *error)
 {
     const unsigned long long count = entry_lanes(extent);
-    int *const values = (int *)platform_cell_taken((size_t)count * sizeof(int), platform_place_g_program_owner,
+    int *const values = (int *)platform_cell_taken((embed_word)count * sizeof(int), platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     int ok = ENGINE_CHECK(values != NULL, &values, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long at = 0ULL; (ok != 0) && (at < count); at += 1ULL)
@@ -970,7 +972,7 @@ int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned
     const unsigned long long bound = compression_bytes_bound(raw);
     const int bytes_written = bytes_coded && (ahead == NULL) && (cells != NULL);
     unsigned char *const code =
-        bytes_written ? (unsigned char *)platform_cell_taken((size_t)bound, platform_place_g_program_owner,
+        bytes_written ? (unsigned char *)platform_cell_taken((embed_word)bound, platform_place_g_program_owner,
                                                              PLATFORM_TIER_TEMPORARY)
                       : NULL;
     ok = ok && (!bytes_written || ENGINE_CHECK(code != NULL, &code, error, ENGINE_ERROR_RESOURCE));
@@ -1030,7 +1032,7 @@ static void entry_rank_sorted(unsigned long long *keys, unsigned long long *spar
             counts[word] += 1ULL;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys, .src = spare,
-                   .bytes = (size_t)count * sizeof(unsigned long long));
+                   .bytes = (embed_word)count * sizeof(unsigned long long));
     }
 }
 
@@ -1065,10 +1067,11 @@ static int entry_ranks_joined(const EngineStream *ranks, const EngineStream *tab
     const unsigned long long chunks = (bits + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS;
     compression_cells_release(cells);
     // The cells last past this call until compression_cells_release, as the coder's own do: the persistent tier
-    cells->offsets = (unsigned long long *)platform_cell_cleared(
-        (size_t)(chunks + 1ULL), sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    cells->offsets =
+        (unsigned long long *)platform_cell_cleared((embed_word)(chunks + 1ULL), sizeof(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     cells->stream =
-        (unsigned int *)platform_cell_cleared((size_t)(rank_limbs + table_limbs + 1ULL), sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)(rank_limbs + table_limbs + 1ULL), sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     cells->offsets_room = (cells->offsets != NULL) ? (chunks + 1ULL) : 0ULL;
     cells->stream_room = (cells->stream != NULL) ? (rank_limbs + table_limbs + 1ULL) : 0ULL;
@@ -1077,9 +1080,9 @@ static int entry_ranks_joined(const EngineStream *ranks, const EngineStream *tab
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cells->stream, .src = ranks->stream,
-               .bytes = (size_t)rank_limbs * sizeof(unsigned int));
+               .bytes = (embed_word)rank_limbs * sizeof(unsigned int));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &cells->stream[rank_limbs], .src = table->stream,
-               .bytes = (size_t)table_limbs * sizeof(unsigned int));
+               .bytes = (embed_word)table_limbs * sizeof(unsigned int));
     for (unsigned long long chunk = 0ULL; chunk < chunks; chunk += 1ULL)
     {
         cells->offsets[chunk] = chunk * KREP_CRYSTAL_CHUNK_BITS;
@@ -1109,9 +1112,9 @@ int entry_ranks_keyed(const unsigned short *lanes, const unsigned long long exte
     // The keys last until entry_ranks_released, within the caller's call: the temporary tier. The spare and the counts
     // lie above them and go back first
     unsigned long long *const sorted = (unsigned long long *)platform_cell_taken(
-        (size_t)count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const spare = (unsigned long long *)platform_cell_taken(
-        (size_t)count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const counts = (unsigned long long *)platform_cell_taken(
         65537u * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int ok =
@@ -1184,7 +1187,7 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
     const unsigned long long ranks_begun = platform_clock_ns();
     // the ranks and then the table's words go back before the call returns: the temporary tier
     unsigned short *const ranks = (unsigned short *)platform_cell_taken(
-        (size_t)count * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)count * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = ENGINE_CHECK(ranks != NULL, &ranks, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long at = 0ULL; ok && (at < count); at += 1ULL)
     {
@@ -1203,7 +1206,7 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
     const unsigned long long side = entry_rank_side(distinct);
     const unsigned long long square = side * side;
     unsigned short *const words = (unsigned short *)platform_cell_cleared(
-        (size_t)(planes * square), sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)(planes * square), sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && ENGINE_CHECK(words != NULL, &words, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long at = 0ULL; ok && (at < distinct); at += 1ULL)
     {

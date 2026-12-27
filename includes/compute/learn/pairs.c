@@ -107,8 +107,8 @@ void query_part_read(const QueryPairsPartNameCtx *args)
     {
         const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                    .text = args->part, .at = at, .size = whole, .set = "_");
-        const size_t from = line.at;
-        const size_t reserved = mmgr_line_put_n(&line, args->part + at, (size_t)(stop - at));
+        const embed_word from = line.at;
+        const embed_word reserved = mmgr_line_put_n(&line, args->part + at, (embed_word)(stop - at));
         EMBED_CALL(text_size_from.raise, TextSizeFromCfg, .text_out = line.out + from, .size = reserved);
         at = stop + 1ULL;
     }
@@ -355,7 +355,7 @@ EMBED_INLINE int query_identity_writer(const PairsCtx *args)
     unsigned int at = 0u;
     for (unsigned int field = 0u; field < 4u; field += 1u)
     {
-        const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->fields[field], .cap = POOL_BYTES});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->fields[field], .cap = POOL_BYTES});
         if (length >= s_capacities[field])
         {
             command_line_message_put(&(MessageCfg){.id = "pairs.does-not-fit-writer",

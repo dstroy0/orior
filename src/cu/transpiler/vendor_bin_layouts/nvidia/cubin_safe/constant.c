@@ -37,8 +37,8 @@ int cubin_safe_tables_read(const char *part)
         return 0;
     }
     tables_set_freed(&s_tables);
-    // a file that the process holds in one cell has a size that a size_t counts
-    const int read = tables_set_read(&s_tables, text, (size_t)size);
+    // a file that the process holds in one cell has a size that an embed_word counts
+    const int read = tables_set_read(&s_tables, text, (embed_word)size);
     s_tables_ready = read && (s_tables.count != 0u);
     return s_tables_ready;
 }

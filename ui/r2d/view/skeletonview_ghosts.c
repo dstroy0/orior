@@ -200,7 +200,7 @@ static void ghosts_slider_draw(const SkeletonviewCtx *args)
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, s_ghosts_sliders[args->at]);
     mmgr_line_put(&line, " ");
-    const size_t word = line.at;
+    const embed_word word = line.at;
     // two places after the point hold a typed number, and 0.0 takes the sign off a 0
     mmgr_line_general(&line, ((double)arith_round_f32(100.0f * number) / 100.0) + 0.0, 15u, 0u, EMBED_FALSE);
     // the middle of the slider of an offset is 0

@@ -10,15 +10,15 @@
 // The questions of the list `list` of `list_size` bytes, in a cell that the process owns, and their count into
 // `*question_count`. A line that the call cannot read, or whose code the run does not hold, gives no question. The
 // return is NULL where the pool gives no cell
-MsqQuestion *msq_questions_read(const unsigned char *list, unsigned long long list_size, size_t *question_count)
+MsqQuestion *msq_questions_read(const unsigned char *list, unsigned long long list_size, embed_word *question_count)
 {
     // the count of the lines, a jump from each line end to the next
-    size_t lines = 0u;
+    embed_word lines = 0u;
     for (const unsigned char *end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = list,
-                                                                      .bytes = (size_t)list_size, .val = '\n');
+                                                                      .bytes = (embed_word)list_size, .val = '\n');
          end != NULL; end = (const unsigned char *)EMBED_CALL(
                           memor.chr, MemoriaCfg, .src = end + 1,
-                          .bytes = (size_t)(list_size - (unsigned long long)(end + 1 - list)), .val = '\n'))
+                          .bytes = (embed_word)(list_size - (unsigned long long)(end + 1 - list)), .val = '\n'))
     {
         lines += 1u;
     }
@@ -33,12 +33,12 @@ MsqQuestion *msq_questions_read(const unsigned char *list, unsigned long long li
     for (unsigned long long at = 0ULL; at < list_size;)
     {
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(
-            memor.chr, MemoriaCfg, .src = list + at, .bytes = (size_t)(list_size - at), .val = '\n');
-        const size_t length = (end != NULL) ? (size_t)(end - (list + at)) : (size_t)(list_size - at);
+            memor.chr, MemoriaCfg, .src = list + at, .bytes = (embed_word)(list_size - at), .val = '\n');
+        const embed_word length = (end != NULL) ? (embed_word)(end - (list + at)) : (embed_word)(list_size - at);
         char line[1024];
         {
             VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-            mmgr_line_put_max(&buffer_line, (const char *)(list + at), (size_t)((int)length));
+            mmgr_line_put_max(&buffer_line, (const char *)(list + at), (embed_word)((int)length));
             (void)mmgr_line_finish(&buffer_line);
         }
         at += (unsigned long long)length + 1ULL;

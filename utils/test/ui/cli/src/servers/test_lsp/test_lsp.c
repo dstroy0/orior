@@ -141,7 +141,7 @@ static const char *const s_taken[1] = {"orior/listed"};
 // the methods that the receiver of the stray case received, each with "|" after it
 static char s_received[256];
 
-static embed_atomic_usize s_received_size;
+static embed_atomic_word s_received_size;
 
 // a method that the server sent appended to what the stray case received
 static void method_recorded(const LspRecvCfg *args)
@@ -155,7 +155,7 @@ static void method_recorded(const LspRecvCfg *args)
         s_received[at + length] = '|';
         // the size, below the bound of s_received, widened into the atomic word
         EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_received_size,
-                   .value = (embed_atomic_usize_value)(at + length + 1ULL));
+                   .value = (embed_atomic_word_value)(at + length + 1ULL));
     }
 }
 

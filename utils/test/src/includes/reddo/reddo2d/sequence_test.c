@@ -159,7 +159,8 @@ static void raster_kept(Color *kept, const Raster *raster)
     const unsigned long long pixels = (unsigned long long)raster->width * raster->height;
     if (pixels <= CHECK_PAGE_PIXELS)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = raster->pixels, .bytes = (size_t)pixels * sizeof(Color));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = raster->pixels,
+                   .bytes = (embed_word)pixels * sizeof(Color));
     }
 }
 

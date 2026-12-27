@@ -80,7 +80,7 @@ void z_set(OriorExactInteger *value, embed_i64 number)
 
 embed_i64 z_small(const OriorExactInteger *value)
 {
-    for (size_t at = 2u; at < ORIOR_EXACT_LIMBS; at += 1u)
+    for (embed_word at = 2u; at < ORIOR_EXACT_LIMBS; at += 1u)
     {
         if (value->limb[at] != 0u)
         {
@@ -179,13 +179,13 @@ void z_two_to(embed_i64 power, OriorExactInteger *result)
     }
     orior_exact_zero(result);
     // The power is in range, and the limb index and the bit within the limb follow from it.
-    result->limb[(size_t)power / 32u] = (embed_u32)1u << ((embed_u32)power % 32u);
+    result->limb[(embed_word)power / 32u] = (embed_u32)1u << ((embed_u32)power % 32u);
     result->sign = 1;
 }
 
 embed_i64 z_bit_length(const OriorExactInteger *value)
 {
-    for (size_t at = ORIOR_EXACT_LIMBS; at > 0u; at -= 1u)
+    for (embed_word at = ORIOR_EXACT_LIMBS; at > 0u; at -= 1u)
     {
         embed_u32 word = value->limb[at - 1u];
         if (word != 0u)
@@ -244,7 +244,7 @@ void z_isqrt(const OriorExactInteger *value, OriorExactInteger *result)
     }
 }
 
-void z_text(const OriorExactInteger *value, char *text, size_t capacity)
+void z_text(const OriorExactInteger *value, char *text, embed_word capacity)
 {
     if (value->sign == 0)
     {
@@ -260,7 +260,7 @@ void z_text(const OriorExactInteger *value, char *text, size_t capacity)
         CHUNKS = 4096
     };
     static embed_u32 chunk[CHUNKS];
-    size_t chunks = 0u;
+    embed_word chunks = 0u;
     OriorExactInteger rest;
     z_abs(value, &rest);
     OriorExactInteger billion;
@@ -278,24 +278,24 @@ void z_text(const OriorExactInteger *value, char *text, size_t capacity)
         chunks += 1u;
         rest = quotient;
     }
-    size_t used = 0u;
+    embed_word used = 0u;
     if (value->sign < 0)
     {
         VerbaLinea formed_line_1 = mmgr_line_over(text + used, capacity - used);
         mmgr_line_put(&formed_line_1, "-");
         (void)mmgr_line_finish(&formed_line_1);
-        used += (size_t)(int)formed_line_1.at;
+        used += (embed_word)(int)formed_line_1.at;
     }
     VerbaLinea formed_line_2 = mmgr_line_over(text + used, capacity - used);
     mmgr_line_decimal(&formed_line_2, (unsigned)chunk[chunks - 1u], 1u);
     (void)mmgr_line_finish(&formed_line_2);
-    used += (size_t)(int)formed_line_2.at;
-    for (size_t at = chunks - 1u; (at > 0u) && (used < capacity); at -= 1u)
+    used += (embed_word)(int)formed_line_2.at;
+    for (embed_word at = chunks - 1u; (at > 0u) && (used < capacity); at -= 1u)
     {
         VerbaLinea formed_line_3 = mmgr_line_over(text + used, capacity - used);
         mmgr_line_decimal(&formed_line_3, (unsigned)chunk[at - 1u], 9u);
         (void)mmgr_line_finish(&formed_line_3);
-        used += (size_t)(int)formed_line_3.at;
+        used += (embed_word)(int)formed_line_3.at;
     }
 }
 
@@ -467,7 +467,7 @@ void pair_units(const char *text, DecimalPair *pair)
     pair_make(&value, places, pair);
 }
 
-void pair_text(const DecimalPair *value, embed_i32 places, char *text, size_t capacity)
+void pair_text(const DecimalPair *value, embed_i32 places, char *text, embed_word capacity)
 {
     OriorExactInteger scaled = value->numerator;
     zeta_require(orior_exact_scale_by_ten(&scaled, (embed_u32)places), "scale");
@@ -484,9 +484,10 @@ void pair_text(const DecimalPair *value, embed_i32 places, char *text, size_t ca
     static char part_text[4096];
     z_text(&whole, whole_text, sizeof(whole_text));
     z_text(&part, part_text, sizeof(part_text));
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part_text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part_text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     // The places are at least zero here, and the pad count fits an int.
-    const int pad = (length < (size_t)places) ? (int)((size_t)places - length) : 0;
+    const int pad = (length < (embed_word)places) ? (int)((embed_word)places - length) : 0;
     if (pad == 0)
     {
         VerbaLinea buffer_line = mmgr_line_over(text, capacity);
@@ -501,7 +502,7 @@ void pair_text(const DecimalPair *value, embed_i32 places, char *text, size_t ca
         mmgr_line_put(&formed_line_4, whole_text);
         mmgr_line_put(&formed_line_4, ".");
         (void)mmgr_line_finish(&formed_line_4);
-        size_t used = (size_t)(int)formed_line_4.at;
+        embed_word used = (embed_word)(int)formed_line_4.at;
         for (int count = 0; (count < pad) && (used + 1u < capacity); count += 1)
         {
             text[used] = '0';
@@ -808,7 +809,7 @@ typedef struct
 typedef struct
 {
     ConstantEntry *entries; /**< The entries, sorted by key [OWNS]. */
-    size_t count;           /**< How many entries. */
+    embed_word count;       /**< How many entries. */
     int stated;             /**< Nonzero after the program states its set. */
 } ConstantTable;
 
@@ -856,7 +857,7 @@ ZetaConstantKey zeta_constant_key(ZetaConstantKind kind, embed_i64 argument, emb
     return key;
 }
 
-void zeta_constants_stated(const ZetaConstantKey *keys, size_t count)
+void zeta_constants_stated(const ZetaConstantKey *keys, embed_word count)
 {
     if (s_constants.stated)
     {
@@ -869,9 +870,9 @@ void zeta_constants_stated(const ZetaConstantKey *keys, size_t count)
         return;
     }
     // The values serve each call of the run that asks for them, and no caller holds the run's span: the persistent tier
-    ConstantEntry *const entries = (ConstantEntry *)zeta_memory(platform_cell_cleared(
-        count, sizeof(ConstantEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    for (size_t at = 0u; at < count; at += 1u)
+    ConstantEntry *const entries = (ConstantEntry *)zeta_memory(
+        platform_cell_cleared(count, sizeof(ConstantEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         entries[at].key = keys[at];
     }
@@ -889,8 +890,8 @@ void zeta_constants_stated(const ZetaConstantKey *keys, size_t count)
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
     // A key that the program states twice keeps one entry
-    size_t kept = 1u;
-    for (size_t at = 1u; at < count; at += 1u)
+    embed_word kept = 1u;
+    for (embed_word at = 1u; at < count; at += 1u)
     {
         if (constant_key_order(&entries[at].key, &entries[kept - 1u].key) != 0)
         {
@@ -902,18 +903,18 @@ void zeta_constants_stated(const ZetaConstantKey *keys, size_t count)
     s_constants.count = kept;
 }
 
-void zeta_constant_ranges_stated(const ZetaConstantRange *ranges, size_t count)
+void zeta_constant_ranges_stated(const ZetaConstantRange *ranges, embed_word count)
 {
-    size_t keys_count = 0u;
-    for (size_t range = 0u; range < count; range += 1u)
+    embed_word keys_count = 0u;
+    for (embed_word range = 0u; range < count; range += 1u)
     {
-        keys_count += 1u + (size_t)((ranges[range].top > 0) ? ranges[range].top : 0);
+        keys_count += 1u + (embed_word)((ranges[range].top > 0) ? ranges[range].top : 0);
     }
     // The keys serve this call alone, which gives them to zeta_constants_stated: the temporary tier
     ZetaConstantKey *const keys = (ZetaConstantKey *)zeta_memory(platform_cell_taken(
         (keys_count + 1u) * sizeof(ZetaConstantKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t at = 0u;
-    for (size_t range = 0u; range < count; range += 1u)
+    embed_word at = 0u;
+    for (embed_word range = 0u; range < count; range += 1u)
     {
         keys[at] = zeta_constant_key(ZETA_CONSTANT_PI, 0, ranges[range].places);
         at += 1u;
@@ -935,11 +936,11 @@ void zeta_constant_ranges_stated(const ZetaConstantRange *ranges, size_t count)
  */
 static ConstantEntry *constant_found(const ZetaConstantKey *key)
 {
-    size_t low = 0u;
-    size_t high = s_constants.count;
+    embed_word low = 0u;
+    embed_word high = s_constants.count;
     while (low < high)
     {
-        const size_t middle = (low + high) / 2u;
+        const embed_word middle = (low + high) / 2u;
         if (constant_key_order(&s_constants.entries[middle].key, key) < 0)
         {
             low = middle + 1u;
@@ -1174,16 +1175,15 @@ void zeta_power_walk_begun(ZetaPowerWalk *walk, embed_i32 digits)
 {
     walk->digits = digits;
     // The logs grow as the walk reads further n, and end with it: the movable tier
-    platform_array_begun(&walk->logs, sizeof(OriorExactInteger), platform_place_g_program_owner,
-                         PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&walk->logs, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     zeta_pi(digits, &walk->half_turn);
     zeta_ln(2, digits, &walk->ln_two);
 }
 
 void zeta_power_walk_grown(ZetaPowerWalk *walk, embed_i64 count)
 {
-    const size_t held = (size_t)walk->logs.count;
-    const size_t wanted = (size_t)count;
+    const embed_word held = (embed_word)walk->logs.count;
+    const embed_word wanted = (embed_word)count;
     if (held >= wanted)
     {
         return;
@@ -1192,7 +1192,7 @@ void zeta_power_walk_grown(ZetaPowerWalk *walk, embed_i64 count)
     {
         zeta_stop("out of memory");
     }
-    for (size_t at = held; at < wanted; at += 1u)
+    for (embed_word at = held; at < wanted; at += 1u)
     {
         OriorExactInteger log;
         // The index is below the count, which is an embed_i64
@@ -1209,7 +1209,7 @@ void zeta_power_walked(ZetaPowerWalk *walk, embed_i64 n, const ZetaPoint *point,
     zeta_power_walk_grown(walk, n);
     OriorExactInteger log;
     // n is at least one, and below the count that the walk grew to
-    if (platform_array_read(&walk->logs, (size_t)(n - 1), &log) == 0)
+    if (platform_array_read(&walk->logs, (embed_word)(n - 1), &log) == 0)
     {
         zeta_stop("a log of the walk did not read");
     }
@@ -1259,7 +1259,7 @@ static int bernoulli_begun = 0;
  * @param[in]  at    The index.
  * @param[out] value The number [BORROWS].
  */
-static void bernoulli_read(size_t at, ZetaRational *value)
+static void bernoulli_read(embed_word at, ZetaRational *value)
 {
     if (platform_array_read(&bernoulli_values, at, value) == 0)
     {
@@ -1273,7 +1273,7 @@ static void bernoulli_read(size_t at, ZetaRational *value)
  * @param[in] at    The index.
  * @param[in] value The number [BORROWS].
  */
-static void bernoulli_written(size_t at, const ZetaRational *value)
+static void bernoulli_written(embed_word at, const ZetaRational *value)
 {
     if (platform_array_written(&bernoulli_values, at, value) == 0)
     {
@@ -1309,8 +1309,8 @@ void zeta_bernoulli(embed_i64 k, ZetaRational *result)
         bernoulli_begun = 1;
     }
     // The table holds the numbers that the calls of the run ask for, which fit the memory of the machine.
-    size_t bernoulli_count = (size_t)bernoulli_values.count;
-    const size_t wanted = (size_t)(2 * k) + 1u;
+    embed_word bernoulli_count = (embed_word)bernoulli_values.count;
+    const embed_word wanted = (embed_word)(2 * k) + 1u;
     if ((bernoulli_count < wanted) && (platform_array_counted(&bernoulli_values, wanted) == 0))
     {
         zeta_stop("out of memory");
@@ -1336,7 +1336,7 @@ void zeta_bernoulli(embed_i64 k, ZetaRational *result)
         binomial_exact(n + 1, 0, &choose);
         for (embed_i64 j = 0; j < n; j += 1)
         {
-            bernoulli_read((size_t)j, &term_value);
+            bernoulli_read((embed_word)j, &term_value);
             const ZetaRational *const term = &term_value;
             OriorExactInteger first;
             OriorExactInteger second;
@@ -1366,7 +1366,7 @@ void zeta_bernoulli(embed_i64 k, ZetaRational *result)
         bernoulli_count += 1u;
     }
     ZetaRational asked;
-    bernoulli_read((size_t)(2 * k), &asked);
+    bernoulli_read((embed_word)(2 * k), &asked);
     const ZetaRational *const value = &asked;
     OriorExactInteger factorial;
     z_set(&factorial, 1);
@@ -1601,13 +1601,12 @@ static void zeta_at(const ZetaPoint *point, embed_i64 n_sum, int integral, const
 static void routes_walked(const ZetaPoint *point, embed_i64 n_sum, int integral, ZetaPowerWalk *walk,
                           OriorExactInteger values[8])
 {
-    // The count of powers is 2N, which fits size_t.
-    const size_t count = (size_t)(2 * n_sum);
+    // The count of powers is 2N, which fits embed_word.
+    const embed_word count = (embed_word)(2 * n_sum);
     zeta_power_walk_grown(walk, 2 * n_sum);
-    OriorExactInteger(*const powers)[4] = (OriorExactInteger(*)[4])zeta_memory(
-        platform_cell_taken(count * sizeof(OriorExactInteger[4]), platform_place_g_program_owner,
-                            PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < count; at += 1u)
+    OriorExactInteger(*const powers)[4] = (OriorExactInteger(*)[4])zeta_memory(platform_cell_taken(
+        count * sizeof(OriorExactInteger[4]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         OriorExactInteger log;
         if (platform_array_read(&walk->logs, at, &log) == 0)
@@ -1679,7 +1678,7 @@ void zeta_gap(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int int
 }
 
 embed_i64 zeta_agreed_value(const ZetaPoint *point, embed_i32 places, OriorExactInteger value[2],
-                            OriorExactInteger gaps[64], size_t *count)
+                            OriorExactInteger gaps[64], embed_word *count)
 {
     // The walk holds ln n for each n that its passes read, with pi and ln 2. Each pass doubles N and grows the logs to
     // 2N
@@ -1834,7 +1833,7 @@ double rational_to_double(const ZetaRational *value)
     return (value->top.sign < 0) ? -magnitude : magnitude;
 }
 
-void rational_text(const ZetaRational *value, char *text, size_t capacity)
+void rational_text(const ZetaRational *value, char *text, embed_word capacity)
 {
     static char top_text[8192];
     static char under_text[8192];

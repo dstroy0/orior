@@ -344,8 +344,8 @@ static void ed25519_expanded(const unsigned char seed[ED25519_SEED_BYTES], unsig
 }
 
 // the digest of three parts in turn reduced mod L into its first 32 bytes
-static void ed25519_hashed(const void *first, size_t first_bytes, const void *second, size_t second_bytes,
-                           const void *third, size_t third_bytes, unsigned char digest[SHA512_BYTES])
+static void ed25519_hashed(const void *first, embed_word first_bytes, const void *second, embed_word second_bytes,
+                           const void *third, embed_word third_bytes, unsigned char digest[SHA512_BYTES])
 {
     Sha512 sha;
     sha512_begun(&sha);
@@ -366,7 +366,7 @@ void ed25519_public_of(const unsigned char seed[ED25519_SEED_BYTES], unsigned ch
 }
 
 void ed25519_signed(const unsigned char seed[ED25519_SEED_BYTES], const unsigned char public_key[ED25519_PUBLIC_BYTES],
-                    const void *message, size_t bytes, unsigned char signature[ED25519_SIGNATURE_BYTES])
+                    const void *message, embed_word bytes, unsigned char signature[ED25519_SIGNATURE_BYTES])
 {
     unsigned char expanded[SHA512_BYTES];
     unsigned char nonce[SHA512_BYTES];
@@ -451,7 +451,7 @@ static int ed25519_below_order(const unsigned char scalar[32])
     return 0;
 }
 
-int ed25519_verify(const unsigned char public_key[ED25519_PUBLIC_BYTES], const void *message, size_t bytes,
+int ed25519_verify(const unsigned char public_key[ED25519_PUBLIC_BYTES], const void *message, embed_word bytes,
                    const unsigned char signature[ED25519_SIGNATURE_BYTES])
 {
     Ed25519Field negated[4];

@@ -20,7 +20,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -101,10 +101,9 @@ static int problem_found(const char *part)
 {
     for (unsigned int at = 0u; at < s_layers.problems; at += 1u)
     {
-        if (cellul.find(&(CatenaFinitaCfg){.src = text_at(s_layers.problem[at]),
-                                           .cap = POOL_BYTES,
-                                           .other = part,
-                                           .other_cap = POOL_BYTES}) != NULL)
+        if (cellul.find(&(CatenaFinitaCfg){
+                .src = text_at(s_layers.problem[at]), .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES}) !=
+            NULL)
         {
             return 1;
         }

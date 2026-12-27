@@ -163,13 +163,13 @@ static void overlay_outline_put(const Reddo2dExportOverlayCfg *args, VerbaLinea 
 
 unsigned int reddo2d_export_overlay_drawn(const Reddo2dExportOverlayCfg *args)
 {
-    size_t room = OVERLAY_BONE_BYTES;
-    room += (args->bones != 0u) ? ((size_t)args->pose_read->skeleton->count.bones * OVERLAY_BONE_BYTES) : 0u;
+    embed_word room = OVERLAY_BONE_BYTES;
+    room += (args->bones != 0u) ? ((embed_word)args->pose_read->skeleton->count.bones * OVERLAY_BONE_BYTES) : 0u;
     for (unsigned int at = 0u; (args->others != 0u) && (at < args->outlines); at += 1u)
     {
         // the numbers of a skeleton bound its vertices, and their bytes fit a size
-        room +=
-            OVERLAY_OUTLINE_BYTES + OVERLAY_BONE_BYTES + ((size_t)args->outlines_read[at].count * OVERLAY_VERTEX_BYTES);
+        room += OVERLAY_OUTLINE_BYTES + OVERLAY_BONE_BYTES +
+                ((embed_word)args->outlines_read[at].count * OVERLAY_VERTEX_BYTES);
     }
     char *const text = g_platform_guard->temporary_buf_alloc(room, args->owner);
     if (text == NULL)

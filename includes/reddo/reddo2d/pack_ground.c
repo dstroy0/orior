@@ -23,7 +23,7 @@ static embed_u64 ground_mask_word(const PackMask *mask, unsigned int row, unsign
 {
     if (mask->bits != NULL)
     {
-        return mask->bits[((size_t)row * PACK_GROUND_WORDS(mask->width)) + word];
+        return mask->bits[((embed_word)row * PACK_GROUND_WORDS(mask->width)) + word];
     }
     return ground_below(mask->width - (word * PACK_GROUND_BITS));
 }
@@ -50,7 +50,7 @@ static unsigned int ground_row_step(const PackGround *ground, const PackMask *ma
     const unsigned int shift = x % PACK_GROUND_BITS;
     // the row is inside the ground, and the product fits a size
     const embed_u64 *const under =
-        ground->bits + ((size_t)(y + row) * PACK_GROUND_STRIDE(ground->width)) + (x / PACK_GROUND_BITS);
+        ground->bits + ((embed_word)(y + row) * PACK_GROUND_STRIDE(ground->width)) + (x / PACK_GROUND_BITS);
     for (unsigned int word = PACK_GROUND_WORDS(mask->width); word != 0u; word -= 1u)
     {
         // C gives no value for a shift by 64, and thus the high part goes in two shifts
@@ -87,7 +87,7 @@ void pack_ground_cleared(const PackGroundCfg *args)
 {
     PackGround *const ground = args->ground;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ground->bits, .val = 0u,
-               .bytes = (size_t)ground->height * PACK_GROUND_STRIDE(ground->width) * sizeof(embed_u64));
+               .bytes = (embed_word)ground->height * PACK_GROUND_STRIDE(ground->width) * sizeof(embed_u64));
 }
 
 int pack_ground_fit(const PackGroundCfg *args)
@@ -143,7 +143,7 @@ static void ground_run_taken(const PackGroundCfg *args, unsigned int row, unsign
     for (unsigned int line = (top > down) ? (top - down) : 0u; line < foot; line += 1u)
     {
         EMBED_CALL(pack_ground_filled, PackGroundCfg,
-                   .bits = ground->bits + ((size_t)line * PACK_GROUND_STRIDE(ground->width)),
+                   .bits = ground->bits + ((embed_word)line * PACK_GROUND_STRIDE(ground->width)),
                    .from = (left > across) ? (left - across) : 0u,
                    .to = (right < ground->width) ? right : ground->width);
     }
@@ -191,8 +191,8 @@ unsigned long long pack_ground_counted(const PackGroundCfg *args)
         return (unsigned long long)mask->width * mask->height;
     }
     unsigned long long count = 0ULL;
-    const size_t words = (size_t)PACK_GROUND_WORDS(mask->width) * mask->height;
-    for (size_t word = 0u; word < words; word += 1u)
+    const embed_word words = (embed_word)PACK_GROUND_WORDS(mask->width) * mask->height;
+    for (embed_word word = 0u; word < words; word += 1u)
     {
         count += ground_bits(mask->bits[word]);
     }

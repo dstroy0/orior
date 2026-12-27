@@ -22,7 +22,7 @@ extern "C"
     typedef struct
     {
         const char *digits;
-        size_t digit_count;
+        embed_word digit_count;
         int ex;
         int neg;
         OriorExactInteger *candidate;

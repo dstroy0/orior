@@ -20,9 +20,9 @@ static const char *const RANK_ERROR_PATH = "precursor_error_ppm";
 
 // the double columns: the precursor, the m/z, the intensities, the collision energies and the precursor's error
 #define RANK_DOUBLES 5u
-static const char *const RANK_TEXT_PATH[RANK_TEXTS] = {
-    "ingest_lib", "ionization_mode",   "adduct",      "molecular_formula",
-    "inchikey14", "normalized_smiles", "molecule_id", "instrument_type"};
+static const char *const RANK_TEXT_PATH[RANK_TEXTS] = {"ingest_lib",        "ionization_mode", "adduct",
+                                                       "molecular_formula", "inchikey14",      "normalized_smiles",
+                                                       "molecule_id",       "instrument_type"};
 
 static CasmiParquetFooter s_footer;
 
@@ -65,23 +65,23 @@ static int rank_leaf_read(const char *path, unsigned int group, long long leaf, 
     int ok = casmi_parquet_column_bound(&read) >= 0LL;
     s_load_leaf = s_footer.leaf[leaf].path;
     s_load_reason = ok ? "" : "the footer gives the leaf no bound";
-    column->row_start = ok ? (unsigned long long *)platform_cell_taken((size_t)(column->row_start_room * 8ULL) + 8u,
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY)
-                           : NULL;
-    column->value_bytes = ok ? (unsigned char *)platform_cell_taken((size_t)column->value_bytes_room + 8u,
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY)
-                             : NULL;
-    column->value_offset = ok ? (unsigned long long *)platform_cell_taken(
-                                    (size_t)(column->value_offset_room * 8ULL) + 8u, platform_place_g_program_owner,
-                                    PLATFORM_TIER_TEMPORARY)
-                              : NULL;
-    column->value_length = ok ? (unsigned long long *)platform_cell_taken(
-                                    (size_t)(column->value_offset_room * 8ULL) + 8u, platform_place_g_program_owner,
-                                    PLATFORM_TIER_TEMPORARY)
-                              : NULL;
-    column->scratch = ok ? (unsigned char *)platform_cell_taken((size_t)column->scratch_room + 8u,
+    column->row_start =
+        ok ? (unsigned long long *)platform_cell_taken((embed_word)(column->row_start_room * 8ULL) + 8u,
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
+    column->value_bytes =
+        ok ? (unsigned char *)platform_cell_taken((embed_word)column->value_bytes_room + 8u,
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
+    column->value_offset =
+        ok ? (unsigned long long *)platform_cell_taken((embed_word)(column->value_offset_room * 8ULL) + 8u,
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
+    column->value_length =
+        ok ? (unsigned long long *)platform_cell_taken((embed_word)(column->value_offset_room * 8ULL) + 8u,
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
+    column->scratch = ok ? (unsigned char *)platform_cell_taken((embed_word)column->scratch_room + 8u,
                                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                          : NULL;
     const int taken = ok && (column->row_start != NULL) && (column->value_bytes != NULL) &&
@@ -185,7 +185,8 @@ static int rank_bytes_order(const unsigned char *left, unsigned long long left_l
 {
     const unsigned long long shared = (left_length < right_length) ? left_length : right_length;
     const embed_iword compared =
-        (shared != 0ULL) ? EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = (size_t)shared) : 0;
+        (shared != 0ULL) ? EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = (embed_word)shared)
+                         : 0;
     return (compared != 0) ? ((compared < 0) ? -1 : 1)
                            : ((left_length < right_length) ? -1 : ((left_length > right_length) ? 1 : 0));
 }
@@ -304,7 +305,7 @@ static int rank_double_load(const char *path, unsigned int group, const char *le
             const unsigned long long piece = ((column.values - copied) < room) ? (column.values - copied) : room;
             EMBED_CALL(memor.cpy, MemoriaCfg,
                        .dst = &out->block[at >> RANK_BLOCK_SHIFT][at & (RANK_BLOCK_VALUES - 1ULL)],
-                       .src = column.value_bytes + (copied * 8ULL), .bytes = (size_t)(piece * 8ULL));
+                       .src = column.value_bytes + (copied * 8ULL), .bytes = (embed_word)(piece * 8ULL));
             copied += piece;
         }
         for (unsigned long long row = 0ULL; row < column.rows; row += 1ULL)
@@ -328,7 +329,7 @@ static int rank_text_load(const char *path, unsigned int group, unsigned int tex
     if (leaf < 0LL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &out->text[text][first],
-                   .bytes = (size_t)(rows * sizeof(unsigned int)), .val = 0xFF);
+                   .bytes = (embed_word)(rows * sizeof(unsigned int)), .val = 0xFF);
         return 1;
     }
     CasmiParquetColumn column;
@@ -351,7 +352,7 @@ static int rank_text_load(const char *path, unsigned int group, unsigned int tex
     if (ok && (reach != 0ULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = load->bytes[text] + base, .src = column.value_bytes,
-                   .bytes = (size_t)reach);
+                   .bytes = (embed_word)reach);
     }
     for (unsigned long long row = 0ULL; ok && (row < rows); row += 1ULL)
     {
@@ -430,7 +431,7 @@ static int rank_strings_settled(RankLoad *load, unsigned int text, RankSet *out)
         if (first->length != 0u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = strings->bytes + at_byte, .src = load->bytes[text] + first->offset,
-                       .bytes = (size_t)first->length);
+                       .bytes = (embed_word)first->length);
         }
         at_byte += first->length + 1ULL;
         strings->order[run[id].sorted_at] = (unsigned int)id;
@@ -533,8 +534,7 @@ int rank_set_load(SimResults *results, const char *const *paths, unsigned int fi
         return 0;
     }
     // the set's cells on the persistent tier, which the process keeps; the load's work on the temporary tier
-    RankColumn *const column[RANK_DOUBLES] = {&out->precursor, &out->mz, &out->intensity, &out->energy,
-                                              &out->error};
+    RankColumn *const column[RANK_DOUBLES] = {&out->precursor, &out->mz, &out->intensity, &out->energy, &out->error};
     for (unsigned int each = 0u; each < RANK_DOUBLES; each += 1u)
     {
         column[each]->values_room = bounds.values[each];

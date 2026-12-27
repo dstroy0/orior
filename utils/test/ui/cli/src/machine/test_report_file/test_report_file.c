@@ -130,7 +130,7 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 // the test's facts of the system, whose opener a case sets
 static SystemFacts s_test_facts;
 
-static void *temporary_counted(size_t size, const CellOwner *owner)
+static void *temporary_counted(embed_word size, const CellOwner *owner)
 {
     if ((owner == g_machine_owner) && (s_grants != ~0u))
     {
@@ -150,9 +150,9 @@ static unsigned int s_puts;
 static unsigned int s_fill_put;
 
 // `text` put after `line` as the tree puts it, the line filled after the put that the case names
-static size_t line_put_given(VerbaLinea *line, const char *text)
+static embed_word line_put_given(VerbaLinea *line, const char *text)
 {
-    const size_t put = mmgr_line_put(line, text);
+    const embed_word put = mmgr_line_put(line, text);
     s_puts += 1u;
     if (s_puts == s_fill_put)
     {

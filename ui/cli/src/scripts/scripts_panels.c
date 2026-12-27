@@ -431,7 +431,7 @@ static void panels_unstarted_job(void *context)
 }
 
 // an answer's bytes let go: the worker keeps no answer of a press
-static int panels_answer_dropped(void *context, const char *bytes, size_t size)
+static int panels_answer_dropped(void *context, const char *bytes, embed_word size)
 {
     (void)context;
     (void)bytes;

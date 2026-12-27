@@ -50,7 +50,7 @@ static void spine_atlas_entry(void *context, const char *name, int folder)
 {
     // Explicit cast reads the context as the find that the list of the folder gave
     SpineAtlasFind *const find = (SpineAtlasFind *)context;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_ART_PATH);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_ART_PATH);
     const embed_bool atlas =
         !folder && (length > SPINE_CUT_ATLAS_END_BYTES) && (length < REDDO2D_ART_PATH) &&
         EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name + length - SPINE_CUT_ATLAS_END_BYTES,
@@ -74,19 +74,19 @@ static void spine_atlas_entry(void *context, const char *name, int folder)
 static unsigned int spine_atlas_own(SpineCut *cut)
 {
     const Reddo2dSpineCfg *const args = cut->args;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->path, .cap = REDDO2D_ART_PATH);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->path, .cap = REDDO2D_ART_PATH);
     if (length >= REDDO2D_ART_PATH)
     {
         return REDDO2D_TEXT_LONG;
     }
-    const size_t slash = spine_cut_slash(args->path, length);
-    const size_t start = (slash == length) ? 0u : (slash + 1u);
+    const embed_word slash = spine_cut_slash(args->path, length);
+    const embed_word start = (slash == length) ? 0u : (slash + 1u);
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->path + start, .cap = length - start, .byte = '.');
     // the dot lies inside the name of the JSON
-    const size_t stem = (dot != NULL) ? ((size_t)(dot - args->path) - start) : (length - start);
+    const embed_word stem = (dot != NULL) ? ((embed_word)(dot - args->path) - start) : (length - start);
     // the folder and the stem are parts of the path, which one bound holds
-    const size_t folder_bytes = (slash == length) ? 0u : slash;
+    const embed_word folder_bytes = (slash == length) ? 0u : slash;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut->folder, .src = args->path, .bytes = folder_bytes);
     cut->folder[folder_bytes] = '\0';
     char name[REDDO2D_ART_PATH];
@@ -102,16 +102,16 @@ static unsigned int spine_atlas_own(SpineCut *cut)
 
 // The lines of the `length` bytes at `text`, each the name of an image. The walk jumps from one line end to the next.
 // Each name goes into `keys` where that is not NULL, which has room for each line. The answer is the count of the lines
-static unsigned int spine_parts_walked(const char *text, size_t length, Reddo2dNameKey *keys)
+static unsigned int spine_parts_walked(const char *text, embed_word length, Reddo2dNameKey *keys)
 {
     unsigned int count = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = '\n');
         // a line end lies inside the text
-        const size_t stop = (end != NULL) ? (size_t)(end - text) : length;
+        const embed_word stop = (end != NULL) ? (embed_word)(end - text) : length;
         if (keys != NULL)
         {
             // each name is the part of a file, which is below REDDO2D_CHAIN_BYTES bytes
@@ -143,7 +143,7 @@ static unsigned int spine_atlases_named_cut(SpineCut *cut, SpineAtlasName *names
 {
     const Reddo2dSpineCfg *const args = cut->args;
     // each image comes from an attachment of a file below REDDO2D_FILE_BYTES, and so the bytes of them fit a size
-    const size_t length = (size_t)platform_text_size(args->parts);
+    const embed_word length = (embed_word)platform_text_size(args->parts);
     if (length == 0u)
     {
         return REDDO2D_READ;
@@ -156,7 +156,7 @@ static unsigned int spine_atlases_named_cut(SpineCut *cut, SpineAtlasName *names
     const unsigned int parts =
         platform_text_read(args->parts, 0ULL, text, length) ? spine_parts_walked(text, length, NULL) : 0u;
     // each image is an attachment of the skeleton, and thus the bytes of the names fit a size
-    const size_t keys_bytes = (size_t)parts * sizeof(Reddo2dNameKey);
+    const embed_word keys_bytes = (embed_word)parts * sizeof(Reddo2dNameKey);
     unsigned char *const cell =
         (parts != 0u) ? (unsigned char *)g_platform_guard->temporary_buf_alloc(keys_bytes + parts, args->owner) : NULL;
     if (cell == NULL)
@@ -206,7 +206,7 @@ static unsigned int spine_atlases_cut(SpineCut *cut)
     }
     // the atlases are files of one folder, and the bytes of their names fit a size
     SpineAtlasName *const names = (SpineAtlasName *)g_platform_guard->temporary_buf_alloc(
-        (size_t)find.count * sizeof(SpineAtlasName), args->owner);
+        (embed_word)find.count * sizeof(SpineAtlasName), args->owner);
     if (names == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -231,9 +231,9 @@ static unsigned int spine_atlases_cut(SpineCut *cut)
 }
 
 // the place in the `length` bytes of the folder `images` after the `./` and the slashes before its first name
-static size_t spine_images_start(const char *images, size_t length)
+static embed_word spine_images_start(const char *images, embed_word length)
 {
-    const size_t here = ((images[0] == '.') && (images[1] == '/')) ? 2u : 0u;
+    const embed_word here = ((images[0] == '.') && (images[1] == '/')) ? 2u : 0u;
     return here +
            EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = images + here, .cap = length - here, .other = s_slashes);
 }
@@ -242,8 +242,8 @@ static size_t spine_images_start(const char *images, size_t length)
 // thus it finds no folder of a drive (art.h)
 static embed_bool spine_images_drive(const char *images)
 {
-    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = images, .cap = REDDO2D_ART_PATH);
-    const size_t start = spine_images_start(images, whole);
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = images, .cap = REDDO2D_ART_PATH);
+    const embed_word start = spine_images_start(images, whole);
     // the path ends in a 0, and thus the byte after its first one is there where it has one byte
     return (start < whole) && (images[start + 1u] == ':');
 }
@@ -255,20 +255,20 @@ static embed_bool spine_images_drive(const char *images)
 // record takes none. The answer is REDDO2D_READ or REDDO2D_TEXT_LONG
 static unsigned int spine_images_laid(SpineCut *cut, const char *images)
 {
-    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = images, .cap = REDDO2D_ART_PATH);
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = images, .cap = REDDO2D_ART_PATH);
     if (whole >= REDDO2D_ART_PATH)
     {
         return REDDO2D_TEXT_LONG;
     }
-    const size_t skipped = spine_images_start(images, whole);
+    const embed_word skipped = spine_images_start(images, whole);
     const char *const start = images + skipped;
-    const size_t length = whole - skipped;
+    const embed_word length = whole - skipped;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut->images, .src = start, .bytes = length + 1u);
     embed_bool inside = EMBED_TRUE;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (inside && (at < length))
     {
-        const size_t part =
+        const embed_word part =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = start + at, .cap = length - at, .other = s_slashes);
         inside = (part != 2u) || (start[at] != '.') || (start[at + 1u] != '.');
         // the part ends at a slash or at the end of the path, and the step goes past the slash

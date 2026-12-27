@@ -12,13 +12,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int code_generator_text_order(const char *left, const char *right, size_t cap)
+static inline int code_generator_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -153,8 +153,7 @@ static int code_generator_file(const CodeGenerator *generator, unsigned int scal
         unsigned int declared = 0u;
         for (unsigned long long item = 0ULL; item < count; item += 1ULL)
         {
-            declared =
-                (items[item].form == declares[which]) ? (items[item].arguments[0].number + scalars) : declared;
+            declared = (items[item].form == declares[which]) ? (items[item].arguments[0].number + scalars) : declared;
         }
         file->at[banks[which]] = at;
         file->takes[banks[which]] = code_generator_takes(banks[which]);
@@ -261,7 +260,7 @@ static int code_generator_appended(PlatformArray *to, const PlatformArray *from)
     if (from->count != 0ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = platform_array_at(to, held), .src = from->cell,
-                   .bytes = (size_t)(from->count * from->element));
+                   .bytes = (embed_word)(from->count * from->element));
     }
     return 1;
 }
@@ -323,9 +322,9 @@ static int code_generator_decided(MachineFunction *lane, PlatformArray *items, c
 // a cell of `count` words, each `value`, on the temporary tier; NULL where the pool cannot meet it
 static unsigned int *code_generator_words(unsigned long long count, unsigned int value)
 {
-    unsigned int *const words = (unsigned int *)platform_cell_taken(
-        ((count != 0ULL) ? count : 1ULL) * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const words =
+        (unsigned int *)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned long long at = 0ULL; (words != NULL) && (at < count); at += 1ULL)
     {
         words[at] = value;
@@ -347,9 +346,8 @@ static unsigned int code_generator_live_max(const IrProgram *program, const unsi
 {
     const unsigned int steps = program->step_count;
     unsigned int *const read_last = code_generator_words(steps, 0u);
-    long long *const change = (long long *)platform_cell_cleared((unsigned long long)steps + 1ULL, sizeof(long long),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
+    long long *const change = (long long *)platform_cell_cleared(
+        (unsigned long long)steps + 1ULL, sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((read_last == NULL) || (change == NULL))
     {
         platform_cell_released(change, platform_place_g_program_owner);
@@ -394,7 +392,7 @@ static unsigned int code_generator_live_max(const IrProgram *program, const unsi
         if (program->atom_reader[atom] != steps)
         {
             change[program->atom_reader[atom]] += 1LL;
-            change[(size_t)atom_last[atom] + 1u] -= 1LL;
+            change[(embed_word)atom_last[atom] + 1u] -= 1LL;
         }
     }
     long long live = 0LL;
@@ -416,12 +414,11 @@ static unsigned int code_generator_live_max(const IrProgram *program, const unsi
 // NULL where the pool cannot meet the cell
 static const RulesetSchema *code_generator_schema(const char *file)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     // the process retains the schema with its generator to the end of the run, and no call holds that life: the
     // persistent tier
-    unsigned char *const cell = (unsigned char *)platform_cell_cleared(1ULL, sizeof(RulesetSchema) + length + 1u,
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_PERSISTENT);
+    unsigned char *const cell = (unsigned char *)platform_cell_cleared(
+        1ULL, sizeof(RulesetSchema) + length + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (cell == NULL)
     {
         return NULL;
@@ -591,9 +588,9 @@ static int code_generator_scheduled_body(const CodeGenerator *generator, Machine
     // each form's cost; an error's label for the opening and one for each step at max, and each loop the steps
     // wrote
     const ScheduleCosts costs = generator->schedule_costs(*model);
-    MachineOperand *const dispatch_error = (MachineOperand *)platform_cell_cleared(
-        (unsigned long long)steps + 1ULL, sizeof(MachineOperand), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    MachineOperand *const dispatch_error =
+        (MachineOperand *)platform_cell_cleared((unsigned long long)steps + 1ULL, sizeof(MachineOperand),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const dispatch_state = code_generator_words((unsigned long long)steps + 1ULL, 0u);
     unsigned int *const loop_state = code_generator_words((unsigned long long)lane->loops + 1ULL, 0u);
     int ok = (dispatch_error != NULL) && (dispatch_state != NULL) && (loop_state != NULL);
@@ -802,8 +799,7 @@ int CodeGenerator::decide(const EngineRecordLayout *layout, const ScheduleModel 
     decided_counts.body = decision.parts[CODE_GENERATOR_OPENED].count + decision.parts[CODE_GENERATOR_STEPPED].count +
                           decision.parts[CODE_GENERATOR_CLOSED].count;
     decided_counts.scheduled = (model != NULL) ? decision.parts[CODE_GENERATOR_BODY].count : 0ULL;
-    decided_counts.last =
-        decision.parts[CODE_GENERATOR_BODY_OPEN].count + decision.parts[CODE_GENERATOR_ENDING].count;
+    decided_counts.last = decision.parts[CODE_GENERATOR_BODY_OPEN].count + decision.parts[CODE_GENERATOR_ENDING].count;
     decided_counts.loops = step_loops;
     code_generator_decision_ended(&decision);
     return ((ok != 0) && (*live != 0u)) ? 1 : 0;
@@ -817,9 +813,8 @@ static int code_generator_claims_written(const Ruleset *rules, const RegisterFil
     const unsigned int scratch_banks[3] = {REGCLASS_TEMPORARY, REGCLASS_WIDE, REGCLASS_PREDICATE};
     unsigned int *const scratch = ruleset_scratch(rules, scratch_banks);
     const unsigned long long claim_room = (16ULL * count) + 16ULL;
-    CodegenClaim *const claims =
-        (CodegenClaim *)platform_cell_cleared(claim_room, sizeof(CodegenClaim), platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
+    CodegenClaim *const claims = (CodegenClaim *)platform_cell_cleared(
+        claim_room, sizeof(CodegenClaim), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long collided = CODEGEN_NO_ITEM;
     // the claims of a lane are far under 2^32
     const unsigned int claim_count =

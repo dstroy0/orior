@@ -38,7 +38,7 @@ typedef struct
     unsigned long long folder_length;
     const char *name;
     char *path;
-    size_t capacity;
+    embed_word capacity;
     const char *const *names;
     unsigned int count;
     QueryClWalk *walk;
@@ -105,7 +105,7 @@ static void query_cl_walk(const EachNameIsFolderCfg *args);
 EMBED_INLINE void query_cl_enter(const ProgramsCtx *args)
 {
     unsigned int depth = args->depth;
-    const size_t existing = cellul.len(&(CatenaFinitaCfg){.src = args->walk->folder, .cap = POOL_BYTES});
+    const embed_word existing = cellul.len(&(CatenaFinitaCfg){.src = args->walk->folder, .cap = POOL_BYTES});
     VerbaLinea line = {args->walk->folder, sizeof(args->walk->folder), existing};
     mmgr_line_ch(&line, QUERY_FOLDER_SEPARATOR);
     mmgr_line_put(&line, args->name);
@@ -154,7 +154,7 @@ static void query_cl_walk(const EachNameIsFolderCfg *args)
     }
     else if (walk->depth == 1u)
     {
-        const size_t existing = cellul.len(&(CatenaFinitaCfg){.src = walk->folder, .cap = POOL_BYTES});
+        const embed_word existing = cellul.len(&(CatenaFinitaCfg){.src = walk->folder, .cap = POOL_BYTES});
         VerbaLinea line = {walk->folder, sizeof(walk->folder), existing};
         mmgr_line_ch(&line, QUERY_FOLDER_SEPARATOR);
         mmgr_line_put(&line, name);
@@ -201,7 +201,7 @@ static int query_on_path_program(const QueryEachRolePathCapacityErrMsgCfg *args)
 {
     QueryRole role = args->role;
     char *path = args->path;
-    size_t capacity = args->capacity;
+    embed_word capacity = args->capacity;
     // Clang first, as ui/cli/build.sh compiles with it. The entry of a program of Linux with no C library is a naked
     // function, and GCC makes none on AArch64. The calls of memory keep their loops through clang's no_builtin
     static const char *const s_c[3] = {"clang", "cc", "gcc"};

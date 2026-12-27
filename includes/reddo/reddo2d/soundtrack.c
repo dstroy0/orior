@@ -105,7 +105,7 @@ void reddo2d_soundtrack_mixed(const Reddo2dSoundtrackCfg *args)
             // the lesser of the two is a count of the call
             count = (left < (double)count) ? (unsigned int)left : count;
         }
-        EMBED_CALL(audio.mixed, AudioCfg, .mixer = &track->mixer, .out = &args->out[(size_t)done * AUDIO_CHANNELS],
+        EMBED_CALL(audio.mixed, AudioCfg, .mixer = &track->mixer, .out = &args->out[(embed_word)done * AUDIO_CHANNELS],
                    .count = count);
         done += count;
         track->at += count;

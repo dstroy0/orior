@@ -136,7 +136,7 @@ static int check_latest_contains(QryShared *run, const char *name, const char *t
     {
         return 0;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     for (unsigned long long at = 0ULL; (at + length) <= size; at += 1ULL)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + at, .other = text, .bytes = length) == 0)
@@ -159,7 +159,7 @@ static unsigned int check_rows_of(QryShared *run, const char *table, unsigned in
     unsigned int count = 0u;
     *cause_reads = 0u;
     unsigned long long row[16];
-    const size_t row_size = (size_t)words * sizeof(unsigned long long);
+    const embed_word row_size = (embed_word)words * sizeof(unsigned long long);
     for (unsigned long long at = 0ULL; (words <= 16u) && ((at + row_size) <= size); at += row_size)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row, .src = bytes + at, .bytes = row_size);
@@ -244,8 +244,8 @@ static void check_identity(const RunQuestion *question, char *identity)
     }
     unsigned long long cases = 0xcbf29ce484222325ULL;
     const unsigned char *const words = (const unsigned char *)question->word;
-    const size_t bytes = (size_t)question->cases * sizeof(question->word[0]);
-    for (size_t at = 0u; at < bytes; at += 1u)
+    const embed_word bytes = (embed_word)question->cases * sizeof(question->word[0]);
+    for (embed_word at = 0u; at < bytes; at += 1u)
     {
         cases = (cases ^ words[at]) * 0x100000001b3ULL;
     }
@@ -675,10 +675,10 @@ int program_main(int count, char **words)
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
     const char *const separator = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
-    const size_t folder = (separator != NULL) ? ((size_t)(separator - words[1]) + 1u) : 0u;
+    const embed_word folder = (separator != NULL) ? ((embed_word)(separator - words[1]) + 1u) : 0u;
     {
         VerbaLinea buffer_line = mmgr_line_over(past_path, sizeof(past_path));
-        mmgr_line_put_max(&buffer_line, words[1], (size_t)((int)folder));
+        mmgr_line_put_max(&buffer_line, words[1], (embed_word)((int)folder));
         mmgr_line_put(&buffer_line, "overseer_registers.ksc");
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -755,7 +755,7 @@ int program_main(int count, char **words)
     char record_path[1024];
     {
         VerbaLinea buffer_line = mmgr_line_over(record_path, sizeof(record_path));
-        mmgr_line_put_max(&buffer_line, words[1], (size_t)((int)folder));
+        mmgr_line_put_max(&buffer_line, words[1], (embed_word)((int)folder));
         mmgr_line_put(&buffer_line, "overseer_record.kqr");
         (void)mmgr_line_finish(&buffer_line);
     }

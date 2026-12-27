@@ -40,7 +40,7 @@ static const JsonTreeNodesMaxNs s_test_reserve = {.json_reserve = reserve_given}
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_temporaries += 1u;
     return (s_temporaries == s_temporary_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);

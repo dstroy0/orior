@@ -127,26 +127,26 @@ void divide_run(DivideLoaded *loaded, const unsigned int *atoms, unsigned int co
         if (*host_ran != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_out, .src = host_out,
-                       .bytes = (size_t)count * out_limbs * sizeof(unsigned int));
+                       .bytes = (embed_word)count * out_limbs * sizeof(unsigned int));
         }
         *device_ran = *host_ran;
         return;
     }
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
-    int ok = (platform_device_room_taken((size_t)count * in_limbs * sizeof(unsigned int),
+    int ok = (platform_device_room_taken((embed_word)count * in_limbs * sizeof(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
-             (platform_device_room_taken((size_t)count * out_limbs * sizeof(unsigned int),
+             (platform_device_room_taken((embed_word)count * out_limbs * sizeof(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_record)) &&
-             (platform_device_crossed_into(device_atoms, atoms, (size_t)count * in_limbs * sizeof(unsigned int)));
+             (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
             loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
             &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
-        ok = ok &&
-             (platform_device_crossed_out(device_out, device_record, (size_t)count * out_limbs * sizeof(unsigned int)));
+        ok = ok && (platform_device_crossed_out(device_out, device_record,
+                                                (embed_word)count * out_limbs * sizeof(unsigned int)));
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
     platform_device_given(device_record, platform_place_g_program_owner);
@@ -302,13 +302,13 @@ void divide_narrow(DivideResults *results)
     const unsigned int in_limbs = program.in_limbs[0];
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * in_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * in_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     OriorExactInteger *const operand = (OriorExactInteger *)platform_cell_taken(
-        (size_t)lanes * 3u * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * 3u * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (operand == NULL) || (host_out == NULL) || (device_out == NULL))
     {
         divide_check(results, 0, "the narrow lanes are allocated");
@@ -391,7 +391,7 @@ void divide_narrow(DivideResults *results)
     divide_check(results, (host_ran != 0) && (device_ran != 0), "the narrow program runs on the host and the device");
     divide_check(results,
                  EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                            .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0,
+                            .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0,
                  "the narrow device records equal the host's word for word");
     int identities = (host_ran != 0);
     int factors = (host_ran != 0);
@@ -418,7 +418,7 @@ void divide_narrow(DivideResults *results)
     // a zero divisor and an inexact division error on both sides
     OriorExactInteger zero;
     orior_exact_zero(&zero);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = atoms, .bytes = (size_t)in_limbs * sizeof(unsigned int), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = atoms, .bytes = (embed_word)in_limbs * sizeof(unsigned int), .val = 0);
     divide_put(atoms, 0u, 160u, &operand[0]);
     divide_put(atoms, 160u, 128u, &zero);
     divide_run(&loaded, atoms, 1u, host_out, device_out, &host_ran, &device_ran);

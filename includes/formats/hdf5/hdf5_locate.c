@@ -9,7 +9,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 static Hdf5Walk hdf5_group_links(Hdf5File *file, unsigned long long header, Hdf5LinkVisit visit, void *state,
-                                 const char *name, size_t name_length)
+                                 const char *name, embed_word name_length)
 {
     const embed_u32 hash = (name != NULL) ? hdf5_lookup3((const unsigned char *)name, name_length) : 0u;
     Hdf5GroupWalk walk = {
@@ -31,7 +31,7 @@ static Hdf5Walk hdf5_group_links(Hdf5File *file, unsigned long long header, Hdf5
     return HDF5_WALK_ON;
 }
 
-static Hdf5Walk hdf5_find_link(Hdf5File *file, void *state, const unsigned char *name, size_t name_length,
+static Hdf5Walk hdf5_find_link(Hdf5File *file, void *state, const unsigned char *name, embed_word name_length,
                                unsigned int link_type, unsigned long long address)
 {
     Hdf5Find *const find = (Hdf5Find *)state;
@@ -85,7 +85,7 @@ static void hdf5_print_candidate(const char *path, const Hdf5Object *object)
 
 static int hdf5_survey_mark(Hdf5File *file, Hdf5Survey *survey, unsigned long long address)
 {
-    for (size_t place = 0u; place < survey->seen_count; place += 1u)
+    for (embed_word place = 0u; place < survey->seen_count; place += 1u)
     {
         if (survey->seen[place] == address)
         {
@@ -101,7 +101,7 @@ static int hdf5_survey_mark(Hdf5File *file, Hdf5Survey *survey, unsigned long lo
     return 0;
 }
 
-static Hdf5Walk hdf5_survey_link(Hdf5File *file, void *state, const unsigned char *name, size_t name_length,
+static Hdf5Walk hdf5_survey_link(Hdf5File *file, void *state, const unsigned char *name, embed_word name_length,
                                  unsigned int link_type, unsigned long long address)
 {
     Hdf5Survey *const survey = (Hdf5Survey *)state;
@@ -114,7 +114,7 @@ static Hdf5Walk hdf5_survey_link(Hdf5File *file, void *state, const unsigned cha
     {
         return (marked < 0) ? HDF5_WALK_FAILED : HDF5_WALK_ON;
     }
-    const size_t mark = survey->path_length;
+    const embed_word mark = survey->path_length;
     if ((name_length >= HDF5_PATH_CAPACITY) || ((mark + 1u + name_length) >= HDF5_PATH_CAPACITY))
     {
         return hdf5_walk_error(file, "a member path longer than the survey supports");
@@ -163,8 +163,8 @@ static int hdf5_survey_pass(Hdf5File *file, Hdf5Survey *survey, int printing)
 static int hdf5_survey(Hdf5File *file, unsigned long long *address)
 {
     // the survey and its seen objects, at their bound, go back before this call returns: a cell of the temporary tier
-    Hdf5Survey *const survey = (Hdf5Survey *)platform_cell_cleared(1u, sizeof(Hdf5Survey),
-                                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    Hdf5Survey *const survey = (Hdf5Survey *)platform_cell_cleared(
+        1u, sizeof(Hdf5Survey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survey == NULL)
     {
         return hdf5_error(file, "no memory for the survey");
@@ -202,8 +202,9 @@ int hdf5_locate(Hdf5File *file, const char *member, unsigned long long *address)
         return hdf5_survey(file, address);
     }
     unsigned long long current = file->root;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = member, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    size_t at = 0u;
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = member, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    embed_word at = 0u;
     while (at < length)
     {
         if (member[at] == '/')
@@ -212,7 +213,7 @@ int hdf5_locate(Hdf5File *file, const char *member, unsigned long long *address)
             continue;
         }
         // the name of this step of the path, up to the next slash
-        const size_t end =
+        const embed_word end =
             at + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &member[at], .cap = length - at, .other = "/");
         Hdf5Find find = {&member[at], end - at, 0, 0u, 0ULL};
         if (hdf5_group_links(file, current, hdf5_find_link, &find, find.name, find.length) == HDF5_WALK_FAILED)
@@ -270,7 +271,7 @@ static int hdf5_chunking_check(Hdf5File *file, const Hdf5Object *object)
     }
     unsigned long long chunk_bytes = 0ULL;
     if (!hdf5_product(object->chunk, rank + 1u, 1ULL, &chunk_bytes) || (chunk_bytes == 0ULL) ||
-        ((unsigned long long)(size_t)chunk_bytes != chunk_bytes) || (chunk_bytes > HDF5_LARGEST_CHUNK))
+        ((unsigned long long)(embed_word)chunk_bytes != chunk_bytes) || (chunk_bytes > HDF5_LARGEST_CHUNK))
     {
         return hdf5_error(file, "a chunk of zero size or larger than 4 GiB");
     }

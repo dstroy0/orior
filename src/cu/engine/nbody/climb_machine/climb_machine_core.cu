@@ -206,9 +206,9 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
         listed_count +=
             (pending->later == (pending->earlier + 1u)) ? (pending->earlier_leaves + pending->later_leaves) : 0u;
     }
-    // listed_count widens from unsigned int to size_t. Listed_count + 1 cannot wrap in 32 bits
-    const size_t capacity = (size_t)listed_count + 1u;
-    const size_t residents = machine->capacity;
+    // listed_count widens from unsigned int to embed_word. Listed_count + 1 cannot wrap in 32 bits
+    const embed_word capacity = (embed_word)listed_count + 1u;
+    const embed_word residents = machine->capacity;
     // the machine keeps the cores until the next core or its close, across calls: the persistent tier
     machine->core_earlier = (unsigned int *)platform_cell_taken(
         capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
@@ -234,8 +234,8 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
                                                           PLATFORM_TIER_TEMPORARY);
     unsigned int *const widths = (unsigned int *)platform_cell_cleared(
         capacity, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    size_t *const staged_at = (size_t *)platform_cell_cleared(capacity, sizeof(size_t), platform_place_g_program_owner,
-                                                              PLATFORM_TIER_TEMPORARY);
+    embed_word *const staged_at = (embed_word *)platform_cell_cleared(
+        capacity, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const resident_first = (unsigned int *)platform_cell_cleared(
         residents + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const resident_order = (unsigned int *)platform_cell_taken(
@@ -269,7 +269,7 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
                 const unsigned int *const leaf_bundles = machine->resident_leaf_bundles[own_resident];
                 const unsigned int bundle_first = leaf_bundles[leaf];
                 const unsigned int bundle_end = leaf_bundles[leaf + 1u];
-                // own_resident * run_room narrows from size_t to unsigned int exactly, as machine_split_runs bounds
+                // own_resident * run_room narrows from embed_word to unsigned int exactly, as machine_split_runs bounds
                 // capacity
                 // * run_room within 32 bits
                 const unsigned int run_base = (unsigned int)(own_resident * machine->run_capacity);
@@ -297,7 +297,7 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
             climber_first += leaves;
         }
     }
-    for (size_t resident = 0u; steps_succeeded && (resident < residents); resident += 1u)
+    for (embed_word resident = 0u; steps_succeeded && (resident < residents); resident += 1u)
     {
         resident_first[resident + 1u] += resident_first[resident];
     }
@@ -322,19 +322,19 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
         resident_fill[listed_resident[listed_place]] += 1u;
     }
     unsigned int max_resident_items = 0u;
-    for (size_t resident = 0u; steps_succeeded && (resident < residents); resident += 1u)
+    for (embed_word resident = 0u; steps_succeeded && (resident < residents); resident += 1u)
     {
         const unsigned int resident_items = resident_first[resident + 1u] - resident_first[resident];
         max_resident_items = (resident_items > max_resident_items) ? resident_items : max_resident_items;
     }
-    // voxels narrows from unsigned long long to size_t exactly, as climb_machine_open already allocated this many
+    // voxels narrows from unsigned long long to embed_word exactly, as climb_machine_open already allocated this many
     // labels
-    const size_t voxels = (size_t)geometry.voxels;
-    // max_resident_items widens from unsigned int to size_t before the multiply. Items * widest * 10 cannot wrap in 32
-    // bits
-    const size_t bins = (size_t)max_resident_items * widest * CLIMB_MACHINE_CORE_FIELDS;
-    // max_resident_items widens from unsigned int to size_t. Max_resident_items + 1 cannot wrap in 32 bits
-    const size_t item_capacity = (size_t)max_resident_items + 1u;
+    const embed_word voxels = (embed_word)geometry.voxels;
+    // max_resident_items widens from unsigned int to embed_word before the multiply. Items * widest * 10 cannot wrap in
+    // 32 bits
+    const embed_word bins = (embed_word)max_resident_items * widest * CLIMB_MACHINE_CORE_FIELDS;
+    // max_resident_items widens from unsigned int to embed_word. Max_resident_items + 1 cannot wrap in 32 bits
+    const embed_word item_capacity = (embed_word)max_resident_items + 1u;
     // The scratch of the core is temporary cells of the pool of the device, every byte 0 at the take. The call gives
     // them back last first before it returns
     TesseraJobCells cells;
@@ -373,19 +373,19 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
         steps_succeeded ? (unsigned int *)platform_cell_taken(item_capacity * sizeof(unsigned int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                         : NULL;
-    int *const item_center =
-        steps_succeeded ? (int *)platform_cell_taken(item_capacity * 3u * sizeof(int), platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY)
-                        : NULL;
+    int *const item_center = steps_succeeded
+                                 ? (int *)platform_cell_taken(item_capacity * 3u * sizeof(int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                 : NULL;
     unsigned int *const item_match =
         steps_succeeded ? (unsigned int *)platform_cell_taken(item_capacity * sizeof(unsigned int),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                         : NULL;
     unsigned long long *const host_bins =
-        steps_succeeded ? (unsigned long long *)platform_cell_taken((bins + 1u) * sizeof(unsigned long long),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY)
-                        : NULL;
+        steps_succeeded
+            ? (unsigned long long *)platform_cell_taken((bins + 1u) * sizeof(unsigned long long),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     steps_succeeded = steps_succeeded && (item_run_first != NULL) && (item_run_end != NULL) && (item_center != NULL) &&
                       (item_match != NULL) && (host_bins != NULL);
     // the staged sums of each width of each item, a record of CLIMB_MACHINE_CORE_FIELDS words each. They grow across
@@ -393,7 +393,7 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     PlatformArray staged;
     platform_array_begun(&staged, CLIMB_MACHINE_CORE_FIELDS * sizeof(unsigned long long),
                          platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    size_t staged_count = 0u;
+    embed_word staged_count = 0u;
     const unsigned int rows = geometry.depth * geometry.height;
     const unsigned int plane = geometry.height * geometry.width;
     const unsigned int height_columns = geometry.depth * geometry.width;
@@ -415,11 +415,11 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
             item_center[(3u * item) + 2u] = listed_center[(3u * listed_place) + 2u];
             item_match[item] = machine->core_match[listed_place];
         }
-        const size_t base = resident * machine->run_capacity;
+        const embed_word base = resident * machine->run_capacity;
         const unsigned int runs = machine->resident_runs[resident];
-        // resident_items widens from unsigned int to size_t before the multiply. Items * widest * 10 cannot wrap in 32
-        // bits
-        const size_t resident_bins = (size_t)resident_items * widest * CLIMB_MACHINE_CORE_FIELDS;
+        // resident_items widens from unsigned int to embed_word before the multiply. Items * widest * 10 cannot wrap in
+        // 32 bits
+        const embed_word resident_bins = (embed_word)resident_items * widest * CLIMB_MACHINE_CORE_FIELDS;
         // every voxel of the paint starts outside each leaf, every byte 0xFF
         const unsigned long long resident_words = (unsigned long long)resident_items * sizeof(unsigned int);
         steps_succeeded =
@@ -459,21 +459,25 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
         for (unsigned int item = 0u; steps_succeeded && (item < resident_items); item += 1u)
         {
             const unsigned int listed_place = resident_order[resident_item_first + item];
-            // item widens from unsigned int to size_t before the multiply. Item * widest * 10 cannot wrap in 32 bits
-            const unsigned long long *const item_bins = &host_bins[(size_t)item * widest * CLIMB_MACHINE_CORE_FIELDS];
+            // item widens from unsigned int to embed_word before the multiply. Item * widest * 10 cannot wrap in 32
+            // bits
+            const unsigned long long *const item_bins =
+                &host_bins[(embed_word)item * widest * CLIMB_MACHINE_CORE_FIELDS];
             unsigned int top_width = 0u;
             for (unsigned int width = 0u; width < widest; width += 1u)
             {
-                // width widens from unsigned int to size_t, to match the size_t offset that indexes item_bins
-                top_width = (item_bins[(size_t)width * CLIMB_MACHINE_CORE_FIELDS] != 0ULL) ? (width + 1u) : top_width;
+                // width widens from unsigned int to embed_word, to match the embed_word offset that indexes item_bins
+                top_width =
+                    (item_bins[(embed_word)width * CLIMB_MACHINE_CORE_FIELDS] != 0ULL) ? (width + 1u) : top_width;
             }
             steps_succeeded = (top_width == 0u) || platform_array_counted(&staged, staged_count + top_width);
             // the sum of each field over this width and every wider one, from the top width down
             unsigned long long sums[CLIMB_MACHINE_CORE_FIELDS] = {0ULL};
             for (unsigned int width = top_width; steps_succeeded && (width > 0u); width -= 1u)
             {
-                // width - 1 widens from unsigned int to size_t, to match the size_t offset that indexes item_bins
-                const size_t item_offset = (size_t)(width - 1u) * CLIMB_MACHINE_CORE_FIELDS;
+                // width - 1 widens from unsigned int to embed_word, to match the embed_word offset that indexes
+                // item_bins
+                const embed_word item_offset = (embed_word)(width - 1u) * CLIMB_MACHINE_CORE_FIELDS;
                 for (unsigned int field = 0u; field < CLIMB_MACHINE_CORE_FIELDS; field += 1u)
                 {
                     sums[field] += item_bins[item_offset + field];
@@ -495,11 +499,11 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                                : NULL;
     steps_succeeded = steps_succeeded && (machine->core_fields != NULL);
-    size_t widths_written = 0u;
+    embed_word widths_written = 0u;
     for (unsigned int listed_place = 0u; steps_succeeded && (listed_place < listed_count); listed_place += 1u)
     {
-        // widths_written is at max staged_count, bounded within 32 bits above. It narrows from size_t to unsigned int
-        // exactly
+        // widths_written is at max staged_count, bounded within 32 bits above. It narrows from embed_word to unsigned
+        // int exactly
         machine->core_width_first[listed_place] = (unsigned int)widths_written;
         for (unsigned int width = 0u; steps_succeeded && (width < widths[listed_place]); width += 1u)
         {
@@ -511,7 +515,7 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     }
     if (steps_succeeded)
     {
-        // widths_written equals staged_count, bounded within 32 bits above. It narrows from size_t to unsigned int
+        // widths_written equals staged_count, bounded within 32 bits above. It narrows from embed_word to unsigned int
         // exactly
         machine->core_width_first[listed_count] = (unsigned int)widths_written;
     }
@@ -545,7 +549,8 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     core->lag = machine->core_lag;
     core->width_first = machine->core_width_first;
     core->fields = machine->core_fields;
-    // widths_written equals staged_count, bounded within 32 bits above. It narrows from size_t to unsigned int exactly
+    // widths_written equals staged_count, bounded within 32 bits above. It narrows from embed_word to unsigned int
+    // exactly
     core->widths = (unsigned int)widths_written;
     core->microseconds = engine_clock_microseconds() - started;
     return 1;

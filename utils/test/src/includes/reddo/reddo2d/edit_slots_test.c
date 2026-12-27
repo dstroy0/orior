@@ -121,7 +121,7 @@ static unsigned int place_of(const char *name)
 
 // The pieces of a change of the text `text` into `made`: 1 where they give a text, and its skeleton from that of
 // `text`. `way` is what they do
-static int pieces_made(const PlatformArray *pieces, const char *text, size_t length, const char *change, char *made,
+static int pieces_made(const PlatformArray *pieces, const char *text, embed_word length, const char *change, char *made,
                        unsigned int way)
 {
     VerbaLinea out = mmgr_line_over(made, CHECK_TEXT);
@@ -133,7 +133,7 @@ static int pieces_made(const PlatformArray *pieces, const char *text, size_t len
 
 // The slots of the bits `picks` of `text` on a new bone under the bone `parent`, with the name of the `slot` `first`. 1
 // where the text changes to `whole`, and `whole` reads with the bone `bone` at the line of the call
-static int boned(const char *text, size_t length, const char *parent, const char *first, unsigned long long picks,
+static int boned(const char *text, embed_word length, const char *parent, const char *first, unsigned long long picks,
                  const char *whole, const char *bone)
 {
     static char s_put[CHECK_TEXT];

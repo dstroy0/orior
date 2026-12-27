@@ -12,8 +12,8 @@ typedef struct
     unsigned int *voxels;
     unsigned int *faces;
     unsigned int *differences;
-    size_t point_capacity;
-    size_t difference_capacity;
+    embed_word point_capacity;
+    embed_word difference_capacity;
 } HessianResident;
 
 static HessianResident s_hessian_resident;
@@ -85,24 +85,24 @@ PLATFORM_DEVICE_KERNEL(hessian_kernel, const unsigned int *residual, unsigned in
     if (entry < 3u)
     {
         const unsigned int step = stride[first];
-        hessian_add(sum, &residual[(size_t)(voxel + step) * limbs], limbs, 0u);
-        hessian_add(sum, &residual[(size_t)(voxel - step) * limbs], limbs, 0u);
-        hessian_add(sum, &residual[(size_t)voxel * limbs], limbs, HESSIAN_ALL_ONES);
-        hessian_add(sum, &residual[(size_t)voxel * limbs], limbs, HESSIAN_ALL_ONES);
+        hessian_add(sum, &residual[(embed_word)(voxel + step) * limbs], limbs, 0u);
+        hessian_add(sum, &residual[(embed_word)(voxel - step) * limbs], limbs, 0u);
+        hessian_add(sum, &residual[(embed_word)voxel * limbs], limbs, HESSIAN_ALL_ONES);
+        hessian_add(sum, &residual[(embed_word)voxel * limbs], limbs, HESSIAN_ALL_ONES);
     }
     else
     {
         const unsigned int one = stride[first];
         const unsigned int other = stride[second];
-        hessian_add(sum, &residual[(size_t)((voxel + one) + other) * limbs], limbs, 0u);
-        hessian_add(sum, &residual[(size_t)((voxel + one) - other) * limbs], limbs, HESSIAN_ALL_ONES);
-        hessian_add(sum, &residual[(size_t)((voxel - one) + other) * limbs], limbs, HESSIAN_ALL_ONES);
-        hessian_add(sum, &residual[(size_t)((voxel - one) - other) * limbs], limbs, 0u);
+        hessian_add(sum, &residual[(embed_word)((voxel + one) + other) * limbs], limbs, 0u);
+        hessian_add(sum, &residual[(embed_word)((voxel + one) - other) * limbs], limbs, HESSIAN_ALL_ONES);
+        hessian_add(sum, &residual[(embed_word)((voxel - one) + other) * limbs], limbs, HESSIAN_ALL_ONES);
+        hessian_add(sum, &residual[(embed_word)((voxel - one) - other) * limbs], limbs, 0u);
     }
 }
 #endif
 
-static int hessian_reserve(size_t count, size_t words)
+static int hessian_reserve(embed_word count, embed_word words)
 {
     HessianResident *const resident = &s_hessian_resident;
     int ok = 1;
@@ -138,7 +138,8 @@ extern "C" unsigned long long hessian_bytes(unsigned long long count, unsigned i
 
 extern "C" int hessian_points_taken(unsigned long long count, unsigned int limbs)
 {
-    return hessian_reserve((size_t)count, (size_t)(count * HESSIAN_ENTRIES * ((unsigned long long)limbs + 1ULL)));
+    return hessian_reserve((embed_word)count,
+                           (embed_word)(count * HESSIAN_ENTRIES * ((unsigned long long)limbs + 1ULL)));
 }
 
 extern "C" void hessian_release(void)
@@ -180,10 +181,11 @@ extern "C" long hessian_find(const HessianRequest *request)
     {
         return 0L;
     }
-    const size_t words = (size_t)(count * HESSIAN_ENTRIES * wide);
+    const embed_word words = (embed_word)(count * HESSIAN_ENTRIES * wide);
     HessianResident *const resident = &s_hessian_resident;
-    int ok = hessian_reserve((size_t)count, words) &&
-             (platform_device_crossed_into(resident->voxels, request->voxels, (size_t)count * sizeof(unsigned int)));
+    int ok =
+        hessian_reserve((embed_word)count, words) &&
+        (platform_device_crossed_into(resident->voxels, request->voxels, (embed_word)count * sizeof(unsigned int)));
     const unsigned long long threads = count * HESSIAN_ENTRIES;
     // the count is below 2^31. Its threads are below 6 * 2^31 and its blocks below 2^26. Both fit unsigned int
     const unsigned int blocks = (unsigned int)((threads + HESSIAN_THREADS - 1ULL) / HESSIAN_THREADS);
@@ -194,7 +196,7 @@ extern "C" long hessian_find(const HessianRequest *request)
                                request->height, request->width, request->limbs, (unsigned int)count, resident->voxels,
                                resident->faces, resident->differences);
         ok = (platform_device_waited()) &&
-             (platform_device_crossed_out(request->faces, resident->faces, (size_t)count * sizeof(unsigned int))) &&
+             (platform_device_crossed_out(request->faces, resident->faces, (embed_word)count * sizeof(unsigned int))) &&
              (platform_device_crossed_out(request->differences, resident->differences, words * sizeof(unsigned int)));
     }
     // a count that is at max the frame's voxels is below 2^31. It narrows to long exactly

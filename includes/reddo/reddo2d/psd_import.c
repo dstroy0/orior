@@ -75,8 +75,8 @@ void psd_source_put(const PsdImport *import, VerbaLinea *out)
 // 1 where the last link of the chain `chain` is `name`. A name can have a dot, and thus the ends go against each other
 static int psd_named_last(const char *chain, const char *name)
 {
-    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = chain, .cap = REDDO2D_CHAIN_BYTES);
-    const size_t own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = chain, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
     return (own <= whole) && ((own == whole) || (chain[whole - own - 1u] == '.')) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = chain + (whole - own), .other = name, .bytes = own) == 0);
 }
@@ -141,7 +141,7 @@ static unsigned int psd_file_put(const PsdImport *import, unsigned int at, const
         return REDDO2D_RANGE;
     }
     // the bound of an image of the art fits a size
-    unsigned char *const file = g_platform_guard->temporary_buf_alloc((size_t)bound, owner);
+    unsigned char *const file = g_platform_guard->temporary_buf_alloc((embed_word)bound, owner);
     if (file == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -321,7 +321,7 @@ int psd_shown(const PsdImport *import, unsigned int at)
 
 // The first image on the skeleton with the name that the image `at` has at `name`, one of the names of its record. It
 // is `at` where no image before it has that name
-unsigned int psd_first(const PsdImport *import, unsigned int at, size_t name)
+unsigned int psd_first(const PsdImport *import, unsigned int at, embed_word name)
 {
     const char *const own = (const char *)&import->set.images[at] + name;
     unsigned int first = 0u;
@@ -402,7 +402,7 @@ static int psd_visible(const PsdImport *import, unsigned int at)
 unsigned int psd_slot_statement_put(const PsdImport *import, unsigned int at, const char *chain, VerbaLinea *out)
 {
     const Reddo2dPsdImage *const image = &import->set.images[at];
-    const size_t slot = offsetof(Reddo2dPsdImage, slot);
+    const embed_word slot = offsetof(Reddo2dPsdImage, slot);
     // the setup pose has the highest of the images that shows
     unsigned int setup = REDDO2D_NONE;
     for (unsigned int other = at; other < import->set.images_count; other += 1u)
@@ -603,7 +603,7 @@ unsigned int psd_skin_put(const PsdImport *import, const char *skin, VerbaLinea 
 // the whole text of the skeleton onto `out`. The default skin goes first, and the others go in the order of the images
 static unsigned int psd_text_put(const PsdImport *import, VerbaLinea *out)
 {
-    const size_t skin = offsetof(Reddo2dPsdImage, skin);
+    const embed_word skin = offsetof(Reddo2dPsdImage, skin);
     unsigned int answer = psd_bones_put(import, out);
     answer = (answer == REDDO2D_READ) ? psd_slots_put(import, out) : answer;
     answer = (answer == REDDO2D_READ) ? psd_skin_put(import, "", out) : answer;
@@ -714,13 +714,13 @@ unsigned int reddo2d_psd_import_made(const Reddo2dPsdImportCfg *args)
     const unsigned int images_most = (layers < REDDO2D_ATTACHMENTS) ? layers : REDDO2D_ATTACHMENTS;
     // the root is a bone of the skeleton too
     const unsigned int bones_most = (layers < REDDO2D_BONES) ? layers : (REDDO2D_BONES - 1u);
-    const size_t posed = (args->skeleton_read != NULL) ? sizeof(Reddo2dPose) : 0u;
+    const embed_word posed = (args->skeleton_read != NULL) ? sizeof(Reddo2dPose) : 0u;
     // The tables whose records have places of 8 bytes come first, and thus each starts at its alignment. A file has
     // 32768 records at most, and thus the bytes fit a size
-    const size_t bytes = posed + (layers * sizeof(PsdReadLayer)) + (images_most * sizeof(PsdPlaced)) +
-                         ((bones_most + 1u) * sizeof(PsdFrame)) + (layers * sizeof(Reddo2dPsdRecord)) +
-                         (images_most * sizeof(Reddo2dPsdImage)) + (bones_most * sizeof(Reddo2dPsdBone)) +
-                         (bones_most * sizeof(unsigned int));
+    const embed_word bytes = posed + (layers * sizeof(PsdReadLayer)) + (images_most * sizeof(PsdPlaced)) +
+                             ((bones_most + 1u) * sizeof(PsdFrame)) + (layers * sizeof(Reddo2dPsdRecord)) +
+                             (images_most * sizeof(Reddo2dPsdImage)) + (bones_most * sizeof(Reddo2dPsdBone)) +
+                             (bones_most * sizeof(unsigned int));
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
     if (cell == NULL)
     {

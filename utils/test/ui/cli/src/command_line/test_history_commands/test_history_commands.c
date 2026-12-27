@@ -43,7 +43,7 @@ static unsigned int s_saves;
 
 static void text_kept(char *out, unsigned long long capacity, const char *text, unsigned long long size)
 {
-    VerbaLinea line = {out, (size_t)capacity, 0ULL};
+    VerbaLinea line = {out, (embed_word)capacity, 0ULL};
     if (text != NULL)
     {
         (void)mmgr_line_put_n(&line, text, size);

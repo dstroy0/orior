@@ -16,13 +16,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int who_text_order(const char *left, const char *right, size_t cap)
+static inline int who_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -81,9 +81,9 @@ static int who_table(const unsigned char **table, unsigned long long *size)
 {
     const char *const run_top = qry_member_top();
     char path[WHO_PATH_MAX_LEN + sizeof(WHO_TABLE) + 1u];
-    const size_t top = (run_top != NULL)
-                           ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = run_top, .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                           : 0u;
+    const embed_word top =
+        (run_top != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = run_top, .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                          : 0u;
     if ((top == 0u) || (top >= WHO_PATH_MAX_LEN))
     {
         return 0;
@@ -113,7 +113,7 @@ static int who_row(const unsigned char *table, unsigned long long size, unsigned
     {
         return 1;
     }
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = tab + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\r");
     if (length >= WHO_PATH_MAX_LEN)
     {
@@ -127,7 +127,7 @@ static int who_row(const unsigned char *table, unsigned long long size, unsigned
 }
 
 // 1 where the `length` characters at `one` and `other` are the same, a character's case aside
-static int who_same_characters(const char *one, const char *other, size_t length)
+static int who_same_characters(const char *one, const char *other, embed_word length)
 {
     return (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one, .cap = length, .other = other, .ci = EMBED_TRUE) ==
             length)
@@ -140,17 +140,17 @@ static int who_same_characters(const char *one, const char *other, size_t length
 static unsigned int who_source_number(const char *file)
 {
     char plain[WHO_PATH_MAX_LEN];
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *const run_top = qry_member_top();
     if ((run_top == NULL) || (length >= WHO_PATH_MAX_LEN))
     {
         return 0u;
     }
-    for (size_t at = 0u; at <= length; at += 1u)
+    for (embed_word at = 0u; at <= length; at += 1u)
     {
         plain[at] = (file[at] == '\\') ? '/' : file[at];
     }
-    const size_t top = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = run_top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word top = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = run_top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *name = plain;
     if ((length > top) && who_same_characters(plain, run_top, top) && (plain[top] == '/'))
     {
@@ -195,7 +195,7 @@ static unsigned int who_program_number(void)
     const char *const back =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
     const char *const base = (back > slash) ? (back + 1) : ((slash != NULL) ? (slash + 1) : path);
-    const size_t stem =
+    const embed_word stem =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
     const unsigned char *table = NULL;
     unsigned long long size = 0ULL;
@@ -216,7 +216,7 @@ static unsigned int who_program_number(void)
                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/') +
                                        1)
                                     : source;
-        if ((number == 0u) || (who_text_order(own, base, (size_t)(stem)) != 0) || (own[stem] != '.'))
+        if ((number == 0u) || (who_text_order(own, base, (embed_word)(stem)) != 0) || (own[stem] != '.'))
         {
             continue;
         }
@@ -279,7 +279,7 @@ Who who_of_words(const unsigned long long *words)
     return who;
 }
 
-void who_code(Who who, char *code, size_t room)
+void who_code(Who who, char *code, embed_word room)
 {
     if (room <= WHO_CODE_CHARACTERS)
     {
@@ -329,11 +329,11 @@ static void who_source_path(unsigned int number, char *source)
     source[1] = '\0';
 }
 
-int who_named(Who who, char *text, size_t room)
+int who_named(Who who, char *text, embed_word room)
 {
     char source[WHO_PATH_MAX_LEN];
     who_source_path(who.source, source);
-    size_t at = verba_textus.put(&(VerbaTextusCfg){.out = text, .cap = room, .at = 0u, .text = source});
+    embed_word at = verba_textus.put(&(VerbaTextusCfg){.out = text, .cap = room, .at = 0u, .text = source});
     at = verba_littera.ch(&(VerbaLitteraCfg){.out = text, .cap = room, .at = at, .ch = ':'});
     at = verba_numerus.u64(&(VerbaNumerusCfg){.out = text, .cap = room, .at = at, .val = who.line});
     at = verba_littera.ch(&(VerbaLitteraCfg){.out = text, .cap = room, .at = at, .ch = ' '});

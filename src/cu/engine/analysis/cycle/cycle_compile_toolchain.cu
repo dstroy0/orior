@@ -67,7 +67,7 @@ int cycle_image_taken(CycleImage *image, const void *from, unsigned long long co
     image->count = (image->bytes != NULL) ? count : 0ULL;
     if (image->bytes != NULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->bytes, .src = from, .bytes = (size_t)count);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->bytes, .src = from, .bytes = (embed_word)count);
         image->bytes[count] = 0u;
     }
     return (image->bytes != NULL) ? 1 : 0;

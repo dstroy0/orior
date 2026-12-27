@@ -199,7 +199,7 @@ extern "C"
     //
     // It is 0, with the reason in `error`, which has room for `room`, in three cases. They are a type that is not
     // `type`, a version that is not KREP_VERSION, and a record that runs past its end
-    int krep_read(KrepFile *file, const char *path, const char *type, char *error, size_t room);
+    int krep_read(KrepFile *file, const char *path, const char *type, char *error, embed_word room);
 
     // `file` passed to the writer of the run as the file at `path` (qry_member_filed), written by `who`. Where it is a
     // view of a table of the run, the call passes the file that its rows put together (krep_viewed).
@@ -244,7 +244,8 @@ extern "C"
     // The result is 1, or 0 with the reason in `error`, which has room for `room`. It is 0 where the call cannot read
     // the .qry, or the table holds no head of the file. It is also 0 where a row does not fit the file that it puts
     // together
-    int krep_viewed_at(const char *path, const char *table, const char *name, KrepFile *view, char *error, size_t room);
+    int krep_viewed_at(const char *path, const char *table, const char *name, KrepFile *view, char *error,
+                       embed_word room);
 
     // everything `file` contains let go, and the file zeros again
     void krep_free(KrepFile *file);

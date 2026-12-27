@@ -70,7 +70,7 @@ int linux_answered_int(long answer)
     return (int)linux_answered(answer);
 }
 
-void linux_written(long answer, const void *at, size_t bytes)
+void linux_written(long answer, const void *at, embed_word bytes)
 {
 #if LINUX_MEMORY_SANITIZED
     if (!linux_failed(answer) && (at != NULL))
@@ -121,34 +121,34 @@ int kernel_close(int descriptor)
     return linux_answered_int(linux_call1(LINUX_CALL_CLOSE, (long)descriptor));
 }
 
-kernel_ssize kernel_read(int descriptor, void *bytes, size_t count)
+kernel_ssize kernel_read(int descriptor, void *bytes, embed_word count)
 {
     // Explicit casts carry the words of the call as the words of the instruction
     const long answer = linux_call3(LINUX_CALL_READ, (long)descriptor, (long)bytes, (long)count);
     // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
-    linux_written(answer, bytes, (size_t)answer);
+    linux_written(answer, bytes, (embed_word)answer);
     linux_taken(answer);
     return linux_answered(answer);
 }
 
-kernel_ssize kernel_write(int descriptor, const void *bytes, size_t count)
+kernel_ssize kernel_write(int descriptor, const void *bytes, embed_word count)
 {
     linux_passed();
     // Explicit casts carry the words of the call as the words of the instruction
     return linux_answered(linux_call3(LINUX_CALL_WRITE, (long)descriptor, (long)bytes, (long)count));
 }
 
-kernel_ssize kernel_pread(int descriptor, void *bytes, size_t count, kernel_offset at)
+kernel_ssize kernel_pread(int descriptor, void *bytes, embed_word count, kernel_offset at)
 {
     // Explicit casts carry the words of the call as the words of the instruction
     const long answer = linux_call4(LINUX_CALL_PREAD64, (long)descriptor, (long)bytes, (long)count, (long)at);
     // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
-    linux_written(answer, bytes, (size_t)answer);
+    linux_written(answer, bytes, (embed_word)answer);
     linux_taken(answer);
     return linux_answered(answer);
 }
 
-kernel_ssize kernel_pwrite(int descriptor, const void *bytes, size_t count, kernel_offset at)
+kernel_ssize kernel_pwrite(int descriptor, const void *bytes, embed_word count, kernel_offset at)
 {
     linux_passed();
     // Explicit casts carry the words of the call as the words of the instruction
@@ -317,7 +317,7 @@ int kernel_fsync(int descriptor)
 static int linux_shared_path(const char *name, char *path)
 {
     const char *const rest = &name[1];
-    const size_t length =
+    const embed_word length =
         (name[0] == '/') ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rest, .cap = LINUX_SHARED_NAME_MAX + 1u) : 0u;
     if (length > LINUX_SHARED_NAME_MAX)
     {
@@ -386,12 +386,12 @@ int kernel_symlink(const char *target, const char *path)
     return linux_answered_int(linux_call3(LINUX_CALL_SYMLINKAT, (long)target, (long)KERNEL_AT_FDCWD, (long)path));
 }
 
-kernel_ssize kernel_readlink(const char *path, char *bytes, size_t capacity)
+kernel_ssize kernel_readlink(const char *path, char *bytes, embed_word capacity)
 {
     const long answer =
         linux_call4(LINUX_CALL_READLINKAT, (long)KERNEL_AT_FDCWD, (long)path, (long)bytes, (long)capacity);
     // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
-    linux_written(answer, bytes, (size_t)answer);
+    linux_written(answer, bytes, (embed_word)answer);
     return linux_answered(answer);
 }
 
@@ -405,12 +405,12 @@ int kernel_utimensat(int folder, const char *path, const KernelTime times[2], in
     return linux_answered_int(linux_call4(LINUX_CALL_UTIMENSAT, (long)folder, (long)path, (long)times, (long)flags));
 }
 
-char *kernel_getcwd(char *bytes, size_t capacity)
+char *kernel_getcwd(char *bytes, embed_word capacity)
 {
     const long answer = linux_call2(LINUX_CALL_GETCWD, (long)bytes, (long)capacity);
     // Explicit cast takes the length of the path with its terminator, which linux_written reads only where the answer
     // is no error
-    linux_written(answer, bytes, (size_t)answer);
+    linux_written(answer, bytes, (embed_word)answer);
     return (linux_answered(answer) < 0L) ? NULL : bytes;
 }
 
@@ -445,7 +445,7 @@ const KernelEntry *kernel_folder_next(KernelFolder *folder)
         const long answer = linux_call3(LINUX_CALL_GETDENTS64, (long)folder->descriptor, (long)folder->bytes,
                                         (long)sizeof(folder->bytes));
         // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
-        linux_written(answer, folder->bytes, (size_t)answer);
+        linux_written(answer, folder->bytes, (embed_word)answer);
         const long read = linux_answered(answer);
         if (read <= 0L)
         {
@@ -453,7 +453,7 @@ const KernelEntry *kernel_folder_next(KernelFolder *folder)
         }
         folder->at = 0u;
         // Explicit cast takes the count of the bytes read, which the size of the bytes bounds
-        folder->held = (size_t)read;
+        folder->held = (embed_word)read;
     }
     // The call copies the head out of the bytes, which hold no type and keep no alignment of their own. Every entry
     // is at least as long as the head, with its name and the name's terminator
@@ -461,7 +461,7 @@ const KernelEntry *kernel_folder_next(KernelFolder *folder)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = folder->bytes + folder->at, .bytes = sizeof(head));
     const char *const name = (const char *)(folder->bytes + folder->at + 19u);
     folder->entry.d_type = head.kind;
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = sizeof(folder->entry.d_name) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder->entry.d_name, .src = name, .bytes = length);
     folder->entry.d_name[length] = '\0';
@@ -480,7 +480,7 @@ void kernel_folder_closed(KernelFolder *folder)
 
 // ---- memory ----
 
-void *kernel_mmap(void *address, size_t bytes, int protection, int flags, int descriptor, kernel_offset offset)
+void *kernel_mmap(void *address, embed_word bytes, int protection, int flags, int descriptor, kernel_offset offset)
 {
     const long answer = linux_call6(LINUX_CALL_MMAP, (long)address, (long)bytes, (long)protection, (long)flags,
                                     (long)descriptor, (long)offset);
@@ -488,17 +488,17 @@ void *kernel_mmap(void *address, size_t bytes, int protection, int flags, int de
     return (linux_answered(answer) == -1L) ? KERNEL_MAP_FAILED : (void *)answer;
 }
 
-int kernel_munmap(void *address, size_t bytes)
+int kernel_munmap(void *address, embed_word bytes)
 {
     return linux_answered_int(linux_call2(LINUX_CALL_MUNMAP, (long)address, (long)bytes));
 }
 
-int kernel_mprotect(void *address, size_t bytes, int protection)
+int kernel_mprotect(void *address, embed_word bytes, int protection)
 {
     return linux_answered_int(linux_call3(LINUX_CALL_MPROTECT, (long)address, (long)bytes, (long)protection));
 }
 
-int kernel_madvise(void *address, size_t bytes, int advice)
+int kernel_madvise(void *address, embed_word bytes, int advice)
 {
     return linux_answered_int(linux_call3(LINUX_CALL_MADVISE, (long)address, (long)bytes, (long)advice));
 }

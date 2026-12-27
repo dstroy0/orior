@@ -14,8 +14,8 @@
 typedef struct
 {
     PlatformText text;
-    size_t *start;
-    size_t *size;
+    embed_word *start;
+    embed_word *size;
     int *found;
 } CubinListingCut;
 
@@ -27,7 +27,7 @@ typedef struct
 // label, `0x<offset>`. That is the offset of the instruction that the label is before, or the end of the section for
 // one past the last. Then the lines of a kernel read as the vendor prints its code when it reads it alone. A label
 // that the section does not set stays as printed. The return is 1, or 0 where the system gave no memory
-int cubin_listing_cut(const char *listing, size_t length, const char *const *names, unsigned int count,
+int cubin_listing_cut(const char *listing, embed_word length, const char *const *names, unsigned int count,
                       CubinListingCut *cut);
 
 // the memory `cut` owns let go

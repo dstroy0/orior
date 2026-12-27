@@ -22,21 +22,21 @@ static unsigned int exact_record_room(unsigned int room, unsigned int needed)
 // An array grown to room for `needed` entries of `size` bytes. A cell of the grown room comes from the pool, the
 // entries so far go into it, and the old cell goes back. 1, or 0 where the pool cannot meet the grown room. A 0 leaves
 // the array as it was
-static int exact_record_grow(void **array, unsigned int *room, unsigned int needed, size_t size)
+static int exact_record_grow(void **array, unsigned int *room, unsigned int needed, embed_word size)
 {
     if (needed <= *room)
     {
         return 1;
     }
     const unsigned int grown = exact_record_room(*room, needed);
-    void *const moved = exact_record_cell_taken((size_t)grown * size, 0);
+    void *const moved = exact_record_cell_taken((embed_word)grown * size, 0);
     if (moved == NULL)
     {
         return 0;
     }
     if (*array != NULL)
     {
-        memor.cpy(&(MemoriaCfg){.dst = moved, .src = *array, .bytes = (size_t)*room * size});
+        memor.cpy(&(MemoriaCfg){.dst = moved, .src = *array, .bytes = (embed_word)*room * size});
     }
     exact_record_cell_released(*array);
     *array = moved;
@@ -439,7 +439,7 @@ unsigned int exact_record_table(ExactRecordProgram *program, unsigned int index_
         program->failed = 1;
         return 0u;
     }
-    const size_t words = ((size_t)1u << index_bits) * (size_t)((out_bits + 31u) / 32u);
+    const embed_word words = ((embed_word)1u << index_bits) * (embed_word)((out_bits + 31u) / 32u);
     unsigned int *const copy = (unsigned int *)exact_record_cell_taken(words * sizeof(unsigned int), 0);
     if (copy == NULL)
     {
@@ -482,7 +482,7 @@ unsigned int exact_record_power(ExactRecordProgram *program, unsigned int base, 
 static unsigned int exact_record_limbs_times(unsigned int *value, unsigned int limbs, unsigned long long factor)
 {
     unsigned int *const product =
-        (unsigned int *)exact_record_cell_taken(((size_t)limbs + 2u) * sizeof(unsigned int), 1);
+        (unsigned int *)exact_record_cell_taken(((embed_word)limbs + 2u) * sizeof(unsigned int), 1);
     if (product == NULL)
     {
         return 1u;
@@ -501,7 +501,7 @@ static unsigned int exact_record_limbs_times(unsigned int *value, unsigned int l
         product[limbs + row] = (unsigned int)carry;
     }
     const unsigned int over = (unsigned int)((product[limbs] != 0u) || (product[limbs + 1u] != 0u));
-    memor.cpy(&(MemoriaCfg){.dst = value, .src = product, .bytes = (size_t)limbs * sizeof(unsigned int)});
+    memor.cpy(&(MemoriaCfg){.dst = value, .src = product, .bytes = (embed_word)limbs * sizeof(unsigned int)});
     exact_record_cell_released(product);
     return over;
 }
@@ -520,7 +520,7 @@ unsigned int exact_record_power_of(ExactRecordProgram *program, unsigned long lo
     // base. The arrangement then makes each row as wide as the widest row, which is base^15 for a base past 1
     const unsigned int bound_limbs = ((exact_record_bits_of(base) * (EXACT_RECORD_NIBBLE_ROWS - 1u)) / 32u) + 1u;
     unsigned int *const rows = (unsigned int *)exact_record_cell_taken(
-        ((size_t)EXACT_RECORD_NIBBLE_ROWS * bound_limbs) * sizeof(unsigned int), 1);
+        ((embed_word)EXACT_RECORD_NIBBLE_ROWS * bound_limbs) * sizeof(unsigned int), 1);
     if (rows == NULL)
     {
         program->failed = 1;
@@ -529,10 +529,10 @@ unsigned int exact_record_power_of(ExactRecordProgram *program, unsigned long lo
     rows[0] = 1u;
     for (unsigned int row = 1u; row < EXACT_RECORD_NIBBLE_ROWS; row += 1u)
     {
-        unsigned int *const entry = &rows[(size_t)row * bound_limbs];
+        unsigned int *const entry = &rows[(embed_word)row * bound_limbs];
         memor.cpy(&(MemoriaCfg){.dst = entry,
-                                .src = &rows[(size_t)(row - 1u) * bound_limbs],
-                                .bytes = (size_t)bound_limbs * sizeof(unsigned int)});
+                                .src = &rows[(embed_word)(row - 1u) * bound_limbs],
+                                .bytes = (embed_word)bound_limbs * sizeof(unsigned int)});
         if (exact_record_limbs_times(entry, bound_limbs, base) != 0u)
         {
             program->failed = 1;
@@ -543,7 +543,7 @@ unsigned int exact_record_power_of(ExactRecordProgram *program, unsigned long lo
     {
         for (unsigned int limb = bound_limbs; limb > 0u; limb -= 1u)
         {
-            const unsigned int word = rows[((size_t)row * bound_limbs) + limb - 1u];
+            const unsigned int word = rows[((embed_word)row * bound_limbs) + limb - 1u];
             if (word != 0u)
             {
                 const unsigned int bits = ((limb - 1u) * 32u) + exact_record_bits_of(word);
@@ -554,7 +554,7 @@ unsigned int exact_record_power_of(ExactRecordProgram *program, unsigned long lo
     }
     const unsigned int row_limbs = (out_bits + 31u) / 32u;
     unsigned int *const values = (unsigned int *)exact_record_cell_taken(
-        ((size_t)EXACT_RECORD_NIBBLE_ROWS * row_limbs) * sizeof(unsigned int), 1);
+        ((embed_word)EXACT_RECORD_NIBBLE_ROWS * row_limbs) * sizeof(unsigned int), 1);
     if (values == NULL)
     {
         exact_record_cell_released(rows);
@@ -563,9 +563,9 @@ unsigned int exact_record_power_of(ExactRecordProgram *program, unsigned long lo
     }
     for (unsigned int row = 0u; row < EXACT_RECORD_NIBBLE_ROWS; row += 1u)
     {
-        memor.cpy(&(MemoriaCfg){.dst = &values[(size_t)row * row_limbs],
-                                .src = &rows[(size_t)row * bound_limbs],
-                                .bytes = (size_t)row_limbs * sizeof(unsigned int)});
+        memor.cpy(&(MemoriaCfg){.dst = &values[(embed_word)row * row_limbs],
+                                .src = &rows[(embed_word)row * bound_limbs],
+                                .bytes = (embed_word)row_limbs * sizeof(unsigned int)});
     }
     exact_record_cell_released(rows);
     const unsigned int table = exact_record_table(program, EXACT_RECORD_NIBBLE_BITS, out_bits, values);

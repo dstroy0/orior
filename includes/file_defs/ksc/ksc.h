@@ -58,7 +58,7 @@ extern "C"
     // the field line `field <name> <from> <width>` at `line`. Its name goes into `name`, which has room for `room`. Its
     // first bit goes into `from`, and its width into `width`. The result is 1, or 0 where `line` is NULL, is no field
     // line, or holds a value that does not fit
-    int ksc_field_read(const char *line, char *name, size_t room, unsigned int *from, unsigned int *width);
+    int ksc_field_read(const char *line, char *name, embed_word room, unsigned int *from, unsigned int *width);
 
 // the counts of registers that a container can declare, 0 through 255. A register field has 8 bits
 #define KSC_REACH_COUNTS 256u

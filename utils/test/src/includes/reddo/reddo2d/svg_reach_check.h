@@ -21,7 +21,7 @@ static void svg_reach_seen(const Raster *raster, Color ground)
         for (unsigned int x = 0u; x < raster->width; x += 1u)
         {
             const int inside = (x >= s_reach[0]) && (x < s_reach[2]) && (y >= s_reach[1]) && (y < s_reach[3]);
-            outside += (!inside && (raster->pixels[((size_t)y * raster->width) + x] != ground)) ? 1u : 0u;
+            outside += (!inside && (raster->pixels[((embed_word)y * raster->width) + x] != ground)) ? 1u : 0u;
         }
     }
     s_reach_boxes += (s_reach[2] != 0u) ? 1u : 0u;

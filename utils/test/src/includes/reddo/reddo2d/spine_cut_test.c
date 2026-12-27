@@ -159,8 +159,8 @@ static unsigned int json_cut(const char *folder, const char *name, const char *j
 // whether the terminated `text` ends in the terminated `end`
 static int text_ends(const char *text, const char *end)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_TEXT);
-    const size_t tail = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = CHECK_TEXT);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_TEXT);
+    const embed_word tail = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = CHECK_TEXT);
     return (length >= tail) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text + (length - tail), .other = end, .cap = CHECK_TEXT);
 }
@@ -332,7 +332,7 @@ static int refusal_once(const char *folder, const char *name, const char *rest)
     VerbaLinea more = mmgr_line_over(line, sizeof(line));
     more.at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = sizeof(line));
     mmgr_line_put(&more, rest);
-    const size_t length = mmgr_line_finish(&more);
+    const embed_word length = mmgr_line_finish(&more);
     const char *const first = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_errors, .cap = CHECK_TEXT,
                                          .other = line, .other_len = length);
     return (first != NULL) && ((first == s_errors) || (first[-1] == '\n')) &&

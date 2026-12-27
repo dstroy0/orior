@@ -16,8 +16,8 @@
 typedef struct
 {
     const char *text;
-    size_t length;
-    size_t at;
+    embed_word length;
+    embed_word at;
     CfgJsonToken *tokens;
     unsigned int capacity;
     unsigned int count;
@@ -41,7 +41,7 @@ static void cfg_json_space(CfgJsonWalk *walk)
     }
 }
 
-static unsigned int cfg_json_token(CfgJsonWalk *walk, CfgJsonType type, size_t start, size_t end)
+static unsigned int cfg_json_token(CfgJsonWalk *walk, CfgJsonType type, embed_word start, embed_word end)
 {
     if ((walk->count == walk->capacity) || (walk->tokens == NULL))
     {
@@ -60,7 +60,7 @@ static unsigned int cfg_json_token(CfgJsonWalk *walk, CfgJsonType type, size_t s
 
 static int cfg_json_literal(CfgJsonWalk *walk, const char *defined, CfgJsonType type)
 {
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = defined, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = defined, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int matches =
         ((walk->length - walk->at) >= size) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &walk->text[walk->at], .other = defined, .bytes = size) == 0);
@@ -73,7 +73,7 @@ static int cfg_json_literal(CfgJsonWalk *walk, const char *defined, CfgJsonType 
 static int cfg_json_quoted(CfgJsonWalk *walk)
 {
     walk->at += 1u;
-    const size_t start = walk->at;
+    const embed_word start = walk->at;
     while ((walk->at < walk->length) && (walk->text[walk->at] != '"'))
     {
         const unsigned char byte = (unsigned char)walk->text[walk->at];
@@ -95,12 +95,12 @@ static int cfg_json_quoted(CfgJsonWalk *walk)
 }
 
 // the digits at the walk's place passed over: how many
-static size_t cfg_json_digits(CfgJsonWalk *walk)
+static embed_word cfg_json_digits(CfgJsonWalk *walk)
 {
-    const size_t digits = (walk->at < walk->length)
-                              ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &walk->text[walk->at],
-                                           .cap = walk->length - walk->at, .other = "0123456789")
-                              : 0u;
+    const embed_word digits = (walk->at < walk->length)
+                                  ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &walk->text[walk->at],
+                                               .cap = walk->length - walk->at, .other = "0123456789")
+                                  : 0u;
     walk->at += digits;
     return digits;
 }
@@ -110,10 +110,10 @@ static size_t cfg_json_digits(CfgJsonWalk *walk)
 // integer alone
 static int cfg_json_number(CfgJsonWalk *walk)
 {
-    const size_t start = walk->at;
+    const embed_word start = walk->at;
     walk->at += (walk->text[walk->at] == '-') ? 1u : 0u;
-    const size_t integer = walk->at;
-    const size_t digits = cfg_json_digits(walk);
+    const embed_word integer = walk->at;
+    const embed_word digits = cfg_json_digits(walk);
     if (digits == 0u)
     {
         walk->reason = "a number with no digits";
@@ -307,7 +307,7 @@ static void cfg_json_step(CfgJsonWalk *walk)
 
 // The text walked into `tokens`, with a fraction and an exponent where `fractions` is 1, and `depth_most` levels at
 // most
-static int cfg_json_walk(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
+static int cfg_json_walk(const char *text, embed_word length, CfgJsonToken *tokens, unsigned int capacity,
                          CfgJsonParse *parse, int fractions, unsigned int depth_most)
 {
     CfgJsonWalk walk = {text, length,     0u, tokens, capacity, 0u, NULL, fractions, CFG_JSON_NO_TOKEN,
@@ -330,12 +330,12 @@ static int cfg_json_walk(const char *text, size_t length, CfgJsonToken *tokens, 
     {
         walk.reason = "text after the value";
     }
-    size_t line = 1u;
-    size_t column = 1u;
-    for (size_t byte = 0u; (walk.reason != NULL) && (byte < walk.at) && (byte < walk.length); byte += 1u)
+    embed_word line = 1u;
+    embed_word column = 1u;
+    for (embed_word byte = 0u; (walk.reason != NULL) && (byte < walk.at) && (byte < walk.length); byte += 1u)
     {
         const int newline = (walk.text[byte] == '\n');
-        line += (size_t)newline;
+        line += (embed_word)newline;
         column = newline ? 1u : (column + 1u);
     }
     parse->tokens = walk.count;
@@ -348,10 +348,10 @@ static int cfg_json_walk(const char *text, size_t length, CfgJsonToken *tokens, 
 // the bytes that a number or a literal holds: the digits, the letters, and a point, a sign or an exponent's sign
 #define CFG_JSON_WORD_BYTES "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.+-"
 
-unsigned int cfg_json_tokens_counted(const char *text, size_t length)
+unsigned int cfg_json_tokens_counted(const char *text, embed_word length)
 {
     unsigned int count = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
         const char character = text[at];
@@ -389,18 +389,19 @@ unsigned int cfg_json_tokens_counted(const char *text, size_t length)
     return count;
 }
 
-int cfg_json_parse(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity, CfgJsonParse *parse)
+int cfg_json_parse(const char *text, embed_word length, CfgJsonToken *tokens, unsigned int capacity,
+                   CfgJsonParse *parse)
 {
     return cfg_json_walk(text, length, tokens, capacity, parse, 0, CFG_JSON_DEPTH);
 }
 
-int cfg_json_parse_metadata(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
+int cfg_json_parse_metadata(const char *text, embed_word length, CfgJsonToken *tokens, unsigned int capacity,
                             CfgJsonParse *parse)
 {
     return cfg_json_walk(text, length, tokens, capacity, parse, 1, CFG_JSON_DEPTH);
 }
 
-int cfg_json_parse_nested(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
+int cfg_json_parse_nested(const char *text, embed_word length, CfgJsonToken *tokens, unsigned int capacity,
                           CfgJsonParse *parse)
 {
     // each level has a token, and thus the levels never pass the capacity of the table
@@ -409,7 +410,7 @@ int cfg_json_parse_nested(const char *text, size_t length, CfgJsonToken *tokens,
 
 int cfg_json_names(const char *text, const CfgJsonToken *token, const char *name)
 {
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (token->type == CFG_JSON_STRING) && ((token->end - token->start) == size) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &text[token->start], .other = name, .bytes = size) == 0);
 }
@@ -418,7 +419,7 @@ int cfg_json_unsigned(const char *text, const CfgJsonToken *token, unsigned long
 {
     unsigned long long total = 0ULL;
     int fits = (token->type == CFG_JSON_NUMBER) && (text[token->start] != '-');
-    for (size_t at = token->start; fits && (at < token->end); at += 1u)
+    for (embed_word at = token->start; fits && (at < token->end); at += 1u)
     {
         const unsigned long long digit = (unsigned long long)(text[at] - '0');
         fits = (total <= ((~0ULL - digit) / 10ULL));
@@ -445,10 +446,10 @@ static unsigned int cfg_json_nibble(char digit)
                : (unsigned int)(EMBED_CALL(ascii.lower, AsciiCfg, .byte = code) - 'a') + 10u;
 }
 
-static unsigned int cfg_json_hex4(const char *text, size_t at, size_t end)
+static unsigned int cfg_json_hex4(const char *text, embed_word at, embed_word end)
 {
     unsigned int value = 0u;
-    for (size_t step = 0u; step < 4u; step += 1u)
+    for (embed_word step = 0u; step < 4u; step += 1u)
     {
         const char digit = (at + step < end) ? text[at + step] : '\0';
         const unsigned int nibble = cfg_json_nibble(digit);
@@ -464,7 +465,7 @@ static unsigned int cfg_json_hex4(const char *text, size_t at, size_t end)
 // the escape at `at`, its backslash first: the character it writes, and its length into `step`; CFG_JSON_NO_CHARACTER
 // where it is not one JSON writes. A high surrogate followed by an escaped low one is the single character the two
 // write
-static unsigned int cfg_json_escape(const char *text, size_t at, size_t end, size_t *step)
+static unsigned int cfg_json_escape(const char *text, embed_word at, embed_word end, embed_word *step)
 {
     const char next = (at + 1u < end) ? text[at + 1u] : '\0';
     *step = 2u;
@@ -508,7 +509,7 @@ static unsigned int cfg_json_escape(const char *text, size_t at, size_t end, siz
 }
 
 // the bytes a character takes in UTF-8: one below 0x80, two below 0x800, three below 0x10000, four past
-static size_t cfg_json_utf8_bytes(unsigned int character)
+static embed_word cfg_json_utf8_bytes(unsigned int character)
 {
     if (character < 0x80u)
     {
@@ -521,30 +522,30 @@ static size_t cfg_json_utf8_bytes(unsigned int character)
     return (character < 0x10000u) ? 3u : 4u;
 }
 
-int cfg_json_string(const char *text, const CfgJsonToken *token, char *out, size_t capacity)
+int cfg_json_string(const char *text, const CfgJsonToken *token, char *out, embed_word capacity)
 {
-    size_t written = 0u;
+    embed_word written = 0u;
     int ok = (token->type == CFG_JSON_STRING) && (capacity > 0u);
-    size_t at = token->start;
+    embed_word at = token->start;
     while (ok && (at < token->end))
     {
         if (text[at] != '\\')
         {
             ok = (written + 1u < capacity);
             out[written] = ok ? text[at] : out[written];
-            written += (size_t)ok;
+            written += (embed_word)ok;
             at += 1u;
             continue;
         }
-        size_t step = 0u;
+        embed_word step = 0u;
         const unsigned int character = cfg_json_escape(text, at, token->end, &step);
-        const size_t bytes = cfg_json_utf8_bytes(character);
+        const embed_word bytes = cfg_json_utf8_bytes(character);
         ok = (character != 0u) && (character != CFG_JSON_NO_CHARACTER) && (written + bytes < capacity);
         if (ok)
         {
             // each byte is the character's bits in turn under its UTF-8 mark, which a char represents
             static const unsigned int s_marks[5] = {0x00u, 0x00u, 0xc0u, 0xe0u, 0xf0u};
-            for (size_t place = bytes; place > 1u; place -= 1u)
+            for (embed_word place = bytes; place > 1u; place -= 1u)
             {
                 out[written + place - 1u] = (char)(0x80u | ((character >> (6u * (bytes - place))) & 0x3fu));
             }

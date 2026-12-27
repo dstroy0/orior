@@ -484,8 +484,8 @@ static int core_radius_lean_write(const char *cfg_path, const RunCfg *cfg, const
     {
         return 0;
     }
-    // the Lean file is far below what a size_t counts
-    platform_file_write_items(bytes, 1u, (size_t)platform_text_size(text), file);
+    // the Lean file is far below what an embed_word counts
+    platform_file_write_items(bytes, 1u, (embed_word)platform_text_size(text), file);
     const int written = platform_file_failed(file) == 0;
     return (platform_file_close(file) == 0) && written;
 }
@@ -1246,17 +1246,17 @@ int program_main(int count, char **arguments)
                           run_cfg_count(&cfg, "principal.pieces", &principal_pieces) && (principal_pieces >= 1ULL);
     // the media's names, one to each comma, its spaces before it skipped, each a record of a fixed bound
     static char s_media[CORE_RADIUS_MEDIA][CORE_RADIUS_MEDIUM_NAME];
-    size_t count_media = 0u;
+    embed_word count_media = 0u;
     int media_fit = 1;
-    const size_t names_size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names_text, .cap = RUN_CFG_TEXT_ROOM);
-    size_t from = 0u;
+    const embed_word names_size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names_text, .cap = RUN_CFG_TEXT_ROOM);
+    embed_word from = 0u;
     while (read && media_fit && (from <= names_size))
     {
-        const size_t end = from + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = names_text + from,
-                                             .cap = names_size - from, .other = ",");
-        const size_t first = from + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = names_text + from,
-                                               .cap = names_size - from, .other = " ");
-        const size_t length = (first >= end) ? 0u : (end - first);
+        const embed_word end = from + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = names_text + from,
+                                                 .cap = names_size - from, .other = ",");
+        const embed_word first = from + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = names_text + from,
+                                                   .cap = names_size - from, .other = " ");
+        const embed_word length = (first >= end) ? 0u : (end - first);
         media_fit = (count_media < CORE_RADIUS_MEDIA) && (length < CORE_RADIUS_MEDIUM_NAME);
         if (media_fit)
         {
@@ -1339,13 +1339,13 @@ int program_main(int count, char **arguments)
     int fixed_length = 1;
     for (unsigned int k = 0u; k <= (unsigned int)reach; k += 1u)
     {
-        const size_t length = (size_t)g0 + (size_t)(g0 + 4u) * k + 1u;
+        const embed_word length = (embed_word)g0 + (embed_word)(g0 + 4u) * k + 1u;
         fixed_length = fixed_length && (reached.f[k].count <= length) && (reached.g[k].count <= length) &&
                        (reached.q[k].count <= length) && (reached.inflow[k].count <= length + 3u);
     }
     for (unsigned int k = 0u; k <= (unsigned int)carry; k += 1u)
     {
-        const size_t length = (size_t)g0 + (size_t)(g0 + 4u) * k + 1u;
+        const embed_word length = (embed_word)g0 + (embed_word)(g0 + 4u) * k + 1u;
         fixed_length = fixed_length && (continued.f[k].count <= length) && (continued.g[k].count <= length) &&
                        (continued.q[k].count <= length) && (continued.inflow[k].count <= length + 3u);
     }
@@ -1360,12 +1360,12 @@ int program_main(int count, char **arguments)
     cfg_name = ((backslash != NULL) && ((backslash + 1) > cfg_name)) ? (backslash + 1) : cfg_name;
     PlatformText lean;
     core_radius_lean_begun(&lean);
-    mmgr_line_put(&lean.line,
-                  "-- SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational\n"
-                  "import CoreRadius.Witness\n\n"
-                  "/-!\n"
-                  "# The numbers each ellipse proves\n\n"
-                  "`core_radius.cu` writes this file from `cfg/");
+    mmgr_line_put(&lean.line, "-- SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR "
+                              "LicenseRef-Commercial OR LicenseRef-Educational\n"
+                              "import CoreRadius.Witness\n\n"
+                              "/-!\n"
+                              "# The numbers each ellipse proves\n\n"
+                              "`core_radius.cu` writes this file from `cfg/");
     mmgr_line_put(&lean.line, cfg_name);
     mmgr_line_put(&lean.line, "`: for each ellipse, the numbers the proof on it reads at\n"
                               "the largest r it proves, with each weight exact and with the magnitudes carried, and "

@@ -190,7 +190,7 @@ RankField rank_output(const RankMachine *machine, unsigned int output);
 // A device cell of `bytes` on the temporary tier where *buffer is NULL, its bytes in *room. A cell that is there
 // already does not grow: 1 where it holds `bytes`, and 0 where it holds fewer. 0 also where the pool cannot meet the
 // take. The caller takes each cell at its bound once and gives its cells back newest first
-int rank_device_taken(void **buffer, size_t *room, size_t bytes);
+int rank_device_taken(void **buffer, embed_word *room, embed_word bytes);
 
 // The program run on the device over `lanes` lanes, a piece of lanes at a time. Each member's `bodies` records go from
 // host memory, the index where it is not NULL, and the records come back to `out`. 0 where a copy or the run errored
@@ -213,16 +213,16 @@ typedef struct
     unsigned int *out;
     unsigned int *order;
     unsigned int *matched;
-    size_t envelope_room;
-    size_t query_room;
-    size_t reference_room;
-    size_t lane_first_room;
-    size_t atom_first_room;
-    size_t peaks_room;
-    size_t index_room;
-    size_t out_room;
-    size_t order_room;
-    size_t matched_room;
+    embed_word envelope_room;
+    embed_word query_room;
+    embed_word reference_room;
+    embed_word lane_first_room;
+    embed_word atom_first_room;
+    embed_word peaks_room;
+    embed_word index_room;
+    embed_word out_room;
+    embed_word order_room;
+    embed_word matched_room;
 } RankMatchDevice;
 
 // One chunk of the match: `query_peaks` of the query's peaks from its peak `query_first`, against each of the chunk's
@@ -238,7 +238,7 @@ typedef struct
     const unsigned long long *lane_first;
     const unsigned int *atom_first;
     const unsigned int *peaks;
-    size_t spectra;
+    embed_word spectra;
     unsigned long long query_first;
     unsigned long long query_peaks;
     unsigned long long envelopes;
@@ -247,7 +247,7 @@ typedef struct
 } RankMatchChunk;
 
 // the envelopes' records copied to the device once; 0 where a copy failed
-int rank_match_open(RankMatchDevice *device, const unsigned int *envelope, size_t envelope_limbs);
+int rank_match_open(RankMatchDevice *device, const unsigned int *envelope, embed_word envelope_limbs);
 
 void rank_match_close(RankMatchDevice *device);
 
@@ -259,7 +259,7 @@ int rank_match_sized(RankMatchDevice *device, unsigned long long query_peaks_max
 
 // a query's peak records copied to the device, the query member of every chunk until the next. 0 where they pass the
 // cell's bound or the copy failed
-int rank_match_query(RankMatchDevice *device, const unsigned int *atoms, size_t limbs);
+int rank_match_query(RankMatchDevice *device, const unsigned int *atoms, embed_word limbs);
 
 // The chunk run on the device: its index built there, the program run over every lane. Only the retained lanes'
 // numbers and records brought back, least lane first, *matched_count of them. The caller's cells hold

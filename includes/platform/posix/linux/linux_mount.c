@@ -103,7 +103,7 @@ static int mount_failed(MountCtx *ctx, const char *why, const char *what)
 static int mount_same(const char *one, unsigned long long one_bytes, const char *other, unsigned long long other_bytes)
 {
     return (one_bytes == other_bytes) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = (size_t)one_bytes) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = (embed_word)one_bytes) == 0);
 }
 
 // the child of `folder` named by `name`, or 0
@@ -151,18 +151,19 @@ static int mount_tree_made(MountCtx *ctx)
     for (unsigned long long file = 0ULL; file < mount->file_count; file += 1ULL)
     {
         const char *const path = mount->files[file].path;
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-        for (size_t at = 0u; at < length; at += 1u)
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        for (embed_word at = 0u; at < length; at += 1u)
         {
             names += (path[at] == '/') ? 1ULL : 0ULL;
         }
         names += 1ULL;
     }
     // the serve of the mount gives the tree back before its call returns: cells of the temporary tier
-    ctx->nodes = (MountNode *)platform_cell_cleared((size_t)names + 1u, sizeof(MountNode),
+    ctx->nodes = (MountNode *)platform_cell_cleared((embed_word)names + 1u, sizeof(MountNode),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ctx->opened =
-        (unsigned long long *)platform_cell_cleared((size_t)mount->file_count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)mount->file_count + 1u, sizeof(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((ctx->nodes == NULL) || (ctx->opened == NULL))
     {
@@ -173,10 +174,11 @@ static int mount_tree_made(MountCtx *ctx)
     for (unsigned long long file = 0ULL; file < mount->file_count; file += 1ULL)
     {
         const char *const path = mount->files[file].path;
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         unsigned long long folder = MOUNT_ROOT;
-        size_t start = 0u;
-        for (size_t at = 0u; at <= length; at += 1u)
+        embed_word start = 0u;
+        for (embed_word at = 0u; at <= length; at += 1u)
         {
             if ((at < length) && (path[at] != '/'))
             {
@@ -205,10 +207,10 @@ static int mount_tree_made(MountCtx *ctx)
 
 // one reply: the head, then `count` bytes of payload that lie after it in ctx->reply. A negative `error` is an errno
 // and carries no payload
-static void mount_replied(const MountCtx *ctx, unsigned long long unique, int error, size_t count)
+static void mount_replied(const MountCtx *ctx, unsigned long long unique, int error, embed_word count)
 {
     struct fuse_out_header *const head = (struct fuse_out_header *)(void *)ctx->reply;
-    const size_t bytes = sizeof(*head) + ((error == 0) ? count : 0u);
+    const embed_word bytes = sizeof(*head) + ((error == 0) ? count : 0u);
     // the head and its payload fit the reply, which holds MOUNT_READ_MAX past the head, and a count of 32 bits
     head->len = (uint32_t)bytes;
     head->error = error;
@@ -244,9 +246,9 @@ static int mount_node_known(const MountCtx *ctx, unsigned long long node)
     return (node >= MOUNT_ROOT) && (node < ctx->node_count);
 }
 
-static void mount_lookup(const MountCtx *ctx, const struct fuse_in_header *in, const char *name, size_t room)
+static void mount_lookup(const MountCtx *ctx, const struct fuse_in_header *in, const char *name, embed_word room)
 {
-    const size_t name_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = room);
+    const embed_word name_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = room);
     const unsigned long long node = (mount_node_known(ctx, in->nodeid) && (ctx->nodes[in->nodeid].file == ~0ULL))
                                         ? mount_child(ctx, in->nodeid, name, (unsigned long long)name_bytes)
                                         : 0ULL;
@@ -324,8 +326,8 @@ static int mount_read_answered(MountCtx *ctx, unsigned long long unique, unsigne
     {
         return 0;
     }
-    // a read is at max MOUNT_READ_MAX bytes, which a size_t holds
-    mount_replied(ctx, unique, (read == (long long)given) ? 0 : -KERNEL_EIO, (size_t)given);
+    // a read is at max MOUNT_READ_MAX bytes, which an embed_word holds
+    mount_replied(ctx, unique, (read == (long long)given) ? 0 : -KERNEL_EIO, (embed_word)given);
     return 1;
 }
 
@@ -400,8 +402,8 @@ static void mount_readdir(const MountCtx *ctx, const struct fuse_in_header *in, 
     }
     const MountNode *const folder = &ctx->nodes[in->nodeid];
     unsigned char *const out = (unsigned char *)mount_payload(ctx);
-    const size_t room = (read->size < MOUNT_READ_MAX) ? (size_t)read->size : (size_t)MOUNT_READ_MAX;
-    size_t used = 0u;
+    const embed_word room = (read->size < MOUNT_READ_MAX) ? (embed_word)read->size : (embed_word)MOUNT_READ_MAX;
+    embed_word used = 0u;
     unsigned long long place = 0ULL;
     unsigned long long node = folder->child;
     // The children end at node 0, after the two first entries
@@ -429,7 +431,7 @@ static void mount_readdir(const MountCtx *ctx, const struct fuse_in_header *in, 
         {
             continue;
         }
-        const size_t entry = FUSE_DIRENT_ALIGN(FUSE_NAME_OFFSET + (size_t)name_bytes);
+        const embed_word entry = FUSE_DIRENT_ALIGN(FUSE_NAME_OFFSET + (embed_word)name_bytes);
         if ((used + entry) > room)
         {
             break;
@@ -441,7 +443,7 @@ static void mount_readdir(const MountCtx *ctx, const struct fuse_in_header *in, 
         // a name is a span of a path, below PLATFORM_PATH_BYTES, which 32 bits count
         dirent->namelen = (uint32_t)name_bytes;
         dirent->type = kind;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dirent->name, .src = name, .bytes = (size_t)name_bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dirent->name, .src = name, .bytes = (embed_word)name_bytes);
         used += entry;
     }
     mount_replied(ctx, in->unique, 0, used);
@@ -484,7 +486,7 @@ static int mount_init(MountCtx *ctx, const struct fuse_in_header *in, const stru
 #define MOUNT_FAILED (-1)
 
 // One request answered: MOUNT_GOES_ON, or MOUNT_UNMOUNTED at DESTROY, or MOUNT_FAILED
-static int mount_request(MountCtx *ctx, size_t bytes)
+static int mount_request(MountCtx *ctx, embed_word bytes)
 {
     const struct fuse_in_header *const in = (const struct fuse_in_header *)(const void *)ctx->request;
     if ((bytes < sizeof(*in)) || (in->len != bytes))
@@ -493,7 +495,7 @@ static int mount_request(MountCtx *ctx, size_t bytes)
         return MOUNT_FAILED;
     }
     const unsigned char *const body = ctx->request + sizeof(*in);
-    const size_t body_bytes = bytes - sizeof(*in);
+    const embed_word body_bytes = bytes - sizeof(*in);
     // each request of the kernel holds the whole body of its opcode; a short one is a fault of the kernel's
     switch (in->opcode)
     {
@@ -678,8 +680,8 @@ int platform_mount_served(PlatformMount *mount, const char *folder, VerbaLinea *
                                                                                                         : MOUNT_FAILED;
             continue;
         }
-        // a request is at max MOUNT_REQUEST_MAX bytes, which a size_t holds
-        state = mount_request(&ctx, (size_t)got);
+        // a request is at max MOUNT_REQUEST_MAX bytes, which an embed_word holds
+        state = mount_request(&ctx, (embed_word)got);
     }
     if (ok && (state == MOUNT_FAILED))
     {

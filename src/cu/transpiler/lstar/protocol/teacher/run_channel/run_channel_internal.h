@@ -10,12 +10,12 @@
 // the functions that one module reads from another
 #ifndef RUN_CHANNEL_INTERNAL_H
 #define RUN_CHANNEL_INTERNAL_H
-#include "../run_channel.h"
 #include "../../../../../../../includes/file_defs/kqr/kqr_record.h"
 #include "../../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../interface/interface.h"
 #include "../../overseer/overseer.h"
+#include "../run_channel.h"
 #include "verba_scribo/verba_linea.h"
 
 // the max words that start a carrier, its pop or its cross. There is room for the own words of the carrier, its gated
@@ -97,7 +97,7 @@ typedef struct
     // the run that the call passes every blob of the channel to
     QryShared *buffer;
     // the bytes of the list of a round in s_channel_list
-    size_t list_size;
+    embed_word list_size;
 } RunChannel;
 
 // the room of the list of a round, a record at max half a ring
@@ -111,7 +111,7 @@ typedef struct
 unsigned long long run_channel_on_line(void);
 void run_channel_line_ruled(const RunQuestion *question);
 void run_channel_identity(const RunQuestion *question, KqrIdentity *identity);
-size_t run_channel_list_line_written(char *line, size_t room, const char *code_name, const char *cases_name,
-                                     const char *answers_name, const RunQuestion *question);
+embed_word run_channel_list_line_written(char *line, embed_word room, const char *code_name, const char *cases_name,
+                                         const char *answers_name, const RunQuestion *question);
 
 #endif

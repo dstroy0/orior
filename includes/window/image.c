@@ -33,7 +33,7 @@ void window_image_draw(const WindowImageCfg *args)
     // the shown rectangle is inside the raster, and its sides are not negative
     const unsigned int across = (unsigned int)shown.width;
     Color *const row =
-        g_platform_guard->temporary_buf_alloc(((size_t)source.width + across) * sizeof(Color), g_raster_owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)source.width + across) * sizeof(Color), g_raster_owner);
     if (row == NULL)
     {
         return;

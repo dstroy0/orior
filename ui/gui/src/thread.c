@@ -365,7 +365,7 @@ void cli_view_event(const CliViewThreadCfg *args)
     {
         length = 0ULL;
     }
-    size_t at = 0u;
+    embed_word at = 0u;
     // the bytes that a name or a typed text takes are far inside what an embed_word counts
     if ((length < VIEW_EVENT_TEXT) &&
         (anularis.vacant(&(AnularisCfg){.ring = &s_view.event_bytes_ring}) >= (embed_word)length) &&
@@ -429,7 +429,7 @@ void cli_view_resize(const CliViewResizeCfg *args)
 
 int cli_view_order(const CliViewThreadCfg *args)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     if (!anularis.seg_front(&(AnularisCfg){.ring = &s_view.order_ring, .out_index = &at}))
     {
         return 0;
@@ -443,7 +443,7 @@ int cli_view_order(const CliViewThreadCfg *args)
 // an order written and the system's thread woken: 1, or 0 where the ring is full
 static int view_order_write(const ViewThreadCtx *args)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     if (!anularis.seg_next(&(AnularisCfg){.ring = &s_view.order_ring, .out_index = &at}))
     {
         return 0;
@@ -715,7 +715,7 @@ static void view_resizes_take(void)
 static void view_events_take(void)
 {
     char bytes[VIEW_EVENT_TEXT];
-    size_t at = 0u;
+    embed_word at = 0u;
     // A pass takes only the events in the ring as it starts. The events that come during the pass wait for the next
     // pass. Thus the view draws a frame between the two passes. A mouse that sends moves faster than the view takes
     // them cannot stop the frames

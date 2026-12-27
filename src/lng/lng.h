@@ -120,9 +120,9 @@ extern "C"
         LNG_HIGH_ORDER
     } LngLanguage;
     // `length` bytes at `from` as the whole of `to`, terminated. The run ends where they do not fit
-    void lng_word_set(LngWord *to, const char *from, size_t length);
+    void lng_word_set(LngWord *to, const char *from, embed_word length);
     // `length` bytes at `text` put after the words of `few`. The run ends where `few` holds LNG_FEW_MAX words
-    void lng_few_add(LngFew *few, const char *text, size_t length);
+    void lng_few_add(LngFew *few, const char *text, embed_word length);
     // 1 where the `count` words at `words`, in the order of their bytes, hold `text`
     int lng_words_has(const LngWord *words, unsigned long long count, const char *text);
     // the `count` words at `words` put on `line`, `between` between each two
@@ -139,7 +139,7 @@ extern "C"
     // the text of `notes` given back, and `notes` empty
     void lng_notes_ended(LngNotes *notes);
     // the use of `length` bytes at `word` at `where` counted, or put where `used` holds its cell
-    void lng_uses_put(LngUses *used, const char *word, size_t length, const char *where);
+    void lng_uses_put(LngUses *used, const char *word, embed_word length, const char *where);
     // the cell of `used` taken at the count that its puts counted, and the count empty for the puts that fill it
     void lng_uses_taken(LngUses *used);
     // the uses of `used` in the order of their words, the first use of each word kept and the rest dropped
@@ -240,7 +240,7 @@ extern "C"
     void lng_files_ending(const char *const *suffixes, unsigned int count, LngPaths *found);
     // The target of the file at `path`: its name without its folders and its extension, into `target`. The target of
     // src/cu/transpiler/lstar/protocol/table/openqasm2_0.krs is `openqasm2_0`. `capacity` bytes include its end
-    void lng_target_of(const char *path, char *target, size_t capacity);
+    void lng_target_of(const char *path, char *target, embed_word capacity);
     // Defects of the words of one file, put into `defects`. Each word of `used` for the file at `path` is a defect
     // where no row of `table` contains it for that file. A row with an empty `target` contains its word for every file.
     // A row with a target contains its word only for a file of that target

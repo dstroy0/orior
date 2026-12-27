@@ -407,7 +407,7 @@ void skeletonview_export_preview_draw(const SkeletonviewCtx *args)
     char text[PREVIEW_BYTES];
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, "Frame ");
-    const size_t word = line.at;
+    const embed_word word = line.at;
     mmgr_line_decimal(&line, preview->at, 1u);
     const unsigned int last = (preview->frame.frames > 1u) ? (preview->frame.frames - 1u) : 1u;
     // the frames of an export are 2^20 at most, and a float holds each whole

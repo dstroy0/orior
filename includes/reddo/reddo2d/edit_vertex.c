@@ -47,7 +47,7 @@ void edit_binds_taken(Reddo2dEditVertices *set, const Reddo2dSkeleton *skeleton,
 {
     set->binds = attachment->binds;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set->bind, .src = &skeleton->numbers[attachment->first_bind],
-               .bytes = (size_t)attachment->binds * REDDO2D_BIND_NUMBERS * sizeof(float));
+               .bytes = (embed_word)attachment->binds * REDDO2D_BIND_NUMBERS * sizeof(float));
     for (unsigned int at = 0u; at < attachment->binds; at += 1u)
     {
         set->bind_bone[at] = REDDO2D_SKELETON_INDEX(skeleton->links[attachment->first_bind_link + at]);

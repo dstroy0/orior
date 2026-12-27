@@ -202,8 +202,8 @@ static int metrics_timelines_order(const Reddo2dKey *one, const Reddo2dKey *othe
     {
         return known;
     }
-    const size_t differs = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one->name, .other = other->name,
-                                      .cap = REDDO2D_CHAIN_BYTES - 1u);
+    const embed_word differs = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one->name, .other = other->name,
+                                          .cap = REDDO2D_CHAIN_BYTES - 1u);
     // the order takes a byte of a name without its sign
     return ((unsigned char)one->name[differs] < (unsigned char)other->name[differs]) ? -1 : 1;
 }
@@ -244,7 +244,7 @@ static int metrics_keys_counted(Metrics *metrics)
     }
     // the second half of the cell is the scratch of the sort
     const Reddo2dKey **const keys =
-        g_platform_guard->temporary_buf_alloc(2u * (size_t)count * sizeof(const Reddo2dKey *), args->owner);
+        g_platform_guard->temporary_buf_alloc(2u * (embed_word)count * sizeof(const Reddo2dKey *), args->owner);
     if (keys == NULL)
     {
         return 0;

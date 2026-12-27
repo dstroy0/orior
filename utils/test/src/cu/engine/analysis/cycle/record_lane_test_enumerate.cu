@@ -35,10 +35,9 @@ static void lane_enumerate(LaneResults *results)
     const int interpreter = (cycle_record_compiled(interpreted.record) == 0) ? 1 : 0;
     const DeviceRecordStep *const steps = compiled.layout.step_table;
     const unsigned int out_limbs = compiled.layout.out_limbs;
-    const size_t words = (size_t)lanes * out_limbs;
-    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int),
-                                                                         platform_place_g_program_owner,
-                                                                         PLATFORM_TIER_TEMPORARY);
+    const embed_word words = (embed_word)lanes * out_limbs;
+    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
+        words, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const interpreted_out = (unsigned int *)platform_cell_cleared(
         words, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const compiled_out = (unsigned int *)platform_cell_cleared(
@@ -175,7 +174,7 @@ static void lane_scale(LaneResults *results)
     unsigned long long first = 0ULL;
     const int ran =
         (platform_device_room_taken(sizeof(shared), platform_place_g_program_owner, 1, (void **)&device_shared)) &&
-        (platform_device_room_taken((size_t)lanes * loaded.layout.out_limbs * sizeof(unsigned int),
+        (platform_device_room_taken((embed_word)lanes * loaded.layout.out_limbs * sizeof(unsigned int),
                                     platform_place_g_program_owner, 1, (void **)&device_out)) &&
         (platform_device_crossed_into(device_shared, shared, sizeof(shared))) &&
         lane_sweep(&loaded, device_shared, lanes, device_out) &&
@@ -208,10 +207,9 @@ static void lane_scale(LaneResults *results)
 static void lane_edges(LaneResults *results)
 {
     const unsigned long long lanes = LANE_TEST_EDGE_LANES;
-    const size_t words = (size_t)lanes * LANE_TEST_EDGE_LIMBS;
-    unsigned int *const records = (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int),
-                                                                        platform_place_g_program_owner,
-                                                                        PLATFORM_TIER_TEMPORARY);
+    const embed_word words = (embed_word)lanes * LANE_TEST_EDGE_LIMBS;
+    unsigned int *const records = (unsigned int *)platform_cell_cleared(
+        words, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *device_records = NULL;
     const int passed =
         (records != NULL) && (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner,
@@ -343,15 +341,14 @@ static void lane_indexed(LaneResults *results)
     const DeviceRecordStep *const steps = loaded.layout.step_table;
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const records =
-        (unsigned int *)platform_cell_cleared((size_t)lanes * LANE_TEST_SHARED_LIMBS, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * LANE_TEST_SHARED_LIMBS, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const index = (unsigned int *)platform_cell_cleared(lanes, sizeof(unsigned int),
-                                                                      platform_place_g_program_owner,
-                                                                      PLATFORM_TIER_TEMPORARY);
+    unsigned int *const index = (unsigned int *)platform_cell_cleared(
+        lanes, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_copy = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *device_records = NULL;
     unsigned int *device_index = NULL;
     unsigned int *device_out = NULL;
@@ -364,27 +361,28 @@ static void lane_indexed(LaneResults *results)
     const CycleRecordHostRequest host = {&loaded.layout, {records, NULL, NULL}, {lanes, 0ULL, 0ULL}, index, lanes,
                                          host_out,       &loaded.error};
     ran = ran && (cycle_record_run_host(&host) != CYCLE_ERROR) &&
-          (platform_device_room_taken((size_t)lanes * LANE_TEST_SHARED_LIMBS * sizeof(unsigned int),
+          (platform_device_room_taken((embed_word)lanes * LANE_TEST_SHARED_LIMBS * sizeof(unsigned int),
                                       platform_place_g_program_owner, 1, (void **)&device_records)) &&
-          (platform_device_room_taken((size_t)lanes * sizeof(unsigned int), platform_place_g_program_owner, 1,
+          (platform_device_room_taken((embed_word)lanes * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                       (void **)&device_index)) &&
-          (platform_device_room_taken((size_t)lanes * out_limbs * sizeof(unsigned int), platform_place_g_program_owner,
-                                      1, (void **)&device_out)) &&
+          (platform_device_room_taken((embed_word)lanes * out_limbs * sizeof(unsigned int),
+                                      platform_place_g_program_owner, 1, (void **)&device_out)) &&
           (platform_device_crossed_into(device_records, records,
-                                        (size_t)lanes * LANE_TEST_SHARED_LIMBS * sizeof(unsigned int))) &&
-          (platform_device_crossed_into(device_index, index, (size_t)lanes * sizeof(unsigned int)));
+                                        (embed_word)lanes * LANE_TEST_SHARED_LIMBS * sizeof(unsigned int))) &&
+          (platform_device_crossed_into(device_index, index, (embed_word)lanes * sizeof(unsigned int)));
     if (ran)
     {
         const CycleRecordRunRequest run = {
             loaded.record, {device_records, NULL, NULL}, {lanes, 0ULL, 0ULL}, device_index, lanes, device_out,
             &loaded.error};
         ran = (cycle_record_run(&run) != CYCLE_ERROR) &&
-              (platform_device_crossed_out(device_copy, device_out, (size_t)lanes * out_limbs * sizeof(unsigned int)));
+              (platform_device_crossed_out(device_copy, device_out,
+                                           (embed_word)lanes * out_limbs * sizeof(unsigned int)));
     }
     unsigned int right = 0u;
     for (unsigned int lane = 0u; ran && (lane < lanes); lane += 1u)
     {
-        const unsigned int *const record = &host_out[(size_t)lane * out_limbs];
+        const unsigned int *const record = &host_out[(embed_word)lane * out_limbs];
         int lane_fits = 0;
         int value_fits = 0;
         const unsigned long long read_lane = lane_take(record, &steps[program.outputs[search.lane]], &lane_fits);
@@ -393,7 +391,7 @@ static void lane_indexed(LaneResults *results)
         right += (lane_fits && value_fits && (read_lane == lane) && (value == ((body << 20u) + lane))) ? 1u : 0u;
     }
     const int words = ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_copy,
-                                         .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0);
+                                         .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0);
     // a member of two records and no index: three lanes error on the host and on the device
     const CycleRecordHostRequest short_host = {&loaded.layout, {records, NULL, NULL}, {2ULL, 0ULL, 0ULL}, NULL, 3ULL,
                                                host_out,       &loaded.error};
@@ -493,8 +491,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = LANE_TEST_LINE;
-    results.line.out =
-        (char *)platform_cell_taken((size_t)LANE_TEST_LINE, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    results.line.out = (char *)platform_cell_taken((embed_word)LANE_TEST_LINE, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {

@@ -202,11 +202,11 @@ int sass_run(const char *const *command, const char *output_path);
 // the cubin at `path`, which our assembler wrote, checked against cubin_safe for the machine of the probe. Where it
 // passes, it goes to the part through the run channel over one case, with its answer into `answered`. 1, or 0
 // with the reason printed, where cubin_safe blocked it from the part or it did not run (interface_sass_probe_query/)
-int sass_cubin_answer(const SassProbe *probe, const char *path, char *answered, size_t room);
+int sass_cubin_answer(const SassProbe *probe, const char *path, char *answered, embed_word room);
 
 // the cubin at `path` run as sass_cubin_answer runs one, where NVIDIA's toolchain made it. Our assembler wrote none of
 // it, and the gate of the carrier alone reads it
-int sass_cubin_answer_toolchain(const SassProbe *probe, const char *path, char *answered, size_t room);
+int sass_cubin_answer_toolchain(const SassProbe *probe, const char *path, char *answered, embed_word room);
 
 // 1 where the cubin at `path` reads and satisfies cubin_safe against the machine of the probe. 0 otherwise, with the
 // rule it broke printed. Nothing that our assembler wrote goes to the part unread

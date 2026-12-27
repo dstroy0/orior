@@ -10,13 +10,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int read_text_order(const char *left, const char *right, size_t cap)
+static inline int read_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -29,23 +29,24 @@ static inline int read_text_order(const char *left, const char *right, size_t ca
 // 1 where `line` is of the type `type`: its first word, and a space or its end after it
 static int kqr_line_type(const char *line, const char *type)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    return (read_text_order(line, type, (size_t)(length)) == 0) && ((line[length] == ' ') || (line[length] == '\0'));
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    return (read_text_order(line, type, (embed_word)(length)) == 0) &&
+           ((line[length] == ' ') || (line[length] == '\0'));
 }
 
 // the `length` bytes at `text`, as many of them as fit, into `out`, which has room for `room`, and ended
-static void kqr_text_cut(char *out, size_t room, const char *text, size_t length)
+static void kqr_text_cut(char *out, embed_word room, const char *text, embed_word length)
 {
-    const size_t at = verba_textus.put_n(&(VerbaTextusCfg){
+    const embed_word at = verba_textus.put_n(&(VerbaTextusCfg){
         .out = out, .cap = room, .at = 0u, .text = text, .text_len = (length < room) ? length : (room - 1u)});
     verba_finis.finish(&(VerbaFinisCfg){.out = out, .cap = room, .at = at});
 }
 
 // the `length` bytes at `text` written after the `at` bytes of `error`, which has room for `room`, as many of them as
 // fit: the offset after them
-static size_t kqr_error_put(char *error, size_t room, size_t at, const char *text, size_t length)
+static embed_word kqr_error_put(char *error, embed_word room, embed_word at, const char *text, embed_word length)
 {
-    const size_t left = room - 1u - at;
+    const embed_word left = room - 1u - at;
     return verba_textus.put_n(&(VerbaTextusCfg){
         .out = error, .cap = room, .at = at, .text = text, .text_len = (length < left) ? length : left});
 }
@@ -69,18 +70,18 @@ static int kqr_line_identity(const char *line, KqrIdentity *identity, unsigned i
     }
     char text[256];
     // the identity is before its end, which an int counts
-    if ((end == NULL) || ((size_t)(end - at) >= sizeof(text)))
+    if ((end == NULL) || ((embed_word)(end - at) >= sizeof(text)))
     {
         return 0;
     }
-    kqr_text_cut(text, sizeof(text), at, (size_t)(end - at));
+    kqr_text_cut(text, sizeof(text), at, (embed_word)(end - at));
     if (!kqr_identity_read(text, identity))
     {
         return 0;
     }
     const char *const name_start = end + 1;
-    const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name_start,
-                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
+    const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name_start,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     char name[16];
     if (length >= sizeof(name))
     {
@@ -97,7 +98,7 @@ static int kqr_line_identity(const char *line, KqrIdentity *identity, unsigned i
 // Every query goes in once, with an answer in place of one that timed out, and every pair after every other record.
 // The return is 1, or 0 with the reason in `error` where a line is none that the oracle gives
 static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned long long size, const char *path,
-                         char *error, size_t room)
+                         char *error, embed_word room)
 {
     static char s_line[KQR_LINE];
     static unsigned long long s_words[KQR_QUERY_WORDS + KQR_WORDS + 1u];
@@ -137,8 +138,8 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
         else if (kqr_line_type(s_line, "cycle"))
         {
             const char *const after = s_line + 6;
-            const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = after,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
+            const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = after,
+                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
             stopped = kqr_number_read(after, length, 10, &words[0]) ? NULL : "a cycle with no number";
             words[1] = kqr_text_number(record, after + length + ((after[length] == ' ') ? 1u : 0u));
             krep_record_add(&record->file, KQR_CYCLE_RECORD, words, 2u);
@@ -160,22 +161,22 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
             const char *field = s_line + 4 +
                                 EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s_line + 4,
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
-            const size_t first = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = field,
-                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
+            const embed_word first = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = field,
+                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
             char text[KQR_VERDICT];
             kqr_text_cut(text, sizeof(text), field, first);
             words[0] = kqr_text_number(record, text);
             field += first + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field + first,
                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
-            const size_t second = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = field,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
+            const embed_word second = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = field,
+                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
             kqr_text_cut(text, sizeof(text), field, second);
             words[1] = kqr_text_number(record, text);
             field += second + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field + second,
                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
             // the hash of the pair's reads, sixteen hex digits ahead of the verdict, where the record contains one
-            const size_t gap = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = field,
-                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
+            const embed_word gap = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = field,
+                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
             words[2] = ((gap == 16u) && (field[gap] == ' ') &&
                         (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = "0123456789abcdef") >= 16u))
@@ -278,9 +279,9 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
     if (stopped != NULL)
     {
         char digits[24];
-        const size_t digits_at =
+        const embed_word digits_at =
             verba_numerus.u64(&(VerbaNumerusCfg){.out = digits, .cap = sizeof(digits), .at = 0u, .val = number});
-        size_t error_at =
+        embed_word error_at =
             kqr_error_put(error, room, 0u, path,
                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR));
         error_at = kqr_error_put(error, room, error_at, ":", 1u);
@@ -345,12 +346,12 @@ static unsigned int kqr_first_code(const KqrRecord *record)
     return krep_record_read(&record->file, 0u, &entry, NULL, 0u) ? entry.code : KREP_RECORD_NONE;
 }
 
-int kqr_read(KqrRecord *record, const char *path, const char *member, char *error, size_t room)
+int kqr_read(KqrRecord *record, const char *path, const char *member, char *error, embed_word room)
 {
     if (!kqr_opened(record, member))
     {
         static const char s_no_room[] = ": no room for the table of queries";
-        const size_t error_at =
+        const embed_word error_at =
             kqr_error_put(error, room, 0u, path,
                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR));
         verba_finis.finish(&(VerbaFinisCfg){
@@ -391,12 +392,13 @@ int kqr_read(KqrRecord *record, const char *path, const char *member, char *erro
     return 1;
 }
 
-int kqr_viewed_at(KqrRecord *record, const char *path, const char *name, const char *member, char *error, size_t room)
+int kqr_viewed_at(KqrRecord *record, const char *path, const char *name, const char *member, char *error,
+                  embed_word room)
 {
     if (!kqr_opened(record, member))
     {
         static const char s_no_room[] = ": no room for the table of queries";
-        const size_t error_at =
+        const embed_word error_at =
             kqr_error_put(error, room, 0u, path,
                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR));
         verba_finis.finish(&(VerbaFinisCfg){
@@ -407,7 +409,7 @@ int kqr_viewed_at(KqrRecord *record, const char *path, const char *name, const c
     if (ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record->file.type, .other = KQR_TYPE, .bytes = 4u) != 0))
     {
         static const char s_no_kqr[] = ": the record in " KQR_TABLE " is no .kqr";
-        const size_t error_at =
+        const embed_word error_at =
             kqr_error_put(error, room, 0u, path,
                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR));
         verba_finis.finish(&(VerbaFinisCfg){

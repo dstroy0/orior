@@ -253,13 +253,12 @@ static inline int subtraction_open(SimResults *results, SubtractionGames *set, c
             "out");
     // The index and the sums last past this call until subtraction_close. No call below the caller holds that life:
     // the persistent tier
-    set->host_index = (unsigned int *)platform_cell_taken((size_t)(set->room * 3ULL * 4ULL),
+    set->host_index = (unsigned int *)platform_cell_taken((embed_word)(set->room * 3ULL * 4ULL),
                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    set->sums = (unsigned int *)platform_cell_taken((size_t)((games + 1ULL) * 2ULL * 4ULL),
+    set->sums = (unsigned int *)platform_cell_taken((embed_word)((games + 1ULL) * 2ULL * 4ULL),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    unsigned int *const places = (unsigned int *)platform_cell_taken((size_t)(positions * 4ULL),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned int *const places = (unsigned int *)platform_cell_taken(
+        (embed_word)(positions * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (set->host_index != NULL) && (set->sums != NULL) && (places != NULL);
     for (unsigned int place = 0u; ok && (place < positions); place += 1u)
     {
@@ -324,9 +323,8 @@ static inline int subtraction_periods(SimResults *results, SubtractionGames *set
     const unsigned int games = set->games;
     const unsigned int length = set->positions;
     const unsigned long long records = (unsigned long long)length * games;
-    unsigned int *const open =
-        (unsigned int *)platform_cell_taken((games + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-                                            PLATFORM_TIER_TEMPORARY);
+    unsigned int *const open = (unsigned int *)platform_cell_taken(
+        (games + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = open != NULL;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = periods, .bytes = games * sizeof(unsigned int), .val = 0);
     unsigned int settled = 0u;
@@ -408,7 +406,7 @@ static inline int subtraction_write(SimResults *results, SubtractionGames *set, 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const unsigned long long records = (unsigned long long)set->positions * set->games;
     const unsigned long long entries = count * (pairs ? 2ULL : 1ULL);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set->host_index, .src = from, .bytes = (size_t)(entries * 4ULL));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set->host_index, .src = from, .bytes = (embed_word)(entries * 4ULL));
     const CycleRecordRunRequest run = {pairs ? set->exclusive.record : set->gather.record,
                                        {set->history, pairs ? set->history : NULL, NULL},
                                        {records, pairs ? records : 0ULL, 0ULL},

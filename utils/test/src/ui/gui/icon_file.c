@@ -6,12 +6,12 @@
 // 32-bit bitmap with its alpha and an empty mask
 #include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/reddo/icon/reddo_icon.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/pages.h"
 #include "../../../../../includes/window/path_icon.h"
 #include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/window.h"
-#include "../../../../../includes/reddo/icon/reddo_icon.h"
 
 // the sizes the file holds, the system's own from the list's smallest to the largest it shows
 static const unsigned int s_sizes[] = {16u, 24u, 32u, 48u, 64u, 128u, 256u};
@@ -69,7 +69,7 @@ static int eye_drawn(unsigned int size)
     {
         return 0;
     }
-    memor.cpy(&(MemoriaCfg){.dst = s_pixels, .src = icon.pixels, .bytes = (size_t)size * size * sizeof(Color)});
+    memor.cpy(&(MemoriaCfg){.dst = s_pixels, .src = icon.pixels, .bytes = (embed_word)size * size * sizeof(Color)});
     return 1;
 }
 
@@ -127,8 +127,8 @@ static int file_written(const IconFile *icons)
         put_line(icons->name, " could not be written");
         return 0;
     }
-    // a cell that the process holds has a size that a size_t counts
-    VerbaLinea line = mmgr_line_over(cell, (size_t)(count + 1ULL));
+    // a cell that the process holds has a size that an embed_word counts
+    VerbaLinea line = mmgr_line_over(cell, (embed_word)(count + 1ULL));
     VerbaLinea *const file = &line;
     put(file, 0u, 2u);
     put(file, 1u, 2u);

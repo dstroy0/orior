@@ -64,7 +64,7 @@ void test_the_names_of_many_tokens_and_lines_hold_through_the_merges(void)
         mmgr_line_decimal(&line, at, 1u);
         mmgr_line_put(&line, ";\n");
     }
-    const size_t size = mmgr_line_finish(&line);
+    const embed_word size = mmgr_line_finish(&line);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_structure_text_internal.lex, CliStructureTextCtx, .state = &s_state, .text = s_many,
                                 .size = size, .side = &s_old));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_structure_text_internal.lex, CliStructureTextCtx, .state = &s_state, .text = s_many,
@@ -252,7 +252,7 @@ void test_past_half_the_names_a_side_has_no_more(void)
         mmgr_line_decimal(&line, at, 1u);
         mmgr_line_ch(&line, ' ');
     }
-    const size_t size = mmgr_line_finish(&line);
+    const embed_word size = mmgr_line_finish(&line);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_structure_text_internal.lex, CliStructureTextCtx, .state = &s_state, .text = s_text,
                                 .size = size, .side = &s_one_side));
     unsigned int names = (CLI_STRUCTURE_NAMES / 2u) - 1u;

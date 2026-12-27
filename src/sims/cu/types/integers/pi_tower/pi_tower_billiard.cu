@@ -201,14 +201,14 @@ void pi_tower_billiard(SimResults *results, const PiWide &alpha, const PiTowerFl
         odd_integer += pi_tower_words_add(odd, twice) + twice_carry;
     }
     longest = (run > longest) ? run : longest;
-    size_t floors_in_walk = 0u;
+    embed_word floors_in_walk = 0u;
     while ((floors_in_walk < floors->count) &&
            (pi_tower_compare(floors->denominator[floors_in_walk], pi_tower_unsigned(columns)) <= 0))
     {
         floors_in_walk += 1u;
     }
     int matched = near_count == floors_in_walk;
-    for (size_t at = 0u; (at < near_count) && (at < floors_in_walk); at += 1u)
+    for (embed_word at = 0u; (at < near_count) && (at < floors_in_walk); at += 1u)
     {
         matched = matched && (near_corners[at] == pi_tower_word(floors->denominator[at]));
     }
@@ -241,7 +241,7 @@ void pi_tower_billiard(SimResults *results, const PiWide &alpha, const PiTowerFl
     mmgr_line_ch(&results->line, '/');
     mmgr_line_decimal(&results->line, (2ULL * nearest_column) + 1ULL, 1u);
     mmgr_line_put(&results->line, "\n    the record near-corners at the side walls: ");
-    for (size_t at = 0u; at < near_count; at += 1u)
+    for (embed_word at = 0u; at < near_count; at += 1u)
     {
         mmgr_line_decimal(&results->line, near_corners[at], 1u);
         mmgr_line_put(&results->line, (at + 1u < near_count) ? ", " : "\n");
@@ -284,7 +284,7 @@ void pi_tower_residues(SimResults *results, const PiWide &walk_alpha, const PiTo
     unsigned long long numerator = 0ULL;
     mmgr_line_put(&results->line, "  the residue: floor j, pi's identity P/q, the residue q pi - P, and q steps "
                                   "walked as the permutation n -> n p mod q\n");
-    for (size_t at = 0u; (at < floors->count) && (pi_tower_compare(floors->denominator[at], limit) <= 0); at += 1u)
+    for (embed_word at = 0u; (at < floors->count) && (pi_tower_compare(floors->denominator[at], limit) <= 0); at += 1u)
     {
         if (at > 0u)
         {

@@ -28,7 +28,7 @@ typedef struct
     const char *text;
     unsigned long long length;
     char *cell;
-    size_t bytes;
+    embed_word bytes;
     Position ends[2];
     unsigned int line;
     unsigned int drag;
@@ -91,7 +91,7 @@ struct R2dSkeletonRunCfg
     const CellOwner *owner;
     R2dSkeletonRun *run;
     const unsigned int *places_read;
-    size_t bytes;
+    embed_word bytes;
     unsigned int line;
     unsigned int last;
     unsigned int way;

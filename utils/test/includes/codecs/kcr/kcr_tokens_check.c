@@ -273,7 +273,7 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     unsigned char *const work = (unsigned char *)platform_cell_taken(
-        (size_t)kcr_bytes_work_bytes(CHECK_MOST), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)kcr_bytes_work_bytes(CHECK_MOST), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (work == NULL)
     {
         check_line("work", "the pool gives the coder's work", 0);

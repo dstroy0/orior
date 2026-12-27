@@ -68,16 +68,16 @@ static char *file_read(const char *path)
         platform_file_close(file);
         return NULL;
     }
-    // A long that ftell returns non-negative fits a size_t on every target of this tree. The text lasts past this call
-    // until the caller gives it back. No call below the caller holds that life: the persistent tier
+    // A long that ftell returns non-negative fits an embed_word on every target of this tree. The text lasts past this
+    // call until the caller gives it back. No call below the caller holds that life: the persistent tier
     char *const text =
-        (char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        (char *)platform_cell_taken((embed_word)size + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (text == NULL)
     {
         platform_file_close(file);
         return NULL;
     }
-    const size_t got = platform_file_read_items(text, 1u, (size_t)size, file);
+    const embed_word got = platform_file_read_items(text, 1u, (embed_word)size, file);
     platform_file_close(file);
     text[got] = '\0';
     return text;
@@ -111,13 +111,13 @@ static int hex_digit(char digit)
  * @param[in,out] length Bytes in the buffer [BORROWS].
  * @return               1 on success, 0 where a digit is bad, the count is odd, or the buffer is full.
  */
-static int hex_append(const char *hex, size_t digits, unsigned char *out, size_t *length)
+static int hex_append(const char *hex, embed_word digits, unsigned char *out, embed_word *length)
 {
     if ((digits % 2u) != 0u)
     {
         return 0;
     }
-    for (size_t at = 0u; at < digits; at += 2u)
+    for (embed_word at = 0u; at < digits; at += 2u)
     {
         const int high = hex_digit(hex[at]);
         const int low = hex_digit(hex[at + 1u]);
@@ -169,7 +169,7 @@ static void record(Tally *tally, const char *source, const char *label, int pass
  * @note The JSON of the vector files puts one field on each line. The values here are hex or plain ASCII, and
  *       carry no escaped quote.
  */
-static int json_string_field(const char *line, const char *name, const char **start, size_t *length)
+static int json_string_field(const char *line, const char *name, const char **start, embed_word *length)
 {
     char key[64];
     {
@@ -205,7 +205,7 @@ static int json_string_field(const char *line, const char *name, const char **st
     }
     *start = at + 1;
     // The pointer difference is non-negative, because end follows at.
-    *length = (size_t)(end - (at + 1));
+    *length = (embed_word)(end - (at + 1));
     return 1;
 }
 
@@ -288,11 +288,11 @@ typedef enum
 typedef struct
 {
     unsigned char key[LONGEST_VALUE_BYTES];
-    size_t key_bytes;
+    embed_word key_bytes;
     unsigned char data[LONGEST_VALUE_BYTES];
-    size_t data_bytes;
+    embed_word data_bytes;
     unsigned char tag[LONGEST_VALUE_BYTES];
-    size_t tag_bytes;
+    embed_word tag_bytes;
 } RfcCase;
 
 /**
@@ -406,7 +406,7 @@ static unsigned rfc4231_check(Tally *tally, char *text)
         }
 
         hex += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = hex, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " =");
-        size_t digits = 0u;
+        embed_word digits = 0u;
         while (hex_digit(hex[digits]) >= 0)
         {
             digits += 1u;
@@ -414,9 +414,9 @@ static unsigned rfc4231_check(Tally *tally, char *text)
         unsigned char *const target = (field == RFC_FIELD_KEY)    ? test.key
                                       : (field == RFC_FIELD_DATA) ? test.data
                                                                   : test.tag;
-        size_t *const length = (field == RFC_FIELD_KEY)    ? &test.key_bytes
-                               : (field == RFC_FIELD_DATA) ? &test.data_bytes
-                                                           : &test.tag_bytes;
+        embed_word *const length = (field == RFC_FIELD_KEY)    ? &test.key_bytes
+                                   : (field == RFC_FIELD_DATA) ? &test.data_bytes
+                                                               : &test.tag_bytes;
         if (!hex_append(hex, digits, target, length))
         {
             record(tally, "RFC 4231", "a field that does not decode", 0);
@@ -444,9 +444,9 @@ static unsigned wycheproof_hmac_check(Tally *tally, char *text)
     static unsigned char key[LONGEST_VALUE_BYTES];
     static unsigned char message[LONGEST_VALUE_BYTES];
     static unsigned char expected[LONGEST_VALUE_BYTES];
-    size_t key_bytes = 0u;
-    size_t message_bytes = 0u;
-    size_t expected_bytes = 0u;
+    embed_word key_bytes = 0u;
+    embed_word message_bytes = 0u;
+    embed_word expected_bytes = 0u;
     unsigned long tag_bits = 0u;
     unsigned long case_id = 0u;
     unsigned found = 0u;
@@ -457,7 +457,7 @@ static unsigned wycheproof_hmac_check(Tally *tally, char *text)
     while ((line = next_line(&cursor)) != NULL)
     {
         const char *value = NULL;
-        size_t length = 0u;
+        embed_word length = 0u;
         unsigned long number = 0u;
         if (json_number_field(line, "tagSize", &number))
         {
@@ -487,7 +487,7 @@ static unsigned wycheproof_hmac_check(Tally *tally, char *text)
         {
             unsigned char tag[HMAC_SHA512_BYTES];
             hmac_sha512(key, key_bytes, message, message_bytes, tag);
-            const size_t tag_bytes = tag_bits / 8u;
+            const embed_word tag_bytes = tag_bits / 8u;
             const int same =
                 (tag_bytes <= HMAC_SHA512_BYTES) && (expected_bytes == tag_bytes) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = tag, .other = expected, .bytes = tag_bytes) == 0);
@@ -524,9 +524,9 @@ static unsigned wycheproof_pbkdf2_check(Tally *tally, char *text)
     static unsigned char salt[LONGEST_VALUE_BYTES];
     static unsigned char expected[LONGEST_VALUE_BYTES];
     static unsigned char derived[LONGEST_VALUE_BYTES];
-    size_t password_bytes = 0u;
-    size_t salt_bytes = 0u;
-    size_t expected_bytes = 0u;
+    embed_word password_bytes = 0u;
+    embed_word salt_bytes = 0u;
+    embed_word expected_bytes = 0u;
     unsigned long iterations = 0u;
     unsigned long derived_bytes = 0u;
     unsigned long case_id = 0u;
@@ -538,7 +538,7 @@ static unsigned wycheproof_pbkdf2_check(Tally *tally, char *text)
     while ((line = next_line(&cursor)) != NULL)
     {
         const char *value = NULL;
-        size_t length = 0u;
+        embed_word length = 0u;
         unsigned long number = 0u;
         if (json_number_field(line, "tcId", &number))
         {
@@ -650,17 +650,17 @@ static unsigned trezor_bip39_check(Tally *tally, char *text)
             continue;
         }
         // The pointer difference is non-negative, because close follows open.
-        const size_t length = (size_t)(close - (open + 1));
+        const embed_word length = (embed_word)(close - (open + 1));
 
         if (position == 1u)
         {
-            const size_t retained = (length < (sizeof(mnemonic) - 1u)) ? length : (sizeof(mnemonic) - 1u);
+            const embed_word retained = (length < (sizeof(mnemonic) - 1u)) ? length : (sizeof(mnemonic) - 1u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mnemonic, .src = open + 1, .bytes = retained);
             mnemonic[retained] = '\0';
         }
         else if (position == 2u)
         {
-            size_t expected_bytes = 0u;
+            embed_word expected_bytes = 0u;
             const int decoded = hex_append(open + 1, length, expected, &expected_bytes);
             unsigned char seed[BIP39_SEED_BYTES];
             const int made = pbkdf2_hmac_sha512(

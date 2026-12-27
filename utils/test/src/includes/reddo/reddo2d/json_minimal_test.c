@@ -41,7 +41,7 @@ static const MinimalCase s_cases[] = {
 };
 
 // the `length` bytes at `text` put on `out`, begun here. The answer is that of the call, with its line into `line`
-static unsigned int minimal_put(const char *text, size_t length, PlatformText *out, unsigned int *line)
+static unsigned int minimal_put(const char *text, embed_word length, PlatformText *out, unsigned int *line)
 {
     platform_text_begun(out, CHECK_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     return EMBED_CALL(reddo2d_json_minimal.put, Reddo2dJsonMinimalCfg, .text = text, .length = length, .text_out = out,
@@ -55,11 +55,11 @@ static void cases_checked(void)
         const MinimalCase *const one = &s_cases[at];
         PlatformText out;
         unsigned int line = 99u;
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one->text, .cap = 256u);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one->text, .cap = 256u);
         const unsigned int answer = minimal_put(one->text, length, &out, &line);
         if (one->json != NULL)
         {
-            const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one->json, .cap = 256u);
+            const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one->json, .cap = 256u);
             cli_check((answer == REDDO2D_READ) && (line == 0u) && (platform_text_size(&out) == size) &&
                           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = platform_text_bytes(&out), .other = one->json,
                                       .bytes = size) == 0),

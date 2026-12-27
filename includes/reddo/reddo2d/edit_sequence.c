@@ -68,7 +68,7 @@ static int sequence_value_put(const Reddo2dEditCfg *args, unsigned int word, Ver
 // a cell to the other. 1, or 0 where the statement does not go
 static int sequence_statement_put(const Reddo2dEditCfg *args, const StatementLine *statement)
 {
-    const size_t room = (size_t)statement->length + SEQUENCE_ADDS;
+    const embed_word room = (embed_word)statement->length + SEQUENCE_ADDS;
     char *const cell = (char *)g_platform_guard->temporary_buf_alloc(2ULL * room, args->owner);
     if (cell == NULL)
     {
@@ -143,7 +143,7 @@ static int sequence_walked(const Reddo2dEditCfg *args, const unsigned int *lines
 // The same from the lines that the caller gives. 0 too where a line does not read or the pool has no cell
 static int sequence_spans_walked(const Reddo2dEditCfg *args, const unsigned int *lines, unsigned int count)
 {
-    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(TreeSpan), args->owner),
+    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(TreeSpan), args->owner),
                        .count = count};
     if (spans.span == NULL)
     {
@@ -185,7 +185,7 @@ int reddo2d_edit_sequence_put(const Reddo2dEditCfg *args)
     const unsigned int count = sequence_lines_put(args, NULL);
     // the line of the attachment is one of the lines, and so the count is 1 at least
     unsigned int *const lines =
-        (unsigned int *)g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(unsigned int), args->owner);
+        (unsigned int *)g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(unsigned int), args->owner);
     if (lines == NULL)
     {
         return 0;

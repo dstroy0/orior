@@ -169,6 +169,6 @@ int cuda_miner_keyhole(CudaMinerContext *context, const CudaScanParameters *para
  * @param[in]  text_size How much room it has.
  * @return               Multiprocessor count, or zero where no device is visible.
  */
-int cuda_miner_device_report(char *text, size_t text_size);
+int cuda_miner_device_report(char *text, embed_word text_size);
 
 #endif

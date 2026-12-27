@@ -34,7 +34,7 @@
 __device__ static inline unsigned int max_tree_selected(const unsigned int *residual, unsigned int voxel,
                                                         unsigned int limb_count = ENGINE_RESIDUAL_LIMBS)
 {
-    const unsigned int *const limbs = &residual[(size_t)voxel * limb_count];
+    const unsigned int *const limbs = &residual[(embed_word)voxel * limb_count];
     unsigned int any = 0u;
     for (unsigned int limb = 0u; limb < limb_count; limb += 1u)
     {
@@ -46,8 +46,8 @@ __device__ static inline unsigned int max_tree_selected(const unsigned int *resi
 __device__ static inline unsigned int max_tree_below(const unsigned int *residual, unsigned int left,
                                                      unsigned int right)
 {
-    const unsigned int *const one = &residual[(size_t)left * ENGINE_RESIDUAL_LIMBS];
-    const unsigned int *const other = &residual[(size_t)right * ENGINE_RESIDUAL_LIMBS];
+    const unsigned int *const one = &residual[(embed_word)left * ENGINE_RESIDUAL_LIMBS];
+    const unsigned int *const other = &residual[(embed_word)right * ENGINE_RESIDUAL_LIMBS];
     unsigned int decided = 0u;
     unsigned int below = 0u;
     for (unsigned int limb = ENGINE_RESIDUAL_LIMBS; limb > 0u; limb -= 1u)
@@ -63,7 +63,7 @@ __device__ static inline unsigned int max_tree_key_limb(const unsigned int *resi
                                                         unsigned int name, unsigned int limb)
 {
     const unsigned int above = (unsigned int)((limb >= 1u) && (limb <= ENGINE_RESIDUAL_LIMBS));
-    const unsigned int value = residual[((size_t)weaker * ENGINE_RESIDUAL_LIMBS) + ((limb - 1u) * above)];
+    const unsigned int value = residual[((embed_word)weaker * ENGINE_RESIDUAL_LIMBS) + ((limb - 1u) * above)];
     return (limb == 0u) ? ~name : (value * above);
 }
 
@@ -162,8 +162,8 @@ PLATFORM_DEVICE_KERNEL(max_tree_code_values_kernel, const unsigned int *residual
 struct MaxTreeResident
 {
     // the voxels of the lattice of the call, and the voxels that the cells contain, taken once
-    size_t voxels;
-    size_t voxel_capacity;
+    embed_word voxels;
+    embed_word voxel_capacity;
     unsigned int *code;
     unsigned int *order[2];
     unsigned int *keys[2];
@@ -185,9 +185,9 @@ struct MaxTreeResident
     unsigned long long *packed;
     // The bodies of the last grade, which a later pack reads, in a movable cell that grows as the bodies grow. The
     // cell holds body_capacity bodies. A call copies them into a cell of its own before a kernel reads them
-    size_t body_capacity;
+    embed_word body_capacity;
     const void *bodies;
-    size_t last_bodies;
+    embed_word last_bodies;
     unsigned int top;
     unsigned int threshold;
     unsigned int last_depth;

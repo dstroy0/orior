@@ -54,7 +54,7 @@ unsigned int reddo2d_folder_images_drawn(void *context, unsigned int at, float s
 void reddo2d_folder_images_ended(const Reddo2dFolderImagesCfg *args);
 // The number after the last `_` of the `length` bytes at `name` into `index`. The answer is the bytes before that `_`,
 // or `length` where the name has no number there
-size_t reddo2d_folder_image_index(const char *name, size_t length, embed_i32 *index);
+embed_word reddo2d_folder_image_index(const char *name, embed_word length, embed_i32 *index);
 
 struct Reddo2dFolderImagesCfg
 {

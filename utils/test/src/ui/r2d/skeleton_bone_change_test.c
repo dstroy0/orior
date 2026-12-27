@@ -51,9 +51,10 @@ static int run_gives(R2dSkeletonRun *run, const char *line)
                                         .length_out = &length)
                            : NULL;
     // a text of this check is far inside a size
-    const size_t line_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PATH_MAX_LEN);
-    const int found = (made != NULL) && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = made, .cap = (size_t)length,
-                                                    .other = line, .other_len = line_length) != NULL);
+    const embed_word line_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PATH_MAX_LEN);
+    const int found =
+        (made != NULL) && (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = made, .cap = (embed_word)length,
+                                      .other = line, .other_len = line_length) != NULL);
     if (made != NULL)
     {
         g_platform_guard->buf_release(made, g_view_owner);

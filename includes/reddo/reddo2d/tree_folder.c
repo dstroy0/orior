@@ -12,9 +12,9 @@
 
 unsigned int reddo2d_tree_folder_next(const Reddo2dTreeFolderCfg *args)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
     // a folder has one byte at the least before its slash
-    size_t at = (size_t)args->from + 1u;
+    embed_word at = (embed_word)args->from + 1u;
     while (at < length)
     {
         const char *const slash =
@@ -24,8 +24,8 @@ unsigned int reddo2d_tree_folder_next(const Reddo2dTreeFolderCfg *args)
             return 0u;
         }
         // the slash stands in the name after `at`
-        const size_t place = (size_t)(slash - args->name);
-        const int before = (place > (size_t)args->from) && (args->name[place - 1u] != '/');
+        const embed_word place = (embed_word)(slash - args->name);
+        const int before = (place > (embed_word)args->from) && (args->name[place - 1u] != '/');
         if (before && ((place + 1u) < length) && (args->name[place + 1u] != '/'))
         {
             // a name under REDDO2D_CHAIN_BYTES fits an unsigned int
@@ -63,7 +63,7 @@ unsigned int reddo2d_tree_folder_depth(const Reddo2dTreeFolderCfg *args)
 // 1 where the first `bytes` bytes of `name` and `other` are the same
 static int folder_same(const char *name, const char *other, unsigned int bytes)
 {
-    return EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = name, .other = other, .cap = bytes) >= (size_t)bytes;
+    return EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = name, .other = other, .cap = bytes) >= (embed_word)bytes;
 }
 
 unsigned int reddo2d_tree_folder_shared(const Reddo2dTreeFolderCfg *args)

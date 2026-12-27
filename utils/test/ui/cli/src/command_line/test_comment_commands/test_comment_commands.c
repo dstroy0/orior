@@ -24,7 +24,7 @@ static char s_asked[64];
 
 static void text_kept(char *out, unsigned long long capacity, const char *text)
 {
-    VerbaLinea line = {out, (size_t)capacity, 0ULL};
+    VerbaLinea line = {out, (embed_word)capacity, 0ULL};
     mmgr_line_put(&line, text);
     (void)mmgr_line_finish(&line);
 }
@@ -135,14 +135,10 @@ static const struct
     int (*command)(const CliViewCommandsCfg *args);
     int (*ask)(const CliViewCommandsCfg *args);
 } s_test_view = {view_command_given, ask_given};
-static const CliCommentsNs s_test_comments = {.find = find_given,
-                                              .at = at_given,
-                                              .anchored = anchored_given,
-                                              .resolve = resolve_given,
-                                              .remove = remove_given};
-static const CliForgeCommentsNs s_test_forge = {.find = forge_find_given,
-                                                .resolve = forge_resolve_given,
-                                                .remove = forge_remove_given};
+static const CliCommentsNs s_test_comments = {
+    .find = find_given, .at = at_given, .anchored = anchored_given, .resolve = resolve_given, .remove = remove_given};
+static const CliForgeCommentsNs s_test_forge = {
+    .find = forge_find_given, .resolve = forge_resolve_given, .remove = forge_remove_given};
 
 #define notice_post notice_given
 #define command_line_clipboard_text_write clipboard_given
@@ -173,7 +169,9 @@ void setUp(void)
     s_asked[0] = '\0';
 }
 
-void tearDown(void) {}
+void tearDown(void)
+{
+}
 
 // the command `name` run on the comment `id` with the word `word`, each NULL for none. What the command gave, -1 where
 // the module has no command of the name

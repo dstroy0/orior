@@ -223,13 +223,11 @@ static int record_run(RecordResults *results, ExactRecordProgram *program, const
         return 0;
     }
     const unsigned int out_limbs = loaded.layout.out_limbs;
-    const size_t words = (size_t)RECORD_TEST_LANES * out_limbs;
-    unsigned int *const host = (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
-    unsigned int *const device = (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+    const embed_word words = (embed_word)RECORD_TEST_LANES * out_limbs;
+    unsigned int *const host = (unsigned int *)platform_cell_cleared(
+        words, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device = (unsigned int *)platform_cell_cleared(
+        words, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *device_atoms = NULL;
     unsigned int *device_out = NULL;
     int ok = (host != NULL) && (device != NULL);
@@ -243,10 +241,9 @@ static int record_run(RecordResults *results, ExactRecordProgram *program, const
     if ((ok != 0) && (s_record_counting != 0))
     {
         // the record, the atoms, the records and the cells of the run. The host's records stand in for the device's
-        record_count(cycle_record_bytes(&loaded.layout) +
-                     platform_cell_bytes(RECORD_TEST_LANES * sizeof(unsigned int)) +
-                     platform_cell_bytes(words * sizeof(unsigned int)) +
-                     cycle_record_run_bytes(out_limbs, RECORD_TEST_LANES));
+        record_count(
+            cycle_record_bytes(&loaded.layout) + platform_cell_bytes(RECORD_TEST_LANES * sizeof(unsigned int)) +
+            platform_cell_bytes(words * sizeof(unsigned int)) + cycle_record_run_bytes(out_limbs, RECORD_TEST_LANES));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device, .src = host, .bytes = words * sizeof(unsigned int));
     }
     ok = ok && ((s_record_counting != 0) ||
@@ -267,9 +264,9 @@ static int record_run(RecordResults *results, ExactRecordProgram *program, const
                                               .bytes = words * sizeof(unsigned int)) == 0);
     if (same == 0)
     {
-        size_t first = words;
-        size_t differ = 0u;
-        for (size_t at = 0u; (ok != 0) && (at < words); at += 1u)
+        embed_word first = words;
+        embed_word differ = 0u;
+        for (embed_word at = 0u; (ok != 0) && (at < words); at += 1u)
         {
             differ += (host[at] != device[at]) ? 1u : 0u;
             first = ((first == words) && (host[at] != device[at])) ? at : first;
@@ -295,8 +292,8 @@ static int record_run(RecordResults *results, ExactRecordProgram *program, const
         for (unsigned int out = 0u; out < output_count; out += 1u)
         {
             const DeviceRecordStep *const place = &loaded.layout.step_table[outputs[out]];
-            record_at(&device[(size_t)lane * out_limbs], place->out_offset, place->out_bits,
-                      &read[((size_t)lane * output_count) + out]);
+            record_at(&device[(embed_word)lane * out_limbs], place->out_offset, place->out_bits,
+                      &read[((embed_word)lane * output_count) + out]);
         }
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
@@ -597,8 +594,8 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = RECORD_TEST_LINE;
-    results.line.out =
-        (char *)platform_cell_taken((size_t)RECORD_TEST_LINE, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    results.line.out = (char *)platform_cell_taken((embed_word)RECORD_TEST_LINE, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
     {

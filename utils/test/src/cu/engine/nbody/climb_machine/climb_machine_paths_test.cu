@@ -5,10 +5,10 @@
 // measures them. It then stores two more frames over the first two and does the same again. The machine runs once with
 // the land at the peak and once with the land by mass along a spiral. The signum of the answers of each path must equal
 // the signum of its case, the answer that the device path gives
-#include "../../../../../../../src/cu/engine/engine.h"
-#include "../../../../../../../src/cu/engine/nbody/climb_machine/climb_machine.h"
 #include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/engine.h"
+#include "../../../../../../../src/cu/engine/nbody/climb_machine/climb_machine.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
@@ -224,7 +224,8 @@ static void climb_test_put(ClimbTestAnswer *answer, const void *bytes, unsigned 
     answer->fits = answer->fits && ((answer->count + count) <= CLIMB_TEST_ANSWER_BYTES);
     if ((answer->fits != 0) && (count != 0ULL))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &answer->bytes[answer->count], .src = bytes, .bytes = (size_t)count);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &answer->bytes[answer->count], .src = bytes,
+                   .bytes = (embed_word)count);
         answer->count += count;
     }
 }
@@ -295,7 +296,7 @@ static int climb_test_extents_agree(const ClimbTestFrame *frame, const unsigned 
         }
     }
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = bounds, .other = extents,
-                      .bytes = (size_t)frame->leaves * CLIMB_MACHINE_EXTENT_FIELDS * sizeof(unsigned int)) == 0;
+                      .bytes = (embed_word)frame->leaves * CLIMB_MACHINE_EXTENT_FIELDS * sizeof(unsigned int)) == 0;
 }
 
 // The labels and the positive bits that the machine holds for a frame, read back from the device. 1 where they equal
@@ -419,14 +420,12 @@ int program_main(int argc, char **argv)
     static const char *const MODES[CLIMB_TEST_MODES] = {"at the peak", "by mass"};
     static const char *const NAMES[CLIMB_TEST_PATHS] = {"the climb", "the box", "the core", "the extents"};
     const unsigned int place = platform_place_g_program_owner;
-    ClimbTestFrame *const frames =
-        (ClimbTestFrame *)platform_cell_taken(CLIMB_TEST_FRAMES * sizeof(ClimbTestFrame), place,
-                                              PLATFORM_TIER_TEMPORARY);
+    ClimbTestFrame *const frames = (ClimbTestFrame *)platform_cell_taken(CLIMB_TEST_FRAMES * sizeof(ClimbTestFrame),
+                                                                         place, PLATFORM_TIER_TEMPORARY);
     ClimbTestBlobs *const blobs =
         (ClimbTestBlobs *)platform_cell_taken(sizeof(ClimbTestBlobs), place, PLATFORM_TIER_TEMPORARY);
-    ClimbTestClimb *const climbs =
-        (ClimbTestClimb *)platform_cell_taken(CLIMB_TEST_PAIRS * sizeof(ClimbTestClimb), place,
-                                              PLATFORM_TIER_TEMPORARY);
+    ClimbTestClimb *const climbs = (ClimbTestClimb *)platform_cell_taken(CLIMB_TEST_PAIRS * sizeof(ClimbTestClimb),
+                                                                         place, PLATFORM_TIER_TEMPORARY);
     unsigned int *const labels =
         (unsigned int *)platform_cell_taken(CLIMB_TEST_VOXELS * sizeof(unsigned int), place, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const positive = (unsigned long long *)platform_cell_taken(

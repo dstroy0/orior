@@ -56,8 +56,8 @@ typedef struct
 typedef struct
 {
     const unsigned char *bytes;
-    size_t length;
-    size_t at;
+    embed_word length;
+    embed_word at;
     int broken;
 } Hdf5Cursor;
 
@@ -107,12 +107,12 @@ typedef struct
 } Hdf5Object;
 
 typedef Hdf5Walk (*Hdf5MessageVisit)(Hdf5File *file, void *state, unsigned int type, unsigned int flags,
-                                     const unsigned char *body, size_t size);
+                                     const unsigned char *body, embed_word size);
 
-typedef Hdf5Walk (*Hdf5LinkVisit)(Hdf5File *file, void *state, const unsigned char *name, size_t name_length,
+typedef Hdf5Walk (*Hdf5LinkVisit)(Hdf5File *file, void *state, const unsigned char *name, embed_word name_length,
                                   unsigned int link_type, unsigned long long address);
 
-typedef Hdf5Walk (*Hdf5RecordVisit)(Hdf5File *file, void *state, const unsigned char *record, size_t record_bytes);
+typedef Hdf5Walk (*Hdf5RecordVisit)(Hdf5File *file, void *state, const unsigned char *record, embed_word record_bytes);
 
 typedef struct
 {
@@ -133,9 +133,9 @@ typedef struct
     int hashed;
     embed_u32 hash;
     const unsigned char *last_name;
-    size_t last_length;
+    embed_word last_length;
     const unsigned char *target;
-    size_t target_length;
+    embed_word target_length;
 } Hdf5GroupWalk;
 
 typedef struct
@@ -156,7 +156,7 @@ typedef struct
     unsigned char *block;
     unsigned long long block_address;
     unsigned long long block_bytes;
-    size_t block_prefix;
+    embed_word block_prefix;
 } Hdf5Heap;
 
 typedef struct
@@ -181,7 +181,7 @@ typedef struct
 typedef struct
 {
     const char *name;
-    size_t length;
+    embed_word length;
     int found;
     unsigned int link_type;
     unsigned long long address;
@@ -199,10 +199,10 @@ typedef struct
     unsigned int candidates;
     unsigned long long chosen;
     unsigned int depth;
-    size_t path_length;
+    embed_word path_length;
     char path[HDF5_PATH_CAPACITY];
     unsigned long long seen[HDF5_OBJECTS];
-    size_t seen_count;
+    embed_word seen_count;
 } Hdf5Survey;
 
 typedef struct
@@ -214,8 +214,8 @@ typedef struct
     unsigned long long count;
     unsigned long long page_elements;
     unsigned long long page_count;
-    size_t head_bytes;
-    size_t prefix_bytes;
+    embed_word head_bytes;
+    embed_word prefix_bytes;
     unsigned char *prefix;
     unsigned char *page;
     unsigned long long page_loaded;
@@ -228,7 +228,7 @@ typedef struct
     unsigned long long first;
     unsigned long long end;
     unsigned char *out;
-    size_t chunk_bytes;
+    embed_word chunk_bytes;
     unsigned long long out_stride[ENGINE_ARRAY_RANK];
     unsigned long long chunk_stride[ENGINE_ARRAY_RANK];
     unsigned long long grid[ENGINE_ARRAY_RANK];
@@ -260,11 +260,11 @@ int hdf5_undefined(const Hdf5File *file, unsigned long long address);
 int hdf5_product(const unsigned long long *values, unsigned int count, unsigned long long start,
                  unsigned long long *product);
 
-embed_u32 hdf5_lookup3(const unsigned char *bytes, size_t length);
+embed_u32 hdf5_lookup3(const unsigned char *bytes, embed_word length);
 
-int hdf5_sealed(const unsigned char *bytes, size_t length);
+int hdf5_sealed(const unsigned char *bytes, embed_word length);
 
-embed_u32 hdf5_fletcher32(const unsigned char *bytes, size_t length);
+embed_u32 hdf5_fletcher32(const unsigned char *bytes, embed_word length);
 
 unsigned long long hdf5_bytes_remaining(const Hdf5File *file, unsigned long long address);
 
@@ -290,10 +290,10 @@ void hdf5_object_close(Hdf5Object *object);
 
 int hdf5_object_open(Hdf5File *file, unsigned long long address, Hdf5Object *object);
 
-Hdf5Walk hdf5_link_decode(Hdf5File *file, const unsigned char *body, size_t size, Hdf5LinkVisit visit, void *state);
+Hdf5Walk hdf5_link_decode(Hdf5File *file, const unsigned char *body, embed_word size, Hdf5LinkVisit visit, void *state);
 
 Hdf5Walk hdf5_group_message(Hdf5File *file, void *state, unsigned int type, unsigned int flags,
-                            const unsigned char *body, size_t size);
+                            const unsigned char *body, embed_word size);
 
 Hdf5Walk hdf5_table_links(Hdf5File *file, Hdf5GroupWalk *walk);
 

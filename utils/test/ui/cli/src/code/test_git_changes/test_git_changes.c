@@ -28,7 +28,7 @@ static unsigned int s_movable_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_temporary_taken += 1u;
     return ((s_temporary_taken == s_temporary_refused) || s_temporary_all)
@@ -36,7 +36,7 @@ static void *temporary_given(size_t size, const CellOwner *owner)
                : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
     s_movable_taken += 1u;
     return (s_movable_taken == s_movable_refused) ? NULL : g_platform_guard->movable_buf_alloc(size, owner);

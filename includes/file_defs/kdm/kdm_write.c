@@ -57,7 +57,7 @@ static char s_written[CHAIN_MAX][KDM_TEXT_MAX_LEN];
 static int kdm_exact_text(const char *text)
 {
     const char *at = text + ((text[0] == '-') ? 1 : 0);
-    const size_t whole =
+    const embed_word whole =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "0123456789");
     if (whole == 0u)
     {
@@ -67,8 +67,8 @@ static int kdm_exact_text(const char *text)
     if (*at == '/')
     {
         at += 1;
-        const size_t below = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                        .other = "0123456789");
+        const embed_word below = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                            .other = "0123456789");
         if (below == 0u)
         {
             return 0;
@@ -173,7 +173,7 @@ static unsigned int kdm_seed(const char *part)
 // the section, each line after the first up to the tail (kdm.h). The code puts it together in s_section_bytes, and then
 // writes it in the place of the file. `s_section_at` is the bytes so far, or the room once a write did not fit
 static char s_section_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-static size_t s_section_at;
+static embed_word s_section_at;
 
 // `text` written after what the section contains
 static void section_text(const char *text)

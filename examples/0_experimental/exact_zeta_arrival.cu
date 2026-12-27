@@ -28,11 +28,11 @@
 // S. Then comes "host 1" where the records of the host for the first sweep equal those of the device over K lanes.
 // Else it is "host 0". The last line is "steps P out_limbs O compiled C".
 
+#include "../../includes/base/error_frame/error_note.h"
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../includes/base/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
@@ -69,12 +69,12 @@ static int arrival_program_taken(ArrivalProgram *program, unsigned int floors)
     program->output_room = (2u * floors) + 4u;
     // The program lasts past this call until arrival_program_released. No call below the caller holds that life: the
     // persistent tier
-    program->steps = (EngineRecordStep *)platform_cell_taken(
-        (unsigned long long)program->room * sizeof(EngineRecordStep), platform_place_g_program_owner,
-        PLATFORM_TIER_PERSISTENT);
-    program->outputs = (unsigned int *)platform_cell_taken(
-        (unsigned long long)program->output_room * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_PERSISTENT);
+    program->steps =
+        (EngineRecordStep *)platform_cell_taken((unsigned long long)program->room * sizeof(EngineRecordStep),
+                                                platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    program->outputs =
+        (unsigned int *)platform_cell_taken((unsigned long long)program->output_room * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     return (program->steps != NULL) && (program->outputs != NULL);
 }
 
@@ -263,11 +263,11 @@ int program_main(int count, char **arguments)
     const unsigned long long group = read ? (unsigned long long)header[5] : 1ULL;
     // the seeds, a cell of the persistent tier: the program reads its input once and keeps it to its end
     const unsigned long long seed_count = read ? (lanes * 7ULL) : 0ULL;
-    long long *const seeds = (long long *)platform_cell_taken(
-        ((seed_count != 0ULL) ? seed_count : 1ULL) * sizeof(long long), platform_place_g_program_owner,
-        PLATFORM_TIER_PERSISTENT);
+    long long *const seeds =
+        (long long *)platform_cell_taken(((seed_count != 0ULL) ? seed_count : 1ULL) * sizeof(long long),
+                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     read = read && (seeds != NULL) &&
-           (platform_file_read_items(seeds, sizeof(long long), (size_t)seed_count, in) == seed_count);
+           (platform_file_read_items(seeds, sizeof(long long), (embed_word)seed_count, in) == seed_count);
     if (in != NULL)
     {
         platform_file_close(in);
@@ -349,13 +349,13 @@ int program_main(int count, char **arguments)
          (device_out != NULL);
     for (unsigned long long lane = 0ULL; ok && (lane < lanes); lane += 1ULL)
     {
-        const long long *const seed = &seeds[(size_t)(lane * 7ULL)];
-        unsigned int *const here = &state[(size_t)(lane * out_limbs)];
+        const long long *const seed = &seeds[(embed_word)(lane * 7ULL)];
+        unsigned int *const here = &state[(embed_word)(lane * out_limbs)];
         for (unsigned int at = 0u; at < 4u; at += 1u)
         {
             arrival_put(here, state_offset[at], state_bits[at], seed[at]);
         }
-        unsigned int *const fixed = &constants[(size_t)(lane * ARRIVAL_CONSTANT_LIMBS)];
+        unsigned int *const fixed = &constants[(embed_word)(lane * ARRIVAL_CONSTANT_LIMBS)];
         arrival_put(fixed, 0u, 64u, seed[4]);
         arrival_put(fixed, 64u, 64u, seed[5]);
         arrival_put(fixed, 128u, 64u, seed[6]);
@@ -364,7 +364,7 @@ int program_main(int count, char **arguments)
     unsigned int *device_state[2] = {NULL, NULL};
     unsigned int *device_constants = NULL;
     unsigned int *device_shared = NULL;
-    const size_t state_bytes = (size_t)state_count * sizeof(unsigned int);
+    const embed_word state_bytes = (embed_word)state_count * sizeof(unsigned int);
     ok = ok &&
          (platform_device_room_taken(state_bytes, platform_place_g_program_owner, 1, (void **)&device_state[0])) &&
          (platform_device_room_taken(state_bytes, platform_place_g_program_owner, 1, (void **)&device_state[1])) &&
@@ -416,8 +416,8 @@ int program_main(int count, char **arguments)
             {
                 mmgr_line_decimal(platform_file_line(out), n0 + j, 1u);
             }
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = parts, .bytes = (size_t)(2ULL * sum_count * sizeof(unsigned int)),
-                       .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = parts,
+                       .bytes = (embed_word)(2ULL * sum_count * sizeof(unsigned int)), .val = 0);
             for (unsigned int part = 0u; ok && (part < 2u); part += 1u)
             {
                 const DeviceRecordStep *const step = &positioned.layout.step_table[outputs[2u * j + part]];
@@ -425,7 +425,7 @@ int program_main(int count, char **arguments)
                     to, lanes, group, out_limbs, step->out_offset, step->out_bits, ARRIVAL_SUM_LIMBS, sums, &error};
                 ok = cycle_record_sum(&sum) != CYCLE_ERROR;
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &parts[part * sum_count], .src = sums,
-                           .bytes = (size_t)(sum_count * sizeof(unsigned int)));
+                           .bytes = (embed_word)(sum_count * sizeof(unsigned int)));
             }
             for (unsigned long long run = 0ULL; ok && (run < lanes / group); run += 1ULL)
             {

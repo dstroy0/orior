@@ -43,7 +43,7 @@ static unsigned int check_decimal(const unsigned char *bytes, unsigned long long
 static unsigned long long check_put(unsigned char *out, unsigned long long at, const unsigned char *bytes,
                                     unsigned long long count)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at, .src = bytes, .bytes = (size_t)count);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at, .src = bytes, .bytes = (embed_word)count);
     return at + count;
 }
 

@@ -130,26 +130,26 @@ void coherence_run(CoherenceLoaded *loaded, const unsigned int *atoms, unsigned 
         if (*host_ran != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_out, .src = host_out,
-                       .bytes = (size_t)count * out_limbs * sizeof(unsigned int));
+                       .bytes = (embed_word)count * out_limbs * sizeof(unsigned int));
         }
         *device_ran = *host_ran;
         return;
     }
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
-    int ok = (platform_device_room_taken((size_t)count * in_limbs * sizeof(unsigned int),
+    int ok = (platform_device_room_taken((embed_word)count * in_limbs * sizeof(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
-             (platform_device_room_taken((size_t)count * out_limbs * sizeof(unsigned int),
+             (platform_device_room_taken((embed_word)count * out_limbs * sizeof(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_record)) &&
-             (platform_device_crossed_into(device_atoms, atoms, (size_t)count * in_limbs * sizeof(unsigned int)));
+             (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
             loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
             &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
-        ok = ok &&
-             (platform_device_crossed_out(device_out, device_record, (size_t)count * out_limbs * sizeof(unsigned int)));
+        ok = ok && (platform_device_crossed_out(device_out, device_record,
+                                                (embed_word)count * out_limbs * sizeof(unsigned int)));
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
     platform_device_given(device_record, platform_place_g_program_owner);
@@ -302,7 +302,7 @@ void coherence_programs(CoherenceResults *results)
 {
     const unsigned int lanes = COHERENCE_TEST_LANES;
     unsigned int *const atoms =
-        (unsigned int *)platform_cell_cleared((size_t)lanes * COHERENCE_TEST_INPUTS, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * COHERENCE_TEST_INPUTS, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     CoherenceProgram *const program = (CoherenceProgram *)platform_cell_cleared(
         1u, sizeof(CoherenceProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -338,10 +338,12 @@ void coherence_programs(CoherenceResults *results)
             atoms[at] = coherence_input(coherence_random());
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
-        unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const host_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const device_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         int host_ran = 0;
         int device_ran = 0;
         if ((host_out != NULL) && (device_out != NULL))
@@ -350,7 +352,7 @@ void coherence_programs(CoherenceResults *results)
         }
         words_all = words_all && host_ran && device_ran &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0);
+                                .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0);
         for (unsigned int lane = 0u; host_ran && (lane < lanes); lane += 1u)
         {
             // the third reckoning: native 64-bit two's complement, itself a projection of the same 2-adic run
@@ -366,7 +368,7 @@ void coherence_programs(CoherenceResults *results)
                     operations[at].operation, native[operations[at].left], native[operations[at].right]);
             }
             const unsigned long long result = native[COHERENCE_TEST_INPUTS + COHERENCE_TEST_OPERATIONS - 1u];
-            const unsigned int *const record = &device_out[(size_t)lane * out_limbs];
+            const unsigned int *const record = &device_out[(embed_word)lane * out_limbs];
             for (unsigned int width = 0u; width < COHERENCE_TEST_WIDTHS; width += 1u)
             {
                 const long long expected = coherence_reduce(result, s_coherence_widths[width]);

@@ -40,7 +40,7 @@ int sass_assemble(const SassMachine *machine, const char *text, unsigned long lo
 // The return is 1, or 0 where no form matches it. Nothing here changes an encoding. The call reads an emitted
 // instruction back, and never writes it again or optimizes it. Code written to run in constant time runs as written.
 int sass_encoding_read(const SassMachine *machine, unsigned long long low, unsigned long long high,
-                       unsigned long long address, char *text, size_t room);
+                       unsigned long long address, char *text, embed_word room);
 
 // Where each form of `machine` puts its operands, and the bits that it leaves open. The call finds them once, and
 // stores them in the machine for every later read of an encoding. Without them, each read finds them again for every

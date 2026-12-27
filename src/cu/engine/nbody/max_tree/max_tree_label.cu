@@ -34,7 +34,7 @@ __device__ static void max_tree_spread_voxel(const unsigned char *ranges, const 
     {
         const unsigned int beside = voxel + (stride[axis] * inside[axis]);
         const unsigned int crosses = inside[axis] & here & (unsigned int)ranges[beside] &
-                                     (every | (unsigned int)bound[((size_t)voxel * 3u) + axis]);
+                                     (every | (unsigned int)bound[((embed_word)voxel * 3u) + axis]);
         if (crosses == 0u)
         {
             continue;
@@ -162,7 +162,7 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
         return MAX_TREE_ERROR;
     }
     EngineError *const error = request->error;
-    const size_t voxels = (size_t)request->depth * request->height * request->width;
+    const embed_word voxels = (embed_word)request->depth * request->height * request->width;
     const int valid =
         MAX_TREE_CHECK(request->residual != NULL, &request->residual, error, ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK(request->bound != NULL, &request->bound, error, ENGINE_ERROR_REQUEST) &&
@@ -255,7 +255,7 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
     if (ok != 0)
     {
         chosen = 0L;
-        for (size_t face = 0u; face < (voxels * 3u); face += 1u)
+        for (embed_word face = 0u; face < (voxels * 3u); face += 1u)
         {
             chosen += (long)(request->bound[face] != 0u);
         }

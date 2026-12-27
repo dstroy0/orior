@@ -240,7 +240,7 @@ EMBED_INLINE int bundle_catalog_joined(const LibraryBundleCtx *args)
                 (cellul.chr(&(CatenaFinitaCfg){.src = inside, .cap = lengths[folder], .byte = '"'}) != NULL))
             {
                 mmgr_line_put(&out, members ? "," : "");
-                (void)mmgr_line_put_n(&out, inside, (size_t)lengths[folder]);
+                (void)mmgr_line_put_n(&out, inside, (embed_word)lengths[folder]);
                 members = 1;
             }
         }

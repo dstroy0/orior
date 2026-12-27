@@ -36,7 +36,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-
 #define CHECK_TEST_READINGS 65536u
 
 #define CHECK_TEST_PATH 4096u
@@ -291,7 +290,7 @@ static void check_test_put(CheckTestWords *words, unsigned int word)
     words->count += 1u;
 }
 
-static int check_test_join(char *path, size_t capacity, const char *one, const char *two)
+static int check_test_join(char *path, embed_word capacity, const char *one, const char *two)
 {
     VerbaLinea formed_line_1 = mmgr_line_over(path, capacity);
     mmgr_line_put(&formed_line_1, one);
@@ -300,10 +299,11 @@ static int check_test_join(char *path, size_t capacity, const char *one, const c
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
     // a non-negative length is compared whole against the capacity
-    return (written > 0) && ((size_t)written < capacity);
+    return (written > 0) && ((embed_word)written < capacity);
 }
 
-static int check_test_sample_path(char *path, size_t capacity, const char *set, const char *sample, const char *suffix)
+static int check_test_sample_path(char *path, embed_word capacity, const char *set, const char *sample,
+                                  const char *suffix)
 {
     VerbaLinea formed_line_2 = mmgr_line_over(path, capacity);
     mmgr_line_put(&formed_line_2, set);
@@ -314,14 +314,14 @@ static int check_test_sample_path(char *path, size_t capacity, const char *set, 
     mmgr_line_put(&formed_line_2, suffix);
     (void)mmgr_line_finish(&formed_line_2);
     const int written = (int)formed_line_2.at;
-    return (written > 0) && ((size_t)written < capacity);
+    return (written > 0) && ((embed_word)written < capacity);
 }
 
 // a file of `bytes` bytes, less `short_by` from its end
-static int check_test_file(const char *path, const void *bytes, size_t length, size_t short_by)
+static int check_test_file(const char *path, const void *bytes, embed_word length, embed_word short_by)
 {
     PlatformFile *const file = platform_file_open(path, "wb");
-    const size_t remaining = (short_by < length) ? (length - short_by) : 0u;
+    const embed_word remaining = (short_by < length) ? (length - short_by) : 0u;
     const int written =
         (file != NULL) && ((remaining == 0u) || (platform_file_write_items(bytes, 1u, remaining, file) == remaining));
     const int closed = (file != NULL) && (platform_file_close(file) == 0);
@@ -351,8 +351,8 @@ typedef struct
     unsigned int voxels[4];
     unsigned int levels[12];
     int trailing;
-    size_t short_by;
-    size_t readings_short_by;
+    embed_word short_by;
+    embed_word readings_short_by;
     int no_points;
     int no_readings;
 } CheckTestPoints;
@@ -386,14 +386,14 @@ static int check_test_points_write(const char *set, const char *sample, const Ch
         return ok;
     }
     // the .points whole, in one buffer: the head, the readings, C, then the frames and a trailing word
-    const size_t capacity = (6u * 4u) + 8u + (CHECK_TEST_READINGS * 8u) + (4u * (2u + 4u + 12u + 1u));
+    const embed_word capacity = (6u * 4u) + 8u + (CHECK_TEST_READINGS * 8u) + (4u * (2u + 4u + 12u + 1u));
     unsigned char *const bytes =
         (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (bytes == NULL)
     {
         return 0;
     }
-    size_t used = 0u;
+    embed_word used = 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = points->head, .bytes = sizeof(points->head));
     used += sizeof(points->head);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[used], .src = &readings, .bytes = sizeof(readings));
@@ -577,7 +577,7 @@ static int check_test_points_case(const char *root, PointsCase which)
                mmgr_line_decimal(&formed_line_4, bits, 1u), mmgr_line_put(&formed_line_4, "\nsamples 2\na\nb\n"),
                (void)mmgr_line_finish(&formed_line_4), (int)formed_line_4.at);
     return ok && (length > 0) && check_test_join(path, sizeof(path), set, "scan.set") &&
-           check_test_file(path, text, (size_t)length, 0u);
+           check_test_file(path, text, (embed_word)length, 0u);
 }
 
 // the .links header: frames, the view, the weights 16, 1, 1 and the cost's terms
@@ -652,7 +652,7 @@ static int check_test_graph_points(const char *set, const char *sample, const un
     {
         check_test_put(&frames, 0u);
     }
-    const size_t length = 24u + 8u + (CHECK_TEST_READINGS * 8u) + ((size_t)frames.count * 4u);
+    const embed_word length = 24u + 8u + (CHECK_TEST_READINGS * 8u) + ((embed_word)frames.count * 4u);
     unsigned char *const bytes =
         (unsigned char *)platform_cell_cleared(length, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((bytes == NULL) || (frames.count > CHECK_TEST_WORDS))
@@ -662,11 +662,11 @@ static int check_test_graph_points(const char *set, const char *sample, const un
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes, .src = head, .bytes = 24u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bytes[24u + 8u + (CHECK_TEST_READINGS * 8u)], .src = frames.words,
-               .bytes = (size_t)frames.count * 4u);
+               .bytes = (embed_word)frames.count * 4u);
     char path[CHECK_TEST_PATH];
     const int ok = check_test_directory(set, sample) &&
                    check_test_sample_path(path, sizeof(path), set, sample, ".points") &&
-                   check_test_file(path, bytes, length, (size_t)short_by);
+                   check_test_file(path, bytes, length, (embed_word)short_by);
     platform_cell_released(bytes, platform_place_g_program_owner);
     return ok;
 }
@@ -675,22 +675,22 @@ static int check_test_graph_links(const char *set, const char *sample, const Che
 {
     char path[CHECK_TEST_PATH];
     return (words->count <= CHECK_TEST_WORDS) && check_test_sample_path(path, sizeof(path), set, sample, ".links") &&
-           check_test_file(path, words->words, (size_t)words->count * 4u, 0u);
+           check_test_file(path, words->words, (embed_word)words->count * 4u, 0u);
 }
 
 // a text file with one byte of it changed, a line taken off its end, a line put past it, or every LF made CR LF
-static int check_test_text(const char *path, const char *text, OutputCase which, OutputCase changes, size_t at,
+static int check_test_text(const char *path, const char *text, OutputCase which, OutputCase changes, embed_word at,
                            char becomes)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     char *const copy =
         (char *)platform_cell_taken((2u * length) + 64u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (copy == NULL)
     {
         return 0;
     }
-    size_t used = 0u;
-    for (size_t place = 0u; place < length; place += 1u)
+    embed_word used = 0u;
+    for (embed_word place = 0u; place < length; place += 1u)
     {
         if ((which == OUTPUT_CASE_CARRIAGE) && (changes == OUTPUT_CASE_CARRIAGE) && (text[place] == '\n'))
         {
@@ -798,21 +798,21 @@ static int check_test_output_case(const char *root, OutputCase which)
     // the files: a byte of a row changed in chain's first row (its x, 1 to 9), in the submission's row 9's x, or in the
     // nodes header's first character
     char path[CHECK_TEST_PATH];
-    const size_t header =
+    const embed_word header =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = CHECK_TEST_NODES_HEADER, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t nodes_at = (which == OUTPUT_CASE_NODES_HEADER)
-                                ? 0u
-                                : (header + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "chain\t0\t0\t0\t1\t",
-                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR));
+    const embed_word nodes_at = (which == OUTPUT_CASE_NODES_HEADER)
+                                    ? 0u
+                                    : (header + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "chain\t0\t0\t0\t1\t",
+                                                           .cap = PLATFORM_TEXT_TO_TERMINATOR));
     const char nodes_becomes = (which == OUTPUT_CASE_NODES_HEADER) ? 'S' : '9';
     const char *const ninth =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = CHECK_TEST_SUBMISSION, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = "9,second,node,2,0,0,1,", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    const size_t submission_at = (ninth != NULL)
-                                     ? (size_t)(ninth - CHECK_TEST_SUBMISSION) +
-                                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "9,second,node,2,0,0,1,",
-                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                                     : 0u;
+    const embed_word submission_at = (ninth != NULL)
+                                         ? (embed_word)(ninth - CHECK_TEST_SUBMISSION) +
+                                               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "9,second,node,2,0,0,1,",
+                                                          .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                                         : 0u;
     const OutputCase nodes_change = ((which == OUTPUT_CASE_NODES_DIFFER) || (which == OUTPUT_CASE_NODES_HEADER) ||
                                      (which == OUTPUT_CASE_NODES_MISSING) || (which == OUTPUT_CASE_CARRIAGE))
                                         ? which
@@ -892,7 +892,7 @@ static int check_test_beside(const char *set, const char *sample, const char *su
         check_test_put(&words, 0u);
     }
     return (words.count <= CHECK_TEST_WORDS) && check_test_sample_path(path, sizeof(path), set, sample, suffix) &&
-           check_test_file(path, words.words, (size_t)words.count * 4u, (size_t)short_by * 4u);
+           check_test_file(path, words.words, (embed_word)words.count * 4u, (embed_word)short_by * 4u);
 }
 
 // a sample's .divide: each frame pair's count and its divisions from `divisions`, four words each (check_test_beside)
@@ -935,7 +935,7 @@ static int check_test_drift(const char *set, const char *sample, const unsigned 
     }
     char path[CHECK_TEST_PATH];
     return (words.count <= CHECK_TEST_WORDS) && check_test_sample_path(path, sizeof(path), set, sample, ".drift") &&
-           check_test_file(path, words.words, (size_t)words.count * 4u, 0u);
+           check_test_file(path, words.words, (embed_word)words.count * 4u, 0u);
 }
 
 // a sample's .shape: frames, the view, the .points' limbs and `hessian_limbs`, then each frame's count, each point's
@@ -968,7 +968,7 @@ static int check_test_hessian(const char *set, const char *sample, const unsigne
     }
     char path[CHECK_TEST_PATH];
     return (words.count <= CHECK_TEST_WORDS) && check_test_sample_path(path, sizeof(path), set, sample, ".shape") &&
-           check_test_file(path, words.words, (size_t)words.count * 4u, (size_t)short_by * 4u);
+           check_test_file(path, words.words, (embed_word)words.count * 4u, (embed_word)short_by * 4u);
 }
 
 // chain's and second's .drift, .shape and .faces as worked (the head comment), chain's broken one way by the case;
@@ -1188,11 +1188,12 @@ static int check_test_divide_case(const char *root, DivideCase which)
     const int submission_length = (int)formed_line_6.at;
     char path[CHECK_TEST_PATH];
     // a non-negative length is compared whole against the capacity
-    return ok && (nodes_length > 0) && ((size_t)nodes_length < sizeof(nodes)) && (submission_length > 0) &&
-           ((size_t)submission_length < sizeof(submission)) && check_test_join(path, sizeof(path), set, "nodes.tsv") &&
-           check_test_file(path, nodes, (size_t)nodes_length, 0u) &&
+    return ok && (nodes_length > 0) && ((embed_word)nodes_length < sizeof(nodes)) && (submission_length > 0) &&
+           ((embed_word)submission_length < sizeof(submission)) &&
+           check_test_join(path, sizeof(path), set, "nodes.tsv") &&
+           check_test_file(path, nodes, (embed_word)nodes_length, 0u) &&
            check_test_join(path, sizeof(path), set, "submission.csv") &&
-           check_test_file(path, submission, (size_t)submission_length, 0u);
+           check_test_file(path, submission, (embed_word)submission_length, 0u);
 }
 
 int program_main(int count, char **arguments)

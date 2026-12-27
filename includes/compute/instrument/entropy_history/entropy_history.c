@@ -58,14 +58,15 @@ long entropy_history_ended(const EntropyHistoryProjectRequest *request, unsigned
     {
         for (unsigned long long other = 0ULL; other < one; other += 1ULL)
         {
-            history->cloud[(size_t)((one * windows) + other)] = history->cloud[(size_t)((other * windows) + one)];
+            history->cloud[(embed_word)((one * windows) + other)] =
+                history->cloud[(embed_word)((other * windows) + one)];
         }
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = history->extent, .src = request->extent, .bytes = sizeof(history->extent));
     history->windows = windows;
     history->sample = request->sample;
-    history->payload_crc = crc_words(CRC_TABLE, history->history, (size_t)(windows * voxels));
-    history->cloud_crc = crc_words(CRC_TABLE, history->cloud, (size_t)(windows * windows));
+    history->payload_crc = crc_words(CRC_TABLE, history->history, (embed_word)(windows * voxels));
+    history->cloud_crc = crc_words(CRC_TABLE, history->cloud, (embed_word)(windows * windows));
     return 0L;
 }
 
@@ -96,8 +97,8 @@ static void entropy_history_report_cloud(const EngineHistory *history)
         unsigned long long quietest = (floor == 0ULL) ? 1ULL : 0ULL;
         for (unsigned long long other = 0ULL; other < windows; other += 1ULL)
         {
-            const int better = (other != floor) && (history->cloud[(size_t)((floor * windows) + other)] <
-                                                    history->cloud[(size_t)((floor * windows) + quietest)]);
+            const int better = (other != floor) && (history->cloud[(embed_word)((floor * windows) + other)] <
+                                                    history->cloud[(embed_word)((floor * windows) + quietest)]);
             quietest = better ? other : quietest;
         }
         {
@@ -152,7 +153,7 @@ void entropy_history_report(const EngineHistory *history)
                                                 : (frames - 1ULL);
             const unsigned long long taken = last - first + 1ULL;
             unsigned long long flips = 0ULL;
-            const unsigned long long *const row = &history->history[(size_t)(window * voxels)];
+            const unsigned long long *const row = &history->history[(embed_word)(window * voxels)];
             for (unsigned long long voxel = 0ULL; voxel < voxels; voxel += 1ULL)
             {
                 flips += (row[voxel] >> (4u * (bit - 1u))) & 0xFULL;

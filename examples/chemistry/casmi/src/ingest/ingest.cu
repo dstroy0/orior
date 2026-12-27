@@ -3,8 +3,8 @@
 // ingest.cu: casmi_driver --ingest. The parquet file is a source of the engine's ingest, and its members are its
 // samples: the footer, then every leaf of every row group, as engine_source_samples lists them. engine_ingest_set seals
 // each member whole as a crystal of the set and rebuilds it against the lanes the file gave, lane for lane
-#include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/codecs/kcr/compression.h"
+#include "../../../../../includes/platform/platform.h"
 #include "../../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../../src/cu/engine/engine.h"
 #include "memoria_operor/memoria_operor.h"
@@ -75,8 +75,7 @@ int ingest_run(SimResults *results, int count, char **arguments)
         widest = (lanes > widest) ? lanes : widest;
         lanes_total += lanes;
     }
-    const unsigned long long declared =
-        (widest * sizeof(unsigned short)) + tower_reserve_bytes(widest);
+    const unsigned long long declared = (widest * sizeof(unsigned short)) + tower_reserve_bytes(widest);
     ingest_line_decimal(results, "  members: ", members);
     ingest_line_decimal(results, ", lanes ", lanes_total);
     ingest_line_decimal(results, ", the widest ", widest);
@@ -87,10 +86,10 @@ int ingest_run(SimResults *results, int count, char **arguments)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     EngineSetReport report;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = sizeof(report), .val = 0);
-    report.samples = ok ? (EngineSampleRecord *)platform_cell_cleared((size_t)members + 1u, sizeof(EngineSampleRecord),
-                                                                      platform_place_g_program_owner,
-                                                                      PLATFORM_TIER_TEMPORARY)
-                        : NULL;
+    report.samples =
+        ok ? (EngineSampleRecord *)platform_cell_cleared((embed_word)members + 1u, sizeof(EngineSampleRecord),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && (report.samples != NULL);
     const EngineIngestRequest ingest = {path, set, names, members, NULL, 0u, &error, &report};
     const long ingested = ok ? engine_ingest_set(&ingest) : ENGINE_ERROR;

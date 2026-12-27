@@ -27,11 +27,11 @@ static R2dConsoleRow *console_at(unsigned int at)
 }
 
 // The `length` bytes at `text` as the text of `row`. A text with no room for all of its bytes ends with s_cut
-static void console_written(R2dConsoleRow *row, const char *text, size_t length)
+static void console_written(R2dConsoleRow *row, const char *text, embed_word length)
 {
-    const size_t end = sizeof(s_cut) - 1u;
+    const embed_word end = sizeof(s_cut) - 1u;
     const int cut = length >= R2D_CONSOLE_BYTES;
-    const size_t bytes = cut ? (R2D_CONSOLE_BYTES - 1u - end) : length;
+    const embed_word bytes = cut ? (R2D_CONSOLE_BYTES - 1u - end) : length;
     VerbaLinea line = mmgr_line_over(row->text, R2D_CONSOLE_BYTES);
     mmgr_line_put_n(&line, text, bytes);
     mmgr_line_put(&line, cut ? s_cut : "");
@@ -43,8 +43,8 @@ static void console_written(R2dConsoleRow *row, const char *text, size_t length)
 void r2d_console_put(const R2dConsoleCfg *args)
 {
     // the text of a row is its first line, as the list of the Unity editor shows it
-    const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->text, .cap = (size_t)args->length,
-                                     .other = "\r\n", .other_cap = 2u);
+    const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->text,
+                                         .cap = (embed_word)args->length, .other = "\r\n", .other_cap = 2u);
     if (length == 0u)
     {
         return;

@@ -386,9 +386,9 @@ static unsigned int block_come(const Reddo2dSkeletonCfg *args,
     {
         return answer;
     }
-    // the tables of the lines of a text under REDDO2D_FILE_BYTES fit a size_t
+    // the tables of the lines of a text under REDDO2D_FILE_BYTES fit an embed_word
     void *const cell = g_platform_guard->temporary_buf_alloc(
-        (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), args->owner);
+        (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), args->owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;

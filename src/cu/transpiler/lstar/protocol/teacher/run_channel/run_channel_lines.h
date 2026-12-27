@@ -31,7 +31,7 @@ void run_channel_refused(RunQuestion *question, const char *message);
 
 void run_channel_ending_refused(RunQuestion *question, const InterfaceAnswer *answer);
 
-void run_channel_counted(char *text, size_t room, unsigned long long count);
+void run_channel_counted(char *text, embed_word room, unsigned long long count);
 
 void run_channel_conference_called(const RunQuestion *question, const char *how, const unsigned char *output,
                                    unsigned long long output_size);

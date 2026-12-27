@@ -43,12 +43,12 @@ static int alloc_refused(void)
     return s_allocs == s_refused;
 }
 
-static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
     return alloc_refused() ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
 }
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     return alloc_refused() ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
@@ -425,7 +425,7 @@ void test_a_script_whose_tree_passes_its_first_size_reads_again_larger(void)
     {
         mmgr_line_put(&line, "# %%\nx\n");
     }
-    const size_t size = mmgr_line_finish(&line);
+    const embed_word size = mmgr_line_finish(&line);
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = "nb:a", .path = "s.py",

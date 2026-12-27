@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // late_pass.c: the late pass (passes.h)
-#include "passes.h"
 #include "../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../vendor_bin_layouts/nvidia/sass_machine.h"
 #include "lines_written.h"
 #include "memoria_operor/memoria_operor.h"
+#include "passes.h"
 #include "runs_cases.h"
 
 // The late pass. A whole code fills a register, loads into it, and reads it as data after the longest stall,
@@ -102,7 +102,7 @@ static int khw_late_asked(const KhwPassCfg *args, const char *operation, unsigne
     for (unsigned int text = 0u; text < KHW_LATE_TEXTS; text += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_late_code[place * KHW_INSTRUCTION], .src = s_late_piece[text],
-                   .bytes = (size_t)s_late_places[text] * KHW_INSTRUCTION);
+                   .bytes = (embed_word)s_late_places[text] * KHW_INSTRUCTION);
         place += s_late_places[text];
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_late_question, .bytes = sizeof(s_late_question), .val = 0);
@@ -151,8 +151,8 @@ static int khw_late_asked(const KhwPassCfg *args, const char *operation, unsigne
 
 // The texts of the late question of the load `load` composed and assembled, with its operation in `operation` of
 // `room` bytes. The result is 1, or 0 with the reason printed
-static int khw_late_composed(const KhwPassCfg *args, const char *ruleset, size_t ruleset_size, const char *schema,
-                             size_t schema_size, unsigned int load, char *operation, size_t room)
+static int khw_late_composed(const KhwPassCfg *args, const char *ruleset, embed_word ruleset_size, const char *schema,
+                             embed_word schema_size, unsigned int load, char *operation, embed_word room)
 {
     static char s_texts[KHW_LATE_TEXTS][KHW_COMPOSED_TEXT_BYTES];
     static KhwComposedForm s_forms[KHW_LATE_FORMS + 1u];
@@ -210,8 +210,8 @@ unsigned int khw_late_queried(const KhwPassCfg *args)
         char operation[SASS_MACHINE_TOKEN];
         unsigned int late = 0u;
         unsigned int reads = 0u;
-        if (!khw_late_composed(args, (const char *)ruleset, (size_t)ruleset_size, (const char *)schema,
-                               (size_t)schema_size, load, operation, sizeof(operation)))
+        if (!khw_late_composed(args, (const char *)ruleset, (embed_word)ruleset_size, (const char *)schema,
+                               (embed_word)schema_size, load, operation, sizeof(operation)))
         {
             continue;
         }

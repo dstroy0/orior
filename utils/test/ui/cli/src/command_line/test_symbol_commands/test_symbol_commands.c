@@ -44,7 +44,7 @@ static int s_writes;
 
 static void text_kept(char *out, unsigned long long capacity, const char *text)
 {
-    VerbaLinea line = {out, (size_t)capacity, 0ULL};
+    VerbaLinea line = {out, (embed_word)capacity, 0ULL};
     mmgr_line_put(&line, text);
     (void)mmgr_line_finish(&line);
 }

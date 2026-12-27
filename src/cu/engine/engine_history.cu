@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_history.cu: the history and the public entry points
+#include "../../../includes/base/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
 #include "engine_internal.h"
-#include "../../../includes/base/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 
 static int entry_history_same(const EngineHistory *one, const EngineHistory *other)
 {
-    const size_t entries = (size_t)(one->windows * one->windows);
-    const size_t words = (size_t)(one->windows * one->extent[1] * one->extent[2] * one->extent[3]);
+    const embed_word entries = (embed_word)(one->windows * one->windows);
+    const embed_word words = (embed_word)(one->windows * one->extent[1] * one->extent[2] * one->extent[3]);
     return (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->extent, .other = other->extent,
                        .bytes = sizeof(one->extent)) == 0) &&
            (one->windows == other->windows) && entry_signum_same(&one->sample, &other->sample) &&
@@ -197,7 +197,7 @@ extern "C" long engine_entropy_cloud(const char *path, unsigned int *windows, un
     }
     *windows = (unsigned int)history.windows;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cloud, .src = history.cloud,
-               .bytes = (size_t)(history.windows * history.windows) * sizeof(unsigned long long));
+               .bytes = (embed_word)(history.windows * history.windows) * sizeof(unsigned long long));
     krep_history_release(&history);
     return 0L;
 }
@@ -235,7 +235,7 @@ extern "C" long engine_bodies_write(const char *set, const char *sample, EngineB
         return ENGINE_ERROR;
     }
     char path[ENTRY_PATH_CAPACITY];
-    table->crc = crc_words(CRC_TABLE, table->words, (size_t)(table->bodies * ENGINE_BODY_WORDS));
+    table->crc = crc_words(CRC_TABLE, table->words, (embed_word)(table->bodies * ENGINE_BODY_WORDS));
     if ((ENGINE_CHECK(engine_sample_path(path, sizeof(path), set, sample, ".bapx") != 0, sample, error,
                       ENGINE_ERROR_REQUEST) == 0) ||
         (krep_bodies_write(path, table, error) == 0))
@@ -248,13 +248,13 @@ extern "C" long engine_bodies_write(const char *set, const char *sample, EngineB
     const int ok = krep_bodies_read(path, &back, error);
     const int same =
         (ok != 0) &&
-        ENGINE_CHECK(
-            (back.bodies == table->bodies) && (back.crc == table->crc) &&
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back.frame_start, .other = table->frame_start,
-                            .bytes = (size_t)(table->frames + 1ULL) * sizeof(unsigned long long)) == 0) &&
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back.words, .other = table->words,
-                            .bytes = (size_t)(table->bodies * ENGINE_BODY_WORDS) * sizeof(unsigned long long)) == 0),
-            &back, error, ENGINE_ERROR_LOGIC);
+        ENGINE_CHECK((back.bodies == table->bodies) && (back.crc == table->crc) &&
+                         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back.frame_start, .other = table->frame_start,
+                                     .bytes = (embed_word)(table->frames + 1ULL) * sizeof(unsigned long long)) == 0) &&
+                         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back.words, .other = table->words,
+                                     .bytes = (embed_word)(table->bodies * ENGINE_BODY_WORDS) *
+                                              sizeof(unsigned long long)) == 0),
+                     &back, error, ENGINE_ERROR_LOGIC);
     krep_bodies_release(&back);
     if (same == 0)
     {

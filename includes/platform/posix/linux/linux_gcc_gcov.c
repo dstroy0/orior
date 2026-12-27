@@ -55,7 +55,7 @@ typedef struct
     char path[KERNEL_PATH_BYTES];
     int descriptor;
     int failed;
-    size_t heap_used;
+    embed_word heap_used;
     _Alignas(16) unsigned char heap[LINUX_GCC_GCOV_HEAP_BYTES];
 } LinuxGccGcovCtx;
 
@@ -66,8 +66,8 @@ static LinuxGccGcovCtx s_gcc_gcov = {.descriptor = -1};
 // `text` and then the stream's path written to the error stream, then a line end
 LINUX_GCC_GCOV_UNCOUNTED static void linux_gcc_gcov_said(const char *text)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = KERNEL_PATH_BYTES);
-    const size_t path_length =
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = KERNEL_PATH_BYTES);
+    const embed_word path_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_gcc_gcov.path, .cap = sizeof(s_gcc_gcov.path));
     (void)kernel_write(2, "coverage: ", 10u);
     (void)kernel_write(2, text, length);
@@ -76,10 +76,10 @@ LINUX_GCC_GCOV_UNCOUNTED static void linux_gcc_gcov_said(const char *text)
 }
 
 // `value` written in decimal at `at` of the path. The place after the last digit, or 0 where the path has no room
-LINUX_GCC_GCOV_UNCOUNTED static size_t linux_gcc_gcov_decimal(size_t at, unsigned long value)
+LINUX_GCC_GCOV_UNCOUNTED static embed_word linux_gcc_gcov_decimal(embed_word at, unsigned long value)
 {
     char digits[24];
-    size_t count = 0u;
+    embed_word count = 0u;
     do
     {
         // Explicit cast takes the low digit of the value, which is below ten
@@ -91,7 +91,7 @@ LINUX_GCC_GCOV_UNCOUNTED static size_t linux_gcc_gcov_decimal(size_t at, unsigne
     {
         return 0u;
     }
-    for (size_t step = 0u; step < count; step += 1u)
+    for (embed_word step = 0u; step < count; step += 1u)
     {
         s_gcc_gcov.path[at + step] = digits[count - 1u - step];
     }
@@ -107,12 +107,12 @@ LINUX_GCC_GCOV_UNCOUNTED static int linux_gcc_gcov_opened(void)
     {
         return 0;
     }
-    const size_t folder_length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_gcc_gcov.path, .src = folder,
-                                            .cap = sizeof(s_gcc_gcov.path) - LINUX_GCC_GCOV_NAME_BYTES);
+    const embed_word folder_length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_gcc_gcov.path, .src = folder,
+                                                .cap = sizeof(s_gcc_gcov.path) - LINUX_GCC_GCOV_NAME_BYTES);
     (void)kernel_mkdir(s_gcc_gcov.path, 0755u);
     s_gcc_gcov.path[folder_length] = '/';
     // Explicit cast takes the pid, which the kernel gives as a positive number
-    const size_t after_pid = linux_gcc_gcov_decimal(folder_length + 1u, (unsigned long)kernel_getpid());
+    const embed_word after_pid = linux_gcc_gcov_decimal(folder_length + 1u, (unsigned long)kernel_getpid());
     if (after_pid == 0u)
     {
         return 0;
@@ -120,13 +120,13 @@ LINUX_GCC_GCOV_UNCOUNTED static int linux_gcc_gcov_opened(void)
     s_gcc_gcov.path[after_pid] = '-';
     for (unsigned int number = 0u; number < LINUX_GCC_GCOV_NAME_TRIES; number += 1u)
     {
-        size_t end = linux_gcc_gcov_decimal(after_pid + 1u, number);
+        embed_word end = linux_gcc_gcov_decimal(after_pid + 1u, number);
         if ((end == 0u) || ((end + 6u) > sizeof(s_gcc_gcov.path)))
         {
             return 0;
         }
         const char suffix[] = ".gcfn";
-        for (size_t step = 0u; step < sizeof(suffix); step += 1u)
+        for (embed_word step = 0u; step < sizeof(suffix); step += 1u)
         {
             s_gcc_gcov.path[end + step] = suffix[step];
         }
@@ -146,7 +146,7 @@ LINUX_GCC_GCOV_UNCOUNTED static void linux_gcc_gcov_dumped(const void *bytes, un
     (void)arg;
     // Explicit cast reads the bytes to write as bytes
     const unsigned char *from = (const unsigned char *)bytes;
-    size_t left = count;
+    embed_word left = count;
     while ((left > 0u) && !s_gcc_gcov.failed)
     {
         const kernel_ssize wrote = kernel_write(s_gcc_gcov.descriptor, from, left);
@@ -156,8 +156,8 @@ LINUX_GCC_GCOV_UNCOUNTED static void linux_gcc_gcov_dumped(const void *bytes, un
             return;
         }
         // Explicit cast takes the count of a write that wrote bytes
-        from += (size_t)wrote;
-        left -= (size_t)wrote;
+        from += (embed_word)wrote;
+        left -= (embed_word)wrote;
     }
 }
 
@@ -171,7 +171,7 @@ LINUX_GCC_GCOV_UNCOUNTED static void linux_gcc_gcov_named(const char *name, void
 LINUX_GCC_GCOV_UNCOUNTED static void *linux_gcc_gcov_allocated(unsigned int length, void *arg)
 {
     (void)arg;
-    const size_t rounded = (((size_t)length) + 15u) & ~(size_t)15u;
+    const embed_word rounded = (((embed_word)length) + 15u) & ~(embed_word)15u;
     if (rounded > (LINUX_GCC_GCOV_HEAP_BYTES - s_gcc_gcov.heap_used))
     {
         return NULL;
@@ -218,7 +218,7 @@ LINUX_GCC_GCOV_UNCOUNTED void __gcov_merge_add(embed_i64 *counters, unsigned int
 }
 
 // mmap, as the top-N counters of libgcov call it. Its failure sends libgcov to the allocate call
-LINUX_GCC_GCOV_UNCOUNTED void *mmap(void *address, size_t bytes, int protection, int flags, int descriptor,
+LINUX_GCC_GCOV_UNCOUNTED void *mmap(void *address, embed_word bytes, int protection, int flags, int descriptor,
                                     kernel_offset offset)
 {
     (void)address;

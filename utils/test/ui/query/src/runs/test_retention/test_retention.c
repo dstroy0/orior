@@ -12,10 +12,10 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/develop/runs/retention_internal.h"
+#include "includes/text/messages/messages.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void kept_set_up(void);
@@ -412,13 +412,13 @@ static const MinimumSecurityGuard *pool_guard(void)
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static void *persistent_counted(size_t size, const CellOwner *owner)
+static void *persistent_counted(embed_word size, const CellOwner *owner)
 {
     s_cells += 1u;
     return (s_cells == s_refused_cell) ? NULL : pool_guard()->persistent_buf_alloc(size, owner);
 }
 
-static void *temporary_counted(size_t size, const CellOwner *owner)
+static void *temporary_counted(embed_word size, const CellOwner *owner)
 {
     s_cells += 1u;
     return (s_cells == s_refused_cell) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
@@ -504,8 +504,7 @@ static void tree_file(const char *relative)
     char path[QUERY_PATH_MAX_LEN];
     char folder[QUERY_PATH_MAX_LEN];
     (void)in_tree(relative, path);
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
+    TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "x", .size = 1ULL));
@@ -554,8 +553,8 @@ void test_the_folders_found_are_sorted_and_those_past_the_room_are_left(void)
                                       .root = s_tree, .found = s_found, .capacity = 5u));
     for (unsigned int at = 1u; at < 5u; at += 1u)
     {
-        TEST_ASSERT_TRUE(EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = s_found[at - 1u],
-                                    .other_pointer = s_found[at]) < 0);
+        TEST_ASSERT_TRUE(
+            EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = s_found[at - 1u], .other_pointer = s_found[at]) < 0);
     }
     TEST_ASSERT_EQUAL_UINT(2u,
                            EMBED_CALL(query_retention_root_found_internal.folders_with_runs, QueryRetentionRootFoundCtx,

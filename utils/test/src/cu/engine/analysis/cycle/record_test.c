@@ -67,7 +67,7 @@ static int host_run(HostResults *results, const HostProgram *program, int reuse,
     // The records last past this call, and program_main gives them back. No call below the caller holds that life:
     // the persistent tier
     unsigned int *const out =
-        (unsigned int *)platform_cell_cleared((size_t)HOST_TEST_LANES * out_limbs, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)HOST_TEST_LANES * out_limbs, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     CycleRecordHostRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
@@ -127,11 +127,10 @@ static void host_error(HostResults *results, const HostProgram *program, const u
 {
     HostLoaded loaded;
     int ok = host_load(program, 0, &loaded);
-    unsigned int *const out =
-        ok ? (unsigned int *)platform_cell_cleared((size_t)HOST_TEST_LANES * loaded.layout.out_limbs,
-                                                   sizeof(unsigned int), platform_place_g_program_owner,
-                                                   PLATFORM_TIER_TEMPORARY)
-           : NULL;
+    unsigned int *const out = ok ? (unsigned int *)platform_cell_cleared(
+                                       (embed_word)HOST_TEST_LANES * loaded.layout.out_limbs, sizeof(unsigned int),
+                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                 : NULL;
     if (ok)
     {
         CycleRecordHostRequest request;
@@ -177,7 +176,7 @@ int program_main(int argc, char **argv)
     host_check(&results,
                ran && reran &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = records, .other = reused,
-                               .bytes = (size_t)HOST_TEST_LANES * sizeof(unsigned int)) == 0),
+                               .bytes = (embed_word)HOST_TEST_LANES * sizeof(unsigned int)) == 0),
                "the reused registers write the records the unreused ones do");
     platform_cell_released(records, platform_place_g_program_owner);
     platform_cell_released(reused, platform_place_g_program_owner);
@@ -204,12 +203,10 @@ int program_main(int argc, char **argv)
     platform_cell_released(records, platform_place_g_program_owner);
     platform_cell_released(atoms[0], platform_place_g_program_owner);
 
-    unsigned int *const wide = (unsigned int *)platform_cell_taken(512u * sizeof(unsigned int),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
-    unsigned int *const narrow = (unsigned int *)platform_cell_taken(4096u * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned int *const wide = (unsigned int *)platform_cell_taken(
+        512u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const narrow = (unsigned int *)platform_cell_taken(
+        4096u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host_tables(&program, wide, narrow);
     atoms[0] = host_atoms(program.in_limbs[0], HOST_TEST_LANES);
     ran = host_run(&results, &program, 0, atoms, one_body, NULL, &records);
@@ -222,8 +219,9 @@ int program_main(int argc, char **argv)
     atoms[0] = host_atoms(program.in_limbs[0], HOST_TEST_FIRST_BODIES);
     atoms[1] = host_atoms(program.in_limbs[1], HOST_TEST_SECOND_BODIES);
     const unsigned long long bodies[2] = {HOST_TEST_FIRST_BODIES, HOST_TEST_SECOND_BODIES};
-    unsigned int *const index = (unsigned int *)platform_cell_taken(
-        (size_t)HOST_TEST_LANES * 2u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const index =
+        (unsigned int *)platform_cell_taken((embed_word)HOST_TEST_LANES * 2u * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned int lane = 0u; (index != NULL) && (lane < HOST_TEST_LANES); lane += 1u)
     {
         index[2u * lane] = host_random() % HOST_TEST_FIRST_BODIES;

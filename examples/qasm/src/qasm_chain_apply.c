@@ -178,8 +178,8 @@ long qasm_chain_expectation(const QasmChain *chain, const void *operators, void 
         int started = 0;
         for (unsigned int pair = 0u; (status == 0L) && (pair < 4u); pair += 1u)
         {
-            // the site widens to size_t exactly. Four entries a site cannot wrap an unsigned int
-            const void *const coefficient = qasm_element_at(field, operators, (4u * (size_t)site) + pair);
+            // the site widens to embed_word exactly. Four entries a site cannot wrap an unsigned int
+            const void *const coefficient = qasm_element_at(field, operators, (4u * (embed_word)site) + pair);
             if (!field->is_zero(coefficient))
             {
                 QasmMatrix term = QASM_MATRIX_EMPTY;
@@ -227,24 +227,23 @@ long qasm_chain_norm(const QasmChain *chain, void *norm, EngineError *error)
         return QASM_ERROR;
     }
     const QasmField *const field = chain->field;
-    // the sites widen to size_t exactly. Four entries a site cannot wrap an unsigned int
-    const size_t count = 4u * (size_t)chain->sites;
-    unsigned char *const identities =
-        (unsigned char *)platform_cell_cleared(count, field->element_bytes, platform_place_g_program_owner,
-                                               PLATFORM_TIER_TEMPORARY);
+    // the sites widen to embed_word exactly. Four entries a site cannot wrap an unsigned int
+    const embed_word count = 4u * (embed_word)chain->sites;
+    unsigned char *const identities = (unsigned char *)platform_cell_cleared(
+        count, field->element_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (QASM_CHECK(identities != NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
     }
     long status = 0L;
-    for (size_t index = 0u; (status == 0L) && (index < count); index += 1u)
+    for (embed_word index = 0u; (status == 0L) && (index < count); index += 1u)
     {
         // the diagonal of each site's 2 x 2 is its entries 0 and 3
         const int diagonal = ((index % 4u) == 0u) || ((index % 4u) == 3u);
         status = field->copy(diagonal ? field->one : field->zero, &identities[index * field->element_bytes], error);
     }
     status = (status == 0L) ? qasm_chain_expectation(chain, identities, norm, error) : status;
-    for (size_t index = 0u; index < count; index += 1u)
+    for (embed_word index = 0u; index < count; index += 1u)
     {
         field->release(&identities[index * field->element_bytes]);
     }
@@ -284,32 +283,31 @@ long qasm_chain_seal(const QasmChain *chain, unsigned char *signum, EngineError 
     {
         return QASM_ERROR;
     }
-    size_t total = 0u;
+    embed_word total = 0u;
     for (unsigned int tensor = 0u; tensor < (2u * chain->sites); tensor += 1u)
     {
         const QasmMatrix *const matrix = &chain->tensors[tensor];
-        // the rows widen to size_t exactly. The product cannot wrap an unsigned int
-        const size_t count = (size_t)matrix->rows * matrix->columns;
-        for (size_t index = 0u; index < count; index += 1u)
+        // the rows widen to embed_word exactly. The product cannot wrap an unsigned int
+        const embed_word count = (embed_word)matrix->rows * matrix->columns;
+        for (embed_word index = 0u; index < count; index += 1u)
         {
             total += qasm_number_bytes(&((const QasmNumber *)(const void *)matrix->elements)[index], NULL);
         }
     }
     // a chain whose every bond fell to rank 0 contains no entries and seals an empty stream, as the Python digests one
-    unsigned char *const bytes =
-        (unsigned char *)platform_cell_taken((total > 0u) ? total : 1u, platform_place_g_program_owner,
-                                             PLATFORM_TIER_TEMPORARY);
+    unsigned char *const bytes = (unsigned char *)platform_cell_taken(
+        (total > 0u) ? total : 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (QASM_CHECK(bytes != NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
     }
-    size_t at = 0u;
+    embed_word at = 0u;
     for (unsigned int tensor = 0u; tensor < (2u * chain->sites); tensor += 1u)
     {
         const QasmMatrix *const matrix = &chain->tensors[tensor];
-        // the rows widen to size_t exactly. The product cannot wrap an unsigned int
-        const size_t count = (size_t)matrix->rows * matrix->columns;
-        for (size_t index = 0u; index < count; index += 1u)
+        // the rows widen to embed_word exactly. The product cannot wrap an unsigned int
+        const embed_word count = (embed_word)matrix->rows * matrix->columns;
+        for (embed_word index = 0u; index < count; index += 1u)
         {
             at += qasm_number_bytes(&((const QasmNumber *)(const void *)matrix->elements)[index], &bytes[at]);
         }

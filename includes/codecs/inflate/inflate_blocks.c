@@ -37,7 +37,7 @@ static int inflate_stored(InflateStream *stream)
     if (count != 0ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->out + stream->written, .src = stream->in + stream->at,
-                   .bytes = (size_t)count);
+                   .bytes = (embed_word)count);
     }
     stream->at += count;
     stream->written += count;
@@ -180,7 +180,7 @@ static long long inflate_error(const EngineBytesRequest *request, unsigned long 
 {
     if (touched != 0ULL)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (size_t)touched, .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (embed_word)touched, .val = 0);
     }
     return ENGINE_BYTES_ERROR;
 }

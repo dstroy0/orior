@@ -462,14 +462,14 @@ static inline int twister_open(SimResults *results, TwisterSet *set, const unsig
     }
     sim_check(results, ok, "the six record programs of the twister imprint, arrange and load");
     // The set lasts past this call until twister_close. No call below the caller holds that life: the persistent tier
-    set->place = (unsigned long long *)platform_cell_cleared((size_t)count, sizeof(unsigned long long),
+    set->place = (unsigned long long *)platform_cell_cleared((embed_word)count, sizeof(unsigned long long),
                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    set->host_index = (unsigned int *)platform_cell_taken((size_t)(words * 3ULL * 4ULL), platform_place_g_program_owner,
-                                                          PLATFORM_TIER_PERSISTENT);
-    set->host_out = (unsigned int *)platform_cell_taken((size_t)(count * 4ULL * 4ULL), platform_place_g_program_owner,
-                                                        PLATFORM_TIER_PERSISTENT);
-    set->host_requests = (unsigned int *)platform_cell_taken(
-        (size_t)(count * 2ULL * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    set->host_index = (unsigned int *)platform_cell_taken((embed_word)(words * 3ULL * 4ULL),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    set->host_out = (unsigned int *)platform_cell_taken((embed_word)(count * 4ULL * 4ULL),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    set->host_requests = (unsigned int *)platform_cell_taken((embed_word)(count * 2ULL * 4ULL),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ok =
         ok && (set->place != NULL) && (set->host_index != NULL) && (set->host_out != NULL) &&
         (set->host_requests != NULL) &&
@@ -592,7 +592,7 @@ static inline int twister_below(SimResults *results, TwisterSet *set, const unsi
                                 unsigned long long count, const unsigned int *bounds, unsigned int *draws)
 {
     unsigned int *const pending = (unsigned int *)platform_cell_taken(
-        (size_t)((count + 1ULL) * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)((count + 1ULL) * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = pending != NULL;
     unsigned long long open = 0ULL;
     for (unsigned long long one = 0ULL; ok && (one < count); one += 1ULL)
@@ -683,15 +683,12 @@ static inline int twister_shuffle_each(SimResults *results, TwisterSet *set, con
                                        unsigned int stride, unsigned int *orders)
 {
     const unsigned long long count = set->count;
-    unsigned int *const which = (unsigned int *)platform_cell_taken((size_t)(count * 4ULL),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY);
-    unsigned int *const bounds = (unsigned int *)platform_cell_taken((size_t)(count * 4ULL),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
-    unsigned int *const draws = (unsigned int *)platform_cell_taken((size_t)(count * 4ULL),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY);
+    unsigned int *const which = (unsigned int *)platform_cell_taken(
+        (embed_word)(count * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const bounds = (unsigned int *)platform_cell_taken(
+        (embed_word)(count * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const draws = (unsigned int *)platform_cell_taken(
+        (embed_word)(count * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (which != NULL) && (bounds != NULL) && (draws != NULL);
     unsigned int longest = 0u;
     for (unsigned long long one = 0ULL; ok && (one < count); one += 1ULL)
@@ -742,7 +739,7 @@ static inline int twister_shuffle_each(SimResults *results, TwisterSet *set, con
 static inline int twister_shuffle(SimResults *results, TwisterSet *set, unsigned int length, unsigned int *orders)
 {
     unsigned int *const lengths = (unsigned int *)platform_cell_taken(
-        (size_t)((set->count + 1ULL) * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)((set->count + 1ULL) * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = lengths != NULL;
     for (unsigned long long one = 0ULL; ok && (one < set->count); one += 1ULL)
     {

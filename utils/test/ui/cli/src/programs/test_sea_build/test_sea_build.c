@@ -180,7 +180,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -443,8 +443,8 @@ void test_a_blob_or_node_that_cannot_be_read_or_a_copy_that_fails_makes_none(voi
     s_copy_goes = 0;
     s_printed[0] = '\0';
     TEST_ASSERT_FALSE(built(s_main, s_output, 0));
-    TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_printed, .cap = POOL_BYTES, .other = "fuse", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NULL(
+        cellul.find(&(CatenaFinitaCfg){.src = s_printed, .cap = POOL_BYTES, .other = "fuse", .other_cap = POOL_BYTES}));
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_sea_owner));
 }
 

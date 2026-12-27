@@ -87,7 +87,7 @@ struct EmitLine
 };
 
 // a line over the terminated text in `text` of `room` bytes, which goes on after what the text holds
-static VerbaLinea emit_after(char *text, size_t room)
+static VerbaLinea emit_after(char *text, embed_word room)
 {
     VerbaLinea line = mmgr_line_over(text, room);
     line.at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = room);
@@ -95,7 +95,7 @@ static VerbaLinea emit_after(char *text, size_t room)
 }
 
 // `from` put after what `to` holds, cut where the room ends
-static void emit_add(char *to, size_t room, const char *from)
+static void emit_add(char *to, embed_word room, const char *from)
 {
     VerbaLinea line = emit_after(to, room);
     mmgr_line_put(&line, from);
@@ -103,7 +103,7 @@ static void emit_add(char *to, size_t room, const char *from)
 }
 
 // `length` bytes of `from` put after what `to` holds, cut where the room ends
-static void emit_add_n(char *to, size_t room, const char *from, size_t length)
+static void emit_add_n(char *to, embed_word room, const char *from, embed_word length)
 {
     VerbaLinea line = emit_after(to, room);
     (void)mmgr_line_put_n(&line, from, length);
@@ -111,7 +111,7 @@ static void emit_add_n(char *to, size_t room, const char *from, size_t length)
 }
 
 // `from` as the whole of `to`
-static void emit_set(char *to, size_t room, const char *from)
+static void emit_set(char *to, embed_word room, const char *from)
 {
     to[0] = '\0';
     emit_add(to, room, from);
@@ -128,19 +128,20 @@ static int emit_has(const char *text, const char *needle)
 }
 
 // the place of `needle` in the terminated `text` from `from`, or `none` where it is not there
-static size_t emit_place(const char *text, const char *needle, size_t from, size_t none)
+static embed_word emit_place(const char *text, const char *needle, embed_word from, embed_word none)
 {
     const char *const found =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &text[from], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = needle, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
     // a found needle lies at or past its search's start
-    return (found != NULL) ? (size_t)(found - text) : none;
+    return (found != NULL) ? (embed_word)(found - text) : none;
 }
 
 // 1 where the terminated `text` begins with `prefix`
 static int emit_begins(const char *text, const char *prefix)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = prefix, .bytes = length) == 0;
 }
 
@@ -155,17 +156,17 @@ static const char s_emit_white[] = " \t\n\r";
 
 // The end of the last run of bytes outside `set` in the `length` bytes at `text`, or 0 where every byte is in `set`.
 // The walk jumps from run to run
-static size_t emit_end_outside(const char *text, size_t length, const char *set)
+static embed_word emit_end_outside(const char *text, embed_word length, const char *set)
 {
-    size_t end = 0u;
-    size_t at = 0u;
+    embed_word end = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
-        const size_t run =
+        const embed_word run =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .other = set);
         at += run;
         end = (run != 0u) ? at : end;
-        const size_t inside =
+        const embed_word inside =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .other = set);
         at += inside;
         if ((run == 0u) && (inside == 0u))
@@ -178,17 +179,17 @@ static size_t emit_end_outside(const char *text, size_t length, const char *set)
 
 // The `length` bytes of `text` into `plain` with their whitespace run together, and their closing semicolon and the
 // spaces around it gone. The text ends at a byte 0, and the walk jumps from run to run
-static void emit_plain(const char *text, size_t length, char *plain, size_t room)
+static void emit_plain(const char *text, embed_word length, char *plain, embed_word room)
 {
     const char *const zero = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .bytes = length, .val = 0);
     // a byte 0 lies within the text
-    const size_t size = (zero != NULL) ? (size_t)(zero - text) : length;
+    const embed_word size = (zero != NULL) ? (embed_word)(zero - text) : length;
     VerbaLinea line = mmgr_line_over(plain, room);
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < size)
     {
         at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[at], .cap = size - at, .other = s_emit_white);
-        const size_t run =
+        const embed_word run =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .cap = size - at, .other = s_emit_white);
         if (run == 0u)
         {
@@ -198,14 +199,14 @@ static void emit_plain(const char *text, size_t length, char *plain, size_t room
         (void)mmgr_line_put_n(&line, &text[at], run);
         at += run;
     }
-    const size_t end = mmgr_line_finish(&line);
+    const embed_word end = mmgr_line_finish(&line);
     plain[emit_end_outside(plain, end, "; ")] = '\0';
 }
 
 // the place of `needle` in the `length` bytes of `text` from `from`, or `length` where it is not there
-static size_t emit_find_n(const char *text, size_t length, const char *needle, size_t from)
+static embed_word emit_find_n(const char *text, embed_word length, const char *needle, embed_word from)
 {
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((from > length) || (size > (length - from)))
     {
         return length;
@@ -217,14 +218,14 @@ static size_t emit_find_n(const char *text, size_t length, const char *needle, s
     const char *const found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &text[from], .cap = length - from,
                                          .other = needle, .other_cap = size, .ci = EMBED_FALSE);
     // a found needle lies within the text, at or past `from`
-    return (found != NULL) ? (size_t)(found - text) : length;
+    return (found != NULL) ? (embed_word)(found - text) : length;
 }
 
 // the hexadecimal word in the `length` bytes of `text` after `from`, written as 0x in a block comment; 0 where there is
 // none
-static int emit_word(const char *text, size_t length, size_t from, unsigned long long *word)
+static int emit_word(const char *text, embed_word length, embed_word from, unsigned long long *word)
 {
-    const size_t at = emit_find_n(text, length, "/* 0x", from);
+    const embed_word at = emit_find_n(text, length, "/* 0x", from);
     if (at == length)
     {
         return 0;
@@ -235,7 +236,7 @@ static int emit_word(const char *text, size_t length, size_t from, unsigned long
 
 // The file at `path` read whole into a cell of the temporary tier, terminated, and its bytes into `size`. The caller
 // gives the cell back before its work ends. NULL where the file does not read
-static char *emit_file_read(const char *path, size_t *size)
+static char *emit_file_read(const char *path, embed_word *size)
 {
     unsigned long long bytes = 0ULL;
     char *const text =
@@ -250,19 +251,19 @@ static char *emit_file_read(const char *path, size_t *size)
         return NULL;
     }
     text[read] = '\0';
-    // a file read whole is at max what a size_t counts
-    *size = (size_t)read;
+    // a file read whole is at max what an embed_word counts
+    *size = (embed_word)read;
     return text;
 }
 
 // the end of the line at `at` in the `size` bytes of `text`: its newline, or `size`
-static size_t emit_line_end(const char *text, size_t size, size_t at)
+static embed_word emit_line_end(const char *text, embed_word size, embed_word at)
 {
     const char *const newline =
         (at < size) ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[at], .bytes = size - at, .val = '\n')
                     : NULL;
     // a found newline lies within the text, at or past `at`
-    return (newline != NULL) ? (size_t)(newline - text) : ((at < size) ? size : at);
+    return (newline != NULL) ? (embed_word)(newline - text) : ((at < size) ? size : at);
 }
 
 // NVIDIA's listing read into its instructions, `*count` of them. Each is an address and text with its low word, and
@@ -272,25 +273,25 @@ static size_t emit_line_end(const char *text, size_t size, size_t at)
 static const void *emit_listing(const char *path, unsigned long long *count)
 {
     *count = 0ULL;
-    size_t size = 0u;
+    embed_word size = 0u;
     char *const file = emit_file_read(path, &size);
     // one line past the count of the newlines, each newline found with a jump from the one before it
     unsigned long long lines = 1ULL;
-    for (size_t at = (file != NULL) ? emit_line_end(file, size, 0u) : size; at < size;
+    for (embed_word at = (file != NULL) ? emit_line_end(file, size, 0u) : size; at < size;
          at = emit_line_end(file, size, at + 1u))
     {
         lines += 1ULL;
     }
     const void *const read =
         (file != NULL) ? platform_movable_taken(lines * sizeof(EmitLine), platform_place_g_program_owner) : NULL;
-    for (size_t at = 0u; (read != NULL) && (at < size);)
+    for (embed_word at = 0u; (read != NULL) && (at < size);)
     {
-        const size_t end = emit_line_end(file, size, at);
+        const embed_word end = emit_line_end(file, size, at);
         const char *const line = &file[at];
-        const size_t length = end - at;
+        const embed_word length = end - at;
         at = end + 1u;
-        const size_t open = emit_find_n(line, length, "/*", 0u);
-        const size_t close = (open == length) ? length : emit_find_n(line, length, "*/", open);
+        const embed_word open = emit_find_n(line, length, "/*", 0u);
+        const embed_word close = (open == length) ? length : emit_find_n(line, length, "*/", open);
         if ((close == length) || (line[open + 2u] == ' '))
         {
             continue;
@@ -298,14 +299,14 @@ static const void *emit_listing(const char *path, unsigned long long *count)
         // the instruction made here, and written into the cell at its place once its high word reads
         EmitLine one{};
         one.address = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = &line[open + 2u], .end = NULL, .base = 16);
-        const size_t text_end = emit_find_n(line, length, ";", close);
+        const embed_word text_end = emit_find_n(line, length, ";", close);
         emit_plain(&line[close + 2u], text_end - close - 2u, one.text, sizeof(one.text));
         if (!emit_word(line, length, close, &one.low))
         {
             continue;
         }
         // the next line carries the high word, and the read goes on past it
-        const size_t next_end = (at < size) ? emit_line_end(file, size, at) : size;
+        const embed_word next_end = (at < size) ? emit_line_end(file, size, at) : size;
         const int high = (at < size) && emit_word(&file[at], next_end - at, 0u, &one.high);
         at = (at < size) ? (next_end + 1u) : at;
         if ((high != 0) && platform_movable_written(read, *count * sizeof(EmitLine), &one, sizeof(one)))
@@ -329,13 +330,13 @@ static unsigned int emit_tag(const EmitLine *line)
 // a line's operands split at their commas into `operands`, its operation and guard dropped; their count
 static unsigned int emit_operands(const char *text, EmitName *operands)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     unsigned int count = 0u;
-    size_t at = (text[0] == '@') ? (emit_place(text, " ", 0u, length) + 1u) : 0u;
+    embed_word at = (text[0] == '@') ? (emit_place(text, " ", 0u, length) + 1u) : 0u;
     at = (at <= length) ? emit_place(text, " ", at, length) : length;
     while ((at < length) && (count < EMIT_OPERANDS_MAX))
     {
-        const size_t comma = emit_place(text, ",", at + 1u, length);
+        const embed_word comma = emit_place(text, ",", at + 1u, length);
         emit_plain(&text[at + 1u], comma - at - 1u, operands[count].text, sizeof(operands[count].text));
         count += 1u;
         at = comma;
@@ -503,7 +504,7 @@ static void emit_bits_apart(unsigned long long nvidia_low, unsigned long long nv
     {
         if ((bit % 8) == 7)
         {
-            const size_t before = numbers.at;
+            const embed_word before = numbers.at;
             // Explicit cast widens a bit number of 0 to 127 to the unsigned word of the writer
             mmgr_line_decimal(&numbers, (embed_u64)bit, 1u);
             while ((numbers.at - before) < 9u)
@@ -544,14 +545,14 @@ static const char *emit_hex(unsigned long long value, unsigned int width, EmitNa
 // count
 static unsigned int emit_modifiers(const char *text, EmitName *modifiers)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t begin = (text[0] == '@') ? (emit_place(text, " ", 0u, length) + 1u) : 0u;
-    const size_t end = (begin <= length) ? emit_place(text, " ", begin, length) : length;
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word begin = (text[0] == '@') ? (emit_place(text, " ", 0u, length) + 1u) : 0u;
+    const embed_word end = (begin <= length) ? emit_place(text, " ", begin, length) : length;
     unsigned int count = 0u;
-    size_t dot = emit_find_n(text, end, ".", begin);
+    embed_word dot = emit_find_n(text, end, ".", begin);
     while ((dot < end) && (count < EMIT_OPERANDS_MAX))
     {
-        const size_t next = emit_find_n(text, end, ".", dot + 1u);
+        const embed_word next = emit_find_n(text, end, ".", dot + 1u);
         modifiers[count].text[0] = '\0';
         emit_add_n(modifiers[count].text, sizeof(modifiers[count].text), &text[dot + 1u], next - dot - 1u);
         count += 1u;
@@ -635,7 +636,7 @@ static EmitQuestion s_questions[EMIT_QUESTIONS_MAX];
 struct EmitCells
 {
     const char *cell[8];
-    size_t length[8];
+    embed_word length[8];
     unsigned int count;
 };
 
@@ -644,14 +645,14 @@ struct EmitCells
 // name one fixed beside its field, or one of whose values answered otherwise, gives none
 static void emit_unread_read(const char *path, const SassMachine *machine)
 {
-    size_t size = 0u;
+    embed_word size = 0u;
     char *const file = emit_file_read(path, &size);
     unsigned int questions = 0u;
-    for (size_t at = 0u; (file != NULL) && (at < size);)
+    for (embed_word at = 0u; (file != NULL) && (at < size);)
     {
-        const size_t end = emit_line_end(file, size, at);
+        const embed_word end = emit_line_end(file, size, at);
         const char *const line = &file[at];
-        const size_t length = end - at;
+        const embed_word length = end - at;
         at = end + 1u;
         // Explicit cast reads the byte as its code point
         if ((length < 3u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = "| ", .bytes = 2u) != 0) ||
@@ -660,9 +661,9 @@ static void emit_unread_read(const char *path, const SassMachine *machine)
             continue;
         }
         EmitCells cells = {};
-        for (size_t from = 2u; (from < length) && (cells.count < 8u);)
+        for (embed_word from = 2u; (from < length) && (cells.count < 8u);)
         {
-            const size_t bar = emit_find_n(line, length, " |", from);
+            const embed_word bar = emit_find_n(line, length, " |", from);
             if (bar == length)
             {
                 break;
@@ -688,8 +689,8 @@ static void emit_unread_read(const char *path, const SassMachine *machine)
         }
         EmitQuestion *const question = &s_questions[number - 1u];
         const char *const bits = cells.cell[2];
-        const size_t bits_length = cells.length[2];
-        const size_t dash = emit_find_n(bits, bits_length, "-", 0u);
+        const embed_word bits_length = cells.length[2];
+        const embed_word dash = emit_find_n(bits, bits_length, "-", 0u);
         question->instruction[0] = '\0';
         if (cells.length[1] >= 2u)
         {
@@ -702,7 +703,7 @@ static void emit_unread_read(const char *path, const SassMachine *machine)
                              : (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = bits + dash + 1u,
                                                         .end = NULL, .base = 10);
         static const char s_printed[] = ", as printed";
-        const size_t printed_length = sizeof(s_printed) - 1u;
+        const embed_word printed_length = sizeof(s_printed) - 1u;
         const int as_printed =
             (cells.length[5] > printed_length) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = cells.cell[5] + cells.length[5] - printed_length,
@@ -734,27 +735,27 @@ static void emit_unread_read(const char *path, const SassMachine *machine)
 // no more than EMIT_UNREAD_FORMS_WIDEST bits whose every value answered alike is one, keyed by the form the row names
 static void emit_unread_forms_read(const char *path, const SassMachine *machine)
 {
-    size_t size = 0u;
+    embed_word size = 0u;
     char *const file = emit_file_read(path, &size);
-    for (size_t at = 0u; (file != NULL) && (at < size);)
+    for (embed_word at = 0u; (file != NULL) && (at < size);)
     {
-        const size_t end = emit_line_end(file, size, at);
+        const embed_word end = emit_line_end(file, size, at);
         const char *const line = &file[at];
-        const size_t length = end - at;
+        const embed_word length = end - at;
         at = end + 1u;
         if ((length < 3u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = "| `", .bytes = 3u) != 0))
         {
             continue;
         }
         EmitCells cells = {};
-        size_t from = 1u;
-        for (size_t bar = emit_find_n(line, length, "|", from); bar < length;
+        embed_word from = 1u;
+        for (embed_word bar = emit_find_n(line, length, "|", from); bar < length;
              bar = emit_find_n(line, length, "|", from))
         {
             // the cell between the bars, the spaces at either end cut
-            const size_t first =
+            const embed_word first =
                 from + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &line[from], .cap = bar - from, .other = " ");
-            const size_t last = first + emit_end_outside(&line[first], bar - first, " ");
+            const embed_word last = first + emit_end_outside(&line[first], bar - first, " ");
             if (cells.count < 8u)
             {
                 cells.cell[cells.count] = &line[first];
@@ -767,8 +768,8 @@ static void emit_unread_forms_read(const char *path, const SassMachine *machine)
         {
             continue;
         }
-        const size_t dash = emit_find_n(cells.cell[2], cells.length[2], "-", 0u);
-        const size_t of = emit_find_n(cells.cell[5], cells.length[5], " of ", 0u);
+        const embed_word dash = emit_find_n(cells.cell[2], cells.length[2], "-", 0u);
+        const embed_word of = emit_find_n(cells.cell[5], cells.length[5], " of ", 0u);
         if ((dash == cells.length[2]) || (of == cells.length[5]))
         {
             continue;
@@ -815,7 +816,7 @@ static int emit_unread(const SassForm *form, unsigned int bit)
 // NVIDIA's text in `text` written again in ours. The listing prints no descriptor on a memory operand whose bit 101 is
 // clear, and the field contains the kernel's descriptor register all the same. The code writes each such operand of a
 // form that reads one as term[URn], the register the kernel loaded
-static void emit_our_text(char *text, size_t room, const SassMachine *machine)
+static void emit_our_text(char *text, embed_word room, const SassMachine *machine)
 {
     if (s_descriptor.text[0] == '\0')
     {
@@ -833,8 +834,8 @@ static void emit_our_text(char *text, size_t room, const SassMachine *machine)
                                       (form->run[number].last == 101u));
         }
         const char *const operand = parts.operand[place];
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = room);
-        const size_t at = emit_place(text, operand, 0u, length);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = room);
+        const embed_word at = emit_place(text, operand, 0u, length);
         if ((parts.type[place] == SASS_OPERAND_ADDRESS) && displayed && (operand[0] == '[') && (at != length))
         {
             char ours[EMIT_LINE_BYTES] = {0};
@@ -981,8 +982,8 @@ static void emit_instruction(unsigned int block, const EmitLine *line, const Sas
     // A branch's target is the address its text names. The listing prints it bare and our assembler reads a bare
     // number as the immediate itself. The text goes to the assembler as a label, `(0x...), and the address is the
     // label's. The assembler counts the label from the instruction after the branch
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line->text, .cap = sizeof(line->text));
-    const size_t branch = emit_place(line->text, "BRA 0x", 0u, length);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line->text, .cap = sizeof(line->text));
+    const embed_word branch = emit_place(line->text, "BRA 0x", 0u, length);
     const unsigned long long target =
         (branch == length)
             ? 0ULL
@@ -1233,9 +1234,10 @@ static void emit_error(unsigned int block, unsigned int count, const SassMachine
     EMIT_SET(where, "P0");
     if ((guard != nullptr) && (guard->text[0] == '@'))
     {
-        const size_t skip = (guard->text[1] == '!') ? 2u : 1u;
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = guard->text, .cap = sizeof(guard->text));
-        const size_t space = emit_place(guard->text, " ", 0u, length);
+        const embed_word skip = (guard->text[1] == '!') ? 2u : 1u;
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = guard->text, .cap = sizeof(guard->text));
+        const embed_word space = emit_place(guard->text, " ", 0u, length);
         where.text[0] = '\0';
         emit_add_n(where.text, sizeof(where.text), guard->text + skip, (space > skip) ? (space - skip) : 0u);
     }
@@ -1294,8 +1296,8 @@ static void emit_jump(unsigned int block, unsigned int count, const SassMachine 
         emit_row(block, precept, "", "", "", "", "", "loop_back_if", "NVIDIA's block contains no guarded branch");
         return;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = guard->text, .cap = sizeof(guard->text));
-    const size_t space = emit_place(guard->text, " ", 0u, length);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = guard->text, .cap = sizeof(guard->text));
+    const embed_word space = emit_place(guard->text, " ", 0u, length);
     EmitName where = {{0}};
     emit_add_n(where.text, sizeof(where.text), guard->text + 1u, (space > 1u) ? (space - 1u) : 0u);
     EmitText written = {{0}};
@@ -1702,7 +1704,7 @@ static int emit_record(const char *path, const char *listing)
     mmgr_line_put(line, "|---|---|---|---|---|---|---|---|---|\n");
     const unsigned long long table_size = platform_text_size(&s_table);
     const char *const table = platform_text_bytes(&s_table);
-    (void)mmgr_line_put_n(line, (table != NULL) ? table : "", (size_t)((table != NULL) ? table_size : 0ULL));
+    (void)mmgr_line_put_n(line, (table != NULL) ? table : "", (embed_word)((table != NULL) ? table_size : 0ULL));
     // every row whose operation bits are apart, NVIDIA's encoding and ours bit by bit, bit 127 first
     mmgr_line_put(line, "\n## Bits apart\n\n");
     mmgr_line_put(line, "Each instruction whose operation bits are apart from NVIDIA's, both encodings bit by bit with "
@@ -1710,7 +1712,7 @@ static int emit_record(const char *path, const char *listing)
                         "bit apart.\n");
     const unsigned long long bits_size = platform_text_size(&s_bits);
     const char *const bits = platform_text_bytes(&s_bits);
-    (void)mmgr_line_put_n(line, (bits != NULL) ? bits : "", (size_t)((bits != NULL) ? bits_size : 0ULL));
+    (void)mmgr_line_put_n(line, (bits != NULL) ? bits : "", (embed_word)((bits != NULL) ? bits_size : 0ULL));
     const unsigned long long record_size = platform_text_size(&s_record);
     const char *const record = platform_text_bytes(&s_record);
     if ((record == NULL) || (qry_member_written(path, record, record_size) == 0ULL))
@@ -1791,12 +1793,12 @@ int program_main(int count, char **arguments)
         EmitLine line{};
         (void)platform_movable_read(lines, at * sizeof(EmitLine), &line, sizeof(line));
         const char *const text = line.text;
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(line.text));
-        const size_t uniform = emit_place(text, "ULDC.64 UR", 0u, length);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(line.text));
+        const embed_word uniform = emit_place(text, "ULDC.64 UR", 0u, length);
         if ((uniform != length) && emit_has(text, "c[0x0][0x118]"))
         {
-            const size_t name = uniform + 8u;
-            const size_t comma = emit_place(text, ",", name, length);
+            const embed_word name = uniform + 8u;
+            const embed_word comma = emit_place(text, ",", name, length);
             s_descriptor.text[0] = '\0';
             emit_add_n(s_descriptor.text, sizeof(s_descriptor.text), &text[name], comma - name);
         }

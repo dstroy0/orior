@@ -56,7 +56,7 @@ struct ClimbMachine
     unsigned int **resident_bundle_end;
     unsigned int **resident_contact_start;
     unsigned int **resident_contacts;
-    size_t run_capacity;
+    embed_word run_capacity;
     unsigned int *run_start;
     unsigned int *run_length;
     unsigned int *run_leaf;
@@ -67,7 +67,7 @@ struct ClimbMachine
     unsigned int *row_counts;
     unsigned int *device_row_counts;
     unsigned int *device_row_offsets;
-    size_t unsorted_capacity;
+    embed_word unsorted_capacity;
     unsigned int *device_unsorted_start;
     unsigned int *device_unsorted_length;
     unsigned int *device_unsorted_leaf;
@@ -79,10 +79,10 @@ struct ClimbMachine
     // them after it
     PlatformArray pending;
     unsigned int pending_count;
-    size_t side_capacity;
+    embed_word side_capacity;
     unsigned int *side_residents;
     unsigned int *device_side_residents;
-    size_t climber_capacity;
+    embed_word climber_capacity;
     unsigned int *climber_side;
     unsigned int *climber_peak;
     unsigned int *climber_entry_start;
@@ -97,7 +97,7 @@ struct ClimbMachine
     int *device_centers;
     unsigned int *device_active;
     unsigned int *device_landed;
-    size_t entry_capacity;
+    embed_word entry_capacity;
     unsigned int *entry_first;
     unsigned int *entry_end;
     unsigned int *entry_climber;
@@ -289,7 +289,7 @@ int machine_filled(void *cell, unsigned long long words, unsigned int value);
 
 // A host cell and a device cell of `bytes` bytes each, in place of the cells at `host` and `device`. 1, or 0 where
 // either take fails
-int machine_grow(void **host, void **device, size_t bytes);
+int machine_grow(void **host, void **device, embed_word bytes);
 
 extern "C" int climb_machine_run(ClimbMachine *machine);
 

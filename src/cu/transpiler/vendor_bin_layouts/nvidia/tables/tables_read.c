@@ -140,7 +140,7 @@ static void judgment_put(unsigned long long low, unsigned long long high, const 
     if (judgment->failed != NULL)
     {
         char failed[161];
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = judgment->failed, .cap = sizeof(failed) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = failed, .src = judgment->failed, .bytes = length);
         failed[length] = '\0';
@@ -166,8 +166,8 @@ static int judged_printed(const TablesSet *set, const unsigned char *pairs, unsi
         return 1;
     }
     unsigned long long at = 0ULL;
-    // the room of a line is below the size of the text, which a size_t counts
-    while (line_read(pairs, size, &at, line, (size_t)room))
+    // the room of a line is below the size of the text, which an embed_word counts
+    while (line_read(pairs, size, &at, line, (embed_word)room))
     {
         const char *end = NULL;
         const unsigned long long low =
@@ -212,8 +212,8 @@ static int encodings_printed(const TablesSet *set, const unsigned char *pairs, u
         return 1;
     }
     unsigned long long at = 0ULL;
-    // the room of a line is below the size of the text, which a size_t counts
-    while (line_read(pairs, size, &at, line, (size_t)room))
+    // the room of a line is below the size of the text, which an embed_word counts
+    while (line_read(pairs, size, &at, line, (embed_word)room))
     {
         const char *end = NULL;
         const unsigned long long low =
@@ -298,11 +298,11 @@ int program_main(int count, char **words)
         return 2;
     }
     // the instruction set read once, through the run where the run holds it, as measuring_stick_query.c reads
-    // it. A file that the process holds in one cell has a size that a size_t counts
+    // it. A file that the process holds in one cell has a size that an embed_word counts
     const unsigned char *text = NULL;
     unsigned long long size = 0ULL;
     TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
-    if (!qry_member_file_blob(words[1], &text, &size) || !tables_set_read(&set, text, (size_t)size) ||
+    if (!qry_member_file_blob(words[1], &text, &size) || !tables_set_read(&set, text, (embed_word)size) ||
         (set.count == 0u))
     {
         {

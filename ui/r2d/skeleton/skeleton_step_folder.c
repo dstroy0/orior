@@ -242,7 +242,8 @@ int skeleton_step_folder_written(const SkeletonStepCfg *args)
 void skeleton_step_folder_path_picked(const SkeletonStepCfg *args)
 {
     char name[REDDO2D_CHAIN_BYTES];
-    const size_t length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = args->path, .cap = sizeof(name));
+    const embed_word length =
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = args->path, .cap = sizeof(name));
     name[(length != 0u) ? (length - 1u) : 0u] = '\0';
     const unsigned int row = SKELETON_READ_FOUND(r2d_skeleton_tree_find.foldered, .kind = args->records, .name = name);
     skeleton_step_tree_deselected_called(
@@ -327,7 +328,7 @@ unsigned int skeleton_step_folder_skins_copied(const SkeletonStepCfg *args)
                                                 : NULL;
     char (*const names)[REDDO2D_CHAIN_BYTES] =
         (nodes != NULL)
-            ? g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * REDDO2D_CHAIN_BYTES, g_skeleton_owner)
+            ? g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * REDDO2D_CHAIN_BYTES, g_skeleton_owner)
             : NULL;
     // each copy moves the places of the skins, and the names stay
     for (unsigned int at = 0u; (names != NULL) && (at < count); at += 1u)
@@ -337,7 +338,7 @@ unsigned int skeleton_step_folder_skins_copied(const SkeletonStepCfg *args)
                    .src = (row < args->owns->tree->rows) ? args->owns->tree->tree[row].name : "",
                    .cap = REDDO2D_CHAIN_BYTES);
     }
-    const size_t strip = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = from, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word strip = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = from, .cap = REDDO2D_CHAIN_BYTES);
     unsigned int copies = 0u;
     for (unsigned int at = 0u; (names != NULL) && (at < count); at += 1u)
     {
@@ -521,7 +522,8 @@ unsigned int skeleton_step_files_images_dropped(const SkeletonStepCfg *args)
     {
         return 0u;
     }
-    const char **const words = g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(char *), g_skeleton_owner);
+    const char **const words =
+        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(char *), g_skeleton_owner);
     if (words == NULL)
     {
         return 0u;
@@ -694,7 +696,7 @@ unsigned int skeleton_step_replace_selected_called(const SkeletonStepCfg *args)
         return 0u;
     }
     unsigned int *const nodes = g_platform_guard->temporary_buf_alloc(
-        ((size_t)args->state->replace->matches.count + 1u) * sizeof(unsigned int), g_skeleton_owner);
+        ((embed_word)args->state->replace->matches.count + 1u) * sizeof(unsigned int), g_skeleton_owner);
     if (nodes == NULL)
     {
         return 0u;

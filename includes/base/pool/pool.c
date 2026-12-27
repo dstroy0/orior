@@ -244,8 +244,8 @@ static void pool_telemetry_log_run(void)
     unsigned long long touches = 0ULL;
     for (embed_word row = 0u; row <= POOL_TOUCH_ROWS; row += 1u)
     {
-        size_t id = 0u;
-        size_t passes = 0u;
+        embed_word id = 0u;
+        embed_word passes = 0u;
         if (mmgr_movable_touches(record, row, &id, &passes))
         {
             touches += (unsigned long long)passes;
@@ -296,13 +296,13 @@ static void pool_telemetry_log_run(void)
     static unsigned long long s_pool_telemetry_passes[POOL_TOUCH_ROWS + 1u];
     for (embed_word row = 0u; row <= POOL_TOUCH_ROWS; row += 1u)
     {
-        size_t id = 0u;
-        size_t passes = 0u;
+        embed_word id = 0u;
+        embed_word passes = 0u;
         if (mmgr_movable_touches(record, row, &id, &passes) &&
             ((unsigned long long)passes != s_pool_telemetry_passes[row]))
         {
             s_pool_telemetry_passes[row] = (unsigned long long)passes;
-            const int named = (id >= 1u) && (id <= (size_t)count);
+            const int named = (id >= 1u) && (id <= (embed_word)count);
             line.at = 0ULL;
             mmgr_line_put(&line, named ? owners[id - 1u].name : "other");
             mmgr_line_ch(&line, ' ');

@@ -24,7 +24,7 @@
 #define SPINE_VERSION_FIRST SPINE_VERSION(3u, 5u)
 #define SPINE_VERSION_LAST SPINE_VERSION(4u, 3u)
 
-// The count of the rows of a static table. The cast narrows a size_t, and no table of the import holds 100 rows
+// The count of the rows of a static table. The cast narrows an embed_word, and no table of the import holds 100 rows
 #define SPINE_ROWS(rows_) (unsigned int)(sizeof(rows_) / sizeof((rows_)[0]))
 
 // A bone, a `slot` or a constraint of Spine. It holds its name in Spine and its chain in the text. It holds its place

@@ -117,7 +117,7 @@ typedef struct
 // 1 where the word is the text `text`
 EMBED_INLINE int font_word_is(const FontReadCtx *args)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = FONT_PROGRAM_STATEMENT);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = FONT_PROGRAM_STATEMENT);
     return (args->word->length == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->word->text, .other = args->text, .bytes = length) == 0);
 }
@@ -1311,7 +1311,7 @@ EMBED_INLINE unsigned int font_pass(const FontReadCtx *args)
     for (unsigned long long at = 0ULL; at < size;)
     {
         const char *const newline =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = (size_t)(size - at), .byte = '\n');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = (embed_word)(size - at), .byte = '\n');
         // the newline, where found, lies inside the text
         const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - text) : size;
         reader->line += 1u;
@@ -1410,7 +1410,7 @@ typedef struct
     void *dst;
     void *scratch;
     unsigned int count;
-    size_t size;
+    embed_word size;
     int (*order)(const void *left, const void *right);
 } FontSortCtx;
 EMBED_INLINE unsigned int font_sorted_twice(const FontSortCtx *args)
@@ -1460,7 +1460,7 @@ EMBED_INLINE void font_categories_resolved(const FontReadCtx *args)
         while (dot != NULL)
         {
             // the dot lies inside the name, and the bytes from it to the end become 0
-            const size_t cut = (size_t)(dot - parent.name);
+            const embed_word cut = (embed_word)(dot - parent.name);
             EMBED_CALL(memor.set, MemoriaCfg, .dst = parent.name + cut, .val = 0, .bytes = FONT_PROGRAM_NAME - cut);
             const unsigned int found = EMBED_CALL(font_key_found, FontKeyCtx, .keys = program->by_category,
                                                   .count = program->categories, .sought = &parent);
@@ -1649,7 +1649,7 @@ unsigned int font_program_read(const FontProgramCfg *args)
         return FONT_TOO_LARGE;
     }
     if ((args->text[args->size] != '\0') ||
-        (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = (size_t)args->size) != args->size))
+        (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = (embed_word)args->size) != args->size))
     {
         return FONT_NOT_TEXT;
     }

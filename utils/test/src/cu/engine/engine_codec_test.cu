@@ -5,9 +5,9 @@
 // reads it back and verifies it. The proof of the set verifies the crystal again from the disk. The load must give
 // the samples back. The bits of a lattice of ints must equal the bits of the host's tower and the crystal's code
 #include "../../../../../includes/codecs/kcr/compression.h"
+#include "../../../../../includes/platform/platform.h"
 #include "../../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../../src/cu/engine/engine.h"
-#include "../../../../../includes/platform/platform.h"
 
 #include "../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -48,8 +48,10 @@ static unsigned int codec_test_check(int held, const char *what)
 // `top`, then `name`, into `out`: 1, or 0 where the path passes the room
 static int codec_test_path(char *out, const char *top, const char *name)
 {
-    const size_t top_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word top_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word name_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((top_length + name_length + 1u) > CODEC_TEST_PATH)
     {
         return 0;
@@ -77,8 +79,8 @@ static int codec_test_npy_written(const char *path, const unsigned short *lanes)
     }
     const int ok = (platform_file_write_items(magic, 1u, sizeof(magic), file) == sizeof(magic)) &&
                    (platform_file_write_items(header, 1u, sizeof(header), file) == sizeof(header)) &&
-                   (platform_file_write_items(lanes, sizeof(unsigned short), (size_t)CODEC_TEST_LANES, file) ==
-                    (size_t)CODEC_TEST_LANES);
+                   (platform_file_write_items(lanes, sizeof(unsigned short), (embed_word)CODEC_TEST_LANES, file) ==
+                    (embed_word)CODEC_TEST_LANES);
     return (platform_file_close(file) == 0) && ok;
 }
 
@@ -88,15 +90,15 @@ static long codec_test_bits_host(const int *values, const unsigned long long ext
 {
     const unsigned int place = platform_place_g_program_owner;
     int *const coefficients =
-        (int *)platform_cell_taken((size_t)CODEC_TEST_LANES * sizeof(int), place, PLATFORM_TIER_TEMPORARY);
-    int *const scratch = (int *)platform_cell_taken((size_t)tower_host_scratch_ints(extent) * sizeof(int), place,
+        (int *)platform_cell_taken((embed_word)CODEC_TEST_LANES * sizeof(int), place, PLATFORM_TIER_TEMPORARY);
+    int *const scratch = (int *)platform_cell_taken((embed_word)tower_host_scratch_ints(extent) * sizeof(int), place,
                                                     PLATFORM_TIER_TEMPORARY);
     long answer = -1L;
     unsigned int floors = 0u;
     if ((coefficients != NULL) && (scratch != NULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = coefficients, .src = values,
-                   .bytes = (size_t)CODEC_TEST_LANES * sizeof(int));
+                   .bytes = (embed_word)CODEC_TEST_LANES * sizeof(int));
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
         unsigned long long chunks = 0ULL;
@@ -144,11 +146,10 @@ int program_main(int argc, char **argv)
         return 1;
     }
     const unsigned int place = platform_place_g_program_owner;
-    unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken((size_t)CODEC_TEST_LANES * sizeof(unsigned short), place,
-                                              PLATFORM_TIER_TEMPORARY);
+    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
+        (embed_word)CODEC_TEST_LANES * sizeof(unsigned short), place, PLATFORM_TIER_TEMPORARY);
     int *const values =
-        (int *)platform_cell_taken((size_t)CODEC_TEST_LANES * sizeof(int), place, PLATFORM_TIER_TEMPORARY);
+        (int *)platform_cell_taken((embed_word)CODEC_TEST_LANES * sizeof(int), place, PLATFORM_TIER_TEMPORARY);
     if ((lanes == NULL) || (values == NULL))
     {
         return 1;
@@ -197,7 +198,7 @@ int program_main(int argc, char **argv)
         loaded && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = extent, .other = wanted, .bytes = sizeof(extent)) == 0) &&
             (volume != NULL) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = volume, .other = lanes,
-                        .bytes = (size_t)CODEC_TEST_LANES * sizeof(unsigned short)) == 0),
+                        .bytes = (embed_word)CODEC_TEST_LANES * sizeof(unsigned short)) == 0),
         "the load gives back the samples that went in");
     platform_cell_released(volume, place);
 
@@ -214,7 +215,7 @@ int program_main(int argc, char **argv)
             (view.element_bytes == 2u) && (view.element_type == ENGINE_ELEMENT_UNSIGNED) &&
             (view.count == CODEC_TEST_LANES) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.elements, .other = lanes,
-                        .bytes = (size_t)CODEC_TEST_LANES * sizeof(unsigned short)) == 0),
+                        .bytes = (embed_word)CODEC_TEST_LANES * sizeof(unsigned short)) == 0),
         "the view gives the .npy's array back: its axes, its sizes, its element and its samples");
     if (viewed)
     {
@@ -228,8 +229,8 @@ int program_main(int argc, char **argv)
     unsigned long long bits = 0ULL;
     unsigned long long bits_host = 1ULL;
     failed += codec_test_check((engine_lattice_bits(values, wanted, &bits, &error) == 0L) &&
-                                   (codec_test_bits_host(values, wanted, &bits_host) == 0L) &&
-                                   (bits == bits_host) && (bits != 0ULL),
+                                   (codec_test_bits_host(values, wanted, &bits_host) == 0L) && (bits == bits_host) &&
+                                   (bits != 0ULL),
                                "the bits of a lattice of ints equal the host's tower and the crystal's code");
 
     platform_cell_released(values, place);

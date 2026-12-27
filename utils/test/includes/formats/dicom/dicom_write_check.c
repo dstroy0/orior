@@ -111,7 +111,7 @@ static unsigned long long put_element(unsigned char *at, unsigned int group, uns
     {
         put_word(at + 6u, even, 2u);
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + head, .src = value, .bytes = (size_t)length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + head, .src = value, .bytes = (embed_word)length);
     if (even != length)
     {
         at[head + length] = pad;
@@ -273,7 +273,7 @@ static unsigned long long check_encapsulated(const CheckSeries *series, unsigned
         const unsigned long long length = ((fragment + 1u) == series->fragments) ? (stream_bytes - taken) : share;
         put_word(at + put, 0xE000FFFEULL, 4u);
         put_word(at + put + 4u, length, 4u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + put + 8u, .src = stream + taken, .bytes = (size_t)length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + put + 8u, .src = stream + taken, .bytes = (embed_word)length);
         put += 8ULL + length;
         taken += length;
     }
@@ -363,10 +363,11 @@ static unsigned long long check_zip(const char *series_name)
         put_word(s_zip + at + 22u, s_member_bytes[slice], 4u);
         put_word(s_zip + at + 26u, name_length, 2u);
         put_word(s_zip + at + 28u, 0ULL, 2u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_zip + at + 30u, .src = s_names[slice], .bytes = (size_t)name_length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_zip + at + 30u, .src = s_names[slice],
+                   .bytes = (embed_word)name_length);
         at += 30ULL + name_length;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_zip + at, .src = s_members[slice],
-                   .bytes = (size_t)s_member_bytes[slice]);
+                   .bytes = (embed_word)s_member_bytes[slice]);
         at += s_member_bytes[slice];
     }
     const unsigned long long directory = at;
@@ -385,7 +386,8 @@ static unsigned long long check_zip(const char *series_name)
         put_word(s_zip + at + 30u, 0ULL, 8u);
         put_word(s_zip + at + 38u, 0ULL, 4u);
         put_word(s_zip + at + 42u, local[slice], 4u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_zip + at + 46u, .src = s_names[slice], .bytes = (size_t)name_length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_zip + at + 46u, .src = s_names[slice],
+                   .bytes = (embed_word)name_length);
         at += 46ULL + name_length;
     }
     put_word(s_zip + at, 0x06054B50ULL, 4u);
@@ -418,7 +420,7 @@ static unsigned int check_named(const char *name, unsigned long long length)
         const unsigned long long own =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_names[slice], .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if ((own == length) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_names[slice], .other = name, .bytes = (size_t)length) == 0))
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_names[slice], .other = name, .bytes = (embed_word)length) == 0))
         {
             return slice;
         }
@@ -489,7 +491,7 @@ static void check_series(const CheckSeries *series, const char *folder)
                                                      s_rebuilt, sizeof(s_rebuilt), &error);
         same += ((slice < CHECK_SLICES) && (written == (long long)s_member_bytes[slice]) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_members[slice],
-                             .bytes = (size_t)written) == 0) &&
+                             .bytes = (embed_word)written) == 0) &&
                  (zip_crc32(s_rebuilt, (unsigned long long)written) == side.member_crc[leaf]))
                     ? 1u
                     : 0u;

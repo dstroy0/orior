@@ -249,7 +249,7 @@ int dicom_zip_has_member(const EngineIngestTools *tools, const char *path, const
         }
         // the member's bytes end with this pass of the loop: a cell of the temporary tier
         unsigned char *const member_bytes = (unsigned char *)platform_cell_taken(
-            (size_t)entry.uncompressed + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            (embed_word)entry.uncompressed + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         const int read = (member_bytes != NULL) && (zip_member_read(tools, path, archive, &entry, member_bytes,
                                                                     entry.uncompressed, &probe) != ZIP_ERROR);
         const int preamble_valid = read && (entry.uncompressed >= (DICOM_PREAMBLE + 4ULL)) &&
@@ -373,7 +373,7 @@ static unsigned long long dicom_frame_part(const DicomSlice *slice, unsigned cha
         put += dicom_number_put(out + put, length);
         at += length + 8ULL;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = slice->recipe, .bytes = (size_t)slice->recipe_bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = slice->recipe, .bytes = (embed_word)slice->recipe_bytes);
     return put + slice->recipe_bytes;
 }
 
@@ -385,13 +385,13 @@ static int dicom_frame_decoded(DicomSlice *slice, unsigned char *pixels, EngineE
     const unsigned int word_bytes = slice->bits_allocated / 8u;
     // the stream and the narrow words end with this call: cells of the temporary tier
     unsigned char *const stream = (unsigned char *)platform_cell_taken(
-        (size_t)slice->stream_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)slice->stream_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const narrow = (unsigned char *)platform_cell_taken(
-        (size_t)slice_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)slice_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // A recipe holds the stream's bytes outside its segments, and its exceptions. Twice the stream and a page give the
     // record room for any stream of a frame. The slice keeps it as long as the resident: the persistent tier
     const unsigned long long recipe_capacity = (2ULL * slice->stream_bytes) + 4096ULL;
-    slice->recipe = (unsigned char *)platform_cell_taken((size_t)recipe_capacity, platform_place_g_program_owner,
+    slice->recipe = (unsigned char *)platform_cell_taken((embed_word)recipe_capacity, platform_place_g_program_owner,
                                                          PLATFORM_TIER_PERSISTENT);
     int ok = DICOM_CHECK((stream != NULL) && (narrow != NULL) && (slice->recipe != NULL), slice, error,
                          ENGINE_ERROR_RESOURCE);
@@ -456,26 +456,26 @@ static int dicom_side_fill(EngineSideBytes *side, EngineError *error)
     // The ingest that asks for the side gives it back before its call returns. It outlasts this call, and so it is on
     // the persistent tier
     side->pixel_at =
-        (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->pixel_stored =
-        (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->byte_start =
-        (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    side->bytes = (unsigned char *)platform_cell_taken((size_t)byte_total + 1u, platform_place_g_program_owner,
+    side->bytes = (unsigned char *)platform_cell_taken((embed_word)byte_total + 1u, platform_place_g_program_owner,
                                                        PLATFORM_TIER_PERSISTENT);
     side->name_start =
-        (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->names =
-        (char *)platform_cell_taken((size_t)named + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        (char *)platform_cell_taken((embed_word)named + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->member_crc =
-        (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->member_bytes =
-        (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)resident->count + 1u, sizeof(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!DICOM_CHECK((side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
                          (side->bytes != NULL) && (side->name_start != NULL) && (side->names != NULL) &&
@@ -500,15 +500,16 @@ static int dicom_side_fill(EngineSideBytes *side, EngineError *error)
         side->pixel_at[place] = split;
         side->pixel_stored[place] = slice->pixel_stored;
         side->byte_start[place] = byte_at;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes + byte_at, .src = slice->member, .bytes = (size_t)split);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes + byte_at, .src = slice->member,
+                   .bytes = (embed_word)split);
         byte_at += split;
         byte_at += framed ? dicom_frame_part(slice, side->bytes + byte_at) : 0ULL;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes + byte_at, .src = slice->member + after,
-                   .bytes = (size_t)(slice->member_bytes - after));
+                   .bytes = (embed_word)(slice->member_bytes - after));
         byte_at += slice->member_bytes - after;
         side->name_start[place] = name_at;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->names + name_at, .src = slice->name,
-                   .bytes = (size_t)slice->name_length);
+                   .bytes = (embed_word)slice->name_length);
         name_at += slice->name_length;
         side->member_crc[place] = slice->member_crc;
         side->member_bytes[place] = slice->member_bytes;
@@ -563,7 +564,7 @@ long long dicom_read(const EngineArrayRead *request)
         else
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pixels, .src = slice->member + slice->pixel_at,
-                       .bytes = (size_t)slice_bytes);
+                       .bytes = (embed_word)slice_bytes);
         }
         if (slice->pixel_representation != 0u)
         {
@@ -595,11 +596,12 @@ static unsigned long long dicom_padded_end(const unsigned char *value, unsigned 
     while (trimmed != 0ULL)
     {
         // Explicit casts read the length of the value as a count in memory, and its bytes as text
-        trimmed = EMBED_CALL(memor.run_last, MemoriaCfg, .src = value + from, .bytes = (size_t)(end - from), .val = 0u);
+        trimmed =
+            EMBED_CALL(memor.run_last, MemoriaCfg, .src = value + from, .bytes = (embed_word)(end - from), .val = 0u);
         end -= trimmed;
         const unsigned long long spaces =
             EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = (const char *)value + from,
-                       .cap = (size_t)(end - from), .other = " ");
+                       .cap = (embed_word)(end - from), .other = " ");
         end -= spaces;
         trimmed += spaces;
     }
@@ -611,7 +613,7 @@ static int dicom_decimal_parse(const unsigned char *text, unsigned long long len
 {
     // Explicit casts read the bytes of the element as its text, and its length as a count in memory
     unsigned long long at =
-        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)text, .cap = (size_t)length, .other = " ");
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)text, .cap = (embed_word)length, .other = " ");
     const unsigned long long end = dicom_padded_end(text, at, length);
     int negative = 0;
     if ((at < end) && ((text[at] == '+') || (text[at] == '-')))
@@ -797,7 +799,7 @@ static unsigned long long dicom_uid_part_end(const unsigned char *uid, unsigned 
                                              unsigned long long length)
 {
     const void *const dot =
-        EMBED_CALL(memor.chr, MemoriaCfg, .src = &uid[from], .bytes = (size_t)(length - from), .val = '.');
+        EMBED_CALL(memor.chr, MemoriaCfg, .src = &uid[from], .bytes = (embed_word)(length - from), .val = '.');
     return (dot != NULL) ? (unsigned long long)((const unsigned char *)dot - uid) : length;
 }
 
@@ -806,7 +808,8 @@ static unsigned long long dicom_uid_part_end(const unsigned char *uid, unsigned 
 static unsigned long long dicom_uid_zeros(const unsigned char *uid, unsigned long long from, unsigned long long end)
 {
     const unsigned long long room = ((end - from) > 1ULL) ? ((end - from) - 1ULL) : 0ULL;
-    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)&uid[from], .cap = (size_t)room, .other = "0");
+    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)&uid[from], .cap = (embed_word)room,
+                      .other = "0");
 }
 
 static int dicom_uid_compare(const unsigned char *left, unsigned long long left_length, const unsigned char *right,
@@ -826,9 +829,10 @@ static int dicom_uid_compare(const unsigned char *left, unsigned long long left_
         {
             return (one_span < other_span) ? -1 : 1;
         }
-        const embed_iword differ = (one_span != 0ULL) ? EMBED_CALL(memor.cmp, MemoriaCfg, .src = left + one,
-                                                                   .other = right + other, .bytes = (size_t)one_span)
-                                                      : 0;
+        const embed_iword differ = (one_span != 0ULL)
+                                       ? EMBED_CALL(memor.cmp, MemoriaCfg, .src = left + one, .other = right + other,
+                                                    .bytes = (embed_word)one_span)
+                                       : 0;
         if (differ != 0)
         {
             return (differ < 0) ? -1 : 1;
@@ -870,7 +874,7 @@ static int dicom_order_slices(const void *left, const void *right)
     }
     const unsigned long long shorter = (one->name_length < other->name_length) ? one->name_length : other->name_length;
     const embed_iword named =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name, .bytes = (size_t)shorter);
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name, .bytes = (embed_word)shorter);
     if (named != 0)
     {
         return (named < 0) ? -1 : 1;
@@ -1023,7 +1027,7 @@ static const char dicom_lossless[] = "1.2.840.10008.1.2.4.57";
 
 static const char dicom_lossless_first_order[] = "1.2.840.10008.1.2.4.70";
 
-static int dicom_syntax_is(const unsigned char *value, unsigned long long end, const char *syntax, size_t bytes)
+static int dicom_syntax_is(const unsigned char *value, unsigned long long end, const char *syntax, embed_word bytes)
 {
     return (end == (unsigned long long)(bytes - 1u)) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = value, .other = syntax, .bytes = bytes - 1u) == 0);
@@ -1344,7 +1348,7 @@ static void dicom_fragments_joined(const DicomSlice *slice, unsigned char *out)
     {
         const unsigned long long length =
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = slice->member + at - 4ULL, .width = MMGR_ENDIAN_32);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = slice->member + at, .bytes = (size_t)length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = slice->member + at, .bytes = (embed_word)length);
         put += length;
         at += length + 8ULL;
     }
@@ -1369,8 +1373,9 @@ static void dicom_resident_release(void)
 static int dicom_prefix_length(const unsigned char *name, unsigned long long length, unsigned long long *prefix)
 {
     // Explicit casts read the name's bytes as its text, and its length as a count in memory
-    const unsigned long long last = length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg,
-                                                        .src = (const char *)name, .cap = (size_t)length, .other = "/");
+    const unsigned long long last =
+        length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = (const char *)name, .cap = (embed_word)length,
+                            .other = "/");
     *prefix = last;
     return (last != 0ULL) ? 1 : 0;
 }
@@ -1405,14 +1410,14 @@ static int dicom_gather(const EngineIngestTools *tools, const char *path, const 
     // The describe keeps the resident for the read of the same series after it, across both calls. No call holds that
     // life, and so the resident goes on the persistent tier. The entries and the errors end with this call: cells of
     // the temporary tier
-    resident->slices = (DicomSlice *)platform_cell_cleared((size_t)count + 1u, sizeof(DicomSlice),
+    resident->slices = (DicomSlice *)platform_cell_cleared((embed_word)count + 1u, sizeof(DicomSlice),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     resident->order = (unsigned long long *)platform_cell_cleared(
-        (size_t)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        (embed_word)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ZipEntry *const entries = (ZipEntry *)platform_cell_cleared(
-        (size_t)count + 1u, sizeof(ZipEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)count + 1u, sizeof(ZipEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EngineError *const errors = (EngineError *)platform_cell_cleared(
-        (size_t)count + 1u, sizeof(EngineError), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)count + 1u, sizeof(EngineError), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!DICOM_CHECK((resident->slices != NULL) && (resident->order != NULL) && (entries != NULL) && (errors != NULL),
                      &resident->slices, error, ENGINE_ERROR_RESOURCE))
     {
@@ -1438,18 +1443,18 @@ static int dicom_gather(const EngineIngestTools *tools, const char *path, const 
             series = entry.name;
             series_length = prefix;
         }
-        ok = DICOM_CHECK(
-            named && (prefix == series_length) &&
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry.name, .other = series, .bytes = (size_t)prefix) == 0),
-            entry.name, error, ENGINE_ERROR_REQUEST);
+        ok = DICOM_CHECK(named && (prefix == series_length) &&
+                             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry.name, .other = series,
+                                         .bytes = (embed_word)prefix) == 0),
+                         entry.name, error, ENGINE_ERROR_REQUEST);
         DicomSlice *const slice = ok ? &resident->slices[resident->count] : NULL;
         if (!ok)
         {
             continue;
         }
-        slice->member = (unsigned char *)platform_cell_taken((size_t)entry.uncompressed + 1u,
+        slice->member = (unsigned char *)platform_cell_taken((embed_word)entry.uncompressed + 1u,
                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-        slice->name = (char *)platform_cell_taken((size_t)entry.name_length + 1u, platform_place_g_program_owner,
+        slice->name = (char *)platform_cell_taken((embed_word)entry.name_length + 1u, platform_place_g_program_owner,
                                                   PLATFORM_TIER_PERSISTENT);
         entries[resident->count] = entry;
         resident->count += 1ULL;
@@ -1458,7 +1463,8 @@ static int dicom_gather(const EngineIngestTools *tools, const char *path, const 
         {
             continue;
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slice->name, .src = entry.name, .bytes = (size_t)entry.name_length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slice->name, .src = entry.name,
+                   .bytes = (embed_word)entry.name_length);
         slice->name[entry.name_length] = '\0';
         slice->name_length = entry.name_length;
         slice->member_crc = entry.crc;
@@ -1491,9 +1497,9 @@ static int dicom_gather_file(const EngineIngestTools *tools, const char *path, E
 {
     DicomResident *const resident = &s_dicom_resident;
     const long long size = tools->size(path);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     // the name starts after the path's last slash or backslash
-    const size_t name_at =
+    const embed_word name_at =
         length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = path, .cap = length, .other = "/\\");
     // The describe keeps the resident for the read of the same file after it, across both calls. No call holds that
     // life, and so the resident goes on the persistent tier
@@ -1510,16 +1516,16 @@ static int dicom_gather_file(const EngineIngestTools *tools, const char *path, E
         resident->count = 1ULL;
         slice->member_bytes = (unsigned long long)size;
         slice->name_length = (unsigned long long)(length - name_at);
-        slice->member = (unsigned char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner,
+        slice->member = (unsigned char *)platform_cell_taken((embed_word)size + 1u, platform_place_g_program_owner,
                                                              PLATFORM_TIER_PERSISTENT);
-        slice->name = (char *)platform_cell_taken((size_t)slice->name_length + 1u, platform_place_g_program_owner,
+        slice->name = (char *)platform_cell_taken((embed_word)slice->name_length + 1u, platform_place_g_program_owner,
                                                   PLATFORM_TIER_PERSISTENT);
         ok = DICOM_CHECK((slice->member != NULL) && (slice->name != NULL), slice, error, ENGINE_ERROR_RESOURCE);
     }
     if (ok)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slice->name, .src = path + name_at,
-                   .bytes = (size_t)slice->name_length);
+                   .bytes = (embed_word)slice->name_length);
         slice->name[slice->name_length] = '\0';
         EngineFileRange range;
         range.path = path;
@@ -1588,11 +1594,11 @@ static int dicom_sort(EngineError *error)
     s_dicom_keyed = resident->keyed;
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
-        void *const sort_room = platform_cell_taken((unsigned long long)((size_t)resident->count) *
+        void *const sort_room = platform_cell_taken((unsigned long long)((embed_word)resident->count) *
                                                         (unsigned long long)(sizeof(unsigned long long)),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = resident->order, .bytes = sizeof(unsigned long long),
-                         .scratch = sort_room, .count = (size_t)resident->count, .order = dicom_order_slices);
+                         .scratch = sort_room, .count = (embed_word)resident->count, .order = dicom_order_slices);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
     s_dicom_sorting = NULL;
@@ -1678,14 +1684,14 @@ static int dicom_frame_written(const DicomSlice *head, const unsigned char *part
     const unsigned long long element_bytes = pixel_bytes / word_bytes;
     // the words and the stream end with this call: cells of the temporary tier
     unsigned char *const words = (unsigned char *)platform_cell_taken(
-        (size_t)pixel_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)pixel_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const stream = (unsigned char *)platform_cell_taken(
-        (size_t)stream_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)stream_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = DICOM_CHECK((words != NULL) && (stream != NULL), part, error, ENGINE_ERROR_RESOURCE) &&
              DICOM_CHECK(region <= room, part, error, ENGINE_ERROR_REQUEST);
     if (ok)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = words, .src = pixels, .bytes = (size_t)pixel_bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = words, .src = pixels, .bytes = (embed_word)pixel_bytes);
         if (head->pixel_representation != 0u)
         {
             dicom_fields_raised(head, words);
@@ -1717,7 +1723,7 @@ static int dicom_frame_written(const DicomSlice *head, const unsigned char *part
                              .width = MMGR_ENDIAN_32);
             put += 8ULL;
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = stream + taken, .bytes = (size_t)length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = stream + taken, .bytes = (embed_word)length);
         put += length;
         taken += length;
     }
@@ -1748,7 +1754,7 @@ static long long dicom_member_framed(const EngineSideBytes *side, unsigned long 
     }
     const unsigned long long after_at = at + part_bytes;
     const unsigned long long after = kept - after_at;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = bytes, .bytes = (size_t)before);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = bytes, .bytes = (embed_word)before);
     // the words of the slice come from the elements before its pixel data, which the bytes before the frame hold.
     // The parse stops at the pixel data element's header. It measures a stated length against the member's whole
     // bytes, the room that `out` holds
@@ -1769,7 +1775,8 @@ static long long dicom_member_framed(const EngineSideBytes *side, unsigned long 
     {
         return -1LL;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + before + region, .src = bytes + after_at, .bytes = (size_t)after);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + before + region, .src = bytes + after_at,
+               .bytes = (embed_word)after);
     // the parse of the member gives its fragments again where the read found them
     DicomSlice slice;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &slice, .bytes = sizeof(slice), .val = 0);
@@ -1812,13 +1819,13 @@ long long dicom_member_write(const EngineSideBytes *side, unsigned long long lea
     const unsigned char *const bytes = side->bytes + start;
     if (stored)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = bytes, .bytes = (size_t)whole);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = bytes, .bytes = (embed_word)whole);
         return (long long)whole;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = bytes, .bytes = (size_t)before);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + before, .src = pixels, .bytes = (size_t)pixel_bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = bytes, .bytes = (embed_word)before);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + before, .src = pixels, .bytes = (embed_word)pixel_bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + before + pixel_bytes, .src = bytes + before,
-               .bytes = (size_t)(kept - before));
+               .bytes = (embed_word)(kept - before));
     // The parse of the member gives its words again, from the side bytes before its pixels. Its pixels must lie where
     // the read found them and be as many as the slice's
     DicomSlice slice;

@@ -86,7 +86,7 @@ EMBED_INLINE void cli_records(const GitListsCtx *args)
     {
         // the record's separator, else the end of the output
         const char *const separator =
-            (const char *)memor.chr(&(MemoriaCfg){.src = record, .bytes = (size_t)(end - record), .val = 0x1eu});
+            (const char *)memor.chr(&(MemoriaCfg){.src = record, .bytes = (embed_word)(end - record), .val = 0x1eu});
         const char *const stop = (separator != NULL) ? separator : end;
         const char *const next = stop + 1;
         record += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = record, .at = 0ULL,
@@ -133,7 +133,7 @@ static void cli_elsewhere_each(const IdWhenCreatedCfg *args)
     {
         // the field's separator, else the end of the output
         const char *const separator = (const char *)memor.chr(&(MemoriaCfg){
-            .src = message, .bytes = (size_t)((args->made + args->created_length) - message), .val = 0x1fu});
+            .src = message, .bytes = (embed_word)((args->made + args->created_length) - message), .val = 0x1fu});
         message = (separator != NULL) ? separator : (args->made + args->created_length);
         message += (message < (args->made + args->created_length)) ? 1 : 0;
     }

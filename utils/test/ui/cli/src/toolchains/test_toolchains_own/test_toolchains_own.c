@@ -132,7 +132,7 @@ static int registry_set_given(const ErrMsgNameCtx *args)
 }
 
 static const ErrMsgNameNs s_test_registry_set = {.registry_set_user_value = registry_set_given,
-                                                    .unmount = command_line_unmount};
+                                                 .unmount = command_line_unmount};
 
 static void announce_given(void)
 {
@@ -178,8 +178,7 @@ static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
         (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_toolchains_owner);
     TEST_ASSERT_NOT_NULL(tokens);
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json_out,
-                                .nodes_max = tokens_max + 1u, .text_max = size + 1ULL,
-                                .owner = g_toolchains_owner));
+                                .nodes_max = tokens_max + 1u, .text_max = size + 1ULL, .owner = g_toolchains_owner));
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
@@ -187,8 +186,8 @@ static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
                    .text = s_manifest, .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
     g_platform_guard->buf_release(tokens, g_toolchains_owner);
     TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, root);
-    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out,
-                      .object = root, .name = "tools");
+    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out, .object = root,
+                      .name = "tools");
 }
 
 static const ToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
@@ -200,7 +199,7 @@ static SystemFacts s_test_facts;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     if (s_temporary_refused)
     {
@@ -371,13 +370,13 @@ void test_orior_s_own_folder_is_its_program_s_and_on_the_path_where_the_path_nam
     int on_path = 0;
     VerbaLinea why = own_why();
     // with no program of its own found, or a program with no folder, orior has no folder
-    TEST_ASSERT_FALSE(toolchains_own(
-        &(ToolchainsErrMsgFolderOnPathCfg){.folder = folder, .on_path = &on_path, .err_msg = &why}));
+    TEST_ASSERT_FALSE(
+        toolchains_own(&(ToolchainsErrMsgFolderOnPathCfg){.folder = folder, .on_path = &on_path, .err_msg = &why}));
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, why.at);
     s_program = "orior";
     why = own_why();
-    TEST_ASSERT_FALSE(toolchains_own(
-        &(ToolchainsErrMsgFolderOnPathCfg){.folder = folder, .on_path = &on_path, .err_msg = &why}));
+    TEST_ASSERT_FALSE(
+        toolchains_own(&(ToolchainsErrMsgFolderOnPathCfg){.folder = folder, .on_path = &on_path, .err_msg = &why}));
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, why.at);
     // a program in a folder of the PATH is on it
     char first[PATH_MAX_LEN];
@@ -389,14 +388,14 @@ void test_orior_s_own_folder_is_its_program_s_and_on_the_path_where_the_path_nam
     (void)mmgr_line_finish(&named);
     s_program = program;
     s_full_found = 1;
-    TEST_ASSERT_TRUE(toolchains_own(
-        &(ToolchainsErrMsgFolderOnPathCfg){.folder = folder, .on_path = &on_path, .err_msg = &why}));
+    TEST_ASSERT_TRUE(
+        toolchains_own(&(ToolchainsErrMsgFolderOnPathCfg){.folder = folder, .on_path = &on_path, .err_msg = &why}));
     TEST_ASSERT_EQUAL_STRING(first, folder);
     TEST_ASSERT_TRUE(on_path);
     // a program in a folder that the PATH does not name is not on it
     s_program = "/no/such/folder/of/the/path/orior";
-    TEST_ASSERT_TRUE(toolchains_own(
-        &(ToolchainsErrMsgFolderOnPathCfg){.folder = folder, .on_path = &on_path, .err_msg = &why}));
+    TEST_ASSERT_TRUE(
+        toolchains_own(&(ToolchainsErrMsgFolderOnPathCfg){.folder = folder, .on_path = &on_path, .err_msg = &why}));
     TEST_ASSERT_EQUAL_STRING("/no/such/folder/of/the/path", folder);
     TEST_ASSERT_FALSE(on_path);
 }
@@ -452,8 +451,8 @@ void test_a_profile_line_goes_after_a_last_line_with_no_end_and_in_each_profile_
     // a profile that the call cannot write, or a cell the pool refuses, fails the call
     s_write_refused = 1;
     TEST_ASSERT_FALSE(profile_line("export B=1", 0));
-    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_own_why, .cap = sizeof(s_own_why), .other = ".profile", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NOT_NULL(cellul.find(
+        &(CatenaFinitaCfg){.src = s_own_why, .cap = sizeof(s_own_why), .other = ".profile", .other_cap = POOL_BYTES}));
     s_write_refused = 0;
     s_temporary_refused = 1;
     TEST_ASSERT_FALSE(profile_line("export B=1", 0));

@@ -89,9 +89,9 @@ typedef struct
 static int width_read(SimResults *results, WidthDetector *detector, unsigned long long count,
                       unsigned long long positions, unsigned int longest, DetectorReading *readings)
 {
-    DetectorLagSums *const sums = (DetectorLagSums *)platform_cell_cleared(
-        (size_t)(count * (longest + 1ULL)), sizeof(DetectorLagSums), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    DetectorLagSums *const sums =
+        (DetectorLagSums *)platform_cell_cleared((embed_word)(count * (longest + 1ULL)), sizeof(DetectorLagSums),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = sums != NULL;
     const DetectorSweep sweep = {&detector->lag, detector->steps,      detector->values, count,         positions,
                                  longest,        detector->host_index, detector->index,  detector->out, detector->sums};
@@ -184,12 +184,12 @@ int program_main(int argc, char **argv)
                           !platform_device_room_taken(DETECTOR_SWEEP_LANES * detector.lag.layout.out_limbs * 4ULL,
                                                       platform_place_g_program_owner, 1, (void **)&detector.out),
                           "out");
-    detector.host_index = (unsigned int *)platform_cell_taken((size_t)(DETECTOR_SWEEP_LANES * 2ULL * 4ULL),
+    detector.host_index = (unsigned int *)platform_cell_taken((embed_word)(DETECTOR_SWEEP_LANES * 2ULL * 4ULL),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    detector.sums = (unsigned int *)platform_cell_taken((size_t)(DETECTOR_SWEEP_LANES * 2ULL * 4ULL),
+    detector.sums = (unsigned int *)platform_cell_taken((embed_word)(DETECTOR_SWEEP_LANES * 2ULL * 4ULL),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const values = (unsigned int *)platform_cell_taken(
-        (size_t)(value_room * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)(value_room * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (detector.host_index != NULL) && (detector.sums != NULL) && (values != NULL);
     // Reversi: each player plays `games` games at the seeds 0 to games - 1, the same player for both colors
     const unsigned int total = 2u * games;
@@ -198,7 +198,7 @@ int program_main(int argc, char **argv)
     unsigned int *const seeds = (unsigned int *)platform_cell_taken(
         total * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const finals = (unsigned char *)platform_cell_taken(
-        (size_t)total * REVERSI_SQUARES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)total * REVERSI_SQUARES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (players != NULL) && (seeds != NULL) && (finals != NULL);
     for (unsigned int game = 0u; ok && (game < total); game += 1u)
     {
@@ -211,9 +211,9 @@ int program_main(int argc, char **argv)
     // seed of the game
     unsigned int *const lengths = (unsigned int *)platform_cell_taken(
         total * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const orders = (unsigned int *)platform_cell_taken(
-        (size_t)total * REVERSI_SQUARES * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const orders =
+        (unsigned int *)platform_cell_taken((embed_word)total * REVERSI_SQUARES * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (lengths != NULL) && (orders != NULL);
     for (unsigned int game = 0u; ok && (game < total); game += 1u)
     {
@@ -364,9 +364,9 @@ int program_main(int argc, char **argv)
         width_lengths[width] = WIDTHS[width] * WIDTHS[width];
     }
     const unsigned int widest_cells = WIDTHS[WIDTH_COUNT - 1u] * WIDTHS[WIDTH_COUNT - 1u];
-    unsigned int *const grid_orders = (unsigned int *)platform_cell_taken(
-        (size_t)WIDTH_COUNT * widest_cells * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const grid_orders =
+        (unsigned int *)platform_cell_taken((embed_word)WIDTH_COUNT * widest_cells * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     TwisterSet grids;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &grids, .bytes = sizeof(grids), .val = 0);
     ok = ok && (grid_orders != NULL) && twister_open(&results, &grids, width_seeds, WIDTH_COUNT) &&
@@ -376,9 +376,9 @@ int program_main(int argc, char **argv)
     unsigned int first_seen[WIDTH_LABELS] = {0u, 0u, 0u, 0u};
     unsigned int seen_count = 0u;
     unsigned int hits = 0u;
-    unsigned int *const pairs = (unsigned int *)platform_cell_taken(
-        (size_t)(swept + WIDTH_SHUFFLED_GAMES) * widest_cells * 2u * 4u, platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const pairs =
+        (unsigned int *)platform_cell_taken((embed_word)(swept + WIDTH_SHUFFLED_GAMES) * widest_cells * 2u * 4u,
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     DetectorReading *const readings = (DetectorReading *)platform_cell_cleared(
         swept + WIDTH_SHUFFLED_GAMES, sizeof(DetectorReading), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (pairs != NULL) && (readings != NULL);

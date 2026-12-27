@@ -52,7 +52,7 @@ static unsigned int pressed(R2dSkeletonChooseRead *read)
     {
         return 0u;
     }
-    const size_t bytes = (read->run.bytes < SAID_BYTES) ? read->run.bytes : (SAID_BYTES - 1u);
+    const embed_word bytes = (read->run.bytes < SAID_BYTES) ? read->run.bytes : (SAID_BYTES - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_made, .src = read->run.cell, .bytes = bytes);
     s_made[bytes] = '\0';
     g_platform_guard->buf_release(read->run.cell, g_view_owner);
@@ -62,7 +62,7 @@ static unsigned int pressed(R2dSkeletonChooseRead *read)
 // 1 where the bytes of the last press have `said`
 static int made_has(const char *said)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = said, .cap = SAID_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = said, .cap = SAID_BYTES);
     return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_made, .cap = SAID_BYTES, .other = said,
                       .other_len = length) != 0;
 }

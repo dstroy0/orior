@@ -118,8 +118,8 @@ static void ksg_root_again(const KsgCheckLeaves *leaves, unsigned long long size
 // not 0: its size
 static unsigned long long ksg_text(unsigned int lines, unsigned int long_line)
 {
-    const size_t room = sizeof(s_text);
-    size_t text = 0u;
+    const embed_word room = sizeof(s_text);
+    embed_word text = 0u;
     for (unsigned int line = 0u; line < lines; line += 1u)
     {
         text = verba_textus.put(&(VerbaTextusCfg){.out = s_text, .cap = room, .at = text, .text = "rel "});
@@ -161,7 +161,7 @@ int program_main(int argc, char **argv)
     {
         alike = ksg_sealed(s_text, size, piece, &s_other, other, trailer) && (s_other.count == s_one.count) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_other.leaf, .other = s_one.leaf,
-                            .bytes = (size_t)s_one.count * KSG_SIGNUM_BYTES) == 0) &&
+                            .bytes = (embed_word)s_one.count * KSG_SIGNUM_BYTES) == 0) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = root, .other = other, .bytes = KSG_SIGNUM_BYTES) == 0);
     }
     ksg_check(alike, "the same bytes passed in pieces of every size seal alike");

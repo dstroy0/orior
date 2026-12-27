@@ -4,8 +4,8 @@
 #include "../../../../../includes/platform/platform_device.h"
 #include "cycle_internal.h"
 
-#include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/compute/tessera/tessera_job.h"
+#include "../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the owner that the cells of a loaded key and of a launch count to
@@ -93,8 +93,9 @@ extern "C" unsigned long long cycle_run_bytes(const EngineKeyLayout *layout, con
 {
     // the scratch, the table of lanes, and the folds of the three axes
     const unsigned long long total = count * extent->depth * extent->height * extent->width;
-    const unsigned long long folds = extent->depth + extent->height + extent->width +
-                                     (2ULL * ((unsigned long long)layout->range[0] + layout->range[1] + layout->range[2]));
+    const unsigned long long folds =
+        extent->depth + extent->height + extent->width +
+        (2ULL * ((unsigned long long)layout->range[0] + layout->range[1] + layout->range[2]));
     return platform_cell_bytes(total * layout->planes * sizeof(unsigned int)) +
            platform_cell_bytes(count * sizeof(const unsigned short *)) +
            platform_cell_bytes(folds * sizeof(unsigned long long));
@@ -103,7 +104,7 @@ extern "C" unsigned long long cycle_run_bytes(const EngineKeyLayout *layout, con
 // The stack that a launch grew, given back once its work ends. A launch of a frame past the stack of the platform
 // raises the stack of every resident thread, and the platform gives the rest back. A `before` of 0 is a stack that the
 // launch never read, and the call then gives nothing back.
-int cycle_stack_return(size_t before, const void *evacaddr, EngineError *error)
+int cycle_stack_return(embed_word before, const void *evacaddr, EngineError *error)
 {
     return (before == 0u) || CYCLE_STATUS_CHECK(!platform_device_stack_given(), evacaddr, error);
 }
@@ -247,7 +248,7 @@ extern "C" long cycle_run(const CycleRunRequest *request)
     const unsigned short **const table = (const unsigned short **)platform_cell_taken(
         (unsigned long long)request->count * sizeof(const unsigned short *), CYCLE_KEY_PLACE, PLATFORM_TIER_TEMPORARY);
     ok = ok && CYCLE_CHECK(table != NULL, request, error, ENGINE_ERROR_RESOURCE);
-    for (size_t atom = 0u; (ok != 0) && (atom < (size_t)request->count); atom += 1u)
+    for (embed_word atom = 0u; (ok != 0) && (atom < (embed_word)request->count); atom += 1u)
     {
         table[atom] = request->atoms[atom].lanes;
     }
@@ -265,7 +266,8 @@ extern "C" long cycle_run(const CycleRunRequest *request)
     launch.stride[0] = extent->height * extent->width;
     launch.stride[1] = extent->width;
     launch.stride[2] = 1ULL;
-    // the folds of each axis, its extent and the range on each side of it, counted before the call takes its single cell
+    // the folds of each axis, its extent and the range on each side of it, counted before the call takes its single
+    // cell
     unsigned long long fold_count = 0ULL;
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {
@@ -311,7 +313,7 @@ extern "C" long cycle_run(const CycleRunRequest *request)
     launch.term_count = request->key->terms;
     launch.limbs = request->limbs;
     // the stack of the platform, which a wide frame of the kernel raises and cycle_stack_return gives back
-    const size_t stack = PLATFORM_DEVICE_STACK_BYTES;
+    const embed_word stack = PLATFORM_DEVICE_STACK_BYTES;
     const unsigned int need = (request->key->columns > request->limbs) ? request->key->columns : request->limbs;
     if (need <= 16u)
     {

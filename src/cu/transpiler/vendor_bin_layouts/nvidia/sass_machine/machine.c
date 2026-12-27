@@ -12,13 +12,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int machine_text_order(const char *left, const char *right, size_t cap)
+static inline int machine_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -69,8 +69,8 @@ int sass_operation_control_or_wait(const char *operation)
     for (unsigned int at = 0u; at < (sizeof(s_unsafe) / sizeof(s_unsafe[0])); at += 1u)
     {
         if (machine_text_order(operation, s_unsafe[at],
-                               (size_t)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_unsafe[at],
-                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0)
+                               (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_unsafe[at],
+                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0)
         {
             return 1;
         }
@@ -143,7 +143,7 @@ static unsigned int machine_question_place(const SassMachine *machine, unsigned 
 static void machine_form_out(SassMachine *machine, unsigned int place)
 {
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &machine->form[place], .src = &machine->form[place + 1u],
-               .bytes = (size_t)(machine->forms - place - 1u) * sizeof(machine->form[0]));
+               .bytes = (embed_word)(machine->forms - place - 1u) * sizeof(machine->form[0]));
     machine->forms -= 1u;
 }
 
@@ -219,7 +219,7 @@ int sass_machine_take_related(SassMachine *machine, const char *text, unsigned l
 // Return the bytes of the constant operand `text` that come before its immediate: the bank, the base and the `+`.
 // Return the bytes up to the second bracket's inside if the operand has no `+`. Return 0 if the text is not a constant
 // of the form `c[<bank>][<offset>]`.
-static size_t sass_constant_head(const char *text)
+static embed_word sass_constant_head(const char *text)
 {
     const char *const first_close =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ']');
@@ -233,10 +233,10 @@ static size_t sass_constant_head(const char *text)
     const char *const plus =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = second, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '+');
     // The head is a few bytes of a short operand.
-    return (size_t)(((plus != NULL) ? plus : second) + 1 - text);
+    return (embed_word)(((plus != NULL) ? plus : second) + 1 - text);
 }
 
-int sass_text_placed(const SassForm *form, char *written, size_t room)
+int sass_text_placed(const SassForm *form, char *written, embed_word room)
 {
     SassInstructionParts parts;
     sass_instruction_read(form->text, &parts);
@@ -270,7 +270,7 @@ int sass_text_placed(const SassForm *form, char *written, size_t room)
     mmgr_line_put(&formed_line_1, parts.operation);
     (void)mmgr_line_finish(&formed_line_1);
     int printed = (int)formed_line_1.at;
-    size_t at = (printed > 0) ? (size_t)printed : room;
+    embed_word at = (printed > 0) ? (embed_word)printed : room;
     for (unsigned int operand = 0u; (operand < parts.operands) && (at < room); operand += 1u)
     {
         unsigned int place = SASS_RUN_NO_PLACE;
@@ -286,12 +286,12 @@ int sass_text_placed(const SassForm *form, char *written, size_t room)
         // A placed address keeps its brackets and what follows its register inside them, `[{<place>}.64]`. The
         // operand then reads as an address after the place takes its value.
         const int address = (parts.type[operand] == SASS_OPERAND_ADDRESS) && (text[0] == '[');
-        const size_t inner = address ? (1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + 1,
-                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".+]"))
-                                     : 0u;
+        const embed_word inner = address ? (1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + 1,
+                                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".+]"))
+                                         : 0u;
         // A placed constant keeps its bank and its base and places its immediate, `c[0x0][0x160+{<place>}]`. The
         // operand then reads as a constant after the place takes its value.
-        const size_t head = (parts.type[operand] == SASS_OPERAND_CONSTANT) ? sass_constant_head(text) : 0u;
+        const embed_word head = (parts.type[operand] == SASS_OPERAND_CONSTANT) ? sass_constant_head(text) : 0u;
         VerbaLinea operand_line = mmgr_line_over(written + at, room - at);
         mmgr_line_put(&operand_line, between);
         mmgr_line_put(&operand_line, mark);
@@ -322,16 +322,16 @@ int sass_text_placed(const SassForm *form, char *written, size_t room)
         (void)mmgr_line_finish(&operand_line);
         // an operand is far shorter than an int holds
         printed = (int)operand_line.at;
-        at += (printed > 0) ? (size_t)printed : room;
+        at += (printed > 0) ? (embed_word)printed : room;
     }
     return (at < room) ? 1 : 0;
 }
 
 // Write the runs of `form` into `written` as one column, each with its place, "none" if the probe found none. A tied
 // run writes SASS_RUN_TIED_TEXT in the place of its place
-static void sass_runs_write(const SassForm *form, char *written, size_t room)
+static void sass_runs_write(const SassForm *form, char *written, embed_word room)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     written[0] = '\0';
     for (unsigned int number = 0u; number < form->runs; number += 1u)
     {
@@ -367,7 +367,7 @@ static void sass_runs_write(const SassForm *form, char *written, size_t room)
         (void)mmgr_line_finish(&formed_line_2);
         const int printed = (int)formed_line_2.at;
         // snprintf gives the characters of the whole text, and the room below bounds them.
-        at += ((printed > 0) && ((size_t)printed < (room - at))) ? (size_t)printed : 0u;
+        at += ((printed > 0) && ((embed_word)printed < (room - at))) ? (embed_word)printed : 0u;
     }
     if (form->runs == 0u)
     {
@@ -408,14 +408,15 @@ static int sass_runs_read(SassForm *form, const char *column)
         // A run's characters are within its column, and an int counts them.
         const int read = (int)(walk - at);
         unsigned int place = SASS_RUN_NO_PLACE;
-        const int tied = (at[read] == ':') &&
-                         (machine_text_order(&at[read + 1], SASS_RUN_TIED_TEXT,
-                                             (size_t)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SASS_RUN_TIED_TEXT,
-                                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0);
+        const int tied =
+            (at[read] == ':') &&
+            (machine_text_order(&at[read + 1], SASS_RUN_TIED_TEXT,
+                                (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SASS_RUN_TIED_TEXT,
+                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0);
         if ((at[read] == ':') && !tied &&
             (machine_text_order(&at[read + 1], SASS_RUN_NO_PLACE_TEXT,
-                                (size_t)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SASS_RUN_NO_PLACE_TEXT,
-                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR))) != 0))
+                                (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SASS_RUN_NO_PLACE_TEXT,
+                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR))) != 0))
         {
             place = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = &at[read + 1], .end = NULL,
                                              .base = 10);
@@ -426,7 +427,7 @@ static int sass_runs_read(SassForm *form, const char *column)
         form->run[form->runs].place = place;
         form->run[form->runs].tied = tied ? 1u : 0u;
         form->runs += 1u;
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ";");
         at += length + ((at[length] == ';') ? 1u : 0u);
     }
@@ -434,9 +435,9 @@ static int sass_runs_read(SassForm *form, const char *column)
 }
 
 // Write the types and marks of `form` into `written` as one column, "none" if it takes no operand.
-static void sass_types_write(const SassForm *form, char *written, size_t room)
+static void sass_types_write(const SassForm *form, char *written, embed_word room)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     written[0] = '\0';
     for (unsigned int place = 0u; place < form->operands; place += 1u)
     {
@@ -447,7 +448,7 @@ static void sass_types_write(const SassForm *form, char *written, size_t room)
         (void)mmgr_line_finish(&formed_line_3);
         const int printed = (int)formed_line_3.at;
         // snprintf gives the characters of the whole text, and the room below bounds them.
-        at += ((printed > 0) && ((size_t)printed < (room - at))) ? (size_t)printed : 0u;
+        at += ((printed > 0) && ((embed_word)printed < (room - at))) ? (embed_word)printed : 0u;
     }
     if (form->operands == 0u)
     {
@@ -515,14 +516,14 @@ int sass_machine_write(const SassMachine *machine, const char *path)
 }
 
 // Return the place of `word` among the names, or `count` if it is none of them.
-static unsigned int sass_name_place(const char *const *names, unsigned int count, const char *word, size_t length)
+static unsigned int sass_name_place(const char *const *names, unsigned int count, const char *word, embed_word length)
 {
     unsigned int found = count;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         found = ((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) ==
                   length) &&
-                 (machine_text_order(names[at], word, (size_t)(length)) == 0))
+                 (machine_text_order(names[at], word, (embed_word)(length)) == 0))
                     ? at
                     : found;
     }
@@ -541,13 +542,13 @@ static int sass_types_read(SassForm *form, const char *column)
     const char *at = column;
     while (*at != '\0')
     {
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ",");
         // The mark is the last character if it is one, and the type is the rest.
-        const size_t mark_length = ((length != 0u) && (sass_name_place(s_mark_names, (unsigned int)SASS_MARK_COUNT,
-                                                                       at + length - 1u, 1u) != SASS_MARK_COUNT))
-                                       ? 1u
-                                       : 0u;
+        const embed_word mark_length = ((length != 0u) && (sass_name_place(s_mark_names, (unsigned int)SASS_MARK_COUNT,
+                                                                           at + length - 1u, 1u) != SASS_MARK_COUNT))
+                                           ? 1u
+                                           : 0u;
         const unsigned int type =
             sass_name_place(s_type_names, (unsigned int)SASS_TYPE_COUNT, at, length - mark_length);
         const unsigned int mark =
@@ -576,13 +577,13 @@ static void sass_answers_read(SassMachine *machine, const char *path)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &machine->reach, .val = 0, .bytes = sizeof(machine->reach));
     machine->lates = 0u;
     char ksc[1024];
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int typed =
         (length > 4u) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path + length - 4u,
                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".khw", .ci = EMBED_FALSE));
     {
         VerbaLinea buffer_line = mmgr_line_over(ksc, sizeof(ksc));
-        mmgr_line_put_max(&buffer_line, path, (size_t)((int)(typed ? (length - 4u) : length)));
+        mmgr_line_put_max(&buffer_line, path, (embed_word)((int)(typed ? (length - 4u) : length)));
         mmgr_line_put(&buffer_line, ".ksc");
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -693,7 +694,7 @@ int sass_machine_bytes_read(SassMachine *machine, const unsigned char *file_byte
             // A part's name is short, and the field cuts a longer one to what it fits.
             {
                 VerbaLinea buffer_line = mmgr_line_over(machine->part, sizeof(machine->part));
-                mmgr_line_put_max(&buffer_line, line + 5, (size_t)((int)(sizeof(machine->part) - 1u)));
+                mmgr_line_put_max(&buffer_line, line + 5, (embed_word)((int)(sizeof(machine->part) - 1u)));
                 (void)mmgr_line_finish(&buffer_line);
             }
             continue;

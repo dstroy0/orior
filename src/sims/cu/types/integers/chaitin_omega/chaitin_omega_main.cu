@@ -20,7 +20,7 @@ extern "C" unsigned long long program_pool_bytes(int count, char **words)
 // a term from its code into `term`, for the checks below
 static void omega_term(const char *code, OmegaTokens *term)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     while (code[at] != '\0')
     {
         if (code[at] == '0')
@@ -30,8 +30,8 @@ static void omega_term(const char *code, OmegaTokens *term)
         }
         else
         {
-            const size_t ones = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &code[at],
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "1");
+            const embed_word ones = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &code[at],
+                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "1");
             at += ones;
             // a run of ones within a code of the checks, far below 2^31. An int stores its count
             omega_put(term, (int)ones);
@@ -58,8 +58,8 @@ typedef struct
 {
     const OmegaCounts *counts;
     const OmegaCrossed *crossed;
-    size_t first;
-    size_t last;
+    embed_word first;
+    embed_word last;
     OmegaRewrite rewrite;
     int same;
 } OmegaCrossWorker;
@@ -68,7 +68,7 @@ static void omega_cross_worker(void *context)
 {
     OmegaCrossWorker *const state = (OmegaCrossWorker *)context;
     state->same = 1;
-    for (size_t at = state->first; at < state->last; at += 1u)
+    for (embed_word at = state->first; at < state->last; at += 1u)
     {
         const OmegaSettled *const one = &state->crossed->settled[at];
         if (one->fate == OMEGA_GREW)
@@ -93,7 +93,7 @@ static int omega_cross(const OmegaCounts *counts, const OmegaCrossed *crossed, u
     const unsigned int used = (crossed->count < 4096u) ? 1u : workers;
     OmegaCrossWorker *const states = (OmegaCrossWorker *)omega_taken(used, sizeof(OmegaCrossWorker), 1);
     static PlatformWorker s_threads[OMEGA_WORKERS_MAX];
-    const size_t room = omega_rewrite_room(0xFFFFFFFFu);
+    const embed_word room = omega_rewrite_room(0xFFFFFFFFu);
     for (unsigned int worker = 0u; worker < used; worker += 1u)
     {
         states[worker].counts = counts;
@@ -241,7 +241,7 @@ int program_main(int argc, char **argv)
             term.count = 0u;
             omega_unrank(&counts, length, 0u, index, &term);
             unsigned long long bits = 0ULL;
-            for (size_t at = 0u; at < term.count; at += 1u)
+            for (embed_word at = 0u; at < term.count; at += 1u)
             {
                 bits += (term.token[at] <= 0) ? 2ULL : ((unsigned long long)term.token[at] + 1ULL);
             }
@@ -283,7 +283,7 @@ int program_main(int argc, char **argv)
     {
         for (unsigned int length = 2u; (length <= OMEGA_ENGINE_CROSS_MAX) && (length <= counts.length); length += 1u)
         {
-            crossed.room += (size_t)omega_count(&counts, length, 0u);
+            crossed.room += (embed_word)omega_count(&counts, length, 0u);
         }
         crossed.settled = (OmegaSettled *)omega_taken(crossed.room, sizeof(OmegaSettled), 0);
     }

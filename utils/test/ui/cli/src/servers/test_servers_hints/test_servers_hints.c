@@ -99,14 +99,14 @@ static Lsp *owner_given(const ServersPathLspCtx *args)
 }
 
 static const ServersPathLspNs s_test_path_lsp = {.owner_get = servers_owner_get,
-                                                    .owner_start = servers_owner_start,
-                                                    .owner_answering = owner_given,
-                                                    .language_forgotten = servers_language_forgotten,
-                                                    .stop_later = servers_stop_later,
-                                                    .slice = slice_given,
-                                                    .slice_close = servers_slice_close,
-                                                    .plugins_close = servers_plugins_close,
-                                                    .check_allocs = servers_check_allocs};
+                                                 .owner_start = servers_owner_start,
+                                                 .owner_answering = owner_given,
+                                                 .language_forgotten = servers_language_forgotten,
+                                                 .stop_later = servers_stop_later,
+                                                 .slice = slice_given,
+                                                 .slice_close = servers_slice_close,
+                                                 .plugins_close = servers_plugins_close,
+                                                 .check_allocs = servers_check_allocs};
 
 static void request_edge_given(const ServersCtx *args)
 {
@@ -114,9 +114,9 @@ static void request_edge_given(const ServersCtx *args)
 }
 
 static const ServersNsTable s_test_servers = {.slicing = servers_slicing,
-                                                 .request_begin = request_edge_given,
-                                                 .request_end = request_edge_given,
-                                                 .request_note = request_edge_given};
+                                              .request_begin = request_edge_given,
+                                              .request_end = request_edge_given,
+                                              .request_note = request_edge_given};
 
 static int request_given(const ServersErrMsgCtx *args)
 {
@@ -137,11 +137,11 @@ static void unref_given(const LspContextCfg *args)
 }
 
 static const LspContextNs s_test_lsp = {.ref = lsp_ref,
-                                           .unref = unref_given,
-                                           .alive = lsp_alive,
-                                           .stop = lsp_stop,
-                                           .kill = lsp_kill,
-                                           .open_each = lsp_open_each};
+                                        .unref = unref_given,
+                                        .alive = lsp_alive,
+                                        .stop = lsp_stop,
+                                        .kill = lsp_kill,
+                                        .open_each = lsp_open_each};
 
 // whether the text of a request's params has room for a byte only, as a pool that gives no first cell leaves it
 static int s_params_cramped;
@@ -155,7 +155,7 @@ static void text_begun_given(PlatformText *text, unsigned long long max, unsigne
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     if (s_temporary_refused)
     {

@@ -532,8 +532,8 @@ static double rules_default(const Reddo2dRules *rules, const Reddo2dRule *rule)
 static unsigned int rules_keys_put(Reddo2dRules *rules, unsigned int at)
 {
     Reddo2dRuleRecord *const record = &rules->records[at];
-    double *const defaults = &rules->defaults[(size_t)at * REDDO2D_RULE_VALUES];
-    unsigned char *const taken = &rules->taken[(size_t)at * REDDO2D_RULE_VALUES];
+    double *const defaults = &rules->defaults[(embed_word)at * REDDO2D_RULE_VALUES];
+    unsigned char *const taken = &rules->taken[(embed_word)at * REDDO2D_RULE_VALUES];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = defaults, .val = 0, .bytes = REDDO2D_RULE_VALUES * sizeof(double));
     for (unsigned int place = 0u; place < REDDO2D_RULE_VALUES; place += 1u)
     {
@@ -728,7 +728,7 @@ unsigned int reddo2d_rules_bundled(const Reddo2dRulesCfg *args)
         return counted;
     }
     // the tables hold a rule for each line of a text below REDDO2D_FILE_BYTES at most, and thus their bytes fit a size
-    const size_t bytes = (size_t)EMBED_CALL(reddo2d_rules_bytes, Reddo2dRulesCfg, .rules_read = args->rules);
+    const embed_word bytes = (embed_word)EMBED_CALL(reddo2d_rules_bytes, Reddo2dRulesCfg, .rules_read = args->rules);
     void *const cell = args->kept ? g_platform_guard->persistent_buf_alloc(bytes, args->owner)
                                   : g_platform_guard->temporary_buf_alloc(bytes, args->owner);
     if (cell == NULL)

@@ -15,11 +15,11 @@
 #define RASTER_SMOOTH_TENTHS 10.0f
 
 // the column or the row `whole` of a side of `size` pixels, where a place past an edge takes the pixel at that edge
-EMBED_INLINE size_t raster_smooth_kept(int whole, unsigned int size)
+EMBED_INLINE embed_word raster_smooth_kept(int whole, unsigned int size)
 {
     const int above = (whole < 0) ? 0 : whole;
     // the place is 0 or more after the first bound, and the side of an image fits an int
-    return (size_t)((above < (int)size) ? above : ((int)size - 1));
+    return (embed_word)((above < (int)size) ? above : ((int)size - 1));
 }
 
 EMBED_INLINE int raster_smooth_floor(float place)
@@ -33,7 +33,7 @@ EMBED_INLINE int raster_smooth_floor(float place)
 EMBED_INLINE void raster_smooth_added(const Raster *image, int column, int row, int premultiplied, float share,
                                       float *sums)
 {
-    const size_t place =
+    const embed_word place =
         (raster_smooth_kept(row, image->height) * image->width) + raster_smooth_kept(column, image->width);
     const Color color = image->pixels[place];
     const float alpha = (float)ALPHA_OF(color);

@@ -410,7 +410,7 @@ EMBED_INLINE unsigned int font_form_of(const FontBakeCtx *args)
 EMBED_INLINE unsigned int font_layer_of(const FontBakeCfg *args)
 {
     const FontProgram *const program = args->program;
-    const size_t length =
+    const embed_word length =
         (args->tag != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->tag, .cap = FONT_PROGRAM_TAG) : 0u;
     for (unsigned int layer = 0u; (length != 0u) && (length < FONT_PROGRAM_TAG) && (layer < program->layers);
          layer += 1u)

@@ -19,7 +19,7 @@ int khw_field_read(const char *name, unsigned int *first, unsigned int *bits);
 // The narrowest field of the instruction word, as the .ksc of the part gives them, that holds the bits `first` to
 // `last`. The return is 1 with its name, into `name` of `room` bytes, its first bit and its width. It is 0 where the
 // .ksc gives none that does
-int khw_field_covering(unsigned int first, unsigned int last, char *name, size_t room, unsigned int *field_first,
+int khw_field_covering(unsigned int first, unsigned int last, char *name, embed_word room, unsigned int *field_first,
                        unsigned int *field_bits);
 // The fields of the instruction word that the .ksc of the part gives, each with its first bit and its width. They go
 // into `first` and `bits`, which have room for `room`. The return is their count

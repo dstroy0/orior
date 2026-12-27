@@ -33,7 +33,7 @@ extern int __ulock_wake(uint32_t operation, void *address, uint64_t wake_value);
 // MADV_FREE_REUSE before each reuse, and the pool writes into its pages with no call first
 void platform_pages_discarded(void *at, unsigned long long bytes)
 {
-    (void)kernel_mmap(at, (size_t)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+    (void)kernel_mmap(at, (embed_word)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
                       KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS | KERNEL_MAP_FIXED, -1, 0);
 }
 
@@ -70,10 +70,10 @@ int platform_socket_handed(int *listening)
     // launchd made the sockets of the entry Listeners of the daemon's plist, and hands them over on the first ask. A
     // process that launchd did not start errs with ESRCH. The daemon listens on one, and closes any more
     int *descriptors = NULL;
-    size_t count = 0u;
+    embed_word count = 0u;
     const int handed = (launch_activate_socket("Listeners", &descriptors, &count) == 0) && (count >= 1u);
     *listening = handed ? descriptors[0] : -1;
-    for (size_t at = 1u; handed && (at < count); at += 1u)
+    for (embed_word at = 1u; handed && (at < count); at += 1u)
     {
         (void)close(descriptors[at]);
     }

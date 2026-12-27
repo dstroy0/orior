@@ -76,7 +76,7 @@ extern "C"
 #endif
     } RunChannel;
 
-    size_t run_own_path(char *path, size_t capacity);
+    embed_word run_own_path(char *path, embed_word capacity);
 
     // the whole processors of the job, written to $TESSERA_RUN_PROCESSORS for the command and every process it
     // starts to read. The workers a command starts are the processors its job has
@@ -84,7 +84,7 @@ extern "C"
 
     int run_record_make(RunChannel *channel, const char *path);
 
-    void run_record_put(RunChannel *channel, const char *line, size_t length);
+    void run_record_put(RunChannel *channel, const char *line, embed_word length);
 
     void run_record_close(RunChannel *channel);
 
@@ -100,9 +100,9 @@ extern "C"
 
     int run_names_wsl(const char *program);
 
-    int run_mounted_path(const char *path, char *mounted, size_t capacity);
+    int run_mounted_path(const char *path, char *mounted, embed_word capacity);
 
-    int run_wsl_program(char *mounted, size_t capacity);
+    int run_wsl_program(char *mounted, embed_word capacity);
 #endif
 
 #ifdef __cplusplus

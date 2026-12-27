@@ -49,7 +49,8 @@ TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint,
     KernelAddressLocal address;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &address, .bytes = sizeof(address), .val = 0);
     address.sun_family = KERNEL_AF_UNIX;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = endpoint, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = endpoint, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if (length >= sizeof(address.sun_path))
     {
         return TESSERA_SERVE_LONG;

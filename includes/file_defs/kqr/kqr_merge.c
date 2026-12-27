@@ -60,7 +60,7 @@ static int sample_new(const KqrSample *sample)
 // the report of the program, gathered and passed to the run as the record `kqr_merge` after the program writes it.
 // It has `s_report_at` bytes so far, and the room after a write that did not fit
 static char s_report[2048];
-static size_t s_report_at;
+static embed_word s_report_at;
 
 // `text` written after what the report contains
 static void print_text(const char *text)

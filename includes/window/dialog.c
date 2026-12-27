@@ -86,7 +86,7 @@ EMBED_INLINE unsigned int dialog_lines(const DialogCtx *args)
     unsigned int lines = 1u;
     for (const char *ended = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = body, .cap = DIALOG_BODY, .byte = '\n');
          ended != NULL; ended = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = ended + 1,
-                                           .cap = DIALOG_BODY - (size_t)(ended + 1 - body), .byte = '\n'))
+                                           .cap = DIALOG_BODY - (embed_word)(ended + 1 - body), .byte = '\n'))
     {
         lines += 1u;
     }
@@ -102,7 +102,7 @@ EMBED_INLINE int dialog_line(const DialogCtx *args)
     for (unsigned int line = 0u; line < args->at; line += 1u)
     {
         start += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = start,
-                            .cap = DIALOG_BODY - (size_t)(start - args->dialog_read->body), .other = "\n");
+                            .cap = DIALOG_BODY - (embed_word)(start - args->dialog_read->body), .other = "\n");
         if (*start == '\0')
         {
             return 0;
@@ -111,7 +111,7 @@ EMBED_INLINE int dialog_line(const DialogCtx *args)
     }
     const unsigned long long count =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = start,
-                   .cap = DIALOG_BODY - (size_t)(start - args->dialog_read->body), .other = "\n");
+                   .cap = DIALOG_BODY - (embed_word)(start - args->dialog_read->body), .other = "\n");
     *args->line_text = start;
     *args->line_length = count;
     return 1;

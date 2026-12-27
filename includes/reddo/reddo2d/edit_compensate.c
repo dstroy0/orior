@@ -131,7 +131,7 @@ void edit_walked(const Reddo2dEditCfg *args, EditWalk *walk, unsigned int line, 
     }
     if (copies)
     {
-        (void)mmgr_line_put_n(args->out, args->text + from, (size_t)walk->at - from);
+        (void)mmgr_line_put_n(args->out, args->text + from, (embed_word)walk->at - from);
     }
 }
 
@@ -313,10 +313,11 @@ static unsigned int compensate_attachment_next(const Reddo2dEditCfg *args, unsig
 
 // The block of a mesh, the text of `args`, into `cell` with the rotation and the scale of `item` in its statement. The
 // cell has `room` bytes. The answer is the length of the block there, 0 where the statement stays as it is
-static size_t compensate_headed(const Reddo2dEditCfg *args, const Reddo2dEditItem *item, char *cell, size_t room)
+static embed_word compensate_headed(const Reddo2dEditCfg *args, const Reddo2dEditItem *item, char *cell,
+                                    embed_word room)
 {
     const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = args->text, .val = '\n', .bytes = args->length);
-    const size_t bytes = (next != NULL) ? (size_t)(next - args->text) : args->length;
+    const embed_word bytes = (next != NULL) ? (embed_word)(next - args->text) : args->length;
     const float wrapped = pose_wrapped(item->to.rotation);
     const float transform[3] = {wrapped, item->to.scale_x, item->to.scale_y};
     VerbaLinea made = mmgr_line_over(cell, room);
@@ -338,13 +339,13 @@ static int compensate_block(const Reddo2dEditCfg *args, const Reddo2dEditItem *i
                                REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y);
     const int heads =
         (item != NULL) && ((item->changed & turns) != 0u) && (args->vertices_out->type == REDDO2D_ATTACHMENT_MESH);
-    const size_t room = (size_t)args->length + COMPENSATE_ADDS;
+    const embed_word room = (embed_word)args->length + COMPENSATE_ADDS;
     char *const cell = heads ? g_platform_guard->temporary_buf_alloc(room, args->owner) : NULL;
     if (heads && (cell == NULL))
     {
         return 0;
     }
-    const size_t headed = heads ? compensate_headed(args, item, cell, room) : 0u;
+    const embed_word headed = heads ? compensate_headed(args, item, cell, room) : 0u;
     unsigned int lines = 0u;
     const int written =
         EMBED_CALL(reddo2d_edit_vertices_written, Reddo2dEditCfg, .text = (headed != 0u) ? cell : args->text,
@@ -461,7 +462,7 @@ static TreeSpan compensate_next(const Reddo2dEditCfg *args, CompensateNext *next
 int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->poses[0].skeleton;
-    const size_t most = (size_t)skeleton->count.bones + skeleton->count.attachments;
+    const embed_word most = (embed_word)skeleton->count.bones + skeleton->count.attachments;
     TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((most + 1u) * sizeof(TreeSpan), args->owner)};
     if (spans.span == NULL)
     {

@@ -20,9 +20,9 @@ static const MinimumSecurityGuard *pool_guard(void)
 // The test's guard: the pool's, which refuses each temporary cell of `s_refused_size` bytes. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
+static embed_word s_refused_size;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
@@ -89,8 +89,8 @@ static void open_over(unsigned int columns, unsigned int rows, unsigned long lon
     TEST_ASSERT_LESS_OR_EQUAL_UINT(sizeof(s_lines), lines);
     memor.set(&(MemoriaCfg){.dst = s_lines, .val = '\n', .bytes = lines - 1u});
     EditorShape shape = {0ULL, 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_lines,
-                                .size = lines - 1u, .shape = &shape));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_lines, .size = lines - 1u,
+                                .shape = &shape));
     s_stored = 1;
     TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_init, TerminalXtermSizeCfg, .xterm = &s_xterm, .columns = columns,
                                 .rows = rows, .key = s_key, .paged = 0, .history = history, .folder = s_reported,
@@ -130,8 +130,7 @@ static void open_paged(const char *bytes, unsigned long long size, unsigned int 
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_index_pause, .milliseconds_u64 = 1ULL);
     }
     TEST_ASSERT_TRUE_MESSAGE(whole, "the index of the paged file is whole within ten seconds");
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_key, .from = 0ULL, .to = ~0ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_key, .from = 0ULL, .to = ~0ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_init, TerminalXtermSizeCfg, .xterm = &s_xterm, .columns = columns,
                                 .rows = rows, .key = s_key, .paged = 1, .history = 0ULL));
 }
@@ -139,8 +138,8 @@ static void open_paged(const char *bytes, unsigned long long size, unsigned int 
 // `text`, a C string, read onto the xterm
 static void put(const char *text)
 {
-    EMBED_CALL(terminal_xterm_write, TerminalXtermBytesCfg, .xterm = &s_xterm,
-               .bytes = (const unsigned char *)text, .size = CLI_UNITY_LENGTH(text));
+    EMBED_CALL(terminal_xterm_write, TerminalXtermBytesCfg, .xterm = &s_xterm, .bytes = (const unsigned char *)text,
+               .size = CLI_UNITY_LENGTH(text));
 }
 
 // the units of the text's line `line` into s_units, and into s_text as bytes with a 0 after them. A unit of ASCII is
@@ -897,8 +896,8 @@ void test_a_folder_too_long_for_its_room_or_with_no_room_is_unnamed(void)
 {
     char small[4] = "abc";
     EditorShape shape = {0ULL, 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = "\n", .size = 1u,
-                                .shape = &shape));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = "\n", .size = 1u, .shape = &shape));
     s_stored = 1;
     TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_init, TerminalXtermSizeCfg, .xterm = &s_xterm, .columns = 10u,
                                 .rows = 2u, .key = s_key, .paged = 0, .history = 0ULL, .folder = small,
@@ -1049,8 +1048,8 @@ void test_a_character_takes_one_unit_or_a_surrogate_pair(void)
     // past the row's characters, a column ends where they end
     TEST_ASSERT_EQUAL_UINT64(
         8ULL, EMBED_CALL(xterm_column_end, XtermCtx, .units = s_units_read, .units_count = 8ULL, .x = 20u));
-    TEST_ASSERT_EQUAL_UINT64(2ULL, EMBED_CALL(terminal_xterm_column_unit, TerminalXtermUnitsCfg,
-                                              .units = s_units_read, .count = 8ULL, .column = 1u));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, EMBED_CALL(terminal_xterm_column_unit, TerminalXtermUnitsCfg, .units = s_units_read,
+                                              .count = 8ULL, .column = 1u));
 }
 
 // the cursor's style after the SGR `text` from the plain style
@@ -1068,8 +1067,8 @@ void test_sgr_sets_each_mark_and_color(void)
     TEST_ASSERT_EQUAL_HEX32(TERMINAL_COLOR_DEFAULT, style.foreground);
     TEST_ASSERT_EQUAL_HEX32(TERMINAL_BOLD, style.marks);
     style = style_of("\x1b[1;2;3;4;7;9m");
-    TEST_ASSERT_EQUAL_HEX32(TERMINAL_BOLD | TERMINAL_DIM | TERMINAL_ITALIC | TERMINAL_UNDERLINE |
-                                TERMINAL_INVERSE | TERMINAL_STRIKE,
+    TEST_ASSERT_EQUAL_HEX32(TERMINAL_BOLD | TERMINAL_DIM | TERMINAL_ITALIC | TERMINAL_UNDERLINE | TERMINAL_INVERSE |
+                                TERMINAL_STRIKE,
                             style.marks);
     style = style_of("\x1b[1;2;3;4;7;9;22;23;24;25;27;29m");
     TEST_ASSERT_EQUAL_HEX32(0u, style.marks);
@@ -1212,7 +1211,7 @@ static VerbaLinea s_pieces_line;
 
 static void piece_put(const EachTextLengthCfg *args)
 {
-    (void)mmgr_line_put_n(&s_pieces_line, args->text, (size_t)args->length);
+    (void)mmgr_line_put_n(&s_pieces_line, args->text, (embed_word)args->length);
     mmgr_line_ch(&s_pieces_line, '|');
 }
 
@@ -1220,8 +1219,8 @@ static void piece_put(const EachTextLengthCfg *args)
 static const char *pieces_of(const char *text)
 {
     s_pieces_line = (VerbaLinea){s_pieces, sizeof(s_pieces), 0ULL};
-    EMBED_CALL(terminal_xterm_plain_each, TerminalXtermPlainEachCfg, .text = text,
-               .size = CLI_UNITY_LENGTH(text), .each = piece_put, .context = NULL);
+    EMBED_CALL(terminal_xterm_plain_each, TerminalXtermPlainEachCfg, .text = text, .size = CLI_UNITY_LENGTH(text),
+               .each = piece_put, .context = NULL);
     (void)mmgr_line_finish(&s_pieces_line);
     return s_pieces;
 }
@@ -1293,8 +1292,8 @@ static void xterm_open(unsigned int columns, unsigned int rows)
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_index_pause, .milliseconds_u64 = 1ULL);
     }
     TEST_ASSERT_TRUE_MESSAGE(whole, "the index of the xterm's file is whole within ten seconds");
-    TEST_ASSERT_TRUE(EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = terminal_s_key, .from = 0ULL,
-                                .to = ~0ULL));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = terminal_s_key, .from = 0ULL, .to = ~0ULL));
     TEST_ASSERT_EQUAL_UINT64(rows, terminal_text_lines());
     TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_size.init, TerminalXtermSizeCfg, .xterm = &terminal_s_xterm,
                                 .columns = columns, .rows = rows, .key = terminal_s_key, .paged = 1, .history = 0ULL));
@@ -1308,9 +1307,8 @@ static unsigned long long terminal_line_raw(const char *key, unsigned long long 
     unsigned long long count = 0ULL;
     char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = key, .from = line,
                                   .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
-    const unsigned long long size = ((cell != NULL) && (count != 0ULL))
-                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES})
-                                        : 0ULL;
+    const unsigned long long size =
+        ((cell != NULL) && (count != 0ULL)) ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES}) : 0ULL;
     const unsigned long long fits = (size < (sizeof(terminal_s_text) - 1u)) ? size : (sizeof(terminal_s_text) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = terminal_s_text, .src = start, .bytes = fits});
     terminal_s_text[fits] = '\0';

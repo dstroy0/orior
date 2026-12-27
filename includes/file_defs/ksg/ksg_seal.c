@@ -143,11 +143,11 @@ int ksg_type_sealed(const char *path)
             return 0;
         }
     }
-    const size_t characters =
+    const embed_word characters =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = dot + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     // every byte of the extension a lower case letter
-    const size_t lower = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = dot + 1, .cap = characters,
-                                    .other = "abcdefghijklmnopqrstuvwxyz");
+    const embed_word lower = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = dot + 1, .cap = characters,
+                                        .other = "abcdefghijklmnopqrstuvwxyz");
     return (dot[1] == 'k') && (characters >= 3u) && (characters <= 6u) && (lower == characters);
 }
 

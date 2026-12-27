@@ -152,8 +152,8 @@ static unsigned int instances_parented(Reddo2dGame *game, const char *text, unsi
         return REDDO2D_READ;
     }
     // a game whose lines name a parent and no instance still takes one record, as a cell of no byte is no cell
-    Reddo2dNameKey *const names =
-        (Reddo2dNameKey *)g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(Reddo2dNameKey), owner);
+    Reddo2dNameKey *const names = (Reddo2dNameKey *)g_platform_guard->temporary_buf_alloc(
+        ((embed_word)count + 1u) * sizeof(Reddo2dNameKey), owner);
     if (names == NULL)
     {
         *line_out = 0u;

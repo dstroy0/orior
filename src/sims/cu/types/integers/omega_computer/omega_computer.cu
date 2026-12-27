@@ -126,8 +126,8 @@ typedef enum
 typedef struct
 {
     int *token;
-    size_t count;
-    size_t room;
+    embed_word count;
+    embed_word room;
 } OmegaComputerTerm;
 
 // A text of bits, '0' and '1': `count` bits at `bit`, in a table of `room` bytes. A bit past the room ends the run
@@ -135,8 +135,8 @@ typedef struct
 typedef struct
 {
     char *bit;
-    size_t count;
-    size_t room;
+    embed_word count;
+    embed_word room;
 } OmegaComputerBits;
 
 typedef struct
@@ -180,24 +180,24 @@ typedef struct
 typedef struct
 {
     OmegaComputerNode nodes[OMEGA_COMPUTER_NODES_MAX];
-    size_t node_count;
-    size_t fixed_nodes;
+    embed_word node_count;
+    embed_word fixed_nodes;
     int variable_node;
     int true_node;
     int false_node;
     int universal_node;
     OmegaComputerThunk *thunks;
-    size_t thunk_count;
+    embed_word thunk_count;
     OmegaComputerCell *environments;
-    size_t environment_count;
+    embed_word environment_count;
     OmegaComputerCell *spines;
-    size_t spine_count;
+    embed_word spine_count;
     int *stack;
-    size_t stack_count;
+    embed_word stack_count;
     OmegaComputerWork *work;
-    size_t work_count;
+    embed_word work_count;
     int *arguments;
-    size_t argument_count;
+    embed_word argument_count;
     unsigned long long steps;
     unsigned long long step_budget;
 } OmegaComputerMachine;
@@ -217,9 +217,9 @@ static void omega_computer_put(OmegaComputerTerm *term, int token);
 
 static int omega_computer_same(const OmegaComputerTerm *left, const OmegaComputerTerm *right);
 
-static void omega_computer_appended(OmegaComputerTerm *term, const int *from, size_t count);
+static void omega_computer_appended(OmegaComputerTerm *term, const int *from, embed_word count);
 
-static void omega_computer_bits_put(OmegaComputerBits *bits, const char *text, size_t count);
+static void omega_computer_bits_put(OmegaComputerBits *bits, const char *text, embed_word count);
 
 static unsigned long long omega_computer_count(const OmegaComputerCounts *counts, unsigned int length,
                                                unsigned int depth);
@@ -229,23 +229,24 @@ static void omega_computer_count_all(OmegaComputerCounts *counts, unsigned int m
 static void omega_computer_unrank(const OmegaComputerCounts *counts, unsigned int length, unsigned int depth,
                                   unsigned long long index, OmegaComputerTerm *term);
 
-static int omega_computer_parse(const char *code, size_t length, size_t *at, int depth, OmegaComputerTerm *term);
+static int omega_computer_parse(const char *code, embed_word length, embed_word *at, int depth,
+                                OmegaComputerTerm *term);
 
 static void omega_computer_code(const OmegaComputerTerm *term, OmegaComputerBits *code);
 
-static void omega_computer_list_tokens(const char *bits, size_t count, OmegaComputerTerm *term);
+static void omega_computer_list_tokens(const char *bits, embed_word count, OmegaComputerTerm *term);
 
 static int omega_computer_step(const OmegaComputerTerm *term, OmegaComputerTerm *next);
 
-static unsigned int omega_computer_spine(const OmegaComputerTerm *term, size_t *ends);
+static unsigned int omega_computer_spine(const OmegaComputerTerm *term, embed_word *ends);
 
 #define OMEGA_COMPUTER_NOT_HEAD 0xFFFFFFFFu
 
 static unsigned int omega_computer_head_redex(const OmegaComputerTerm *term);
 
-static int omega_computer_grows_forever(const OmegaComputerTerm *stored, const size_t *stored_ends,
+static int omega_computer_grows_forever(const OmegaComputerTerm *stored, const embed_word *stored_ends,
                                         unsigned int stored_range, const OmegaComputerTerm *term, unsigned int least,
-                                        size_t *ends);
+                                        embed_word *ends);
 
 static void omega_computer_rewrite_open(void);
 
@@ -259,12 +260,12 @@ static void omega_computer_machine_open(OmegaComputerMachine *machine, const Ome
 static void omega_computer_machine_close(OmegaComputerMachine *machine);
 
 static OmegaComputerFate omega_computer_run(OmegaComputerMachine *machine, const OmegaComputerTerm *program,
-                                            const char *input, size_t input_count, unsigned int depth,
-                                            const char *universal_code, size_t universal_count,
+                                            const char *input, embed_word input_count, unsigned int depth,
+                                            const char *universal_code, embed_word universal_count,
                                             OmegaComputerTerm *normal);
 
 // normal order under a step and a size budget, watched by Brent's cycle finder and the growth proof
-static size_t s_omega_computer_peak = 0u;
+static embed_word s_omega_computer_peak = 0u;
 
 // Tromp's universal machine, 190 bits: (\1 (\(\\(\\1 (\\2 (1 4) (5 1 (1 1 1)))) (\3 (\2 (3 (\\3 (\\2 3 (1 4))))
 // (4 (\4 (\3 1 (2 1))))))) (1 1)) (\1 (2 2))) (\1 1)
@@ -297,9 +298,9 @@ extern "C" unsigned long long program_pool_bytes(int count, char **words)
 
 // The direct run by the rewrite: the program applied to its input's list. `normal` names the last term, in the
 // rewrite's tables until the next rewrite
-static OmegaComputerFate omega_computer_direct(const OmegaComputerTerm *program, const char *input, size_t input_count,
-                                               unsigned int steps, unsigned int tokens, OmegaComputerTerm *normal,
-                                               unsigned long long *taken)
+static OmegaComputerFate omega_computer_direct(const OmegaComputerTerm *program, const char *input,
+                                               embed_word input_count, unsigned int steps, unsigned int tokens,
+                                               OmegaComputerTerm *normal, unsigned long long *taken)
 {
     static int s_start_tokens[OMEGA_COMPUTER_PROGRAM_MAX];
     OmegaComputerTerm start = {s_start_tokens, 0u, OMEGA_COMPUTER_PROGRAM_MAX};
@@ -345,14 +346,14 @@ static int omega_computer_request(const char *text, unsigned long long least, un
     {
         return 0;
     }
-    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                     .other = "0123456789");
+    const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                         .other = "0123456789");
     if (text[digits] != '\0')
     {
         return 0;
     }
     // each digit is a step of the value: the value times 10, and the digit added
-    for (size_t at = 0u; at < digits; at += 1u)
+    for (embed_word at = 0u; at < digits; at += 1u)
     {
         if (read > max)
         {
@@ -404,18 +405,18 @@ int program_main(int count, char **arguments)
 
     // 1. U, and Tromp's test at every depth
     const char *const universal_code = s_omega_computer_universal;
-    const size_t universal_count = OMEGA_COMPUTER_TEXT_BITS(s_omega_computer_universal);
+    const embed_word universal_count = OMEGA_COMPUTER_TEXT_BITS(s_omega_computer_universal);
     OmegaComputerTerm universal = {s_universal_tokens, 0u, OMEGA_COMPUTER_PROGRAM_MAX};
-    size_t universal_at = 0u;
+    embed_word universal_at = 0u;
     const int universal_closed = omega_computer_parse(universal_code, universal_count, &universal_at, 0, &universal) &&
                                  (universal_at == universal_count);
     OmegaComputerTerm delimit = {s_delimit_tokens, 0u, OMEGA_COMPUTER_PROGRAM_MAX};
-    size_t delimit_at = 0u;
-    const size_t delimit_count = OMEGA_COMPUTER_TEXT_BITS(s_omega_computer_delimit);
+    embed_word delimit_at = 0u;
+    const embed_word delimit_count = OMEGA_COMPUTER_TEXT_BITS(s_omega_computer_delimit);
     const int delimit_closed =
         omega_computer_parse(s_omega_computer_delimit, delimit_count, &delimit_at, 0, &delimit) &&
         (delimit_at == delimit_count);
-    const size_t input_count = OMEGA_COMPUTER_TEXT_BITS(s_omega_computer_delimit_input);
+    const embed_word input_count = OMEGA_COMPUTER_TEXT_BITS(s_omega_computer_delimit_input);
     mmgr_line_put(&results.line, "  U, Tromp's universal machine: ");
     mmgr_line_decimal(&results.line, universal_count, 1u);
     mmgr_line_put(&results.line, " bits, ");
@@ -485,7 +486,7 @@ int program_main(int count, char **arguments)
         omega_computer_put(&identity, 1);
         const OmegaComputerTerm *const tried[2] = {&identity, &delimit};
         const char *const inputs[2] = {"", s_omega_computer_delimit_input};
-        const size_t input_counts[2] = {0u, input_count};
+        const embed_word input_counts[2] = {0u, input_count};
         for (unsigned int which = 0u; which < 2u; which += 1u)
         {
             for (unsigned int depth = 1u; depth <= 2u; depth += 1u)
@@ -501,7 +502,7 @@ int program_main(int count, char **arguments)
                 omega_computer_put(&nested, OMEGA_COMPUTER_APPLY);
                 omega_computer_appended(&nested, universal.token, universal.count);
                 omega_computer_list_tokens(bits.bit, bits.count, &nested);
-                const size_t start = nested.count;
+                const embed_word start = nested.count;
                 unsigned long long nested_taken = 0ULL;
                 OmegaComputerTerm nested_last;
                 const OmegaComputerFate nested_fate =
@@ -770,7 +771,7 @@ static int omega_computer_same(const OmegaComputerTerm *left, const OmegaCompute
 }
 
 // `count` bits of `text` put at the end of the bits
-static void omega_computer_bits_put(OmegaComputerBits *bits, const char *text, size_t count)
+static void omega_computer_bits_put(OmegaComputerBits *bits, const char *text, embed_word count)
 {
     if (count > (bits->room - bits->count))
     {
@@ -850,7 +851,7 @@ static void omega_computer_unrank(const OmegaComputerCounts *counts, unsigned in
 }
 
 // the `length` bits of a code read into tokens from `at`; 1 where it is one term with every variable bound
-static int omega_computer_parse(const char *code, size_t length, size_t *at, int depth, OmegaComputerTerm *term)
+static int omega_computer_parse(const char *code, embed_word length, embed_word *at, int depth, OmegaComputerTerm *term)
 {
     if ((*at + 2u) > length)
     {
@@ -869,7 +870,8 @@ static int omega_computer_parse(const char *code, size_t length, size_t *at, int
         return omega_computer_parse(code, length, at, depth, term) &&
                omega_computer_parse(code, length, at, depth, term);
     }
-    const size_t ones = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &code[*at], .cap = length - *at, .other = "1");
+    const embed_word ones =
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &code[*at], .cap = length - *at, .other = "1");
     *at += ones;
     if (*at >= length)
     {
@@ -885,7 +887,7 @@ static int omega_computer_parse(const char *code, size_t length, size_t *at, int
 // the term's code put at the end of `code`
 static void omega_computer_code(const OmegaComputerTerm *term, OmegaComputerBits *code)
 {
-    for (size_t at = 0u; at < term->count; at += 1u)
+    for (embed_word at = 0u; at < term->count; at += 1u)
     {
         const int token = term->token[at];
         if (token == OMEGA_COMPUTER_LAMBDA)
@@ -899,7 +901,7 @@ static void omega_computer_code(const OmegaComputerTerm *term, OmegaComputerBits
         else
         {
             // an index from 1, at max the lambdas above it
-            const size_t ones = (size_t)token;
+            const embed_word ones = (embed_word)token;
             if ((ones + 1u) > (code->room - code->count))
             {
                 omega_computer_refused("a text of bits passes its room");
@@ -913,9 +915,9 @@ static void omega_computer_code(const OmegaComputerTerm *term, OmegaComputerBits
 
 // The bits as Tromp's list: cons b rest = \z. z b rest. A 0 is the true \x\y. x, a 1 is the false \x\y. y, and nil
 // is the false
-static void omega_computer_list_tokens(const char *bits, size_t count, OmegaComputerTerm *term)
+static void omega_computer_list_tokens(const char *bits, embed_word count, OmegaComputerTerm *term)
 {
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         omega_computer_put(term, OMEGA_COMPUTER_LAMBDA);
         omega_computer_put(term, OMEGA_COMPUTER_APPLY);
@@ -932,7 +934,7 @@ static void omega_computer_list_tokens(const char *bits, size_t count, OmegaComp
 
 // The rewrite, as chaitin_omega's: one past the subterm that starts at `at`. Each token is a step of the count of the
 // subterms that the walk still needs
-static size_t omega_computer_end(const int *term, size_t at)
+static embed_word omega_computer_end(const int *term, embed_word at)
 {
     long need = 1;
     while (need > 0)
@@ -945,7 +947,7 @@ static size_t omega_computer_end(const int *term, size_t at)
 }
 
 // the argument copied under `lifted` more lambdas: a variable bound outside it moves out by that many
-static size_t omega_computer_lift(const int *term, size_t at, int bound, int lifted, OmegaComputerTerm *out)
+static embed_word omega_computer_lift(const int *term, embed_word at, int bound, int lifted, OmegaComputerTerm *out)
 {
     const int token = term[at];
     if (token == OMEGA_COMPUTER_LAMBDA)
@@ -956,7 +958,7 @@ static size_t omega_computer_lift(const int *term, size_t at, int bound, int lif
     if (token == OMEGA_COMPUTER_APPLY)
     {
         omega_computer_put(out, OMEGA_COMPUTER_APPLY);
-        const size_t right = omega_computer_lift(term, at + 1u, bound, lifted, out);
+        const embed_word right = omega_computer_lift(term, at + 1u, bound, lifted, out);
         return omega_computer_lift(term, right, bound, lifted, out);
     }
     omega_computer_put(out, (token > bound) ? (token + lifted) : token);
@@ -965,7 +967,8 @@ static size_t omega_computer_lift(const int *term, size_t at, int bound, int lif
 
 // the body with the argument put for the variable its lambda binds, and every variable bound past that lambda moved
 // in by one
-static size_t omega_computer_substitute(const int *term, size_t at, int depth, size_t argument, OmegaComputerTerm *out)
+static embed_word omega_computer_substitute(const int *term, embed_word at, int depth, embed_word argument,
+                                            OmegaComputerTerm *out)
 {
     const int token = term[at];
     if (token == OMEGA_COMPUTER_LAMBDA)
@@ -976,7 +979,7 @@ static size_t omega_computer_substitute(const int *term, size_t at, int depth, s
     if (token == OMEGA_COMPUTER_APPLY)
     {
         omega_computer_put(out, OMEGA_COMPUTER_APPLY);
-        const size_t right = omega_computer_substitute(term, at + 1u, depth, argument, out);
+        const embed_word right = omega_computer_substitute(term, at + 1u, depth, argument, out);
         return omega_computer_substitute(term, right, depth, argument, out);
     }
     if (token == (depth + 1))
@@ -991,7 +994,7 @@ static size_t omega_computer_substitute(const int *term, size_t at, int depth, s
 }
 
 // the `count` tokens from `from` put at the end of the term
-static void omega_computer_appended(OmegaComputerTerm *term, const int *from, size_t count)
+static void omega_computer_appended(OmegaComputerTerm *term, const int *from, embed_word count)
 {
     if (count > (term->room - term->count))
     {
@@ -1005,12 +1008,12 @@ static void omega_computer_appended(OmegaComputerTerm *term, const int *from, si
 // order of the code. The answer is 0 at a normal form
 static int omega_computer_step(const OmegaComputerTerm *term, OmegaComputerTerm *next)
 {
-    for (size_t at = 0u; (at + 1u) < term->count; at += 1u)
+    for (embed_word at = 0u; (at + 1u) < term->count; at += 1u)
     {
         if ((term->token[at] == OMEGA_COMPUTER_APPLY) && (term->token[at + 1u] == OMEGA_COMPUTER_LAMBDA))
         {
-            const size_t argument = omega_computer_end(term->token, at + 1u);
-            const size_t after = omega_computer_end(term->token, argument);
+            const embed_word argument = omega_computer_end(term->token, at + 1u);
+            const embed_word after = omega_computer_end(term->token, argument);
             next->count = 0u;
             omega_computer_appended(next, term->token, at);
             (void)omega_computer_substitute(term->token, at + 2u, 0, argument, next);
@@ -1034,10 +1037,10 @@ static unsigned int omega_computer_applications(const OmegaComputerTerm *term)
 
 // A term's spine: k leading applications, then the head, then its k arguments. The spine subterm at position a runs
 // from token a to ends[a], and `ends` holds k + 1 of them. The answer is k.
-static unsigned int omega_computer_spine(const OmegaComputerTerm *term, size_t *ends)
+static unsigned int omega_computer_spine(const OmegaComputerTerm *term, embed_word *ends)
 {
     const unsigned int range = omega_computer_applications(term);
-    size_t end = omega_computer_end(term->token, range);
+    embed_word end = omega_computer_end(term->token, range);
     ends[range] = end;
     for (unsigned int position = range; position > 0u; position -= 1u)
     {
@@ -1058,15 +1061,15 @@ static unsigned int omega_computer_head_redex(const OmegaComputerTerm *term)
 
 // proven growth without end (chaitin_omega's omega_grows_forever): a spine subterm reduced only by head steps comes
 // back deeper on the spine. It has no head normal form and neither has the term
-static int omega_computer_grows_forever(const OmegaComputerTerm *stored, const size_t *stored_ends,
+static int omega_computer_grows_forever(const OmegaComputerTerm *stored, const embed_word *stored_ends,
                                         unsigned int stored_range, const OmegaComputerTerm *term, unsigned int least,
-                                        size_t *ends)
+                                        embed_word *ends)
 {
     const unsigned int range = omega_computer_spine(term, ends);
     const unsigned int deepest = (least < stored_range) ? least : stored_range;
     for (unsigned int from = 0u; from <= deepest; from += 1u)
     {
-        const size_t size = stored_ends[from] - from;
+        const embed_word size = stored_ends[from] - from;
         for (unsigned int to = from + 1u; to <= range; to += 1u)
         {
             if (((ends[to] - to) == size) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &stored->token[from],
@@ -1086,8 +1089,8 @@ static int omega_computer_grows_forever(const OmegaComputerTerm *stored, const s
 // sim runs thousands of rewrites
 static OmegaComputerTerm s_rewrite_terms[2];
 static OmegaComputerTerm s_rewrite_stored;
-static size_t *s_rewrite_ends;
-static size_t *s_rewrite_stored_ends;
+static embed_word *s_rewrite_ends;
+static embed_word *s_rewrite_stored_ends;
 
 static void omega_computer_term_taken(OmegaComputerTerm *term)
 {
@@ -1101,8 +1104,8 @@ static void omega_computer_rewrite_open(void)
     omega_computer_term_taken(&s_rewrite_terms[0]);
     omega_computer_term_taken(&s_rewrite_terms[1]);
     omega_computer_term_taken(&s_rewrite_stored);
-    s_rewrite_ends = (size_t *)omega_computer_taken(OMEGA_COMPUTER_TERM_MAX + 1u, sizeof(size_t));
-    s_rewrite_stored_ends = (size_t *)omega_computer_taken(OMEGA_COMPUTER_TERM_MAX + 1u, sizeof(size_t));
+    s_rewrite_ends = (embed_word *)omega_computer_taken(OMEGA_COMPUTER_TERM_MAX + 1u, sizeof(embed_word));
+    s_rewrite_stored_ends = (embed_word *)omega_computer_taken(OMEGA_COMPUTER_TERM_MAX + 1u, sizeof(embed_word));
 }
 
 static void omega_computer_rewrite_close(void)
@@ -1173,7 +1176,7 @@ static OmegaComputerFate omega_computer_rewrite(const OmegaComputerTerm *start, 
             fate = OMEGA_COMPUTER_DIVERGES;
             break;
         }
-        if (term->count > (size_t)tokens)
+        if (term->count > (embed_word)tokens)
         {
             fate = OMEGA_COMPUTER_GREW;
             break;
@@ -1213,7 +1216,7 @@ static int omega_computer_node(OmegaComputerMachine *machine, int type, int left
 }
 
 // the tokens from `at` as nodes; returns the root and leaves `at` one past the term
-static int omega_computer_compile(OmegaComputerMachine *machine, const OmegaComputerTerm *term, size_t *at)
+static int omega_computer_compile(OmegaComputerMachine *machine, const OmegaComputerTerm *term, embed_word *at)
 {
     const int token = term->token[*at];
     *at += 1u;
@@ -1232,10 +1235,10 @@ static int omega_computer_compile(OmegaComputerMachine *machine, const OmegaComp
 }
 
 // the bits as Tromp's list, built from its end. The list shares the true, the false and the variable nodes
-static int omega_computer_list(OmegaComputerMachine *machine, const char *bits, size_t count)
+static int omega_computer_list(OmegaComputerMachine *machine, const char *bits, embed_word count)
 {
     int rest = machine->false_node;
-    for (size_t at = count; at > 0u; at -= 1u)
+    for (embed_word at = count; at > 0u; at -= 1u)
     {
         const int bit = (bits[at - 1u] == '0') ? machine->true_node : machine->false_node;
         const int applied = omega_computer_node(machine, OMEGA_COMPUTER_NODE_APPLY, machine->variable_node, bit);
@@ -1268,7 +1271,7 @@ static void omega_computer_machine_open(OmegaComputerMachine *machine, const Ome
     machine->false_node =
         omega_computer_node(machine, OMEGA_COMPUTER_NODE_LAMBDA,
                             omega_computer_node(machine, OMEGA_COMPUTER_NODE_LAMBDA, machine->variable_node, 0), 0);
-    size_t at = 0u;
+    embed_word at = 0u;
     machine->universal_node = omega_computer_compile(machine, universal, &at);
     machine->fixed_nodes = machine->node_count;
 }
@@ -1286,7 +1289,7 @@ static void omega_computer_machine_close(OmegaComputerMachine *machine)
 static int omega_computer_cells_left(const OmegaComputerMachine *machine)
 {
     return (machine->thunk_count + machine->environment_count + machine->spine_count) <
-           (size_t)OMEGA_COMPUTER_CELLS_MAX;
+           (embed_word)OMEGA_COMPUTER_CELLS_MAX;
 }
 
 static int omega_computer_thunk(OmegaComputerMachine *machine, int term, int environment)
@@ -1303,7 +1306,7 @@ static int omega_computer_thunk(OmegaComputerMachine *machine, int term, int env
     return (int)(machine->thunk_count - 1u);
 }
 
-static int omega_computer_cell(OmegaComputerCell *cells, size_t *count, int thunk, int next)
+static int omega_computer_cell(OmegaComputerCell *cells, embed_word *count, int thunk, int next)
 {
     cells[*count].thunk = thunk;
     cells[*count].next = next;
@@ -1313,9 +1316,9 @@ static int omega_computer_cell(OmegaComputerCell *cells, size_t *count, int thun
 }
 
 // a value pushed on a table of the machine that holds OMEGA_COMPUTER_CELLS_MAX of them
-static void omega_computer_pushed(int *table, size_t *count, int value)
+static void omega_computer_pushed(int *table, embed_word *count, int value)
 {
-    if (*count == (size_t)OMEGA_COMPUTER_CELLS_MAX)
+    if (*count == (embed_word)OMEGA_COMPUTER_CELLS_MAX)
     {
         omega_computer_refused("a table of the lazy machine passes its bound");
     }
@@ -1329,9 +1332,9 @@ static int omega_computer_lookup(const OmegaComputerMachine *machine, int enviro
     int cell = environment;
     for (int step = 1; step < index; step += 1)
     {
-        cell = machine->environments[(size_t)cell].next;
+        cell = machine->environments[(embed_word)cell].next;
     }
-    return machine->environments[(size_t)cell].thunk;
+    return machine->environments[(embed_word)cell].thunk;
 }
 
 // The thunk to its weak head normal form, by Krivine's machine with Sestoft's update frames. The stack stores
@@ -1343,30 +1346,30 @@ static int omega_computer_lookup(const OmegaComputerMachine *machine, int enviro
 // nor has the term.
 static OmegaComputerFate omega_computer_whnf(OmegaComputerMachine *machine, int root)
 {
-    if (machine->thunks[(size_t)root].state == OMEGA_COMPUTER_EVALUATED)
+    if (machine->thunks[(embed_word)root].state == OMEGA_COMPUTER_EVALUATED)
     {
         return OMEGA_COMPUTER_HALTS;
     }
-    if (machine->thunks[(size_t)root].state == OMEGA_COMPUTER_ENTERED)
+    if (machine->thunks[(embed_word)root].state == OMEGA_COMPUTER_ENTERED)
     {
         return OMEGA_COMPUTER_LOOPS;
     }
     int *const stack = machine->stack;
     machine->stack_count = 0u;
     omega_computer_pushed(stack, &machine->stack_count, (root << 1) | 1);
-    machine->thunks[(size_t)root].state = OMEGA_COMPUTER_ENTERED;
-    int term = machine->thunks[(size_t)root].term;
-    int environment = machine->thunks[(size_t)root].environment;
+    machine->thunks[(embed_word)root].state = OMEGA_COMPUTER_ENTERED;
+    int term = machine->thunks[(embed_word)root].term;
+    int environment = machine->thunks[(embed_word)root].environment;
     for (;;)
     {
-        const OmegaComputerNode node = machine->nodes[(size_t)term];
+        const OmegaComputerNode node = machine->nodes[(embed_word)term];
         if (node.type == OMEGA_COMPUTER_NODE_APPLY)
         {
             if (omega_computer_cells_left(machine) == 0)
             {
                 return OMEGA_COMPUTER_GREW;
             }
-            const OmegaComputerNode argument = machine->nodes[(size_t)node.right];
+            const OmegaComputerNode argument = machine->nodes[(embed_word)node.right];
             // a variable argument shares the thunk it names. No chain of thunks forms
             const int thunk = (argument.type == OMEGA_COMPUTER_NODE_VARIABLE)
                                   ? omega_computer_lookup(machine, environment, argument.left)
@@ -1395,7 +1398,7 @@ static OmegaComputerFate omega_computer_whnf(OmegaComputerMachine *machine, int 
                 machine->steps += 1ULL;
                 continue;
             }
-            OmegaComputerThunk *const updated = &machine->thunks[(size_t)(top >> 1)];
+            OmegaComputerThunk *const updated = &machine->thunks[(embed_word)(top >> 1)];
             updated->state = OMEGA_COMPUTER_EVALUATED;
             updated->neutral = 0;
             updated->value = term;
@@ -1408,10 +1411,10 @@ static OmegaComputerFate omega_computer_whnf(OmegaComputerMachine *machine, int 
             continue;
         }
         const int named = omega_computer_lookup(machine, environment, node.left);
-        const OmegaComputerThunk thunk = machine->thunks[(size_t)named];
+        const OmegaComputerThunk thunk = machine->thunks[(embed_word)named];
         if (thunk.state == OMEGA_COMPUTER_UNEVALUATED)
         {
-            machine->thunks[(size_t)named].state = OMEGA_COMPUTER_ENTERED;
+            machine->thunks[(embed_word)named].state = OMEGA_COMPUTER_ENTERED;
             omega_computer_pushed(stack, &machine->stack_count, (named << 1) | 1);
             term = thunk.term;
             environment = thunk.environment;
@@ -1442,7 +1445,7 @@ static OmegaComputerFate omega_computer_whnf(OmegaComputerMachine *machine, int 
                 spine = omega_computer_cell(machine->spines, &machine->spine_count, entry >> 1, spine);
                 continue;
             }
-            OmegaComputerThunk *const updated = &machine->thunks[(size_t)(entry >> 1)];
+            OmegaComputerThunk *const updated = &machine->thunks[(embed_word)(entry >> 1)];
             updated->state = OMEGA_COMPUTER_EVALUATED;
             updated->neutral = 1;
             updated->value = thunk.value;
@@ -1455,7 +1458,7 @@ static OmegaComputerFate omega_computer_whnf(OmegaComputerMachine *machine, int 
 // an item pushed on the machine's work, which holds OMEGA_COMPUTER_CELLS_MAX of them
 static void omega_computer_work_pushed(OmegaComputerMachine *machine, int thunk, int depth)
 {
-    if (machine->work_count == (size_t)OMEGA_COMPUTER_CELLS_MAX)
+    if (machine->work_count == (embed_word)OMEGA_COMPUTER_CELLS_MAX)
     {
         omega_computer_refused("the lazy machine's work passes its table");
     }
@@ -1483,11 +1486,11 @@ static OmegaComputerFate omega_computer_normal(OmegaComputerMachine *machine, in
         {
             return fate;
         }
-        if (out->count > (size_t)OMEGA_COMPUTER_TOKENS_MAX)
+        if (out->count > (embed_word)OMEGA_COMPUTER_TOKENS_MAX)
         {
             return OMEGA_COMPUTER_GREW;
         }
-        const OmegaComputerThunk thunk = machine->thunks[(size_t)item.thunk];
+        const OmegaComputerThunk thunk = machine->thunks[(embed_word)item.thunk];
         if (omega_computer_cells_left(machine) == 0)
         {
             return OMEGA_COMPUTER_GREW;
@@ -1496,29 +1499,30 @@ static OmegaComputerFate omega_computer_normal(OmegaComputerMachine *machine, in
         {
             omega_computer_put(out, OMEGA_COMPUTER_LAMBDA);
             const int fresh = omega_computer_thunk(machine, 0, -1);
-            machine->thunks[(size_t)fresh].state = OMEGA_COMPUTER_EVALUATED;
-            machine->thunks[(size_t)fresh].neutral = 1;
-            machine->thunks[(size_t)fresh].value = item.depth;
-            machine->thunks[(size_t)fresh].value_cells = -1;
+            machine->thunks[(embed_word)fresh].state = OMEGA_COMPUTER_EVALUATED;
+            machine->thunks[(embed_word)fresh].neutral = 1;
+            machine->thunks[(embed_word)fresh].value = item.depth;
+            machine->thunks[(embed_word)fresh].value_cells = -1;
             const int environment =
                 omega_computer_cell(machine->environments, &machine->environment_count, fresh, thunk.value_cells);
             omega_computer_work_pushed(
-                machine, omega_computer_thunk(machine, machine->nodes[(size_t)thunk.value].left, environment),
+                machine, omega_computer_thunk(machine, machine->nodes[(embed_word)thunk.value].left, environment),
                 item.depth + 1);
             continue;
         }
         machine->argument_count = 0u;
-        for (int cell = thunk.value_cells; cell >= 0; cell = machine->spines[(size_t)cell].next)
+        for (int cell = thunk.value_cells; cell >= 0; cell = machine->spines[(embed_word)cell].next)
         {
-            omega_computer_pushed(machine->arguments, &machine->argument_count, machine->spines[(size_t)cell].thunk);
+            omega_computer_pushed(machine->arguments, &machine->argument_count,
+                                  machine->spines[(embed_word)cell].thunk);
         }
         // the spine stores its last argument first
-        for (size_t at = 0u; at < machine->argument_count; at += 1u)
+        for (embed_word at = 0u; at < machine->argument_count; at += 1u)
         {
             omega_computer_put(out, OMEGA_COMPUTER_APPLY);
         }
         omega_computer_put(out, item.depth - thunk.value);
-        for (size_t at = 0u; at < machine->argument_count; at += 1u)
+        for (embed_word at = 0u; at < machine->argument_count; at += 1u)
         {
             omega_computer_work_pushed(machine, machine->arguments[at], item.depth);
         }
@@ -1531,8 +1535,8 @@ static char s_run_bits[OMEGA_COMPUTER_BITS_MAX];
 
 // One run of the lazy machine: the program on its input bits `depth` machines deep, the direct run at depth 0
 static OmegaComputerFate omega_computer_run(OmegaComputerMachine *machine, const OmegaComputerTerm *program,
-                                            const char *input, size_t input_count, unsigned int depth,
-                                            const char *universal_code, size_t universal_count,
+                                            const char *input, embed_word input_count, unsigned int depth,
+                                            const char *universal_code, embed_word universal_count,
                                             OmegaComputerTerm *normal)
 {
     machine->node_count = machine->fixed_nodes;
@@ -1543,7 +1547,7 @@ static OmegaComputerFate omega_computer_run(OmegaComputerMachine *machine, const
     int root = 0;
     if (depth == 0u)
     {
-        size_t at = 0u;
+        embed_word at = 0u;
         const int function = omega_computer_compile(machine, program, &at);
         root = omega_computer_node(machine, OMEGA_COMPUTER_NODE_APPLY, function,
                                    omega_computer_list(machine, input, input_count));

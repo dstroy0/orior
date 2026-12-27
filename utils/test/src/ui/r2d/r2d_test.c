@@ -788,7 +788,7 @@ static const char s_line[] = "; a line\n";
 
 // 1 where the folder of the backups holds one copy of the file of r2d. It has the first `front` bytes of s_line and
 // then the text of the check. That copy then goes
-static int r2d_backup_alone(size_t front)
+static int r2d_backup_alone(embed_word front)
 {
     static char s_text[sizeof(s_square) + sizeof(s_line) + 8u];
     TestBackups backups = {0};
@@ -823,7 +823,7 @@ static void r2d_backup_checked(R2d *r2d)
     cli_check(EMBED_CALL(r2d_backup.copied, R2dBackupCfg, .path = r2d->path) && r2d_backup_alone(0u),
               "a copy of the file goes into the folder of the backups before a save");
     cli_check(r2d_backup_at(r2d, 1000ULL, 15u) && (r2d->backup.due_ms == 0ULL), "a text with no change has no backup");
-    const size_t front = sizeof(s_line) - 1u;
+    const embed_word front = sizeof(s_line) - 1u;
     cli_check(EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = r2d->view_key, .text = s_line, .length = front),
               "the text takes a line");
     cli_check(r2d_backup_at(r2d, 1000ULL, 0u) && (r2d->backup.due_ms == 0ULL), "0 minutes turn Automatic backup off");
@@ -1032,7 +1032,7 @@ static void r2d_rate_checked(R2d *r2d)
 // The settings read from a folder of the check. Each view setting shows the state that the editor starts with, and a
 // step of its row changes the editor and the folder. A zoom changes the scale of the frame. A second read of the
 // folder gives the same settings, for a game too
-static int r2d_file_is(const R2d *r2d, const char *text, size_t length)
+static int r2d_file_is(const R2d *r2d, const char *text, embed_word length)
 {
     static char s_read[sizeof(s_square) + sizeof(s_line) + 8u];
     unsigned long long got = 0ULL;

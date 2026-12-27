@@ -11,7 +11,7 @@
 // the pages' bytes given up at once: the next touch of a page reads zeros
 void platform_pages_discarded(void *at, unsigned long long bytes)
 {
-    (void)kernel_madvise(at, (size_t)bytes, KERNEL_MADV_DONTNEED);
+    (void)kernel_madvise(at, (embed_word)bytes, KERNEL_MADV_DONTNEED);
 }
 
 unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found)

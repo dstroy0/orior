@@ -51,7 +51,7 @@ typedef struct
     void *context;
     QueryRole role;
     char *path;
-    size_t capacity;
+    embed_word capacity;
     VerbaLinea *err_msg;
 } QueryEachRolePathCapacityErrMsgCfg;
 
@@ -398,7 +398,7 @@ struct QueryPathBytesSizeCtx
 
 struct QueryCapacityPathNameCtx
 {
-    size_t capacity;
+    embed_word capacity;
     const char *path;
     char *name_out;
     const char *top;
@@ -406,7 +406,7 @@ struct QueryCapacityPathNameCtx
 
 struct QueryCapacityQryPathCtx
 {
-    size_t capacity;
+    embed_word capacity;
     const char *qry_path;
     const char *crystal;
     char *named;
@@ -446,7 +446,7 @@ struct QueryFromWriterCtx
 
 struct QueryCapacityRootCtx
 {
-    size_t capacity;
+    embed_word capacity;
     const char *root;
     char *program;
 };
@@ -455,7 +455,7 @@ struct QueryNameValueCtx
 {
     const char *name;
     char *value_out;
-    size_t capacity;
+    embed_word capacity;
 };
 
 struct QueryFolderEachCtx
@@ -468,13 +468,13 @@ struct QueryFolderEachCtx
 struct QueryFolderCapacityCtx
 {
     const char *folder;
-    size_t capacity;
+    embed_word capacity;
     char *name_out;
 };
 
 struct QueryCapacityPathCtx
 {
-    size_t capacity;
+    embed_word capacity;
     const char *path;
     char *full;
 };
@@ -546,7 +546,7 @@ struct QueryFolderRunsCtx
 
 struct QueryCapacityLineCtx
 {
-    size_t capacity;
+    embed_word capacity;
     char *line;
 };
 
@@ -805,7 +805,7 @@ EMBED_END_DECLS
 struct QueryNameCapacityCtx
 {
     const char *name;
-    size_t capacity;
+    embed_word capacity;
     VerbaLinea *err_msg;
     const char *root;
     const QueryPrograms *programs;
@@ -897,7 +897,7 @@ struct QueryLoopsFolderCfg
     const QueryWriter *writer;
     const char *crystal;
     char *found;
-    size_t capacity;
+    embed_word capacity;
 };
 
 struct QueryLoopsContextFolderCfg

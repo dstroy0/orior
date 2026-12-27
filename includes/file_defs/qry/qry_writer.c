@@ -52,8 +52,9 @@ static int qry_writer_record_put(QryShared *shared, const unsigned char *record,
         EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &shared->unplaced, 1ULL);
         return 1;
     }
-    // a record fits half a ring, whose bytes a size_t counts
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qry_shared_records(shared) + tail, .src = record, .bytes = (size_t)bytes);
+    // a record fits half a ring, whose bytes an embed_word counts
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qry_shared_records(shared) + tail, .src = record,
+               .bytes = (embed_word)bytes);
     s_account[0] += 1ULL;
     s_account[1] += bytes;
     qry_shared_schedule(shared)[scheduled] = tail;

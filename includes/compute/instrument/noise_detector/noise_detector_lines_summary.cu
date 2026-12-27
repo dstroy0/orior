@@ -423,11 +423,11 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
         platform_line_out_ended();
     }
     NoiseLineCell *const cells = (NoiseLineCell *)platform_cell_taken(
-        (size_t)NOISE_LINE_CELLS * sizeof(NoiseLineCell), place, PLATFORM_TIER_TEMPORARY);
+        (embed_word)NOISE_LINE_CELLS * sizeof(NoiseLineCell), place, PLATFORM_TIER_TEMPORARY);
     ok = ok && NOISE_DETECTOR_CHECK(cells != NULL, &cells, error, ENGINE_ERROR_RESOURCE);
     // four exact integers, stored apart from the stack
-    NoisePlanePool *const pool = (NoisePlanePool *)platform_cell_taken(
-        sizeof(NoisePlanePool), place, PLATFORM_TIER_TEMPORARY);
+    NoisePlanePool *const pool =
+        (NoisePlanePool *)platform_cell_taken(sizeof(NoisePlanePool), place, PLATFORM_TIER_TEMPORARY);
     ok = ok && NOISE_DETECTOR_CHECK(pool != NULL, &pool, error, ENGINE_ERROR_RESOURCE);
     NoiseStaticPool still;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &still, .bytes = sizeof(still), .val = 0);

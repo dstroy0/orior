@@ -156,7 +156,7 @@ static unsigned int pack_names_laid(SpinePack *pack, SpinePackCells *cells)
     const unsigned int count = pack_names_filled(pack, NULL);
     // the names are fewer than the tokens, whose cell fits a size
     cells->names =
-        g_platform_guard->temporary_buf_alloc(((size_t)count * sizeof(SpinePackName)) + 8u, pack->json.owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count * sizeof(SpinePackName)) + 8u, pack->json.owner);
     SpinePackName *const names = (SpinePackName *)cells->names;
     if (names == NULL)
     {
@@ -351,7 +351,7 @@ static unsigned int pack_passed(SpinePack *pack, PlatformText *text_out, SpinePa
         {
             // each text comes from a token of the JSON, whose cell fits a size
             cells->strings = g_platform_guard->temporary_buf_alloc(
-                ((size_t)pack->strings_count * sizeof(SpinePackName)) + 8u, pack->json.owner);
+                ((embed_word)pack->strings_count * sizeof(SpinePackName)) + 8u, pack->json.owner);
             pack->strings = (SpinePackName *)cells->strings;
             pack->strings_count = 0u;
             spine_pack_refused(pack, pack->strings == NULL, REDDO2D_NO_CELL);
@@ -379,7 +379,7 @@ static unsigned int pack_json(const Reddo2dSpineWriteCfg *args, const char *text
     SpinePackCells cells = {NULL, NULL, NULL};
     const unsigned int bound = cfg_json_tokens_counted(text, length);
     // the tokens are no more than the bytes of the text, and so their bytes fit a size
-    cells.tokens = g_platform_guard->temporary_buf_alloc(((size_t)bound * sizeof(CfgJsonToken)) + 8u, args->owner);
+    cells.tokens = g_platform_guard->temporary_buf_alloc(((embed_word)bound * sizeof(CfgJsonToken)) + 8u, args->owner);
     if (cells.tokens == NULL)
     {
         return REDDO2D_NO_CELL;

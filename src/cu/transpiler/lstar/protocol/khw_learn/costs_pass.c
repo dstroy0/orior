@@ -1,7 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // costs_pass.c: the costs pass (passes.h)
-#include "passes.h"
 #include "../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
@@ -10,6 +9,7 @@
 #include "kernel_head.h"
 #include "lines_written.h"
 #include "memoria_operor/memoria_operor.h"
+#include "passes.h"
 #include "runs_cases.h"
 
 // The costs pass. A question reads the cycle counter of the part, runs the copies of a form, and reads the counter
@@ -58,7 +58,7 @@ static unsigned char
 static unsigned int khw_cost_put(unsigned int place, unsigned int text)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_cost_code[place * KHW_INSTRUCTION], .src = s_cost_piece[text],
-               .bytes = (size_t)s_cost_places[text] * KHW_INSTRUCTION);
+               .bytes = (embed_word)s_cost_places[text] * KHW_INSTRUCTION);
     return place + s_cost_places[text];
 }
 
@@ -71,7 +71,7 @@ static int khw_cost_composed(const KhwPassCfg *args)
     unsigned long long ruleset_size = 0ULL;
     // no form of the question takes a fixed register of the schema
     if (!qry_member_file_blob(args->krs_path, &ruleset, &ruleset_size) ||
-        !khw_forms_composed((const char *)ruleset, (size_t)ruleset_size, "", 0u, s_cost_forms,
+        !khw_forms_composed((const char *)ruleset, (embed_word)ruleset_size, "", 0u, s_cost_forms,
                             (unsigned int)(sizeof(s_cost_forms) / sizeof(s_cost_forms[0])), s_texts, KHW_COST_TEXTS))
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -156,7 +156,7 @@ static int khw_cost_counted(const KhwPassCfg *args, unsigned int copies, unsigne
     const unsigned int composed = place - args->probe_place;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_cost_code[place * KHW_INSTRUCTION],
                .src = &args->kernel_text[(args->probe_place + 1u) * KHW_INSTRUCTION],
-               .bytes = (size_t)after * KHW_INSTRUCTION);
+               .bytes = (embed_word)after * KHW_INSTRUCTION);
     place += after;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_cost_question, .bytes = sizeof(s_cost_question), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_cost_rows.word, .bytes = sizeof(s_cost_rows.word[0]) * KHW_COST_CASES,
@@ -213,7 +213,7 @@ unsigned int khw_costs_queried(const KhwPassCfg *args)
     const unsigned char *machine = NULL;
     unsigned long long machine_size = 0ULL;
     char machine_name[QRY_NAME_MAX_LEN + 1u];
-    const size_t named =
+    const embed_word named =
         qry_member_file_name(args->writer_read->path, machine_name, sizeof(machine_name))
             ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = machine_name, .cap = PLATFORM_TEXT_TO_TERMINATOR)
             : 0u;

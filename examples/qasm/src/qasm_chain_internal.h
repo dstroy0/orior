@@ -21,7 +21,7 @@ typedef union {
 
 unsigned char *qasm_matrix_at(const QasmMatrix *matrix, unsigned int row, unsigned int column);
 
-const void *qasm_element_at(const QasmField *field, const void *elements, size_t index);
+const void *qasm_element_at(const QasmField *field, const void *elements, embed_word index);
 
 void qasm_matrix_release(QasmMatrix *matrix);
 

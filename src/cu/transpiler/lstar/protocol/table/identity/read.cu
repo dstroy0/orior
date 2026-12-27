@@ -30,8 +30,8 @@ static int form_links(const char *text, IdentityForm *form)
 {
     PlatformText written;
     identity_text_begun(&written);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    for (size_t at = 0u; at < length; at += 1u)
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         if ((text[at] == '\\') && ((at + 1u) < length))
         {
@@ -43,9 +43,9 @@ static int form_links(const char *text, IdentityForm *form)
         mmgr_line_ch(&written.line, text[at]);
     }
     const unsigned long long written_size = platform_text_size(&written);
-    const CarrierPiece lines = {platform_text_bytes(&written), (size_t)written_size};
+    const CarrierPiece lines = {platform_text_bytes(&written), (embed_word)written_size};
     unsigned long long line_count = 1ULL;
-    for (size_t at = 0u; (lines.text != NULL) && (at < lines.length); at += 1u)
+    for (embed_word at = 0u; (lines.text != NULL) && (at < lines.length); at += 1u)
     {
         line_count += (lines.text[at] == '\n') ? 1ULL : 0ULL;
     }
@@ -62,7 +62,7 @@ static int form_links(const char *text, IdentityForm *form)
     static TablePatternOnce s_parameter;
     PlatformText pattern;
     identity_text_begun(&pattern);
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece line;
     while (carrier_piece_next(lines, '\n', &cut, &line))
     {
@@ -104,11 +104,11 @@ static void literal_escaped(CarrierPiece text, PlatformText *out)
 // 1, or 0 where the pool cannot meet a form
 static int pipe_forms_read(CarrierPiece file, PlatformArray *gathered)
 {
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece line;
     while (carrier_piece_next(file, '\n', &cut, &line))
     {
-        size_t word_at = 0u;
+        embed_word word_at = 0u;
         CarrierPiece head;
         CarrierPiece operation;
         CarrierPiece writing;
@@ -121,7 +121,7 @@ static int pipe_forms_read(CarrierPiece file, PlatformArray *gathered)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
         // The link lasts as long as its form, past this call: the persistent tier
         form.links = (TablePattern *)platform_cell_cleared(1ULL, sizeof(TablePattern), platform_place_g_program_owner,
-                                                            PLATFORM_TIER_PERSISTENT);
+                                                           PLATFORM_TIER_PERSISTENT);
         if (form.links == NULL)
         {
             return 0;
@@ -226,7 +226,7 @@ static int forms_gathered(int count, char **files, PlatformArray *gathered)
             (void)ruleset_bytes_read(s_paths[at], &file_text);
             const unsigned long long file_size = platform_text_size(&file_text);
             const char *const file_bytes = platform_text_bytes(&file_text);
-            const CarrierPiece file = {(file_bytes != NULL) ? file_bytes : "", (size_t)file_size};
+            const CarrierPiece file = {(file_bytes != NULL) ? file_bytes : "", (embed_word)file_size};
             whole = pipe_forms_read(file, gathered);
             platform_text_ended(&file_text);
         }
@@ -247,9 +247,9 @@ int forms_read(int count, char **files, IdentityForms *forms)
     int whole = forms_gathered(count, files, &gathered);
     // the run reads the forms by their addresses to its end, past this call: the persistent tier
     forms->count = 0ULL;
-    forms->form = (IdentityForm *)platform_cell_cleared((gathered.count != 0ULL) ? gathered.count : 1ULL,
-                                                        sizeof(IdentityForm), platform_place_g_program_owner,
-                                                        PLATFORM_TIER_PERSISTENT);
+    forms->form =
+        (IdentityForm *)platform_cell_cleared((gathered.count != 0ULL) ? gathered.count : 1ULL, sizeof(IdentityForm),
+                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     whole = whole && (forms->form != NULL);
     for (unsigned long long at = 0ULL; at < gathered.count; at += 1ULL)
     {
@@ -274,7 +274,7 @@ int forms_read(int count, char **files, IdentityForms *forms)
 // 1 where some link of `form` matches the terminated `type` whole
 static int form_writes(const IdentityForm *form, const char *type)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     for (unsigned int at = 0u; at < form->link_count; at += 1u)
     {
         TableMatch match;
@@ -312,7 +312,7 @@ void forms_writing(const IdentityForms *forms, const char *type, PlatformText *o
 static unsigned long long context_entries(CarrierPiece context, CarrierPiece *entries)
 {
     unsigned long long count = 0ULL;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece entry;
     while (carrier_piece_next(context, ';', &cut, &entry))
     {
@@ -415,7 +415,7 @@ static Member member_read(CarrierPiece text)
         return whole;
     }
     // the colon lies within the cell
-    const size_t at = (size_t)(colon - text.text);
+    const embed_word at = (embed_word)(colon - text.text);
     const CarrierPiece question = {text.text, at};
     const Member member = {question, carrier_after(text, at + 1u)};
     return member;
@@ -488,7 +488,7 @@ static SliceRow *slice_rows_read(CarrierPiece text, unsigned long long *count)
 {
     *count = 0ULL;
     unsigned long long lines = 1ULL;
-    for (size_t at = 0u; at < text.length; at += 1u)
+    for (embed_word at = 0u; at < text.length; at += 1u)
     {
         lines += (text.text[at] == '\n') ? 1ULL : 0ULL;
     }
@@ -498,7 +498,7 @@ static SliceRow *slice_rows_read(CarrierPiece text, unsigned long long *count)
     {
         return NULL;
     }
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece line;
     while (carrier_piece_next(text, '\n', &cut, &line))
     {
@@ -508,7 +508,7 @@ static SliceRow *slice_rows_read(CarrierPiece text, unsigned long long *count)
             cells[cell].text = "";
             cells[cell].length = 0u;
         }
-        size_t cell_cut = 0u;
+        embed_word cell_cut = 0u;
         CarrierPiece cell;
         for (unsigned int at = 0u; (at < 6u) && carrier_piece_next(line, '\t', &cell_cut, &cell); at += 1u)
         {
@@ -579,8 +579,8 @@ static Addressed *identities_addressed(SliceRow *rows, unsigned long long count,
             const char *const tab =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
             // the tab lies within the key, which holds one
-            const size_t tab_at =
-                (tab != NULL) ? (size_t)(tab - key)
+            const embed_word tab_at =
+                (tab != NULL) ? (embed_word)(tab - key)
                               : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
             VerbaLinea sides_line = mmgr_line_over(identity->sides, sizeof(identity->sides));
             mmgr_line_put(&sides_line, (tab != NULL) ? (tab + 1) : "");
@@ -709,9 +709,9 @@ static void identity_sides(RunWritten *file, const SliceRow *rows, const Address
     const char *const tab =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
     // the tab lies within the key, which holds one
-    const size_t tab_at = (tab != NULL)
-                              ? (size_t)(tab - key)
-                              : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word tab_at =
+        (tab != NULL) ? (embed_word)(tab - key)
+                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     IdentityLine sides[2];
     (void)IDENTITY_SET(sides[0], key, tab_at);
     (void)IDENTITY_SET_TEXT(sides[1], (tab != NULL) ? (key + tab_at + 1u) : "");
@@ -792,7 +792,7 @@ static int read_held_read(const char *folder, int count, char **files, ReadHeld 
     }
     // Members the same make the identity the same. The carriers of one identity go by address: the position of each in
     // the chain, the max basal member first
-    size_t slices_size = 0u;
+    embed_word slices_size = 0u;
     held->slices = run_blob_read("slices.txt", &slices_size);
     const CarrierPiece slices_text = {(held->slices != NULL) ? held->slices : "", slices_size};
     unsigned long long row_count = 0ULL;
@@ -837,10 +837,10 @@ int identity_read(const char *folder, const char *klq, int count, char **files)
     RunWritten file;
     run_written_begun(&file, klq, 1);
     {
-        size_t size = 0u;
+        embed_word size = 0u;
         char *const klq_text = run_file_read(klq, &size);
         const CarrierPiece text = {(klq_text != NULL) ? klq_text : "", size};
-        size_t cut = 0u;
+        embed_word cut = 0u;
         CarrierPiece line;
         while (carrier_piece_next(text, '\n', &cut, &line) &&
                !((line.length >= 15u) &&
@@ -864,10 +864,10 @@ int identity_read(const char *folder, const char *klq, int count, char **files)
     // the chains after the identities, as slice wrote them
     VerbaLinea *const line = &file.text.line;
     {
-        size_t size = 0u;
+        embed_word size = 0u;
         char *const blob = run_blob_read("chains.txt", &size);
         const CarrierPiece text = {(blob != NULL) ? blob : "", size};
-        size_t cut = 0u;
+        embed_word cut = 0u;
         CarrierPiece chain_line;
         while (carrier_piece_next(text, '\n', &cut, &chain_line))
         {
@@ -940,7 +940,7 @@ static void candidate_entry(void *context, const char *name, int folder)
     IdentityPath path;
     VerbaLinea path_line = mmgr_line_over(path.text, sizeof(path.text));
     mmgr_line_put(&path_line, walk->folder);
-    const size_t folder_length =
+    const embed_word folder_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = walk->folder, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char last = (folder_length != 0u) ? walk->folder[folder_length - 1u] : '\0';
     if ((last != '/') && (last != '\\'))
@@ -948,10 +948,10 @@ static void candidate_entry(void *context, const char *name, int folder)
         mmgr_line_ch(&path_line, '/');
     }
     mmgr_line_put(&path_line, name);
-    const size_t length = mmgr_line_finish(&path_line);
+    const embed_word length = mmgr_line_finish(&path_line);
 #if defined(_WIN32)
     // a path's generic form writes each separator as a forward slash
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         path.text[at] = (path.text[at] == '\\') ? '/' : path.text[at];
     }
@@ -989,7 +989,7 @@ void candidate_paths(const IdentityPath *given, unsigned long long count, Platfo
 int candidates_read(const char *path, Questions *candidates)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = candidates, .bytes = sizeof(*candidates), .val = 0);
-    size_t size = 0u;
+    embed_word size = 0u;
     char *const file = run_file_read(path, &size);
     static TablePatternOnce s_function;
     const TablePattern *const function_pattern = table_once(&s_function, "Function : ([A-Za-z0-9_]+)", 0);
@@ -1002,8 +1002,8 @@ int candidates_read(const char *path, Questions *candidates)
     const char *const dot =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
     // the dot lies within the stem
-    const size_t stem_length =
-        (dot != NULL) ? (size_t)(dot - stem)
+    const embed_word stem_length =
+        (dot != NULL) ? (embed_word)(dot - stem)
                       : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const CarrierPiece text = {(file != NULL) ? file : "", size};
     // Two walks of the file. The first counts its candidates and its links. The second fills the three cells of the
@@ -1032,7 +1032,7 @@ int candidates_read(const char *path, Questions *candidates)
                 break;
             }
         }
-        size_t cut = 0u;
+        embed_word cut = 0u;
         CarrierPiece line;
         int ended = 0;
         unsigned long long question_at = 0ULL;
@@ -1045,7 +1045,7 @@ int candidates_read(const char *path, Questions *candidates)
             {
                 if (walk == 1u)
                 {
-                    size_t name_length = 0u;
+                    embed_word name_length = 0u;
                     const char *const name = table_group(&function, 1u, line.text, &name_length);
                     candidate = &candidates->question[question_at];
                     (void)IDENTITY_SET(candidate->number, name, name_length);

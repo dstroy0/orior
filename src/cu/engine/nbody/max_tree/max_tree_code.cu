@@ -26,7 +26,7 @@ PLATFORM_DEVICE_KERNEL(max_tree_code_gather_kernel, const unsigned int *residual
         return;
     }
     const unsigned int voxel = order[place];
-    keys[place] = residual[((size_t)voxel * limb_count) + limb] * max_tree_selected(residual, voxel, limb_count);
+    keys[place] = residual[((embed_word)voxel * limb_count) + limb] * max_tree_selected(residual, voxel, limb_count);
 }
 #endif
 
@@ -47,8 +47,8 @@ PLATFORM_DEVICE_KERNEL(max_tree_code_flags_kernel, const unsigned int *residual,
     for (unsigned int limb = 0u; limb < limb_count; limb += 1u)
     {
         differs |= one & other &
-                   (unsigned int)(residual[((size_t)voxel * limb_count) + limb] !=
-                                  residual[((size_t)before * limb_count) + limb]);
+                   (unsigned int)(residual[((embed_word)voxel * limb_count) + limb] !=
+                                  residual[((embed_word)before * limb_count) + limb]);
     }
     flags[place] = differs;
 }
@@ -96,7 +96,7 @@ __device__ static void max_tree_code_start_voxel(unsigned int *belongs, unsigned
     best[voxel] = 0ULL;
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {
-        bound[((size_t)voxel * 3u) + axis] = 0u;
+        bound[((embed_word)voxel * 3u) + axis] = 0u;
     }
 }
 
@@ -291,7 +291,7 @@ PLATFORM_DEVICE_KERNEL(max_tree_code_levels_kernel, const unsigned int *code, co
     const unsigned int stride[3] = {plane, width, 1u};
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {
-        if (bound[((size_t)voxel * 3u) + axis] != 0u)
+        if (bound[((embed_word)voxel * 3u) + axis] != 0u)
         {
             const unsigned int theirs = code[voxel + stride[axis]];
             atomicSub(&change[(theirs < mine) ? theirs : mine], 1);

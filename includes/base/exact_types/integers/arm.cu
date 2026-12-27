@@ -229,11 +229,11 @@ __device__ static int device_add(const OriorExactInteger *left, const OriorExact
  *       is 1536 threads on each of 46 SMs, 8.6 GiB, more than the 8 GiB of the card.
  */
 PLATFORM_DEVICE_KERNEL(agreement_kernel, const OriorExactInteger *positions, const unsigned long long *values,
-                       size_t count, const OriorExactInteger *lag, OriorExactInteger *displaced,
+                       embed_word count, const OriorExactInteger *lag, OriorExactInteger *displaced,
                        unsigned long long *agreed)
 #if defined(__CUDACC__)
 {
-    const size_t at = (size_t)blockIdx.x * (size_t)blockDim.x + (size_t)threadIdx.x;
+    const embed_word at = (embed_word)blockIdx.x * (embed_word)blockDim.x + (embed_word)threadIdx.x;
     if (at >= count)
     {
         return;
@@ -251,11 +251,11 @@ PLATFORM_DEVICE_KERNEL(agreement_kernel, const OriorExactInteger *positions, con
 
     // Upper bound: the first entry greater than the displaced position. The entry before it is the
     // last one no greater, and it finds the displaced position exactly where the two compare equal.
-    size_t low = 0u;
-    size_t high = count;
+    embed_word low = 0u;
+    embed_word high = count;
     while (low < high)
     {
-        const size_t middle = low + ((high - low) / 2u);
+        const embed_word middle = low + ((high - low) / 2u);
         if (device_compare(&positions[middle], moved) <= 0)
         {
             low = middle + 1u;
@@ -265,7 +265,7 @@ PLATFORM_DEVICE_KERNEL(agreement_kernel, const OriorExactInteger *positions, con
             high = middle;
         }
     }
-    size_t found = count;
+    embed_word found = count;
     if ((low > 0u) && (device_compare(&positions[low - 1u], moved) == 0))
     {
         found = low - 1u;
@@ -288,7 +288,7 @@ extern "C" int orior_exact_cuda_available(void)
     return (devices > 0) ? 1 : 0;
 }
 
-extern "C" int orior_exact_cuda_describe(char *text, size_t capacity)
+extern "C" int orior_exact_cuda_describe(char *text, embed_word capacity)
 {
     int devices = 0;
     if ((!platform_device_counted(&devices)) || (devices <= 0))
@@ -313,17 +313,17 @@ extern "C" int orior_exact_cuda_describe(char *text, size_t capacity)
     return 1;
 }
 
-extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                                             const OriorExactInteger *lag)
+extern "C" embed_word orior_exact_agreement_cuda(const OriorExactInteger *positions, const embed_u64 *values,
+                                                 embed_word count, const OriorExactInteger *lag)
 {
     if (count == 0u)
     {
         return 0u;
     }
     // A grid holds at most 2^31 - 1 blocks. A longer sweep gives the sentinel, and the arm then counts on the host
-    if (count > ((size_t)0x7FFFFFFFU * (size_t)ORIOR_GPU_BLOCK))
+    if (count > ((embed_word)0x7FFFFFFFU * (embed_word)ORIOR_GPU_BLOCK))
     {
-        return (size_t)-1;
+        return (embed_word)-1;
     }
 
     OriorExactInteger *device_positions = NULL;
@@ -331,10 +331,10 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
     OriorExactInteger *device_lag = NULL;
     OriorExactInteger *device_displaced = NULL;
     unsigned long long *device_agreed = NULL;
-    size_t answer = (size_t)-1;
+    embed_word answer = (embed_word)-1;
 
-    const size_t position_bytes = count * sizeof(OriorExactInteger);
-    const size_t value_bytes = count * sizeof(unsigned long long);
+    const embed_word position_bytes = count * sizeof(OriorExactInteger);
+    const embed_word value_bytes = count * sizeof(unsigned long long);
 
     // The displaced positions take as much device memory as the positions do. The kernel writes
     // them and nothing reads them back. They are never copied in either direction.
@@ -359,7 +359,8 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
 
     {
         // The grid test above holds the block count below 2^31, and the narrowing keeps it
-        const unsigned int blocks = (unsigned int)((count + (size_t)ORIOR_GPU_BLOCK - 1u) / (size_t)ORIOR_GPU_BLOCK);
+        const unsigned int blocks =
+            (unsigned int)((count + (embed_word)ORIOR_GPU_BLOCK - 1u) / (embed_word)ORIOR_GPU_BLOCK);
         PLATFORM_DEVICE_LAUNCH(agreement_kernel, blocks, ORIOR_GPU_BLOCK, 0u, device_positions, device_values, count,
                                device_lag, device_displaced, device_agreed);
         if ((!platform_device_waited()) || (!platform_device_waited()))
@@ -374,8 +375,8 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
         {
             goto done;
         }
-        // The count is at most `count`, a size_t, and the narrowing keeps it
-        answer = (size_t)agreed;
+        // The count is at most `count`, an embed_word, and the narrowing keeps it
+        answer = (embed_word)agreed;
     }
 
 done:
@@ -401,18 +402,18 @@ done:
  *       driver that compares arms reads the sentinel as a disagreement. It then blames the arithmetic for
  *       an allocation failure.
  */
-static size_t arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                            const OriorExactInteger *lag)
+static embed_word arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, embed_word count,
+                                const OriorExactInteger *lag)
 {
-    for (size_t at = 1u; at < count; at++)
+    for (embed_word at = 1u; at < count; at++)
     {
         if (orior_exact_compare(&positions[at - 1u], &positions[at]) > 0)
         {
             return orior_exact_agreement(positions, values, count, lag);
         }
     }
-    const size_t agreed = orior_exact_agreement_cuda(positions, values, count, lag);
-    if (agreed == (size_t)-1)
+    const embed_word agreed = orior_exact_agreement_cuda(positions, values, count, lag);
+    if (agreed == (embed_word)-1)
     {
         return orior_exact_agreement(positions, values, count, lag);
     }

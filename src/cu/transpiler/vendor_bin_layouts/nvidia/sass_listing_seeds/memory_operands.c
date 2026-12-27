@@ -94,16 +94,16 @@ static int seed_bracket_read(const char *text, SeedOperands *operands, const cha
 // 1 where only spaces lie between `text` and the comma, the `;` or the end that closes its operand
 static int seed_operand_ended(const char *text)
 {
-    const size_t spaces =
+    const embed_word spaces =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
     return (text[spaces] == ',') || (text[spaces] == ';') || (text[spaces] == '\0');
 }
 
 // The place of the operation of the instruction text `text`, past its spaces and its guard. Its count of bytes goes
 // into `*length`
-static size_t seed_operation_at(const char *text, size_t *length)
+static embed_word seed_operation_at(const char *text, embed_word *length)
 {
-    size_t at =
+    embed_word at =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
     // a guard, `@P0` or `@!P0`, is no operand
     if (text[at] == '@')
@@ -121,8 +121,8 @@ static size_t seed_operation_at(const char *text, size_t *length)
 int seed_operation_read(const char *text, char *operation)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = operation, .bytes = SEED_OPERATION, .val = 0);
-    size_t length = 0u;
-    const size_t at = seed_operation_at(text, &length);
+    embed_word length = 0u;
+    const embed_word at = seed_operation_at(text, &length);
     if ((length == 0u) || (length >= SEED_OPERATION))
     {
         return 0;
@@ -134,8 +134,8 @@ int seed_operation_read(const char *text, char *operation)
 int seed_operands_read(const char *text, SeedOperands *operands)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = operands, .bytes = sizeof(*operands), .val = 0);
-    size_t operation = 0u;
-    size_t at = seed_operation_at(text, &operation);
+    embed_word operation = 0u;
+    embed_word at = seed_operation_at(text, &operation);
     const int load = EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = &text[at], .cap = operation, .other = "LD",
                                 .ci = EMBED_FALSE);
     const int store = EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = &text[at], .cap = operation, .other = "ST",

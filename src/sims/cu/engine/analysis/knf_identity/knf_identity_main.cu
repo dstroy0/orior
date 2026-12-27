@@ -272,36 +272,37 @@ int program_main(int count, char **arguments)
     const unsigned long long cloud_words = KNF_WINDOWS * KNF_WINDOWS;
 
     unsigned short *lanes =
-        (unsigned short *)platform_cell_taken((unsigned long long)((size_t)lanes_count * sizeof(unsigned short)),
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned short)),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *moved =
-        (unsigned short *)platform_cell_taken((unsigned long long)((size_t)lanes_count * sizeof(unsigned short)),
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned short)),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *map = (unsigned int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(unsigned int)),
-                                                            (unsigned int)platform_place_g_program_owner,
-                                                            PLATFORM_TIER_TEMPORARY);
-    unsigned int *cells = (unsigned int *)platform_cell_taken(
-        (unsigned long long)((size_t)voxels * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    unsigned short *boxes = (unsigned short *)platform_cell_taken(
-        (unsigned long long)((size_t)voxels * sizeof(unsigned short)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *map =
+        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *cells =
+        (unsigned int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *boxes =
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(unsigned short)),
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     KnfRecord record;
     KnfRecord moved_record;
     record.side = KNF_SIDE;
     record.voxels = voxels;
-    record.history = (unsigned long long *)platform_cell_taken((size_t)history_words * sizeof(unsigned long long),
+    record.history = (unsigned long long *)platform_cell_taken((embed_word)history_words * sizeof(unsigned long long),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    record.cloud = (unsigned long long *)platform_cell_taken((size_t)cloud_words * sizeof(unsigned long long),
+    record.cloud = (unsigned long long *)platform_cell_taken((embed_word)cloud_words * sizeof(unsigned long long),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    record.centerd = (long long *)platform_cell_taken((size_t)history_words * sizeof(long long),
+    record.centerd = (long long *)platform_cell_taken((embed_word)history_words * sizeof(long long),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     moved_record = record;
-    moved_record.history = (unsigned long long *)platform_cell_taken(
-        (size_t)history_words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    moved_record.history =
+        (unsigned long long *)platform_cell_taken((embed_word)history_words * sizeof(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     moved_record.cloud = (unsigned long long *)platform_cell_taken(
-        (size_t)cloud_words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    moved_record.centerd = (long long *)platform_cell_taken((size_t)history_words * sizeof(long long),
+        (embed_word)cloud_words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    moved_record.centerd = (long long *)platform_cell_taken((embed_word)history_words * sizeof(long long),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     int ok = (lanes != NULL) && (moved != NULL) && (map != NULL) && (cells != NULL) && (boxes != NULL) &&

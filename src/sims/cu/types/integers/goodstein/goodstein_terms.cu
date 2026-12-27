@@ -74,7 +74,7 @@ unsigned int goodstein_terms(GoodsteinForm form)
 void goodstein_copied(GoodsteinNotation *to, const GoodsteinNotation *from)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->blocks, .src = from->blocks,
-               .bytes = (size_t)from->count * sizeof(GoodsteinBlock));
+               .bytes = (embed_word)from->count * sizeof(GoodsteinBlock));
     to->count = from->count;
 }
 
@@ -346,7 +346,7 @@ int goodstein_decrement(GoodsteinNotation *form, unsigned long long base)
     {
         const GoodsteinForm lowest_exponent = goodstein_exponent(whole, last);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = exponent->blocks, .src = lowest_exponent.blocks,
-                   .bytes = (size_t)lowest_exponent.count * sizeof(GoodsteinBlock));
+                   .bytes = (embed_word)lowest_exponent.count * sizeof(GoodsteinBlock));
         exponent->count = lowest_exponent.count;
         form->count = last;
     }

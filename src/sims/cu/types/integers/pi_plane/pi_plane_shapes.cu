@@ -5,7 +5,7 @@
 #include "pi_plane_internal.h"
 
 // the points of `count` elements of `size` bytes put in the order of `order`, with room on the temporary tier
-static void plane_sorted(void *points, size_t count, size_t size, int (*order)(const void *, const void *))
+static void plane_sorted(void *points, embed_word count, embed_word size, int (*order)(const void *, const void *))
 {
     void *const room = plane_taken(count, size, 1);
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = points, .bytes = size, .scratch = room, .count = count,
@@ -32,7 +32,7 @@ int plane_disc(PlaneExtent *by_rows, PlaneExtent *by_rings, unsigned int count)
     }
     // the points inside the last radius, counted above, in a cell of the temporary tier at that count
     PlanePoint *const points = (PlanePoint *)plane_taken(inside, sizeof(PlanePoint), 1);
-    size_t filled = 0u;
+    embed_word filled = 0u;
     for (long long y = -radius; y <= radius; y += 1LL)
     {
         for (long long x = -radius; x <= radius; x += 1LL)
@@ -79,7 +79,7 @@ int plane_spiral(PlaneExtent *extent, unsigned int count)
     const long long step_column[4] = {1LL, 0LL, -1LL, 0LL};
     long long *const rows = (long long *)plane_taken(count, sizeof(long long), 1);
     long long *const columns = (long long *)plane_taken(count, sizeof(long long), 1);
-    size_t placed = 0u;
+    embed_word placed = 0u;
     long long row = side / 2LL;
     long long column = (side - 1LL) / 2LL;
     rows[placed] = row;
@@ -143,9 +143,9 @@ int plane_twindragon(PlaneExtent *extent, unsigned int count)
 
 // The integer points whose distance from the center rounds to radius: R^2 - R + 1 <= x^2 + y^2 + z^2 <= R^2 + R.
 // Where `points` is NULL the call only counts them. The answer is their count
-static size_t plane_shell_points(long long radius, PlaneSpherePoint *points)
+static embed_word plane_shell_points(long long radius, PlaneSpherePoint *points)
 {
-    size_t count = 0u;
+    embed_word count = 0u;
     const long long least = (radius * radius) - radius + 1LL;
     const long long max = (radius * radius) + radius;
     for (long long z = -radius - 1LL; z <= radius + 1LL; z += 1LL)
@@ -174,14 +174,14 @@ static size_t plane_shell_points(long long radius, PlaneSpherePoint *points)
 // The widest shell that contains no more points than the bits. Its points go in one cell of the persistent tier at
 // their count, which `points` names, as the sim reads the sphere to its end. The answer is the count [RETURNS
 // OWNERSHIP]
-size_t plane_shell(unsigned int count, long long *radius, PlaneSpherePoint **points)
+embed_word plane_shell(unsigned int count, long long *radius, PlaneSpherePoint **points)
 {
     *radius = 0LL;
     for (long long trial = 1LL; plane_shell_points(trial, NULL) <= count; trial += 1LL)
     {
         *radius = trial;
     }
-    const size_t retained = (*radius == 0LL) ? 0u : plane_shell_points(*radius, NULL);
+    const embed_word retained = (*radius == 0LL) ? 0u : plane_shell_points(*radius, NULL);
     *points = (PlaneSpherePoint *)plane_taken(retained, sizeof(PlaneSpherePoint), 0);
     if (retained != 0u)
     {
@@ -255,7 +255,7 @@ int plane_meridian_order(const void *left_point, const void *right_point)
 }
 
 // the sphere seen from +z, -z, +x and -x, side by side, each pixel the bit of the point nearest the eye
-void plane_sphere_views(PlaneExtent *extent, const char *name, const PlaneSpherePoint *points, size_t count,
+void plane_sphere_views(PlaneExtent *extent, const char *name, const PlaneSpherePoint *points, embed_word count,
                         long long radius)
 {
     const long long side = (2LL * radius) + 3LL;
@@ -263,14 +263,14 @@ void plane_sphere_views(PlaneExtent *extent, const char *name, const PlaneSphere
     // both extents are small and positive
     extent->height = (unsigned long long)side;
     extent->width = (unsigned long long)((4LL * side) + (3LL * PLANE_SPHERE_GAP));
-    extent->cell_count = (size_t)(extent->height * extent->width);
+    extent->cell_count = (embed_word)(extent->height * extent->width);
     extent->cell = (long long *)plane_taken(extent->cell_count, sizeof(long long), 0);
     // every byte 0xFF makes every cell -1
     EMBED_CALL(memor.set, MemoriaCfg, .dst = extent->cell, .bytes = extent->cell_count * sizeof(long long),
                .val = 0xFFu);
     long long *const nearest = (long long *)plane_taken(extent->cell_count, sizeof(long long), 1);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = nearest, .bytes = extent->cell_count * sizeof(long long), .val = 0u);
-    for (size_t bit = 0u; bit < count; bit += 1u)
+    for (embed_word bit = 0u; bit < count; bit += 1u)
     {
         const PlaneSpherePoint &point = points[bit];
         // each view: its row, its column, and how near the eye the point is
@@ -282,7 +282,7 @@ void plane_sphere_views(PlaneExtent *extent, const char *name, const PlaneSphere
             const long long at_row = row[view] + radius + 1LL;
             const long long at_column = column[view] + radius + 1LL + (view * (side + PLANE_SPHERE_GAP));
             // the offsets lie inside the picture. The index is never negative
-            const size_t index = (size_t)((at_row * (long long)extent->width) + at_column);
+            const embed_word index = (embed_word)((at_row * (long long)extent->width) + at_column);
             if ((extent->cell[index] < 0LL) || (toward[view] > nearest[index]))
             {
                 // a bit's index is below 2^15. It fits a signed word
@@ -295,23 +295,23 @@ void plane_sphere_views(PlaneExtent *extent, const char *name, const PlaneSphere
 }
 
 // the ones on each circle of latitude, and their spread over the circles, sum over them of (2 ones - size)^2
-unsigned long long plane_latitude_spread(const PlaneSpherePoint *points, size_t count, long long radius,
+unsigned long long plane_latitude_spread(const PlaneSpherePoint *points, embed_word count, long long radius,
                                          const unsigned char *bits)
 {
-    const size_t levels = (size_t)((2LL * radius) + 3LL);
+    const embed_word levels = (embed_word)((2LL * radius) + 3LL);
     long long *const ones = (long long *)plane_taken(levels, sizeof(long long), 1);
     long long *const sizes = (long long *)plane_taken(levels, sizeof(long long), 1);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = levels * sizeof(long long), .val = 0u);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sizes, .bytes = levels * sizeof(long long), .val = 0u);
-    for (size_t bit = 0u; bit < count; bit += 1u)
+    for (embed_word bit = 0u; bit < count; bit += 1u)
     {
         // the height lies within the radius plus one. The offset is never negative
-        const size_t level = (size_t)(points[bit].z + radius + 1LL);
+        const embed_word level = (embed_word)(points[bit].z + radius + 1LL);
         ones[level] += (long long)bits[bit];
         sizes[level] += 1LL;
     }
     unsigned long long spread = 0ULL;
-    for (size_t level = 0u; level < levels; level += 1u)
+    for (embed_word level = 0u; level < levels; level += 1u)
     {
         const long long excess = (2LL * ones[level]) - sizes[level];
         // a square is never negative
@@ -367,7 +367,7 @@ long long plane_cell_at(const PlaneExtent &extent, long long row, long long colu
         return -1LL;
     }
     // the row and column are inside the shape. The index is never negative
-    return extent.cell[(size_t)((row * width) + column)];
+    return extent.cell[(embed_word)((row * width) + column)];
 }
 
 // the longest straight run of equal bits on the shape, along any of the steps
@@ -377,14 +377,14 @@ PlaneLine plane_longest_line(const PlaneExtent &extent, const unsigned char *bit
     // the extents are below 2^16. They fit a signed word
     const long long height = (long long)extent.height;
     const long long width = (long long)extent.width;
-    for (size_t at = 0u; at < steps->count; at += 1u)
+    for (embed_word at = 0u; at < steps->count; at += 1u)
     {
         const PlaneStep &step = steps->step[at];
         for (long long row = 0LL; row < height; row += 1LL)
         {
             for (long long column = 0LL; column < width; column += 1LL)
             {
-                const long long here = extent.cell[(size_t)((row * width) + column)];
+                const long long here = extent.cell[(embed_word)((row * width) + column)];
                 if (here < 0LL)
                 {
                     continue;

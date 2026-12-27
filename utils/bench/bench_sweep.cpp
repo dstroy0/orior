@@ -37,7 +37,7 @@ namespace
 {
 
 /** @brief The pairs of one sample at max. */
-const size_t TRIALS_MAX = 300000u;
+const embed_word TRIALS_MAX = 300000u;
 
 /** @brief The output deltas of a sample, and the room that their sort takes. One sample fills them at a time. */
 embed_u32 g_deltas[TRIALS_MAX];
@@ -159,7 +159,7 @@ Best strongest_delta(unsigned frame, unsigned word, unsigned round, embed_u32 in
 
     bench_tally_sorted(g_deltas, g_deltas_scratch, trials);
     Best best = {0.0, 0u, frame, word, round};
-    for (size_t at = 0u; at < trials;)
+    for (embed_word at = 0u; at < trials;)
     {
         const BenchTallyRun entry = bench_tally_run(g_deltas, trials, &at);
         const double rate = (double)entry.count / (double)trials;

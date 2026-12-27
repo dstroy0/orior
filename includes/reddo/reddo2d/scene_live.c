@@ -93,8 +93,8 @@ static ScenePose live_pose(const Reddo2dScene *scene, unsigned int sprite, embed
 // values 0 to 5 are the matrix, and the value 6 is the scale of the pen
 static embed_i32 live_joint_value(const Reddo2dLive *live, const ScenePose *pose, unsigned int slot, unsigned int at)
 {
-    const Reddo2dLiveJoint *const from = &live->joints[((size_t)pose->from * live->slots) + slot];
-    const Reddo2dLiveJoint *const to = &live->joints[((size_t)pose->to * live->slots) + slot];
+    const Reddo2dLiveJoint *const from = &live->joints[((embed_word)pose->from * live->slots) + slot];
+    const Reddo2dLiveJoint *const to = &live->joints[((embed_word)pose->to * live->slots) + slot];
     const embed_i32 one = (at < 6u) ? from->matrix[at] : from->pen;
     const embed_i32 other = (at < 6u) ? to->matrix[at] : to->pen;
     return scene_between(one, other, pose->share);
@@ -122,9 +122,9 @@ static void live_pose_point(const SceneView *view, const SceneLive *instance, un
         embed_i32 place[3] = {0, 0, 0};
         for (unsigned int pose = 0u; pose < 3u; pose += 1u)
         {
-            const size_t at = ((size_t)point * 2u) + axis;
-            const embed_i32 from = live->targets[((size_t)poses[pose]->from * REDDO2D_LIVE_POINTS * 2u) + at];
-            const embed_i32 to = live->targets[((size_t)poses[pose]->to * REDDO2D_LIVE_POINTS * 2u) + at];
+            const embed_word at = ((embed_word)point * 2u) + axis;
+            const embed_i32 from = live->targets[((embed_word)poses[pose]->from * REDDO2D_LIVE_POINTS * 2u) + at];
+            const embed_i32 to = live->targets[((embed_word)poses[pose]->to * REDDO2D_LIVE_POINTS * 2u) + at];
             place[pose] = scene_between(from, to, poses[pose]->share);
         }
         blended[axis] = scene_between(place[0], scene_between(place[1], place[2], view->alpha), instance->blend);
@@ -290,11 +290,11 @@ SceneLive scene_live_made(const SceneView *view, unsigned int row, unsigned int 
 void scene_live_walked(const SceneView *view, const SceneLive *instance, SceneCapsulePut put, void *context)
 {
     const Reddo2dLive *const live = instance->live;
-    const unsigned char *const order = &live->order[(size_t)instance->after.from * live->slots];
+    const unsigned char *const order = &live->order[(embed_word)instance->after.from * live->slots];
     for (unsigned int place = 0u; (instance->size != 0) && (place < live->slots); place += 1u)
     {
         const Reddo2dLiveJoint *const joint =
-            &live->joints[((size_t)instance->after.from * live->slots) + order[place]];
+            &live->joints[((embed_word)instance->after.from * live->slots) + order[place]];
         if (joint->count != 0u)
         {
             live_joint(view, instance, order[place], joint, put, context);

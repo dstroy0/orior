@@ -62,7 +62,7 @@ int driver_events_subscribed(void)
 }
 
 // `event` rendered as its XML into `xml`, which has room for `room`: 1, or 0 where it could not be
-static int driver_event_xml(void *event, char *xml, size_t room)
+static int driver_event_xml(void *event, char *xml, embed_word room)
 {
     static wchar_t s_wide[16384];
     unsigned long used = 0UL;

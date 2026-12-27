@@ -235,9 +235,8 @@ static int thread_start_given(const ThreadCtx *args)
     return thread_internal.thread_start(args);
 }
 
-static const ThreadNs s_test_threads = {.thread_start = thread_start_given,
-                                           .job_start = thread_job_start,
-                                           .job_waited = thread_job_waited};
+static const ThreadNs s_test_threads = {
+    .thread_start = thread_start_given, .job_start = thread_job_start, .job_waited = thread_job_waited};
 
 static unsigned long long clock_given(void)
 {
@@ -276,9 +275,9 @@ static int home_given(const FolderCtx *args)
 }
 
 static const FolderNs s_test_folder = {.temp_folder = platform_temp_folder,
-                                          .home_folder = home_given,
-                                          .home_plugins = machine_home_plugins,
-                                          .home_languages = machine_home_languages};
+                                       .home_folder = home_given,
+                                       .home_plugins = machine_home_plugins,
+                                       .home_languages = machine_home_languages};
 
 static int program_own_given(const PathCapacityCtx *args)
 {
@@ -457,7 +456,7 @@ static void far_ended_given(CliRemoteFarPrograms *far)
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     if (s_temporary_refused)
     {
@@ -578,7 +577,7 @@ void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_pat
     const char *const named = cellul.chr_last(&(CatenaFinitaCfg){.src = one, .cap = PATH_MAX_LEN, .byte = '/'});
     TEST_ASSERT_NOT_NULL(named);
     // the last '/' lies inside the path
-    const size_t folder = (size_t)(named - one) + 1u;
+    const embed_word folder = (embed_word)(named - one) + 1u;
     CLI_TEST_ASSERT_CONTAINS("/remote/", one);
     TEST_ASSERT_EQUAL_UINT64(folder + 32u + sizeof(".sock") - 1u,
                              cellul.len(&(CatenaFinitaCfg){.src = one, .cap = PATH_MAX_LEN}));

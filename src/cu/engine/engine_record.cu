@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_record.cu: the error recorded for the caller, and the record layout on the device
+#include "../../../includes/compute/tessera/tessera_job.h"
 #include "../../../includes/platform/platform.h"
 #include "engine_internal.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../../includes/compute/tessera/tessera_job.h"
 
 extern "C" void engine_percent_of(unsigned long long numerator, unsigned long long denominator,
                                   unsigned long long *percent, unsigned long long *tenth)
@@ -212,7 +212,7 @@ extern "C" long engine_record_bytes(const EngineRecordRequest *request, EngineRe
 }
 
 extern "C" unsigned long long engine_record_sweep_bytes(const EngineRecordBytes *record,
-                                                       const EngineRecordSweep *request)
+                                                        const EngineRecordSweep *request)
 {
     // the takes of engine_record_sweep, in its order: the records, each member that no member before it shares, and
     // the index. The run takes its own cells while the sweep keeps these
@@ -226,13 +226,12 @@ extern "C" unsigned long long engine_record_sweep_bytes(const EngineRecordBytes 
                                 (request->bodies[earlier] == request->bodies[member]) &&
                                 (record->in_limbs[earlier] == record->in_limbs[member]));
         }
-        bytes += (shared != 0) ? 0ULL
-                               : platform_cell_bytes(request->bodies[member] * record->in_limbs[member] *
-                                                     sizeof(unsigned int));
+        bytes += (shared != 0)
+                     ? 0ULL
+                     : platform_cell_bytes(request->bodies[member] * record->in_limbs[member] * sizeof(unsigned int));
     }
-    bytes += (request->index != NULL)
-                 ? platform_cell_bytes(request->count * record->members * sizeof(unsigned int))
-                 : 0ULL;
+    bytes +=
+        (request->index != NULL) ? platform_cell_bytes(request->count * record->members * sizeof(unsigned int)) : 0ULL;
     return bytes + cycle_record_run_bytes(record->out_limbs, request->count);
 }
 
@@ -298,8 +297,8 @@ extern "C" long engine_record_sweep(const EngineRecordSweep *request)
     }
     EngineError *const error = request->error;
     const unsigned int members = cycle_record_members(request->record);
-    const size_t index_words = (request->index != NULL) ? (size_t)request->count * members : 0u;
-    const size_t out_words = (size_t)request->count * cycle_record_out_limbs(request->record);
+    const embed_word index_words = (request->index != NULL) ? (embed_word)request->count * members : 0u;
+    const embed_word out_words = (embed_word)request->count * cycle_record_out_limbs(request->record);
     CycleRecordRunRequest run;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
     run.error = error;
@@ -325,7 +324,7 @@ extern "C" long engine_record_sweep(const EngineRecordSweep *request)
                              (cycle_record_in_limbs(request->record, earlier) == in_limbs);
             shared = ((shared == member) && (same != 0)) ? earlier : shared;
         }
-        const size_t in_words = (size_t)request->bodies[member] * in_limbs;
+        const embed_word in_words = (embed_word)request->bodies[member] * in_limbs;
         ok = (shared != member) ||
              (ENGINE_CHECK(in_words != 0u, &request->bodies[member], error, ENGINE_ERROR_REQUEST) &&
               ENGINE_CHECK(

@@ -71,8 +71,8 @@ static unsigned int statement_run(CliDbOpen *open, const char *statement, int an
 static const char *node_written(unsigned int node)
 {
     VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
-    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = s_json, .node = node,
-               .out = &line, .indent = 0u, .sorted = 0);
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = s_json, .node = node, .out = &line,
+               .indent = 0u, .sorted = 0);
     (void)mmgr_line_finish(&line);
     return s_text;
 }
@@ -146,7 +146,7 @@ static int pool_contains(const char *marked)
     {
         // a character's bits, as a byte
         holds = (start[at] == (unsigned char)marked[0]) &&
-                (memor.cmp(&(MemoriaCfg){.src = start + at, .other = marked, .bytes = (size_t)length}) == 0);
+                (memor.cmp(&(MemoriaCfg){.src = start + at, .other = marked, .bytes = (embed_word)length}) == 0);
     }
     return holds;
 }
@@ -206,8 +206,8 @@ void test_the_keychain_stores_a_password_and_forgets_it(void)
                      .account = account, .err_msg = &err_msg);
     TEST_ASSERT_TRUE(was_read);
     TEST_ASSERT_EQUAL_STRING("stored secret", read);
-    TEST_ASSERT_FALSE(EMBED_CALL(service_internal.keychain_read, ServiceCtx, .service = "database",
-                                 .account = account, .out = read, .capacity = sizeof(read)));
+    TEST_ASSERT_FALSE(EMBED_CALL(service_internal.keychain_read, ServiceCtx, .service = "database", .account = account,
+                                 .out = read, .capacity = sizeof(read)));
 }
 
 void test_a_sqlite_database_opens_with_its_version(void)
@@ -230,8 +230,8 @@ void test_a_querys_first_page_comes_the_remainder_waiting(void)
                                          .object = found, .name = "rows");
     TEST_ASSERT_EQUAL_UINT(100u, s_json->node[rows].count);
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
-                                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                   .json_read = s_json, .object = found, .name = "done"),
+                                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                                   .object = found, .name = "done"),
                                 .type = CFG_JSON_NULL));
 }
 
@@ -239,11 +239,10 @@ void test_a_numbers_column_is_numeric(void)
 {
     lite_ready();
     const unsigned int found = statement_run(s_lite, "SELECT n, name, b, NULL AS z FROM t ORDER BY n", 0, 100ULL);
-    const unsigned int column =
-        EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
-                   .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
-                                       .object = found, .name = "columns"),
-                   .index = 0u);
+    const unsigned int column = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                           .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                               .json_read = s_json, .object = found, .name = "columns"),
+                                           .index = 0u);
     TEST_ASSERT_EQUAL_STRING("true",
                              node_written(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                      .json_read = s_json, .object = column, .name = "numeric")));
@@ -273,13 +272,13 @@ void test_a_later_page_is_read_from_the_run(void)
                                           .object = found, .name = "rows");
     TEST_ASSERT_EQUAL_UINT(50u, s_json->node[later].count);
     TEST_ASSERT_EQUAL_STRING(
-        "951", EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = s_json,
-                          .node = EMBED_CALL(
-                              json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
-                              .array = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                  .json_read = s_json, .array = later, .index = 0u),
-                              .index = 0u),
-                          .length_pointer = NULL));
+        "951",
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = s_json,
+                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                      .array = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                          .json_read = s_json, .array = later, .index = 0u),
+                                      .index = 0u),
+                   .length_pointer = NULL));
     TEST_ASSERT_EQUAL_STRING("1000 rows read", cli_unity_member_text(found, "done"));
 }
 
@@ -287,19 +286,18 @@ void test_a_delete_of_every_row_prompts_first_with_its_count_and_does_nothing(vo
 {
     lite_ready();
     unsigned int found = statement_run(s_lite, "DELETE FROM t", 0, 100ULL);
-    const unsigned int confirm_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                 .json_read = s_json, .object = found, .name = "confirm");
+    const unsigned int confirm_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                                 .object = found, .name = "confirm");
     TEST_ASSERT_EQUAL_STRING("every row", cli_unity_member_text(confirm_node, "why"));
     TEST_ASSERT_EQUAL_STRING("1000", cli_unity_member_text(confirm_node, "count"));
     found = statement_run(s_lite, "SELECT count(*) FROM t", 0, 10ULL);
     const unsigned int rows = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                          .object = found, .name = "rows");
     TEST_ASSERT_EQUAL_STRING(
-        "\"1000\"",
-        node_written(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
-                                .array = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                    .json_read = s_json, .array = rows, .index = 0u),
-                                .index = 0u)));
+        "\"1000\"", node_written(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                            .array = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                                .json_read = s_json, .array = rows, .index = 0u),
+                                            .index = 0u)));
 }
 
 void test_a_transaction_is_open_until_it_is_rolled_back(void)
@@ -327,10 +325,10 @@ void test_the_schema_is_main(void)
 {
     lite_ready();
     const unsigned int found = children_read(NULL, 0u);
-    TEST_ASSERT_EQUAL_STRING(
-        "main", cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                 .json_read = s_json, .array = found, .index = 0u),
-                                      "label"));
+    TEST_ASSERT_EQUAL_STRING("main",
+                             cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                              .json_read = s_json, .array = found, .index = 0u),
+                                                   "label"));
 }
 
 void test_the_schema_lists_its_objects(void)
@@ -339,10 +337,10 @@ void test_the_schema_lists_its_objects(void)
     lite_ready();
     const unsigned int found = children_read(s_main, 1u);
     TEST_ASSERT_EQUAL_UINT(1u, s_json->node[found].count);
-    TEST_ASSERT_EQUAL_STRING(
-        "t", cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = s_json, .array = found, .index = 0u),
-                                   "label"));
+    TEST_ASSERT_EQUAL_STRING("t",
+                             cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                              .json_read = s_json, .array = found, .index = 0u),
+                                                   "label"));
 }
 
 void test_a_table_lists_its_columns_and_indexes(void)
@@ -352,8 +350,8 @@ void test_a_table_lists_its_columns_and_indexes(void)
     VerbaLinea line = {displayed, sizeof(displayed), 0ULL};
     lite_ready();
     const unsigned int found = children_read(s_table, 3u);
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = s_json, .array = found, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                          .array = found, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int part = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
@@ -371,11 +369,10 @@ void test_each_column_has_its_type_and_default(void)
     static const char *const s_table[3] = {"main", "table", "t"};
     lite_ready();
     const unsigned int found = children_read(s_table, 3u);
-    TEST_ASSERT_EQUAL_STRING(
-        "TEXT not null default 'x'",
-        cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                         .json_read = s_json, .array = found, .index = 1u),
-                              "detail"));
+    TEST_ASSERT_EQUAL_STRING("TEXT not null default 'x'",
+                             cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                              .json_read = s_json, .array = found, .index = 1u),
+                                                   "detail"));
 }
 
 void test_a_csv_export_writes_every_row_with_its_head(void)
@@ -468,11 +465,10 @@ void test_a_slow_statement_is_stopped_at_once_and_the_connection_answers_after(v
     const unsigned int rows = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                          .object = found, .name = "rows");
     TEST_ASSERT_EQUAL_STRING(
-        "\"1\"",
-        node_written(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
-                                .array = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                    .json_read = s_json, .array = rows, .index = 0u),
-                                .index = 0u)));
+        "\"1\"", node_written(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                         .array = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                             .json_read = s_json, .array = rows, .index = 0u),
+                                         .index = 0u)));
     EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = open);
 }
 

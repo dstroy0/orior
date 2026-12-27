@@ -9,13 +9,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int loops_text_order(const char *left, const char *right, size_t cap)
+static inline int loops_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -27,16 +27,17 @@ static inline int loops_text_order(const char *left, const char *right, size_t c
 
 // `from` into `into`, with every register named `stem` ("R" or "UR") and a number made the one numbered 8, which the
 // loop does not keep. A stem after a character is part of another name, and the call copies it as it is
-static void sass_loop_rename(const char *from, const char *stem, char *into, size_t room)
+static void sass_loop_rename(const char *from, const char *stem, char *into, embed_word room)
 {
-    const size_t stem_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    size_t at = 0u;
-    size_t walk = 0u;
+    const embed_word stem_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    embed_word at = 0u;
+    embed_word walk = 0u;
     while ((from[walk] != '\0') && ((at + stem_length + 2u) < room))
     {
         const int alone = (walk == 0u) || !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALPHA,
                                                       .byte = (unsigned char)from[walk - 1u]);
-        if (alone && (loops_text_order(&from[walk], stem, (size_t)(stem_length)) == 0) &&
+        if (alone && (loops_text_order(&from[walk], stem, (embed_word)(stem_length)) == 0) &&
             EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (unsigned char)from[walk + stem_length]))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &into[at], .src = stem, .bytes = stem_length);
@@ -61,7 +62,7 @@ static void sass_loop_rename(const char *from, const char *stem, char *into, siz
 // and a uniform one UR8. An address keeps its shape, with its registers made R8. A predicate becomes the flag, a label
 // that of the loop, and a number the distance back to it. RZ, URZ and PT write nowhere and read nothing, and the call
 // keeps them. It keeps any other operand too, which the assembler takes by its text
-static void sass_loop_operand(const char *base, unsigned int type, unsigned int mark, char *operand, size_t room)
+static void sass_loop_operand(const char *base, unsigned int type, unsigned int mark, char *operand, embed_word room)
 {
     static const char *const s_marks[] = {"", "-", "~", "!"};
     char filled[SASS_OPERAND_TEXT];
@@ -117,7 +118,7 @@ static void sass_loop_operand(const char *base, unsigned int type, unsigned int 
 
 // `form` written as the candidate in the place of loop_back_if, guarded by the flag, into `text`. The return is 1, or 0
 // where one of its operands is a type that the reader did not know. No instruction of the form assembles from that
-static int sass_loop_candidate(const SassForm *form, char *text, size_t room)
+static int sass_loop_candidate(const SassForm *form, char *text, embed_word room)
 {
     SassInstructionParts base;
     sass_instruction_read(form->text, &base);
@@ -125,7 +126,7 @@ static int sass_loop_candidate(const SassForm *form, char *text, size_t room)
     mmgr_line_put(&formed_line_1, "@P0 ");
     mmgr_line_put(&formed_line_1, form->operation);
     (void)mmgr_line_finish(&formed_line_1);
-    size_t at = (size_t)(int)formed_line_1.at;
+    embed_word at = (embed_word)(int)formed_line_1.at;
     for (unsigned int place = 0u; (place < form->operands) && (at < room); place += 1u)
     {
         if (form->type[place] == SASS_OPERAND_UNKNOWN)
@@ -138,7 +139,7 @@ static int sass_loop_candidate(const SassForm *form, char *text, size_t room)
         mmgr_line_put(&formed_line_2, (place == 0u) ? " " : ", ");
         mmgr_line_put(&formed_line_2, operand);
         (void)mmgr_line_finish(&formed_line_2);
-        at += (size_t)(int)formed_line_2.at;
+        at += (embed_word)(int)formed_line_2.at;
     }
     return at < room;
 }

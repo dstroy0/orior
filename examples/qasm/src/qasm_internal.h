@@ -91,7 +91,7 @@ typedef struct
 {
     const char *path;
     const char *text;
-    size_t length;
+    embed_word length;
     QasmToken *tokens;
     unsigned int token_count;
     unsigned int at;
@@ -107,7 +107,7 @@ typedef struct
     unsigned int clbit_written[QASM_CLBITS_MAX];
     unsigned int depth;
     char *reason;
-    size_t reason_capacity;
+    embed_word reason_capacity;
     EngineError *error;
     int failed;
     // the fixed-point constants, made once

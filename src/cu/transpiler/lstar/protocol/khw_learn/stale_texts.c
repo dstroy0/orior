@@ -28,10 +28,9 @@ static const KhwComposedForm s_stale_forms[] = {
     {KHW_STALE_LINK, "word_add", {"R21", "R21", "R12"}, 3u},
 };
 
-int khw_stale_texts(const char *ruleset, size_t size, const char *fixed, size_t fixed_size,
+int khw_stale_texts(const char *ruleset, embed_word size, const char *fixed, embed_word fixed_size,
                     char texts[KHW_STALE_TEXTS][KHW_COMPOSED_TEXT_BYTES])
 {
     return khw_forms_composed(ruleset, size, fixed, fixed_size, s_stale_forms,
-                              (unsigned int)(sizeof(s_stale_forms) / sizeof(s_stale_forms[0])), texts,
-                              KHW_STALE_TEXTS);
+                              (unsigned int)(sizeof(s_stale_forms) / sizeof(s_stale_forms[0])), texts, KHW_STALE_TEXTS);
 }

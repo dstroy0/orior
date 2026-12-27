@@ -8,7 +8,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-static int bytes_same(const void *one, const void *other, size_t bytes)
+static int bytes_same(const void *one, const void *other, embed_word bytes)
 {
     return (bytes == 0u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = bytes) == 0);
 }

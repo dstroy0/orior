@@ -37,8 +37,8 @@ typedef struct
 {
     unsigned int line;
     unsigned int out;
-    size_t from;
-    size_t bytes;
+    embed_word from;
+    embed_word bytes;
 } Reddo2dSkeletonPiece;
 
 // What the pieces of an edit do. They take records away, they add records, or they give records other names. The last

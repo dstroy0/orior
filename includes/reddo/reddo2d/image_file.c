@@ -36,7 +36,7 @@ static const ImageEnd s_ends[] = {{".png", 4u, 0}, {".jpg", 4u, 1}, {".jpeg", 5u
 // the end of the name `path` in the table, in any case, NULL for a name of no image file
 static const ImageEnd *image_end(const char *path)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
     for (unsigned int at = 0u; at < IMAGE_ENDS; at += 1u)
     {
         const ImageEnd *const end = &s_ends[at];
@@ -67,7 +67,7 @@ static unsigned char *image_bytes(const char *path, const CellOwner *owner, unsi
         return NULL;
     }
     // the file is under IMAGE_FILE_BYTES, which a size holds
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc((size_t)whole + 1u, owner);
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc((embed_word)whole + 1u, owner);
     if (cell == NULL)
     {
         *answer = REDDO2D_NO_CELL;

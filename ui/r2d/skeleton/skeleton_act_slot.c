@@ -40,7 +40,7 @@ void skeleton_act_drawn_laid(const SkeletonActCfg *args)
     }
     unsigned int order[REDDO2D_SLOTS];
     skeleton_read_drawn_order_shown(&(SkeletonReadCfg){.state = args->state, .order = order});
-    const size_t bytes = (size_t)drawn->slots * sizeof(order[0]);
+    const embed_word bytes = (embed_word)drawn->slots * sizeof(order[0]);
     // the answer of a compare is 0 for the same bytes
     if ((bytes == 0u) ||
         ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = order, .other = drawn->laid, .bytes = bytes) == 0))

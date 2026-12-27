@@ -96,11 +96,11 @@ static int macos_tessera_id_listed(const char *listed, unsigned int id)
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
         // the cast measures a newline that the line holds, which sits after the line's first byte
-        const size_t length =
-            (end != NULL) ? (size_t)(end - line)
+        const embed_word length =
+            (end != NULL) ? (embed_word)(end - line)
                           : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         // the last word is the digits at the end of the line
-        const size_t digits =
+        const embed_word digits =
             EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = line, .cap = length, .other = "0123456789");
         if ((digits != 0u) && (EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + (length - digits),
                                           .end = NULL, .base = 10u) == (unsigned long long)id))

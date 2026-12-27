@@ -11,13 +11,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int tiff_metadata_text_order(const char *left, const char *right, size_t cap)
+static inline int tiff_metadata_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -56,7 +56,7 @@ int tiff_page_rows(TiffFile *file, const TiffPage *page, TiffScratch *scratch, u
             const unsigned long long left = across * page->chunk_width;
             const unsigned long long columns_left = page->width - left;
             const unsigned long long columns = (columns_left < page->chunk_width) ? columns_left : page->chunk_width;
-            const size_t row_bytes = (size_t)(columns * element_bytes);
+            const embed_word row_bytes = (embed_word)(columns * element_bytes);
             // A call that fails sets file->reason. Thus the conditions of both loops end the walk after it
             if (scratch->write != 0u)
             {
@@ -154,7 +154,7 @@ char *tiff_description(TiffFile *file, const TiffEntry *entry)
         return NULL;
     }
     // the caller gives the text back before its call returns: a cell of the temporary tier
-    char *const text = (char *)platform_cell_taken((size_t)(entry->count + 1ULL), platform_place_g_program_owner,
+    char *const text = (char *)platform_cell_taken((embed_word)(entry->count + 1ULL), platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     if (text == NULL)
     {
@@ -170,11 +170,11 @@ char *tiff_description(TiffFile *file, const TiffEntry *entry)
     return text;
 }
 
-static int tiff_digits(const char *text, size_t length, unsigned long long *value)
+static int tiff_digits(const char *text, embed_word length, unsigned long long *value)
 {
     unsigned long long total = 0ULL;
     int fits = (length > 0u);
-    for (size_t at = 0u; fits && (at < length); at += 1u)
+    for (embed_word at = 0u; fits && (at < length); at += 1u)
     {
         // Explicit cast reads the byte as its code point
         const int digit = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]);
@@ -189,16 +189,17 @@ static int tiff_digits(const char *text, size_t length, unsigned long long *valu
 static void tiff_imagej_value(TiffFile *file, const char *text, const char *key, unsigned long long *value,
                               unsigned int *present)
 {
-    const size_t key_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word key_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     for (const char *line = text; (line != NULL) && !*present;
          line = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n'))
     {
         line += (*line == '\n') ? 1u : 0u;
-        if ((tiff_metadata_text_order(line, key, (size_t)(key_length)) == 0) && (line[key_length] == '='))
+        if ((tiff_metadata_text_order(line, key, (embed_word)(key_length)) == 0) && (line[key_length] == '='))
         {
             const char *const digits = &line[key_length + 1u];
-            const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = digits,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\r\n");
+            const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = digits,
+                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\r\n");
             *present = 1u;
             if (!tiff_digits(digits, length, value))
             {
@@ -273,13 +274,13 @@ int tiff_imagej(TiffFile *file, const char *text, unsigned long long pages, unsi
 
 static const char *tiff_xml_element(const char *text, const char *name)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     for (const char *at =
              EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '<');
          at != NULL;
          at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1u, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '<'))
     {
-        if (tiff_metadata_text_order(at + 1u, name, (size_t)(length)) == 0)
+        if (tiff_metadata_text_order(at + 1u, name, (embed_word)(length)) == 0)
         {
             const char after = at[length + 1u];
             if ((after == ' ') || (after == '\t') || (after == '\r') || (after == '\n') || (after == '>') ||
@@ -292,15 +293,16 @@ static const char *tiff_xml_element(const char *text, const char *name)
     return NULL;
 }
 
-static const char *tiff_xml_attribute(const char *tag, const char *tag_end, const char *name, size_t *length)
+static const char *tiff_xml_attribute(const char *tag, const char *tag_end, const char *name, embed_word *length)
 {
-    const size_t name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    for (const char *at = tag + 1u; (size_t)(tag_end - at) > (name_length + 2u); at += 1u)
+    const embed_word name_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    for (const char *at = tag + 1u; (embed_word)(tag_end - at) > (name_length + 2u); at += 1u)
     {
         const char before = *(at - 1u);
         const int spaced = (before == ' ') || (before == '\t') || (before == '\r') || (before == '\n');
-        if (spaced && (tiff_metadata_text_order(at, name, (size_t)(name_length)) == 0) && (at[name_length] == '=') &&
-            ((at[name_length + 1u] == '"') || (at[name_length + 1u] == '\'')))
+        if (spaced && (tiff_metadata_text_order(at, name, (embed_word)(name_length)) == 0) &&
+            (at[name_length] == '=') && ((at[name_length + 1u] == '"') || (at[name_length + 1u] == '\'')))
         {
             const char quote = at[name_length + 1u];
             const char *const value = &at[name_length + 2u];
@@ -313,7 +315,7 @@ static const char *tiff_xml_attribute(const char *tag, const char *tag_end, cons
             {
                 return NULL;
             }
-            *length = (size_t)(close - value);
+            *length = (embed_word)(close - value);
             return value;
         }
     }
@@ -323,7 +325,7 @@ static const char *tiff_xml_attribute(const char *tag, const char *tag_end, cons
 static int tiff_xml_unsigned(TiffFile *file, const char *tag, const char *tag_end, const char *name,
                              unsigned int required, unsigned long long *value)
 {
-    size_t length = 0u;
+    embed_word length = 0u;
     const char *const text = tiff_xml_attribute(tag, tag_end, name, &length);
     *value = 0ULL;
     if ((text == NULL) && !required)
@@ -358,13 +360,13 @@ static void tiff_ome_candidates(const TiffFile *file, const char *text)
         {
             break;
         }
-        size_t id_length = 0u;
+        embed_word id_length = 0u;
         const char *const id = tiff_xml_attribute(pixels, tag_end, "ID", &id_length);
         const char *const names[5u] = {"SizeT", "SizeZ", "SizeC", "SizeY", "SizeX"};
         unsigned long long sizes[5u] = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
         for (unsigned int axis = 0u; axis < 5u; axis += 1u)
         {
-            size_t length = 0u;
+            embed_word length = 0u;
             const char *const value = tiff_xml_attribute(pixels, tag_end, names[axis], &length);
             if ((value == NULL) || !tiff_digits(value, length, &sizes[axis]))
             {
@@ -377,7 +379,7 @@ static void tiff_ome_candidates(const TiffFile *file, const char *text)
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line, "tiff:   ");
-            mmgr_line_put_max(&engine_note.line, displayed, (size_t)(displayed_length));
+            mmgr_line_put_max(&engine_note.line, displayed, (embed_word)(displayed_length));
             mmgr_line_put(&engine_note.line, " [");
             mmgr_line_decimal(&engine_note.line, sizes[0u], 1u);
             mmgr_line_put(&engine_note.line, " ");
@@ -424,7 +426,7 @@ int tiff_ome(TiffFile *file, const TiffPage *page, const char *text, unsigned lo
     tiff_xml_unsigned(file, pixels, pixels_end, "SizeZ", 1u, &extent_z);
     tiff_xml_unsigned(file, pixels, pixels_end, "SizeC", 1u, &extent_c);
     tiff_xml_unsigned(file, pixels, pixels_end, "SizeT", 1u, &extent_t);
-    size_t order_length = 0u;
+    embed_word order_length = 0u;
     const char *const order = tiff_xml_attribute(pixels, pixels_end, "DimensionOrder", &order_length);
     if (file->reason != NULL)
     {
@@ -451,10 +453,10 @@ int tiff_ome(TiffFile *file, const TiffPage *page, const char *text, unsigned lo
     {
         return tiff_fail(file, "an OME DimensionOrder that is not XY followed by Z, C and T");
     }
-    const size_t z_place =
-        (size_t)((const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = order, .bytes = 5u, .val = 'Z') - order);
-    const size_t t_place =
-        (size_t)((const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = order, .bytes = 5u, .val = 'T') - order);
+    const embed_word z_place =
+        (embed_word)((const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = order, .bytes = 5u, .val = 'Z') - order);
+    const embed_word t_place =
+        (embed_word)((const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = order, .bytes = 5u, .val = 'T') - order);
     const unsigned long long z_stride = (z_place < t_place) ? 1ULL : extent_t;
     const unsigned long long t_stride = (z_place < t_place) ? extent_z : 1ULL;
     unsigned long long planes = 0ULL;

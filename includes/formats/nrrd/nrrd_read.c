@@ -33,7 +33,7 @@ static unsigned int nrrd_data_file(NrrdSpan value, NrrdFields *fields)
     NrrdSpan token = {NULL, 0ULL};
     const int listed = nrrd_token(&rest, &token) && nrrd_equals(token, "LIST");
     const int formatted =
-        (EMBED_CALL(memor.chr, MemoriaCfg, .src = value.text, .bytes = (size_t)value.length, .val = '%') != NULL);
+        (EMBED_CALL(memor.chr, MemoriaCfg, .src = value.text, .bytes = (embed_word)value.length, .val = '%') != NULL);
     if ((value.length == 0ULL) || listed || formatted)
     {
         {
@@ -52,7 +52,7 @@ static unsigned int nrrd_data_file(NrrdSpan value, NrrdFields *fields)
 static unsigned int nrrd_field(NrrdSpan line, NrrdFields *fields)
 {
     const char *const colon =
-        EMBED_CALL(memor.chr, MemoriaCfg, .src = line.text, .bytes = (size_t)line.length, .val = ':');
+        EMBED_CALL(memor.chr, MemoriaCfg, .src = line.text, .bytes = (embed_word)line.length, .val = ':');
     if (colon == NULL)
     {
         return 0u;
@@ -128,7 +128,7 @@ static unsigned int nrrd_field(NrrdSpan line, NrrdFields *fields)
         EngineNote engine_note;
         engine_note_begun(&engine_note);
         mmgr_line_put(&engine_note.line, "nrrd: field ");
-        mmgr_line_put_max(&engine_note.line, key.text, (size_t)((int)key.length));
+        mmgr_line_put_max(&engine_note.line, key.text, (embed_word)((int)key.length));
         mmgr_line_put(&engine_note.line, " is not known");
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
@@ -146,7 +146,7 @@ static unsigned int nrrd_fields(const char *header, unsigned long long length, u
         // the end of the line, or of the header where no line feed follows. Explicit casts take the bytes left as a
         // count in memory, and read the found byte as a byte of the header
         const void *const ended =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = &header[at], .bytes = (size_t)(length - at), .val = '\n');
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = &header[at], .bytes = (embed_word)(length - at), .val = '\n');
         const unsigned long long stop = (ended != NULL) ? (unsigned long long)((const char *)ended - header) : length;
         if ((stop == length) && !complete)
         {
@@ -237,17 +237,18 @@ static char *nrrd_join(const char *header_path, NrrdSpan name)
                                       : EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = header_path,
                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
     const char *const last = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
-    const size_t directory_length = (last != NULL) ? ((size_t)(last - header_path) + 1u) : 0u;
+    const embed_word directory_length = (last != NULL) ? ((embed_word)(last - header_path) + 1u) : 0u;
     // the describe or the read that asks for the path gives it back before its call returns: the temporary tier
-    char *const joined = platform_cell_taken(directory_length + (size_t)name.length + 1u,
+    char *const joined = platform_cell_taken(directory_length + (embed_word)name.length + 1u,
                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (joined == NULL)
     {
         return NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined, .src = header_path, .bytes = directory_length);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined + directory_length, .src = name.text, .bytes = (size_t)name.length);
-    joined[directory_length + (size_t)name.length] = '\0';
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined + directory_length, .src = name.text,
+               .bytes = (embed_word)name.length);
+    joined[directory_length + (embed_word)name.length] = '\0';
     return joined;
 }
 
@@ -358,7 +359,7 @@ static unsigned int nrrd_layout(const char *path, const char *member, const Engi
         header_bytes = (header_bytes < file_bytes) ? header_bytes : file_bytes;
         platform_cell_released(header, platform_place_g_program_owner);
         header =
-            platform_cell_taken((size_t)header_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            platform_cell_taken((embed_word)header_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (header == NULL)
         {
             return 0u;
@@ -422,9 +423,9 @@ static unsigned int nrrd_inflate(const EngineIngestTools *tools, const char *dat
     }
     // the packed and the unpacked bytes end with this call: cells of the temporary tier
     unsigned char *const packed =
-        platform_cell_taken((size_t)compressed, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_cell_taken((embed_word)compressed, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const unpacked =
-        platform_cell_taken((size_t)expected, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_cell_taken((embed_word)expected, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok =
         (packed != NULL) && (unpacked != NULL) && nrrd_fetch(tools, data_path, layout->data_offset, compressed, packed);
     if (ok)
@@ -437,7 +438,7 @@ static unsigned int nrrd_inflate(const EngineIngestTools *tools, const char *dat
     if (ok)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = unpacked + layout->byte_skip + offset,
-                   .bytes = (size_t)wanted);
+                   .bytes = (embed_word)wanted);
     }
     platform_cell_released(unpacked, platform_place_g_program_owner);
     return ok ? 1u : 0u;
@@ -481,7 +482,7 @@ long long nrrd_read(const EngineArrayRead *request)
     platform_cell_released(layout.data_path, platform_place_g_program_owner);
     if (!copied)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (size_t)wanted, .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (embed_word)wanted, .val = 0);
         return -1LL;
     }
     if (layout.big_endian != 0u)

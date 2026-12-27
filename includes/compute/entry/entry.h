@@ -24,7 +24,7 @@ extern "C"
 
     int engine_directories_make(const char *path, int include_last);
 
-    int engine_program_directory(char *out, size_t capacity);
+    int engine_program_directory(char *out, embed_word capacity);
 
     typedef struct
     {
@@ -65,7 +65,7 @@ extern "C"
         EngineSignum set_root;
     } EngineSetReport;
 
-    int engine_sample_path(char *out, size_t capacity, const char *set, const char *sample, const char *suffix);
+    int engine_sample_path(char *out, embed_word capacity, const char *set, const char *sample, const char *suffix);
 
     typedef struct
     {
@@ -82,7 +82,7 @@ extern "C"
 
     long engine_source_read(const EngineSourceRequest *request, unsigned long long extent[4], unsigned short **volume);
 
-    int engine_source_find(const char *source, const char *sample, char *out, size_t capacity);
+    int engine_source_find(const char *source, const char *sample, char *out, embed_word capacity);
 
     long engine_source_lanes(const char *source, const char *sample, unsigned long long *lanes, EngineError *error);
 

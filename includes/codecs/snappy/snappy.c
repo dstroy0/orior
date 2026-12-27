@@ -62,7 +62,7 @@ static int snappy_literal(SnappyWalk *walk, unsigned int tag)
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->out + walk->written, .src = walk->in + walk->at,
-               .bytes = (size_t)length);
+               .bytes = (embed_word)length);
     walk->at += length;
     walk->written += length;
     return 1;
@@ -103,7 +103,7 @@ static int snappy_copy(SnappyWalk *walk, unsigned int tag)
     const unsigned char *const source = target - offset;
     if (offset >= length)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = (size_t)length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = (embed_word)length);
     }
     else
     {
@@ -134,7 +134,7 @@ long long snappy_decode(const EngineBytesRequest *request)
     {
         if (walk.written != 0ULL)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (size_t)walk.written, .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (embed_word)walk.written, .val = 0);
         }
         return ENGINE_BYTES_ERROR;
     }

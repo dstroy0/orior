@@ -693,7 +693,7 @@ void measure_pin_retention()
         // Collect nonces that already clear k zeros. These are the "pins already set" states.
         // the states that clear the zeros, at most `wanted` of them
         embed_u32 set_states[5000];
-        size_t set_count = 0u;
+        embed_word set_count = 0u;
         const unsigned wanted = 5000u;
         embed_u32 cursor = table_draw_next(&generator);
 
@@ -715,7 +715,7 @@ void measure_pin_retention()
         unsigned held_step = 0u;
         unsigned held_free = 0u;
 
-        for (size_t at = 0u; at < set_count; at += 1u)
+        for (embed_word at = 0u; at < set_count; at += 1u)
         {
             const embed_u32 state = set_states[at];
             if (fitness(state ^ (1u << (table_draw_next(&generator) % 32u))) >= zeros)

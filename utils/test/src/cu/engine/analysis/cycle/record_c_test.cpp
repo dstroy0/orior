@@ -12,8 +12,8 @@
 // max RECORD_C_TEXT_BYTES_MAX bytes is written again as the device writes it, on the host: the core's forms arranged as
 // the assembly printer's records and written by the host oracle (asm_printer.h), checked against the code generator's
 // text byte for byte.
-#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../includes/base/error_frame/error_note.h"
+#include "../../../../../../../includes/platform/platform.h"
 #include "asm_printer.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "code_generator.h"
@@ -150,11 +150,11 @@ static void c_bench(unsigned int places, PlatformText *text)
                   "        }\n    }\n");
     mmgr_line_put(line, "    fclose(given);\n");
     mmgr_line_put(line, "    const u64 base = (u64)memory;\n");
-    const size_t addresses[] = {offsetof(CycleCompiledLaunch, in),       offsetof(CycleCompiledLaunch, in) + 8u,
-                                offsetof(CycleCompiledLaunch, in) + 16u, offsetof(CycleCompiledLaunch, index),
-                                offsetof(CycleCompiledLaunch, tables),   offsetof(CycleCompiledLaunch, out),
-                                offsetof(CycleCompiledLaunch, error)};
-    for (const size_t address : addresses)
+    const embed_word addresses[] = {offsetof(CycleCompiledLaunch, in),       offsetof(CycleCompiledLaunch, in) + 8u,
+                                    offsetof(CycleCompiledLaunch, in) + 16u, offsetof(CycleCompiledLaunch, index),
+                                    offsetof(CycleCompiledLaunch, tables),   offsetof(CycleCompiledLaunch, out),
+                                    offsetof(CycleCompiledLaunch, error)};
+    for (const embed_word address : addresses)
     {
         mmgr_line_put(line, "    if (*(u64 *)((char *)memory + ");
         mmgr_line_decimal(line, address, 1u);
@@ -174,7 +174,7 @@ static void c_bench(unsigned int places, PlatformText *text)
 }
 
 // the file `name` in the folder `work` into `path`, `room` bytes of it
-static const char *c_path(const char *work, const char *name, char *path, size_t room)
+static const char *c_path(const char *work, const char *name, char *path, embed_word room)
 {
     VerbaLinea line = mmgr_line_over(path, room);
     mmgr_line_put(&line, work);
@@ -200,7 +200,7 @@ static void c_log_shown(const char *path)
     while ((log != NULL) && (shown < 30u) && (platform_file_text_read(log_text, (int)sizeof(log_text), log) != NULL))
     {
         mmgr_line_put(platform_line_out(), log_text);
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = log_text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         shown += ((length != 0u) && (log_text[length - 1u] == '\n')) ? 1u : 0u;
     }
@@ -284,9 +284,9 @@ static void c_lane_from_items(CResults *results, const CProgram *program, CodeGe
         platform_line_out_ended();
     }
     const unsigned long long length = platform_text_size(lane);
-    const int same =
-        ran && (platform_text_size(&from_items) == length) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = from_items.cell, .other = lane->cell, .bytes = (size_t)length) == 0);
+    const int same = ran && (platform_text_size(&from_items) == length) &&
+                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = from_items.cell, .other = lane->cell,
+                                 .bytes = (embed_word)length) == 0);
     c_check(results, same && (item_places == program->places), program->name,
             " written from the core's forms by the assembly printer is the code generator's text");
     platform_text_ended(&from_items);
@@ -308,7 +308,7 @@ static int c_lane_run(const CResults *results, const PlatformText *lane, unsigne
     (void)platform_file_removed(records_path);
     PlatformText program;
     platform_text_begun(&program, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    (void)mmgr_line_put_n(&program.line, lane->cell, (size_t)platform_text_size(lane));
+    (void)mmgr_line_put_n(&program.line, lane->cell, (embed_word)platform_text_size(lane));
     c_bench(places, &program);
     const int written =
         (mmgr_line_ok(&program.line) != 0) &&
@@ -341,12 +341,10 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
     program.layout = layout;
     program.record_words = (unsigned long long)HOST_TEST_LANES * layout->out_limbs;
     const unsigned long long room = (program.record_words != 0ULL) ? program.record_words : 1ULL;
-    program.host_records = (unsigned int *)platform_cell_cleared(room, sizeof(unsigned int),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
-    unsigned int *const records = (unsigned int *)platform_cell_cleared(room, sizeof(unsigned int),
-                                                                        platform_place_g_program_owner,
-                                                                        PLATFORM_TIER_TEMPORARY);
+    program.host_records = (unsigned int *)platform_cell_cleared(
+        room, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const records = (unsigned int *)platform_cell_cleared(
+        room, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((program.host_records == NULL) || (records == NULL))
     {
         c_check(results, 0, program.name, " has room for its records");
@@ -466,7 +464,7 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
     else
     {
         const int same = EMBED_CALL(memor.cmp, MemoriaCfg, .src = records, .other = program.host_records,
-                                    .bytes = (size_t)(program.record_words * sizeof(unsigned int))) == 0;
+                                    .bytes = (embed_word)(program.record_words * sizeof(unsigned int))) == 0;
         c_check(results, read && host_ran && (error == 0u) && same, program.name,
                 " as C writes the host's records word for word");
     }

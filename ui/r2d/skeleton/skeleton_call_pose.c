@@ -236,7 +236,7 @@ static Reddo2dKey *pose_frame_made(const Reddo2dSkeleton *skeleton, unsigned int
                                    unsigned int count, Reddo2dSkeleton *made, Reddo2dAnimation *alone)
 {
     Reddo2dKey *const keys =
-        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(Reddo2dKey), g_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(Reddo2dKey), g_skeleton_owner);
     const Reddo2dAnimation *const held = &skeleton->animations[animation];
     unsigned int taken = 0u;
     for (unsigned int at = 0u; (keys != NULL) && (at < held->keys) && (taken < count); at += 1u)

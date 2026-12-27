@@ -36,7 +36,7 @@ static void entry_print(const LanguageSet *set, unsigned int at)
         mmgr_line_decimal(output_line, entry->line, 1u);
         mmgr_line_put(output_line, " ");
         mmgr_line_put_max(output_line, (const char *)&set->relations.text[entry->name.first],
-                          (size_t)((int)entry->name.length));
+                          (embed_word)((int)entry->name.length));
         platform_line_out_ended();
     }
 }
@@ -80,7 +80,7 @@ static void relation_print(const LanguageSet *set, const RulesetSchema *names, c
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, " ");
             mmgr_line_put_max(output_line, (const char *)&relations->text[parameter.first],
-                              (size_t)((int)parameter.length));
+                              (embed_word)((int)parameter.length));
             platform_line_out_ended();
         }
     }

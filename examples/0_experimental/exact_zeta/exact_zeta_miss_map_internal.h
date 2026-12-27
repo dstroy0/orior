@@ -56,16 +56,16 @@ typedef struct
 /** @brief A list of doubles, taken once at a count known before it fills. */
 typedef struct
 {
-    double *values;  /**< The values [OWNS]. */
-    size_t count;    /**< How many. */
-    size_t capacity; /**< How many the array holds. */
+    double *values;      /**< The values [OWNS]. */
+    embed_word count;    /**< How many. */
+    embed_word capacity; /**< How many the array holds. */
 } Doubles;
 /** @brief A list of places, taken once at a count known before it fills. */
 typedef struct
 {
-    size_t *values;  /**< The places [OWNS]. */
-    size_t count;    /**< How many. */
-    size_t capacity; /**< How many the array holds. */
+    embed_word *values;  /**< The places [OWNS]. */
+    embed_word count;    /**< How many. */
+    embed_word capacity; /**< How many the array holds. */
 } Places;
 /** @brief A listed point: its sign, S, Z, w, and, with the twist, F'/F. */
 typedef struct
@@ -81,66 +81,66 @@ typedef struct
 typedef struct
 {
     MapPoint *points; /**< The points [OWNS]. */
-    size_t count;     /**< How many. */
+    embed_word count; /**< How many. */
     embed_i64 shift;  /**< The shift of the twist. */
 } Listing;
 /** @brief A sign change between two certified points: the two lanes it lies between. */
 typedef struct
 {
-    size_t before; /**< The lane before the change. */
-    size_t after;  /**< The lane after it. */
+    embed_word before; /**< The lane before the change. */
+    embed_word after;  /**< The lane after it. */
 } Zero;
 /** @brief A list of zeros. */
 typedef struct
 {
-    Zero *values; /**< The zeros [OWNS]. */
-    size_t count; /**< How many. */
+    Zero *values;     /**< The zeros [OWNS]. */
+    embed_word count; /**< How many. */
 } Zeros;
 /** @brief A miss: the coarse step it hides in, and the two fine zeros. */
 typedef struct
 {
-    size_t start;  /**< The coarse point before. */
-    size_t finish; /**< The coarse point after. */
-    Zero first;    /**< The first fine zero. */
-    Zero second;   /**< The second fine zero. */
+    embed_word start;  /**< The coarse point before. */
+    embed_word finish; /**< The coarse point after. */
+    Zero first;        /**< The first fine zero. */
+    Zero second;       /**< The second fine zero. */
 } Miss;
 /** @brief A list of misses, taken once at a count known before it fills. */
 typedef struct
 {
-    Miss *values;    /**< The misses [OWNS]. */
-    size_t count;    /**< How many. */
-    size_t capacity; /**< How many the array holds. */
+    Miss *values;        /**< The misses [OWNS]. */
+    embed_word count;    /**< How many. */
+    embed_word capacity; /**< How many the array holds. */
 } Misses;
 /** @brief A miss placed from the center at its coarse point. */
 typedef struct
 {
-    embed_i64 nu;          /**< The cell. */
-    embed_i64 dip_s;       /**< S at the dip. */
-    double step_place;     /**< The place u of the dip in the step. */
-    double angle;          /**< Its direction from the heading. */
-    double radii;          /**< Its distance in radii. */
-    double units;          /**< Its distance in units. */
-    double residual_angle; /**< Its direction from the steady arc. */
-    double residual_radii; /**< Its distance from the arc in radii. */
-    double residual_steps; /**< Its distance from the arc in steps. */
-    double radius;         /**< The radius at the center. */
-    double spin;           /**< The turn over the last step. */
-    double seen_turn;      /**< The turn across the step, as the coarse chords show it. */
-    double true_turn;      /**< The own turn of the tip across the step. */
-    double speed;          /**< The size of the heading. */
-    double dip_radius;     /**< |w| at the dip. */
-    double along;          /**< The part along the track, in steps. */
-    double cross;          /**< The part across the track, in steps. */
-    double d_steps;        /**< The distance from the center in steps. */
-    double (*curve)[3];    /**< The curve of the fine points from the start of the step to its end [OWNS]. */
-    size_t curve_count;    /**< How many. */
+    embed_i64 nu;           /**< The cell. */
+    embed_i64 dip_s;        /**< S at the dip. */
+    double step_place;      /**< The place u of the dip in the step. */
+    double angle;           /**< Its direction from the heading. */
+    double radii;           /**< Its distance in radii. */
+    double units;           /**< Its distance in units. */
+    double residual_angle;  /**< Its direction from the steady arc. */
+    double residual_radii;  /**< Its distance from the arc in radii. */
+    double residual_steps;  /**< Its distance from the arc in steps. */
+    double radius;          /**< The radius at the center. */
+    double spin;            /**< The turn over the last step. */
+    double seen_turn;       /**< The turn across the step, as the coarse chords show it. */
+    double true_turn;       /**< The own turn of the tip across the step. */
+    double speed;           /**< The size of the heading. */
+    double dip_radius;      /**< |w| at the dip. */
+    double along;           /**< The part along the track, in steps. */
+    double cross;           /**< The part across the track, in steps. */
+    double d_steps;         /**< The distance from the center in steps. */
+    double (*curve)[3];     /**< The curve of the fine points from the start of the step to its end [OWNS]. */
+    embed_word curve_count; /**< How many. */
 } Placed;
 /** @brief A list of placed misses, taken once at the count of a whole gather. */
 typedef struct
 {
-    Placed *values;  /**< The misses [OWNS]. */
-    size_t count;    /**< How many. */
-    size_t capacity; /**< How many the array holds. */
+    Placed *values;      /**< The misses [OWNS]. */
+    embed_word count;    /**< How many. */
+    embed_word capacity; /**< How many the array holds. */
 } Placements;
 
 // The calls that one of the exact_zeta_miss_map files makes into another. The file that defines each one describes it
@@ -159,33 +159,33 @@ int c_zero(Complex value);
 double degrees(double value);
 double py_mod(double dividend, double divisor);
 embed_i64 py_round(double value);
-void py_repr(double value, int dot_zero, char *text, size_t capacity);
-void complex_repr(Complex value, char *text, size_t capacity);
+void py_repr(double value, int dot_zero, char *text, embed_word capacity);
+void complex_repr(Complex value, char *text, embed_word capacity);
 double py_hypot(double first, double second);
 void sum_add(Sum *sum, double value);
 double sum_value(const Sum *sum);
-void doubles_taken(Doubles *list, size_t count, int tier);
-void gathered_begun(PlatformArray *gathered, size_t element);
+void doubles_taken(Doubles *list, embed_word count, int tier);
+void gathered_begun(PlatformArray *gathered, embed_word element);
 void gathered_put(PlatformArray *gathered, const void *value);
-void *gathered_taken(PlatformArray *gathered, size_t *count, int tier);
+void *gathered_taken(PlatformArray *gathered, embed_word *count, int tier);
 void doubles_gathered(PlatformArray *gathered, Doubles *list, int tier);
 void doubles_push(Doubles *list, double value);
 void doubles_sort(Doubles *list);
-double *sorted_copy(const double *values, size_t count);
-double sorted_at(const double *values, size_t count, size_t at);
-size_t quantile_at(double fraction, size_t count);
-double sorted_place(Doubles *values, size_t at);
-void places_taken(Places *list, size_t count, int tier);
-void places_push(Places *list, size_t value);
+double *sorted_copy(const double *values, embed_word count);
+double sorted_at(const double *values, embed_word count, embed_word at);
+embed_word quantile_at(double fraction, embed_word count);
+double sorted_place(Doubles *values, embed_word at);
+void places_taken(Places *list, embed_word count, int tier);
+void places_push(Places *list, embed_word value);
 embed_i64 run_listed(const char *binary, const TuringConstants *constants, embed_i64 nu, embed_i64 bits, int listing,
                      Listing *out);
 embed_i64 fine_bits(double rate, double rise);
 embed_i64 coarse_step(embed_i64 bits, double rate, double rise);
-double *squares_of(embed_i64 nu, size_t count);
-void zeros_of(const MapPoint *points, size_t count, Zeros *zeros, Places *certified);
-size_t zero_count(const MapPoint *points, size_t count);
-void misses_on(const Places *places, const MapPoint *fine, size_t fine_count, Misses *misses);
-size_t dip_of(const MapPoint *fine, const Miss *miss);
+double *squares_of(embed_i64 nu, embed_word count);
+void zeros_of(const MapPoint *points, embed_word count, Zeros *zeros, Places *certified);
+embed_word zero_count(const MapPoint *points, embed_word count);
+void misses_on(const Places *places, const MapPoint *fine, embed_word fine_count, Misses *misses);
+embed_word dip_of(const MapPoint *fine, const Miss *miss);
 void placements_gathered(PlatformArray *gathered, Placements *list, int tier);
 void placements_free(Placements *list);
 void place_on(embed_i64 nu, const Places *places, const MapPoint *fine, const Miss *miss, Placed *placed);

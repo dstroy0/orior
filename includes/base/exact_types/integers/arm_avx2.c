@@ -89,10 +89,10 @@ static int avx2_present(void)
  */
 static int avx2_magnitude_equal(const embed_u32 *left, const embed_u32 *right)
 {
-    size_t at = (size_t)ORIOR_EXACT_LIMBS;
-    while (at >= (size_t)ORIOR_AVX2_LANES)
+    embed_word at = (embed_word)ORIOR_EXACT_LIMBS;
+    while (at >= (embed_word)ORIOR_AVX2_LANES)
     {
-        at -= (size_t)ORIOR_AVX2_LANES;
+        at -= (embed_word)ORIOR_AVX2_LANES;
         const __m256i one = _mm256_loadu_si256((const __m256i *)(left + at));
         const __m256i two = _mm256_loadu_si256((const __m256i *)(right + at));
         if (_mm256_movemask_epi8(_mm256_cmpeq_epi32(one, two)) != -1)
@@ -124,15 +124,15 @@ static int avx2_magnitude_equal(const embed_u32 *left, const embed_u32 *right)
  */
 static int avx2_magnitude_compare(const embed_u32 *left, const embed_u32 *right)
 {
-    size_t at = (size_t)ORIOR_EXACT_LIMBS;
-    while (at >= (size_t)ORIOR_AVX2_LANES)
+    embed_word at = (embed_word)ORIOR_EXACT_LIMBS;
+    while (at >= (embed_word)ORIOR_AVX2_LANES)
     {
-        at -= (size_t)ORIOR_AVX2_LANES;
+        at -= (embed_word)ORIOR_AVX2_LANES;
         const __m256i one = _mm256_loadu_si256((const __m256i *)(left + at));
         const __m256i two = _mm256_loadu_si256((const __m256i *)(right + at));
         if (_mm256_movemask_epi8(_mm256_cmpeq_epi32(one, two)) != -1)
         {
-            size_t back = at + (size_t)ORIOR_AVX2_LANES;
+            embed_word back = at + (embed_word)ORIOR_AVX2_LANES;
             while (back > at)
             {
                 back--;
@@ -201,8 +201,8 @@ static int arm_compare(const OriorExactInteger *left, const OriorExactInteger *r
  * @param[in] lag       The offset to test [BORROWS].
  * @return              How many positions agree with the place one lag above them.
  */
-static size_t arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                            const OriorExactInteger *lag)
+static embed_word arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, embed_word count,
+                                const OriorExactInteger *lag)
 {
     // The shared search, with only the equality test swapped. An arm with its own search is a
     // different algorithm. A time of it against the portable arm then measures the algorithm, and not

@@ -108,12 +108,12 @@ static Complex over_iw(Complex value, double w)
  * @param[out] zeros  The sum over the zeros [BORROWS].
  * @param[out] clocks The sum from D [BORROWS].
  */
-static void two_routes(const double *u, size_t m, double tau, Complex *zeros, Complex *clocks)
+static void two_routes(const double *u, embed_word m, double tau, Complex *zeros, Complex *clocks)
 {
     const double w = 2.0 * PI_DOUBLE * tau;
     zeros->re = 0.0;
     zeros->im = 0.0;
-    for (size_t at = 0u; at < m; at += 1u)
+    for (embed_word at = 0u; at < m; at += 1u)
     {
         const Complex z = unit(w * u[at]);
         zeros->re += z.re;
@@ -122,7 +122,7 @@ static void two_routes(const double *u, size_t m, double tau, Complex *zeros, Co
     const double a = u[0] - 0.5;
     const double b = u[m - 1u] + 0.5;
     Complex integral = {0.0, 0.0};
-    for (size_t k = 0u; k <= m; k += 1u)
+    for (embed_word k = 0u; k <= m; k += 1u)
     {
         const double c = (double)k + a;
         const double ends[2] = {(k == 0u) ? a : u[k - 1u], (k == m) ? b : u[k]};
@@ -155,7 +155,7 @@ static void two_routes(const double *u, size_t m, double tau, Complex *zeros, Co
 typedef struct
 {
     embed_i64 *bins;   /**< The counts of each bin [OWNS]. */
-    size_t count;      /**< How many bins. */
+    embed_word count;  /**< How many bins. */
     embed_i64 counted; /**< How many zeros. */
 } Binned;
 
@@ -167,13 +167,13 @@ typedef struct
  * @param[in] x      The value.
  * @return           The place.
  */
-static size_t bisect_right(const double *values, size_t count, double x)
+static embed_word bisect_right(const double *values, embed_word count, double x)
 {
-    size_t low = 0u;
-    size_t high = count;
+    embed_word low = 0u;
+    embed_word high = count;
     while (low < high)
     {
-        const size_t middle = (low + high) / 2u;
+        const embed_word middle = (low + high) / 2u;
         if (x < values[middle])
         {
             high = middle;
@@ -196,28 +196,28 @@ static size_t bisect_right(const double *values, size_t count, double x)
  * @param[in] high  The end.
  * @return          The bins.
  */
-static Binned pairs(const double *u, size_t m, double reach, size_t low, size_t high)
+static Binned pairs(const double *u, embed_word m, double reach, embed_word low, embed_word high)
 {
     Binned binned;
     // The reach times 2^10 is small, and a machine integer holds it.
-    binned.count = (size_t)(reach * (double)(1 << WIDTH)) + 1u;
+    binned.count = (embed_word)(reach * (double)(1 << WIDTH)) + 1u;
     // The bins last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     binned.bins = (embed_i64 *)form_memory(platform_cell_cleared(
         binned.count, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     binned.counted = 0;
-    for (size_t n = low; n < high; n += 1u)
+    for (embed_word n = low; n < high; n += 1u)
     {
         if ((u[n] + reach) > u[m - 1u])
         {
             break;
         }
         binned.counted += 1;
-        const size_t end = bisect_right(u, m, u[n] + reach);
-        for (size_t j = n + 1u; j < end; j += 1u)
+        const embed_word end = bisect_right(u, m, u[n] + reach);
+        for (embed_word j = n + 1u; j < end; j += 1u)
         {
             // The difference is below the reach, and its bin is in the array.
-            binned.bins[(size_t)((u[j] - u[n]) * (double)(1 << WIDTH))] += 1;
+            binned.bins[(embed_word)((u[j] - u[n]) * (double)(1 << WIDTH))] += 1;
         }
     }
     return binned;
@@ -245,15 +245,15 @@ static double gauss(double sigma, double x)
  * @param[in]  count  How many.
  * @param[out] out    The values [BORROWS].
  */
-static void smoothed(const Binned *binned, double sigma, const double *taus, size_t count, double *out)
+static void smoothed(const Binned *binned, double sigma, const double *taus, embed_word count, double *out)
 {
     const double a = (2.0 * (PI_DOUBLE * PI_DOUBLE)) * (sigma * sigma);
     double *const distances = (double *)form_memory(
         platform_cell_taken(binned->count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     double *const weights = (double *)form_memory(
         platform_cell_taken(binned->count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t held = 0u;
-    for (size_t b = 0u; b < binned->count; b += 1u)
+    embed_word held = 0u;
+    for (embed_word b = 0u; b < binned->count; b += 1u)
     {
         if (binned->bins[b] == 0)
         {
@@ -264,11 +264,11 @@ static void smoothed(const Binned *binned, double sigma, const double *taus, siz
         weights[held] = (double)binned->bins[b] * arith_exp(-a * (d * d));
         held += 1u;
     }
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const double w = 2.0 * PI_DOUBLE * taus[at];
         double total = 0.0;
-        for (size_t k = 0u; k < held; k += 1u)
+        for (embed_word k = 0u; k < held; k += 1u)
         {
             total += weights[k] * arith_cos(w * distances[k]);
         }
@@ -310,16 +310,16 @@ static double gue(double sigma, double tau)
  * @param[in]  length L.
  * @param[out] out    The values [BORROWS].
  */
-static void primes_model(double sigma, const double *taus, size_t count, double length, double *out)
+static void primes_model(double sigma, const double *taus, embed_word count, double length, double *out)
 {
     embed_i64(*powers)[2] = NULL;
     // e^L is the height over 2 pi, far below 2^63.
-    const size_t power_count = tension_prime_powers((embed_i64)arith_exp(length), &powers);
+    const embed_word power_count = tension_prime_powers((embed_i64)arith_exp(length), &powers);
     double *const weights = (double *)form_memory(platform_cell_taken(
         (power_count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     double *const places = (double *)form_memory(platform_cell_taken(
         (power_count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < power_count; at += 1u)
+    for (embed_word at = 0u; at < power_count; at += 1u)
     {
         const double log_p = arith_log((double)powers[at][0]);
         embed_i64 value = 1;
@@ -330,10 +330,10 @@ static void primes_model(double sigma, const double *taus, size_t count, double 
         weights[at] = (log_p * log_p) / ((double)value * (length * length));
         places[at] = ((double)powers[at][1] * log_p) / length;
     }
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         double total = 0.0;
-        for (size_t k = 0u; k < power_count; k += 1u)
+        for (embed_word k = 0u; k < power_count; k += 1u)
         {
             if ((arith_abs(taus[at] - places[k]) < (8.0 * sigma)) || (arith_abs(taus[at] + places[k]) < (8.0 * sigma)))
             {
@@ -365,11 +365,11 @@ static int near_whole(double value)
  * @param[in] m     How many.
  * @return          The exit code.
  */
-static int analyse(const double *zeros, size_t m)
+static int analyse(const double *zeros, embed_word m)
 {
     double *const u = (double *)form_memory(
         platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < m; at += 1u)
+    for (embed_word at = 0u; at < m; at += 1u)
     {
         u[at] = tension_theta_pi(zeros[at]) + 1.0;
     }
@@ -412,14 +412,14 @@ static int analyse(const double *zeros, size_t m)
     twister_seed(&twister, FORM_SEED);
     double *const gaps = (double *)form_memory(
         platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t k = 0u; (k + 1u) < m; k += 1u)
+    for (embed_word k = 0u; (k + 1u) < m; k += 1u)
     {
         gaps[k] = u[k + 1u] - u[k];
     }
-    for (size_t at = m - 2u; (m > 2u) && (at > 0u); at -= 1u)
+    for (embed_word at = m - 2u; (m > 2u) && (at > 0u); at -= 1u)
     {
         // The count of gaps is small, and the index fits a uint32_t.
-        const size_t other = twister_below(&twister, (embed_u32)(at + 1u));
+        const embed_word other = twister_below(&twister, (embed_u32)(at + 1u));
         const double held = gaps[at];
         gaps[at] = gaps[other];
         gaps[other] = held;
@@ -427,13 +427,13 @@ static int analyse(const double *zeros, size_t m)
     double *const shuffled = (double *)form_memory(
         platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     shuffled[0] = u[0];
-    for (size_t k = 0u; (k + 1u) < m; k += 1u)
+    for (embed_word k = 0u; (k + 1u) < m; k += 1u)
     {
         shuffled[k + 1u] = shuffled[k] + gaps[k];
     }
 
     double narrow[136];
-    size_t narrow_count = 0u;
+    embed_word narrow_count = 0u;
     for (int k = 0; k <= 80; k += 1)
     {
         narrow[narrow_count] = (double)k / 200.0;
@@ -458,7 +458,7 @@ static int analyse(const double *zeros, size_t m)
     smoothed(&first, NARROW, narrow, narrow_count, k_first);
     smoothed(&second, NARROW, narrow, narrow_count, k_second);
     smoothed(&shuffled_pairs, NARROW, narrow, narrow_count, k_shuffled);
-    for (size_t at = 0u; at < narrow_count; at += 1u)
+    for (embed_word at = 0u; at < narrow_count; at += 1u)
     {
         k_gue[at] = gue(NARROW, narrow[at]);
     }
@@ -472,7 +472,7 @@ static int analyse(const double *zeros, size_t m)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    for (size_t at = 0u; at < narrow_count; at += 1u)
+    for (embed_word at = 0u; at < narrow_count; at += 1u)
     {
         const double tau = narrow[at];
         if ((tau <= 0.2) || near_whole(tau * 20.0))
@@ -499,8 +499,8 @@ static int analyse(const double *zeros, size_t m)
     for (int band = 0; band < 3; band += 1)
     {
         double sums[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
-        size_t band_count = 0u;
-        for (size_t at = 0u; at < narrow_count; at += 1u)
+        embed_word band_count = 0u;
+        for (embed_word at = 0u; at < narrow_count; at += 1u)
         {
             if ((narrow[at] < bands[band][0]) || (narrow[at] >= bands[band][1]))
             {
@@ -582,7 +582,7 @@ static int analyse(const double *zeros, size_t m)
         double total = 0.0;
         double most = 0.0;
         double shuffled_total = 0.0;
-        size_t band_count = 0u;
+        embed_word band_count = 0u;
         for (int at = 0; at < 60; at += 1)
         {
             if ((wide[at] < wide_bands[band][0]) || (wide[at] >= wide_bands[band][1]))

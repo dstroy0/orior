@@ -15,7 +15,7 @@ typedef struct
 {
     unsigned long long *words;
     unsigned long long *positives;
-    size_t word_capacity;
+    embed_word word_capacity;
 } DriftResident;
 
 static DriftResident s_drift_resident;
@@ -30,7 +30,7 @@ PLATFORM_DEVICE_KERNEL(drift_pack_kernel, const unsigned int *residual, unsigned
     unsigned int positive = 0u;
     if (voxel < voxels)
     {
-        const unsigned int *const here = &residual[(size_t)voxel * limbs];
+        const unsigned int *const here = &residual[(embed_word)voxel * limbs];
         unsigned int any = 0u;
         for (unsigned int limb = 0u; limb < limbs; limb += 1u)
         {
@@ -48,7 +48,7 @@ PLATFORM_DEVICE_KERNEL(drift_pack_kernel, const unsigned int *residual, unsigned
 }
 #endif
 
-static int drift_reserve(size_t words)
+static int drift_reserve(embed_word words)
 {
     DriftResident *const resident = &s_drift_resident;
     int ok = (resident->positives != NULL) ||
@@ -93,7 +93,7 @@ extern "C" long drift_positive(const DriftPositiveRequest *request)
     }
     // the voxels are below 2^31, checked above. They narrow to unsigned int exactly
     const unsigned int voxels = (unsigned int)((unsigned long long)request->depth * plane);
-    const size_t words = (size_t)DRIFT_WORDS(voxels);
+    const embed_word words = (embed_word)DRIFT_WORDS(voxels);
     DriftResident *const resident = &s_drift_resident;
     int ok = drift_reserve(words) &&
              (platform_device_filled(resident->words, (unsigned char)(0), words * sizeof(unsigned long long))) &&

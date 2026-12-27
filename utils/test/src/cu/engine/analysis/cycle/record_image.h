@@ -56,7 +56,7 @@ static int record_image_layout(PlatformArray *memory, const unsigned int *words,
     if (count != 0ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = platform_array_at(memory, held), .src = words,
-                   .bytes = (size_t)(count * sizeof(unsigned int)));
+                   .bytes = (embed_word)(count * sizeof(unsigned int)));
     }
     return 1;
 }
@@ -68,7 +68,7 @@ static int record_image_grown(PlatformArray *memory, unsigned long long count)
 }
 
 // a 64-bit field of the launch, little-endian, at its byte offset
-static void record_image_wide(PlatformArray *memory, size_t offset, unsigned long long value)
+static void record_image_wide(PlatformArray *memory, embed_word offset, unsigned long long value)
 {
     unsigned int *const words = (unsigned int *)memory->cell;
     words[offset / 4u] = (unsigned int)(value & 0xFFFFFFFFULL);
@@ -104,8 +104,9 @@ static int record_image(const EngineRecordLayout *layout, unsigned int *const *a
         ok = record_image_layout(memory, atoms[member], bodies[member] * layout->in_limbs[member], &address);
         if (ok != 0)
         {
-            record_image_wide(memory, offsetof(CycleCompiledLaunch, in) + (8u * (size_t)member), address);
-            record_image_wide(memory, offsetof(CycleCompiledLaunch, bodies) + (8u * (size_t)member), bodies[member]);
+            record_image_wide(memory, offsetof(CycleCompiledLaunch, in) + (8u * (embed_word)member), address);
+            record_image_wide(memory, offsetof(CycleCompiledLaunch, bodies) + (8u * (embed_word)member),
+                              bodies[member]);
         }
     }
     unsigned long long address = 0ULL;
@@ -140,8 +141,8 @@ static int record_image(const EngineRecordLayout *layout, unsigned int *const *a
     {
         return 0;
     }
-    record_image_wide(memory, (size_t)block + offsetof(EngineProgramBlock, owner), RECORD_IMAGE_LAUNCH_NUMBER);
-    record_image_wide(memory, (size_t)block + offsetof(EngineProgramBlock, command), ENGINE_PROGRAM_RUN);
+    record_image_wide(memory, (embed_word)block + offsetof(EngineProgramBlock, owner), RECORD_IMAGE_LAUNCH_NUMBER);
+    record_image_wide(memory, (embed_word)block + offsetof(EngineProgramBlock, command), ENGINE_PROGRAM_RUN);
     record_image_wide(memory, offsetof(CycleCompiledLaunch, out), image->records);
     record_image_wide(memory, offsetof(CycleCompiledLaunch, error), image->error);
     record_image_wide(memory, offsetof(CycleCompiledLaunch, count), lanes);
@@ -206,10 +207,10 @@ static int record_image_read(const char *path, const RecordImage *image, unsigne
                              unsigned long long *clocks)
 {
     unsigned long long size = 0ULL;
-    char *const text = (platform_file_size(path, &size) != 0)
-                           ? (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner,
-                                                         PLATFORM_TIER_TEMPORARY)
-                           : NULL;
+    char *const text =
+        (platform_file_size(path, &size) != 0)
+            ? (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     unsigned long long read = 0ULL;
     if ((text == NULL) || (platform_file_read(path, text, size, &read) == 0))
     {
@@ -267,12 +268,10 @@ static void record_image_programs(void *context, RecordImageRun run)
     run(context, &program, 0, atoms, one_body, NULL, 0);
     platform_cell_released(atoms[0], platform_place_g_program_owner);
 
-    unsigned int *const wide = (unsigned int *)platform_cell_taken(512u * sizeof(unsigned int),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
-    unsigned int *const narrow = (unsigned int *)platform_cell_taken(4096u * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned int *const wide = (unsigned int *)platform_cell_taken(
+        512u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const narrow = (unsigned int *)platform_cell_taken(
+        4096u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     host_tables(&program, wide, narrow);
     atoms[0] = host_atoms(program.in_limbs[0], HOST_TEST_LANES);
     run(context, &program, 0, atoms, one_body, NULL, 0);
@@ -284,8 +283,9 @@ static void record_image_programs(void *context, RecordImageRun run)
     atoms[0] = host_atoms(program.in_limbs[0], HOST_TEST_FIRST_BODIES);
     atoms[1] = host_atoms(program.in_limbs[1], HOST_TEST_SECOND_BODIES);
     const unsigned long long bodies[2] = {HOST_TEST_FIRST_BODIES, HOST_TEST_SECOND_BODIES};
-    unsigned int *const index = (unsigned int *)platform_cell_taken(
-        (size_t)HOST_TEST_LANES * 2u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const index =
+        (unsigned int *)platform_cell_taken((embed_word)HOST_TEST_LANES * 2u * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned int lane = 0u; lane < HOST_TEST_LANES; lane += 1u)
     {
         index[2u * lane] = host_random() % HOST_TEST_FIRST_BODIES;

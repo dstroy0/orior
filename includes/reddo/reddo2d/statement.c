@@ -107,7 +107,8 @@ unsigned int statement_words_split(const char *text, unsigned int length, Statem
 
 int statement_word_is(StatementWord word, const char *other)
 {
-    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = other, .cap = (size_t)word.length + 1u) == word.length) &&
+    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = other, .cap = (embed_word)word.length + 1u) ==
+            word.length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = word.text, .other = other, .bytes = word.length) == 0);
 }
 
@@ -122,7 +123,7 @@ int statement_begins(StatementLine line, const char *word)
 
 void statement_name_put(VerbaLinea *out, const char *name)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
     const int split = (length == 0u) || (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = length,
                                                     .other = " \t,()") != length);
     (void)mmgr_line_put_n(out, "\"", split ? 1u : 0u);

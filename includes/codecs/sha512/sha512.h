@@ -26,11 +26,11 @@ extern "C"
 
     // a digest begun; `bytes` bytes at `data` taken after those before; and the digest into `digest`
     void sha512_begun(Sha512 *sha);
-    void sha512_taken(Sha512 *sha, const void *data, size_t bytes);
+    void sha512_taken(Sha512 *sha, const void *data, embed_word bytes);
     void sha512_ended(Sha512 *sha, unsigned char digest[SHA512_BYTES]);
 
     // the digest of the `bytes` bytes at `data` into `digest`
-    void sha512(const void *data, size_t bytes, unsigned char digest[SHA512_BYTES]);
+    void sha512(const void *data, embed_word bytes, unsigned char digest[SHA512_BYTES]);
 
 #ifdef __cplusplus
 }

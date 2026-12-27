@@ -62,7 +62,7 @@ static void tint_curve_put(const char *rest, unsigned int length, unsigned int l
     // the end of a word lies inside the rest
     const char *const lit = words[light - 1u].text + words[light - 1u].length;
     const char *const past = words[dark - 1u].text + words[dark - 1u].length;
-    (void)mmgr_line_put_n(out, rest, (size_t)(lit - rest));
+    (void)mmgr_line_put_n(out, rest, (embed_word)(lit - rest));
     for (unsigned int channel = 0u; tint && (channel < TINT_CHANNELS); channel += 1u)
     {
         // cx1, cy1, cx2 and cy2 of a level curve at 0
@@ -74,7 +74,7 @@ static void tint_curve_put(const char *rest, unsigned int length, unsigned int l
             mmgr_line_put(out, " 0");
         }
     }
-    (void)mmgr_line_put_n(out, past, (size_t)((rest + length) - past));
+    (void)mmgr_line_put_n(out, past, (embed_word)((rest + length) - past));
 }
 
 // The color key `key` of the line `line` put onto `out` for the turn, with no line end. 1, or 0 for a line with no
@@ -88,7 +88,7 @@ static int tint_key_put(const Reddo2dKey *key, StatementLine line, int tint, Ver
     // the brackets of a color hold no name
     const char *const close = (open != NULL)
                                   ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = open,
-                                               .cap = (size_t)((line.text + line.length) - open), .byte = ')')
+                                               .cap = (embed_word)((line.text + line.length) - open), .byte = ')')
                                   : NULL;
     if ((open == NULL) || (close == NULL) || (close < open) || ((unsigned long long)(open - line.text) <= verb_length))
     {
@@ -105,7 +105,7 @@ static int tint_key_put(const Reddo2dKey *key, StatementLine line, int tint, Ver
     {
         return 0;
     }
-    (void)mmgr_line_put_n(out, line.text, (size_t)(open - line.text) - (size_t)verb_length);
+    (void)mmgr_line_put_n(out, line.text, (embed_word)(open - line.text) - (embed_word)verb_length);
     mmgr_line_put(out, tint_verb(turned));
     mmgr_line_ch(out, '(');
     (void)mmgr_line_put_n(out, values[0].text, values[0].length);
@@ -159,7 +159,7 @@ int reddo2d_dopesheet_tinted(const Reddo2dDopesheetCfg *args)
         if ((number == slot_line) || keyed)
         {
             // the blanks before a statement stay
-            (void)mmgr_line_put_n(args->out, args->text + at, (size_t)(line.text - (args->text + at)));
+            (void)mmgr_line_put_n(args->out, args->text + at, (embed_word)(line.text - (args->text + at)));
         }
         if (number == slot_line)
         {

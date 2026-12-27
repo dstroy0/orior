@@ -17,11 +17,10 @@ static void coherence_residue_table(CoherenceResults *results)
     const unsigned int rows = 1u << COHERENCE_TEST_TABLE_BITS;
     const unsigned long long row_mask = (unsigned long long)rows - 1ULL;
     unsigned int *const atoms =
-        (unsigned int *)platform_cell_cleared((size_t)lanes * COHERENCE_TEST_TABLE_INPUTS, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * COHERENCE_TEST_TABLE_INPUTS, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const values = (unsigned int *)platform_cell_cleared(rows, sizeof(unsigned int),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+    unsigned int *const values = (unsigned int *)platform_cell_cleared(
+        rows, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     CoherenceProgram *const program = (CoherenceProgram *)platform_cell_cleared(
         1u, sizeof(CoherenceProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (values == NULL) || (program == NULL))
@@ -85,10 +84,12 @@ static void coherence_residue_table(CoherenceResults *results)
             atoms[at] = coherence_input(coherence_random());
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
-        unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const host_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const device_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         int host_ran = 0;
         int device_ran = 0;
         if ((host_out != NULL) && (device_out != NULL))
@@ -97,10 +98,10 @@ static void coherence_residue_table(CoherenceResults *results)
         }
         words = host_ran && device_ran &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                            .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0);
+                            .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0);
         for (unsigned int lane = 0u; host_ran && (lane < lanes); lane += 1u)
         {
-            const unsigned int *const record = &device_out[(size_t)lane * out_limbs];
+            const unsigned int *const record = &device_out[(embed_word)lane * out_limbs];
             const DeviceRecordStep *const steps = loaded.layout.step_table;
             const unsigned int *const atom = &atoms[lane * COHERENCE_TEST_TABLE_INPUTS];
             // the host's own x: two signed 24-bit fields multiplied stay far inside the word
@@ -203,7 +204,7 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = COHERENCE_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)COHERENCE_TEST_LINE, platform_place_g_program_owner,
+    results.line.out = (char *)platform_cell_taken((embed_word)COHERENCE_TEST_LINE, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)

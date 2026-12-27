@@ -14,7 +14,7 @@ typedef struct
 {
     const char *folder;
     const char *text;
-    size_t length;
+    embed_word length;
     QueryPaths *codes;
     QueryContext *context;
     const QueryRun *run;
@@ -30,23 +30,24 @@ typedef struct
 EMBED_INLINE int query_codes_answered(const ListingsCtx *args)
 {
     const char *const text = args->text;
-    const size_t length = args->length;
+    const embed_word length = args->length;
     QueryPaths *const codes = args->codes;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
         const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = &text[at], .cap = length - at, .byte = '\n'});
-        const size_t line_end = (end != NULL) ? (size_t)(end - text) : length;
+        const embed_word line_end = (end != NULL) ? (embed_word)(end - text) : length;
         const char *const tab = cellul.chr(&(CatenaFinitaCfg){.src = &text[at], .cap = line_end - at, .byte = '\t'});
-        if ((tab != NULL) && cellul.starts(&(CatenaFinitaCfg){
-                                 .src = tab + 1, .other = "answered\t", .cap = (size_t)(&text[line_end] - (tab + 1))}))
+        if ((tab != NULL) &&
+            cellul.starts(&(CatenaFinitaCfg){
+                .src = tab + 1, .other = "answered\t", .cap = (embed_word)(&text[line_end] - (tab + 1))}))
         {
             if (codes->path != NULL)
             {
                 VerbaLinea code = {codes->path[codes->count], QUERY_PATH_MAX_LEN, 0ULL};
                 mmgr_line_put(&code, args->folder);
                 mmgr_line_ch(&code, '/');
-                mmgr_line_put_max(&code, &text[at], (size_t)(tab - &text[at]));
+                mmgr_line_put_max(&code, &text[at], (embed_word)(tab - &text[at]));
                 mmgr_line_put(&code, ".bin");
                 if (mmgr_line_finish(&code) == 0ULL)
                 {
@@ -127,7 +128,7 @@ EMBED_INLINE int query_codes_list(const ListingsCtx *args)
     {
         // the code's number, its file name's stem, and its listing's blob `<number>.dis`
         const char *const inner_code = args->codes->path[at];
-        const size_t code_length = cellul.len(&(CatenaFinitaCfg){.src = inner_code, .cap = QUERY_PATH_MAX_LEN});
+        const embed_word code_length = cellul.len(&(CatenaFinitaCfg){.src = inner_code, .cap = QUERY_PATH_MAX_LEN});
         // Each code's path is its folder, a slash and its name (query_codes_answered). The coverage report drops the
         // arm of a path with no slash
         const char *name =
@@ -136,7 +137,7 @@ EMBED_INLINE int query_codes_list(const ListingsCtx *args)
         char blob[QUERY_PATH_MAX_LEN];
         char dis[QUERY_PATH_MAX_LEN];
         VerbaLinea blob_line = {blob, sizeof(blob), 0ULL};
-        mmgr_line_put_max(&blob_line, name, code_length - (size_t)(name - inner_code) - 4u);
+        mmgr_line_put_max(&blob_line, name, code_length - (embed_word)(name - inner_code) - 4u);
         mmgr_line_put(&blob_line, ".dis");
         mmgr_line_finish(&blob_line);
         VerbaLinea dis_line = {dis, sizeof(dis), 0ULL};
@@ -179,11 +180,11 @@ int query_listings_read(const QueryLoopsContextFolderCfg *args)
     {
         return 1;
     }
-    // The run's blob of a file is at most the buffer's bytes, which a size_t counts. The call counts the rows first.
-    // It then takes the cell of their codes at that count and fills it
+    // The run's blob of a file is at most the buffer's bytes, which an embed_word counts. The call counts the rows
+    // first. It then takes the cell of their codes at that count and fills it
     QueryPaths codes = {NULL, 0u, 0u};
     const ListingsCtx rows = {
-        .folder = args->folder, .text = (const char *)bytes, .length = (size_t)size, .codes = &codes};
+        .folder = args->folder, .text = (const char *)bytes, .length = (embed_word)size, .codes = &codes};
     (void)query_codes_answered(&rows);
     if (codes.count == 0u)
     {
@@ -199,7 +200,7 @@ int query_listings_read(const QueryLoopsContextFolderCfg *args)
         return 0;
     }
     const int read = EMBED_CALL(query_codes_answered, ListingsCtx, .folder = args->folder, .text = (const char *)bytes,
-                                .length = (size_t)size, .codes = &codes, .err_msg = args->err_msg) &&
+                                .length = (embed_word)size, .codes = &codes, .err_msg = args->err_msg) &&
                      EMBED_CALL(query_codes_list, ListingsCtx, .context = args->context, .run = args->run,
                                 .pattern = args->pattern, .prefix = args->prefix, .architecture = args->architecture,
                                 .codes = &codes, .err_msg = args->err_msg);

@@ -25,7 +25,7 @@ static unsigned int layer_mask_applied(SvgPaint *paint, const SvgTarget *target,
 
 embed_u32 *svg_layer_cell(const SvgPaint *paint)
 {
-    const size_t bytes = (size_t)paint->width * paint->height * sizeof(embed_u32);
+    const embed_word bytes = (embed_word)paint->width * paint->height * sizeof(embed_u32);
     embed_u32 *const pixels = g_platform_guard->temporary_buf_alloc(bytes, paint->owner);
     if (pixels != NULL)
     {
@@ -80,23 +80,23 @@ void svg_box_clipped(SvgPaint *paint, embed_u32 *pixels, const float *box, Vecto
     const unsigned int bottom = top + (unsigned int)kept[3];
     for (unsigned int y = (unsigned int)paint->top; y < (unsigned int)paint->bottom; y += 1u)
     {
-        embed_u32 *const row = pixels + ((size_t)y * paint->width);
+        embed_u32 *const row = pixels + ((embed_word)y * paint->width);
         if ((width == 0u) || (y < top) || (y >= bottom))
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = row + left, .val = 0,
-                       .bytes = (size_t)(right - left) * sizeof(embed_u32));
+                       .bytes = (embed_word)(right - left) * sizeof(embed_u32));
             continue;
         }
         EMBED_CALL(memor.set, MemoriaCfg, .dst = row + left, .val = 0,
-                   .bytes = (size_t)(first - left) * sizeof(embed_u32));
-        const float *const shares = paint->cover + ((size_t)(y - top) * width);
+                   .bytes = (embed_word)(first - left) * sizeof(embed_u32));
+        const float *const shares = paint->cover + ((embed_word)(y - top) * width);
         for (unsigned int x = 0u; x < width; x += 1u)
         {
             // a share of the cover is a byte
             row[first + x] = svg_pixel_scaled(row[first + x], (embed_u32)((shares[x] * 255.0f) + 0.5f));
         }
         EMBED_CALL(memor.set, MemoriaCfg, .dst = row + first + width, .val = 0,
-                   .bytes = (size_t)(right - first - width) * sizeof(embed_u32));
+                   .bytes = (embed_word)(right - first - width) * sizeof(embed_u32));
     }
 }
 
@@ -138,7 +138,8 @@ static void layer_box(SvgPaint *paint, const Reddo2dSvgLayer *layer, float *box)
     box[3] = most[1] - least[1];
 }
 
-// The luminance of a pixel, 0 to 255. The weights of red, green and blue in the luminance of sRGB, in 256ths, sum to 256
+// The luminance of a pixel, 0 to 255. The weights of red, green and blue in the luminance of sRGB, in 256ths, sum to
+// 256
 EMBED_INLINE embed_u32 layer_luminance(embed_u32 pixel)
 {
     return ((54u * ((pixel >> 16u) & 0xffu)) + (183u * ((pixel >> 8u) & 0xffu)) + (19u * (pixel & 0xffu)) + 128u) >> 8u;
@@ -154,7 +155,7 @@ static void layer_masked(const SvgPaint *paint, embed_u32 *pixels, const embed_u
     const unsigned int lit = (luminance == 1u) ? width : 0u;
     for (unsigned int y = (unsigned int)paint->top; y < (unsigned int)paint->bottom; y += 1u)
     {
-        const size_t start = ((size_t)y * paint->width) + (unsigned int)paint->left;
+        const embed_word start = ((embed_word)y * paint->width) + (unsigned int)paint->left;
         embed_u32 *const row = pixels + start;
         const embed_u32 *const share = shares + start;
         for (unsigned int x = 0u; x < lit; x += 1u)
@@ -252,7 +253,7 @@ static unsigned int layer_clip_applied(SvgPaint *paint, const SvgTarget *target,
     {
         // a clip in the units of an empty box clips all
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0,
-                   .bytes = (size_t)paint->width * paint->height * sizeof(embed_u32));
+                   .bytes = (embed_word)paint->width * paint->height * sizeof(embed_u32));
         return answer;
     }
     // the transform of the clip goes outside the units of its box
@@ -308,7 +309,7 @@ static unsigned int layer_mask_applied(SvgPaint *paint, const SvgTarget *target,
     {
         // a mask in the units of an empty box hides all
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0,
-                   .bytes = (size_t)paint->width * paint->height * sizeof(embed_u32));
+                   .bytes = (embed_word)paint->width * paint->height * sizeof(embed_u32));
         return answer;
     }
     const float *const box = target->box;
@@ -329,7 +330,7 @@ void svg_layer_over(const SvgPaint *paint, const embed_u32 *pixels, embed_u32 *u
     const unsigned int width = (unsigned int)(paint->right - paint->left);
     for (unsigned int y = (unsigned int)paint->top; y < (unsigned int)paint->bottom; y += 1u)
     {
-        const size_t start = ((size_t)y * paint->width) + (unsigned int)paint->left;
+        const embed_word start = ((embed_word)y * paint->width) + (unsigned int)paint->left;
         // a layer at its whole opacity goes over with no copy
         const unsigned int scaled = (share != 255u) ? width : 0u;
         for (unsigned int x = 0u; x < scaled; x += 1u)

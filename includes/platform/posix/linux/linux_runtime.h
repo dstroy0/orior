@@ -25,9 +25,9 @@ typedef struct
     const unsigned char *random; // The 16 random bytes that the kernel gave [BORROWS].
     const void *vdso;            // The image of the kernel in the process, or NULL [BORROWS].
     const void *template_bytes;  // The template of thread storage [BORROWS].
-    size_t template_file;        // Its bytes in the image, which each storage copies.
-    size_t template_memory;      // The bytes of each storage, zero past those of the image.
-    size_t template_align;       // The alignment of each storage, 16 at the fewest.
+    embed_word template_file;    // Its bytes in the image, which each storage copies.
+    embed_word template_memory;  // The bytes of each storage, zero past those of the image.
+    embed_word template_align;   // The alignment of each storage, 16 at the fewest.
 } LinuxStart;
 
 // the start of this program, which the entry fills before any other code runs
@@ -37,7 +37,7 @@ const LinuxStart *linux_start(void);
 void linux_start_set(const LinuxStart *start);
 
 // the bytes of a block of thread storage, the block of the thread in it
-size_t linux_storage_bytes(void);
+embed_word linux_storage_bytes(void);
 
 // The storage of a thread laid in `area` of linux_storage_bytes bytes. The pointer of the thread for it, which a new
 // thread takes through the setting of its storage at its start
@@ -54,7 +54,7 @@ int linux_answered_int(long answer);
 // The `bytes` at `at` that a call through the instruction wrote, where its raw `answer` is no error, made known to the
 // memory sanitizer as written. The kernel writes past the C library, and so the sanitizer sees no write of its own. In
 // a build without the memory sanitizer the call does nothing
-void linux_written(long answer, const void *at, size_t bytes);
+void linux_written(long answer, const void *at, embed_word bytes);
 
 // The kernel orders a write to a descriptor before the read that returns its bytes. The thread sanitizer sees neither
 // call, because each goes past the C library. Thus a write calls linux_passed before it goes, and a read calls

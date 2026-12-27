@@ -202,7 +202,7 @@ static void editor_refused(const char *path, unsigned int line, unsigned int ans
     }
     mmgr_line_put(&text, ": ");
     mmgr_line_put(&text, EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = answer, .game = 1u));
-    const size_t length = mmgr_line_finish(&text);
+    const embed_word length = mmgr_line_finish(&text);
     // a refusal is at most R2D_GAME_EDITOR_REFUSAL_BYTES, which an unsigned int holds
     s_editor.refusal_length = (unsigned int)length;
     s_editor.cell_refused = (answer == REDDO2D_NO_CELL) ? 1u : 0u;

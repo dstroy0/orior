@@ -284,11 +284,11 @@ EMBED_INLINE int svg_floor(float place)
 }
 
 // the column or the row `whole` of a tile whose last one is `last`: a place past an edge takes the pixel at the edge
-EMBED_INLINE size_t svg_tile_kept(int whole, int last)
+EMBED_INLINE embed_word svg_tile_kept(int whole, int last)
 {
     const int above = (whole < 0) ? 0 : whole;
     // the place is 0 or more after the first bound
-    return (size_t)((above < last) ? above : last);
+    return (embed_word)((above < last) ? above : last);
 }
 
 // The lanes of a tile at the place x, y of the tile, which mixes the four pixels round it. A place past an edge takes
@@ -307,8 +307,8 @@ EMBED_INLINE unsigned long long svg_tile_mixed(const SvgPattern *pattern, float 
     const embed_u32 share_y = (embed_u32)(((place_y - (float)row) * 256.0f) + 0.5f);
     const embed_u32 *const upper = pattern->tile + (svg_tile_kept(row, last_y) * pattern->width);
     const embed_u32 *const lower = pattern->tile + (svg_tile_kept(row + 1, last_y) * pattern->width);
-    const size_t left = svg_tile_kept(column, last_x);
-    const size_t right = svg_tile_kept(column + 1, last_x);
+    const embed_word left = svg_tile_kept(column, last_x);
+    const embed_word right = svg_tile_kept(column + 1, last_x);
     const unsigned long long above = svg_lanes_mixed(svg_lanes(upper[left]), svg_lanes(upper[right]), share_x);
     const unsigned long long below = svg_lanes_mixed(svg_lanes(lower[left]), svg_lanes(lower[right]), share_x);
     return svg_lanes_mixed(above, below, share_y);

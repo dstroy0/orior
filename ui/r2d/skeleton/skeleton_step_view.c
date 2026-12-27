@@ -531,7 +531,7 @@ void skeleton_step_plot_swept(const SkeletonStepCfg *args)
     const Reddo2dSelectBox box =
         skeleton_work_box(&(SkeletonWorkCfg){.state = args->state, .drag_read = args->owns->graph->plot_box});
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->key_picks->selection, .src = args->owns->key_picks->base,
-               .bytes = (size_t)args->owns->key_picks->bases * sizeof(unsigned int));
+               .bytes = (embed_word)args->owns->key_picks->bases * sizeof(unsigned int));
     // the sort keeps each line once
     args->owns->key_picks->selections =
         EMBED_CALL(r2d_skeleton_plot.inside, R2dSkeletonPlotCfg, .rows = args->owns->graph->graph,

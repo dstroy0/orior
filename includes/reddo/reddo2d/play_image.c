@@ -58,12 +58,12 @@ static unsigned int image_taken(Reddo2dPlay *play, unsigned int image, int read,
         return REDDO2D_RANGE;
     }
     // The image lasts as long as the play, past this call: the persistent tier
-    Color *const cell = (Color *)g_platform_guard->persistent_buf_alloc((size_t)pixels * sizeof(Color), owner);
+    Color *const cell = (Color *)g_platform_guard->persistent_buf_alloc((embed_word)pixels * sizeof(Color), owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (size_t)pixels * sizeof(Color));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (embed_word)pixels * sizeof(Color));
     // each side is inside PLAY_DRAWN_PIXELS, far inside an unsigned int
     const Raster taken = {(unsigned int)width, (unsigned int)height, cell, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     play->images[image] = read ? taken : play->images[image];

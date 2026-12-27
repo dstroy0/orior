@@ -118,9 +118,8 @@ static int qasm_self_program(const QasmSelfRequest *request, QasmSelfBuild *buil
     }
     // The outputs last past this call until qasm_self_program_release. No call below the caller holds that life: the
     // persistent tier
-    program->outputs = ok ? (unsigned int *)platform_cell_cleared(fields, sizeof(unsigned int),
-                                                                  platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_PERSISTENT)
+    program->outputs = ok ? (unsigned int *)platform_cell_cleared(
+                                fields, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                           : NULL;
     ok = ok && QASM_CHECK(program->outputs != NULL, program, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int field = 0u; ok && (field < fields); field += 1u)
@@ -135,14 +134,14 @@ static int qasm_self_program(const QasmSelfRequest *request, QasmSelfBuild *buil
         program->outputs[field] = step;
     }
     ok = ok && QASM_CHECK(build->list.spent == 0, &build->list, error, ENGINE_ERROR_RESOURCE);
-    unsigned int *const field_bits = ok ? (unsigned int *)platform_cell_cleared(fields, sizeof(unsigned int),
-                                                                                platform_place_g_program_owner,
-                                                                                PLATFORM_TIER_TEMPORARY)
-                                        : NULL;
-    unsigned int *const field_offset = ok ? (unsigned int *)platform_cell_cleared(fields, sizeof(unsigned int),
-                                                                                  platform_place_g_program_owner,
-                                                                                  PLATFORM_TIER_TEMPORARY)
-                                          : NULL;
+    unsigned int *const field_bits =
+        ok ? (unsigned int *)platform_cell_cleared(fields, sizeof(unsigned int), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY)
+           : NULL;
+    unsigned int *const field_offset =
+        ok ? (unsigned int *)platform_cell_cleared(fields, sizeof(unsigned int), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && QASM_CHECK((field_bits != NULL) && (field_offset != NULL), program, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int field = 0u; ok && (field < fields); field += 1u)
     {
@@ -158,22 +157,13 @@ static int qasm_self_program(const QasmSelfRequest *request, QasmSelfBuild *buil
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     ok = ok && QASM_CHECK(steps != NULL, program, error, ENGINE_ERROR_RESOURCE) &&
-         QASM_CHECK((step_bytes == 0ULL) || (platform_movable_read(build->list.steps.movable, 0ULL, steps,
-                                                                   step_bytes) != 0),
+         QASM_CHECK((step_bytes == 0ULL) ||
+                        (platform_movable_read(build->list.steps.movable, 0ULL, steps, step_bytes) != 0),
                     program, error, ENGINE_ERROR_RESOURCE);
     if (ok)
     {
-        const KeymathRecordRequest encode_request = {steps,
-                                                     build->list.count,
-                                                     field_bits,
-                                                     fields,
-                                                     1u,
-                                                     program->outputs,
-                                                     fields,
-                                                     NULL,
-                                                     0u,
-                                                     &program->key,
-                                                     error};
+        const KeymathRecordRequest encode_request = {
+            steps, build->list.count, field_bits, fields, 1u, program->outputs, fields, NULL, 0u, &program->key, error};
         ok = (keymath_record_encode(&encode_request) != KEYMATH_ERROR);
     }
     platform_cell_released(steps, platform_place_g_program_owner);
@@ -197,9 +187,9 @@ static int qasm_self_program(const QasmSelfRequest *request, QasmSelfBuild *buil
 static int qasm_self_device(const EngineRecordLayout *layout, const unsigned int *in, unsigned long long lanes,
                             unsigned int *out, EngineError *error)
 {
-    // the byte counts were bounded by the request's check against SIZE_MAX before any record was stored
-    const size_t in_bytes = (size_t)(lanes * layout->in_limbs[0] * sizeof(unsigned int));
-    const size_t out_bytes = (size_t)(lanes * layout->out_limbs * sizeof(unsigned int));
+    // the byte counts were bounded by the request's check against MMGR_WORD_MAX before any record was stored
+    const embed_word in_bytes = (embed_word)(lanes * layout->in_limbs[0] * sizeof(unsigned int));
+    const embed_word out_bytes = (embed_word)(lanes * layout->out_limbs * sizeof(unsigned int));
     CycleRecord *record = NULL;
     unsigned int *device_in = NULL;
     unsigned int *device_out = NULL;
@@ -287,8 +277,8 @@ long qasm_self_run(const QasmSelfRequest *request, QasmSelfMeasurement *measurem
         ok ? (QasmSelfBuild *)platform_cell_cleared(1u, sizeof(QasmSelfBuild), platform_place_g_program_owner,
                                                     PLATFORM_TIER_TEMPORARY)
            : NULL;
-    // widening: at max 2^10 entries, represented by any size_t
-    const size_t entries = (size_t)amplitudes * amplitudes;
+    // widening: at max 2^10 entries, represented by any embed_word
+    const embed_word entries = (embed_word)amplitudes * amplitudes;
     if (build != NULL)
     {
         build->amplitudes = amplitudes;
@@ -317,16 +307,16 @@ long qasm_self_run(const QasmSelfRequest *request, QasmSelfMeasurement *measurem
     // widening: the limb counts are unsigned ints, and with at max 2^32 lanes the product stays below 2^64
     const unsigned long long record_limbs = request->lanes * (unsigned long long)(in_limbs + out_limbs);
     ok = ok &&
-         QASM_CHECK(record_limbs <= ((~(size_t)0) / sizeof(unsigned int)), request, error, ENGINE_ERROR_RESOURCE) &&
+         QASM_CHECK(record_limbs <= ((~(embed_word)0) / sizeof(unsigned int)), request, error, ENGINE_ERROR_RESOURCE) &&
          QASM_CHECK((request->records == NULL) || (request->record_capacity >= (request->lanes * out_limbs)), request,
                     error, ENGINE_ERROR_REQUEST);
-    // the limb counts were just bounded by SIZE_MAX over a limb's bytes
+    // the limb counts were just bounded by MMGR_WORD_MAX over a limb's bytes
     unsigned int *const in =
-        ok ? (unsigned int *)platform_cell_cleared((size_t)(request->lanes * in_limbs), sizeof(unsigned int),
+        ok ? (unsigned int *)platform_cell_cleared((embed_word)(request->lanes * in_limbs), sizeof(unsigned int),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     unsigned int *const out =
-        ok ? (unsigned int *)platform_cell_cleared((size_t)(request->lanes * out_limbs), sizeof(unsigned int),
+        ok ? (unsigned int *)platform_cell_cleared((embed_word)(request->lanes * out_limbs), sizeof(unsigned int),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     ok = ok && QASM_CHECK((in != NULL) && (out != NULL), request, error, ENGINE_ERROR_RESOURCE) &&
@@ -350,9 +340,9 @@ long qasm_self_run(const QasmSelfRequest *request, QasmSelfMeasurement *measurem
     ok = ok && qasm_self_decode(request, &program, out, amplitudes, &build->denominator);
     if (ok && (request->records != NULL))
     {
-        // the output limbs were bounded by SIZE_MAX over a limb's bytes with the input limbs
+        // the output limbs were bounded by MMGR_WORD_MAX over a limb's bytes with the input limbs
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->records, .src = out,
-                   .bytes = (size_t)(request->lanes * out_limbs) * sizeof(unsigned int));
+                   .bytes = (embed_word)(request->lanes * out_limbs) * sizeof(unsigned int));
     }
     if (ok)
     {
@@ -364,11 +354,10 @@ long qasm_self_run(const QasmSelfRequest *request, QasmSelfMeasurement *measurem
         // The most that qasm_self_device holds at once, each cell as platform_cell_bytes counts it. That is the load
         // of the record, then the record with the input, the output and the run beside it
         const unsigned long long loaded = cycle_record_load_bytes(&program.layout);
-        const unsigned long long ran =
-            cycle_record_bytes(&program.layout) +
-            platform_cell_bytes(request->lanes * in_limbs * sizeof(unsigned int)) +
-            platform_cell_bytes(request->lanes * out_limbs * sizeof(unsigned int)) +
-            cycle_record_run_bytes(out_limbs, request->lanes);
+        const unsigned long long ran = cycle_record_bytes(&program.layout) +
+                                       platform_cell_bytes(request->lanes * in_limbs * sizeof(unsigned int)) +
+                                       platform_cell_bytes(request->lanes * out_limbs * sizeof(unsigned int)) +
+                                       cycle_record_run_bytes(out_limbs, request->lanes);
         measurement->device_bytes = (loaded > ran) ? loaded : ran;
     }
     platform_cell_released(in, platform_place_g_program_owner);

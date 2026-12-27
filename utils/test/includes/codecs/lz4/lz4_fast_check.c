@@ -61,7 +61,7 @@ static void check_line(const char *what, unsigned long long index, unsigned long
 static int check_same(const unsigned char *one, const unsigned char *other, unsigned long long count)
 {
     return (count == 0ULL) ||
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = (size_t)count) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = (embed_word)count) == 0);
 }
 
 // One block against its input: the fast compressor, the decode, the parse and replay, and the failures they must give

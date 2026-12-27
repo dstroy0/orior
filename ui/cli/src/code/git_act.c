@@ -189,7 +189,7 @@ int cli_git_act_begin(const CliGitActCfg *args)
             act_text_bytes(args->parts[each].path) + sizeof(args->parts[each].length) + args->parts[each].length + 1ULL;
     }
     (void)g_platform_guard->movable_buf_release(s_act.cell, g_git_owner);
-    s_act.cell = g_platform_guard->movable_buf_alloc((size_t)bytes, g_git_owner);
+    s_act.cell = g_platform_guard->movable_buf_alloc((embed_word)bytes, g_git_owner);
     s_act.whole = 0u;
     if (s_act.cell == NULL)
     {

@@ -79,9 +79,9 @@ static int hdf5_chunk_grid(Hdf5Gather *gather)
     return ok;
 }
 
-static void hdf5_swap(unsigned char *bytes, size_t length, unsigned int width)
+static void hdf5_swap(unsigned char *bytes, embed_word length, unsigned int width)
 {
-    for (size_t element = 0u; (element + width) <= length; element += width)
+    for (embed_word element = 0u; (element + width) <= length; element += width)
     {
         for (unsigned int lane = 0u; lane < (width / 2u); lane += 1u)
         {
@@ -119,7 +119,7 @@ static int hdf5_request_check(Hdf5File *file, const Hdf5Object *object, const En
         return hdf5_error(file, "a row range whose byte size overflows");
     }
     const unsigned long long total = rows * row;
-    if (((unsigned long long)(size_t)total != total) || (total > request->out_capacity) ||
+    if (((unsigned long long)(embed_word)total != total) || (total > request->out_capacity) ||
         ((total > 0ULL) && (request->out == NULL)))
     {
         return hdf5_error(file, "an output buffer too small for the rows requested");
@@ -134,7 +134,7 @@ static int hdf5_gather_chunks(Hdf5Gather *gather)
     const unsigned int rank = object->rank;
     unsigned long long chunk_bytes = 0ULL;
     (void)hdf5_product(object->chunk, rank + 1u, 1ULL, &chunk_bytes);
-    gather->chunk_bytes = (size_t)chunk_bytes;
+    gather->chunk_bytes = (embed_word)chunk_bytes;
     gather->chunk_stride[rank - 1u] = 1ULL;
     for (unsigned int axis = rank - 1u; axis > 0u; axis -= 1u)
     {
@@ -177,14 +177,14 @@ static long long hdf5_gather(Hdf5File *file, const Hdf5Object *object, const Eng
         gather.out_stride[axis - 1u] = gather.out_stride[axis] * object->extent[axis];
     }
     const unsigned long long row_bytes = gather.out_stride[0u] * object->element_bytes;
-    const size_t length = (size_t)bytes;
+    const embed_word length = (embed_word)bytes;
     const unsigned long long fill_bytes = object->has_fill ? object->fill_bytes : object->old_fill_bytes;
     const unsigned char *const fill = object->has_fill ? object->fill : object->old_fill;
     const int unallocated = (object->layout_class == 1u) && hdf5_undefined(file, object->data_address);
     if ((object->layout_class == 2u) || unallocated)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = length, .val = 0);
-        for (size_t element = 0u; (fill_bytes == object->element_bytes) && (element < length);
+        for (embed_word element = 0u; (fill_bytes == object->element_bytes) && (element < length);
              element += object->element_bytes)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &request->out[element], .src = fill,

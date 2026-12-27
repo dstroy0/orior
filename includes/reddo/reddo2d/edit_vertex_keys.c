@@ -62,7 +62,7 @@ static void carry_offset_world(const Reddo2dEditCfg *args, const Reddo2dEditVert
 static int carry_bones_same(const EditKeysRun *run, unsigned int was, unsigned int now, unsigned int pairs)
 {
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = &run->from->bone[was], .other = &run->to->bone[now],
-                      .bytes = (size_t)pairs * sizeof(unsigned int)) == 0;
+                      .bytes = (embed_word)pairs * sizeof(unsigned int)) == 0;
 }
 
 // The offsets `old` of the old vertices as the offsets `made` of the new vertices, which start at 0. The answer is
@@ -93,7 +93,7 @@ static unsigned int carry_offsets(const Reddo2dEditCfg *args, const EditKeysRun 
         if (kept && same)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &made[2u * place], .src = &old[2u * was],
-                       .bytes = 2u * (size_t)pairs * sizeof(float));
+                       .bytes = 2u * (embed_word)pairs * sizeof(float));
         }
         double world[2] = {0.0, 0.0};
         if (kept && !same)
@@ -152,7 +152,7 @@ unsigned int edit_key_carried(const Reddo2dEditCfg *args, const EditKeysRun *run
     {
         return 0u;
     }
-    (void)mmgr_line_put_n(out, front, (size_t)(open - front) + 1u);
+    (void)mmgr_line_put_n(out, front, (embed_word)(open - front) + 1u);
     statement_name_put(out, key->name);
     const char *const skin = args->skeleton_read->skins[key->skin].name;
     // a key with no skin is a key of the skin `default`
@@ -166,7 +166,7 @@ unsigned int edit_key_carried(const Reddo2dEditCfg *args, const EditKeysRun *run
         mmgr_line_put(out, " offset ");
         mmgr_line_decimal(out, start, 1u);
     }
-    (void)mmgr_line_put_n(out, close, (size_t)((line.text + line.length) - close));
+    (void)mmgr_line_put_n(out, close, (embed_word)((line.text + line.length) - close));
     for (unsigned int number = start; number < end; number += 1u)
     {
         if (((number - start) % CARRY_LINE_OFFSETS) == 0u)
@@ -281,7 +281,7 @@ static int carry_spans_walked(const Reddo2dEditCfg *args, const EditKeysRun *run
                               unsigned int count)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(TreeSpan), args->owner),
+    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(TreeSpan), args->owner),
                        .count = count};
     if (spans.span == NULL)
     {

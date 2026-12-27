@@ -189,7 +189,7 @@ unsigned int reddo2d_play_scaled(const Reddo2dPlayCfg *args)
     scale_released(play, args->owner);
     Reddo2dScene *const scene = &play->scene;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scene->drawn_frames, .src = scene->frames,
-               .bytes = (size_t)scene->frames_count * sizeof(Reddo2dSceneFrame));
+               .bytes = (embed_word)scene->frames_count * sizeof(Reddo2dSceneFrame));
     scene->drawn_scale = 1u;
     unsigned int answer = play_images_drawn(play, scale, args->owner);
     unsigned int first = 0u;

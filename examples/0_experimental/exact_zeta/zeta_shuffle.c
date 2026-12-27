@@ -130,29 +130,29 @@ embed_u32 twister_below(ZetaTwister *twister, embed_u32 bound)
     }
 }
 
-void zeta_permuted(unsigned char *symbols, size_t count, embed_u32 seed)
+void zeta_permuted(unsigned char *symbols, embed_word count, embed_u32 seed)
 {
     ZetaTwister twister;
     twister_seed(&twister, seed);
     twister_shuffle(&twister, symbols, count);
 }
 
-void twister_shuffle(ZetaTwister *twister, unsigned char *symbols, size_t count)
+void twister_shuffle(ZetaTwister *twister, unsigned char *symbols, embed_word count)
 {
-    for (size_t at = count - 1u; (count > 1u) && (at > 0u); at -= 1u)
+    for (embed_word at = count - 1u; (count > 1u) && (at > 0u); at -= 1u)
     {
         // The count of symbols here is small, and the index fits a uint32_t.
-        const size_t other = twister_below(twister, (embed_u32)(at + 1u));
+        const embed_word other = twister_below(twister, (embed_u32)(at + 1u));
         const unsigned char held = symbols[at];
         symbols[at] = symbols[other];
         symbols[other] = held;
     }
 }
 
-size_t zeta_agreement(const unsigned char *symbols, size_t count, size_t lag)
+embed_word zeta_agreement(const unsigned char *symbols, embed_word count, embed_word lag)
 {
-    size_t agreed = 0u;
-    for (size_t at = 0u; (at + lag) < count; at += 1u)
+    embed_word agreed = 0u;
+    for (embed_word at = 0u; (at + lag) < count; at += 1u)
     {
         agreed += (symbols[at] == symbols[at + lag]) ? 1u : 0u;
     }

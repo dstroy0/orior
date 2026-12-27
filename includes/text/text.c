@@ -209,8 +209,8 @@ unsigned long long text_to_pair(const TextAtSizeFirstCfg *args)
                                           .at = args->at, .size = args->size, .set = set);
     while (((place + 1ULL) < args->size) && (args->text[place + 1ULL] != args->second))
     {
-        place = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
-                           .at = place + 1ULL, .size = args->size, .set = set);
+        place = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text, .at = place + 1ULL,
+                           .size = args->size, .set = set);
     }
     return ((place + 1ULL) < args->size) ? place : args->size;
 }
@@ -218,9 +218,8 @@ unsigned long long text_to_pair(const TextAtSizeFirstCfg *args)
 unsigned long long text_text_number(const TextAtSizeCfg *args)
 {
     unsigned long long *end = args->end;
-    const unsigned long long stop =
-        EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text, .at = args->at,
-                   .size = args->size, .classes = TEXT_DIGITS, .set = "");
+    const unsigned long long stop = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text,
+                                               .at = args->at, .size = args->size, .classes = TEXT_DIGITS, .set = "");
     if (end != NULL)
     {
         *end = stop;
@@ -375,8 +374,7 @@ TextLine text_line_at(const TextAtCfg *args)
     }
     // a newline found lies in the text, at or past `at`
     const unsigned long long stop = (unsigned long long)(newline - args->text);
-    return (TextLine){stop, ((stop > args->at) && (args->text[stop - 1ULL] == '\r')) ? stop - 1ULL : stop,
-                         stop + 1ULL};
+    return (TextLine){stop, ((stop > args->at) && (args->text[stop - 1ULL] == '\r')) ? stop - 1ULL : stop, stop + 1ULL};
 }
 
 void text_save(const TextSizeCfg *args)
@@ -385,8 +383,8 @@ void text_save(const TextSizeCfg *args)
              EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text_out, .at = 0ULL,
                         .size = args->size, .classes = args->classes, .set = args->set);
          at < args->size;
-         at = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text_out,
-                         .at = at + 1ULL, .size = args->size, .classes = args->classes, .set = args->set))
+         at = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text_out, .at = at + 1ULL,
+                         .size = args->size, .classes = args->classes, .set = args->set))
     {
         args->text_out[at] = args->other;
     }
@@ -488,8 +486,8 @@ void text_append_double(const TextSetCfg *args)
 void text_append_lower(const TextOutNameCfg *args)
 {
     const embed_word start = args->out->at;
-    const embed_word reserved = mmgr_line_put_n(
-        args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
+    const embed_word reserved =
+        mmgr_line_put_n(args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
     if ((args->out->out != NULL) && (reserved != 0u))
     {
         EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->out->out + start, .size = reserved);
@@ -499,8 +497,8 @@ void text_append_lower(const TextOutNameCfg *args)
 void text_append_save(const TextClassesCfg *args)
 {
     const embed_word start = args->out->at;
-    const embed_word reserved = mmgr_line_put_n(
-        args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
+    const embed_word reserved =
+        mmgr_line_put_n(args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
     if ((args->out->out != NULL) && (reserved != 0u))
     {
         EMBED_CALL(text_text_size.save, TextSizeCfg, .text_out = args->out->out + start, .size = reserved,
@@ -522,9 +520,9 @@ void text_append_unescaped(const TextSizeSetCfg *args)
             const unsigned int high = ((stop + 1ULL) < args->size) ? EMBED_CALL(text_byte.hex_digit, TextByteCfg,
                                                                                 .byte = args->text[stop + 1ULL])
                                                                    : 16u;
-            const unsigned int low = ((stop + 2ULL) < args->size) ? EMBED_CALL(text_byte.hex_digit, TextByteCfg,
-                                                                               .byte = args->text[stop + 2ULL])
-                                                                  : 16u;
+            const unsigned int low = ((stop + 2ULL) < args->size)
+                                         ? EMBED_CALL(text_byte.hex_digit, TextByteCfg, .byte = args->text[stop + 2ULL])
+                                         : 16u;
             const int escaped = (high < 16u) && (low < 16u);
             // two hexadecimal digits make a byte, below 256
             mmgr_line_ch(args->out, escaped ? (char)((high << 4u) | low) : '%');
@@ -638,8 +636,8 @@ int text_word(const TextSizeLengthCfg *args)
     unsigned long long *at = args->at_pointer;
     unsigned long long *word_text = args->word_text;
     unsigned long long *length = args->length;
-    *at += EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = args->text + *at,
-                      .size = args->size - *at);
+    *at +=
+        EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = args->text + *at, .size = args->size - *at);
     if (*at >= args->size)
     {
         return 0;
@@ -850,10 +848,10 @@ int text_find_last(const TextSizeAtCfg *args)
     // the places where the wanted text can start, with its first byte found by the word scan from the last of them
     // back. The code compares the whole only where that byte is
     unsigned long long positions = args->length_value - args->size + 1ULL;
-    for (const char *start = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->text,
-                                        .length_value = positions, .byte = args->required[0]);
-         start != NULL; start = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->text,
-                                           .length_value = positions, .byte = args->required[0]))
+    for (const char *start = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->text, .length_value = positions,
+                                        .byte = args->required[0]);
+         start != NULL; start = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->text, .length_value = positions,
+                                           .byte = args->required[0]))
     {
         if (cellul.diff(&(CatenaFinitaCfg){.src = start, .other = args->required, .cap = (embed_word)args->size}) ==
             (embed_word)args->size)
@@ -899,11 +897,8 @@ void text_paths_sort(const TextPathsCfg *args)
     {
         return;
     }
-    (void)memor.sort(&(MemoriaCfg){.dst = args->paths,
-                                   .scratch = room,
-                                   .count = args->count,
-                                   .bytes = PATH_MAX_LEN,
-                                   .order = paths_order});
+    (void)memor.sort(&(MemoriaCfg){
+        .dst = args->paths, .scratch = room, .count = args->count, .bytes = PATH_MAX_LEN, .order = paths_order});
     g_platform_guard->buf_release(room, g_text_owner);
 }
 
@@ -921,8 +916,8 @@ int text_utf8_valid(const TextSizeTypeCfg *args)
         }
         unsigned int character = 0u;
         const unsigned long long step =
-            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = text,
-                       .length = args->size, .at = at, .character = &character);
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = text, .length = args->size,
+                       .at = at, .character = &character);
         if ((step == 1ULL) && (text[at] >= 0x80u))
         {
             return 0;
@@ -963,10 +958,10 @@ int text_before_folded(const TextSizeOneCfg *args)
     // the first byte where the two differ past their case, read over the shorter text and its terminator
     const char *const one = args->one;
     const char *const other = args->other_pointer;
-    const size_t one_length = cellul.len(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES});
-    const size_t other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = POOL_BYTES});
-    const size_t reach = ((one_length < other_length) ? one_length : other_length) + 1u;
-    const size_t at = cellul.diff(&(CatenaFinitaCfg){.src = one, .cap = reach, .other = other, .ci = EMBED_TRUE});
+    const embed_word one_length = cellul.len(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES});
+    const embed_word other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = POOL_BYTES});
+    const embed_word reach = ((one_length < other_length) ? one_length : other_length) + 1u;
+    const embed_word at = cellul.diff(&(CatenaFinitaCfg){.src = one, .cap = reach, .other = other, .ci = EMBED_TRUE});
     if (at >= reach)
     {
         return 0;

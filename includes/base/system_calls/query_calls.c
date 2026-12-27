@@ -127,8 +127,8 @@ int query_terminal_sunk(const QueryErrorsCtx *args)
     {
         return 0;
     }
-    // Explicit cast: the write is a piece of text in memory, which a size_t counts
-    (void)mmgr_line_put_n(sink, args->text, (size_t)args->length);
+    // Explicit cast: the write is a piece of text in memory, which an embed_word counts
+    (void)mmgr_line_put_n(sink, args->text, (embed_word)args->length);
     // a write that ends a line goes on at once. Thus the reader sees each line as it comes
     if ((args->length != 0ULL) && (args->text[args->length - 1ULL] == '\n'))
     {

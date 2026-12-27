@@ -23,10 +23,10 @@ extern "C"
     // the `bytes` bytes at `message` signed with `seed`, whose public key is `public_key`, into `signature`
     // (section 5.1.6)
     void ed25519_signed(const unsigned char seed[ED25519_SEED_BYTES],
-                        const unsigned char public_key[ED25519_PUBLIC_BYTES], const void *message, size_t bytes,
+                        const unsigned char public_key[ED25519_PUBLIC_BYTES], const void *message, embed_word bytes,
                         unsigned char signature[ED25519_SIGNATURE_BYTES]);
     // whether `signature` verifies for the `bytes` bytes at `message` and `public_key` (section 5.1.7): 1, or 0
-    int ed25519_verify(const unsigned char public_key[ED25519_PUBLIC_BYTES], const void *message, size_t bytes,
+    int ed25519_verify(const unsigned char public_key[ED25519_PUBLIC_BYTES], const void *message, embed_word bytes,
                        const unsigned char signature[ED25519_SIGNATURE_BYTES]);
 
 #ifdef __cplusplus

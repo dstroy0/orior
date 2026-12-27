@@ -267,7 +267,7 @@ unsigned int skeleton_step_mesh_drawn_pressed(const SkeletonStepCfg *args)
     }
     if ((found != REDDO2D_NONE) && (args->args->at >= 2u))
     {
-        const size_t rest = 2u * (size_t)(edit->drawn_count - found - 1u) * sizeof(float);
+        const embed_word rest = 2u * (embed_word)(edit->drawn_count - found - 1u) * sizeof(float);
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &edit->drawn[2u * found], .src = &edit->drawn[2u * (found + 1u)],
                    .bytes = rest);
         edit->drawn_count -= 1u;

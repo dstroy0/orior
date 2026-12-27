@@ -272,7 +272,7 @@ static int question_broken(const Question *mine, const Question *answer, const I
             continue;
         }
         const CarrierPiece split = carrier_piece_of(name_text);
-        size_t word_at = 0u;
+        embed_word word_at = 0u;
         CarrierPiece name;
         while (identity_word_next(split, &word_at, &name))
         {

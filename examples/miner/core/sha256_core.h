@@ -77,7 +77,7 @@ extern "C"
      * @param[in]  message_len How many.
      * @param[out] digest      Thirty-two bytes of output [BORROWS].
      */
-    void sha256_hash(const embed_u8 *message, size_t message_len, embed_u8 *digest);
+    void sha256_hash(const embed_u8 *message, embed_word message_len, embed_u8 *digest);
 
     /**
      * @brief Hashes a byte range twice, the operation Bitcoin means by a hash.
@@ -86,7 +86,7 @@ extern "C"
      * @param[in]  message_len How many.
      * @param[out] digest      Thirty-two bytes of output [BORROWS].
      */
-    void sha256_double_hash(const embed_u8 *message, size_t message_len, embed_u8 *digest);
+    void sha256_double_hash(const embed_u8 *message, embed_word message_len, embed_u8 *digest);
 
     /**
      * @brief Compresses the first sixty-four header bytes, which no nonce can change.

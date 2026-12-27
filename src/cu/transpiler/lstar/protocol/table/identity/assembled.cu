@@ -50,8 +50,8 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
     }
     const unsigned long long passed_size = platform_text_size(&passed);
     const char *const passed_bytes = platform_text_bytes(&passed);
-    const int appended =
-        (passed_bytes != NULL) && (qry_member_append(ASSEMBLED_BLOB_TEXTS_NAME, passed_bytes, passed_size, QRY_ORDINARY) != 0ULL);
+    const int appended = (passed_bytes != NULL) && (qry_member_append(ASSEMBLED_BLOB_TEXTS_NAME, passed_bytes,
+                                                                      passed_size, QRY_ORDINARY) != 0ULL);
     platform_text_ended(&passed);
     if (!appended)
     {
@@ -123,8 +123,8 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
         IdentityCode *const code = (IdentityCode *)platform_array_at(codes, first_code + text);
         if ((code != NULL) && platform_array_counted(code, length) && (length != 0ULL))
         {
-            // a code of one text is at max the blob's bytes, which a size_t counts
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code->cell, .src = bytes + at, .bytes = (size_t)length);
+            // a code of one text is at max the blob's bytes, which an embed_word counts
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code->cell, .src = bytes + at, .bytes = (embed_word)length);
         }
         at += length;
     }

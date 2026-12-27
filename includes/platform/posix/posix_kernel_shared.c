@@ -19,7 +19,7 @@
 // ---- the resolution of a path ----
 
 // The part of `path` from `at` up to the next "/", or the end: its first byte, and its length in `*length`
-static const char *posix_part_next(const char *path, size_t *at, size_t *length)
+static const char *posix_part_next(const char *path, embed_word *at, embed_word *length)
 {
     *at +=
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = path + *at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/");
@@ -31,22 +31,22 @@ static const char *posix_part_next(const char *path, size_t *at, size_t *length)
 }
 
 // `resolved` cut at its last "/": the part after it taken off, and "/" kept for the root
-static void posix_part_dropped(char *resolved, size_t *length)
+static void posix_part_dropped(char *resolved, embed_word *length)
 {
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = resolved, .cap = *length, .byte = '/');
     // the slash comes at or after the start of the resolution, which always opens with one
-    *length = ((slash == NULL) || (slash == resolved)) ? 1u : (size_t)(slash - resolved);
+    *length = ((slash == NULL) || (slash == resolved)) ? 1u : (embed_word)(slash - resolved);
     resolved[*length] = '\0';
 }
 
-char *kernel_realpath(const char *path, char *resolved, size_t capacity)
+char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
 {
     // the path still to walk, with the target of each link put before the rest of it
     char left[POSIX_PATH_BYTES];
     char held[POSIX_PATH_BYTES];
-    size_t length = 0u;
-    const size_t asked = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = sizeof(left));
+    embed_word length = 0u;
+    const embed_word asked = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = sizeof(left));
     if ((asked == 0u) || (asked >= sizeof(left)) || (capacity < 2u))
     {
         return NULL;
@@ -67,10 +67,10 @@ char *kernel_realpath(const char *path, char *resolved, size_t capacity)
         length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = held, .cap = sizeof(held));
     }
     unsigned int links = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     for (;;)
     {
-        size_t part_length = 0u;
+        embed_word part_length = 0u;
         const char *const part = posix_part_next(left, &at, &part_length);
         if (part_length == 0u)
         {
@@ -85,8 +85,8 @@ char *kernel_realpath(const char *path, char *resolved, size_t capacity)
             posix_part_dropped(held, &length);
             continue;
         }
-        const size_t before = length;
-        const size_t joined = length + ((length > 1u) ? 1u : 0u) + part_length;
+        const embed_word before = length;
+        const embed_word joined = length + ((length > 1u) ? 1u : 0u) + part_length;
         if (joined >= sizeof(held))
         {
             return NULL;
@@ -117,8 +117,8 @@ char *kernel_realpath(const char *path, char *resolved, size_t capacity)
             return NULL;
         }
         // Explicit cast takes the length of the target, which the read bounds by its room
-        const size_t target_length = (size_t)read;
-        const size_t rest = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left + at, .cap = sizeof(left));
+        const embed_word target_length = (embed_word)read;
+        const embed_word rest = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left + at, .cap = sizeof(left));
         if ((target_length + 1u + rest) >= sizeof(left))
         {
             return NULL;
@@ -192,7 +192,7 @@ static void posix_environment_copied(void)
 }
 
 // the place in the list of the entry of `name`, or the count of the list where it holds none
-static unsigned int posix_entry_found(const char *name, size_t length)
+static unsigned int posix_entry_found(const char *name, embed_word length)
 {
     for (unsigned int at = 0u; at < s_environment_count; at += 1u)
     {
@@ -216,7 +216,7 @@ char **kernel_environment(void)
 const char *kernel_getenv(const char *name)
 {
     posix_environment_copied();
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = POSIX_SETTING_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = POSIX_SETTING_BYTES);
     const unsigned int at = posix_entry_found(name, length);
     return (at < s_environment_count) ? (s_environment[at] + length + 1u) : NULL;
 }
@@ -224,8 +224,8 @@ const char *kernel_getenv(const char *name)
 int kernel_setenv(const char *name, const char *value)
 {
     posix_environment_copied();
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = POSIX_SETTING_BYTES);
-    const size_t value_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = POSIX_SETTING_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = POSIX_SETTING_BYTES);
+    const embed_word value_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = POSIX_SETTING_BYTES);
     const unsigned int at = posix_entry_found(name, length);
     if ((length == 0u) || ((length + value_length + 2u) > POSIX_SETTING_BYTES) ||
         (s_setting_count >= POSIX_SETTINGS_MOST) ||
@@ -262,17 +262,17 @@ int kernel_execvpe(const char *file, char *const words[], char *const environmen
     }
     const char *const folders = kernel_getenv("PATH");
     const char *at = (folders != NULL) ? folders : "/usr/local/bin:/usr/bin:/bin";
-    const size_t file_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = POSIX_PATH_BYTES);
+    const embed_word file_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = POSIX_PATH_BYTES);
     for (;;)
     {
-        const size_t folder_length =
+        const embed_word folder_length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ":");
         char path[POSIX_PATH_BYTES];
         if ((folder_length + 1u + file_length) < sizeof(path))
         {
             // an empty folder of PATH names the folder of the process
             const char *const folder = (folder_length > 0u) ? at : ".";
-            const size_t used = (folder_length > 0u) ? folder_length : 1u;
+            const embed_word used = (folder_length > 0u) ? folder_length : 1u;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = folder, .bytes = used);
             path[used] = '/';
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + used + 1u, .src = file, .bytes = file_length + 1u);

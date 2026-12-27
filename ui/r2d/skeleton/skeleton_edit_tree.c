@@ -39,8 +39,8 @@ int skeleton_edit_row_called(const SkeletonEditCfg *args)
     if (inside)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->args_read->out,
-                   .src = frame->pixels + ((size_t)args->args_read->y * frame->width) + args->args_read->x,
-                   .bytes = (size_t)args->args_read->width * sizeof(Color));
+                   .src = frame->pixels + ((embed_word)args->args_read->y * frame->width) + args->args_read->x,
+                   .bytes = (embed_word)args->args_read->width * sizeof(Color));
     }
     return inside;
 }
@@ -152,7 +152,7 @@ void skeleton_edit_fold_seen_listed(const SkeletonEditCfg *args)
 
 void skeleton_edit_tree_searched(const SkeletonEditCfg *args)
 {
-    const size_t room = ((size_t)args->owns->tree->rows + 1u) * sizeof(unsigned int);
+    const embed_word room = ((embed_word)args->owns->tree->rows + 1u) * sizeof(unsigned int);
     unsigned int *const matched = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
     // a pool with no room gives no match
     const int reads =
@@ -361,19 +361,19 @@ int skeleton_edit_tree_room_taken(const SkeletonEditCfg *args)
         return 1;
     }
     SkeletonTree *const tree = args->owns->tree;
-    const size_t row_bytes = sizeof(R2dSkeletonTreeRow) + (3u * sizeof(unsigned int));
+    const embed_word row_bytes = sizeof(R2dSkeletonTreeRow) + (3u * sizeof(unsigned int));
     // the rows are R2D_SKELETON_EDITOR_TREE_ROWS at most, far below the range of an unsigned int
     const unsigned int room = args->count + (args->count / 2u);
     // the next read of the rows fills the new cell, and no row stays for it
     tree->rows = 0u;
     tree->seen = 0u;
-    char *const cell = skeleton_work_cell_grown(tree->tree, (size_t)room * row_bytes);
+    char *const cell = skeleton_work_cell_grown(tree->tree, (embed_word)room * row_bytes);
     tree->tree_room = (cell != NULL) ? room : 0u;
     // The rows come first, then the shapes, the places and the rows on show. Each part is at the alignment of an
     // unsigned int
     tree->tree = (R2dSkeletonTreeRow *)(void *)cell;
     tree->tree_shapes =
-        (cell != NULL) ? (unsigned int *)(void *)(cell + ((size_t)room * sizeof(R2dSkeletonTreeRow))) : NULL;
+        (cell != NULL) ? (unsigned int *)(void *)(cell + ((embed_word)room * sizeof(R2dSkeletonTreeRow))) : NULL;
     tree->tree_places = (cell != NULL) ? (tree->tree_shapes + room) : NULL;
     tree->tree_seen = (cell != NULL) ? (tree->tree_places + room) : NULL;
     return cell != NULL;

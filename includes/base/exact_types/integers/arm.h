@@ -43,8 +43,8 @@ extern "C"
         const char *name; /**< What to print in a row. Never null. */
         int (*equal)(const OriorExactInteger *left, const OriorExactInteger *right);
         int (*compare)(const OriorExactInteger *left, const OriorExactInteger *right);
-        size_t (*agreement)(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                            const OriorExactInteger *lag);
+        embed_word (*agreement)(const OriorExactInteger *positions, const embed_u64 *values, embed_word count,
+                                const OriorExactInteger *lag);
     } OriorExactArm;
 
     /**

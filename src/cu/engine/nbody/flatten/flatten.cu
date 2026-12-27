@@ -5,11 +5,11 @@
 #include "flatten.h"
 #include "memoria_operor/memoria_operor.h"
 
+#include "../../../../../includes/codecs/tower/tower_device.h"
+#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "../../../../../includes/file_defs/krep/krep.h"
 #include "../../analysis/cycle/cycle.h"
 #include "../../engine.h"
-#include "../../../../../includes/codecs/tower/tower_device.h"
-#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "../max_tree/max_tree.h"
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal
@@ -28,11 +28,11 @@ static int flatten_write_iapx(const char *path, const MaxTreeLayout *layout, cha
                               const FlattenOrders *orders, unsigned int count, const PlatformArray *magnitudes,
                               unsigned long long bodies, EngineError *error)
 {
-    const size_t words = (size_t)bodies * layout->limbs;
+    const embed_word words = (embed_word)bodies * layout->limbs;
     // one body as the array holds it, then the same body as the file gives it back
-    unsigned int *const body = (unsigned int *)platform_cell_taken(
-        ((2u * (size_t)layout->limbs) + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const body =
+        (unsigned int *)platform_cell_taken(((2u * (embed_word)layout->limbs) + 1u) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const again = (body != NULL) ? &body[layout->limbs] : NULL;
     int ok = FLATTEN_CHECK(body != NULL, &body, error, ENGINE_ERROR_RESOURCE);
     const unsigned int head[FLATTEN_HEAD_LIMBS] = {FLATTEN_FORMAT, MAX_TREE_FIELDS, layout->total_bits, layout->limbs,
@@ -121,7 +121,7 @@ static int flatten_write_iapx(const char *path, const MaxTreeLayout *layout, cha
         ok = FLATTEN_IO(krep_limbs_read(back, again, layout->limbs) != 0, again, error) &&
              FLATTEN_CHECK(platform_array_read(magnitudes, at, body) != 0, magnitudes, error, ENGINE_ERROR_RESOURCE) &&
              FLATTEN_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = again, .other = body,
-                                      .bytes = (size_t)layout->limbs * sizeof(unsigned int)) == 0,
+                                      .bytes = (embed_word)layout->limbs * sizeof(unsigned int)) == 0,
                            again, error, ENGINE_ERROR_LOGIC);
     }
     ok = ok && FLATTEN_CHECK(back->at == back->size, back, error, ENGINE_ERROR_LOGIC);
@@ -146,7 +146,7 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
     mmgr_line_put(&formed_line_1, "/flattened.iapx");
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
-    const int named = (written > 0) && ((size_t)written < sizeof(path));
+    const int named = (written > 0) && ((embed_word)written < sizeof(path));
     KrepFileRead read;
     KrepFileRead *const file = &read;
     read.bytes = NULL;
@@ -167,15 +167,15 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
     resident->samples = head[4];
     // The resident's names, orders, offsets and magnitudes last past this call until its release. No call below the
     // caller holds that life: the persistent tier
-    resident->names = ok ? (char **)platform_cell_cleared((size_t)resident->samples + 1u, sizeof(char *),
+    resident->names = ok ? (char **)platform_cell_cleared((embed_word)resident->samples + 1u, sizeof(char *),
                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                          : NULL;
     resident->orders =
-        ok ? (FlattenOrders *)platform_cell_cleared((size_t)resident->samples + 1u, sizeof(FlattenOrders),
+        ok ? (FlattenOrders *)platform_cell_cleared((embed_word)resident->samples + 1u, sizeof(FlattenOrders),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
            : NULL;
     resident->offset_halves =
-        ok ? (int *)platform_cell_cleared(((size_t)resident->samples + 1u) * ENGINE_AXES, sizeof(int),
+        ok ? (int *)platform_cell_cleared(((embed_word)resident->samples + 1u) * ENGINE_AXES, sizeof(int),
                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
            : NULL;
     ok = ok &&
@@ -187,7 +187,7 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
         ok = FLATTEN_IO(krep_limbs_read(file, &length, 1u) != 0, &length, error) &&
              FLATTEN_CHECK(length < 1024u, &length, error, ENGINE_ERROR_LOGIC);
         resident->names[sample] =
-            ok ? (char *)platform_cell_cleared((size_t)length + 1u, 1u, platform_place_g_program_owner,
+            ok ? (char *)platform_cell_cleared((embed_word)length + 1u, 1u, platform_place_g_program_owner,
                                                PLATFORM_TIER_PERSISTENT)
                : NULL;
         FlattenOrders *const orders = &resident->orders[sample];
@@ -203,7 +203,7 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
                                ENGINE_ERROR_LOGIC);
             const unsigned int comb_moves = (orders->comb[axis] >= 2u) ? (orders->comb[axis] - 1u) : 0u;
             // a parity is 0 or 1, which re-signs to int exactly
-            resident->offset_halves[((size_t)sample * ENGINE_AXES) + axis] =
+            resident->offset_halves[((embed_word)sample * ENGINE_AXES) + axis] =
                 -(int)((orders->smooth[axis] + comb_moves) & 1u);
         }
     }
@@ -211,7 +211,7 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
         ok && FLATTEN_IO(krep_words_read(file, &resident->bodies, 1u) != 0, &resident->bodies, error) &&
         FLATTEN_CHECK((resident->layout.limbs != 0u) && (resident->layout.total_bits <= (32u * resident->layout.limbs)),
                       &resident->layout, error, ENGINE_ERROR_LOGIC);
-    const size_t words = ok ? (size_t)resident->bodies * resident->layout.limbs : 0u;
+    const embed_word words = ok ? (embed_word)resident->bodies * resident->layout.limbs : 0u;
     resident->magnitudes =
         ok ? (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
                                                  PLATFORM_TIER_PERSISTENT)
@@ -290,8 +290,9 @@ unsigned long long flatten_set_bytes(const FlattenSetRequest *request)
         return 0ULL;
     }
     EngineError *const error = request->error;
-    FlattenOrders *const orders = (FlattenOrders *)platform_cell_taken(
-        ((size_t)request->count + 1u) * sizeof(FlattenOrders), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    FlattenOrders *const orders =
+        (FlattenOrders *)platform_cell_taken(((embed_word)request->count + 1u) * sizeof(FlattenOrders),
+                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok =
         FLATTEN_CHECK(orders != NULL, &orders, error, ENGINE_ERROR_RESOURCE) && flatten_orders(request, orders, error);
     unsigned int largest[3] = {0u, 0u, 0u};
@@ -322,8 +323,7 @@ unsigned long long flatten_set_bytes(const FlattenSetRequest *request)
                    .bytes = sizeof(widest.smooth_orders));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = widest.background_orders, .src = orders[sample].background,
                    .bytes = sizeof(widest.background_orders));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = widest.comb, .src = orders[sample].comb,
-                   .bytes = sizeof(widest.comb));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = widest.comb, .src = orders[sample].comb, .bytes = sizeof(widest.comb));
         widest.unit_sweep = ENGINE_RESIDUAL_BY_UNIT_SWEEP;
         // the engine refuses orders past its limbs before it takes a cell for them
         const unsigned long long bytes =
@@ -331,7 +331,7 @@ unsigned long long flatten_set_bytes(const FlattenSetRequest *request)
         residual = (bytes > residual) ? bytes : residual;
     }
     platform_cell_released(orders, platform_place_g_program_owner);
-    const size_t max_voxels = (size_t)largest[0] * largest[1] * largest[2];
+    const embed_word max_voxels = (embed_word)largest[0] * largest[1] * largest[2];
     if ((ok == 0) || (max_voxels == 0u))
     {
         return 0ULL;
@@ -339,7 +339,7 @@ unsigned long long flatten_set_bytes(const FlattenSetRequest *request)
     MaxTreeLayout layout;
     max_tree_layout(largest[0], largest[1], largest[2], max_frames, request->count, &layout);
     const unsigned long long body_room = (request->body_room != 0ULL) ? request->body_room : max_voxels;
-    return tower_job_bytes(lanes, 0) + residual + max_tree_objects_bytes(max_voxels, (size_t)body_room) +
+    return tower_job_bytes(lanes, 0) + residual + max_tree_objects_bytes(max_voxels, (embed_word)body_room) +
            platform_cell_bytes((body_room + 1ULL) * layout.limbs * sizeof(unsigned int));
 }
 
@@ -354,7 +354,7 @@ int flatten_set(const FlattenSetRequest *request)
     char *const *const names = request->names;
     const unsigned int count = request->count;
     FlattenOrders *const orders = (FlattenOrders *)platform_cell_taken(
-        ((size_t)count + 1u) * sizeof(FlattenOrders), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)count + 1u) * sizeof(FlattenOrders), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok =
         FLATTEN_CHECK(orders != NULL, &orders, error, ENGINE_ERROR_RESOURCE) && flatten_orders(request, orders, error);
     unsigned int largest[3] = {0u, 0u, 0u};
@@ -404,11 +404,11 @@ int flatten_set(const FlattenSetRequest *request)
         platform_line_out_ended();
     }
 
-    const size_t max_voxels = (size_t)largest[0] * largest[1] * largest[2];
+    const embed_word max_voxels = (embed_word)largest[0] * largest[1] * largest[2];
     // One frame's packed bodies on the device, its capacity grown to the max that any frame finds. The host gathers
     // the set's as the code packs each frame
     unsigned int *magnitudes = NULL;
-    size_t device_capacity = 0u;
+    embed_word device_capacity = 0u;
     // One frame's packed bodies on the host, and the bodies of every frame. Those grow across every sample. They thus
     // go on the movable tier, a body of the layout's limbs each
     unsigned int *frame_bodies = NULL;
@@ -426,7 +426,7 @@ int flatten_set(const FlattenSetRequest *request)
     widest.error = error;
     ok = ok && (engine_residual_reserve(&widest) == 0L);
     const unsigned long long body_room = (request->body_room != 0ULL) ? request->body_room : max_voxels;
-    ok = ok && max_tree_objects_reserve(max_voxels, (size_t)body_room, error);
+    ok = ok && max_tree_objects_reserve(max_voxels, (embed_word)body_room, error);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  one frame at a time: the residual by the unit sweeps, stored in ");
@@ -457,7 +457,7 @@ int flatten_set(const FlattenSetRequest *request)
                            error, ENGINE_ERROR_LOGIC);
         const unsigned int header[4] = {ok ? (unsigned int)extent[0] : 0u, ok ? (unsigned int)extent[1] : 0u,
                                         ok ? (unsigned int)extent[2] : 0u, ok ? (unsigned int)extent[3] : 0u};
-        const size_t voxels = (size_t)header[1] * header[2] * header[3];
+        const embed_word voxels = (embed_word)header[1] * header[2] * header[3];
         read_us += engine_clock_microseconds() - mark;
         for (unsigned int frame = 0u; ok && (frame < header[0]); frame += 1u)
         {
@@ -501,7 +501,7 @@ int flatten_set(const FlattenSetRequest *request)
             ok = (found >= 0L);
             // a frame's capacity has room for one body more than it found, and a frame of none still has a place to
             // pack into
-            const size_t frame_capacity = ok ? ((size_t)found + 1u) : 0u;
+            const embed_word frame_capacity = ok ? ((embed_word)found + 1u) : 0u;
             // The magnitudes are a temporary cell of the pool of the device. The calls of each frame give their own
             // cells back before they return. The magnitudes are thus the newest cell at each regrow, and the take of
             // the larger cell leaves no hole
@@ -524,9 +524,9 @@ int flatten_set(const FlattenSetRequest *request)
                 ok = ok && FLATTEN_CHECK(frame_bodies != NULL, &frame_bodies, error, ENGINE_ERROR_RESOURCE);
                 device_capacity = ok ? frame_capacity : 0u;
             }
-            ok = ok && FLATTEN_CHECK((found == 0L) ||
-                                         platform_array_counted(&gathered, bodies + (unsigned long long)found),
-                                     &gathered, error, ENGINE_ERROR_RESOURCE);
+            ok = ok &&
+                 FLATTEN_CHECK((found == 0L) || platform_array_counted(&gathered, bodies + (unsigned long long)found),
+                               &gathered, error, ENGINE_ERROR_RESOURCE);
             unsigned long long lost = 0ULL;
             MaxTreePackRequest pack;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &pack, .bytes = sizeof(pack), .val = 0);
@@ -545,7 +545,7 @@ int flatten_set(const FlattenSetRequest *request)
             {
                 // body is at least 0 and below found. It thus widens from long to the counts exactly
                 ok = FLATTEN_CHECK(platform_array_written(&gathered, bodies + (unsigned long long)body,
-                                                          &frame_bodies[(size_t)body * layout.limbs]) != 0,
+                                                          &frame_bodies[(embed_word)body * layout.limbs]) != 0,
                                    &gathered, error, ENGINE_ERROR_RESOURCE);
             }
             device_us += engine_clock_microseconds() - mark;
@@ -641,7 +641,7 @@ int flatten_set(const FlattenSetRequest *request)
     (void)mmgr_line_finish(&formed_line_2);
     const int named = (int)formed_line_2.at;
     const int proved =
-        ok && FLATTEN_CHECK((named > 0) && ((size_t)named < sizeof(iapx_path)), set, error, ENGINE_ERROR_REQUEST) &&
+        ok && FLATTEN_CHECK((named > 0) && ((embed_word)named < sizeof(iapx_path)), set, error, ENGINE_ERROR_REQUEST) &&
         FLATTEN_CHECK((lost_bits == 0ULL) && (proofs == frames_done), &proofs, error, ENGINE_ERROR_LOGIC);
     const int written =
         proved && flatten_write_iapx(iapx_path, &layout, names, orders, count, &gathered, bodies, error);

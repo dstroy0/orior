@@ -10,9 +10,10 @@
 
 // The line of `text`, `size` bytes, that begins with `head`, `head_length` bytes, at the start of a line. The length
 // of the line, to its newline or the end of the text, goes in `*length`. The result is NULL where no line begins so
-static const char *khw_krs_line(const char *text, size_t size, const char *head, size_t head_length, size_t *length)
+static const char *khw_krs_line(const char *text, embed_word size, const char *head, embed_word head_length,
+                                embed_word *length)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < size)
     {
         const char *const found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &text[at], .cap = size - at,
@@ -22,13 +23,13 @@ static const char *khw_krs_line(const char *text, size_t size, const char *head,
             return NULL;
         }
         // a found head lies at or past `at`, inside the text
-        const size_t place = (size_t)(found - text);
+        const embed_word place = (embed_word)(found - text);
         if ((place == 0u) || (text[place - 1u] == '\n'))
         {
             const char *const newline =
                 (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = found, .bytes = size - place, .val = '\n');
             // a found newline lies at or past the head
-            *length = (newline != NULL) ? (size_t)(newline - found) : (size - place);
+            *length = (newline != NULL) ? (embed_word)(newline - found) : (size - place);
             return found;
         }
         at = place + 1u;
@@ -43,13 +44,13 @@ static void khw_krs_piece_added(const char *from, const char *past, VerbaLinea *
     while (at < past)
     {
         const char *const slash =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (size_t)(past - at), .val = '\\');
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (embed_word)(past - at), .val = '\\');
         if ((slash == NULL) || ((slash + 1) >= past))
         {
-            mmgr_line_put_max(line, at, (size_t)(past - at));
+            mmgr_line_put_max(line, at, (embed_word)(past - at));
             return;
         }
-        mmgr_line_put_max(line, at, (size_t)(slash - at));
+        mmgr_line_put_max(line, at, (embed_word)(slash - at));
         if (slash[1] == 'n')
         {
             mmgr_line_ch(line, '\n');
@@ -68,34 +69,35 @@ static void khw_krs_piece_added(const char *from, const char *past, VerbaLinea *
 
 // The fixed register `name`, `length` bytes, of the schema text `fixed`, `fixed_size` bytes, added to `line`. Its
 // line is `fixed <name> = <register>`. The result is 1, or 0 where the schema gives no such register
-static int khw_krs_fixed_added(const char *fixed, size_t fixed_size, const char *name, size_t length, VerbaLinea *line)
+static int khw_krs_fixed_added(const char *fixed, embed_word fixed_size, const char *name, embed_word length,
+                               VerbaLinea *line)
 {
     char head[96];
     VerbaLinea head_line = mmgr_line_over(head, sizeof(head));
     mmgr_line_put(&head_line, "fixed ");
     mmgr_line_put_max(&head_line, name, length);
     mmgr_line_put(&head_line, " = ");
-    const size_t head_length = head_line.at;
+    const embed_word head_length = head_line.at;
     if (!mmgr_line_ok(&head_line))
     {
         return 0;
     }
     (void)mmgr_line_finish(&head_line);
-    size_t line_length = 0u;
+    embed_word line_length = 0u;
     const char *const found = khw_krs_line(fixed, fixed_size, head, head_length, &line_length);
     if ((found == NULL) || (line_length <= head_length))
     {
         return 0;
     }
     const char *const value = &found[head_length];
-    const size_t value_length = line_length - head_length;
-    const size_t written =
+    const embed_word value_length = line_length - head_length;
+    const embed_word written =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = value, .cap = value_length, .other = " \t\r");
     mmgr_line_put_max(line, value, written);
     return written != 0u;
 }
 
-int khw_krs_form_added(const char *ruleset, size_t size, const char *fixed, size_t fixed_size, const char *name,
+int khw_krs_form_added(const char *ruleset, embed_word size, const char *fixed, embed_word fixed_size, const char *name,
                        const char *const *arguments, unsigned int count, VerbaLinea *line)
 {
     char head[96];
@@ -103,32 +105,32 @@ int khw_krs_form_added(const char *ruleset, size_t size, const char *fixed, size
     mmgr_line_put(&head_line, "form ");
     mmgr_line_put(&head_line, name);
     mmgr_line_ch(&head_line, ' ');
-    const size_t head_length = head_line.at;
+    const embed_word head_length = head_line.at;
     if (!mmgr_line_ok(&head_line))
     {
         return 0;
     }
     (void)mmgr_line_finish(&head_line);
-    size_t length = 0u;
+    embed_word length = 0u;
     const char *const found = khw_krs_line(ruleset, size, head, head_length, &length);
     const char *const equals =
         (found != NULL) ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = found, .cap = length, .other = " = ",
                                      .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)
                         : NULL;
-    if ((equals == NULL) || ((size_t)(equals - found) < (head_length - 1u)))
+    if ((equals == NULL) || ((embed_word)(equals - found) < (head_length - 1u)))
     {
         return 0;
     }
     // the parameters, each a word between the head and the ` = `
     const char *parameter[KHW_COMPOSED_ARGUMENTS];
-    size_t parameter_length[KHW_COMPOSED_ARGUMENTS];
+    embed_word parameter_length[KHW_COMPOSED_ARGUMENTS];
     unsigned int parameters = 0u;
     const char *at = &found[head_length - 1u];
     while (at < equals)
     {
-        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = (size_t)(equals - at), .other = " ");
-        const size_t word =
-            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = (size_t)(equals - at), .other = " ");
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = (embed_word)(equals - at), .other = " ");
+        const embed_word word =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = (embed_word)(equals - at), .other = " ");
         if (word == 0u)
         {
             break;
@@ -151,8 +153,8 @@ int khw_krs_form_added(const char *ruleset, size_t size, const char *fixed, size
     const char *piece = equals + 3;
     while (piece < past)
     {
-        const char *const open =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = piece, .bytes = (size_t)(past - piece), .val = '{');
+        const char *const open = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = piece,
+                                                          .bytes = (embed_word)(past - piece), .val = '{');
         if (open == NULL)
         {
             khw_krs_piece_added(piece, past, line);
@@ -160,12 +162,12 @@ int khw_krs_form_added(const char *ruleset, size_t size, const char *fixed, size
         }
         khw_krs_piece_added(piece, open, line);
         const char *const close = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = open + 1,
-                                                           .bytes = (size_t)(past - (open + 1)), .val = '}');
+                                                           .bytes = (embed_word)(past - (open + 1)), .val = '}');
         if (close == NULL)
         {
             return 0;
         }
-        const size_t named = (size_t)(close - (open + 1));
+        const embed_word named = (embed_word)(close - (open + 1));
         unsigned int place = 0u;
         while ((place < parameters) &&
                ((parameter_length[place] != named) ||
@@ -186,7 +188,7 @@ int khw_krs_form_added(const char *ruleset, size_t size, const char *fixed, size
     return mmgr_line_ok(line);
 }
 
-int khw_forms_composed(const char *ruleset, size_t size, const char *fixed, size_t fixed_size,
+int khw_forms_composed(const char *ruleset, embed_word size, const char *fixed, embed_word fixed_size,
                        const KhwComposedForm *forms, unsigned int form_count, char (*texts)[KHW_COMPOSED_TEXT_BYTES],
                        unsigned int text_count)
 {
@@ -233,7 +235,7 @@ int khw_texts_assembled(const KhwVendorWriter *writer, char (*texts)[KHW_COMPOSE
         mmgr_line_put(&passed, texts[text]);
         mmgr_line_put(&passed, "\f\n");
     }
-    const size_t passed_size = passed.at;
+    const embed_word passed_size = passed.at;
     const int fits = mmgr_line_ok(&passed);
     (void)mmgr_line_finish(&passed);
     if (!fits ||
@@ -272,8 +274,8 @@ int khw_texts_assembled(const KhwVendorWriter *writer, char (*texts)[KHW_COMPOSE
         {
             return 0;
         }
-        // a text's code is at max KHW_COMPOSED_PLACES instructions, which a size_t counts
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pieces[text], .src = bytes + at, .bytes = (size_t)length);
+        // a text's code is at max KHW_COMPOSED_PLACES instructions, which an embed_word counts
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pieces[text], .src = bytes + at, .bytes = (embed_word)length);
         places[text] = text_places;
         at += length;
     }

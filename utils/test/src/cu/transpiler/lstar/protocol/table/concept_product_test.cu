@@ -261,7 +261,7 @@ static int recorded_held(const QueryRecords *record, unsigned int number, unsign
     recorded_made(&wanted, number);
     QueryRecorded found;
     unsigned long long found_place = 0ULL;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = wanted.key, .cap = sizeof(wanted.key));
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = wanted.key, .cap = sizeof(wanted.key));
     return query_recorded(record, wanted.key, length, &found, &found_place) && (found_place == place) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &found, .other = &wanted, .bytes = sizeof(found)) == 0);
 }

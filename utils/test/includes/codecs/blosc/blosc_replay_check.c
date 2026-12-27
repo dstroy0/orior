@@ -63,7 +63,7 @@ static void check_line(const char *what, unsigned long long chunk, int passed)
 static int check_same(const unsigned char *one, const unsigned char *other, unsigned long long count)
 {
     return (count == 0ULL) ||
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = (size_t)count) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = (embed_word)count) == 0);
 }
 
 static long long check_replay(const unsigned char *data, unsigned long long data_bytes, unsigned long long record_bytes)
@@ -115,7 +115,7 @@ static void check_chunk(unsigned long long number, unsigned long long index, uns
     // chunk has no blocks, and its extra byte breaks its size instead
     if ((chunk_bytes + 1ULL) <= sizeof(s_check.changed))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_check.changed, .src = chunk, .bytes = (size_t)chunk_bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_check.changed, .src = chunk, .bytes = (embed_word)chunk_bytes);
         s_check.changed[chunk_bytes] = 0u;
         const unsigned long long grown =
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = chunk + 12u, .width = MMGR_ENDIAN_32) + 1ULL;

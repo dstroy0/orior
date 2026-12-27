@@ -199,9 +199,9 @@ static const MinimumSecurityGuard *pool_guard(void)
 // The test's guard: the pool's, which refuses each temporary cell of `s_refused_size` bytes, 0 for none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
+static embed_word s_refused_size;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
@@ -607,7 +607,7 @@ void test_a_request_that_the_pool_has_no_room_to_read_starts_nothing(void)
     const char *const test[1] = {"t1"};
     TEST_ASSERT_EQUAL_INT(1, debug_ran("test-debug", test, 1u));
     // the pool refuses the cell of the thread, and the step gives the notice
-    s_refused_size = (size_t)s_start.one.size + 1u;
+    s_refused_size = (embed_word)s_start.one.size + 1u;
     s_job->run(s_job->context);
     s_refused_size = 0u;
     TEST_ASSERT_EQUAL_INT(1, cli_debug_commands_step());

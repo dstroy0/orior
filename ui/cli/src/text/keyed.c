@@ -319,7 +319,7 @@ int keyed_append(const KeyedKeyAdjacentCfg *args)
         &(CarcerMovableCfg){.cell = place, .offset = 0u, .src = args->key, .bytes = key_size + 1u});
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = place, .offset = key_size + 1u, .src = args->adjacent_value, .bytes = adjacent_size + 1u});
-    // a size the cell allocated fits a embed_word; a text out of a cell crosses in windows
+    // a size the cell allocated fits an embed_word; a text out of a cell crosses in windows
     if (args->text_cell == NULL)
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){

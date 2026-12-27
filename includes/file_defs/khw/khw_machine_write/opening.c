@@ -9,13 +9,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int opening_text_order(const char *left, const char *right, size_t cap)
+static inline int opening_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -41,8 +41,8 @@ static unsigned int opening_row_read(const char *ksc_path, const char *question,
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "answers", .ci = EMBED_FALSE)) &&
             (opening_text_order(s_row.question, question,
-                                (size_t)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = question,
-                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0))
+                                (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = question,
+                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0))
         {
             word = (unsigned int)s_row.value;
         }

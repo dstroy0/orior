@@ -47,7 +47,7 @@ static R2dSkeletonTreeEditRead read_of(unsigned int action, unsigned int bone)
 
 // the use `use` of `read` in the skeleton of the `length` bytes at `text`
 static void used(void (*use)(const Reddo2dSkeleton *skeleton, void *context), R2dSkeletonTreeEditRead *read,
-                 const char *text, size_t length)
+                 const char *text, embed_word length)
 {
     cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = text, .length = length, .use = use,
                          .context = read, .owner = g_view_owner),

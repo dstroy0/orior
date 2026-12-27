@@ -80,8 +80,8 @@ static void ruled_filled(void *context)
             const Reddo2dRuleRecord *const record = &s_rules.records[found];
             s_ruled[at] = (SkeletonRules){.keys = &s_rules.keys[record->first_key],
                                           .count = record->keys,
-                                          .defaults = &s_rules.defaults[(size_t)found * REDDO2D_RULE_VALUES],
-                                          .taken = &s_rules.taken[(size_t)found * REDDO2D_RULE_VALUES]};
+                                          .defaults = &s_rules.defaults[(embed_word)found * REDDO2D_RULE_VALUES],
+                                          .taken = &s_rules.taken[(embed_word)found * REDDO2D_RULE_VALUES]};
         }
     }
     if (whole)

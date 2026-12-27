@@ -49,11 +49,11 @@ static void outline_filled(const Outline *outline, const Raster *image, unsigned
     // a threshold of 0 takes each pixel with cover
     const unsigned int least = (alpha == 0u) ? 1u : alpha;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = outline->full, .val = 0,
-               .bytes = (size_t)outline->width * outline->height);
+               .bytes = (embed_word)outline->width * outline->height);
     for (unsigned int y = 0u; y < image->height; y += 1u)
     {
-        const Color *const row = image->pixels + ((size_t)y * image->width);
-        unsigned char *const cells = outline->full + ((size_t)(y / outline->side) * outline->width);
+        const Color *const row = image->pixels + ((embed_word)y * image->width);
+        unsigned char *const cells = outline->full + ((embed_word)(y / outline->side) * outline->width);
         for (unsigned int x = 0u; x < image->width; x += 1u)
         {
             // the test is 0 or 1, and it fits a byte
@@ -64,15 +64,15 @@ static void outline_filled(const Outline *outline, const Raster *image, unsigned
 
 // The bit after `bit` put on each cell that is `reach` cells or less from a cell with `bit`, in one line of `count`
 // cells. The cells of the line are `stride` apart from `line`
-static void outline_line_grown(unsigned char *line, unsigned int count, size_t stride, unsigned int reach,
+static void outline_line_grown(unsigned char *line, unsigned int count, embed_word stride, unsigned int reach,
                                unsigned int bit)
 {
     unsigned int before = reach + 1u;
     unsigned int after = reach + 1u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        unsigned char *const one = &line[(size_t)at * stride];
-        unsigned char *const other = &line[(size_t)(count - at - 1u) * stride];
+        unsigned char *const one = &line[(embed_word)at * stride];
+        unsigned char *const other = &line[(embed_word)(count - at - 1u) * stride];
         before = ((*one & bit) != 0u) ? 0u : (before + (unsigned int)(before <= reach));
         // the bits of a cell are below 8, and they fit a byte
         *one |= (unsigned char)((before <= reach) ? (bit << 1u) : 0u);
@@ -91,7 +91,7 @@ static void outline_grown(const Outline *outline, unsigned int padding)
     }
     for (unsigned int y = 0u; y < outline->height; y += 1u)
     {
-        outline_line_grown(outline->full + ((size_t)y * outline->width), outline->width, 1u, reach, OUTLINE_FULL);
+        outline_line_grown(outline->full + ((embed_word)y * outline->width), outline->width, 1u, reach, OUTLINE_FULL);
     }
     for (unsigned int x = 0u; x < outline->width; x += 1u)
     {
@@ -176,7 +176,7 @@ static void outline_corners_filled(const Outline *outline)
         filled = 0;
         for (unsigned int y = 1u; y < outline->height; y += 1u)
         {
-            unsigned char *const above = outline->full + ((size_t)(y - 1u) * outline->width);
+            unsigned char *const above = outline->full + ((embed_word)(y - 1u) * outline->width);
             const unsigned char *const below = above + outline->width;
             for (unsigned int x = 1u; x < outline->width; x += 1u)
             {
@@ -198,7 +198,7 @@ static int outline_ahead(const Outline *outline, unsigned int x, unsigned int y,
     const unsigned int across = x - (unsigned int)((way == 1u) || (way == 2u));
     const unsigned int down = y - (unsigned int)((way == 2u) || (way == 3u));
     return (across < outline->width) && (down < outline->height) &&
-           (outline->full[((size_t)down * outline->width) + across] != 0u);
+           (outline->full[((embed_word)down * outline->width) + across] != 0u);
 }
 
 // The corners of the outline from the first full cell `first` into `places`, x and y of each in cells. The answer is
@@ -251,7 +251,7 @@ unsigned int edit_mesh_outlined(const Reddo2dEditCfg *args, unsigned int *places
         outline_sized(&outline, image, side);
     }
     // the list comes first, as its numbers take the alignment of the cell
-    const size_t cells = (size_t)outline.width * outline.height;
+    const embed_word cells = (embed_word)outline.width * outline.height;
     unsigned char *const cell = (unsigned char *)g_platform_guard->temporary_buf_alloc(
         (unsigned long long)cells * (sizeof(unsigned int) + 2u), args->owner);
     if (cell == NULL)
@@ -269,7 +269,7 @@ unsigned int edit_mesh_outlined(const Reddo2dEditCfg *args, unsigned int *places
         outline_filled(&outline, image, args->trace_read->alpha);
         outline_grown(&outline, args->trace_read->padding);
         const unsigned char *const first = EMBED_CALL(memor.chr, MemoriaCfg, .src = outline.full, .val = OUTLINE_FULL,
-                                                      .bytes = (size_t)outline.width * outline.height);
+                                                      .bytes = (embed_word)outline.width * outline.height);
         held = first != NULL;
         if (held)
         {

@@ -13,19 +13,19 @@
 // The bytes of the notes of a volume at max. The notes have a fixed text, and the call refuses notes that do not fit
 #define ORIOR_VOLUME_NOTES_BYTES 1024u
 
-int orior_raster_write_pgm(const char *path, const embed_u8 *pixels, size_t width, size_t height)
+int orior_raster_write_pgm(const char *path, const embed_u8 *pixels, embed_word width, embed_word height)
 {
     if ((path == NULL) || (pixels == NULL) || (width == 0u) || (height == 0u))
     {
         return 0;
     }
 
-    // A size that a size_t does not count has no file
-    if (height > (~(size_t)0u / width))
+    // A size that an embed_word does not count has no file
+    if (height > (~(embed_word)0u / width))
     {
         return 0;
     }
-    const size_t cells = width * height;
+    const embed_word cells = width * height;
     // the file in one cell of the temporary tier, at the count of its bytes: the header, then the pixels
     const unsigned long long bytes = (unsigned long long)ORIOR_RASTER_PGM_HEAD_BYTES + cells;
     char *const file =
@@ -35,7 +35,7 @@ int orior_raster_write_pgm(const char *path, const embed_u8 *pixels, size_t widt
         return 0;
     }
     // the PGM header: the magic, the width and height, and the largest gray value
-    VerbaLinea line = mmgr_line_over(file, (size_t)bytes);
+    VerbaLinea line = mmgr_line_over(file, (embed_word)bytes);
     mmgr_line_put(&line, "P5\n");
     mmgr_line_decimal(&line, width, 1u);
     mmgr_line_put(&line, " ");
@@ -74,35 +74,35 @@ const char *orior_volume_layout_name(OriorVolumeLayout layout)
  * @param[in] value The extent to test.
  * @return          1 where the value is a power of two, 0 otherwise.
  */
-static int volume_is_power_of_two(size_t value)
+static int volume_is_power_of_two(embed_word value)
 {
     return ((value != 0u) && ((value & (value - 1u)) == 0u)) ? 1 : 0;
 }
 
-size_t orior_volume_cell_for(const OriorVolumeConfig *config, size_t alignment)
+embed_word orior_volume_cell_for(const OriorVolumeConfig *config, embed_word alignment)
 {
     if (config == NULL)
     {
         return 0u;
     }
 
-    const size_t width = config->width;
-    const size_t height = config->height;
-    const size_t depth = config->depth;
-    // A volume with no cells, or with more cells than a size_t counts, has no block to map into. Its product would
+    const embed_word width = config->width;
+    const embed_word height = config->height;
+    const embed_word depth = config->depth;
+    // A volume with no cells, or with more cells than an embed_word counts, has no block to map into. Its product would
     // wrap, and a wrap to 0 would divide by zero below
-    if ((width == 0u) || (height == 0u) || (depth == 0u) || (height > (~(size_t)0u / width)) ||
-        (depth > (~(size_t)0u / (width * height))))
+    if ((width == 0u) || (height == 0u) || (depth == 0u) || (height > (~(embed_word)0u / width)) ||
+        (depth > (~(embed_word)0u / (width * height))))
     {
         return 0u;
     }
-    const size_t cells = width * height * depth;
+    const embed_word cells = width * height * depth;
 
     // Out of range folds back into the block. Every layout below is a bijection on `[0, cells)`,
     // and an alignment count above the block size must land at some place. A wrap keeps the map
     // total, and this comment states it, so that an out of bounds write does not decide it.
-    const size_t at = alignment % cells;
-    const size_t sheet = width * height;
+    const embed_word at = alignment % cells;
+    const embed_word sheet = width * height;
 
     switch (config->layout)
     {
@@ -110,10 +110,10 @@ size_t orior_volume_cell_for(const OriorVolumeConfig *config, size_t alignment)
         return at;
     }
     case ORIOR_VOLUME_BOUSTRO: {
-        const size_t slab = at / sheet;
-        const size_t within = at % sheet;
-        size_t row = within / width;
-        size_t column = within % width;
+        const embed_word slab = at / sheet;
+        const embed_word within = at % sheet;
+        embed_word row = within / width;
+        embed_word column = within % width;
 
         // Reverse every other row, then reverse the row order of every other slab. Consecutive
         // alignments stay adjacent across a row boundary and across a slab boundary both.
@@ -137,10 +137,10 @@ size_t orior_volume_cell_for(const OriorVolumeConfig *config, size_t alignment)
             return cells;
         }
 
-        size_t x = 0u;
-        size_t y = 0u;
-        size_t z = 0u;
-        for (size_t bit = 0u; bit < (sizeof(size_t) * 8u) / 3u; bit += 1u)
+        embed_word x = 0u;
+        embed_word y = 0u;
+        embed_word z = 0u;
+        for (embed_word bit = 0u; bit < (sizeof(embed_word) * 8u) / 3u; bit += 1u)
         {
             x |= ((at >> ((3u * bit) + 0u)) & 1u) << bit;
             y |= ((at >> ((3u * bit) + 1u)) & 1u) << bit;
@@ -152,10 +152,10 @@ size_t orior_volume_cell_for(const OriorVolumeConfig *config, size_t alignment)
         return (z * sheet) + (y * width) + x;
     }
     case ORIOR_VOLUME_HELIX: {
-        const size_t slab = at / sheet;
-        const size_t within = at % sheet;
-        const size_t row = within / width;
-        const size_t column = (within + slab) % width;
+        const embed_word slab = at / sheet;
+        const embed_word within = at % sheet;
+        const embed_word row = within / width;
+        const embed_word column = (within + slab) % width;
 
         // A shear by the depth index. An add of the slab to the column is a bijection on each row,
         // because it is an addition modulo the width. Thus a feature at a fixed corpus offset
@@ -169,8 +169,8 @@ size_t orior_volume_cell_for(const OriorVolumeConfig *config, size_t alignment)
 }
 
 int orior_volume_render_host(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus,
-                             size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                             const OriorRasterProbe *probes, size_t probe_count, const void *census_in)
+                             embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                             const OriorRasterProbe *probes, embed_word probe_count, const void *census_in)
 {
     // RESERVED, NOT READ, AND NOT DELETED. The call builds the census below from `corpus`, and
     // discards one that a caller supplied. The parameter stays, because a tunable with no reader is
@@ -188,7 +188,7 @@ int orior_volume_render_host(embed_u8 *voxels, const OriorVolumeConfig *config, 
         return 0;
     }
 
-    const size_t cells = config->width * config->height * config->depth;
+    const embed_word cells = config->width * config->height * config->depth;
     // which cells an alignment reached; a cell nothing reaches writes ORIOR_RASTER_EMPTY
     embed_u8 *const filled =
         (embed_u8 *)platform_cell_cleared((unsigned long long)(cells), (unsigned long long)(1u),
@@ -197,7 +197,7 @@ int orior_volume_render_host(embed_u8 *voxels, const OriorVolumeConfig *config, 
     {
         return 0;
     }
-    for (size_t cell = 0u; cell < cells; cell += 1u)
+    for (embed_word cell = 0u; cell < cells; cell += 1u)
     {
         voxels[cell] = (embed_u8)ORIOR_RASTER_EMPTY;
     }
@@ -212,10 +212,10 @@ int orior_volume_render_host(embed_u8 *voxels, const OriorVolumeConfig *config, 
     OriorRasterCensus census;
     raster_census(&census, corpus, corpus_len);
 
-    const size_t alignments = (corpus_len - needle_len) + 1u;
-    for (size_t at = 0u; at < alignments; at += 1u)
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
+    for (embed_word at = 0u; at < alignments; at += 1u)
     {
-        const size_t cell = orior_volume_cell_for(config, at);
+        const embed_word cell = orior_volume_cell_for(config, at);
         if (cell >= cells)
         {
             // The layout gave an error on this configuration. The same error on every alignment
@@ -232,9 +232,9 @@ int orior_volume_render_host(embed_u8 *voxels, const OriorVolumeConfig *config, 
     return 1;
 }
 
-int orior_volume_render(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus, size_t corpus_len,
-                        const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count,
-                        const void *census)
+int orior_volume_render(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus,
+                        embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                        const OriorRasterProbe *probes, embed_word probe_count, const void *census)
 {
     // DEVICE FIRST WHERE THERE IS ONE, exactly as orior_raster_render does for a sheet. Both arms
     // produce the same bytes. This is a performance choice and never a correctness one.
@@ -256,7 +256,7 @@ int orior_volume_write_raw(const char *path, const embed_u8 *voxels, const Orior
     }
 
     // the voxels are one block already, and they go whole to the run's writer
-    const size_t cells = config->width * config->height * config->depth;
+    const embed_word cells = config->width * config->height * config->depth;
     if (qry_member_written(path, voxels, cells) == 0ULL)
     {
         return 0;
@@ -271,7 +271,7 @@ int orior_volume_write_raw(const char *path, const embed_u8 *voxels, const Orior
     mmgr_line_put(&formed_line_1, ".txt");
     (void)mmgr_line_finish(&formed_line_1);
     const int used = (int)formed_line_1.at;
-    if ((used <= 0) || ((size_t)used >= sizeof(sidecar)))
+    if ((used <= 0) || ((embed_word)used >= sizeof(sidecar)))
     {
         return 0;
     }
@@ -314,8 +314,8 @@ int orior_raster_device_available(void)
 
 // the host's stand-in for the device's render, which writes the pixels through this same signature
 int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus, // NOSONAR
-                        size_t corpus_len, const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes,
-                        size_t probe_count)
+                        embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                        const OriorRasterProbe *probes, embed_word probe_count)
 {
     (void)pixels;
     (void)config;
@@ -335,8 +335,8 @@ int orior_volume_device_available(void)
 
 // the host's stand-in for the device's render, which writes the voxels through this same signature
 int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus, // NOSONAR
-                        size_t corpus_len, const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes,
-                        size_t probe_count, const void *census)
+                        embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                        const OriorRasterProbe *probes, embed_word probe_count, const void *census)
 {
     (void)voxels;
     (void)config;

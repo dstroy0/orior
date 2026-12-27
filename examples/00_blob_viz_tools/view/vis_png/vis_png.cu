@@ -15,9 +15,9 @@
 
 #define VIS_NO_OBJECT 0xFFFFFFFFu
 
-static unsigned int png_crc(const unsigned char *bytes, size_t count, unsigned int crc)
+static unsigned int png_crc(const unsigned char *bytes, embed_word count, unsigned int crc)
 {
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         crc ^= bytes[at];
         for (unsigned int bit = 0u; bit < 8u; bit += 1u)
@@ -28,7 +28,7 @@ static unsigned int png_crc(const unsigned char *bytes, size_t count, unsigned i
     return crc;
 }
 
-static void png_chunk(PlatformFile *handle, const char *type, const unsigned char *data, size_t length)
+static void png_chunk(PlatformFile *handle, const char *type, const unsigned char *data, embed_word length)
 {
     const unsigned char size[4] = {(unsigned char)(length >> 24u), (unsigned char)(length >> 16u),
                                    (unsigned char)(length >> 8u), (unsigned char)length};
@@ -47,10 +47,10 @@ static void png_chunk(PlatformFile *handle, const char *type, const unsigned cha
 
 static int write_png_rgb(const char *path, const unsigned char *rgb, unsigned int width, unsigned int height)
 {
-    const size_t row = 1u + (size_t)width * 3u;
-    const size_t raw = row * height;
-    const size_t blocks = (raw + 65534u) / 65535u;
-    const size_t stream_bytes = 2u + blocks * 5u + raw + 4u;
+    const embed_word row = 1u + (embed_word)width * 3u;
+    const embed_word raw = row * height;
+    const embed_word blocks = (raw + 65534u) / 65535u;
+    const embed_word stream_bytes = 2u + blocks * 5u + raw + 4u;
     unsigned char *const stream =
         (unsigned char *)platform_cell_taken(stream_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PlatformFile *const handle = platform_file_open(path, "wb");
@@ -63,21 +63,21 @@ static int write_png_rgb(const char *path, const unsigned char *rgb, unsigned in
         }
         return 0;
     }
-    size_t at = 0u;
+    embed_word at = 0u;
     stream[at] = 0x78u;
     stream[at + 1u] = 0x01u;
     at += 2u;
     unsigned int adler_low = 1u;
     unsigned int adler_high = 0u;
-    size_t emitted = 0u;
-    size_t block_left = 0u;
+    embed_word emitted = 0u;
+    embed_word block_left = 0u;
     for (unsigned int line = 0u; line < height; line += 1u)
     {
-        for (size_t column = 0u; column < row; column += 1u)
+        for (embed_word column = 0u; column < row; column += 1u)
         {
             if (block_left == 0u)
             {
-                const size_t length = ((raw - emitted) > 65535u) ? 65535u : (raw - emitted);
+                const embed_word length = ((raw - emitted) > 65535u) ? 65535u : (raw - emitted);
                 stream[at] = ((raw - emitted) <= 65535u) ? 1u : 0u;
                 stream[at + 1u] = (unsigned char)(length & 0xFFu);
                 stream[at + 2u] = (unsigned char)(length >> 8u);
@@ -86,7 +86,7 @@ static int write_png_rgb(const char *path, const unsigned char *rgb, unsigned in
                 at += 5u;
                 block_left = length;
             }
-            const unsigned char value = (column == 0u) ? 0u : rgb[(size_t)line * width * 3u + (column - 1u)];
+            const unsigned char value = (column == 0u) ? 0u : rgb[(embed_word)line * width * 3u + (column - 1u)];
             stream[at] = value;
             at += 1u;
             adler_low = (adler_low + value) % 65521u;
@@ -144,9 +144,9 @@ static void paint_voxel(unsigned char *rgb, unsigned int width, unsigned int lef
     {
         for (unsigned int across = inset; across < VIS_SCALE - inset; across += 1u)
         {
-            const size_t pixel = ((size_t)((unsigned int)row * VIS_SCALE + down) * width + left +
-                                  (unsigned int)column * VIS_SCALE + across) *
-                                 3u;
+            const embed_word pixel = ((embed_word)((unsigned int)row * VIS_SCALE + down) * width + left +
+                                      (unsigned int)column * VIS_SCALE + across) *
+                                     3u;
             rgb[pixel] = color[0];
             rgb[pixel + 1u] = color[1];
             rgb[pixel + 2u] = color[2];
@@ -166,24 +166,22 @@ static void paint_marker(unsigned char *rgb, unsigned int width, unsigned int le
 
 int render_case(const EngineBuffers *buffers, const CoherenceInputs *inputs, const VisCase *view)
 {
-    const size_t voxels = (size_t)buffers->depth * buffers->height * buffers->width;
+    const embed_word voxels = (embed_word)buffers->depth * buffers->height * buffers->width;
     const unsigned int plane = buffers->height * buffers->width;
     const unsigned int panel = VIS_CROP * VIS_SCALE;
     const unsigned int width = 2u * panel + VIS_GAP;
     const unsigned int height = panel;
-    unsigned char *const rgb =
-        (unsigned char *)platform_cell_cleared((size_t)width * height * 3u, 1u, platform_place_g_program_owner,
-                                               PLATFORM_TIER_TEMPORARY);
-    unsigned short *const raw[2] = {(unsigned short *)platform_cell_taken((size_t)plane * sizeof(unsigned short),
-                                                                          platform_place_g_program_owner,
-                                                                          PLATFORM_TIER_TEMPORARY),
-                                    (unsigned short *)platform_cell_taken((size_t)plane * sizeof(unsigned short),
-                                                                          platform_place_g_program_owner,
-                                                                          PLATFORM_TIER_TEMPORARY)};
+    unsigned char *const rgb = (unsigned char *)platform_cell_cleared(
+        (embed_word)width * height * 3u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *const raw[2] = {
+        (unsigned short *)platform_cell_taken((embed_word)plane * sizeof(unsigned short),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
+        (unsigned short *)platform_cell_taken((embed_word)plane * sizeof(unsigned short),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)};
     unsigned int *const object[2] = {
-        (unsigned int *)platform_cell_taken((size_t)VIS_CROP * VIS_CROP * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)VIS_CROP * VIS_CROP * sizeof(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
-        (unsigned int *)platform_cell_taken((size_t)VIS_CROP * VIS_CROP * sizeof(unsigned int),
+        (unsigned int *)platform_cell_taken((embed_word)VIS_CROP * VIS_CROP * sizeof(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)};
     int ok = (rgb != NULL) && (raw[0] != NULL) && (raw[1] != NULL) && (object[0] != NULL) && (object[1] != NULL);
 
@@ -209,8 +207,8 @@ int render_case(const EngineBuffers *buffers, const CoherenceInputs *inputs, con
         if (ok != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = raw[side],
-                       .src = &inputs->volume[((size_t)times[side] * voxels) + ((size_t)slice[side] * plane)],
-                       .bytes = (size_t)plane * sizeof(unsigned short));
+                       .src = &inputs->volume[((embed_word)times[side] * voxels) + ((embed_word)slice[side] * plane)],
+                       .bytes = (embed_word)plane * sizeof(unsigned short));
         }
         for (unsigned int down = 0u; (ok != 0) && (down < VIS_CROP); down += 1u)
         {
@@ -307,7 +305,7 @@ int render_case(const EngineBuffers *buffers, const CoherenceInputs *inputs, con
         }
         for (unsigned int node = 0u; node < inputs->key->node_count; node += 1u)
         {
-            const int *const place = &inputs->key->node_coordinates[(size_t)node * 4u];
+            const int *const place = &inputs->key->node_coordinates[(embed_word)node * 4u];
             if ((place[0] >= 0) && ((unsigned int)place[0] == times[side]) && (place[1] == slice[side]))
             {
                 paint_voxel(rgb, width, left, place[2] - top, place[3] - left_column, 2u, white);
@@ -341,7 +339,7 @@ int render_case(const EngineBuffers *buffers, const CoherenceInputs *inputs, con
         mmgr_line_put(&formed_line_1, ".png");
         (void)mmgr_line_finish(&formed_line_1);
         const int written = (int)formed_line_1.at;
-        ok = (written > 0) && ((size_t)written < sizeof(path)) && write_png_rgb(path, rgb, width, height);
+        ok = (written > 0) && ((embed_word)written < sizeof(path)) && write_png_rgb(path, rgb, width, height);
         unsigned int linked_count = links_begin[1] - links_begin[0];
         int linked_true = 0;
         for (unsigned int link = links_begin[0]; link < links_begin[1]; link += 1u)

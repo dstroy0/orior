@@ -239,9 +239,9 @@ static const MinimumSecurityGuard *pool_guard(void)
 // The test's guard: the pool's, which refuses each temporary cell of `s_refused_size` bytes. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
+static embed_word s_refused_size;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
@@ -457,8 +457,7 @@ void test_a_spec_with_no_words_has_no_program(void)
 void test_a_connection_file_that_cannot_be_written_names_itself(void)
 {
     // a folder of temporary files that does not exist
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = s_temporary, .src = "/nonexistent/orior/jupyter", .cap = PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_temporary, .src = "/nonexistent/orior/jupyter", .cap = PATH_MAX_LEN});
     TEST_ASSERT_NULL(started());
     TEST_ASSERT_TRUE(holds(s_why, "/nonexistent/orior/jupyter/orior-kernel-"));
     TEST_ASSERT_TRUE(holds(s_why, ": cannot write it"));

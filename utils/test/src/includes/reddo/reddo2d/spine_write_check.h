@@ -227,7 +227,7 @@ static unsigned int skeleton_read_back(const char *text, unsigned int size, Redd
     }
     // the counts are inside their bounds, as the count checks, and their bytes fit a size
     *cell = g_platform_guard->temporary_buf_alloc(
-        (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), g_view_owner);
+        (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), g_view_owner);
     if (*cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -243,7 +243,7 @@ static int texts_same(PlatformText *one, PlatformText *other)
     const unsigned long long size = platform_text_size(one);
     return (size == platform_text_size(other)) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = platform_text_bytes(one), .other = platform_text_bytes(other),
-                       .bytes = (size_t)size) == 0);
+                       .bytes = (embed_word)size) == 0);
 }
 
 // the ruleset of the file `path` read into s_rules

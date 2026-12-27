@@ -24,9 +24,9 @@
  */
 
 #include "../../includes/base/arith/arith.h"
+#include "../../includes/base/error_frame/error_note.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_device.h"
-#include "../../includes/base/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
@@ -187,7 +187,7 @@ PLATFORM_DEVICE_KERNEL(make_points, float *points, int count, int dims, int shap
         return;
     }
     embed_u64 state = stir(seed ^ ((embed_u64)index * 0x2545F4914F6CDD1DULL));
-    place(points + (size_t)index * dims, dims, shape, &state);
+    place(points + (embed_word)index * dims, dims, shape, &state);
 }
 #endif
 
@@ -206,11 +206,11 @@ PLATFORM_DEVICE_KERNEL(clear_of_placed, const float *placed, int placed_count, c
     {
         return;
     }
-    const float *mine = batch + (size_t)index * dims;
+    const float *mine = batch + (embed_word)index * dims;
     int clear = 1;
     for (int other = 0; other < placed_count && clear; other++)
     {
-        const float *theirs = placed + (size_t)other * dims;
+        const float *theirs = placed + (embed_word)other * dims;
         float total = 0.0f;
         for (int at = 0; at < dims; at++)
         {
@@ -249,11 +249,11 @@ PLATFORM_DEVICE_KERNEL(clear_of_placed_wide, const float *placed, int placed_cou
     {
         return;
     }
-    const float *mine = batch + (size_t)index * dims;
+    const float *mine = batch + (embed_word)index * dims;
     int clear = 1;
     for (int other = 0; other < placed_count && clear; other++)
     {
-        const float *theirs = placed + (size_t)other * dims;
+        const float *theirs = placed + (embed_word)other * dims;
         double total = 0.0;
         for (int at = 0; at < dims; at++)
         {
@@ -378,7 +378,7 @@ int program_main(int argc, char **argv)
     int *flags = NULL;
     float *placed = NULL;
 
-    if (!platform_device_room_taken((size_t)batch * dims * sizeof(float), platform_place_g_program_owner, 1,
+    if (!platform_device_room_taken((embed_word)batch * dims * sizeof(float), platform_place_g_program_owner, 1,
                                     (void **)&scratch))
     {
         {
@@ -392,7 +392,8 @@ int program_main(int argc, char **argv)
         }
         return 1;
     }
-    (void)platform_device_room_taken((size_t)batch * sizeof(int), platform_place_g_program_owner, 1, (void **)&flags);
+    (void)platform_device_room_taken((embed_word)batch * sizeof(int), platform_place_g_program_owner, 1,
+                                     (void **)&flags);
 
     /* One batch first, to measure what the middle distance between two points on this surface is.
      * The gap is a fraction of that, measured on the same type of points that are about to be
@@ -424,7 +425,7 @@ int program_main(int argc, char **argv)
         }
         return 1;
     }
-    (void)platform_device_crossed_out(some, scratch, (size_t)batch * dims * sizeof(float));
+    (void)platform_device_crossed_out(some, scratch, (embed_word)batch * dims * sizeof(float));
     unsigned int gap_count = 0u;
     for (int pair = 0; pair < 2000; pair++)
     {
@@ -434,7 +435,7 @@ int program_main(int argc, char **argv)
         {
             continue;
         }
-        gaps[gap_count] = pack_root(apart(&some[(size_t)one * dims], &some[(size_t)two * dims], dims));
+        gaps[gap_count] = pack_root(apart(&some[(embed_word)one * dims], &some[(embed_word)two * dims], dims));
         gap_count += 1u;
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = gaps, .bytes = sizeof(float), .scratch = gaps_room,
@@ -447,7 +448,7 @@ int program_main(int argc, char **argv)
     float limit = gap * gap;
 
     int capacity = 300000;
-    if (!platform_device_room_taken((size_t)capacity * dims * sizeof(float), platform_place_g_program_owner, 1,
+    if (!platform_device_room_taken((embed_word)capacity * dims * sizeof(float), platform_place_g_program_owner, 1,
                                     (void **)&placed))
     {
         {
@@ -498,8 +499,8 @@ int program_main(int argc, char **argv)
             PLATFORM_DEVICE_LAUNCH(clear_of_placed, (wide + block - 1) / block, block, 0u, placed, count, scratch, wide,
                                    dims, limit, flags);
         }
-        (void)platform_device_crossed_out(clear, flags, (size_t)wide * sizeof(int));
-        (void)platform_device_crossed_out(here, scratch, (size_t)wide * dims * sizeof(float));
+        (void)platform_device_crossed_out(clear, flags, (embed_word)wide * sizeof(int));
+        (void)platform_device_crossed_out(here, scratch, (embed_word)wide * dims * sizeof(float));
         tried += wide;
 
         /* The device reported which candidates clear everything accepted before this batch began. What it
@@ -514,11 +515,11 @@ int program_main(int argc, char **argv)
             {
                 continue;
             }
-            const float *candidate = &here[(size_t)index * dims];
+            const float *candidate = &here[(embed_word)index * dims];
             bool accepted = true;
             for (int other = 0; other < added && accepted; other++)
             {
-                const float *earlier = &mine[(size_t)(was + other) * dims];
+                const float *earlier = &mine[(embed_word)(was + other) * dims];
                 if (apart(candidate, earlier, dims) < limit)
                 {
                     accepted = false;
@@ -533,16 +534,16 @@ int program_main(int argc, char **argv)
                 capped = 1;
                 break;
             }
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &mine[(size_t)count * dims], .src = candidate,
-                       .bytes = (size_t)dims * sizeof(float));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &mine[(embed_word)count * dims], .src = candidate,
+                       .bytes = (embed_word)dims * sizeof(float));
             count++;
             added++;
         }
 
         if (added > 0)
         {
-            (void)platform_device_crossed_into(placed + (size_t)was * dims, &mine[(size_t)was * dims],
-                                               (size_t)added * dims * sizeof(float));
+            (void)platform_device_crossed_into(placed + (embed_word)was * dims, &mine[(embed_word)was * dims],
+                                               (embed_word)added * dims * sizeof(float));
         }
         if (count >= capacity)
         {

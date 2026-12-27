@@ -75,11 +75,11 @@ static double true_collision(const Source *source)
     return total;
 }
 
-static void draw_from(const Source *source, embed_u8 *into, size_t length, embed_u64 salt)
+static void draw_from(const Source *source, embed_u8 *into, embed_word length, embed_u64 salt)
 {
     embed_u8 seed[16];
     embed_u8 digest[SHA256_BYTES];
-    size_t written = 0u;
+    embed_word written = 0u;
     unsigned spent = SHA256_BYTES;
     embed_u64 block = 0u;
 
@@ -119,19 +119,19 @@ static void draw_from(const Source *source, embed_u8 *into, size_t length, embed
     }
 }
 
-static void tally(const embed_u8 *corpus, size_t length, embed_u32 *counts)
+static void tally(const embed_u8 *corpus, embed_word length, embed_u32 *counts)
 {
     for (unsigned symbol = 0u; symbol < ALPHABET; symbol++)
     {
         counts[symbol] = 0u;
     }
-    for (size_t index = 0u; index < length; index++)
+    for (embed_word index = 0u; index < length; index++)
     {
         counts[corpus[index]]++;
     }
 }
 
-static double estimate_plug_in(const embed_u32 *counts, size_t length)
+static double estimate_plug_in(const embed_u32 *counts, embed_word length)
 {
     double total = 0.0;
 
@@ -144,7 +144,7 @@ static double estimate_plug_in(const embed_u32 *counts, size_t length)
     return total;
 }
 
-static double estimate_unbiased(const embed_u32 *counts, size_t length)
+static double estimate_unbiased(const embed_u32 *counts, embed_word length)
 {
     double pairs = 0.0;
 
@@ -157,17 +157,17 @@ static double estimate_unbiased(const embed_u32 *counts, size_t length)
     return pairs / ((double)length * ((double)length - 1.0));
 }
 
-static double estimate_probe_with_self(const embed_u8 *corpus, size_t length, size_t samples)
+static double estimate_probe_with_self(const embed_u8 *corpus, embed_word length, embed_word samples)
 {
-    const size_t step = (length > samples) ? (length / samples) : 1u;
+    const embed_word step = (length > samples) ? (length / samples) : 1u;
     double total = 0.0;
     unsigned taken = 0u;
 
-    for (size_t at = 0u; at < length; at += step)
+    for (embed_word at = 0u; at < length; at += step)
     {
         embed_u32 matching = 0u;
 
-        for (size_t index = 0u; index < length; index++)
+        for (embed_word index = 0u; index < length; index++)
         {
             if (corpus[index] == corpus[at])
             {
@@ -180,17 +180,17 @@ static double estimate_probe_with_self(const embed_u8 *corpus, size_t length, si
     return (taken == 0u) ? 0.0 : (total / (double)taken);
 }
 
-static double estimate_probe_without_self(const embed_u8 *corpus, size_t length, size_t samples)
+static double estimate_probe_without_self(const embed_u8 *corpus, embed_word length, embed_word samples)
 {
-    const size_t step = (length > samples) ? (length / samples) : 1u;
+    const embed_word step = (length > samples) ? (length / samples) : 1u;
     double total = 0.0;
     unsigned taken = 0u;
 
-    for (size_t at = 0u; at < length; at += step)
+    for (embed_word at = 0u; at < length; at += step)
     {
         embed_u32 matching = 0u;
 
-        for (size_t index = 0u; index < length; index++)
+        for (embed_word index = 0u; index < length; index++)
         {
             if ((index != at) && (corpus[index] == corpus[at]))
             {
@@ -203,7 +203,7 @@ static double estimate_probe_without_self(const embed_u8 *corpus, size_t length,
     return (taken == 0u) ? 0.0 : (total / (double)taken);
 }
 
-static double estimate_min_entropy(const embed_u32 *counts, size_t length)
+static double estimate_min_entropy(const embed_u32 *counts, embed_word length)
 {
     embed_u32 highest = 0u;
 
@@ -235,7 +235,7 @@ static double true_renyi(const Source *source, unsigned order)
     return arith_log2(total) / (1.0 - (double)order);
 }
 
-static double plug_in_power(const embed_u32 *counts, size_t length, unsigned order)
+static double plug_in_power(const embed_u32 *counts, embed_word length, unsigned order)
 {
     double total = 0.0;
 
@@ -246,7 +246,7 @@ static double plug_in_power(const embed_u32 *counts, size_t length, unsigned ord
     return total;
 }
 
-static double unbiased_power(const embed_u32 *counts, size_t length, unsigned order)
+static double unbiased_power(const embed_u32 *counts, embed_word length, unsigned order)
 {
     double tuples = 0.0;
     double available = 1.0;
@@ -271,7 +271,7 @@ static double unbiased_power(const embed_u32 *counts, size_t length, unsigned or
     return tuples / available;
 }
 
-static void score_ladder(const Source *source, size_t length)
+static void score_ladder(const Source *source, embed_word length)
 {
     static embed_u8 corpus[MAX_CORPUS];
     embed_u32 counts[ALPHABET];
@@ -321,7 +321,7 @@ static void score_ladder(const Source *source, size_t length)
     }
 }
 
-static void score(const Source *source, size_t length)
+static void score(const Source *source, embed_word length)
 {
     static embed_u8 corpus[MAX_CORPUS];
     embed_u32 counts[ALPHABET];
@@ -410,7 +410,7 @@ int program_main(int word_count, char **words)
     source_two_point(&sources[made], "skew0.99", 0.99);
     made++;
 
-    static const size_t lengths[] = {256u, 1024u, 4096u, 16384u};
+    static const embed_word lengths[] = {256u, 1024u, 4096u, 16384u};
 
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -423,7 +423,7 @@ int program_main(int word_count, char **words)
 
     for (unsigned which = 0u; which < made; which++)
     {
-        for (size_t index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+        for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
         {
             score(&sources[which], lengths[index]);
         }
@@ -439,7 +439,7 @@ int program_main(int word_count, char **words)
 
     for (unsigned which = 0u; which < made; which++)
     {
-        for (size_t index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+        for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
         {
             score_ladder(&sources[which], lengths[index]);
         }

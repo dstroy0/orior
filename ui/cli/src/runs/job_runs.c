@@ -302,10 +302,10 @@ EMBED_INLINE void line_read(const JobRunsCtx *args)
         &(AnularisCfg){.ring = &rings->text, .src = (const embed_u8 *)(const void *)plain, .bytes = plain_size});
     // the plain bytes are at max the line bound, inside an unsigned int
     rings->text_put += (unsigned int)plain_size;
-    size_t span_first = 0u;
+    embed_word span_first = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        size_t segment = 0u;
+        embed_word segment = 0u;
         (void)anularis.seg_next(&(AnularisCfg){.ring = &rings->span, .out_index = &segment});
         span_first = (at == 0u) ? segment : span_first;
         memor.cpy(&(MemoriaCfg){.dst = anularis.seg_at(&(AnularisCfg){.ring = &rings->span, .index = segment}),
@@ -313,7 +313,7 @@ EMBED_INLINE void line_read(const JobRunsCtx *args)
                                 .bytes = sizeof(spans[0])});
         anularis.seg_publish(&(AnularisCfg){.ring = &rings->span});
     }
-    size_t segment = 0u;
+    embed_word segment = 0u;
     (void)anularis.seg_next(&(AnularisCfg){.ring = &rings->line, .out_index = &segment});
     // the span's segment is inside the spans ring's count, an unsigned int
     const JobRunsLine line = {start, (unsigned int)plain_size, args->report->stream, (unsigned int)span_first, count};
@@ -1136,7 +1136,7 @@ int job_runs_row_read(const JobRunsRowCfg *args)
             .cell = s_job_runs_store.run[section.item], .offset = 0ULL, .dst = &s_row_run, .bytes = sizeof(s_row_run)});
         JobRunsRings *const rings = s_row_run.rings;
         // the line's record is the segment `offset` past the line ring's front
-        size_t front = 0u;
+        embed_word front = 0u;
         (void)anularis.seg_front(&(AnularisCfg){.ring = &rings->line, .out_index = &front});
         JobRunsLine line;
         memor.cpy(&(MemoriaCfg){.dst = &line,
@@ -1195,7 +1195,7 @@ int job_runs_line_read(const JobRunsRowCfg *args)
         .cell = s_job_runs_store.run[section.item], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
     JobRunsRings *const rings = run.rings;
     // the line's record is the segment `row_at - start` past the line ring's front
-    size_t front = 0u;
+    embed_word front = 0u;
     (void)anularis.seg_front(&(AnularisCfg){.ring = &rings->line, .out_index = &front});
     JobRunsLine line;
     memor.cpy(&(MemoriaCfg){

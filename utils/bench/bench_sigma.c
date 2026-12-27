@@ -11,7 +11,7 @@
 #define BENCH_MIN_MILLISECONDS 60.0
 #define BENCH_MAX_RUNS 2000u
 
-static const size_t candidate_offsets[BENCH_CANDIDATES] = {0u, 4u, 8u, 12u};
+static const embed_word candidate_offsets[BENCH_CANDIDATES] = {0u, 4u, 8u, 12u};
 
 typedef struct
 {
@@ -19,7 +19,7 @@ typedef struct
     const embed_u32 *needle;
 } BenchSymbolField;
 
-static int bench_same_symbol(const void *field, size_t corpus_at, size_t needle_at)
+static int bench_same_symbol(const void *field, embed_word corpus_at, embed_word needle_at)
 {
     const BenchSymbolField *const pair = (const BenchSymbolField *)field;
     return (pair->corpus[corpus_at] == pair->needle[needle_at]) ? 1 : 0;
@@ -40,18 +40,17 @@ static double bench_elapsed_milliseconds(unsigned long long since)
     return (double)(platform_clock_ns() - since) * 1000.0 / 1.0e9;
 }
 
-static int bench_table_once(const embed_u32 *corpus, size_t corpus_len, const embed_u32 *needle, size_t sigma,
-                            size_t *order_out)
+static int bench_table_once(const embed_u32 *corpus, embed_word corpus_len, const embed_u32 *needle, embed_word sigma,
+                            embed_word *order_out)
 {
-    embed_u32 *const counts =
-        (embed_u32 *)platform_cell_cleared(sigma, sizeof(embed_u32), platform_place_g_program_owner,
-                                           PLATFORM_TIER_TEMPORARY);
+    embed_u32 *const counts = (embed_u32 *)platform_cell_cleared(
+        sigma, sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 
     if (counts == NULL)
     {
         return 0;
     }
-    for (size_t at = 0u; at < corpus_len; at += 1u)
+    for (embed_word at = 0u; at < corpus_len; at += 1u)
     {
         counts[corpus[at]] += 1u;
     }
@@ -59,11 +58,11 @@ static int bench_table_once(const embed_u32 *corpus, size_t corpus_len, const em
     int taken[BENCH_CANDIDATES];
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = sizeof taken, .val = 0);
-    for (size_t place = 0u; place < BENCH_CANDIDATES; place += 1u)
+    for (embed_word place = 0u; place < BENCH_CANDIDATES; place += 1u)
     {
-        size_t rarest = BENCH_CANDIDATES;
+        embed_word rarest = BENCH_CANDIDATES;
 
-        for (size_t candidate = 0u; candidate < BENCH_CANDIDATES; candidate += 1u)
+        for (embed_word candidate = 0u; candidate < BENCH_CANDIDATES; candidate += 1u)
         {
             if (taken[candidate] != 0)
             {
@@ -82,12 +81,12 @@ static int bench_table_once(const embed_u32 *corpus, size_t corpus_len, const em
     return 1;
 }
 
-static size_t bench_oracle_once(const embed_u32 *corpus, size_t corpus_len, const embed_u32 *needle, size_t *order_out,
-                                embed_u8 *survivors)
+static embed_word bench_oracle_once(const embed_u32 *corpus, embed_word corpus_len, const embed_u32 *needle,
+                                    embed_word *order_out, embed_u8 *survivors)
 {
-    const size_t alignments = (corpus_len - BENCH_NEEDLE_LEN) + 1u;
+    const embed_word alignments = (corpus_len - BENCH_NEEDLE_LEN) + 1u;
 
-    for (size_t candidate = 0u; candidate < BENCH_CANDIDATES; candidate += 1u)
+    for (embed_word candidate = 0u; candidate < BENCH_CANDIDATES; candidate += 1u)
     {
         order_out[candidate] = candidate_offsets[candidate];
     }
@@ -106,11 +105,11 @@ static size_t bench_oracle_once(const embed_u32 *corpus, size_t corpus_len, cons
     return orior_steer_plan_recursive(&args);
 }
 
-static double bench_time_table(const embed_u32 *corpus, size_t corpus_len, const embed_u32 *needle, size_t sigma,
-                               size_t *order_out)
+static double bench_time_table(const embed_u32 *corpus, embed_word corpus_len, const embed_u32 *needle,
+                               embed_word sigma, embed_word *order_out)
 {
     const unsigned long long start = platform_clock_ns();
-    size_t runs = 0u;
+    embed_word runs = 0u;
 
     while (bench_elapsed_milliseconds(start) < BENCH_MIN_MILLISECONDS)
     {
@@ -127,11 +126,11 @@ static double bench_time_table(const embed_u32 *corpus, size_t corpus_len, const
     return bench_elapsed_milliseconds(start) / (double)runs;
 }
 
-static double bench_time_oracle(const embed_u32 *corpus, size_t corpus_len, const embed_u32 *needle, size_t *order_out,
-                                embed_u8 *survivors, size_t *placed_out)
+static double bench_time_oracle(const embed_u32 *corpus, embed_word corpus_len, const embed_u32 *needle,
+                                embed_word *order_out, embed_u8 *survivors, embed_word *placed_out)
 {
     const unsigned long long start = platform_clock_ns();
-    size_t runs = 0u;
+    embed_word runs = 0u;
 
     while (bench_elapsed_milliseconds(start) < BENCH_MIN_MILLISECONDS)
     {
@@ -145,13 +144,14 @@ static double bench_time_oracle(const embed_u32 *corpus, size_t corpus_len, cons
     return bench_elapsed_milliseconds(start) / (double)runs;
 }
 
-static void bench_fill(embed_u32 *corpus, size_t corpus_len, size_t sigma, embed_u32 *needle, size_t needle_from)
+static void bench_fill(embed_u32 *corpus, embed_word corpus_len, embed_word sigma, embed_u32 *needle,
+                       embed_word needle_from)
 {
-    for (size_t at = 0u; at < corpus_len; at += 1u)
+    for (embed_word at = 0u; at < corpus_len; at += 1u)
     {
         corpus[at] = bench_next_random() % (embed_u32)sigma;
     }
-    for (size_t offset = 0u; offset < BENCH_NEEDLE_LEN; offset += 1u)
+    for (embed_word offset = 0u; offset < BENCH_NEEDLE_LEN; offset += 1u)
     {
         needle[offset] = corpus[needle_from + offset];
     }
@@ -161,13 +161,13 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    const size_t corpus_cap = 1u << 17;
+    const embed_word corpus_cap = 1u << 17;
     embed_u32 *const corpus = (embed_u32 *)platform_cell_taken(corpus_cap * sizeof(embed_u32),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const survivors =
         (embed_u8 *)platform_cell_taken(corpus_cap, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u32 needle[BENCH_NEEDLE_LEN];
-    size_t order[BENCH_CANDIDATES];
+    embed_word order[BENCH_CANDIDATES];
 
     if ((corpus == NULL) || (survivors == NULL))
     {
@@ -230,14 +230,14 @@ int program_main(int argc, char **argv)
 
     static const unsigned int shifts[] = {8u, 12u, 16u, 20u, 22u, 24u};
 
-    for (size_t which = 0u; which < sizeof shifts / sizeof shifts[0]; which += 1u)
+    for (embed_word which = 0u; which < sizeof shifts / sizeof shifts[0]; which += 1u)
     {
-        const size_t sigma = (size_t)1u << shifts[which];
+        const embed_word sigma = (embed_word)1u << shifts[which];
 
         bench_fill(corpus, corpus_cap, sigma, needle, 1000u);
 
         const double table_ms = bench_time_table(corpus, corpus_cap, needle, sigma, order);
-        size_t placed = 0u;
+        embed_word placed = 0u;
         const double oracle_ms = bench_time_oracle(corpus, corpus_cap, needle, order, survivors, &placed);
 
         {
@@ -335,17 +335,17 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    static const size_t lengths[] = {4096u, 16384u, 65536u, 131072u};
-    const size_t sigma_fixed = 1u << 16;
+    static const embed_word lengths[] = {4096u, 16384u, 65536u, 131072u};
+    const embed_word sigma_fixed = 1u << 16;
 
-    for (size_t which = 0u; which < sizeof lengths / sizeof lengths[0]; which += 1u)
+    for (embed_word which = 0u; which < sizeof lengths / sizeof lengths[0]; which += 1u)
     {
-        const size_t corpus_len = lengths[which];
+        const embed_word corpus_len = lengths[which];
 
         bench_fill(corpus, corpus_len, sigma_fixed, needle, 100u);
 
         const double table_ms = bench_time_table(corpus, corpus_len, needle, sigma_fixed, order);
-        size_t placed = 0u;
+        embed_word placed = 0u;
         const double oracle_ms = bench_time_oracle(corpus, corpus_len, needle, order, survivors, &placed);
 
         {

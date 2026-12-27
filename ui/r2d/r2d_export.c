@@ -95,19 +95,19 @@ static int export_refused(const char *path, const Reddo2dSheet *sheet, unsigned 
 static void export_warned(const char *path, PlatformText *notes)
 {
     const char *const bytes = platform_text_bytes(notes);
-    const size_t size = (bytes != NULL) ? (size_t)platform_text_size(notes) : 0u;
-    size_t at = 0u;
+    const embed_word size = (bytes != NULL) ? (embed_word)platform_text_size(notes) : 0u;
+    embed_word at = 0u;
     while (at < size)
     {
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = bytes + at, .cap = size - at, .byte = '\n');
         // the end lies inside the text, at or after the start of the line
-        const size_t length = (end != NULL) ? (size_t)(end - (bytes + at)) : (size - at);
+        const embed_word length = (end != NULL) ? (embed_word)(end - (bytes + at)) : (size - at);
         char said[PATH_MAX_LEN + ERR_MSG_MAX_LEN];
         VerbaLinea line = mmgr_line_over(said, sizeof(said));
         mmgr_line_put(&line, path);
         mmgr_line_ch(&line, ':');
-        const size_t digits =
+        const embed_word digits =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = bytes + at, .cap = length, .other = "0123456789");
         (void)mmgr_line_put_n(&line, bytes + at, digits);
         mmgr_line_put(&line, ": warning");
@@ -166,8 +166,8 @@ static int export_written(const char *path, const char *out, const Reddo2dExport
 static int export_filed(const char *out, const Reddo2dExportSettings *settings, int several)
 {
     const char *const end = EMBED_CALL(reddo2d_export_sink.extension, Reddo2dExportSinkCfg, .settings_read = settings);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = REDDO2D_ART_PATH);
-    const size_t ends = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = REDDO2D_SETTING_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = REDDO2D_ART_PATH);
+    const embed_word ends = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = REDDO2D_SETTING_BYTES);
     const int slashed = (length != 0u) && ((out[length - 1u] == '/') || (out[length - 1u] == '\\'));
     const int file =
         !several && (length > ends) &&
@@ -188,8 +188,8 @@ typedef struct
 static void export_heard(void *context, const char *name, int folder)
 {
     R2dExportWalk *const walk = (R2dExportWalk *)context;
-    const size_t end = sizeof(R2D_EXPORT_END) - 1u;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = R2D_EXPORT_NAME);
+    const embed_word end = sizeof(R2D_EXPORT_END) - 1u;
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = R2D_EXPORT_NAME);
     const int skeleton = !folder && (length > end) && (length < R2D_EXPORT_NAME) &&
                          EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name + length - end, .cap = end,
                                     .other = R2D_EXPORT_END, .ci = 1);
@@ -255,7 +255,7 @@ static int export_folder(const char *input, const char *out, const Reddo2dExport
     }
     // the count widens before the product, and the second half is the room of the sort
     walk.room = walk.count;
-    walk.names = g_platform_guard->temporary_buf_alloc((size_t)walk.room * 2u * R2D_EXPORT_NAME, R2D_EXPORT_OWNER);
+    walk.names = g_platform_guard->temporary_buf_alloc((embed_word)walk.room * 2u * R2D_EXPORT_NAME, R2D_EXPORT_OWNER);
     if (walk.names == NULL)
     {
         return export_refused(input, &s_none, REDDO2D_NO_CELL, 0u, REDDO2D_SHEET_SKELETON);

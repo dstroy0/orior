@@ -132,8 +132,8 @@ int cli_latex_export_file(const CliLatexExportCfg *args)
     VerbaLinea pdf_line = {args->pdf_out, PATH_MAX_LEN, 0ULL};
     if ((slash != NULL) && (dot != NULL))
     {
-        (void)mmgr_line_put_n(&folder_line, whole, (size_t)(slash - whole));
-        (void)mmgr_line_put_n(&pdf_line, whole, (size_t)(dot - whole));
+        (void)mmgr_line_put_n(&folder_line, whole, (embed_word)(slash - whole));
+        (void)mmgr_line_put_n(&pdf_line, whole, (embed_word)(dot - whole));
         mmgr_line_put(&pdf_line, ".pdf");
     }
     if ((mmgr_line_finish(&folder_line) == 0ULL) || (mmgr_line_finish(&pdf_line) == 0ULL))

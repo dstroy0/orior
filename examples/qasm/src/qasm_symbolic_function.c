@@ -304,7 +304,7 @@ static long qasm_polynomial_text(const QasmPolynomial *polynomial, QasmText *bui
     return (ok != 0) ? 0L : QASM_ERROR;
 }
 
-long qasm_rational_function_text(const QasmRationalFunction *value, char *text, size_t capacity, EngineError *error)
+long qasm_rational_function_text(const QasmRationalFunction *value, char *text, embed_word capacity, EngineError *error)
 {
     if (QASM_CHECK((value != NULL) && (text != NULL) && (capacity > 0u), value, error, ENGINE_ERROR_REQUEST) == 0)
     {

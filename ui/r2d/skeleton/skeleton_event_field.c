@@ -36,7 +36,7 @@ static const double s_event_bounds[REDDO2D_EVENT_VALUES][4] = {
 static int event_text_taken(const char *strings, const unsigned int *text, char *out)
 {
     const int fits = text[1] < R2D_SKELETON_FIELD_LONG;
-    const size_t bytes = fits ? (size_t)text[1] : 0u;
+    const embed_word bytes = fits ? (embed_word)text[1] : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = strings + text[0], .bytes = bytes);
     out[bytes] = '\0';
     return fits;
@@ -139,7 +139,7 @@ const char *r2d_skeleton_event_field_word(const R2dSkeletonEventFieldCfg *args)
     {
         mmgr_line_ch(&line, '"');
         // a text of a field is under R2D_SKELETON_FIELD_LONG bytes
-        (void)mmgr_line_put_n(&line, args->text, (size_t)args->length);
+        (void)mmgr_line_put_n(&line, args->text, (embed_word)args->length);
         mmgr_line_ch(&line, '"');
     }
     (void)mmgr_line_finish(&line);

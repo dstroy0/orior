@@ -224,9 +224,8 @@ static void closed_given(PlatformProgram *program)
 // the CLI's thread calls, with the start of the mode's thread that the case gives. Its body follows the source, which
 // holds the mark that the thread lives
 static int thread_start_given(const ThreadCtx *args);
-static const ThreadNs s_test_threads = {.thread_start = thread_start_given,
-                                           .job_start = thread_job_start,
-                                           .job_waited = thread_job_waited};
+static const ThreadNs s_test_threads = {
+    .thread_start = thread_start_given, .job_start = thread_job_start, .job_waited = thread_job_waited};
 
 static void programs_went_given(const unsigned char *bytes, unsigned long long size)
 {
@@ -334,10 +333,10 @@ static const MinimumSecurityGuard *pool_guard(void)
 // `s_refused_after` others of its size, as another thread fills the pool between two takes. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
+static embed_word s_refused_size;
 static unsigned int s_refused_after;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     if ((s_refused_size != 0u) && (size == s_refused_size))
     {
@@ -556,8 +555,7 @@ void test_a_ways_command_past_its_room_or_a_program_that_does_not_start_fails_th
     TEST_ASSERT_FALSE(begun_over(CLI_LINK_WSL));
     TEST_ASSERT_EQUAL_STRING(command_line_message("remote-mode.command-remote-host-longer"), why_read());
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
-                         .src = s_calls, .cap = sizeof(s_calls), .other = " ended", .other_cap = POOL_BYTES}) !=
-                     NULL);
+                         .src = s_calls, .cap = sizeof(s_calls), .other = " ended", .other_cap = POOL_BYTES}) != NULL);
     s_words_full = 0;
     s_program_starts = 0;
     TEST_ASSERT_FALSE(begun_over(CLI_LINK_WSL));
@@ -850,8 +848,8 @@ static unsigned long long output_read(PlatformProgram *spawned, char *out, unsig
     for (;;)
     {
         const unsigned long long got =
-            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = spawned->out, .piece = &out[size], .capacity = capacity - 1u - size);
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = spawned->out,
+                       .piece = &out[size], .capacity = capacity - 1u - size);
         if (got == 0ULL)
         {
             break;
@@ -931,11 +929,10 @@ static void declaration_seen(const EachFoundCfg *args)
 {
     DeclaredSeen *const seen = args->context;
     seen->count += 1u;
-    seen->file_seen =
-        seen->file_seen ||
-        ((args->path != NULL) &&
-         cellul.has(&(CatenaFinitaCfg){
-             .src = args->path, .cap = PATH_MAX_LEN, .other = seen->file, .other_cap = PATH_MAX_LEN}));
+    seen->file_seen = seen->file_seen ||
+                      ((args->path != NULL) &&
+                       cellul.has(&(CatenaFinitaCfg){
+                           .src = args->path, .cap = PATH_MAX_LEN, .other = seen->file, .other_cap = PATH_MAX_LEN}));
 }
 
 void test_in_the_remote_mode_over_docker_a_program_runs_in_the_container_and_its_output_and_code_cross_the_link(void)

@@ -86,16 +86,16 @@ int program_main(int argc, char **argv)
     camera.shot = 1ULL;
 
     const unsigned long long voxels = sim_scene_voxels(&scene);
-    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        (unsigned long long)((size_t)voxels * sizeof(unsigned short)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned short *const lanes =
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(unsigned short)),
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMargin band[19ULL * SIM_AXES];
     unsigned short *device_lanes = NULL;
     int ok = lanes != NULL;
     // the lanes, the pool of period_read that its first read grows and keeps, and a render beside them
-    const unsigned long long declared =
-        platform_cell_bytes(voxels * sizeof(unsigned short)) +
-        period_reserve_bytes(voxels, period_agreement_entries(SIM_AXES, scene.extent)) + sim_render_bytes(&scene, 0);
+    const unsigned long long declared = platform_cell_bytes(voxels * sizeof(unsigned short)) +
+                                        period_reserve_bytes(voxels, period_agreement_entries(SIM_AXES, scene.extent)) +
+                                        sim_render_bytes(&scene, 0);
     ok = ok && sim_job_submit(&results, "period_power", 0, NULL, declared);
     ok = ok && sim_status_check(&results,
                                 !platform_device_room_taken(voxels * sizeof(unsigned short),

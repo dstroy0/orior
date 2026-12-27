@@ -231,10 +231,10 @@ typedef struct
 int kernel_open(const char *path, int flags, kernel_mode mode);
 int kernel_openat(int folder, const char *path, int flags, kernel_mode mode);
 int kernel_close(int descriptor);
-kernel_ssize kernel_read(int descriptor, void *bytes, size_t count);
-kernel_ssize kernel_write(int descriptor, const void *bytes, size_t count);
-kernel_ssize kernel_pread(int descriptor, void *bytes, size_t count, kernel_offset at);
-kernel_ssize kernel_pwrite(int descriptor, const void *bytes, size_t count, kernel_offset at);
+kernel_ssize kernel_read(int descriptor, void *bytes, embed_word count);
+kernel_ssize kernel_write(int descriptor, const void *bytes, embed_word count);
+kernel_ssize kernel_pread(int descriptor, void *bytes, embed_word count, kernel_offset at);
+kernel_ssize kernel_pwrite(int descriptor, const void *bytes, embed_word count, kernel_offset at);
 kernel_offset kernel_lseek(int descriptor, kernel_offset offset, int whence);
 int kernel_fcntl(int descriptor, int command, long argument);
 int kernel_ioctl(int descriptor, unsigned long request, void *argument);
@@ -268,15 +268,15 @@ int kernel_rmdir(const char *path);
 int kernel_rename(const char *from, const char *to);
 int kernel_link(const char *from, const char *to);
 int kernel_symlink(const char *target, const char *path);
-kernel_ssize kernel_readlink(const char *path, char *bytes, size_t capacity);
+kernel_ssize kernel_readlink(const char *path, char *bytes, embed_word capacity);
 int kernel_chmod(const char *path, kernel_mode mode);
 int kernel_utimensat(int folder, const char *path, const KernelTime times[2], int flags);
-char *kernel_getcwd(char *bytes, size_t capacity);
+char *kernel_getcwd(char *bytes, embed_word capacity);
 int kernel_chdir(const char *path);
 
 // The path of `path` with every link and each "." and ".." resolved, into `resolved` of `capacity` bytes, as realpath
 // gives it. `resolved`, or NULL where a part is not there or the path does not fit
-char *kernel_realpath(const char *path, char *resolved, size_t capacity);
+char *kernel_realpath(const char *path, char *resolved, embed_word capacity);
 
 // ---- folders ----
 
@@ -295,8 +295,8 @@ typedef struct
 typedef struct
 {
     int descriptor;
-    size_t at;
-    size_t held;
+    embed_word at;
+    embed_word held;
     KernelEntry entry;
     unsigned char bytes[8192];
 } KernelFolder;
@@ -329,10 +329,10 @@ void kernel_folder_closed(KernelFolder *folder);
 #endif
 #define KERNEL_MAP_FAILED ((void *)-1)
 
-void *kernel_mmap(void *address, size_t bytes, int protection, int flags, int descriptor, kernel_offset offset);
-int kernel_munmap(void *address, size_t bytes);
-int kernel_mprotect(void *address, size_t bytes, int protection);
-int kernel_madvise(void *address, size_t bytes, int advice);
+void *kernel_mmap(void *address, embed_word bytes, int protection, int flags, int descriptor, kernel_offset offset);
+int kernel_munmap(void *address, embed_word bytes);
+int kernel_mprotect(void *address, embed_word bytes, int protection);
+int kernel_madvise(void *address, embed_word bytes, int advice);
 
 // ---- time ----
 #define KERNEL_CLOCK_REALTIME 0
@@ -412,7 +412,7 @@ int kernel_setpriority(int which, unsigned int who, int priority);
 unsigned int kernel_processors(void);
 
 // the name of the machine into `name` of `capacity` bytes, terminated: 0, or -1
-int kernel_gethostname(char *name, size_t capacity);
+int kernel_gethostname(char *name, embed_word capacity);
 
 // ---- the environment ----
 
@@ -573,7 +573,7 @@ typedef struct
 typedef struct
 {
     void *bytes;
-    size_t count;
+    embed_word count;
 } KernelPiece;
 
 // the credentials of the process at the other end of a local socket, as ucred lays them on Linux
@@ -611,8 +611,8 @@ int kernel_listen(int socket, int backlog);
 #endif
 int kernel_accept(int socket, void *address, kernel_socklen *length);
 int kernel_connect(int socket, const void *address, kernel_socklen length);
-kernel_ssize kernel_send(int socket, const void *bytes, size_t count, int flags);
-kernel_ssize kernel_recv(int socket, void *bytes, size_t count, int flags);
+kernel_ssize kernel_send(int socket, const void *bytes, embed_word count, int flags);
+kernel_ssize kernel_recv(int socket, void *bytes, embed_word count, int flags);
 int kernel_shutdown(int socket, int how);
 int kernel_setsockopt(int socket, int level, int name, const void *value, kernel_socklen length);
 int kernel_getsockopt(int socket, int level, int name, void *value, kernel_socklen *length);
@@ -620,13 +620,13 @@ int kernel_getsockname(int socket, void *address, kernel_socklen *length);
 
 // `count` bytes of `bytes` sent on `socket` with the descriptors of `descriptors` beside them, as sendmsg sends them
 // with the rights of SCM_RIGHTS. The bytes sent, or -1
-kernel_ssize kernel_send_descriptors(int socket, const void *bytes, size_t count, const int *descriptors,
+kernel_ssize kernel_send_descriptors(int socket, const void *bytes, embed_word count, const int *descriptors,
                                      unsigned int descriptor_count, int flags);
 
 // At max `count` bytes of `socket` read into `bytes`. At max `capacity` descriptors that came with them go into
 // `descriptors`, each marked to close as a program starts, their count in `*received`. The bytes read, or -1
-kernel_ssize kernel_receive_descriptors(int socket, void *bytes, size_t count, int *descriptors, unsigned int capacity,
-                                        unsigned int *received);
+kernel_ssize kernel_receive_descriptors(int socket, void *bytes, embed_word count, int *descriptors,
+                                        unsigned int capacity, unsigned int *received);
 
 // The 4 bytes of the address of the internet of `host`, a name or a dotted address, into `address`. They go in the
 // order of the network, from /etc/hosts or the servers of names of /etc/resolv.conf: 0, or -1
@@ -724,7 +724,7 @@ void kernel_word_wake(volatile embed_u32 *word, unsigned int count);
 // `*thread`. A thread started `detached` gives back its stack and its storage as it ends, and no call waits for it.
 // 0, or -1
 typedef struct KernelThread KernelThread;
-int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, size_t stack_bytes,
+int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, embed_word stack_bytes,
                           int detached);
 
 // the end of a thread that started joined waited for, and its stack and its storage given back
@@ -754,14 +754,14 @@ void kernel_yield(void);
 // The path of the file of the image that holds `address`, into `path` of `capacity` bytes where `path` is not NULL.
 // The address that the image maps its first byte to goes into `*base` where `base` is not NULL. The length of the
 // path, or 1 for a call with no path, or 0 where no image holds the address
-size_t kernel_module_path(const void *address, char *path, size_t capacity, embed_u64 *base);
+embed_word kernel_module_path(const void *address, char *path, embed_word capacity, embed_u64 *base);
 
 // The path of the program that this process runs, into `path` of `capacity` bytes, terminated. Its length, or 0 where
 // the system gives none or the path does not fit
-size_t kernel_program_path(char *path, size_t capacity);
+embed_word kernel_program_path(char *path, embed_word capacity);
 
 // the bytes of a page of the memory of the process
-size_t kernel_page_bytes(void);
+embed_word kernel_page_bytes(void);
 
 // The bits of the features of the processor that the kernel gives the process, 0 where it gives none. On AArch64 the
 // bit of SVE is KERNEL_HARDWARE_SVE

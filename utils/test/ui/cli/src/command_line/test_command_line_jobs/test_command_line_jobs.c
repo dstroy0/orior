@@ -150,7 +150,7 @@ static int show_given(const RunnerErrMsgRootCfg *args)
         return 0;
     }
     args->each(&(EachDisplayedCfg){.context = args->context,
-                                      .displayed = (s_displayed != NULL) ? s_displayed : "cc -o a a.c"});
+                                   .displayed = (s_displayed != NULL) ? s_displayed : "cc -o a a.c"});
     args->each(&(EachDisplayedCfg){.context = args->context, .displayed = "./a"});
     return 1;
 }
@@ -202,7 +202,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -255,10 +255,9 @@ static char s_text[1u << 20u];
 
 static void catalog_begun(void)
 {
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
-               .jobs_max = JOBS_MAX, .params = s_params, .params_max = 16u, .steps = s_steps, .steps_max = 16u,
-               .request = s_args, .args_max = 16u, .lists = s_lists, .lists_max = 64u, .text_out = s_text,
-               .text_max = sizeof(s_text));
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = JOBS_MAX,
+               .params = s_params, .params_max = 16u, .steps = s_steps, .steps_max = 16u, .request = s_args,
+               .args_max = 16u, .lists = s_lists, .lists_max = 64u, .text_out = s_text, .text_max = sizeof(s_text));
 }
 
 static unsigned int job_add(const char *id, const char *title, const char *about)
@@ -425,8 +424,8 @@ void test_the_jobs_list_stops_at_its_max(void)
         (void)job_add(id, "J", "");
     }
     TEST_ASSERT_EQUAL_INT(0, jobs_listed(NULL));
-    TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = said(), .cap = POOL_BYTES, .other = "j4096", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NULL(
+        cellul.find(&(CatenaFinitaCfg){.src = said(), .cap = POOL_BYTES, .other = "j4096", .other_cap = POOL_BYTES}));
     CLI_TEST_ASSERT_CONTAINS("|o:j4095", said());
 }
 
@@ -604,8 +603,8 @@ void test_a_shown_line_past_its_room_is_written_empty(void)
 void test_a_value_or_its_choices_past_their_room_are_written_empty(void)
 {
     const unsigned int job = job_add("a", "A", "");
-    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog,
-               .key = long_text('k', 1u << 16u), .type = "text", .required = 0);
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = long_text('k', 1u << 16u),
+               .type = "text", .required = 0);
     EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "pick", .type = "choice",
                .required = 0);
     const char *const choice = long_text('c', 4096u);
@@ -638,8 +637,7 @@ void test_a_reason_past_its_room_is_written_empty(void)
 
 void test_a_run_line_past_its_room_is_written_empty(void)
 {
-    static RunEvent s_run_events[1] = {
-        {RUN_EVENT_LINE, 9ULL, NULL, "command", NULL, 0, 0LL, 0, NULL, 0u, NULL, 1.0}};
+    static RunEvent s_run_events[1] = {{RUN_EVENT_LINE, 9ULL, NULL, "command", NULL, 0, 0LL, 0, NULL, 0u, NULL, 1.0}};
     s_run_events[0].text = long_text('l', 1u << 16u);
     const unsigned int job = job_add("a", "A", "");
     s_events = s_run_events;
@@ -679,15 +677,14 @@ static void run_result(void)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "print.py", .joined = script);
     (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = script,
                      .bytes = "print('done')\n", .size = 14ULL);
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_run_catalog, .jobs = s_run_jobs,
-               .jobs_max = 4u, .params = s_run_params, .params_max = 4u, .steps = s_run_steps, .steps_max = 4u,
-               .request = s_run_args, .args_max = 4u, .lists = s_run_lists, .lists_max = 16u, .text_out = s_run_text,
-               .text_max = 4096u);
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_run_catalog, .jobs = s_run_jobs, .jobs_max = 4u,
+               .params = s_run_params, .params_max = 4u, .steps = s_run_steps, .steps_max = 4u, .request = s_run_args,
+               .args_max = 4u, .lists = s_run_lists, .lists_max = 16u, .text_out = s_run_text, .text_max = 4096u);
     const unsigned int job =
         EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_run_catalog, .id = "test/print",
                    .group = "test", .title = "print", .file = "print.py", .about = "", .opens = "");
-    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_run_catalog,
-               .program = PROGRAM_PYTHON, .text = "print.py", .tool_program = NULL, .system = 0);
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_run_catalog, .program = PROGRAM_PYTHON,
+               .text = "print.py", .tool_program = NULL, .system = 0);
     s_real = 1;
     s_run_code = EMBED_CALL(command_line_job_run, CommandLineRootCtx, .root = root, .catalog = &s_run_catalog,
                             .job = job, .words = NULL, .count = 0u);

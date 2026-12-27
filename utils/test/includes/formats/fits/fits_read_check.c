@@ -103,13 +103,13 @@ static void put_card(const char *name, const char *value)
 {
     unsigned char *const card = s_file + s_at;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = card, .bytes = 80u, .val = ' ');
-    const size_t name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = 8u);
+    const embed_word name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = 8u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = card, .src = name, .bytes = name_length);
     if (value != NULL)
     {
         card[8] = '=';
-        const size_t value_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = 70u);
-        const size_t start = (value_length < 20u) ? (30u - value_length) : 10u;
+        const embed_word value_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = 70u);
+        const embed_word start = (value_length < 20u) ? (30u - value_length) : 10u;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = card + start, .src = value, .bytes = value_length);
     }
     s_at += 80ULL;
@@ -237,7 +237,7 @@ static long long check_size(const char *path)
 static EngineIngestTools s_tools;
 
 static unsigned int check_written(const char *folder, const char *name, unsigned long long bytes, char *path,
-                                  size_t capacity)
+                                  embed_word capacity)
 {
     VerbaLinea line = mmgr_line_over(path, capacity);
     mmgr_line_put(&line, folder);
@@ -300,11 +300,11 @@ static void check_bridge(const char *name, const char *path, const char *member,
     }
     const long long written =
         fits_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
-    check_line(name, "the file comes back byte for byte with its CRC-32",
-               (written == (long long)s_at) &&
-                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_file, .bytes = (size_t)s_at) == 0) &&
-                   (zip_crc32(s_rebuilt, s_at) == side.member_crc[0]) &&
-                   (zip_crc32(s_file, s_at) == side.member_crc[0]));
+    check_line(
+        name, "the file comes back byte for byte with its CRC-32",
+        (written == (long long)s_at) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_file, .bytes = (embed_word)s_at) == 0) &&
+            (zip_crc32(s_rebuilt, s_at) == side.member_crc[0]) && (zip_crc32(s_file, s_at) == side.member_crc[0]));
     // the last element, since in a tile-compressed file it lies in a tile the coder gives back. A tile the file keeps
     // whole would come back whatever its elements
     s_out[got - 1LL] ^= 0x01u;
@@ -389,9 +389,10 @@ static void check_bytes_form(const char *name, const char *what, const char *pat
     }
     const EngineArrayRead read = {path, member, &s_tools, &extent, 0ULL, rows, s_out, sizeof(s_out), NULL, &error};
     const long long got = fits_read(&read);
-    check_line(name, "the read gives the unit's bytes as the file holds them",
-               (got == (long long)(rows * columns)) && ((rows * columns) <= sizeof(s_out)) &&
-                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_out, .other = s_file + at, .bytes = (size_t)got) == 0));
+    check_line(
+        name, "the read gives the unit's bytes as the file holds them",
+        (got == (long long)(rows * columns)) && ((rows * columns) <= sizeof(s_out)) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_out, .other = s_file + at, .bytes = (embed_word)got) == 0));
     check_bridge(name, path, member, &extent);
 }
 
@@ -460,8 +461,8 @@ static void check_units(const char *folder)
     check_image(image, "units", path, "2");
     // the primary of no data is its header, 36 cards of 80 bytes; the table is its 3 rows of 8 bytes, its heap
     // left in the side bytes
-    check_bytes_form("units", "the primary of no data reads as its header, rows of 80 bytes", path, "0", 36ULL,
-                     80ULL, 0ULL);
+    check_bytes_form("units", "the primary of no data reads as its header, rows of 80 bytes", path, "0", 36ULL, 80ULL,
+                     0ULL);
     check_bytes_form("units", "the binary table reads as its rows of bytes, the heap aside", path, "1", 3ULL, 8ULL,
                      2ULL * CHECK_BLOCK);
     check_refused("units", "a member that is not a number is refused", path, "SCI");
@@ -681,7 +682,8 @@ static void put_tiled(const CheckTiled *tiled, unsigned long long *tile_bytes)
     }
     for (unsigned int tile = 0u; tile < CHECK_TILES; tile += 1u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file + s_at, .src = tiles[tile], .bytes = (size_t)tile_bytes[tile]);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file + s_at, .src = tiles[tile],
+                   .bytes = (embed_word)tile_bytes[tile]);
         s_at += tile_bytes[tile];
     }
     put_fill(0u);
@@ -695,16 +697,16 @@ static void check_tiled(const char *folder)
         const CheckTiled *const tiled = &s_tiled[at];
         unsigned long long tile_bytes[CHECK_TILES];
         put_tiled(tiled, tile_bytes);
-        check_line(tiled->name, "every tile coded", (tile_bytes[0] != 0ULL) && (tile_bytes[1] != 0ULL) &&
-                                                        (tile_bytes[2] != 0ULL));
+        check_line(tiled->name, "every tile coded",
+                   (tile_bytes[0] != 0ULL) && (tile_bytes[1] != 0ULL) && (tile_bytes[2] != 0ULL));
         if (!check_written(folder, tiled->name, s_at, path, sizeof(path)))
         {
             check_line(tiled->name, "the file was not written", 0);
             continue;
         }
         // the side bytes: one kind byte a tile, then the file less the tiles the coder gives back
-        s_side_expected = CHECK_TILES + s_at - tile_bytes[1] - tile_bytes[2] -
-                          ((tiled->foreign != 0u) ? 0ULL : tile_bytes[0]);
+        s_side_expected =
+            CHECK_TILES + s_at - tile_bytes[1] - tile_bytes[2] - ((tiled->foreign != 0u) ? 0ULL : tile_bytes[0]);
         check_image(tiled->image, tiled->name, path, NULL);
         check_image(tiled->image, tiled->name, path, "1");
         s_side_expected = 0ULL;
@@ -791,7 +793,7 @@ static int check_sink(void *context, unsigned long long at, const unsigned char 
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_streamed + s_streamed_at, .src = bytes, .bytes = (size_t)count);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_streamed + s_streamed_at, .src = bytes, .bytes = (embed_word)count);
     s_streamed_at += count;
     return 1;
 }
@@ -899,12 +901,14 @@ static void check_shard(const char *folder)
     {
         return;
     }
-    check_line("shard", "the whole writer gives the file back byte for byte",
-               (check_shard_written(&side, 1u, 3ULL) == (long long)s_at) &&
-                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_file, .bytes = (size_t)s_at) == 0));
-    check_line("shard", "the streaming writer hands the sink the file byte for byte, its CRC-32 checked",
-               (check_shard_written(&side, 0u, 3ULL) == (long long)s_at) && (s_streamed_at == s_at) &&
-                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_streamed, .other = s_file, .bytes = (size_t)s_at) == 0));
+    check_line(
+        "shard", "the whole writer gives the file back byte for byte",
+        (check_shard_written(&side, 1u, 3ULL) == (long long)s_at) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_file, .bytes = (embed_word)s_at) == 0));
+    check_line(
+        "shard", "the streaming writer hands the sink the file byte for byte, its CRC-32 checked",
+        (check_shard_written(&side, 0u, 3ULL) == (long long)s_at) && (s_streamed_at == s_at) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_streamed, .other = s_file, .bytes = (embed_word)s_at) == 0));
     // the last element of each plain image, and of the tiled one, which lies in a tile the coder gives back
     unsigned int caught = 1u;
     for (unsigned int leaf = 0u; leaf < 3u; leaf += 1u)
@@ -929,7 +933,7 @@ static int check_placed_sink(void *context, unsigned long long at, const unsigne
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_streamed + at, .src = bytes, .bytes = (size_t)count);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_streamed + at, .src = bytes, .bytes = (embed_word)count);
     s_streamed_at = ((at + count) > s_streamed_at) ? (at + count) : s_streamed_at;
     return 1;
 }
@@ -1015,14 +1019,15 @@ static void check_grid(const char *folder)
                (fits_leaf_grid(&side, 0ULL) == 8ULL) && (fits_leaf_grid(&side, 1ULL) == 0ULL));
     check_line("grid", "some tiles hold one value and some do not, of the 20",
                (constant_free != 0ULL) && (constant_free < 20ULL) && (fits_leaf_crystals(&side, 1ULL) == 1ULL));
-    check_line("grid", "the writer gives the file back byte for byte, in the grid's order",
-               (check_grid_written(&side, path, ~0ULL) == (long long)s_at) && (s_streamed_at == s_at) &&
-                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_streamed, .other = s_file, .bytes = (size_t)s_at) == 0));
+    check_line(
+        "grid", "the writer gives the file back byte for byte, in the grid's order",
+        (check_grid_written(&side, path, ~0ULL) == (long long)s_at) && (s_streamed_at == s_at) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_streamed, .other = s_file, .bytes = (embed_word)s_at) == 0));
     // the first tile that the coder gives back, its last element one off
     unsigned long long spoiled = 0ULL;
     while ((spoiled < 20ULL) && (side.pixel_stored != NULL) &&
            (check_grid_written(&side, path, spoiled) == (long long)s_at) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_streamed, .other = s_file, .bytes = (size_t)s_at) == 0))
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_streamed, .other = s_file, .bytes = (embed_word)s_at) == 0))
     {
         spoiled += 1ULL;
     }

@@ -50,8 +50,8 @@ static void problems_tear_down(void)
 // test itself
 static const CarcerMovableEntry *report_positioned(const char *path, unsigned int count, const char *message)
 {
-    const size_t path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u;
-    const size_t message_bytes = cellul.len(&(CatenaFinitaCfg){.src = message, .cap = POOL_BYTES}) + 1u;
+    const embed_word path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u;
+    const embed_word message_bytes = cellul.len(&(CatenaFinitaCfg){.src = message, .cap = POOL_BYTES}) + 1u;
     const unsigned long long path_at = SERVER_REPORT_ITEM_AT(count);
     const unsigned long long message_at = path_at + path_bytes;
     const CarcerMovableEntry *const report =
@@ -253,8 +253,8 @@ static unsigned long long output_read(PlatformProgram *spawned, char *out, unsig
     for (;;)
     {
         const unsigned long long got =
-            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = spawned->out, .piece = &out[size], .capacity = capacity - 1u - size);
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = spawned->out,
+                       .piece = &out[size], .capacity = capacity - 1u - size);
         if (got == 0ULL)
         {
             break;

@@ -41,7 +41,7 @@ static int machine_holds(const char *path, const char *bytes, unsigned long long
     unsigned long long held_size = 0ULL;
     const unsigned char *const held = platform_file_mapped(path, &held_size);
     const int same = (held != NULL) && (held_size == size) &&
-                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = held, .other = bytes, .bytes = (size_t)size) == 0);
+                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = held, .other = bytes, .bytes = (embed_word)size) == 0);
     platform_file_unmapped(held, held_size);
     return same;
 }

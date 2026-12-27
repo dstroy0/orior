@@ -110,8 +110,8 @@ static void messages_sorted(void *base, unsigned long long count, unsigned long 
                             int (*order)(const void *left, const void *right))
 {
     void *const sort_room = g_platform_guard->temporary_buf_alloc(count * size, g_messages_owner);
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = base, .bytes = (size_t)size, .scratch = sort_room,
-                     .count = (size_t)count, .order = order);
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = base, .bytes = (embed_word)size, .scratch = sort_room,
+                     .count = (embed_word)count, .order = order);
     g_platform_guard->buf_release(sort_room, g_messages_owner);
 }
 
@@ -159,7 +159,7 @@ EMBED_INLINE unsigned int messages_tagged(const MessagesCtx *args)
         return MESSAGES_NONE;
     }
     char lowered[MESSAGES_TAG];
-    memor.cpy(&(MemoriaCfg){.dst = lowered, .src = args->tag, .bytes = (size_t)args->size});
+    memor.cpy(&(MemoriaCfg){.dst = lowered, .src = args->tag, .bytes = (embed_word)args->size});
     lowered[args->size] = '\0';
     messages_text_lowered(lowered, args->size);
     unsigned int low = 0u;
@@ -190,7 +190,7 @@ EMBED_INLINE unsigned int messages_tagged(const MessagesCtx *args)
 // hold goes in its place in `column`. 1, or 0 with why put on `err_msg`
 EMBED_INLINE int messages_text_read(const MessagesCtx *args)
 {
-    const unsigned int tokens = cfg_json_tokens_counted(args->text, (size_t)args->size) + 1u;
+    const unsigned int tokens = cfg_json_tokens_counted(args->text, (embed_word)args->size) + 1u;
     CfgJsonToken *const token =
         g_platform_guard->temporary_buf_alloc((unsigned long long)tokens * sizeof(*token), g_messages_owner);
     CfgJsonParse parse;
@@ -335,9 +335,9 @@ EMBED_INLINE void messages_locale_put(const char *name, unsigned long long size,
         return;
     }
     MessagesLocale *const locale = &s_messages.locale[s_messages.locales];
-    memor.cpy(&(MemoriaCfg){.dst = locale->name, .src = name, .bytes = (size_t)size});
+    memor.cpy(&(MemoriaCfg){.dst = locale->name, .src = name, .bytes = (embed_word)size});
     locale->name[size] = '\0';
-    memor.cpy(&(MemoriaCfg){.dst = locale->tag, .src = locale->name, .bytes = (size_t)size + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = locale->tag, .src = locale->name, .bytes = (embed_word)size + 1u});
     messages_text_lowered(locale->tag, size);
     locale->bundled = bundled;
     locale->on_disk = (bundled == NULL);
@@ -376,7 +376,7 @@ EMBED_INLINE void messages_locales_made(void)
         // the folder and each path in it take the separator of the program's own path
         s_messages.separator = (separator != 0ULL) ? program[separator - 1ULL] : '/';
         VerbaLinea folder = {s_messages.folder, sizeof(s_messages.folder), 0ULL};
-        (void)mmgr_line_put_n(&folder, program, (size_t)separator);
+        (void)mmgr_line_put_n(&folder, program, (embed_word)separator);
         mmgr_line_put(&folder, "messages");
         if (mmgr_line_finish(&folder) != 0ULL)
         {
@@ -549,7 +549,7 @@ void command_line_message_put(const MessageCfg *args)
             mmgr_line_put(args->out, text);
             return;
         }
-        (void)mmgr_line_put_n(args->out, text, (size_t)(brace - text));
+        (void)mmgr_line_put_n(args->out, text, (embed_word)(brace - text));
         const char *const name = brace + 1;
         const unsigned long long name_size =
             cellul.span_not(&(CatenaFinitaCfg){.src = name, .other = "{}", .cap = PLATFORM_TEXT_TO_TERMINATOR});
@@ -563,7 +563,7 @@ void command_line_message_put(const MessageCfg *args)
                                           : args->number_count;
         if ((named != args->count) && (args->sizes != NULL) && (args->sizes[named] != MESSAGE_WHOLE))
         {
-            (void)mmgr_line_put_n(args->out, args->values[named], (size_t)args->sizes[named]);
+            (void)mmgr_line_put_n(args->out, args->values[named], (embed_word)args->sizes[named]);
             text = name + name_size + 1;
         }
         else if (named != args->count)

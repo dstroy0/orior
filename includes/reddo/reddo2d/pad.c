@@ -43,9 +43,9 @@ void reddo2d_pad_folded(const Reddo2dPadCfg *args)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pad, .val = 0, .bytes = sizeof(*pad));
         pad->joined = 1u;
-        const size_t name = (input->name == NULL) ? 0u
-                                                  : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = input->name,
-                                                               .cap = GAMEPAD_NAME_BYTES - 1u);
+        const embed_word name = (input->name == NULL) ? 0u
+                                                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = input->name,
+                                                                   .cap = GAMEPAD_NAME_BYTES - 1u);
         if (name != 0u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pad->name, .src = input->name, .bytes = name);

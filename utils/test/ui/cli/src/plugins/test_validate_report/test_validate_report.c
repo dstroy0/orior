@@ -89,7 +89,7 @@ static const MinimumSecurityGuard *pool_guard(void)
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static void *temporary_counted(size_t size, const CellOwner *owner)
+static void *temporary_counted(embed_word size, const CellOwner *owner)
 {
     if ((owner == g_plugins_owner) && (s_grants != ~0u))
     {

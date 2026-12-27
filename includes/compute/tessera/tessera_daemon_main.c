@@ -536,9 +536,9 @@ static int daemon_history_load(void)
     // a length checked non-negative above is the file's byte count
     const unsigned long long total = ok ? (unsigned long long)length : 0ULL;
     unsigned char *const bytes = ok ? (unsigned char *)platform_cell_taken(
-                                          (size_t)total, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                          (embed_word)total, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                                     : NULL;
-    ok = ok && (bytes != NULL) && (platform_file_read_items(bytes, 1u, (size_t)total, file) == (size_t)total);
+    ok = ok && (bytes != NULL) && (platform_file_read_items(bytes, 1u, (embed_word)total, file) == (embed_word)total);
     platform_file_close(file);
     const unsigned long long sealed = total - OBSIGNATIO_SIGNUM_BYTES;
     EngineError error;
@@ -585,8 +585,8 @@ static int daemon_history_save(void)
     // never drops it
     const unsigned long long sealed = TESSERA_HISTORY_HEAD + (s_daemon.ledger.history_count * TESSERA_HISTORY_RECORD);
     const unsigned long long total = sealed + OBSIGNATIO_SIGNUM_BYTES;
-    unsigned char *const bytes =
-        (unsigned char *)platform_cell_taken((size_t)total, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const bytes = (unsigned char *)platform_cell_taken((embed_word)total, platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY);
     if (bytes == NULL)
     {
         {
@@ -616,7 +616,7 @@ static int daemon_history_save(void)
     const ObsignatioSealRequest seal = {bytes, sealed, bytes + sealed, &error};
     int ok = obsignatio_seal(&seal) == 0L;
     PlatformFile *const file = ok ? platform_file_open(fresh, "wb") : NULL;
-    ok = ok && (file != NULL) && (platform_file_write_items(bytes, 1u, (size_t)total, file) == (size_t)total);
+    ok = ok && (file != NULL) && (platform_file_write_items(bytes, 1u, (embed_word)total, file) == (embed_word)total);
     ok = (file != NULL) && (platform_file_close(file) == 0) && ok;
     platform_cell_released(bytes, platform_place_g_program_owner);
     ok = ok && (platform_file_relocated(fresh, path) == PLATFORM_MOVE_DONE);
@@ -672,7 +672,7 @@ static int daemon_ticket_seal_write(const char *path, const char *text, unsigned
     {
         return 0;
     }
-    int printed = (platform_file_write_items(text, 1u, (size_t)length, file) == (size_t)length);
+    int printed = (platform_file_write_items(text, 1u, (embed_word)length, file) == (embed_word)length);
     // the seal follows the text only where the text went whole
     if (printed)
     {
@@ -741,17 +741,17 @@ static int daemon_ticket_note(unsigned long long identity, const TesseraPeer *pe
     {
         return 0;
     }
-    const size_t length = platform_file_read_items(text, 1u, sizeof(text) - 1u, file);
+    const embed_word length = platform_file_read_items(text, 1u, sizeof(text) - 1u, file);
     const int at_end = platform_file_ended(file) != 0;
     platform_file_close(file);
-    const size_t seal_line = (sizeof(s_daemon_seal) - 1u) + (2u * OBSIGNATIO_SIGNUM_BYTES) + 1u;
+    const embed_word seal_line = (sizeof(s_daemon_seal) - 1u) + (2u * OBSIGNATIO_SIGNUM_BYTES) + 1u;
     if (!at_end || (length < seal_line) || (text[length - 1u] != '\n') ||
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + (length - seal_line), .other = s_daemon_seal,
                     .bytes = sizeof(s_daemon_seal) - 1u) != 0))
     {
         return 0;
     }
-    const size_t body = length - seal_line;
+    const embed_word body = length - seal_line;
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     if (!tessera_hex_bytes(text + body + (sizeof(s_daemon_seal) - 1u), signum, OBSIGNATIO_SIGNUM_BYTES))
     {
@@ -761,7 +761,7 @@ static int daemon_ticket_note(unsigned long long identity, const TesseraPeer *pe
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const ObsignatioSealRequest seal = {(const unsigned char *)text, body, signum, &error};
     // the note is a whole line, its newline included
-    const size_t added = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = note, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word added = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = note, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((obsignatio_seal_verify(&seal) != 1L) || ((body + added) >= sizeof(text)))
     {
         return 0;
@@ -1340,7 +1340,7 @@ static void daemon_admit(unsigned long long now)
         return;
     }
     TesseraEvent *const events = (TesseraEvent *)platform_cell_cleared(
-        (unsigned long long)((size_t)start_limit), (unsigned long long)(sizeof(TesseraEvent)),
+        (unsigned long long)((embed_word)start_limit), (unsigned long long)(sizeof(TesseraEvent)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (events == NULL)
     {

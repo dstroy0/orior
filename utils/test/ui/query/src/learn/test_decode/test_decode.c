@@ -6,9 +6,9 @@
 //
 // Stand-ins take the decoder's tool, its run, the run's writer and the printer. Each stand-in is a step by a name, and
 // the step named in s_refused fails
-#include "includes/text/messages/messages.h"
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/base/system_calls/query_loops.h"
+#include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the steps taken, each a word after a space
@@ -85,7 +85,7 @@ static char *read_alloc_given(const QueryCountNameCtx *args)
     }
     const unsigned long long size = CLI_UNITY_LENGTH(s_displayed);
     char *const cell = g_platform_guard->persistent_buf_alloc(size + 1u, g_query_owner);
-    memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_displayed, .bytes = (size_t)size + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_displayed, .bytes = (embed_word)size + 1u});
     *args->size_pointer = size;
     return cell;
 }

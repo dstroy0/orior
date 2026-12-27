@@ -3,18 +3,18 @@
 #include "embed_types.h"
 #include "exact_integer_internal.h"
 
-static int fermat_multiply(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t limbs);
+static int fermat_multiply(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, embed_word limbs);
 
 // the cyclic transform of count = 2^depth ring elements in place, root 2^root_bits. First comes bit-reversed order,
 // then butterflies (u, v) -> (u + w v, u - w v) with w a power of the root. Each product by w is a shift
-static void fermat_fourier(embed_u32 *elements, size_t count, unsigned int depth, size_t limbs, size_t root_bits,
-                           embed_u32 *scratch, embed_u32 *turned)
+static void fermat_fourier(embed_u32 *elements, embed_word count, unsigned int depth, embed_word limbs,
+                           embed_word root_bits, embed_u32 *scratch, embed_u32 *turned)
 {
-    const size_t width = limbs + 1u;
-    const size_t cycle = 2u * limbs * LIMB_BITS;
-    for (size_t at = 0u; at < count; at++)
+    const embed_word width = limbs + 1u;
+    const embed_word cycle = 2u * limbs * LIMB_BITS;
+    for (embed_word at = 0u; at < count; at++)
     {
-        size_t reversed = 0u;
+        embed_word reversed = 0u;
         for (unsigned int bit = 0u; bit < depth; bit++)
         {
             reversed |= ((at >> bit) & 1u) << (depth - 1u - bit);
@@ -28,13 +28,13 @@ static void fermat_fourier(embed_u32 *elements, size_t count, unsigned int depth
                 &(MemoriaCfg){.dst = &elements[reversed * width], .src = turned, .bytes = width * sizeof(embed_u32)});
         }
     }
-    for (size_t span = 2u; span <= count; span <<= 1u)
+    for (embed_word span = 2u; span <= count; span <<= 1u)
     {
-        const size_t half = span / 2u;
-        const size_t stage_bits = (root_bits * (count / span)) % cycle;
-        for (size_t start = 0u; start < count; start += span)
+        const embed_word half = span / 2u;
+        const embed_word stage_bits = (root_bits * (count / span)) % cycle;
+        for (embed_word start = 0u; start < count; start += span)
         {
-            for (size_t step = 0u; step < half; step++)
+            for (embed_word step = 0u; step < half; step++)
             {
                 embed_u32 *const upper = &elements[(start + step) * width];
                 embed_u32 *const lower = &elements[(start + step + half) * width];
@@ -49,41 +49,41 @@ static void fermat_fourier(embed_u32 *elements, size_t count, unsigned int depth
 // the inner ring for pieces of piece_bits in 2^depth parts: at least 2 piece_bits + depth + 2 bits. It is a
 // multiple of the part count and of a limb, and a signed coefficient of the negacyclic product fits. A ring past the
 // base case also leaves room to split in turn
-static size_t fermat_inner_bits(size_t piece_bits, unsigned int depth)
+static embed_word fermat_inner_bits(embed_word piece_bits, unsigned int depth)
 {
-    const size_t least = (2u * piece_bits) + depth + 2u;
-    const size_t parts = (size_t)1u << depth;
-    const size_t tight_step = (parts > (size_t)LIMB_BITS) ? parts : (size_t)LIMB_BITS;
-    const size_t tight = ((least + tight_step - 1u) / tight_step) * tight_step;
-    if ((tight / LIMB_BITS) <= (size_t)TRANSFORM_BASE_LIMBS)
+    const embed_word least = (2u * piece_bits) + depth + 2u;
+    const embed_word parts = (embed_word)1u << depth;
+    const embed_word tight_step = (parts > (embed_word)LIMB_BITS) ? parts : (embed_word)LIMB_BITS;
+    const embed_word tight = ((least + tight_step - 1u) / tight_step) * tight_step;
+    if ((tight / LIMB_BITS) <= (embed_word)TRANSFORM_BASE_LIMBS)
     {
         return tight;
     }
-    size_t step = (size_t)LIMB_BITS << ((bits_ceiling_log(least) + 1u) / 2u);
+    embed_word step = (embed_word)LIMB_BITS << ((bits_ceiling_log(least) + 1u) / 2u);
     step = (step < parts) ? parts : step;
     return ((least + step - 1u) / step) * step;
 }
 
 // the modeled word operations of a product on the ladder below the transform: long multiplication's square, and
 // Karatsuba's three half products and linear passes
-static unsigned long long fermat_ladder_cost(size_t limbs)
+static unsigned long long fermat_ladder_cost(embed_word limbs)
 {
-    if (limbs < (size_t)ORIOR_EXACT_KARATSUBA_LIMBS)
+    if (limbs < (embed_word)ORIOR_EXACT_KARATSUBA_LIMBS)
     {
         return (unsigned long long)limbs * limbs;
     }
     return (3ULL * fermat_ladder_cost((limbs + 1u) / 2u)) + (8ULL * limbs);
 }
 
-static unsigned long long fermat_cost(size_t limbs, unsigned int *depth);
+static unsigned long long fermat_cost(embed_word limbs, unsigned int *depth);
 
 // the modeled word operations of the transform at a depth. That is three transforms of 2^depth depth / 2 butterflies
 // over the words of the inner ring, a few passes each. Then the pointwise products, each at its own best. The code
 // never takes a split whose inner ring is no smaller than the ring
-static unsigned long long fermat_cost_at(size_t limbs, unsigned int depth)
+static unsigned long long fermat_cost_at(embed_word limbs, unsigned int depth)
 {
-    const size_t parts = (size_t)1u << depth;
-    const size_t inner = fermat_inner_bits((limbs / parts) * LIMB_BITS, depth) / LIMB_BITS;
+    const embed_word parts = (embed_word)1u << depth;
+    const embed_word inner = fermat_inner_bits((limbs / parts) * LIMB_BITS, depth) / LIMB_BITS;
     if (inner >= limbs)
     {
         return ~0ULL;
@@ -96,11 +96,11 @@ static unsigned long long fermat_cost_at(size_t limbs, unsigned int depth)
 // the cheapest way to multiply in the ring of the given limbs: the depth of the transform, or 0 for the ladder below.
 // The code tries depths near the balanced split of sqrt(n) pieces, where the inner ring is near sqrt(n) bits. The own
 // recursion of the model is thus a few levels deep
-static unsigned long long fermat_cost(size_t limbs, unsigned int *depth)
+static unsigned long long fermat_cost(embed_word limbs, unsigned int *depth)
 {
     unsigned long long best = fermat_ladder_cost(limbs) + (2ULL * limbs);
     *depth = 0u;
-    if (limbs <= (size_t)TRANSFORM_BASE_LIMBS)
+    if (limbs <= (embed_word)TRANSFORM_BASE_LIMBS)
     {
         return best;
     }
@@ -120,7 +120,7 @@ static unsigned long long fermat_cost(size_t limbs, unsigned int *depth)
 
 // the number of pieces that a ring of the given limbs splits into, 2^depth pieces of whole limbs. The cost model
 // chooses it. 0 is the ladder below the transform
-static unsigned int fermat_depth(size_t limbs)
+static unsigned int fermat_depth(embed_word limbs)
 {
     unsigned int depth = 0u;
     (void)fermat_cost(limbs, &depth);
@@ -133,16 +133,16 @@ static unsigned int fermat_depth(size_t limbs)
 //
 // The transforms multiply point by point, by recursion. The inverse transform, the division by 2^depth and the removal
 // of the weights are shifts
-static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t limbs,
+static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, embed_word limbs,
                             unsigned int depth)
 {
-    const size_t count = (size_t)1u << depth;
-    const size_t piece = limbs / count;
-    const size_t inner_bits = fermat_inner_bits(piece * LIMB_BITS, depth);
-    const size_t inner = inner_bits / LIMB_BITS;
-    const size_t width = inner + 1u;
-    const size_t cycle = 2u * inner_bits;
-    const size_t total = limbs + width + 1u;
+    const embed_word count = (embed_word)1u << depth;
+    const embed_word piece = limbs / count;
+    const embed_word inner_bits = fermat_inner_bits(piece * LIMB_BITS, depth);
+    const embed_word inner = inner_bits / LIMB_BITS;
+    const embed_word width = inner + 1u;
+    const embed_word cycle = 2u * inner_bits;
+    const embed_word total = limbs + width + 1u;
     embed_u32 *const workspace = exact_work_taken((2u * count * width) + (4u * width) + (2u * total) + 2u, 1);
     if (workspace == NULL)
     {
@@ -155,7 +155,7 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
     embed_u32 *const product = &turned[width];
     embed_u32 *const positive = &product[width];
     embed_u32 *const negative = &positive[total];
-    for (size_t at = 0u; at < count; at++)
+    for (embed_word at = 0u; at < count; at++)
     {
         memor.cpy(
             &(MemoriaCfg){.dst = &first[at * width], .src = &left[at * piece], .bytes = piece * sizeof(embed_u32)});
@@ -166,7 +166,7 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
     }
     fermat_fourier(first, count, depth, inner, (2u * inner_bits) / count, scratch, turned);
     fermat_fourier(second, count, depth, inner, (2u * inner_bits) / count, scratch, turned);
-    for (size_t at = 0u; at < count; at++)
+    for (embed_word at = 0u; at < count; at++)
     {
         if (fermat_multiply(product, &first[at * width], &second[at * width], inner) == 0)
         {
@@ -176,11 +176,11 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
         memor.cpy(&(MemoriaCfg){.dst = &first[at * width], .src = product, .bytes = width * sizeof(embed_u32)});
     }
     fermat_fourier(first, count, depth, inner, cycle - ((2u * inner_bits) / count), scratch, turned);
-    for (size_t at = 0u; at < count; at++)
+    for (embed_word at = 0u; at < count; at++)
     {
         embed_u32 *const coefficient = &first[at * width];
         // divide by 2^depth and unweight by psi^-at in one shift
-        const size_t back = ((2u * cycle) - depth - (at * (inner_bits / count))) % cycle;
+        const embed_word back = ((2u * cycle) - depth - (at * (inner_bits / count))) % cycle;
         fermat_shift(coefficient, coefficient, back, inner, scratch);
         // above half the ring is a negative coefficient
         const int below_zero = (coefficient[inner] != 0u) || ((coefficient[inner - 1u] >> (LIMB_BITS - 1u)) != 0u);
@@ -209,9 +209,9 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
             exact_work_released(workspace);
             return 0;
         }
-        for (size_t start = 0u, index = 0u; start < total; start += limbs, index++)
+        for (embed_word start = 0u, index = 0u; start < total; start += limbs, index++)
         {
-            const size_t taken = ((total - start) < limbs) ? (total - start) : limbs;
+            const embed_word taken = ((total - start) < limbs) ? (total - start) : limbs;
             memor.set(&(MemoriaCfg){.dst = chunk, .bytes = (limbs + 1u) * sizeof(embed_u32), .val = 0u});
             memor.cpy(&(MemoriaCfg){.dst = chunk, .src = &sum[start], .bytes = taken * sizeof(embed_u32)});
             if ((index & 1u) == 0u)
@@ -239,7 +239,7 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
 }
 
 // result = left . right modulo 2^n + 1; result is distinct from both
-static int fermat_multiply(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t limbs)
+static int fermat_multiply(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, embed_word limbs)
 {
     if ((left[limbs] != 0u) || (right[limbs] != 0u))
     {
@@ -275,12 +275,12 @@ static int fermat_multiply(embed_u32 *result, const embed_u32 *left, const embed
 
 // the product of used limbs by the transform, into wide (left_used + right_used limbs). 0 when the allocation of the
 // workspace fails
-int transform_product(embed_u32 *wide, const embed_u32 *left, size_t left_used, const embed_u32 *right,
-                      size_t right_used)
+int transform_product(embed_u32 *wide, const embed_u32 *left, embed_word left_used, const embed_u32 *right,
+                      embed_word right_used)
 {
-    const size_t bits = (left_used + right_used) * LIMB_BITS;
-    const size_t step = (size_t)LIMB_BITS << ((bits_ceiling_log(bits) + 1u) / 2u);
-    const size_t limbs = (((bits + step - 1u) / step) * step) / LIMB_BITS;
+    const embed_word bits = (left_used + right_used) * LIMB_BITS;
+    const embed_word step = (embed_word)LIMB_BITS << ((bits_ceiling_log(bits) + 1u) / 2u);
+    const embed_word limbs = (((bits + step - 1u) / step) * step) / LIMB_BITS;
     embed_u32 *const workspace = exact_work_taken(3u * (limbs + 1u), 1);
     if (workspace == NULL)
     {
@@ -315,9 +315,9 @@ static OriorExactStatus exact_multiply_by(const OriorExactInteger *left, const O
     // A factor with n used limbs is at least 2^(32 * (n - 1)). The product of factors with n and m used limbs
     // is at least 2^(32 * (n + m - 2)). Where n + m passes the width by more than one limb, that
     // product already overruns, and the call multiplies nothing.
-    const size_t left_used = magnitude_used(left->limb);
-    const size_t right_used = magnitude_used(right->limb);
-    const size_t range = left_used + right_used;
+    const embed_word left_used = magnitude_used(left->limb);
+    const embed_word right_used = magnitude_used(right->limb);
+    const embed_word range = left_used + right_used;
     if (range > (EXACT_LIMBS + 1u))
     {
         return ORIOR_EXACT_WILL_NOT_FIT;
@@ -330,9 +330,9 @@ static OriorExactStatus exact_multiply_by(const OriorExactInteger *left, const O
     {
         return ORIOR_EXACT_WILL_NOT_FIT;
     }
-    const size_t shorter = (left_used < right_used) ? left_used : right_used;
+    const embed_word shorter = (left_used < right_used) ? left_used : right_used;
     int ok = 0;
-    if ((transform_only != 0) || (shorter >= (size_t)ORIOR_EXACT_TRANSFORM_LIMBS))
+    if ((transform_only != 0) || (shorter >= (embed_word)ORIOR_EXACT_TRANSFORM_LIMBS))
     {
         ok = transform_product(wide, left->limb, left_used, right->limb, right_used);
     }
@@ -354,7 +354,7 @@ static OriorExactStatus exact_multiply_by(const OriorExactInteger *left, const O
     {
         // Written only now, and the sign taken first, since `result` may be either factor.
         const embed_i32 sign = (left->sign == right->sign) ? 1 : -1;
-        const size_t range_used = (range < EXACT_LIMBS) ? range : EXACT_LIMBS;
+        const embed_word range_used = (range < EXACT_LIMBS) ? range : EXACT_LIMBS;
         memor.cpy(&(MemoriaCfg){.dst = result->limb, .src = wide, .bytes = range_used * sizeof(embed_u32)});
         memor.set(&(MemoriaCfg){
             .dst = &result->limb[range_used], .bytes = (EXACT_LIMBS - range_used) * sizeof(embed_u32), .val = 0u});

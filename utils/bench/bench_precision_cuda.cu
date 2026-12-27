@@ -394,7 +394,7 @@ template <typename T>
 static int run_width(const char *name, double digits, const int *live, int live_count, const int *on_device,
                      const int *rotations)
 {
-    const size_t bytes = (size_t)ROTATION_COUNT * COEFFICIENT_COUNT * sizeof(T);
+    const embed_word bytes = (embed_word)ROTATION_COUNT * COEFFICIENT_COUNT * sizeof(T);
     T *host = (T *)platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     T *back = (T *)platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     T *device = NULL;

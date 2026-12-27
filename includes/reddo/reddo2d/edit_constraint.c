@@ -162,14 +162,14 @@ static int constraint_order_put(const Reddo2dEditCfg *args, StatementLine line, 
     const int keyed = found != REDDO2D_NONE;
     const char *const head = statement_word_end(end, words[keyed ? found : (count - 1u)]);
     const char *const tail = keyed ? statement_word_end(end, words[found + 1u]) : head;
-    (void)mmgr_line_put_n(args->out, line.text, (size_t)(head - line.text));
+    (void)mmgr_line_put_n(args->out, line.text, (embed_word)(head - line.text));
     if (!keyed)
     {
         mmgr_line_put(args->out, " order");
     }
     // a place is under REDDO2D_CONSTRAINTS, and a float holds it whole
     edit_number_put(args->out, (float)place, 1.0);
-    (void)mmgr_line_put_n(args->out, tail, (size_t)(end - tail));
+    (void)mmgr_line_put_n(args->out, tail, (embed_word)(end - tail));
     mmgr_line_ch(args->out, '\n');
     return 1;
 }
@@ -261,7 +261,7 @@ int reddo2d_edit_constraint_named(const Reddo2dEditCfg *args)
             // a list with no bone left goes with its key
             const int goes = bones && (args->count == 0u);
             const char *const key_end = statement_word_end(end, words[goes ? (at - 1u) : at]);
-            (void)mmgr_line_put_n(args->out, from, (size_t)(key_end - from));
+            (void)mmgr_line_put_n(args->out, from, (embed_word)(key_end - from));
             from = statement_word_end(end, words[at + values]);
             if (bones)
             {
@@ -274,7 +274,7 @@ int reddo2d_edit_constraint_named(const Reddo2dEditCfg *args)
         }
         at += values + 1u;
     }
-    (void)mmgr_line_put_n(args->out, from, (size_t)(end - from));
+    (void)mmgr_line_put_n(args->out, from, (embed_word)(end - from));
     if ((links == 0u) && (args->count != 0u))
     {
         mmgr_line_put(args->out, " bone");

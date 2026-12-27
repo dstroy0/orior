@@ -44,7 +44,7 @@ static inline int bench_tally_order(const void *left, const void *right)
  * @param[in]     scratch Room for `count` values, which the sort writes [BORROWS].
  * @param[in]     count   The count of values.
  */
-static inline void bench_tally_sorted(embed_u32 *values, embed_u32 *scratch, size_t count)
+static inline void bench_tally_sorted(embed_u32 *values, embed_u32 *scratch, embed_word count)
 {
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = values, .bytes = sizeof(embed_u32), .scratch = scratch,
                      .count = count, .order = bench_tally_order);
@@ -58,10 +58,10 @@ static inline void bench_tally_sorted(embed_u32 *values, embed_u32 *scratch, siz
  * @param[in,out] at     The place of the run, below `count`; past the run on return.
  * @return               The run's value and its count.
  */
-static inline BenchTallyRun bench_tally_run(const embed_u32 *values, size_t count, size_t *at)
+static inline BenchTallyRun bench_tally_run(const embed_u32 *values, embed_word count, embed_word *at)
 {
-    const size_t first = *at;
-    size_t end = first + 1u;
+    const embed_word first = *at;
+    embed_word end = first + 1u;
     while ((end < count) && (values[end] == values[first]))
     {
         end += 1u;

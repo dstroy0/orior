@@ -113,7 +113,7 @@ unsigned int query_learn_lines(const QueryLearnCtx *args)
     while (at < size)
     {
         const unsigned char *const newline = (const unsigned char *)memor.chr(
-            &(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = (size_t)(size - at)});
+            &(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = (embed_word)(size - at)});
         const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - bytes) : size;
         int blank = 1;
         for (unsigned long long character = at; character < end; character += 1ULL)
@@ -192,7 +192,7 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
     {
         const char *const line = dry + at;
         const char *const end =
-            (const char *)memor.chr(&(MemoriaCfg){.src = line, .val = '\n', .bytes = (size_t)(dry_size - at)});
+            (const char *)memor.chr(&(MemoriaCfg){.src = line, .val = '\n', .bytes = (embed_word)(dry_size - at)});
         const unsigned long long length = (end != NULL) ? (unsigned long long)(end - line) : (dry_size - at);
         at += length + 1ULL;
         const char *found = NULL;
@@ -216,7 +216,7 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
         reserved =
             EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = found, .at = reserved, .set = " ");
         char verdict[128];
-        memor.cpy(&(MemoriaCfg){.dst = verdict, .src = found, .bytes = (size_t)reserved});
+        memor.cpy(&(MemoriaCfg){.dst = verdict, .src = found, .bytes = (embed_word)reserved});
         verdict[reserved] = '\0';
         unsigned int place = 0u;
         while ((place < verdicts) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = s_verdicts[place],
@@ -236,10 +236,10 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
         }
         memor.move_up(&(MemoriaCfg){.dst = s_verdicts[place + 1u],
                                     .src = s_verdicts[place],
-                                    .bytes = (size_t)(verdicts - place) * sizeof(s_verdicts[0])});
+                                    .bytes = (embed_word)(verdicts - place) * sizeof(s_verdicts[0])});
         memor.move_up(&(MemoriaCfg){.dst = &s_counts[place + 1u],
                                     .src = &s_counts[place],
-                                    .bytes = (size_t)(verdicts - place) * sizeof(s_counts[0])});
+                                    .bytes = (embed_word)(verdicts - place) * sizeof(s_counts[0])});
         memor.cpy(&(MemoriaCfg){.dst = s_verdicts[place], .src = verdict, .bytes = sizeof(verdict)});
         s_counts[place] = 1ULL;
         verdicts += 1u;

@@ -152,26 +152,26 @@ static unsigned int texture_region_named(char *name, const UnityYaml *meta, cons
         (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
     const unsigned int inside = yaml_begins(path, 0u, path_length, s_assets, front) ? front : 0u;
     const char *const from = path + inside;
-    const size_t length = (size_t)path_length - inside;
-    const size_t last =
+    const embed_word length = (embed_word)path_length - inside;
+    const embed_word last =
         EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = from, .cap = length, .other = s_slashes);
     const char *const file = from + length - last;
     const char *const point = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = last, .byte = '.');
     // a name with its one point at its start has no ending
     const int ending = (point != NULL) && (point != file);
-    (void)mmgr_line_put_n(&line, from, ending ? (size_t)(point - from) : length);
+    (void)mmgr_line_put_n(&line, from, ending ? (embed_word)(point - from) : length);
     mmgr_line_put(&line, one ? "" : "/");
     const unsigned int answer =
         one ? REDDO2D_READ
             : EMBED_CALL(unity_yaml_text_put, UnityYamlCfg, .yaml_read = meta, .node = cut, .line = &line);
-    const size_t bytes = mmgr_line_finish(&line);
+    const embed_word bytes = mmgr_line_finish(&line);
     if ((answer != REDDO2D_READ) || !mmgr_line_ok(&line))
     {
         return (answer != REDDO2D_READ) ? answer : REDDO2D_TEXT_LONG;
     }
     const int kept = (bytes < REDDO2D_CHAIN_BYTES);
     VerbaLinea out = mmgr_line_over(name, REDDO2D_CHAIN_BYTES);
-    (void)mmgr_line_put_n(&out, whole, kept ? bytes : (size_t)TEXTURE_NAME_KEPT);
+    (void)mmgr_line_put_n(&out, whole, kept ? bytes : (embed_word)TEXTURE_NAME_KEPT);
     if (!kept)
     {
         unsigned char digest[BLAKE3_BYTES];
@@ -182,8 +182,8 @@ static unsigned int texture_region_named(char *name, const UnityYaml *meta, cons
             mmgr_line_hex(&out, digest[at], 2u);
         }
     }
-    const size_t size = mmgr_line_finish(&out);
-    size_t at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = size, .other = s_unnamed);
+    const embed_word size = mmgr_line_finish(&out);
+    embed_word at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = size, .other = s_unnamed);
     while (at < size)
     {
         name[at] = '_';

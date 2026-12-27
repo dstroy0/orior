@@ -7132,7 +7132,7 @@ static int graphic_natural(unsigned int from, unsigned int to, unsigned int page
     const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = text + from, .cap = length, .byte = '/'});
     const char *const base = (slash != NULL) ? slash + 1 : text + from;
     const int ended =
-        cellul.chr(&(CatenaFinitaCfg){.src = base, .cap = (size_t)((text + to) - base), .byte = '.'}) != NULL;
+        cellul.chr(&(CatenaFinitaCfg){.src = base, .cap = (embed_word)((text + to) - base), .byte = '.'}) != NULL;
     const unsigned int folders = s_lay.graphic_paths + 1u;
     for (unsigned int folder = 0u; folder < folders; folder += 1u)
     {

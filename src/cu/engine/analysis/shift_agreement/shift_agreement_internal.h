@@ -79,8 +79,8 @@ const AxisTables *axis_tables(unsigned int length);
 // one total and one word count at a time
 struct VolumesResident
 {
-    size_t total;
-    size_t words;
+    embed_word total;
+    embed_word words;
     unsigned long long *before;
     unsigned long long *after;
     unsigned int *volumes[SHIFT_AGREEMENT_VOLUMES];

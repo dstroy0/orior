@@ -29,21 +29,21 @@
 typedef struct
 {
     void *at;
-    size_t size;
+    embed_word size;
 } TablesBlock;
 
 static TablesBlock s_block[TABLES_BLOCKS];
 static unsigned int s_blocks;
 static unsigned char s_arena[TABLES_ARENA];
-static size_t s_arena_used;
+static embed_word s_arena_used;
 static int s_finding;
 
-static void *(*s_malloc)(size_t);
-static void *(*s_calloc)(size_t, size_t);
-static void *(*s_realloc)(void *, size_t);
+static void *(*s_malloc)(embed_word);
+static void *(*s_calloc)(embed_word, embed_word);
+static void *(*s_realloc)(void *, embed_word);
 static void (*s_free)(void *);
 // the stand-in for memcpy keeps the prototype of the C library, restrict and all
-static void *(*s_memcpy)(void *restrict, const void *restrict, size_t); // NOSONAR
+static void *(*s_memcpy)(void *restrict, const void *restrict, embed_word); // NOSONAR
 
 // 1 while the file writes a record. A copy that the write makes is no copy of the program
 static int s_recording;
@@ -64,7 +64,7 @@ static void tables_found(void)
 }
 
 // the whole of `bytes`, `count` of them, written to stdout, however many writes it takes
-static void tables_written(const void *bytes, size_t count)
+static void tables_written(const void *bytes, embed_word count)
 {
     const unsigned char *at = (const unsigned char *)bytes;
     while (count != 0u)
@@ -75,13 +75,13 @@ static void tables_written(const void *bytes, size_t count)
             return;
         }
         at += wrote;
-        count -= (size_t)wrote;
+        count -= (embed_word)wrote;
     }
 }
 
 // a record written: the line naming the copy's destination `at`, its source `from`, 0x0 for a block, and the byte
 // count, then the bytes at `from`
-static void tables_record(const void *at, const void *from, size_t size)
+static void tables_record(const void *at, const void *from, embed_word size)
 {
     char head[80];
     s_recording = 1;
@@ -98,13 +98,13 @@ static void tables_record(const void *at, const void *from, size_t size)
     const int length = mmgr_line_ok(&formed_line) ? (int)formed_line.at : 0;
     if (length > 0)
     {
-        tables_written(head, (size_t)length);
+        tables_written(head, (embed_word)length);
         tables_written(from, size);
     }
     s_recording = 0;
 }
 
-void *memcpy(void *restrict dest, const void *restrict src, size_t num) // NOSONAR
+void *memcpy(void *restrict dest, const void *restrict src, embed_word num) // NOSONAR
 {
     tables_found();
     // before dlsym finds the copy of the C library, MMgr's copy moves the bytes
@@ -120,7 +120,7 @@ void *memcpy(void *restrict dest, const void *restrict src, size_t num) // NOSON
     return s_memcpy(dest, src, num);
 }
 
-static void tables_recorded(void *at, size_t size)
+static void tables_recorded(void *at, embed_word size)
 {
     if ((at == NULL) || (size < TABLES_LEAST) || (s_blocks >= TABLES_BLOCKS))
     {
@@ -156,9 +156,9 @@ __attribute__((destructor)) static void tables_ended(void)
     }
 }
 
-static void *tables_arena(size_t size)
+static void *tables_arena(embed_word size)
 {
-    const size_t rounded = (size + 15u) & ~(size_t)15u;
+    const embed_word rounded = (size + 15u) & ~(embed_word)15u;
     if (s_arena_used + rounded > TABLES_ARENA)
     {
         return NULL;
@@ -173,7 +173,7 @@ static int tables_in_arena(const void *at)
     return (at >= (const void *)s_arena) && (at < (const void *)(s_arena + TABLES_ARENA));
 }
 
-void *malloc(size_t size)
+void *malloc(embed_word size)
 {
     tables_found();
     if (s_malloc == NULL)
@@ -185,7 +185,7 @@ void *malloc(size_t size)
     return at;
 }
 
-void *calloc(size_t count, size_t size)
+void *calloc(embed_word count, embed_word size)
 {
     tables_found();
     if (s_calloc == NULL)
@@ -202,13 +202,13 @@ void *calloc(size_t count, size_t size)
     return at;
 }
 
-void *realloc(void *at, size_t size)
+void *realloc(void *at, embed_word size)
 {
     tables_found();
     if (tables_in_arena(at))
     {
         // a block of the arena moved: as much of it as the arena contains past it, which is at least the block
-        const size_t left = (size_t)((s_arena + TABLES_ARENA) - (unsigned char *)at);
+        const embed_word left = (embed_word)((s_arena + TABLES_ARENA) - (unsigned char *)at);
         void *const moved = malloc(size);
         if (moved != NULL)
         {

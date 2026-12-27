@@ -218,7 +218,7 @@ static long long wythoff_floor(long long number)
  *       of ten rounds to.
  */
 static int wythoff_error_text(const OriorExactInteger *top, const OriorExactInteger *bottom, const GameInterval *phi,
-                              char *text, size_t room)
+                              char *text, embed_word room)
 {
     OriorExactInteger unit;
     int ok = game_power(2, WYTHOFF_BITS, &unit);
@@ -336,7 +336,7 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
              sim_status_check(results, !platform_device_filled(device_flags[0], (unsigned char)(0), flags * 4ULL),
                               "flags cleared");
     unsigned int *const index = (unsigned int *)platform_cell_taken(
-        (size_t)(flags * 3ULL * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)(flags * 3ULL * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const start = (unsigned long long *)platform_cell_taken(
         (2ULL * side) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (index != NULL) && (start != NULL);
@@ -410,9 +410,8 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
         ok = ok && (cycle_record_run(&run_flags) == (long)flags);
         current = 1 - current;
     }
-    unsigned int *const read = (unsigned int *)platform_cell_taken((size_t)(cells * 4ULL),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
+    unsigned int *const read = (unsigned int *)platform_cell_taken(
+        (embed_word)(cells * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (read != NULL) &&
          sim_status_check(results, !platform_device_crossed_out(read, device_cells, cells * 4ULL), "cells read");
     for (unsigned int diagonal = 0u; ok && (diagonal < ((2u * side) - 1u)); diagonal += 1u)
@@ -485,9 +484,8 @@ int program_main(int argc, char **argv)
         unsigned int *device_shared = NULL;
         unsigned int *device_index = NULL;
         unsigned int *device_out = NULL;
-        unsigned int *const sums = (unsigned int *)platform_cell_taken((size_t)((cells / side) + 1ULL) * 2ULL * 4ULL,
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+        unsigned int *const sums = (unsigned int *)platform_cell_taken(
+            (embed_word)((cells / side) + 1ULL) * 2ULL * 4ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok =
             ok && (sums != NULL) &&
             sim_status_check(
@@ -619,12 +617,11 @@ int program_main(int argc, char **argv)
     ok = ok && wythoff_make_cell(&cell, &cell_output, &error) && wythoff_make_flag(&flag, &flag_output, &error);
     GameInterval phi;
     ok = ok && wythoff_phi(WYTHOFF_BITS, &phi);
-    unsigned char *const lost = (unsigned char *)platform_cell_taken(
-        (size_t)((unsigned long long)largest_side * largest_side), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    unsigned int *const firsts = (unsigned int *)platform_cell_taken((size_t)largest_side * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned char *const lost =
+        (unsigned char *)platform_cell_taken((embed_word)((unsigned long long)largest_side * largest_side),
+                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const firsts = (unsigned int *)platform_cell_taken(
+        (embed_word)largest_side * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (lost != NULL) && (firsts != NULL);
     unsigned int first_count = 0u;
     for (unsigned int shape = 0u; ok && (shape < WYTHOFF_SIDE_COUNT); shape += 1u)
@@ -635,7 +632,7 @@ int program_main(int argc, char **argv)
         int agree = 1;
         unsigned int last_left = 0u;
         char gaps_text[160];
-        size_t used = 0u;
+        embed_word used = 0u;
         gaps_text[0] = '\0';
         first_count = 0u;
         for (unsigned int left = 0u; ok && (left < side); left += 1u)
@@ -655,7 +652,7 @@ int program_main(int argc, char **argv)
                     mmgr_line_put(&formed_line_1, (count > 1u) ? ", " : "");
                     mmgr_line_decimal(&formed_line_1, right - left, 1u);
                     (void)mmgr_line_finish(&formed_line_1);
-                    used += (size_t)(int)formed_line_1.at;
+                    used += (embed_word)(int)formed_line_1.at;
                 }
                 last_left = left;
                 firsts[first_count] = left;

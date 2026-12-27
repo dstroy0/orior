@@ -77,7 +77,7 @@ static void consoleview_row_draw(const WorkCfg *args, Rect line, const R2dConsol
     char count[16];
     VerbaLinea times = mmgr_line_over(count, sizeof(count));
     mmgr_line_decimal(&times, row->times, 1u);
-    const size_t length = mmgr_line_finish(&times);
+    const embed_word length = mmgr_line_finish(&times);
     gameview_text_draw(args, (Rect){text.x + text.width + pad, line.y, wide, line.height}, count, length,
                        args->palette->status_quiet, args->rect);
 }

@@ -91,12 +91,12 @@ typedef struct
     embed_i64 first;                   /**< F, the first certified point. */
     embed_i64 last;                    /**< The last certified point. */
     OriorExactInteger at[3][8];        /**< The records at first, last and origin. */
-    size_t at_count[3];                /**< How many values each record holds. */
+    embed_word at_count[3];            /**< How many values each record holds. */
     OriorExactInteger control[2];      /**< The Z of the device at two points. */
     OriorExactInteger sums[SUM_COUNT]; /**< The sums. */
     embed_i64 failed;                  /**< How many host checks failed. */
     embed_i64 steps[16];               /**< The steps of each program. */
-    size_t step_count;                 /**< How many. */
+    embed_word step_count;             /**< How many. */
     int has_apart;                     /**< Whether the cell holds the gap of the two methods. */
     OriorExactInteger apart;           /**< That gap. */
     embed_i64 apart_at;                /**< Its point. */
@@ -130,7 +130,7 @@ void turing_parse_hex(const char *text, OriorExactInteger *result);
  * @param[out] points The lines of the listing that start with "point", counted before any table fills.
  * @return            The text [RETURNS OWNERSHIP]. The program stops where the listing does not read.
  */
-char *turing_listing_read(const char *path, size_t *size, size_t *points);
+char *turing_listing_read(const char *path, embed_word *size, embed_word *points);
 
 /**
  * @brief The next line of a listing from turing_listing_read, its line feed written over with a terminator.
@@ -140,7 +140,7 @@ char *turing_listing_read(const char *path, size_t *size, size_t *points);
  * @param[in,out] at   The place of the line. It moves past the line.
  * @return             The line [BORROWS], or NULL past the last line.
  */
-char *turing_listing_line(char *text, size_t size, size_t *at);
+char *turing_listing_line(char *text, embed_word size, embed_word *at);
 
 /**
  * @brief How far theta / pi rises across cell nu, near enough to choose its lattice.
@@ -242,7 +242,7 @@ typedef struct
  * @note The code pads the list with its last point to a whole number of pieces. A repeated point changes no sign.
  */
 embed_i64 turing_run_points(const char *binary, const TuringConstants *constants, embed_i64 nu, embed_i64 p,
-                            const embed_i64 *js, size_t count, int bracketed, TuringPoint *points);
+                            const embed_i64 *js, embed_word count, int bracketed, TuringPoint *points);
 
 /**
  * @brief x^2 at a record of the cell, at 4^-22.

@@ -55,7 +55,7 @@ void game_nest_measured(const EachTextLengthCfg *args)
     const GameNestOrder *const order = entry->order;
     const Reddo2dPlacement *const last = &game->placements[game->count.placements - 1u];
     // two more for the first line end and the end of the text
-    size_t added = GAME_NEST_LINE_ADDED + 2u;
+    embed_word added = GAME_NEST_LINE_ADDED + 2u;
     if ((args->length > REDDO2D_FILE_BYTES) || (last->at >= args->length))
     {
         return;
@@ -65,7 +65,7 @@ void game_nest_measured(const EachTextLengthCfg *args)
     {
         const int target = (order->before[at] != REDDO2D_NONE) || (order->after[at] != REDDO2D_NONE);
         const int named = (entry->named != 0u) && (at == entry->args->parent);
-        added += (order->top[at] != 0u) ? (size_t)GAME_NEST_LINE_ADDED : 0u;
+        added += (order->top[at] != 0u) ? (embed_word)GAME_NEST_LINE_ADDED : 0u;
         if ((order->moves[at] != 0u) || target || named)
         {
             const unsigned int begin = game->placements[at].at;
@@ -79,7 +79,7 @@ void game_nest_measured(const EachTextLengthCfg *args)
     // a block of the last line starts at the line end before it
     entry->from -= 1u;
     // the lines keep their bytes, and those of the tops and of the new parent get more
-    entry->room = (size_t)(entry->to - entry->from) + added;
+    entry->room = (embed_word)(entry->to - entry->from) + added;
 }
 
 // the place `at` of the text as a line and a column of the view, from the line of the instance `near`

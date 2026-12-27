@@ -92,7 +92,7 @@ int reddo2d_pose_deformed(const Reddo2dPoseCfg *args)
     if (pose->slots[args->slot].numbers != NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = numbers, .src = pose->slots[args->slot].numbers,
-                   .bytes = (size_t)mesh->numbers * sizeof(float));
+                   .bytes = (embed_word)mesh->numbers * sizeof(float));
         return 1;
     }
     if (mesh->weighted == 0u)

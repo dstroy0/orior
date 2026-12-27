@@ -3,8 +3,8 @@
 // obsignatio_job_test.cu: the test compares the seal of the lanes as one job of the device (obsignatio_lanes_job)
 // with obsignatio_lanes, node for node. The rows go below one chunk and across several chunks. It compares the seal of
 // a stream of bits as one job (obsignatio_bits_job) with obsignatio_bits, signum for signum. It compares the seals of
-// the host (obsignatio_lanes_host, obsignatio_bits_host) with the jobs in the same cases. An offset past the stream must
-// give an error in all three
+// the host (obsignatio_lanes_host, obsignatio_bits_host) with the jobs in the same cases. An offset past the stream
+// must give an error in all three
 #include "../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../includes/platform/platform.h"
 
@@ -69,11 +69,11 @@ static long job_test_lanes(const unsigned short *lanes, const unsigned long long
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const int roomed =
-        (platform_device_room_taken((size_t)count * sizeof(unsigned short), platform_place_g_program_owner, 1,
+        (platform_device_room_taken((embed_word)count * sizeof(unsigned short), platform_place_g_program_owner, 1,
                                     (void **)&device_lanes)) &&
-        (platform_device_room_taken((size_t)bytes, platform_place_g_program_owner, 1, (void **)&device_nodes));
+        (platform_device_room_taken((embed_word)bytes, platform_place_g_program_owner, 1, (void **)&device_nodes));
     const int crossed =
-        roomed && platform_device_crossed_into(device_lanes, lanes, (size_t)count * sizeof(unsigned short));
+        roomed && platform_device_crossed_into(device_lanes, lanes, (embed_word)count * sizeof(unsigned short));
     if (crossed)
     {
         // Explicit casts read the memory of the device as the lanes and the room of the nodes
@@ -84,7 +84,7 @@ static long job_test_lanes(const unsigned short *lanes, const unsigned long long
         {
             job_test_step_failed("obsignatio_lanes", &error);
         }
-        if ((answer == 0L) && (!platform_device_crossed_out(nodes, device_nodes, (size_t)bytes)))
+        if ((answer == 0L) && (!platform_device_crossed_out(nodes, device_nodes, (embed_word)bytes)))
         {
             job_test_step_failed("the crossing out of the nodes", &error);
             answer = -1L;
@@ -126,7 +126,7 @@ static unsigned int job_test_lanes_host_case(const char *what, const unsigned sh
     const unsigned long long bytes = obsignatio_lanes_nodes(extent) * OBSIGNATIO_SIGNUM_BYTES;
     const int agree =
         (job_test_lanes_host(lanes, extent, nodes) == 0L) && (job_test_lanes_job(lanes, extent, nodes_job) == 0L) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = nodes, .other = nodes_job, .bytes = (size_t)bytes) == 0);
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = nodes, .other = nodes_job, .bytes = (embed_word)bytes) == 0);
     return job_test_check(agree, what);
 }
 
@@ -139,7 +139,7 @@ static unsigned int job_test_lanes_case(const char *what, const unsigned short *
     const unsigned long long bytes = obsignatio_lanes_nodes(extent) * OBSIGNATIO_SIGNUM_BYTES;
     const int agree =
         (job_test_lanes(lanes, extent, nodes) == 0L) && (job_test_lanes_job(lanes, extent, nodes_job) == 0L) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = nodes, .other = nodes_job, .bytes = (size_t)bytes) == 0);
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = nodes, .other = nodes_job, .bytes = (embed_word)bytes) == 0);
     return job_test_check(agree, what);
 }
 #else
@@ -174,13 +174,12 @@ static long job_test_bits(const unsigned int *limbs, const unsigned long long *o
     long answer = -1L;
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int roomed =
-        (platform_device_room_taken((JOB_TEST_LIMBS + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                    (void **)&device_limbs)) &&
-        (platform_device_room_taken(JOB_TEST_MESSAGES * sizeof(unsigned long long), platform_place_g_program_owner, 1,
-                                    (void **)&device_offsets)) &&
-        (platform_device_room_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES, platform_place_g_program_owner, 1,
-                                    (void **)&device_signa));
+    const int roomed = (platform_device_room_taken((JOB_TEST_LIMBS + 1u) * sizeof(unsigned int),
+                                                   platform_place_g_program_owner, 1, (void **)&device_limbs)) &&
+                       (platform_device_room_taken(JOB_TEST_MESSAGES * sizeof(unsigned long long),
+                                                   platform_place_g_program_owner, 1, (void **)&device_offsets)) &&
+                       (platform_device_room_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES,
+                                                   platform_place_g_program_owner, 1, (void **)&device_signa));
     const int crossed =
         roomed &&
         (platform_device_filled(device_limbs, (unsigned char)(0), (JOB_TEST_LIMBS + 1u) * sizeof(unsigned int))) &&
@@ -248,14 +247,14 @@ int program_main(int argc, char **argv)
                                                                         place, PLATFORM_TIER_TEMPORARY);
     unsigned char *const nodes = (unsigned char *)platform_cell_taken(JOB_TEST_NODES_MAX * OBSIGNATIO_SIGNUM_BYTES,
                                                                       place, PLATFORM_TIER_TEMPORARY);
-    unsigned char *const nodes_job = (unsigned char *)platform_cell_taken(
-        JOB_TEST_NODES_MAX * OBSIGNATIO_SIGNUM_BYTES, place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const nodes_job = (unsigned char *)platform_cell_taken(JOB_TEST_NODES_MAX * OBSIGNATIO_SIGNUM_BYTES,
+                                                                          place, PLATFORM_TIER_TEMPORARY);
     unsigned int *const limbs =
         (unsigned int *)platform_cell_taken(JOB_TEST_LIMBS * sizeof(unsigned int), place, PLATFORM_TIER_TEMPORARY);
     unsigned char *const signa = (unsigned char *)platform_cell_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES,
                                                                       place, PLATFORM_TIER_TEMPORARY);
-    unsigned char *const signa_job = (unsigned char *)platform_cell_taken(
-        JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES, place, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const signa_job = (unsigned char *)platform_cell_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES,
+                                                                          place, PLATFORM_TIER_TEMPORARY);
     if ((lanes == NULL) || (nodes == NULL) || (nodes_job == NULL) || (limbs == NULL) || (signa == NULL) ||
         (signa_job == NULL))
     {

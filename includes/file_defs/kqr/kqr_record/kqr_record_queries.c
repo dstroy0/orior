@@ -30,7 +30,7 @@ unsigned int kqr_answer_of(const char *name)
 }
 
 // the number `text` writes in `base`, all of it, into `value`: 1, or 0 where it is not that number written plain
-int kqr_number_read(const char *text, size_t length, int base, unsigned long long *value)
+int kqr_number_read(const char *text, embed_word length, int base, unsigned long long *value)
 {
     char plain[32];
     if ((length == 0u) || (length >= sizeof(plain)))
@@ -50,7 +50,7 @@ int kqr_identity_read(const char *text, KqrIdentity *identity)
     const char *at = text;
     for (unsigned int word = 0u; word < 7u; word += 1u)
     {
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
         const int hexed = (word == 0u) || (word == 6u);
         if (!kqr_number_read(at, length, hexed ? 16 : 10, &value[word]) || (!hexed && (value[word] > 0xffffffffULL)))
@@ -79,9 +79,9 @@ int kqr_identity_read(const char *text, KqrIdentity *identity)
     return 1;
 }
 
-void kqr_identity_text(const KqrIdentity *identity, char *text, size_t room)
+void kqr_identity_text(const KqrIdentity *identity, char *text, embed_word room)
 {
-    size_t written =
+    embed_word written =
         verba_numerus.hex(&(VerbaNumerusCfg){.out = text, .cap = room, .at = 0u, .val = identity->code, .min = 16u});
     const unsigned int counts[5] = {identity->registers, identity->threads, identity->blocks, identity->launches,
                                     identity->cases};
@@ -244,11 +244,11 @@ void kqr_queries_forgotten(KqrRecord *record)
 
 // the text of the number `number` copied into `text`, which has room for `room`, cut to it; empty where the file gives
 // none
-void kqr_text_copied(const KqrRecord *record, unsigned long long number, char *text, size_t room)
+void kqr_text_copied(const KqrRecord *record, unsigned long long number, char *text, embed_word room)
 {
     const unsigned long long length = krep_text_copied(&record->file, number, 0ULL, text, room - 1u);
-    // the code cuts a text to its room, which a size_t counts
-    const size_t written = (length == KREP_TEXT_NONE) ? 0u : (size_t)((length < room) ? length : (room - 1u));
+    // the code cuts a text to its room, which an embed_word counts
+    const embed_word written = (length == KREP_TEXT_NONE) ? 0u : (embed_word)((length < room) ? length : (room - 1u));
     text[written] = '\0';
 }
 
@@ -436,9 +436,9 @@ int kqr_opened(KqrRecord *record, const char *member)
 {
     kqr_free(record);
     krep_open(&record->file, KQR_TYPE);
-    // A record keeps its table of queries across the calls that add and find them, until kqr_free. A static record
-    // of a merge holds it for the whole run, so the table goes on the persistent tier
-    record->order = (KqrQueryPlace *)platform_cell_taken((size_t)KQR_QUERIES_MAX * sizeof(KqrQueryPlace),
+    // A record keeps its table of queries across the calls that add and find them, until kqr_free. A static record of a
+    // merge holds it for the whole run. Thus the table goes on the persistent tier
+    record->order = (KqrQueryPlace *)platform_cell_taken((embed_word)KQR_QUERIES_MAX * sizeof(KqrQueryPlace),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     kqr_queries_forgotten(record);
     record->open = (record->order != NULL);

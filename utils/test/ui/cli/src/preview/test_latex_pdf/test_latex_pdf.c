@@ -54,17 +54,17 @@ static unsigned int pdf_read(const char *text, unsigned long long length, const 
 // search
 static const char *bytes_found(const char *bytes, unsigned long long size, const char *needle)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = needle, .cap = PLATFORM_TEXT_TO_TERMINATOR});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = needle, .cap = PLATFORM_TEXT_TO_TERMINATOR});
     const char *at = bytes;
     const char *const end = bytes + size;
-    while ((at != NULL) && ((size_t)(end - at) >= length))
+    while ((at != NULL) && ((embed_word)(end - at) >= length))
     {
         if (memor.cmp(&(MemoriaCfg){.src = at, .other = needle, .bytes = length}) == 0)
         {
             return at;
         }
         // Explicit cast reads the first byte of the needle as a byte
-        at = memor.chr(&(MemoriaCfg){.src = at + 1, .val = (embed_u8)needle[0], .bytes = (size_t)(end - at) - 1u});
+        at = memor.chr(&(MemoriaCfg){.src = at + 1, .val = (embed_u8)needle[0], .bytes = (embed_word)(end - at) - 1u});
     }
     return NULL;
 }
@@ -115,7 +115,7 @@ void test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotate
                                  "{example} shows $x^2 + y_1$.\n\\end{document}\n";
     TEST_ASSERT_EQUAL_UINT(1u, pdf_read(s_text, CLI_UNITY_LENGTH(s_text), "one.pdf"));
     TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_pdf, .cap = (size_t)s_pdf_bytes, .other = "%PDF-1.4\n"}));
+        cellul.starts(&(CatenaFinitaCfg){.src = s_pdf, .cap = (embed_word)s_pdf_bytes, .other = "%PDF-1.4\n"}));
     TEST_ASSERT_TRUE(s_pdf_bytes > 6ULL);
     TEST_ASSERT_TRUE(cellul.eq(&(CatenaFinitaCfg){.src = s_pdf + s_pdf_bytes - 6u, .cap = 7u, .other = "%%EOF\n"}));
     // a letter page is 8.5 by 11 inches, 612 by 792 PDF points to a hundredth of a TeX point

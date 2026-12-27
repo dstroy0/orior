@@ -60,7 +60,7 @@ static unsigned long long zip_made(void)
         cli_check(packed != NULL, "a member packs");
         at += EMBED_CALL(zip_write.head, ZipWriteCfg, .member_read = member, .name = s_names[each],
                          .length = name_length(each), .out = s_zip + at, .room = sizeof(s_zip) - at);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_zip + at, .src = packed, .bytes = (size_t)member->packed);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_zip + at, .src = packed, .bytes = (embed_word)member->packed);
         at += member->packed;
     }
     const unsigned long long from = at;
@@ -91,9 +91,9 @@ static void zip_read(unsigned long long size)
                   "a record and its head have the same fields");
         cli_check((named == name_length(each)) && (half_at(head + 6u) == 0x0800ULL) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_zip + head + ZIP_WRITE_HEAD, .other = s_names[each],
-                                  .bytes = (size_t)named) == 0) &&
+                                  .bytes = (embed_word)named) == 0) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_zip + record + ZIP_WRITE_RECORD,
-                                  .other = s_names[each], .bytes = (size_t)named) == 0),
+                                  .other = s_names[each], .bytes = (embed_word)named) == 0),
                   "both have the name, as UTF-8");
         cli_check((half_at(head + 10u) == ((13u << 11u) | (45u << 5u))) &&
                       (half_at(head + 12u) == ((46u << 9u) | (12u << 5u) | 27u)),
@@ -106,7 +106,7 @@ static void zip_read(unsigned long long size)
         cli_check((deflated == (each == 0u)) && (got == (long long)s_lengths[each]) &&
                       (word_at(head + 22u) == s_lengths[each]) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back, .other = s_bytes[each],
-                                  .bytes = (size_t)s_lengths[each]) == 0) &&
+                                  .bytes = (embed_word)s_lengths[each]) == 0) &&
                       (zip_crc32(back, s_lengths[each]) == word_at(head + 14u)),
                   "the bytes of a member come back, and their CRC is that of the head");
         record += ZIP_WRITE_RECORD + named;

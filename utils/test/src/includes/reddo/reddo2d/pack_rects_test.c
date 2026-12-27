@@ -190,7 +190,7 @@ int program_main(int argument_count, char **argument_values)
     (void)argument_count;
     (void)argument_values;
     (void)pool_made(POOL_BYTES);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     pages_checked();
     rules_checked();
     turns_checked();

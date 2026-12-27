@@ -85,7 +85,7 @@ void khw_free_arranged(const KhwKernelCfg *args)
     // the first load and each place after it but the last move one on, and the first load stays in its place too
     EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &args->code[(load + 1u) * KHW_INSTRUCTION],
                .src = &args->code[load * KHW_INSTRUCTION],
-               .bytes = (size_t)(args->places - 1u - load) * KHW_INSTRUCTION);
+               .bytes = (embed_word)(args->places - 1u - load) * KHW_INSTRUCTION);
     khw_load_low_written(&args->code[(load + 1u) * KHW_INSTRUCTION]);
 }
 

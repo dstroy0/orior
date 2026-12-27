@@ -34,7 +34,7 @@ int plane_rings(SimResults *results, const unsigned char *bits, unsigned int bit
     int ok = 1;
     if ((unsigned long long)bits_count >= total)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ring_bits, .src = bits, .bytes = (size_t)total);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ring_bits, .src = bits, .bytes = (embed_word)total);
     }
     else
     {
@@ -42,7 +42,7 @@ int plane_rings(SimResults *results, const unsigned char *bits, unsigned int bit
         ok = plane_bits(results, (unsigned int)total, ring_bits);
     }
     mmgr_line_put(line, "  the rings: ring k contains floor(pi 2^k) bits,");
-    for (size_t ring = 0u; ring < rings.count; ring += 1u)
+    for (embed_word ring = 0u; ring < rings.count; ring += 1u)
     {
         mmgr_line_ch(line, ' ');
         mmgr_line_decimal(line, rings.size[ring], 1u);
@@ -52,8 +52,8 @@ int plane_rings(SimResults *results, const unsigned char *bits, unsigned int bit
     mmgr_line_put(line, " bits in all\n");
     const PlaneTurn turn = plane_turn(ring_bits);
     unsigned char *const drawn = (unsigned char *)plane_taken(total, 1u, 1);
-    plane_shuffle(ring_bits, (size_t)total, 0u, drawn);
-    const size_t center = (rings.count < PLANE_RING_CENTER) ? rings.count : PLANE_RING_CENTER;
+    plane_shuffle(ring_bits, (embed_word)total, 0u, drawn);
+    const embed_word center = (rings.count < PLANE_RING_CENTER) ? rings.count : PLANE_RING_CENTER;
     char path[PLATFORM_PATH_BYTES];
     if (ok)
     {
@@ -97,7 +97,7 @@ int plane_rings(SimResults *results, const unsigned char *bits, unsigned int bit
     unsigned long long *const run_band = (unsigned long long *)plane_taken(draws, sizeof(unsigned long long), 1);
     for (unsigned int draw = 0u; draw < draws; draw += 1u)
     {
-        plane_shuffle(ring_bits, (size_t)total, draw, drawn);
+        plane_shuffle(ring_bits, (embed_word)total, draw, drawn);
         const PlaneRingMeasurement drawn_measurement = plane_ring_read(&rings, drawn);
         agree_band[draw] = drawn_measurement.agree;
         run_band[draw] = drawn_measurement.run;
@@ -123,7 +123,7 @@ int plane_rings(SimResults *results, const unsigned char *bits, unsigned int bit
     plane_given(agree_band);
 
     // the spirals, on the bits the pictures showed and on pi's next block of as many bits, which no picture showed
-    plane_ring_spiral_read(results, &rings, ring_bits, (size_t)total, draws, "the rings' bits");
+    plane_ring_spiral_read(results, &rings, ring_bits, (embed_word)total, draws, "the rings' bits");
     plane_given(drawn);
     plane_given(ring_bits);
     if (2ULL * total + PLANE_GUARD + 64ULL > ORIOR_EXACT_BITS)
@@ -143,7 +143,7 @@ int plane_rings(SimResults *results, const unsigned char *bits, unsigned int bit
         const unsigned char *const next = &both[total];
         plane_ring_path(path, directory, "pi_rings_unrolled_next.png");
         sim_check(results, plane_ring_unrolled(&rings, next, path), "the next block is drawn unrolled");
-        plane_ring_spiral_read(results, &rings, next, (size_t)total, draws, "pi's next block, unseen");
+        plane_ring_spiral_read(results, &rings, next, (embed_word)total, draws, "pi's next block, unseen");
     }
     plane_given(both);
     if (more && (blind > 0u))
@@ -160,7 +160,7 @@ int plane_rings(SimResults *results, const unsigned char *bits, unsigned int bit
 // The bits under the cells a drawn path covers on a shape, the cells read as "row column" lines. The call reads the
 // file once into one cell of the temporary tier. The cells under the path go in one cell of the persistent tier at
 // the count of its lines, which `under` names. The answer is the count of the cells [RETURNS OWNERSHIP]
-size_t plane_path_cells(const PlaneExtent &extent, const char *path, long long **under)
+embed_word plane_path_cells(const PlaneExtent &extent, const char *path, long long **under)
 {
     *under = NULL;
     unsigned long long size = 0ULL;
@@ -177,17 +177,18 @@ size_t plane_path_cells(const PlaneExtent &extent, const char *path, long long *
     }
     text[read] = '\0';
     // the call counts the lines first, then takes the cell of the cells under the path at that count
-    size_t lines = 1u;
-    const char *newline_at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = (size_t)read, .byte = '\n');
+    embed_word lines = 1u;
+    const char *newline_at =
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = (embed_word)read, .byte = '\n');
     while (newline_at != NULL)
     {
         lines += 1u;
-        const size_t past = (size_t)(newline_at - text) + 1u;
+        const embed_word past = (embed_word)(newline_at - text) + 1u;
         newline_at =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[past], .cap = (size_t)read - past, .byte = '\n');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[past], .cap = (embed_word)read - past, .byte = '\n');
     }
     long long *const cells = (long long *)plane_taken(lines, sizeof(long long), 0);
-    size_t count = 0u;
+    embed_word count = 0u;
     // A line a cell, its row and its column, each signed. The read ends at the first line that holds no two numbers,
     // and a line of white space alone is no line
     const char *at = text;
@@ -195,21 +196,21 @@ size_t plane_path_cells(const PlaneExtent &extent, const char *path, long long *
     while (at < end_of_text)
     {
         const char *const newline =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = (size_t)(end_of_text - at), .byte = '\n');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = (embed_word)(end_of_text - at), .byte = '\n');
         const char *const line_end = (newline != NULL) ? newline : end_of_text;
         const char *walk = at;
         long long pair[2] = {0LL, 0LL};
         int numbers = 0;
         while (numbers < 2)
         {
-            walk += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = walk, .cap = (size_t)(line_end - walk),
+            walk += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = walk, .cap = (embed_word)(line_end - walk),
                                .other = " \t\r\n");
             const int negative = ((walk < line_end) && (*walk == '-')) ? 1 : 0;
             const char *const digits = walk + negative;
-            const size_t digit_count = (digits < line_end)
-                                           ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits,
-                                                        .cap = (size_t)(line_end - digits), .other = "0123456789")
-                                           : 0u;
+            const embed_word digit_count =
+                (digits < line_end) ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits,
+                                                 .cap = (embed_word)(line_end - digits), .other = "0123456789")
+                                    : 0u;
             if (digit_count == 0u)
             {
                 break;
@@ -242,10 +243,10 @@ size_t plane_path_cells(const PlaneExtent &extent, const char *path, long long *
     return count;
 }
 
-unsigned long long plane_ones_under(const long long *under, size_t count, const unsigned char *bits)
+unsigned long long plane_ones_under(const long long *under, embed_word count, const unsigned char *bits)
 {
     unsigned long long ones = 0ULL;
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         ones += (unsigned long long)bits[under[at]];
     }
@@ -277,7 +278,8 @@ const char *plane_directory(int count, char **arguments)
     }
     static char s_directory[PLATFORM_PATH_BYTES];
     const char *const program = arguments[0];
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = program, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = program, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = program, .cap = length, .byte = '/');
     const char *const backslash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = program, .cap = length, .byte = '\\');
@@ -286,7 +288,7 @@ const char *plane_directory(int count, char **arguments)
     {
         return ".";
     }
-    const size_t retained = (size_t)(last - program);
+    const embed_word retained = (embed_word)(last - program);
     if (retained >= sizeof(s_directory))
     {
         plane_refused("the program's directory passes its room");
@@ -345,7 +347,8 @@ static int plane_word_order(const void *left, const void *right)
 
 // The draws' least, median and max, and how many reach pi's measurement. The call sorts a copy of the draws on the
 // temporary tier
-void plane_band_print(VerbaLinea *line, const unsigned long long *band, size_t count, unsigned long long measurement)
+void plane_band_print(VerbaLinea *line, const unsigned long long *band, embed_word count,
+                      unsigned long long measurement)
 {
     unsigned long long *const sorted = (unsigned long long *)plane_taken(count, sizeof(unsigned long long), 1);
     unsigned long long *const room = (unsigned long long *)plane_taken(count, sizeof(unsigned long long), 1);
@@ -353,7 +356,7 @@ void plane_band_print(VerbaLinea *line, const unsigned long long *band, size_t c
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sorted, .bytes = sizeof(unsigned long long), .scratch = room,
                      .count = count, .order = plane_word_order);
     unsigned long long reached = 0ULL;
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         reached += (sorted[at] >= measurement) ? 1ULL : 0ULL;
     }

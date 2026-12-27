@@ -78,7 +78,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -150,8 +150,8 @@ static int command_run_result(const char *command, const char *const *args, unsi
 static int branches_contain(const char *text)
 {
     TEST_ASSERT_TRUE(command_run_result("branches", NULL, 0u));
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = s_out, .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES}) != NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_out, .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES}) !=
+           NULL;
 }
 
 static void at_terminal_set_up(void)
@@ -168,8 +168,7 @@ void test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch
     static Outcome s_outcome;
     repository_created("at_terminal_command_line");
     const char *const branch[5] = {"--root", s_root, "git", "new-branch", "from-the-terminal"};
-    EMBED_CALL(command_line_input.run, CommandLineInputCfg, .supplied = branch, .count = 5u,
-               .outcome = &s_outcome);
+    EMBED_CALL(command_line_input.run, CommandLineInputCfg, .supplied = branch, .count = 5u, .outcome = &s_outcome);
     TEST_ASSERT_FALSE(s_outcome.window);
     TEST_ASSERT_EQUAL_INT(0, s_outcome.code);
     TEST_ASSERT_TRUE(branches_contain("* from-the-terminal"));
@@ -180,8 +179,7 @@ void test_a_window_command_with_no_window_opens_a_window(void)
     static Outcome s_outcome;
     repository_created("at_terminal_command_line");
     const char *const wrap[5] = {"--root", s_root, "view", "word-wrap", "on"};
-    EMBED_CALL(command_line_input.run, CommandLineInputCfg, .supplied = wrap, .count = 5u,
-               .outcome = &s_outcome);
+    EMBED_CALL(command_line_input.run, CommandLineInputCfg, .supplied = wrap, .count = 5u, .outcome = &s_outcome);
     TEST_ASSERT_TRUE(s_outcome.window);
 }
 
@@ -234,10 +232,10 @@ void test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_roote
     EMBED_CALL(command_line_launch_out.launch_words, CommandLineLaunchOutCfg, .launch = &outcome, .out = &out);
     (void)mmgr_line_finish(&out);
     CLI_TEST_ASSERT_TEXT("help pointer 10 20", text, out.at);
-    TEST_ASSERT_EQUAL_STRING(
-        "10", EMBED_CALL(command_line_table.launch_arg, CommandLineCfg, .launch = &outcome, .at = 0u));
-    TEST_ASSERT_EQUAL_STRING(
-        "20", EMBED_CALL(command_line_table.launch_arg, CommandLineCfg, .launch = &outcome, .at = 1u));
+    TEST_ASSERT_EQUAL_STRING("10",
+                             EMBED_CALL(command_line_table.launch_arg, CommandLineCfg, .launch = &outcome, .at = 0u));
+    TEST_ASSERT_EQUAL_STRING("20",
+                             EMBED_CALL(command_line_table.launch_arg, CommandLineCfg, .launch = &outcome, .at = 1u));
     TEST_ASSERT_EQUAL_STRING("", command_line_tree_name());
     TEST_ASSERT_NOT_NULL(command_line_launched());
     TEST_ASSERT_NOT_EQUAL(0u, line_list());
@@ -311,8 +309,7 @@ static const Outcome *ran(const char *const *words, unsigned int count)
     s_written[0] = '\0';
     s_errored_at = 0ULL;
     s_errored[0] = '\0';
-    EMBED_CALL(command_line_input.run, CommandLineInputCfg, .supplied = words, .count = count,
-               .outcome = &s_ran);
+    EMBED_CALL(command_line_input.run, CommandLineInputCfg, .supplied = words, .count = count, .outcome = &s_ran);
     return &s_ran;
 }
 
@@ -419,8 +416,8 @@ static CommandLineItem s_menu_items[ITEMS_MAX];
 
 static unsigned int menu_items(unsigned int menu)
 {
-    return EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg, .menu = menu,
-                      .items = s_menu_items, .capacity = ITEMS_MAX);
+    return EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg, .menu = menu, .items = s_menu_items,
+                      .capacity = ITEMS_MAX);
 }
 
 void test_a_chain_that_ends_on_rows_or_a_window_command_short_of_its_words_is_refused(void)

@@ -172,12 +172,12 @@ static unsigned int half_drawn(void *context, unsigned int at, Raster *raster)
 static unsigned int half_page_put(void *context, unsigned int page, const Raster *raster)
 {
     (void)context;
-    if ((page != 0u) || (((size_t)raster->width * raster->height) > CHECK_PAGE))
+    if ((page != 0u) || (((embed_word)raster->width * raster->height) > CHECK_PAGE))
     {
         return REDDO2D_TOO_LARGE;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page, .src = raster->pixels,
-               .bytes = (size_t)raster->width * raster->height * sizeof(Color));
+               .bytes = (embed_word)raster->width * raster->height * sizeof(Color));
     s_raster = (Raster){.width = raster->width, .height = raster->height, .pixels = s_page};
     return REDDO2D_READ;
 }

@@ -136,7 +136,7 @@ void runner_lines_append(const RunnerLinesCfg *args)
            ((anularis.seg_inflight(&(AnularisCfg){.ring = &lines->line}) == LINES_MAX) ||
             (anularis.vacant(&(AnularisCfg){.ring = &lines->text}) < args->length)))
     {
-        size_t front = 0u;
+        embed_word front = 0u;
         (void)anularis.seg_front(&(AnularisCfg){.ring = &lines->line, .out_index = &front});
         const unsigned int oldest = lines->line_bytes[front].length;
         anularis.consume(&(AnularisCfg){.ring = &lines->text, .bytes = oldest});
@@ -148,7 +148,7 @@ void runner_lines_append(const RunnerLinesCfg *args)
         &(AnularisCfg){.ring = &lines->text, .src = (const embed_u8 *)(const void *)args->text, .bytes = args->length});
     // a line is below LINES_TEXT, checked above
     lines->text_put += (unsigned int)args->length;
-    size_t segment = 0u;
+    embed_word segment = 0u;
     (void)anularis.seg_next(&(AnularisCfg){.ring = &lines->line, .out_index = &segment});
     lines->line_bytes[segment] = (RunnerLine){start, (unsigned int)args->length};
     anularis.seg_publish(&(AnularisCfg){.ring = &lines->line});
@@ -168,7 +168,7 @@ EMBED_INLINE RunnerLine lines_record(const RunnerLinesIndexCfg *args)
 {
     // the ring's entries take the ring's address unqualified, and a front read moves nothing
     RunLines *const lines = (RunLines *)args->lines_read;
-    size_t front = 0u;
+    embed_word front = 0u;
     (void)anularis.seg_front(&(AnularisCfg){.ring = &lines->line, .out_index = &front});
     return lines->line_bytes[MMGR_RING_WRAP(front + args->index, LINES_MAX)];
 }
@@ -385,11 +385,11 @@ EMBED_INLINE int runner_text_words(const RunnerCtx *args)
         return 0;
     }
     // the path's white space at either end left off, the bytes that runner_space holds
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
     const char *const from = text + cellul.span(&(CatenaFinitaCfg){.src = text, .cap = length, .other = TEXT_WHITE});
-    char *const to =
-        text + length -
-        cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = length - (size_t)(from - text), .other = TEXT_WHITE});
+    char *const to = text + length -
+                     cellul.span_last(&(CatenaFinitaCfg){
+                         .src = from, .cap = length - (embed_word)(from - text), .other = TEXT_WHITE});
     to[0] = '\0';
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = from))
     {

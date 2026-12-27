@@ -111,7 +111,7 @@ static unsigned int length_of(const char *text)
 static int begun(const char *text)
 {
     s_length = length_of(text);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = text, .bytes = (size_t)s_length + 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = text, .bytes = (embed_word)s_length + 1u);
     return taken();
 }
 
@@ -164,7 +164,7 @@ static int deleted(const unsigned int *nodes, unsigned int count, unsigned int o
     VerbaLinea all = mmgr_line_over(s_made, sizeof(s_made));
     (void)mmgr_line_put_n(&all, s_text, line_byte(places[0]));
     (void)mmgr_line_put_n(&all, s_change, out.at);
-    (void)mmgr_line_put_n(&all, s_text + to, (size_t)s_length - to);
+    (void)mmgr_line_put_n(&all, s_text + to, (embed_word)s_length - to);
     (void)mmgr_line_finish(&all);
     cli_check(pieces_give(pieces, s_text, s_length, s_change, s_made),
               "the pieces of the run alone give the same text");

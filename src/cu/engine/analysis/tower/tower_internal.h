@@ -72,11 +72,11 @@ struct TowerResident
 {
     int *coefficients;
     int *scratch;
-    size_t lanes;
+    embed_word lanes;
     unsigned int *flag;
     unsigned long long *mismatches;
     unsigned int *edge_table;
-    size_t edge_entries;
+    embed_word edge_entries;
 };
 
 #define TOWER_SLICES 4u

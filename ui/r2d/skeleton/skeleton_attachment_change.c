@@ -105,7 +105,7 @@ void r2d_skeleton_attachment_change_slot_made(const R2dSkeletonAttachmentChangeC
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     R2dSkeletonRun *const run = args->run;
     const unsigned int source = attachment_found(args);
-    const size_t room = ATTACHMENT_PARENT_ADDS;
+    const embed_word room = ATTACHMENT_PARENT_ADDS;
     run->cell = (source != REDDO2D_NONE) ? g_platform_guard->temporary_buf_alloc(room, run->owner) : NULL;
     if (run->cell == NULL)
     {

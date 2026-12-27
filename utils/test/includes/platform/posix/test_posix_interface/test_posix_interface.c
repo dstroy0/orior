@@ -26,7 +26,7 @@ static int s_ipc_open;
 
 static IpcEnd s_server;
 
-static embed_atomic_usize s_accepted;
+static embed_atomic_word s_accepted;
 
 // the other end of a frame case, which a thread of its own accepts
 static void end_accepted(void *context)
@@ -38,9 +38,9 @@ static void end_accepted(void *context)
     unsigned int peer = 0u;
     // the answer, 0 or 1, widened into the atomic word
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_accepted,
-               .value = (embed_atomic_usize_value)EMBED_CALL(
-                   ipc_listener_internal.accept, IpcListenerCtx, .listener = listener, .end = &s_server,
-                   .has_peer = &has_peer, .peer = &peer, .err_msg = &err_msg));
+               .value = (embed_atomic_word_value)EMBED_CALL(ipc_listener_internal.accept, IpcListenerCtx,
+                                                            .listener = listener, .end = &s_server,
+                                                            .has_peer = &has_peer, .peer = &peer, .err_msg = &err_msg));
 }
 
 // a pair of ends that join over `listener`, with the end of the server in s_server
@@ -51,8 +51,8 @@ static void ends_joined(IpcListener *listener, Thread *thread, IpcEnd *client)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     memor.set(&(MemoriaCfg){.dst = client, .val = 0, .bytes = sizeof(*client)});
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_accepted, .value = 0u);
-    TEST_ASSERT_TRUE(EMBED_CALL(ipc_listener_address_internal.listening, IpcListenerAddressCtx,
-                                .listener = listener, .address = address, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(ipc_listener_address_internal.listening, IpcListenerAddressCtx, .listener = listener,
+                                .address = address, .err_msg = &err_msg));
     (void)EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = thread);
     TEST_ASSERT_TRUE(
         EMBED_CALL(ipc_internal.connect, IpcCtx, .address_read = address, .end = client, .err_msg = &err_msg));

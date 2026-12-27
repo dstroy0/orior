@@ -21,11 +21,11 @@
 // The test runs in three stages. First it writes each schedule of each program, a job, into a folder of its own under
 // the work folder. Then the platform's workers run GHDL and Yosys on every job at once, one worker for each processor.
 // Last, the test reads what each job gave, in the order of the programs, and makes its checks.
+#include "../../../includes/base/error_frame/error_note.h"
 #include "../../../includes/file_defs/krep/krep.h"
 #include "../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../utils/test/src/cu/engine/analysis/cycle/record_image.h"
-#include "../../../includes/base/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "vhdl_target.h"
@@ -165,8 +165,7 @@ static int vhdl_construction(const char *path, VhdlPlace *place)
         place->names[at] = (char)((table.words[table.forms + (at / 8ULL)] >> (8ULL * (at % 8ULL))) & 0xFFULL);
     }
     // the run keeps the costs with their names to its end: the persistent tier
-    platform_array_begun(&place->costs, sizeof(ScheduleCost), platform_place_g_program_owner,
-                         PLATFORM_TIER_PERSISTENT);
+    platform_array_begun(&place->costs, sizeof(ScheduleCost), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     // the set's costs in one take at their full size
     int ok = platform_array_counted(&place->costs, table.forms) && platform_array_counted(&place->costs, 0ULL);
     unsigned long long start = 0ULL;
@@ -176,9 +175,9 @@ static int vhdl_construction(const char *path, VhdlPlace *place)
         const ScheduleCost cost = {&place->names[start], (unsigned int)table.words[form]};
         ok = platform_array_appended(&place->costs, &cost);
         place->budget = (cost.cost > place->budget) ? cost.cost : place->budget;
-        start +=
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = &place->names[start], .cap = (size_t)(name_bytes - start)) +
-            1ULL;
+        start += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = &place->names[start],
+                            .cap = (embed_word)(name_bytes - start)) +
+                 1ULL;
     }
     krep_forms_release(&table);
     place->constructed = ok;
@@ -212,7 +211,7 @@ static void vhdl_named_check(VhdlResults *results, int passed, const char *name,
 }
 
 // the file `name` in the folder `work` into `path`, `room` bytes of it
-static const char *vhdl_path(const char *work, const char *name, char *path, size_t room)
+static const char *vhdl_path(const char *work, const char *name, char *path, embed_word room)
 {
     VerbaLinea line = mmgr_line_over(path, room);
     mmgr_line_put(&line, work);
@@ -223,7 +222,7 @@ static const char *vhdl_path(const char *work, const char *name, char *path, siz
 }
 
 // the folder of job `job` into `path`, `room` bytes of it
-static const char *vhdl_job_folder(const VhdlPlace *place, unsigned int job, char *path, size_t room)
+static const char *vhdl_job_folder(const VhdlPlace *place, unsigned int job, char *path, embed_word room)
 {
     VerbaLinea line = mmgr_line_over(path, room);
     mmgr_line_put(&line, place->work);
@@ -288,7 +287,7 @@ static void vhdl_log_shown(const char *path)
     while ((log != NULL) && (shown < 20u) && (platform_file_text_read(log_text, (int)sizeof(log_text), log) != NULL))
     {
         mmgr_line_put(platform_line_out(), log_text);
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = log_text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         shown += ((length != 0u) && (log_text[length - 1u] == '\n')) ? 1u : 0u;
     }
@@ -386,7 +385,7 @@ static void vhdl_ends_written(const VhdlPlace *place, unsigned int index, VhdlPr
             program->split_same = (program_text != NULL) && (scheduled_text != NULL) &&
                                   (program_length == scheduled_length) &&
                                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = program_text, .other = scheduled_text,
-                                              .bytes = (size_t)program_length) == 0);
+                                              .bytes = (embed_word)program_length) == 0);
         }
         const unsigned int job = s_vhdl_table.jobs;
         program->room = program->room &&
@@ -429,7 +428,7 @@ static int vhdl_round_before(const VhdlPlace *place, const unsigned int *rounds,
                 : NULL;
         unsigned long long read = 0ULL;
         before = (earlier != NULL) && platform_file_read(program_path, earlier, size, &read) && (read == length) &&
-                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = earlier, .other = text, .bytes = (size_t)length) == 0);
+                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = earlier, .other = text, .bytes = (embed_word)length) == 0);
         platform_cell_released(earlier, platform_place_g_program_owner);
     }
     return before;
@@ -522,10 +521,9 @@ static void vhdl_run(void *context, const HostProgram *host_program, int reuse, 
     program->record_words = (unsigned long long)VHDL_TEST_LANES * layout->out_limbs;
     // The host's records are a resource of the run: the test reads them in its last stage. No call holds that life:
     // the persistent tier
-    program->host_records =
-        (unsigned int *)platform_cell_cleared((program->record_words != 0ULL) ? program->record_words : 1ULL,
-                                              sizeof(unsigned int), platform_place_g_program_owner,
-                                              PLATFORM_TIER_PERSISTENT);
+    program->host_records = (unsigned int *)platform_cell_cleared(
+        (program->record_words != 0ULL) ? program->record_words : 1ULL, sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (program->host_records == NULL)
     {
         vhdl_named_check(results, 0, program->name, " has room for the host's records");
@@ -841,7 +839,7 @@ static int vhdl_report(VhdlResults *results, const VhdlPlace *place, const char 
 {
     const int same = (trial->records != NULL) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = trial->records, .other = program->host_records,
-                                 .bytes = (size_t)(program->record_words * sizeof(unsigned int))) == 0);
+                                 .bytes = (embed_word)(program->record_words * sizeof(unsigned int))) == 0);
     const int passed = program->errors ? (trial->read && !program->host_ran && (trial->error != 0u))
                                        : (trial->read && program->host_ran && (trial->error == 0u) && same);
     vhdl_named_check(results, passed, what,

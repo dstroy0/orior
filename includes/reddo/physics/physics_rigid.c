@@ -314,7 +314,7 @@ void physics_rigid_stepped(const PhysicsRigidCfg *args)
     rigid_contacts_kept(rigid);
     rigid_ways_stopped(rigid);
     rigid_islands_rested(rigid);
-    const size_t bytes = rigid->count * sizeof(embed_i64);
+    const embed_word bytes = rigid->count * sizeof(embed_i64);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->force_x, .val = 0, .bytes = bytes);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->force_y, .val = 0, .bytes = bytes);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->torque, .val = 0, .bytes = bytes);

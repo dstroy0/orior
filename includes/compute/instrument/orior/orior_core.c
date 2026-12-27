@@ -52,27 +52,27 @@ void orior_counters_reset(void)
  * @note One draw for each cell keeps the spread, and gives the anchor set no period of its own.
  *       An even comb shares a period with what the domain carries, the failure that this avoids.
  * @warning A needle of length zero has no offset in range to choose. The clamp below computes
- *          `needle_len - 1u`, and on size_t that wraps to SIZE_MAX, and does not saturate. Every
+ *          `needle_len - 1u`, and on embed_word that wraps to MMGR_WORD_MAX, and does not saturate. Every
  *          offset then lands far outside both the corpus and the needle. The engines answer length
  *          zero before they reach here. This also bounds it at the declaration, because the library
  *          exports the engines. The clamp reads just as the guard that would prevent it.
  */
-void choose_offsets(size_t *offsets, size_t wanted, size_t needle_len)
+void choose_offsets(embed_word *offsets, embed_word wanted, embed_word needle_len)
 {
     if (needle_len == 0u)
     {
-        for (size_t at = 0u; at < wanted; at += 1u)
+        for (embed_word at = 0u; at < wanted; at += 1u)
         {
             offsets[at] = 0u;
         }
         return;
     }
 
-    const size_t cell = needle_len / wanted;
+    const embed_word cell = needle_len / wanted;
 
-    for (size_t at = 0u; at < wanted; at += 1u)
+    for (embed_word at = 0u; at < wanted; at += 1u)
     {
-        const size_t inside = (cell > 1u) ? ((at * 7u) % cell) : 0u;
+        const embed_word inside = (cell > 1u) ? ((at * 7u) % cell) : 0u;
         offsets[at] = (at * cell) + inside;
         if (offsets[at] >= needle_len)
         {
@@ -81,11 +81,11 @@ void choose_offsets(size_t *offsets, size_t wanted, size_t needle_len)
     }
 }
 
-size_t orior_naive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
+embed_word orior_naive(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len)
 {
-    size_t found = 0u;
+    embed_word found = 0u;
 
-    for (size_t at = 0u; (at + needle_len) <= corpus_len; at += 1u)
+    for (embed_word at = 0u; (at + needle_len) <= corpus_len; at += 1u)
     {
         ORIOR_VERIFIED();
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = corpus + at, .other = needle, .bytes = needle_len) == 0)
@@ -116,22 +116,22 @@ size_t orior_naive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *ne
  *       alignment reads one past its end, and the anchor reads element zero of a needle that has
  *       none. Both are reads outside memory that the caller owns.
  */
-static size_t sift_inorder_n(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                             size_t anchors)
+static embed_word sift_inorder_n(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                                 embed_word needle_len, embed_word anchors)
 {
     if (needle_len == 0u)
     {
         return orior_naive(corpus, corpus_len, needle, needle_len);
     }
 
-    size_t offsets[ORIOR_ANCHORS];
-    size_t found = 0u;
+    embed_word offsets[ORIOR_ANCHORS];
+    embed_word found = 0u;
 
     choose_offsets(offsets, anchors, needle_len);
 
-    for (size_t at = 0u; (at + needle_len) <= corpus_len; at += 1u)
+    for (embed_word at = 0u; (at + needle_len) <= corpus_len; at += 1u)
     {
-        size_t index = 0u;
+        embed_word index = 0u;
         while (index < anchors)
         {
             ORIOR_PROBED();
@@ -153,12 +153,12 @@ static size_t sift_inorder_n(const embed_u8 *corpus, size_t corpus_len, const em
     return found;
 }
 
-size_t orior_inorder(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
+embed_word orior_inorder(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len)
 {
     return sift_inorder_n(corpus, corpus_len, needle, needle_len, ORIOR_ANCHORS);
 }
 
-size_t orior_free(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
+embed_word orior_free(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len)
 {
     // Length zero goes to the naive engine, for the reason on sift_inorder_n. This engine carries
     // the test on its own, because the library exports it, and a caller reaches it with no pass
@@ -170,17 +170,17 @@ size_t orior_free(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *nee
         return orior_naive(corpus, corpus_len, needle, needle_len);
     }
 
-    size_t offsets[ORIOR_ANCHORS];
+    embed_word offsets[ORIOR_ANCHORS];
     embed_u8 wanted[ORIOR_ANCHORS];
-    size_t found = 0u;
+    embed_word found = 0u;
 
     choose_offsets(offsets, ORIOR_ANCHORS, needle_len);
-    for (size_t index = 0u; index < ORIOR_ANCHORS; index += 1u)
+    for (embed_word index = 0u; index < ORIOR_ANCHORS; index += 1u)
     {
         wanted[index] = needle[offsets[index]];
     }
 
-    for (size_t at = 0u; (at + needle_len) <= corpus_len; at += 1u)
+    for (embed_word at = 0u; (at + needle_len) <= corpus_len; at += 1u)
     {
         // No short circuit. Four loads issue together, the comparisons fold into one value, and the
         // branch occurs once. This is the arrangement of dependency depth two.
@@ -232,7 +232,7 @@ OriorEngine orior_choose(const OriorPlan *plan)
     return orior_steer_prefers_free(plan->census) ? &orior_free : &orior_inorder;
 }
 
-size_t orior_anchors_for(const OriorPlan *plan)
+embed_word orior_anchors_for(const OriorPlan *plan)
 {
     // No plan is no known period, and an unknown period is the case that the full anchor set is
     // for. A return of the max reads more than a known period would need, and can lose nothing.
@@ -250,8 +250,8 @@ size_t orior_anchors_for(const OriorPlan *plan)
     return ORIOR_ANCHORS;
 }
 
-size_t orior_run(const OriorPlan *plan, const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle,
-                 size_t needle_len)
+embed_word orior_run(const OriorPlan *plan, const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                     embed_word needle_len)
 {
     const OriorEngine chosen = orior_choose(plan);
 

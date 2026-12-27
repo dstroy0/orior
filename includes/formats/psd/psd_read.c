@@ -469,7 +469,7 @@ static int psd_plane_read(const PsdReadFile *file, const PsdReadLayer *layer, un
         if (from != NULL)
         {
             // the bytes of a plane are in memory, and thus their count fits a size
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = from, .bytes = (size_t)bytes);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = from, .bytes = (embed_word)bytes);
         }
         return from != NULL;
     }

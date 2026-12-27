@@ -94,7 +94,7 @@ static void runs_checked(void)
 static int splices(const char *said, unsigned int first, unsigned int last, const char *whole)
 {
     static char s_cell[16];
-    const size_t bytes = (size_t)text_length(said);
+    const embed_word bytes = (embed_word)text_length(said);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_cell, .src = said, .cap = sizeof(s_cell));
     R2dSkeletonRun run = {.text = s_text, .length = text_length(s_text), .cell = s_cell};
     const unsigned int places[2] = {first, last};
@@ -107,9 +107,9 @@ static int splices(const char *said, unsigned int first, unsigned int last, cons
     {
         return 0;
     }
-    const int same =
-        (length == text_length(whole)) && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = made, .cap = (size_t)length,
-                                                     .other = whole, .other_len = (size_t)length);
+    const int same = (length == text_length(whole)) &&
+                     EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = made, .cap = (embed_word)length, .other = whole,
+                                .other_len = (embed_word)length);
     g_platform_guard->buf_release(made, g_view_owner);
     return same;
 }
@@ -177,7 +177,7 @@ static void long_checked(void)
     static char s_wanted[LONG_TEXT];
     long_made(s_long, "arm");
     long_made(s_wanted, "wing");
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_long, .cap = LONG_TEXT);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_long, .cap = LONG_TEXT);
     const int read = EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_long, .length = length,
                                 .use = long_renamed, .context = s_long, .owner = g_view_owner);
     cli_check(read && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_long, .other = s_wanted, .cap = LONG_TEXT),

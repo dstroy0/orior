@@ -7,12 +7,12 @@
 
 unsigned char *qasm_matrix_at(const QasmMatrix *matrix, unsigned int row, unsigned int column)
 {
-    // the row is widened to size_t so the index cannot wrap an unsigned int
-    const size_t index = ((size_t)row * matrix->columns) + column;
+    // the row is widened to embed_word so the index cannot wrap an unsigned int
+    const embed_word index = ((embed_word)row * matrix->columns) + column;
     return &matrix->elements[index * matrix->field->element_bytes];
 }
 
-const void *qasm_element_at(const QasmField *field, const void *elements, size_t index)
+const void *qasm_element_at(const QasmField *field, const void *elements, embed_word index)
 {
     return &((const unsigned char *)elements)[index * field->element_bytes];
 }
@@ -21,9 +21,9 @@ void qasm_matrix_release(QasmMatrix *matrix)
 {
     if (matrix->elements != NULL)
     {
-        // the rows widen to size_t exactly. The product cannot wrap an unsigned int
-        const size_t count = (size_t)matrix->rows * matrix->columns;
-        for (size_t index = 0u; index < count; index += 1u)
+        // the rows widen to embed_word exactly. The product cannot wrap an unsigned int
+        const embed_word count = (embed_word)matrix->rows * matrix->columns;
+        for (embed_word index = 0u; index < count; index += 1u)
         {
             matrix->field->release(&matrix->elements[index * matrix->field->element_bytes]);
         }
@@ -36,8 +36,8 @@ void qasm_matrix_release(QasmMatrix *matrix)
 long qasm_matrix_alloc(const QasmField *field, unsigned int rows, unsigned int columns, QasmMatrix *matrix,
                        EngineError *error)
 {
-    // the rows widen to size_t exactly. The product cannot wrap an unsigned int
-    const size_t count = (size_t)rows * columns;
+    // the rows widen to embed_word exactly. The product cannot wrap an unsigned int
+    const embed_word count = (embed_word)rows * columns;
     matrix->field = field;
     matrix->rows = rows;
     matrix->columns = columns;
@@ -50,7 +50,7 @@ long qasm_matrix_alloc(const QasmField *field, unsigned int rows, unsigned int c
         return QASM_ERROR;
     }
     long status = 0L;
-    for (size_t index = 0u; (status == 0L) && (index < count); index += 1u)
+    for (embed_word index = 0u; (status == 0L) && (index < count); index += 1u)
     {
         status = field->copy(field->zero, &matrix->elements[index * field->element_bytes], error);
     }
@@ -137,8 +137,8 @@ long qasm_matrix_conjugate_transpose(const QasmMatrix *matrix, QasmMatrix *dagge
 static void qasm_matrix_swap_rows(const QasmMatrix *matrix, unsigned int first, unsigned int second,
                                   unsigned char *swap_row)
 {
-    // the columns widen to size_t exactly
-    const size_t row_bytes = (size_t)matrix->columns * matrix->field->element_bytes;
+    // the columns widen to embed_word exactly
+    const embed_word row_bytes = (embed_word)matrix->columns * matrix->field->element_bytes;
     // moving an element's bytes moves the element whole, whatever it owns
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = swap_row, .src = qasm_matrix_at(matrix, first, 0u), .bytes = row_bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qasm_matrix_at(matrix, first, 0u),
@@ -188,9 +188,8 @@ long qasm_matrix_factor(const QasmMatrix *matrix, QasmMatrix *pivot_columns, Qas
     const unsigned int height = matrix->rows;
     const unsigned int width = matrix->columns;
     QasmMatrix rows = QASM_MATRIX_EMPTY;
-    unsigned int *const pivots = (unsigned int *)platform_cell_taken(((width > 0u) ? width : 1u) * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned int *const pivots = (unsigned int *)platform_cell_taken(
+        ((width > 0u) ? width : 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const swap_row = (unsigned char *)platform_cell_taken(
         ((width > 0u) ? width : 1u) * field->element_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long status = (QASM_CHECK((pivots != NULL) && (swap_row != NULL), matrix, error, ENGINE_ERROR_RESOURCE) != 0)
@@ -264,11 +263,11 @@ long qasm_chain_alloc(QasmChain *chain, const QasmField *field, unsigned int sit
     {
         return QASM_ERROR;
     }
-    // the sites widen to size_t exactly
+    // the sites widen to embed_word exactly
     // The tensors last past this call until qasm_chain_release. No call below the caller holds that life: the
     // persistent tier
     QasmMatrix *const tensors = (QasmMatrix *)platform_cell_cleared(
-        2u * (size_t)sites, sizeof(QasmMatrix), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        2u * (embed_word)sites, sizeof(QasmMatrix), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (QASM_CHECK(tensors != NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;

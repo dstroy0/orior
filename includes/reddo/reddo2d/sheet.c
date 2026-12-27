@@ -71,8 +71,8 @@ static unsigned int sheet_skeleton_read(const Reddo2dSheetCfg *args, int persist
     }
     const unsigned long long bytes = EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
     // the counts are inside their bounds, as the count checks, and their bytes fit a size
-    sheet->skeleton_cell = persistent ? g_platform_guard->persistent_buf_alloc((size_t)bytes, args->owner)
-                                      : g_platform_guard->temporary_buf_alloc((size_t)bytes, args->owner);
+    sheet->skeleton_cell = persistent ? g_platform_guard->persistent_buf_alloc((embed_word)bytes, args->owner)
+                                      : g_platform_guard->temporary_buf_alloc((embed_word)bytes, args->owner);
     if (sheet->skeleton_cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -123,7 +123,7 @@ static unsigned int sheet_live_laid(const Reddo2dSheetCfg *args, unsigned int fr
     const unsigned long long bytes =
         EMBED_CALL(reddo2d_live.bytes, Reddo2dLiveCfg, .capsules = capsules, .frames = frames, .slots = slots);
     // the tables of a skeleton inside its bounds fit a size
-    sheet->live_cell = g_platform_guard->temporary_buf_alloc((size_t)bytes + 8u, args->owner);
+    sheet->live_cell = g_platform_guard->temporary_buf_alloc((embed_word)bytes + 8u, args->owner);
     if (sheet->live_cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -144,9 +144,9 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
         EMBED_CALL(reddo2d_bake.frames, Reddo2dBakeCfg, .skeleton_read = skeleton, .setup = args->setup);
     const unsigned int pages = (frames < REDDO2D_PAGES) ? (frames + 1u) : REDDO2D_PAGES;
     // the frames of a skeleton inside its bounds, and REDDO2D_PAGES pages at most, fit a size
-    const size_t regions_bytes = (size_t)frames * sizeof(Reddo2dAtlasRegion);
-    sheet->atlas_cell =
-        g_platform_guard->temporary_buf_alloc(regions_bytes + ((size_t)pages * sizeof(Reddo2dAtlasPage)), args->owner);
+    const embed_word regions_bytes = (embed_word)frames * sizeof(Reddo2dAtlasRegion);
+    sheet->atlas_cell = g_platform_guard->temporary_buf_alloc(
+        regions_bytes + ((embed_word)pages * sizeof(Reddo2dAtlasPage)), args->owner);
     if (sheet->atlas_cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -157,7 +157,7 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
         return laid;
     }
     // the frames and the bones of a skeleton inside its bounds fit a size
-    const size_t bones = (size_t)frames * skeleton->count.bones * sizeof(Reddo2dBakeBone);
+    const embed_word bones = (embed_word)frames * skeleton->count.bones * sizeof(Reddo2dBakeBone);
     sheet->bones =
         ((args->bones != 0u) && (bones != 0u)) ? g_platform_guard->temporary_buf_alloc(bones, args->owner) : NULL;
     if ((args->bones != 0u) && (bones != 0u) && (sheet->bones == NULL))
@@ -167,8 +167,8 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
     // the outlines of a frame are a record for each `slot` and the vertices of its attachments, and fit a size
     sheet->outline_room = EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg, .skeleton_read = skeleton,
                                      .count_out = &sheet->outline_count);
-    const size_t records = (size_t)frames * sheet->outline_count * sizeof(Reddo2dBakeOutline);
-    const size_t places = (size_t)frames * 2u * sheet->outline_room * sizeof(float);
+    const embed_word records = (embed_word)frames * sheet->outline_count * sizeof(Reddo2dBakeOutline);
+    const embed_word places = (embed_word)frames * 2u * sheet->outline_room * sizeof(float);
     const int outlined = (args->bones != 0u) && (sheet->outline_count != 0u);
     sheet->outlines_cell = outlined ? g_platform_guard->temporary_buf_alloc(records + places + 8u, args->owner) : NULL;
     if (outlined && (sheet->outlines_cell == NULL))
@@ -178,7 +178,7 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
     sheet->outlines = (Reddo2dBakeOutline *)sheet->outlines_cell;
     // the records are whole words, and the vertices after them keep the alignment of a float
     sheet->places = outlined ? (float *)(void *)((unsigned char *)sheet->outlines_cell + records) : NULL;
-    const size_t images = (size_t)skeleton->count.attachments * sizeof(Reddo2dBakeImage);
+    const embed_word images = (embed_word)skeleton->count.attachments * sizeof(Reddo2dBakeImage);
     const int imaged = (args->bones != 0u) && (images != 0u);
     sheet->images = imaged ? g_platform_guard->temporary_buf_alloc(images, args->owner) : NULL;
     if (imaged && (sheet->images == NULL))

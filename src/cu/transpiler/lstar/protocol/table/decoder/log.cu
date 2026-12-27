@@ -23,9 +23,9 @@ static int log_record_joined(const QryRecord *record, unsigned long long *size)
     {
         return 0;
     }
-    // a record fits half a ring, whose bytes a size_t counts
+    // a record fits half a ring, whose bytes an embed_word counts
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_log + *size, .src = QRY_RECORD_BLOB(record),
-               .bytes = (size_t)record->blob_length);
+               .bytes = (embed_word)record->blob_length);
     *size += record->blob_length;
     return 1;
 }
@@ -74,7 +74,7 @@ static int log_put_line(CarrierPiece line, CarrierPiece *to, CarrierPiece *from,
 {
     CarrierPiece words[9];
     unsigned int count = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     CarrierPiece word;
     while ((count < 9u) && carrier_piece_next(line, ' ', &at, &word))
     {
@@ -82,7 +82,7 @@ static int log_put_line(CarrierPiece line, CarrierPiece *to, CarrierPiece *from,
         {
             return 0;
         }
-        for (size_t each = 0u; each < word.length; each += 1u)
+        for (embed_word each = 0u; each < word.length; each += 1u)
         {
             if (carrier_space(word.text[each]) || (word.text[each] == '\f') || (word.text[each] == '\v'))
             {
@@ -106,7 +106,7 @@ static int log_put_line(CarrierPiece line, CarrierPiece *to, CarrierPiece *from,
 }
 
 // the next line of `text` from `at`, its CR passed over: 1, or 0 past the last
-static int line_next(CarrierPiece text, size_t *at, CarrierPiece *line)
+static int line_next(CarrierPiece text, embed_word *at, CarrierPiece *line)
 {
     if (!carrier_piece_next(text, '\n', at, line))
     {
@@ -150,7 +150,7 @@ static int pairs_gathered(Decoding *decoding, CarrierPiece log, unsigned long lo
         return 0;
     }
     unsigned long long filled = 0ULL;
-    size_t at = 0u;
+    embed_word at = 0u;
     CarrierPiece line;
     while (line_next(log, &at, &line) && (filled < count))
     {
@@ -284,7 +284,7 @@ static void facts_read(Decoding *decoding, CarrierPiece line, LogState *state)
         VerbaLinea set_line = mmgr_line_over(set, sizeof(set));
         (void)mmgr_line_put_n(&set_line, words.word[at].text, words.word[at].length);
         mmgr_line_put(&set_line, "_coherence");
-        const size_t length = mmgr_line_finish(&set_line);
+        const embed_word length = mmgr_line_finish(&set_line);
         const unsigned int bit = decoder_name_bit(CarrierPiece{set, length});
         if ((bit & state->category_bits) != 0u)
         {
@@ -339,7 +339,7 @@ static void log_line_read(Decoding *decoding, CarrierPiece line, LogState *state
         if (last != NULL)
         {
             // the lines beneath the put above end where this line begins
-            last->block.length = (size_t)(line.text - last->block.text);
+            last->block.length = (embed_word)(line.text - last->block.text);
         }
         if (pair != NULL)
         {
@@ -363,7 +363,7 @@ static void log_line_read(Decoding *decoding, CarrierPiece line, LogState *state
 static void log_counted(CarrierPiece log, unsigned long long *puts, unsigned long long *case_sets,
                         unsigned long long *keys)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     CarrierPiece line;
     while (line_next(log, &at, &line))
     {
@@ -401,10 +401,10 @@ static int bridge_lines_read(Decoding *decoding, const char *klq)
         decoder_said(klq, " could not be read");
         return 0;
     }
-    // a file read whole is at max what a size_t counts. Explicit cast reads its bytes as the text that they are
-    const CarrierPiece text = {(const char *)bridge_bytes, (size_t)bridge_size};
+    // a file read whole is at max what an embed_word counts. Explicit cast reads its bytes as the text that they are
+    const CarrierPiece text = {(const char *)bridge_bytes, (embed_word)bridge_size};
     unsigned long long lines = 0ULL;
-    size_t at = 0u;
+    embed_word at = 0u;
     CarrierPiece line;
     while (line_next(text, &at, &line))
     {
@@ -448,8 +448,8 @@ int Decoding::log_read(const char *qry, const char *klq)
     {
         return 1;
     }
-    // Explicit cast reads the log's bytes as the text that they are, whose size a size_t counts
-    const CarrierPiece log = {(const char *)s_log, (size_t)joined_size};
+    // Explicit cast reads the log's bytes as the text that they are, whose size an embed_word counts
+    const CarrierPiece log = {(const char *)s_log, (embed_word)joined_size};
     unsigned long long put_room = 0ULL;
     unsigned long long case_room = 0ULL;
     unsigned long long key_room = 0ULL;
@@ -469,7 +469,7 @@ int Decoding::log_read(const char *qry, const char *klq)
     // the pairs the lower witness answered: a choice of a link of a third form the part answered alike or apart
     state.lower_flag = query_trace_flag(&trace, "lower");
     state.answer_flags = query_trace_flag(&trace, "alike") | query_trace_flag(&trace, "apart");
-    size_t at = 0u;
+    embed_word at = 0u;
     CarrierPiece line;
     while (line_next(log, &at, &line))
     {
@@ -479,7 +479,7 @@ int Decoding::log_read(const char *qry, const char *klq)
     {
         LoggedPut *const last = &puts[put_count - 1ULL];
         // the lines beneath the last put end at the log's end
-        last->block.length = (size_t)(log.text + log.length - last->block.text);
+        last->block.length = (embed_word)(log.text + log.length - last->block.text);
     }
     return 0;
 }
@@ -513,11 +513,11 @@ static int cases_valued(const Decoding *decoding, ConceptCased *cased)
         unsigned long long filled = 0ULL;
         for (unsigned long long set = 0ULL; set < decoding->case_set_count; set += 1ULL)
         {
-            size_t at = 0u;
+            embed_word at = 0u;
             CarrierPiece written;
             while (carrier_piece_next(decoding->case_sets[set], ' ', &at, &written))
             {
-                size_t cut = 0u;
+                embed_word cut = 0u;
                 CarrierPiece operand;
                 while (carrier_piece_next(written, ',', &cut, &operand))
                 {

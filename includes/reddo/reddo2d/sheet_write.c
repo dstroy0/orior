@@ -52,7 +52,7 @@ static void sheet_raster_written(SheetWrite *write, unsigned int page, unsigned 
         EMBED_CALL(reddo2d_png.bound, Reddo2dPngCfg, .width = raster->width, .height = raster->height);
     // the bound of a page is inside the bytes of a size, as the side of a page is
     unsigned char *const file =
-        (bound != 0ULL) ? g_platform_guard->temporary_buf_alloc((size_t)bound, args->owner) : NULL;
+        (bound != 0ULL) ? g_platform_guard->temporary_buf_alloc((embed_word)bound, args->owner) : NULL;
     if (file == NULL)
     {
         write->answer = REDDO2D_NO_CELL;

@@ -59,8 +59,8 @@ static void path_of(const char *relative, char *path)
 }
 
 // the text `text` of `length` bytes exported into the folder `out` of the check
-static unsigned int exported(const char *text, size_t length, const char *out, unsigned int form, unsigned int clean,
-                             unsigned int pack)
+static unsigned int exported(const char *text, embed_word length, const char *out, unsigned int form,
+                             unsigned int clean, unsigned int pack)
 {
     char folder[PATH_MAX_LEN];
     path_of(out, folder);
@@ -96,7 +96,7 @@ static int tables_exported(const char *text, unsigned int length, const char *ou
     }
     path_of("tables/hero.json", path);
     return went && platform_file_read(path, s_file, sizeof(s_file) - 1u, &own) && (own == size) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_file, .other = s_said, .bytes = (size_t)size) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_file, .other = s_said, .bytes = (embed_word)size) == 0);
 }
 
 // the file `relative` of the check read into the file of the check, 0 bytes for one that is not there
@@ -218,8 +218,8 @@ static void pack_checked(void)
     const int drawn =
         (bytes != 0ULL) && (EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = (const unsigned char *)s_file,
                                        .size = bytes, .raster_out = &page, .owner = g_view_owner) == REDDO2D_READ);
-    cli_check(drawn && (page.pixels[((size_t)red.y * page.width) + red.x] == 0xffff0000u) &&
-                  (page.pixels[((size_t)blue.y * page.width) + blue.x] == 0xff0000ffu),
+    cli_check(drawn && (page.pixels[((embed_word)red.y * page.width) + red.x] == 0xffff0000u) &&
+                  (page.pixels[((embed_word)blue.y * page.width) + blue.x] == 0xff0000ffu),
               "the page holds the pixels of each image at its place");
     if (page.pixels != NULL)
     {

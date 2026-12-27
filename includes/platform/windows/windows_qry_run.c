@@ -69,7 +69,7 @@ int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_l
                           unsigned long long size)
 {
     char path[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((length >= QRY_WRITER_TOP_MAX_LEN) || (name_length > QRY_NAME_MAX_LEN))
     {
         return 0;
@@ -194,7 +194,7 @@ void qry_member_unshared(QryShared *run)
     UnmapViewOfFile(run);
 }
 
-int qry_member_program(char *path, size_t room)
+int qry_member_program(char *path, embed_word room)
 {
     wchar_t wide[QRY_WIDE_MAX_LEN];
     const DWORD length = GetModuleFileNameW(NULL, wide, QRY_WIDE_MAX_LEN);

@@ -261,7 +261,7 @@ static void gif_pixels_taken(const GifCfg *args, Color *taken, int *errors)
         int *const read = here;
         here = below;
         below = read;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = below, .val = 0, .bytes = ((size_t)width + 2u) * sizeof(int));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = below, .val = 0, .bytes = ((embed_word)width + 2u) * sizeof(int));
     }
 }
 
@@ -382,9 +382,9 @@ static void gif_palette_made(GifWork *work, Color *colors, unsigned long long co
         const unsigned long long half = box->count / 2ULL;
         box->entry = work->palette_count;
         // each mean is at most 255
-        work->palette[box->entry] = FORMATS_RGB((unsigned int)((sums[2] + half) / box->count),
-                                                (unsigned int)((sums[1] + half) / box->count),
-                                                (unsigned int)((sums[0] + half) / box->count));
+        work->palette[box->entry] =
+            FORMATS_RGB((unsigned int)((sums[2] + half) / box->count), (unsigned int)((sums[1] + half) / box->count),
+                        (unsigned int)((sums[0] + half) / box->count));
         work->palette_count += 1u;
     }
 }
@@ -488,7 +488,7 @@ static void gif_indexes_put(const GifCfg *args, const GifWork *work, const Color
     const unsigned int row_errors = width + 2u;
     const int strength = (int)args->color_dither;
     int *here = errors;
-    int *below = errors + ((size_t)GIF_CHANNELS * row_errors);
+    int *below = errors + ((embed_word)GIF_CHANNELS * row_errors);
     for (unsigned int y = 0u; y < args->height; y += 1u)
     {
         const Color *const row = &taken[(unsigned long long)y * width];
@@ -511,15 +511,16 @@ static void gif_indexes_put(const GifCfg *args, const GifWork *work, const Color
             for (unsigned int axis = 0u; axis < GIF_CHANNELS; axis += 1u)
             {
                 // a channel is a byte, and an int holds it
-                wanted[axis] = gif_byte_held((int)gif_channel(row[x], axis) +
-                                             ((here[((size_t)axis * row_errors) + x + 1u] * strength) / GIF_SHARES));
+                wanted[axis] =
+                    gif_byte_held((int)gif_channel(row[x], axis) +
+                                  ((here[((embed_word)axis * row_errors) + x + 1u] * strength) / GIF_SHARES));
             }
             // each channel that the dither wants is 0 to 255
             const unsigned int entry = gif_entry_of(
                 work, FORMATS_RGB((unsigned int)wanted[2], (unsigned int)wanted[1], (unsigned int)wanted[0]));
             for (unsigned int axis = 0u; axis < GIF_CHANNELS; axis += 1u)
             {
-                const size_t place = (size_t)axis * row_errors;
+                const embed_word place = (embed_word)axis * row_errors;
                 gif_error_shared(here + place, below + place, x,
                                  wanted[axis] - (int)gif_channel(work->palette[entry], axis));
             }
@@ -529,7 +530,7 @@ static void gif_indexes_put(const GifCfg *args, const GifWork *work, const Color
         here = below;
         below = read;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = below, .val = 0,
-                   .bytes = (size_t)GIF_CHANNELS * row_errors * sizeof(int));
+                   .bytes = (embed_word)GIF_CHANNELS * row_errors * sizeof(int));
     }
 }
 
@@ -561,8 +562,9 @@ EMBED_INLINE void gif_code_put(GifData *data, unsigned int code, unsigned int wi
     }
 }
 
-// The `count` indexes at `indexes` put as LZW codes, from the codes of `first_bits` bits on. Each index is a step of the
-// longest string that the table holds. A reader adds each string one code later, and the width of a code follows that
+// The `count` indexes at `indexes` put as LZW codes, from the codes of `first_bits` bits on. Each index is a step of
+// the longest string that the table holds. A reader adds each string one code later, and the width of a code follows
+// that
 static void gif_codes_put(GifWork *work, GifData *data, const unsigned char *indexes, unsigned long long count,
                           unsigned int first_bits)
 {
@@ -641,11 +643,11 @@ static unsigned long long gif_frame_begun(const GifCfg *args, const GifWork *wor
     descriptor[9] = (unsigned char)(0x80u | (bits - 1u));
     unsigned char *const palette = descriptor + GIF_DESCRIPTOR_BYTES;
     const unsigned int places = 1u << bits;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = palette, .val = 0, .bytes = (size_t)GIF_CHANNELS * places);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = palette, .val = 0, .bytes = (embed_word)GIF_CHANNELS * places);
     for (unsigned int entry = 0u; entry < work->palette_count; entry += 1u)
     {
         const Color color = work->palette[entry];
-        unsigned char *const place = palette + ((size_t)GIF_CHANNELS * entry);
+        unsigned char *const place = palette + ((embed_word)GIF_CHANNELS * entry);
         // each channel is a byte
         place[0] = (unsigned char)RED_OF(color);
         place[1] = (unsigned char)GREEN_OF(color);

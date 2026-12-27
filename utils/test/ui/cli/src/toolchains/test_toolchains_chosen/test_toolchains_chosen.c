@@ -66,11 +66,9 @@ void test_a_chosen_folder_past_the_room_of_a_path_names_none(void)
                                 .bytes = s_json, .size = size));
     char folder[PATH_MAX_LEN + 1u];
     folder[PATH_MAX_LEN] = 'z';
-    const int fits =
-        EMBED_CALL(toolchains_id_folder.choose, ToolchainsIdFolderCfg, .id = "fits", .folder = folder);
+    const int fits = EMBED_CALL(toolchains_id_folder.choose, ToolchainsIdFolderCfg, .id = "fits", .folder = folder);
     const unsigned long long fit_length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = PATH_MAX_LEN});
-    const int long_one =
-        EMBED_CALL(toolchains_id_folder.choose, ToolchainsIdFolderCfg, .id = "long", .folder = folder);
+    const int long_one = EMBED_CALL(toolchains_id_folder.choose, ToolchainsIdFolderCfg, .id = "long", .folder = folder);
     unsigned int listed = 0u;
     EMBED_CALL(toolchains_context.chosen_each, ToolchainsContextCfg, .each_callback = chosen_counted,
                .context = &listed);
@@ -95,12 +93,12 @@ void test_a_read_the_cells_refuse_reports_no_chosen_folder(void)
     // the pool filled to the word, in cells of a mebibyte, then of a page, then of a word: every take after refuses
     for (unsigned int size = 0u; size < 3u; size += 1u)
     {
-        void *cell = g_platform_guard->persistent_buf_alloc((size_t)s_fill_sizes[size], g_checks_owner);
+        void *cell = g_platform_guard->persistent_buf_alloc((embed_word)s_fill_sizes[size], g_checks_owner);
         while ((cell != NULL) && (fills < FILLS_MAX))
         {
             s_fills[fills] = cell;
             fills += 1u;
-            cell = g_platform_guard->persistent_buf_alloc((size_t)s_fill_sizes[size], g_checks_owner);
+            cell = g_platform_guard->persistent_buf_alloc((embed_word)s_fill_sizes[size], g_checks_owner);
         }
     }
     EMBED_CALL(toolchains_context.chosen_each, ToolchainsContextCfg, .each_callback = chosen_counted,

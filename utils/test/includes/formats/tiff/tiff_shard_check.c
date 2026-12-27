@@ -115,7 +115,7 @@ static int check_sunk(void *context, unsigned long long at, const unsigned char 
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &sink->bytes[at], .src = bytes, .bytes = (size_t)count);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &sink->bytes[at], .src = bytes, .bytes = (embed_word)count);
     sink->end = ((at + count) > sink->end) ? (at + count) : sink->end;
     return 1;
 }
@@ -205,7 +205,7 @@ static int check_constant_written(const char *files, const char *out)
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_file[first], .bytes = (size_t)bytes, .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_file[first], .bytes = (embed_word)bytes, .val = 0);
     check_path(path, sizeof(path), out, "tiles16_constant");
     return platform_file_written(path, s_file, got);
 }
@@ -293,7 +293,7 @@ static void check_grid(const CheckCase *one, const char *path, const EngineInges
     check_line(one->name, "the tiles write the file back byte for byte",
                (written == (long long)s_file_bytes) && (s_sink.end == s_file_bytes) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_sink.bytes, .other = s_file,
-                               .bytes = (size_t)s_file_bytes) == 0));
+                               .bytes = (embed_word)s_file_bytes) == 0));
     check_line(one->name, "the crystals the record counts are the tiles that read their elements",
                (crystals != 0ULL) && (tiff_leaf_crystals(side, 0ULL) == crystals));
     if (one->made != 0u)
@@ -397,7 +397,7 @@ static void check_case(const CheckCase *one, const char *files, const char *out)
                (kept_filled == 0L) && (tiff_grid_working(&kept, 0ULL) == 0ULL) &&
                    (written == (long long)s_file_bytes) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_sink.bytes, .other = s_file,
-                               .bytes = (size_t)s_file_bytes) == 0));
+                               .bytes = (embed_word)s_file_bytes) == 0));
     check_side_release(&kept);
 }
 

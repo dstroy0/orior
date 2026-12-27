@@ -144,7 +144,7 @@ static int clean_same(const Reddo2dSkeleton *skeleton, const Reddo2dKey *one, co
     // a key of a folder has the order of its slots in its name, one byte for each
     int same = (one->timeline != REDDO2D_TIMELINE_FOLDER) ||
                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name,
-                           .bytes = (size_t)one->value[REDDO2D_FOLDER_COUNT]) == 0);
+                           .bytes = (embed_word)one->value[REDDO2D_FOLDER_COUNT]) == 0);
     for (unsigned int value = 0u; value < REDDO2D_KEY_VALUES; value += 1u)
     {
         same = same && (one->value[value] == other->value[value]);
@@ -295,7 +295,7 @@ static void clean_orders(CleanWalk *walk, unsigned int first, unsigned int end)
             last += 1u;
         }
         draw_order_made(places, slots, order);
-        const size_t bytes = (size_t)slots * sizeof(unsigned int);
+        const embed_word bytes = (embed_word)slots * sizeof(unsigned int);
         const int gone =
             begins && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = order, .other = kept, .bytes = bytes) == 0);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk->gone[at], .val = gone ? 1u : 0u, .bytes = last - at);
@@ -404,7 +404,8 @@ int reddo2d_dopesheet_cleaned(const Reddo2dDopesheetCfg *args)
     Reddo2dSkeleton *const skeleton = args->skeleton;
     unsigned long long every[REDDO2D_ANIMATIONS / 64u];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = every, .val = 0xffu, .bytes = sizeof(every));
-    unsigned char *const gone = g_platform_guard->temporary_buf_alloc((size_t)skeleton->count.keys + 1u, args->owner);
+    unsigned char *const gone =
+        g_platform_guard->temporary_buf_alloc((embed_word)skeleton->count.keys + 1u, args->owner);
     if (gone == NULL)
     {
         return 0;

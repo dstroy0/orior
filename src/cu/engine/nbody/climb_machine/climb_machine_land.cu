@@ -385,7 +385,7 @@ int machine_filled(void *cell, unsigned long long words, unsigned int value)
     return machine_launched();
 }
 
-int machine_grow(void **host, void **device, size_t bytes)
+int machine_grow(void **host, void **device, embed_word bytes)
 {
     platform_cell_released(*host, platform_place_g_program_owner);
     machine_cell_given(device);

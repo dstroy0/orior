@@ -134,7 +134,7 @@ unsigned int skeleton_read_pose_outlined(const SkeletonReadCfg *args)
         const unsigned int images = editor->head.images;
         Reddo2dBakeImage *const cell =
             (images != 0u)
-                ? g_platform_guard->temporary_buf_alloc((size_t)images * sizeof(Reddo2dBakeImage), g_skeleton_owner)
+                ? g_platform_guard->temporary_buf_alloc((embed_word)images * sizeof(Reddo2dBakeImage), g_skeleton_owner)
                 : NULL;
         const int held = (cell != NULL) && EMBED_CALL(r2d_sheets.images, CliServersSheetsCfg, .path = editor->path,
                                                       .images_out = cell, .count = images);

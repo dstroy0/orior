@@ -202,9 +202,9 @@ EMBED_INLINE int cmake_word(const ExecutablesScanCtx *args)
     while (at < end)
     {
         // the white space before the word, then the word
-        at += cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = TEXT_WHITE});
+        at += cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (embed_word)(end - at), .other = TEXT_WHITE});
         const char *const stop =
-            at + cellul.span_not(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = TEXT_WHITE});
+            at + cellul.span_not(&(CatenaFinitaCfg){.src = at, .cap = (embed_word)(end - at), .other = TEXT_WHITE});
         if (stop == at)
         {
             return 0;

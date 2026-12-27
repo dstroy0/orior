@@ -44,11 +44,11 @@
 //   4. the device's sums of each run equal the host's;
 //   5. the records are written out.
 
+#include "../../../includes/base/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../includes/base/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
@@ -644,7 +644,7 @@ int program_main(int count, char **arguments)
     for (unsigned int which = 0u; ok && (which < 2u); which += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = left[which], .src = &pooled_row[which * runs + 1ULL],
-                   .bytes = (size_t)(shuffles * sizeof(StageWhole)));
+                   .bytes = (embed_word)(shuffles * sizeof(StageWhole)));
         left_count[which] = shuffles;
     }
     while (ok && ((left_count[0] > 1ULL) || (left_count[1] > 1ULL)) && (rounds < SUFFIX_ROUNDS_MAX))

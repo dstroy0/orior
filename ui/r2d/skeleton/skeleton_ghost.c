@@ -145,10 +145,10 @@ static void ghost_moved(const R2dSkeletonGhostSettings *settings, const R2dSkele
     *y = -(int)arith_round_f32(ghost->distance * settings->sliders[R2D_SKELETON_GHOST_OFFSETS + 1u]);
 }
 
-size_t r2d_skeleton_ghost_laid(const R2dSkeletonGhostCfg *args)
+embed_word r2d_skeleton_ghost_laid(const R2dSkeletonGhostCfg *args)
 {
     int box[4] = {0, 0, 0, 0};
-    size_t most = 0u;
+    embed_word most = 0u;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const R2dSkeletonGhost *const ghost = &args->ghosts[at];
@@ -162,7 +162,7 @@ size_t r2d_skeleton_ghost_laid(const R2dSkeletonGhostCfg *args)
         const int foot = top + (int)ghost->sheet.height;
         const int pixels =
             (ghost->images != R2D_SKELETON_GHOST_NONE) || (ghost->outline == R2D_SKELETON_GHOST_SILHOUETTE);
-        const size_t size = (size_t)ghost->sheet.width * ghost->sheet.height;
+        const embed_word size = (embed_word)ghost->sheet.width * ghost->sheet.height;
         if (pixels && (size != 0u))
         {
             const int first = most == 0u;
@@ -191,7 +191,7 @@ static Color ghost_edge(Color own, Color beside, Color light)
 static void ghost_edge_row(const R2dSkeletonGhostPixels *pixels, unsigned int row, const Color *clear, Color light,
                            Color *out)
 {
-    const Color *const own = pixels->pixels + ((size_t)row * pixels->pitch);
+    const Color *const own = pixels->pixels + ((embed_word)row * pixels->pitch);
     const Color *const over = (row != 0u) ? (own - pixels->pitch) : clear;
     const Color *const under = ((row + 1u) < pixels->height) ? (own + pixels->pitch) : clear;
     const unsigned int last = pixels->width - 1u;
@@ -223,16 +223,16 @@ void r2d_skeleton_ghost_put(const R2dSkeletonGhostCfg *args)
     }
     const Color dark = (ghost->images == R2D_SKELETON_GHOST_SOLID) ? (ghost->color >> 8u) : COMPOSITOR_DARK_NONE;
     // the box of the layer has room for each ghost, which thus starts inside it
-    const size_t left = (size_t)(x + pixels->x - layer->x);
-    const size_t top = (size_t)(y + pixels->y - layer->y);
+    const embed_word left = (embed_word)(x + pixels->x - layer->x);
+    const embed_word top = (embed_word)(y + pixels->y - layer->y);
     for (unsigned int row = 0u; (pixels->width != 0u) && (row < pixels->height); row += 1u)
     {
         Color *const target = layer->pixels + ((top + row) * layer->width) + left;
         if (ghost->images != R2D_SKELETON_GHOST_NONE)
         {
             EMBED_CALL(compositor_blend.row, CompositorBlendCfg, .target = target,
-                       .source = pixels->pixels + ((size_t)row * pixels->pitch), .count = pixels->width, .light = light,
-                       .dark = dark, .mode = COMPOSITOR_NORMAL);
+                       .source = pixels->pixels + ((embed_word)row * pixels->pitch), .count = pixels->width,
+                       .light = light, .dark = dark, .mode = COMPOSITOR_NORMAL);
         }
         if (ghost->outline == R2D_SKELETON_GHOST_SILHOUETTE)
         {

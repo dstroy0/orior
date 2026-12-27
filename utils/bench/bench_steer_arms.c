@@ -8,11 +8,11 @@
 
 #define ARMS_MAX 5u
 
-static void build_field(embed_u8 *corpus, size_t length)
+static void build_field(embed_u8 *corpus, embed_word length)
 {
     embed_u32 state = 2463534242u;
 
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         state ^= state << 13;
         state ^= state >> 17;
@@ -68,9 +68,9 @@ static const char *mask_name(MaskType type)
     }
 }
 
-static void build_mask(embed_u8 *alive, size_t alignments, MaskType type)
+static void build_mask(embed_u8 *alive, embed_word alignments, MaskType type)
 {
-    for (size_t at = 0u; at < alignments; at += 1u)
+    for (embed_word at = 0u; at < alignments; at += 1u)
     {
         switch (type)
         {
@@ -102,7 +102,7 @@ int program_main(int argc, char **argv)
     int failed = 0;
 
     const OriorSteerEngine *arms[ARMS_MAX];
-    size_t arm_count = 0u;
+    embed_word arm_count = 0u;
     arms[arm_count] = orior_steer_portable_engine();
     arm_count += 1u;
 
@@ -227,7 +227,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(output_line, "  arms present:");
         platform_line_out_ended();
     }
-    for (size_t which = 0u; which < arm_count; which += 1u)
+    for (embed_word which = 0u; which < arm_count; which += 1u)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, " ");
@@ -241,8 +241,8 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    const size_t lengths[] = {1u, 2u, 31u, 32u, 33u, 63u, 64u, 65u, 1000u, 65536u};
-    const size_t length_count = sizeof(lengths) / sizeof(lengths[0]);
+    const embed_word lengths[] = {1u, 2u, 31u, 32u, 33u, 63u, 64u, 65u, 1000u, 65536u};
+    const embed_word length_count = sizeof(lengths) / sizeof(lengths[0]);
 
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -260,27 +260,27 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    for (size_t which_length = 0u; which_length < length_count; which_length += 1u)
+    for (embed_word which_length = 0u; which_length < length_count; which_length += 1u)
     {
-        const size_t alignments = lengths[which_length];
+        const embed_word alignments = lengths[which_length];
 
         for (unsigned int which_mask = 0u; which_mask < 4u; which_mask += 1u)
         {
             build_mask(alive, alignments, (MaskType)which_mask);
 
-            const size_t offsets[] = {0u, 7u};
+            const embed_word offsets[] = {0u, 7u};
             for (unsigned int which_offset = 0u; which_offset < 2u; which_offset += 1u)
             {
-                const size_t offset = offsets[which_offset];
+                const embed_word offset = offsets[which_offset];
                 const embed_u8 wanted = corpus[offset];
 
-                const size_t want =
+                const embed_word want =
                     arms[0]->count(corpus, alignments, alive, wanted, offset, platform_place_g_program_owner);
                 int agreed = 1;
-                for (size_t which_arm = 1u; which_arm < arm_count; which_arm += 1u)
+                for (embed_word which_arm = 1u; which_arm < arm_count; which_arm += 1u)
                 {
-                    const size_t got = arms[which_arm]->count(corpus, alignments, alive, wanted, offset,
-                                                              platform_place_g_program_owner);
+                    const embed_word got = arms[which_arm]->count(corpus, alignments, alive, wanted, offset,
+                                                                  platform_place_g_program_owner);
                     if (got != want)
                     {
                         {
@@ -357,14 +357,14 @@ int program_main(int argc, char **argv)
     }
 
     build_mask(alive, ARMS_CORPUS, MASK_ALL_ALIVE);
-    const size_t passes = 200u;
+    const embed_word passes = 200u;
     double portable_seconds = 0.0;
 
-    for (size_t which = 0u; which < arm_count; which += 1u)
+    for (embed_word which = 0u; which < arm_count; which += 1u)
     {
-        volatile size_t sink = 0u;
+        volatile embed_word sink = 0u;
         const unsigned long long opened = platform_clock_ns();
-        for (size_t pass = 0u; pass < passes; pass += 1u)
+        for (embed_word pass = 0u; pass < passes; pass += 1u)
         {
             sink += arms[which]->count(corpus, ARMS_CORPUS - 8u, alive, corpus[0], 0u, platform_place_g_program_owner);
         }

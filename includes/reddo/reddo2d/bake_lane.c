@@ -76,7 +76,7 @@ static Bake *lane_laid(const Bake *bake, unsigned char *cell, const unsigned lon
         next += parts[at];
     }
     // the parts of a lane are parts of the cell of the bake, which a size holds
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (size_t)(next - cell));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (embed_word)(next - cell));
     Bake *const own = (Bake *)(void *)place[0];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = own, .src = bake, .bytes = sizeof(Bake));
     own->held_args = *bake->args;
@@ -220,12 +220,12 @@ static unsigned int lanes_lent(Bake *bake, LanePass *pass)
     const unsigned long long bytes = lane_measured(bake, parts);
     const unsigned long long room = parts[LANE_PARTS_OWN];
     unsigned char *cell = g_platform_guard->temporary_buf_alloc(
-        (size_t)(room + (bytes * (unsigned long long)(pass->count - 1u))), bake->args->owner);
+        (embed_word)(room + (bytes * (unsigned long long)(pass->count - 1u))), bake->args->owner);
     while ((cell == NULL) && (pass->count > 1u))
     {
         pass->count -= 1u;
-        cell = g_platform_guard->temporary_buf_alloc((size_t)(room + (bytes * (unsigned long long)(pass->count - 1u))),
-                                                     bake->args->owner);
+        cell = g_platform_guard->temporary_buf_alloc(
+            (embed_word)(room + (bytes * (unsigned long long)(pass->count - 1u))), bake->args->owner);
     }
     if (cell == NULL)
     {
@@ -234,7 +234,7 @@ static unsigned int lanes_lent(Bake *bake, LanePass *pass)
     Bake *lanes[BAKE_LANES] = {bake};
     for (unsigned int at = 1u; at < pass->count; at += 1u)
     {
-        lanes[at] = lane_laid(bake, cell + (size_t)(room + (bytes * (at - 1u))), parts);
+        lanes[at] = lane_laid(bake, cell + (embed_word)(room + (bytes * (at - 1u))), parts);
     }
     bake->room = cell;
     const unsigned int answer = lanes_ran(lanes, pass);
@@ -255,11 +255,11 @@ unsigned int bake_lanes_ran(Bake *bake, unsigned int (*run)(Bake *bake, const Ba
     {
         // The paints of all the lanes take cells at the same time, and fewer lanes take fewer. Thus the pass runs again
         // on half of them, from a clear frame
-        const size_t pixels = (size_t)bake->width * bake->height;
+        const embed_word pixels = (embed_word)bake->width * bake->height;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->frame.pixels, .val = 0u, .bytes = pixels * sizeof(Color));
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->layer.pixels, .val = 0u, .bytes = pixels * sizeof(Color));
         // the cover of a clip is a part of the cell of the bake, which a size holds
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover, .val = 0u, .bytes = (size_t)bake->measure->parts[3]);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover, .val = 0u, .bytes = (embed_word)bake->measure->parts[3]);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->reach, .val = 0u, .bytes = sizeof(bake->reach));
         bake_companions_begun(bake);
         *bake->args->refused_out = 0u;

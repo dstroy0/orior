@@ -11,9 +11,9 @@
 // alone holds: the opening and close of the lane, its states, its memory. That form costs what the schedule model of
 // the lane gives a form that it does not name. The program writes the set as a krep KCS file and reads it back whole.
 // It removes the file where the two differ.
+#include "../../../includes/base/error_frame/error_note.h"
 #include "../../../includes/file_defs/krep/krep.h"
 #include "../../../includes/platform/platform.h"
-#include "../../../includes/base/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "crc.h"
 #include "memoria_operor/memoria_operor.h"
@@ -24,13 +24,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int vhdl_construction_set_text_order(const char *left, const char *right, size_t cap)
+static inline int vhdl_construction_set_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -56,7 +56,7 @@ struct ConstructionForm
 };
 
 // the `length` bytes at `bytes` copied into `out`, terminated: 1 where they fit
-static int construction_copied(const char *bytes, size_t length, char *out, size_t room)
+static int construction_copied(const char *bytes, embed_word length, char *out, embed_word room)
 {
     VerbaLinea line = mmgr_line_over(out, room);
     (void)mmgr_line_put_n(&line, bytes, length);
@@ -65,11 +65,11 @@ static int construction_copied(const char *bytes, size_t length, char *out, size
 
 // The form of the line at `line`, `length` bytes, into `form`, where the line is `form <name> <parameter>... = <text>`.
 // 1 where it is such a line and each name fits its bytes
-static int construction_line(const char *line, size_t length, ConstructionForm *form)
+static int construction_line(const char *line, embed_word length, ConstructionForm *form)
 {
     const char *const found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = length, .byte = '=');
     // the equals sign lies inside the line, at or past its start
-    const size_t equals = ((found != NULL) && (found < (line + length))) ? (size_t)(found - line) : length;
+    const embed_word equals = ((found != NULL) && (found < (line + length))) ? (embed_word)(found - line) : length;
     // the program resident is an entity of its own around the lane, not a form a state contains
     const int resident = (length >= 18u) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line,
                                                         .other = "form program_unit ", .bytes = 18u) == 0);
@@ -81,13 +81,14 @@ static int construction_line(const char *line, size_t length, ConstructionForm *
     EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = sizeof(*form), .val = 0);
     int named = 0;
     int fits = 1;
-    size_t word = 5u;
+    embed_word word = 5u;
     while (word < equals)
     {
         // the word up to its space, inside the bytes before the equals sign
-        const size_t stop = (word < equals) ? word + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &line[word],
-                                                                .cap = equals - word, .other = " ")
-                                            : word;
+        const embed_word stop = (word < equals)
+                                    ? word + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &line[word],
+                                                        .cap = equals - word, .other = " ")
+                                    : word;
         if ((stop > word) && (named == 0))
         {
             fits = fits && construction_copied(&line[word], stop - word, form->name, sizeof(form->name));
@@ -116,7 +117,7 @@ static void construction_forms(const char *path, PlatformArray *forms)
     if (file != NULL)
     {
         char block[4096];
-        size_t read = platform_file_read_items(block, 1u, sizeof(block), file);
+        embed_word read = platform_file_read_items(block, 1u, sizeof(block), file);
         while (read != 0u)
         {
             (void)mmgr_line_put_n(&text.line, block, read);
@@ -125,27 +126,27 @@ static void construction_forms(const char *path, PlatformArray *forms)
         platform_file_close(file);
     }
     const char *const bytes = platform_text_bytes(&text);
-    const size_t size = (size_t)platform_text_size(&text);
+    const embed_word size = (embed_word)platform_text_size(&text);
     // the lines counted first, the most forms that the file can give, so that the forms take their one cell
     unsigned long long lines = 0ULL;
-    size_t count_at = 0u;
+    embed_word count_at = 0u;
     while (count_at < size)
     {
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[count_at], .cap = size - count_at, .byte = '\n');
         // a line ends at or past its start
-        count_at = ((newline != NULL) ? (size_t)(newline - bytes) : size) + 1u;
+        count_at = ((newline != NULL) ? (embed_word)(newline - bytes) : size) + 1u;
         lines += 1ULL;
     }
     (void)platform_array_counted(forms, lines);
     (void)platform_array_counted(forms, 0ULL);
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < size)
     {
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[at], .cap = size - at, .byte = '\n');
         // a line ends at or past its start
-        const size_t end = (newline != NULL) ? (size_t)(newline - bytes) : size;
+        const embed_word end = (newline != NULL) ? (embed_word)(newline - bytes) : size;
         ConstructionForm form;
         if (construction_line(&bytes[at], end - at, &form) != 0)
         {
@@ -195,7 +196,7 @@ static int construction_write(const char *path, const char *bytes, unsigned long
 }
 
 // the file `name` in the folder `work` into `path`, `room` bytes of it
-static const char *construction_path(const char *work, const char *name, char *path, size_t room)
+static const char *construction_path(const char *work, const char *name, char *path, embed_word room)
 {
     VerbaLinea line = mmgr_line_over(path, room);
     mmgr_line_put(&line, work);
@@ -437,9 +438,9 @@ static int construction_table(const char *path, const PlatformArray *costs, Plat
     const char *const names = (name_bytes != 0ULL) ? platform_text_bytes(names_text) : "";
     const unsigned long long name_words = (name_bytes + 7ULL) / 8ULL;
     const unsigned long long word_count = costs->count + name_words;
-    unsigned long long *const words =
-        (unsigned long long *)platform_cell_cleared((word_count != 0ULL) ? word_count : 1ULL, sizeof(unsigned long long),
-                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const words = (unsigned long long *)platform_cell_cleared(
+        (word_count != 0ULL) ? word_count : 1ULL, sizeof(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     if ((words == NULL) || (names == NULL))
     {
         platform_cell_released(words, platform_place_g_program_owner);
@@ -448,13 +449,13 @@ static int construction_table(const char *path, const PlatformArray *costs, Plat
     if (costs->count != 0ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = words, .src = costs->cell,
-                   .bytes = (size_t)(costs->count * sizeof(unsigned long long)));
+                   .bytes = (embed_word)(costs->count * sizeof(unsigned long long)));
     }
     for (unsigned long long at = 0ULL; at < name_bytes; at += 1ULL)
     {
         words[costs->count + (at / 8ULL)] |= (unsigned long long)(unsigned char)names[at] << (8u * (at % 8ULL));
     }
-    const KrepFormTable table = {costs->count, name_words, crc_words(CRC_TABLE, words, (size_t)word_count), words};
+    const KrepFormTable table = {costs->count, name_words, crc_words(CRC_TABLE, words, (embed_word)word_count), words};
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     KrepFormTable back;
@@ -463,7 +464,7 @@ static int construction_table(const char *path, const PlatformArray *costs, Plat
     const int same = read && (back.forms == table.forms) && (back.name_words == table.name_words) &&
                      (back.crc == table.crc) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back.words, .other = table.words,
-                                 .bytes = (size_t)(word_count * sizeof(unsigned long long))) == 0);
+                                 .bytes = (embed_word)(word_count * sizeof(unsigned long long))) == 0);
     if (read)
     {
         krep_forms_release(&back);

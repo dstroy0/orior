@@ -26,7 +26,7 @@ void query_print(const QueryTextCtx *args)
     {
         static char s_line[QUERY_LINE_MAX_LEN + 1u];
         const unsigned long long copied_len = (length < QUERY_LINE_MAX_LEN) ? length : QUERY_LINE_MAX_LEN;
-        memor.cpy(&(MemoriaCfg){.dst = s_line, .src = args->text, .bytes = (size_t)copied_len});
+        memor.cpy(&(MemoriaCfg){.dst = s_line, .src = args->text, .bytes = (embed_word)copied_len});
         s_line[copied_len] = '\n';
         qry_member_append(s_console, s_line, copied_len + 1ULL, QRY_ORDINARY);
     }
@@ -248,7 +248,7 @@ int query_leave_alloc(const QueryLoopsErrMsgWordsCountInputCfg *args)
         }
         memor.move_down(&(MemoriaCfg){.dst = &args->words_read[at],
                                       .src = &args->words_read[at + 2u],
-                                      .bytes = (size_t)(*count - at - 2u) * sizeof(args->words_read[0])});
+                                      .bytes = (embed_word)(*count - at - 2u) * sizeof(args->words_read[0])});
         *count -= 2u;
         *supplied = 1;
         return 1;
@@ -279,7 +279,7 @@ int query_run(const QueryCfg *args)
     s_context.sink = sink;
     s_context.prompter = query_terminal();
     unsigned int word_count = (count < QUERY_WORDS_MAX) ? count : QUERY_WORDS_MAX;
-    memor.cpy(&(MemoriaCfg){.dst = s_words, .src = words, .bytes = (size_t)word_count * sizeof(words[0])});
+    memor.cpy(&(MemoriaCfg){.dst = s_words, .src = words, .bytes = (embed_word)word_count * sizeof(words[0])});
     int supplied = 0;
     QueryLeave leave = QUERY_LEAVE_ALL;
     int code = -1;

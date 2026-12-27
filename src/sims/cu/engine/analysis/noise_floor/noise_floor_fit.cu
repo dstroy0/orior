@@ -359,15 +359,15 @@ int program_main(int argc, char **argv)
     sim_open(&results, line_buffer);
     mmgr_line_put(&results.line, "  the noise floor, measured on the camera law with the answer known\n");
 
-    FloorStream *const streams = (FloorStream *)platform_cell_taken(
-        (unsigned long long)(FLOOR_STREAMS * sizeof(FloorStream)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    unsigned int *const lengths = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(FLOOR_STREAMS * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    unsigned int *const regenerated = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(FLOOR_STREAMS * sizeof(unsigned int)), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    FloorStream *const streams =
+        (FloorStream *)platform_cell_taken((unsigned long long)(FLOOR_STREAMS * sizeof(FloorStream)),
+                                           (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const lengths =
+        (unsigned int *)platform_cell_taken((unsigned long long)(FLOOR_STREAMS * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const regenerated =
+        (unsigned int *)platform_cell_taken((unsigned long long)(FLOOR_STREAMS * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (streams != NULL) && (lengths != NULL) && (regenerated != NULL);
     sim_check(&results, ok, "stream buffers");
 
@@ -418,7 +418,7 @@ int program_main(int argc, char **argv)
     sim_flush(&results);
 
     unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken((unsigned long long)((size_t)lanes_count * sizeof(unsigned short)),
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lanes_count * sizeof(unsigned short)),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     unsigned int *device_signal = NULL;

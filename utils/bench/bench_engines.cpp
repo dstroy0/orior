@@ -196,7 +196,7 @@ void probe_legacy_dependence(const embed_u32 *midstate, embed_u32 remaining_merk
     mmgr_line_put(platform_line_out(), "  Does the legacy output depend on the nonce?\n");
     mmgr_line_put(platform_line_out(), "----------------------------------------------------------------\n");
 
-    for (size_t index = 0u; index < (sizeof(probes) / sizeof(probes[0])); index += 1u)
+    for (embed_word index = 0u; index < (sizeof(probes) / sizeof(probes[0])); index += 1u)
     {
         const embed_u32 distance = legacy_distance_for_nonce(midstate, remaining_merkle, timestamp, probes[index]);
         mmgr_line_put(platform_line_out(), "    nonce ");
@@ -249,7 +249,7 @@ void probe_legacy_dependence(const embed_u32 *midstate, embed_u32 remaining_merk
  * @param[in] offset Byte offset of the field.
  * @return           The number the four bytes encode.
  */
-embed_u32 header_field_value(const embed_u8 *header, size_t offset)
+embed_u32 header_field_value(const embed_u8 *header, embed_word offset)
 {
     return (embed_u32)header[offset] | ((embed_u32)header[offset + 1u] << 8) | ((embed_u32)header[offset + 2u] << 16) |
            ((embed_u32)header[offset + 3u] << 24);

@@ -13,30 +13,33 @@
 // floors. Its crystal is the level-4 lows and every high, in Mallat order. It is the boundary between the tower and its
 // inverse. The test reads all of it there, and not from an end.
 //
-// The coordinates: the test writes arbitrary crystals onto the boundary. T^-1 then T gives each of them back exactly. The
-// boundary is a whole coordinate chart of Z^n.
+// The coordinates: the test writes arbitrary crystals onto the boundary. T^-1 then T gives each of them back exactly.
+// The boundary is a whole coordinate chart of Z^n.
 //
-// The precision: a flip of input bit b moves a crystal coefficient only at bit b - 3L and above. For b >= 3L the move is
-// exactly 2^b times a column of M, the rational matrix of T. The 2-adic valuations of M give the range of each band: 3l
-// for the lows at level l, and 3l - 2 for its highs. The same rule bounds T^-1 to the range L + 2.
+// The precision: a flip of input bit b moves a crystal coefficient only at bit b - 3L and above. For b >= 3L the move
+// is exactly 2^b times a column of M, the rational matrix of T. The 2-adic valuations of M give the range of each band:
+// 3l for the lows at level l, and 3l - 2 for its highs. The same rule bounds T^-1 to the range L + 2.
 //
-// What goes through T: a constant that the test adds to every sample lands on the lows of the crystal alone. A vector in
-// 2^(3L) Z^n lands as M times it. Negation and a product with 2 do not go through.
+// What goes through T: a constant that the test adds to every sample lands on the lows of the crystal alone. A vector
+// in 2^(3L) Z^n lands as M times it. Negation and a product with 2 do not go through.
 //
 // The identity of the structure of a lane comes from T and null permutations of its own samples. The crystal heap of
-// every structured lane is below the heaps of all its shuffles. Noise is below them no more often than 1 / (draws + 1) allows.
+// every structured lane is below the heaps of all its shuffles. Noise is below them no more often than 1 / (draws + 1)
+// allows.
 //
-// The heap and the ring at every floor of T then T^-1: the heap mirrors exactly. The ring is ring_0 + n + 2(n - n / 2^l)
-// at floor l >= 1. The linear forms of keymath give every register at level l, low and high, w + l + 1 bits. The mirror of
-// that floor is one bit wider for each wrapped low. The pinch of the heap at the crystal orders a ramp, a ramp +-8, a ramp
+// The heap and the ring at every floor of T then T^-1: the heap mirrors exactly. The ring is ring_0 + n + 2(n - n /
+// 2^l) at floor l >= 1. The linear forms of keymath give every register at level l, low and high, w + l + 1 bits. The
+// mirror of that floor is one bit wider for each wrapped low. The pinch of the heap at the crystal orders a ramp, a
+// ramp +-8, a ramp
 // +-1024 and noise.
 //
-// The top projection x -> x / 2^k toward zero is the other end of the window from the 2-adic projection. Nested quotients
-// commute with it. It never reverses a comparison, and the 8-bit wrap reverses many. A sum through it is off by at max one.
+// The top projection x -> x / 2^k toward zero is the other end of the window from the 2-adic projection. Nested
+// quotients commute with it. It never reverses a comparison, and the 8-bit wrap reverses many. A sum through it is off
+// by at max one.
 //
-// The count that each crystal preserves: on a 4-sample tower the test runs every input quantum at level w + 3. T and T^-1
-// send exactly as many onto every output quantum at level w. That is the Haar measure on Z_2^n. det M and det M^-1 are +-1
-// exactly. The test proves it modulo primes past the bound of Hadamard, which gives the volume on R^n.
+// The count that each crystal preserves: on a 4-sample tower the test runs every input quantum at level w + 3. T and
+// T^-1 send exactly as many onto every output quantum at level w. That is the Haar measure on Z_2^n. det M and det M^-1
+// are +-1 exactly. The test proves it modulo primes past the bound of Hadamard, which gives the volume on R^n.
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
@@ -103,8 +106,8 @@ typedef struct
     unsigned int output_count;
 } BoundaryProgram;
 
-// The registers of a tower. low[l] is the band at level l, and low[0] is the samples. The crystal is in Mallat order: the
-// level-L lows, then the highs of levels L, L - 1, ..., 1. The highs of level l lie at [n / 2^l, n / 2^(l - 1))
+// The registers of a tower. low[l] is the band at level l, and low[0] is the samples. The crystal is in Mallat order:
+// the level-L lows, then the highs of levels L, L - 1, ..., 1. The highs of level l lie at [n / 2^l, n / 2^(l - 1))
 typedef struct
 {
     unsigned int low[BOUNDARY_TEST_LEVELS + 1u][BOUNDARY_TEST_SAMPLES];
@@ -131,14 +134,15 @@ static void boundary_check(BoundaryResults *results, int passed, const char *wha
 static void boundary_hundredths(VerbaLinea *line, unsigned long long top, unsigned long long bottom);
 
 static unsigned int boundary_append(BoundaryProgram *program, EngineRecordOperation operation, unsigned int left,
-                             unsigned int right);
+                                    unsigned int right);
 
 static void boundary_output(BoundaryProgram *program, unsigned int step);
 
 static void boundary_forward(BoundaryProgram *program, BoundaryTower *tower, unsigned int samples, unsigned int levels);
 
 static void boundary_inverse(BoundaryProgram *program, const unsigned int *crystal, const BoundaryTower *twin,
-                      const EngineRecordKey *twin_key, BoundaryTower *back, unsigned int samples, unsigned int levels);
+                             const EngineRecordKey *twin_key, BoundaryTower *back, unsigned int samples,
+                             unsigned int levels);
 
 static void boundary_host_forward(const long long *samples, long long *crystal);
 
@@ -150,8 +154,8 @@ static int boundary_valuation(long long value);
 
 static int boundary_row_range(const long long (*matrix)[BOUNDARY_TEST_SAMPLES], unsigned int output);
 
-static int boundary_encode(const BoundaryProgram *program, unsigned int count, unsigned int fields, EngineRecordKey *key,
-                    EngineError *error);
+static int boundary_encode(const BoundaryProgram *program, unsigned int count, unsigned int fields,
+                           EngineRecordKey *key, EngineError *error);
 
 // Sets the count pass of the test. In the count pass the loads and the runs on the device take no cell. The test then
 // declares boundary_counted, the bytes of the largest cell that one of them takes
@@ -164,7 +168,7 @@ static int boundary_load(const BoundaryProgram *program, unsigned int fields, Bo
 static void boundary_free(BoundaryLoaded *loaded);
 
 static int boundary_run(BoundaryLoaded *loaded, const unsigned int *atoms, unsigned int count, unsigned int *host_out,
-                 unsigned int *device_out);
+                        unsigned int *device_out);
 
 static unsigned int boundary_word(long long value);
 
@@ -175,8 +179,8 @@ static long long boundary_read(const unsigned int *record, const DeviceRecordSte
 static int boundary_narrow_enough(const BoundaryLoaded *loaded, const BoundaryProgram *program);
 
 static void boundary_precision(BoundaryResults *results, BoundaryLoaded *loaded, const BoundaryProgram *program,
-                        BoundaryMap map, const long long (*matrix)[BOUNDARY_TEST_SAMPLES], unsigned int bound,
-                        int readback, const char *name, int *range_seen);
+                               BoundaryMap map, const long long (*matrix)[BOUNDARY_TEST_SAMPLES], unsigned int bound,
+                               int readback, const char *name, int *range_seen);
 
 static void boundary_bands(BoundaryResults *results);
 
@@ -217,10 +221,11 @@ static void boundary_volume(BoundaryResults *results);
 
 static const unsigned int s_boundary_moduli[BOUNDARY_TEST_CODE_MODULI] = {2053u, 2063u, 2069u, 2081u};
 
-static unsigned int boundary_code_garner(BoundaryProgram *program, const unsigned int *residue, const unsigned int *chosen,
-                                  unsigned int count);
+static unsigned int boundary_code_garner(BoundaryProgram *program, const unsigned int *residue,
+                                         const unsigned int *chosen, unsigned int count);
 
-static unsigned int boundary_code_outside(BoundaryProgram *program, unsigned int value, unsigned int range, unsigned int zero);
+static unsigned int boundary_code_outside(BoundaryProgram *program, unsigned int value, unsigned int range,
+                                          unsigned int zero);
 
 // 2^RANGE times T's matrix and T^-1's, column i the image of 2^RANGE e_i: [output][input]
 static long long s_boundary_forward_matrix[BOUNDARY_TEST_SAMPLES][BOUNDARY_TEST_SAMPLES];
@@ -387,39 +392,35 @@ static void boundary_redundant(BoundaryResults *results)
     const unsigned int decoder_lanes = BOUNDARY_TEST_CODE_TYPES * coefficients;
     const unsigned int inverse_lanes = 2u * crystals;
     unsigned int *const samples = (unsigned int *)platform_cell_cleared(
-        (size_t)crystals * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)crystals * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const crystal = (long long *)platform_cell_cleared(
-        (size_t)coefficients, sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const encoder_host =
-        (unsigned int *)platform_cell_cleared((size_t)crystals * encoder_loaded.layout.out_limbs, sizeof(unsigned int),
-                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const encoder_device =
-        (unsigned int *)platform_cell_cleared((size_t)crystals * encoder_loaded.layout.out_limbs, sizeof(unsigned int),
-                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const words =
-        (unsigned int *)platform_cell_cleared((size_t)decoder_lanes * BOUNDARY_TEST_CODE_MODULI, sizeof(unsigned int),
-                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)coefficients, sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const encoder_host = (unsigned int *)platform_cell_cleared(
+        (embed_word)crystals * encoder_loaded.layout.out_limbs, sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const encoder_device = (unsigned int *)platform_cell_cleared(
+        (embed_word)crystals * encoder_loaded.layout.out_limbs, sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const words = (unsigned int *)platform_cell_cleared(
+        (embed_word)decoder_lanes * BOUNDARY_TEST_CODE_MODULI, sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     // which residues each decoder lane corrupted, one bit a modulus
     unsigned char *const hit = (unsigned char *)platform_cell_cleared(
         decoder_lanes, sizeof(unsigned char), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const decoder_host =
-        (unsigned int *)platform_cell_cleared((size_t)decoder_lanes * decoder_loaded.layout.out_limbs,
-                                              sizeof(unsigned int), platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
-    unsigned int *const decoder_device =
-        (unsigned int *)platform_cell_cleared((size_t)decoder_lanes * decoder_loaded.layout.out_limbs,
-                                              sizeof(unsigned int), platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
+    unsigned int *const decoder_host = (unsigned int *)platform_cell_cleared(
+        (embed_word)decoder_lanes * decoder_loaded.layout.out_limbs, sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const decoder_device = (unsigned int *)platform_cell_cleared(
+        (embed_word)decoder_lanes * decoder_loaded.layout.out_limbs, sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const rebuilt = (unsigned int *)platform_cell_cleared(
-        (size_t)inverse_lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const inverse_host =
-        (unsigned int *)platform_cell_cleared((size_t)inverse_lanes * inverse_loaded.layout.out_limbs,
-                                              sizeof(unsigned int), platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
-    unsigned int *const inverse_device =
-        (unsigned int *)platform_cell_cleared((size_t)inverse_lanes * inverse_loaded.layout.out_limbs,
-                                              sizeof(unsigned int), platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
+        (embed_word)inverse_lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const inverse_host = (unsigned int *)platform_cell_cleared(
+        (embed_word)inverse_lanes * inverse_loaded.layout.out_limbs, sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const inverse_device = (unsigned int *)platform_cell_cleared(
+        (embed_word)inverse_lanes * inverse_loaded.layout.out_limbs, sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers = (samples != NULL) && (crystal != NULL) && (encoder_host != NULL) && (encoder_device != NULL) &&
                         (words != NULL) && (hit != NULL) && (decoder_host != NULL) && (decoder_device != NULL) &&
                         (rebuilt != NULL) && (inverse_host != NULL) && (inverse_device != NULL);
@@ -441,13 +442,13 @@ static void boundary_redundant(BoundaryResults *results)
         long long in[BOUNDARY_TEST_SAMPLES];
         for (unsigned int at = 0u; at < n; at += 1u)
         {
-            in[at] = boundary_field(samples[((size_t)lane * n) + at]);
+            in[at] = boundary_field(samples[((embed_word)lane * n) + at]);
         }
-        boundary_host_forward(in, &crystal[(size_t)lane * n]);
-        const unsigned int *const record = &encoder_device[(size_t)lane * encoder_loaded.layout.out_limbs];
+        boundary_host_forward(in, &crystal[(embed_word)lane * n]);
+        const unsigned int *const record = &encoder_device[(embed_word)lane * encoder_loaded.layout.out_limbs];
         for (unsigned int at = 0u; at < n; at += 1u)
         {
-            const long long value = crystal[((size_t)lane * n) + at];
+            const long long value = crystal[((embed_word)lane * n) + at];
             in_range += ((value >= -shift) && (value < shift)) ? 1u : 0u;
             int right = 1;
             for (unsigned int modulus = 0u; modulus < BOUNDARY_TEST_CODE_MODULI; modulus += 1u)
@@ -459,7 +460,7 @@ static void boundary_redundant(BoundaryResults *results)
                 // the types share the clean residues, which a corruption then changes; a residue is below 2^12
                 for (unsigned int type = 0u; type < BOUNDARY_TEST_CODE_TYPES; type += 1u)
                 {
-                    const size_t place = ((size_t)type * coefficients) + ((size_t)lane * n) + at;
+                    const embed_word place = ((embed_word)type * coefficients) + ((embed_word)lane * n) + at;
                     words[(place * BOUNDARY_TEST_CODE_MODULI) + modulus] = (unsigned int)read;
                 }
             }
@@ -473,7 +474,7 @@ static void boundary_redundant(BoundaryResults *results)
     {
         for (unsigned int at = 0u; at < coefficients; at += 1u)
         {
-            const size_t place = ((size_t)type * coefficients) + at;
+            const embed_word place = ((embed_word)type * coefficients) + at;
             if ((boundary_random() & 1u) == 0u)
             {
                 continue;
@@ -506,7 +507,7 @@ static void boundary_redundant(BoundaryResults *results)
     {
         const unsigned int type = lane / coefficients;
         const long long value = crystal[lane % coefficients];
-        const unsigned int *const record = &decoder_device[(size_t)lane * decoder_loaded.layout.out_limbs];
+        const unsigned int *const record = &decoder_device[(embed_word)lane * decoder_loaded.layout.out_limbs];
         const DeviceRecordStep *const steps = decoder_loaded.layout.step_table;
         const long long plain_value = boundary_read(record, &steps[decoder->outputs[0]]);
         const long long syndrome = boundary_read(record, &steps[decoder->outputs[1]]);
@@ -543,9 +544,10 @@ static void boundary_redundant(BoundaryResults *results)
     unsigned int plain_right = 0u;
     for (unsigned int lane = 0u; (inverted != 0) && (lane < crystals); lane += 1u)
     {
-        const unsigned int *const corrected_record = &inverse_device[(size_t)lane * inverse_loaded.layout.out_limbs];
+        const unsigned int *const corrected_record =
+            &inverse_device[(embed_word)lane * inverse_loaded.layout.out_limbs];
         const unsigned int *const plain_record =
-            &inverse_device[(size_t)(crystals + lane) * inverse_loaded.layout.out_limbs];
+            &inverse_device[(embed_word)(crystals + lane) * inverse_loaded.layout.out_limbs];
         long long plain_crystal[BOUNDARY_TEST_SAMPLES];
         long long plain_samples[BOUNDARY_TEST_SAMPLES];
         // an information residue struck in any of the lane's coefficients moves its crystal
@@ -562,7 +564,7 @@ static void boundary_redundant(BoundaryResults *results)
         for (unsigned int at = 0u; at < n; at += 1u)
         {
             const DeviceRecordStep *const step = &inverse_loaded.layout.step_table[inverse->outputs[at]];
-            const long long original = boundary_field(samples[((size_t)lane * n) + at]);
+            const long long original = boundary_field(samples[((embed_word)lane * n) + at]);
             const long long plain_sample = boundary_read(plain_record, step);
             same = same && (boundary_read(corrected_record, step) == original);
             mapped = mapped && (plain_sample == plain_samples[at]);
@@ -707,7 +709,7 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = BOUNDARY_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)BOUNDARY_TEST_LINE, platform_place_g_program_owner,
+    results.line.out = (char *)platform_cell_taken((embed_word)BOUNDARY_TEST_LINE, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
@@ -719,8 +721,8 @@ int program_main(int count, char **arguments)
     unsigned int chosen = 0u;
     for (unsigned int part = 0u; (every == 0) && (part < BOUNDARY_TEST_PARTS); part += 1u)
     {
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_boundary_parts[part].name,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_boundary_parts[part].name,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR);
         for (const char *at = named; at != NULL;
              at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ','))
         {
@@ -829,7 +831,7 @@ static void boundary_hundredths(VerbaLinea *line, unsigned long long top, unsign
 }
 
 static unsigned int boundary_append(BoundaryProgram *program, EngineRecordOperation operation, unsigned int left,
-                             unsigned int right)
+                                    unsigned int right)
 {
     if (program->count >= BOUNDARY_TEST_STEPS)
     {
@@ -863,9 +865,9 @@ static unsigned int boundary_floor_shift(BoundaryProgram *program, unsigned int 
     return boundary_append(program, ENGINE_RECORD_EXACT_QUOTIENT, difference, power);
 }
 
-// T over the registers of the samples in tower->low[0], `samples` of them over `levels` levels. Each level splits its band
-// into highs d_j = x_(2j+1) - floor((x_2j + x_(2j+2)) / 2). Its lows are s_i = x_2i + floor((d_(i-1) + d_i + 2) / 4). The
-// edges repeat their neighbor, as tower_*.cu does
+// T over the registers of the samples in tower->low[0], `samples` of them over `levels` levels. Each level splits its
+// band into highs d_j = x_(2j+1) - floor((x_2j + x_(2j+2)) / 2). Its lows are s_i = x_2i + floor((d_(i-1) + d_i + 2) /
+// 4). The edges repeat their neighbor, as tower_*.cu does
 static void boundary_forward(BoundaryProgram *program, BoundaryTower *tower, unsigned int samples, unsigned int levels)
 {
     unsigned int count = samples;
@@ -914,11 +916,12 @@ static unsigned int boundary_mirror(BoundaryProgram *program, unsigned int value
     return boundary_append(program, ENGINE_RECORD_WRAP, value, twin_key->term[twin->low[level][at]].bits + 1u);
 }
 
-// T^-1 from the registers of a crystal, `samples` of them over `levels` levels, level by level from the boundary out. Each
-// level gives x_2i = s_i - floor((d_(i-1) + d_i + 2) / 4). Then x_(2j+1) = d_j + floor((x_2j + x_(2j+2)) / 2). back->low[l]
-// represents the band that the call makes again at level l
+// T^-1 from the registers of a crystal, `samples` of them over `levels` levels, level by level from the boundary out.
+// Each level gives x_2i = s_i - floor((d_(i-1) + d_i + 2) / 4). Then x_(2j+1) = d_j + floor((x_2j + x_(2j+2)) / 2).
+// back->low[l] represents the band that the call makes again at level l
 static void boundary_inverse(BoundaryProgram *program, const unsigned int *crystal, const BoundaryTower *twin,
-                      const EngineRecordKey *twin_key, BoundaryTower *back, unsigned int samples, unsigned int levels)
+                             const EngineRecordKey *twin_key, BoundaryTower *back, unsigned int samples,
+                             unsigned int levels)
 {
     unsigned int count = samples >> levels;
     for (unsigned int i = 0u; i < count; i += 1u)
@@ -987,7 +990,7 @@ static void boundary_host_forward(const long long *samples, long long *crystal)
         }
         count = lows;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = crystal, .src = band, .bytes = (size_t)count * sizeof(long long));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = crystal, .src = band, .bytes = (embed_word)count * sizeof(long long));
 }
 
 // the host's T^-1 on long long
@@ -995,7 +998,7 @@ static void boundary_host_inverse(const long long *crystal, long long *samples)
 {
     long long band[BOUNDARY_TEST_SAMPLES];
     unsigned int count = BOUNDARY_TEST_SAMPLES >> BOUNDARY_TEST_LEVELS;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = band, .src = crystal, .bytes = (size_t)count * sizeof(long long));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = band, .src = crystal, .bytes = (embed_word)count * sizeof(long long));
     for (unsigned int level = BOUNDARY_TEST_LEVELS; level >= 1u; level -= 1u)
     {
         const long long *const high = &crystal[count];
@@ -1064,8 +1067,8 @@ static int boundary_row_range(const long long (*matrix)[BOUNDARY_TEST_SAMPLES], 
     return range;
 }
 
-static int boundary_encode(const BoundaryProgram *program, unsigned int count, unsigned int fields, EngineRecordKey *key,
-                    EngineError *error)
+static int boundary_encode(const BoundaryProgram *program, unsigned int count, unsigned int fields,
+                           EngineRecordKey *key, EngineError *error)
 {
     unsigned int field_bits[BOUNDARY_TEST_SAMPLES];
     for (unsigned int at = 0u; at < fields; at += 1u)
@@ -1146,7 +1149,7 @@ static void boundary_free(BoundaryLoaded *loaded)
 // run a loaded program over `count` atoms on the host and on the device; 1 where both ran and their records agree
 // word for word
 static int boundary_run(BoundaryLoaded *loaded, const unsigned int *atoms, unsigned int count, unsigned int *host_out,
-                 unsigned int *device_out)
+                        unsigned int *device_out)
 {
     const unsigned int in_limbs = loaded->layout.in_limbs[0];
     const unsigned int out_limbs = loaded->layout.out_limbs;
@@ -1163,31 +1166,31 @@ static int boundary_run(BoundaryLoaded *loaded, const unsigned int *atoms, unsig
         if (host_ran != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_out, .src = host_out,
-                       .bytes = (size_t)count * out_limbs * sizeof(unsigned int));
+                       .bytes = (embed_word)count * out_limbs * sizeof(unsigned int));
         }
         return host_ran;
     }
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
-    int ok = (platform_device_room_taken((size_t)count * in_limbs * sizeof(unsigned int),
+    int ok = (platform_device_room_taken((embed_word)count * in_limbs * sizeof(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
-             (platform_device_room_taken((size_t)count * out_limbs * sizeof(unsigned int),
+             (platform_device_room_taken((embed_word)count * out_limbs * sizeof(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_record)) &&
-             (platform_device_crossed_into(device_atoms, atoms, (size_t)count * in_limbs * sizeof(unsigned int)));
+             (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
             loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
             &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
-        ok = ok &&
-             (platform_device_crossed_out(device_out, device_record, (size_t)count * out_limbs * sizeof(unsigned int)));
+        ok = ok && (platform_device_crossed_out(device_out, device_record,
+                                                (embed_word)count * out_limbs * sizeof(unsigned int)));
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
     platform_device_given(device_record, platform_place_g_program_owner);
     return (host_ran != 0) && (ok != 0) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                       .bytes = (size_t)count * out_limbs * sizeof(unsigned int)) == 0);
+                       .bytes = (embed_word)count * out_limbs * sizeof(unsigned int)) == 0);
 }
 
 // a field's word: the value's low 24 bits of two's complement
@@ -1238,18 +1241,18 @@ static int boundary_narrow_enough(const BoundaryLoaded *loaded, const BoundaryPr
 // also equal the host's map, and with readback the next n outputs must return the inputs. The greatest reach met
 // comes back in range_seen.
 static void boundary_precision(BoundaryResults *results, BoundaryLoaded *loaded, const BoundaryProgram *program,
-                        BoundaryMap map, const long long (*matrix)[BOUNDARY_TEST_SAMPLES], unsigned int bound,
-                        int readback, const char *name, int *range_seen)
+                               BoundaryMap map, const long long (*matrix)[BOUNDARY_TEST_SAMPLES], unsigned int bound,
+                               int readback, const char *name, int *range_seen)
 {
     const unsigned int n = BOUNDARY_TEST_SAMPLES;
     const unsigned int lanes = 2u * BOUNDARY_TEST_PAIRS;
     const unsigned int out_limbs = loaded->layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const flip_at = (unsigned int *)platform_cell_cleared(
         BOUNDARY_TEST_PAIRS, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const flip_bit = (unsigned int *)platform_cell_cleared(
@@ -1258,8 +1261,8 @@ static void boundary_precision(BoundaryResults *results, BoundaryLoaded *loaded,
         (atoms != NULL) && (host_out != NULL) && (device_out != NULL) && (flip_at != NULL) && (flip_bit != NULL);
     for (unsigned int pair = 0u; (buffers != 0) && (pair < BOUNDARY_TEST_PAIRS); pair += 1u)
     {
-        unsigned int *const base = &atoms[(size_t)(2u * pair) * n];
-        unsigned int *const moved = &atoms[(size_t)((2u * pair) + 1u) * n];
+        unsigned int *const base = &atoms[(embed_word)(2u * pair) * n];
+        unsigned int *const moved = &atoms[(embed_word)((2u * pair) + 1u) * n];
         for (unsigned int at = 0u; at < n; at += 1u)
         {
             base[at] = boundary_random() & ((1u << BOUNDARY_TEST_FIELD_BITS) - 1u);
@@ -1285,12 +1288,12 @@ static void boundary_precision(BoundaryResults *results, BoundaryLoaded *loaded,
         for (unsigned int side = 0u; side < 2u; side += 1u)
         {
             const unsigned int lane = (2u * pair) + side;
-            const unsigned int *const record = &device_out[(size_t)lane * out_limbs];
+            const unsigned int *const record = &device_out[(embed_word)lane * out_limbs];
             long long in[BOUNDARY_TEST_SAMPLES];
             long long expected[BOUNDARY_TEST_SAMPLES];
             for (unsigned int at = 0u; at < n; at += 1u)
             {
-                in[at] = boundary_field(atoms[((size_t)lane * n) + at]);
+                in[at] = boundary_field(atoms[((embed_word)lane * n) + at]);
             }
             map(in, expected);
             int equal = 1;
@@ -1311,7 +1314,7 @@ static void boundary_precision(BoundaryResults *results, BoundaryLoaded *loaded,
         const unsigned int input = flip_at[pair];
         const unsigned int bit = flip_bit[pair];
         // a set bit cleared moves the value down by 2^b, a clear bit set moves it up
-        const long long sign = (((atoms[((size_t)(2u * pair) * n) + input] >> bit) & 1u) != 0u) ? -1LL : 1LL;
+        const long long sign = (((atoms[((embed_word)(2u * pair) * n) + input] >> bit) & 1u) != 0u) ? -1LL : 1LL;
         const int in_law = bit >= BOUNDARY_TEST_RANGE;
         int law = 1;
         int within = 1;
@@ -1537,9 +1540,9 @@ static void boundary_read_off(BoundaryResults *results)
     platform_cell_released(tower, platform_place_g_program_owner);
 }
 
-// What goes through T, one type for each quarter of the pairs. A constant c that the test adds to every sample must move
-// only the lows of the crystal, each by c. A vector 2^(3L) z must move the crystal by M z exactly. The test counts the
-// pairs where negation and a product with 2 go through
+// What goes through T, one type for each quarter of the pairs. A constant c that the test adds to every sample must
+// move only the lows of the crystal, each by c. A vector 2^(3L) z must move the crystal by M z exactly. The test counts
+// the pairs where negation and a product with 2 go through
 static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, const BoundaryProgram *program)
 {
     const unsigned int n = BOUNDARY_TEST_SAMPLES;
@@ -1547,13 +1550,14 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
     const unsigned int lanes = 2u * BOUNDARY_TEST_PAIRS;
     const unsigned int out_limbs = loaded->layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    long long *const added = (long long *)platform_cell_cleared(
-        (size_t)BOUNDARY_TEST_PAIRS * n, sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    long long *const added =
+        (long long *)platform_cell_cleared((embed_word)BOUNDARY_TEST_PAIRS * n, sizeof(long long),
+                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL) && (added != NULL);
     for (unsigned int pair = 0u; (buffers != 0) && (pair < BOUNDARY_TEST_PAIRS); pair += 1u)
     {
@@ -1567,13 +1571,13 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
             long long moved = base;
             if (type == 0u)
             {
-                added[((size_t)pair * n) + at] = constant;
+                added[((embed_word)pair * n) + at] = constant;
                 moved = base + constant;
             }
             else if (type == 1u)
             {
                 const long long lattice = (long long)(boundary_random() & 0xFFu) - 128LL;
-                added[((size_t)pair * n) + at] = lattice;
+                added[((embed_word)pair * n) + at] = lattice;
                 moved = base + (lattice * (1LL << BOUNDARY_TEST_RANGE));
             }
             else if (type == 2u)
@@ -1584,8 +1588,8 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
             {
                 moved = 2LL * base;
             }
-            atoms[((size_t)(2u * pair) * n) + at] = boundary_word(base);
-            atoms[((size_t)((2u * pair) + 1u) * n) + at] = boundary_word(moved);
+            atoms[((embed_word)(2u * pair) * n) + at] = boundary_word(base);
+            atoms[((embed_word)((2u * pair) + 1u) * n) + at] = boundary_word(moved);
         }
     }
     const int ran = (buffers != 0) && (boundary_run(loaded, atoms, lanes, host_out, device_out) != 0);
@@ -1593,8 +1597,8 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
     for (unsigned int pair = 0u; (ran != 0) && (pair < BOUNDARY_TEST_PAIRS); pair += 1u)
     {
         const unsigned int type = pair % 4u;
-        const unsigned int *const base = &device_out[(size_t)(2u * pair) * out_limbs];
-        const unsigned int *const moved = &device_out[(size_t)((2u * pair) + 1u) * out_limbs];
+        const unsigned int *const base = &device_out[(embed_word)(2u * pair) * out_limbs];
+        const unsigned int *const moved = &device_out[(embed_word)((2u * pair) + 1u) * out_limbs];
         int passes = 1;
         for (unsigned int at = 0u; at < n; at += 1u)
         {
@@ -1604,14 +1608,14 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
             long long expected = 0LL;
             if (type == 0u)
             {
-                expected = before + ((at < lows) ? added[(size_t)pair * n] : 0LL);
+                expected = before + ((at < lows) ? added[(embed_word)pair * n] : 0LL);
             }
             else if (type == 1u)
             {
                 expected = before;
                 for (unsigned int input = 0u; input < n; input += 1u)
                 {
-                    expected += s_boundary_forward_matrix[at][input] * added[((size_t)pair * n) + input];
+                    expected += s_boundary_forward_matrix[at][input] * added[((embed_word)pair * n) + input];
                 }
             }
             else if (type == 2u)
@@ -1683,13 +1687,13 @@ static unsigned int boundary_heap(long long value)
 }
 
 // The identity of the structure of a lane, by T and null permutations of the input of T. The test draws
-// BOUNDARY_TEST_IDENTITY_DRAWS keyed shuffles of the samples of each lane. A shuffle preserves every value. The heap of the
-// samples is thus the same on every draw, and T preserves the count exactly (det M = 1, Haar measure). Whatever the heap of
-// the crystal distinguishes is the arrangement alone.
+// BOUNDARY_TEST_IDENTITY_DRAWS keyed shuffles of the samples of each lane. A shuffle preserves every value. The heap of
+// the samples is thus the same on every draw, and T preserves the count exactly (det M = 1, Haar measure). Whatever the
+// heap of the crystal distinguishes is the arrangement alone.
 //
 // The test identifies a lane when the heap of its crystal is below that of every draw. With no arrangement to find, the
-// lane and its draws are exchangeable. The probability of an identity is then at max 1/(draws + 1), as in the null of the
-// period (A12).
+// lane and its draws are exchangeable. The probability of an identity is then at max 1/(draws + 1), as in the null of
+// the period (A12).
 static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, const BoundaryProgram *program)
 {
     const unsigned int n = BOUNDARY_TEST_SAMPLES;
@@ -1697,20 +1701,21 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
     const unsigned int lanes = BOUNDARY_TEST_CLASSES * BOUNDARY_TEST_IDENTITY_BASES * group;
     const unsigned int out_limbs = loaded->layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
     for (unsigned int first = 0u; (buffers != 0) && (first < lanes); first += group)
     {
-        unsigned int *const own = &atoms[(size_t)first * n];
+        unsigned int *const own = &atoms[(embed_word)first * n];
         boundary_class_fill(own, first / (BOUNDARY_TEST_IDENTITY_BASES * group));
         for (unsigned int draw = 1u; draw < group; draw += 1u)
         {
-            unsigned int *const shuffled = &atoms[(size_t)(first + draw) * n];
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled, .src = own, .bytes = (size_t)n * sizeof(unsigned int));
+            unsigned int *const shuffled = &atoms[(embed_word)(first + draw) * n];
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled, .src = own,
+                       .bytes = (embed_word)n * sizeof(unsigned int));
             // Fisher-Yates from the top: each place swaps with one at or below it
             for (unsigned int at = n - 1u; at >= 1u; at -= 1u)
             {
@@ -1726,8 +1731,8 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
     unsigned long long own_heap[BOUNDARY_TEST_CLASSES] = {0ULL, 0ULL, 0ULL, 0ULL};
     unsigned long long null_heap[BOUNDARY_TEST_CLASSES] = {0ULL, 0ULL, 0ULL, 0ULL};
     int unchanged = 1;
-    // The crystal is a one-to-one identity of its samples. The crystal of a draw equals that of the lane exactly when the
-    // shuffle moved no value. Every draw that moved one must change the crystal
+    // The crystal is a one-to-one identity of its samples. The crystal of a draw equals that of the lane exactly when
+    // the shuffle moved no value. Every draw that moved one must change the crystal
     unsigned int draws_fixed = 0u;
     unsigned int draws_one_to_one = 0u;
     for (unsigned int first = 0u; (ran != 0) && (first < lanes); first += group)
@@ -1742,9 +1747,9 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
             samples[member] = 0ULL;
             for (unsigned int at = 0u; at < n; at += 1u)
             {
-                crystal[member] += boundary_heap(boundary_read(&device_out[(size_t)lane * out_limbs],
+                crystal[member] += boundary_heap(boundary_read(&device_out[(embed_word)lane * out_limbs],
                                                                &loaded->layout.step_table[program->outputs[at]]));
-                samples[member] += boundary_heap(boundary_field(atoms[((size_t)lane * n) + at]));
+                samples[member] += boundary_heap(boundary_field(atoms[((embed_word)lane * n) + at]));
             }
             unchanged = unchanged && (samples[member] == samples[0]);
         }
@@ -1753,15 +1758,16 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
         {
             below = below && (crystal[0] < crystal[draw]);
             null_heap[type] += crystal[draw];
-            const int same_samples =
-                EMBED_CALL(memor.cmp, MemoriaCfg, .src = &atoms[(size_t)first * n],
-                           .other = &atoms[(size_t)(first + draw) * n], .bytes = (size_t)n * sizeof(unsigned int)) == 0;
+            const int same_samples = EMBED_CALL(memor.cmp, MemoriaCfg, .src = &atoms[(embed_word)first * n],
+                                                .other = &atoms[(embed_word)(first + draw) * n],
+                                                .bytes = (embed_word)n * sizeof(unsigned int)) == 0;
             int same_crystal = 1;
             for (unsigned int at = 0u; at < n; at += 1u)
             {
                 const DeviceRecordStep *const step = &loaded->layout.step_table[program->outputs[at]];
-                same_crystal = same_crystal && (boundary_read(&device_out[(size_t)first * out_limbs], step) ==
-                                                boundary_read(&device_out[(size_t)(first + draw) * out_limbs], step));
+                same_crystal =
+                    same_crystal && (boundary_read(&device_out[(embed_word)first * out_limbs], step) ==
+                                     boundary_read(&device_out[(embed_word)(first + draw) * out_limbs], step));
             }
             draws_fixed += (same_samples != 0) ? 1u : 0u;
             draws_one_to_one += (same_samples == same_crystal) ? 1u : 0u;
@@ -1803,8 +1809,9 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
                    "a null permutation preserves every value: the samples' heap is the same on every draw");
     boundary_check(results, draws_one_to_one == draws_total,
                    "the crystal is a one-to-one identity: T(pi x) = T(x) exactly when pi x = x");
-    // The test does not require an identity of each structured lane. A shallow ramp under +-1024 is mostly noise, and its
-    // shuffles have little arrangement to destroy. The null bounds the rate, and each structured class must be far past it
+    // The test does not require an identity of each structured lane. A shallow ramp under +-1024 is mostly noise, and
+    // its shuffles have little arrangement to destroy. The null bounds the rate, and each structured class must be far
+    // past it
     boundary_check(results,
                    ((double)identified[0] > ceiling) && ((double)identified[1] > ceiling) &&
                        ((double)identified[2] > ceiling),
@@ -1840,8 +1847,8 @@ static unsigned int boundary_floor_registers(const BoundaryTower *tower, const B
     return count;
 }
 
-// T then T^-1 with the mirror wraps, with the registers of every floor as an output. The widths of the encoding give the
-// ring. The values of the device give the heap, for each floor and each class
+// T then T^-1 with the mirror wraps, with the registers of every floor as an output. The widths of the encoding give
+// the ring. The values of the device give the heap, for each floor and each class
 static void boundary_floors(BoundaryResults *results)
 {
     BoundaryProgram *const program = (BoundaryProgram *)platform_cell_cleared(
@@ -1912,15 +1919,15 @@ static void boundary_floors(BoundaryResults *results)
     const unsigned int lanes = BOUNDARY_TEST_CLASSES * BOUNDARY_TEST_CLASS_LANES;
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * n, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers = (place != NULL) && (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
     for (unsigned int lane = 0u; (buffers != 0) && (lane < lanes); lane += 1u)
     {
-        boundary_class_fill(&atoms[(size_t)lane * n], lane / BOUNDARY_TEST_CLASS_LANES);
+        boundary_class_fill(&atoms[(embed_word)lane * n], lane / BOUNDARY_TEST_CLASS_LANES);
     }
     const int ran = (buffers != 0) && (boundary_run(&loaded, atoms, lanes, host_out, device_out) != 0);
     const int narrow = boundary_narrow_enough(&loaded, program);
@@ -1943,7 +1950,7 @@ static void boundary_floors(BoundaryResults *results)
     unsigned int within = 0u;
     for (unsigned int lane = 0u; (ran != 0) && (narrow != 0) && (lane < lanes); lane += 1u)
     {
-        const unsigned int *const record = &device_out[(size_t)lane * out_limbs];
+        const unsigned int *const record = &device_out[(embed_word)lane * out_limbs];
         unsigned long long lane_heap[BOUNDARY_TEST_FLOORS];
         int fits = 1;
         for (unsigned int floor = 0u; floor < BOUNDARY_TEST_FLOORS; floor += 1u)
@@ -1968,7 +1975,7 @@ static void boundary_floors(BoundaryResults *results)
         for (unsigned int at = 0u; at < n; at += 1u)
         {
             const long long value = boundary_read(record, &loaded.layout.step_table[back->low[0][at]]);
-            samples = samples && (value == boundary_field(atoms[((size_t)lane * n) + at]));
+            samples = samples && (value == boundary_field(atoms[((embed_word)lane * n) + at]));
         }
         mirrored += (mirror != 0) ? 1u : 0u;
         rebuilt += (samples != 0) ? 1u : 0u;
@@ -2058,9 +2065,9 @@ static void boundary_floors(BoundaryResults *results)
     boundary_free(&loaded);
 }
 
-// The top projection x -> x / 2^k toward zero, against the wrap of the 2-adic projection. It is the quotient of the machine
-// by a power of two. Nested quotients by 2^k and by c commute, and a comparison through it never reverses. A sum through it
-// is off by at max one. The test counts the pairs where the 8-bit wrap reverses the comparison
+// The top projection x -> x / 2^k toward zero, against the wrap of the 2-adic projection. It is the quotient of the
+// machine by a power of two. Nested quotients by 2^k and by c commute, and a comparison through it never reverses. A
+// sum through it is off by at max one. The test counts the pairs where the 8-bit wrap reverses the comparison
 static void boundary_top(BoundaryResults *results)
 {
     const unsigned int shifts[BOUNDARY_TEST_TOP_SETTINGS] = {3u, 7u, 5u};
@@ -2113,11 +2120,13 @@ static void boundary_top(BoundaryResults *results)
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
         unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            (embed_word)lanes * 2u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const host_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const device_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
         for (unsigned int word = 0u; (buffers != 0) && (word < (2u * lanes)); word += 1u)
         {
@@ -2127,7 +2136,7 @@ static void boundary_top(BoundaryResults *results)
         ran_all = ran_all && ran && boundary_narrow_enough(&loaded, program);
         for (unsigned int lane = 0u; (ran != 0) && (lane < lanes); lane += 1u)
         {
-            const unsigned int *const record = &device_out[(size_t)lane * out_limbs];
+            const unsigned int *const record = &device_out[(embed_word)lane * out_limbs];
             long long value[7];
             for (unsigned int at = 0u; at < 7u; at += 1u)
             {
@@ -2174,11 +2183,11 @@ static void boundary_top(BoundaryResults *results)
 
 // Counts, primes, determinants and codes
 
-// The Haar measure by a count, on a tower of 4 samples and one level, whose range each way is 3 bits. Every input quantum
-// at level w + 3 runs through the map, and the test counts the output quantum of each at level w. The low w bits of the map
-// read only the low w + 3 bits of the inputs, and the map on quanta is thus well defined. A map that preserves Haar measure
-// sends exactly 2^(4 . 3) input quanta onto every output quantum, from any window of representatives. T runs where
-// `inverse` is 0 and T^-1 where it is 1, each a part of its own
+// The Haar measure by a count, on a tower of 4 samples and one level, whose range each way is 3 bits. Every input
+// quantum at level w + 3 runs through the map, and the test counts the output quantum of each at level w. The low w
+// bits of the map read only the low w + 3 bits of the inputs, and the map on quanta is thus well defined. A map that
+// preserves Haar measure sends exactly 2^(4 . 3) input quanta onto every output quantum, from any window of
+// representatives. T runs where `inverse` is 0 and T^-1 where it is 1, each a part of its own
 static void boundary_counted(BoundaryResults *results, unsigned int inverse)
 {
     const unsigned int samples = BOUNDARY_TEST_COUNT_SAMPLES;
@@ -2235,13 +2244,13 @@ static void boundary_counted(BoundaryResults *results, unsigned int inverse)
                 // representatives from [0, 2^(w+3)) or from [-2^(w+2), 2^(w+2))
                 const long long window = (shifted == 0u) ? 0LL : -(1LL << (digit - 1u));
                 unsigned int *const atoms =
-                    (unsigned int *)platform_cell_cleared((size_t)lanes * samples, sizeof(unsigned int),
+                    (unsigned int *)platform_cell_cleared((embed_word)lanes * samples, sizeof(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 unsigned int *const host_out =
-                    (unsigned int *)platform_cell_cleared((size_t)lanes * out_limbs, sizeof(unsigned int),
+                    (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 unsigned int *const device_out =
-                    (unsigned int *)platform_cell_cleared((size_t)lanes * out_limbs, sizeof(unsigned int),
+                    (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 unsigned int *const tallied = (unsigned int *)platform_cell_cleared(
                     buckets, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -2251,7 +2260,7 @@ static void boundary_counted(BoundaryResults *results, unsigned int inverse)
                     for (unsigned int at = 0u; at < samples; at += 1u)
                     {
                         const long long quantum = (long long)((lane >> (at * digit)) & ((1u << digit) - 1u));
-                        atoms[((size_t)lane * samples) + at] = boundary_word(quantum + window);
+                        atoms[((embed_word)lane * samples) + at] = boundary_word(quantum + window);
                     }
                 }
                 const int ran = (buffers != 0) && (boundary_run(&loaded, atoms, lanes, host_out, device_out) != 0);
@@ -2261,7 +2270,7 @@ static void boundary_counted(BoundaryResults *results, unsigned int inverse)
                     unsigned int bucket = 0u;
                     for (unsigned int at = 0u; at < samples; at += 1u)
                     {
-                        const long long value = boundary_read(&device_out[(size_t)lane * out_limbs],
+                        const long long value = boundary_read(&device_out[(embed_word)lane * out_limbs],
                                                               &loaded.layout.step_table[program->outputs[at]]);
                         // the value's low w bits of two's complement are its quantum at level w
                         const unsigned int quantum =
@@ -2462,8 +2471,8 @@ static void boundary_volume(BoundaryResults *results)
     boundary_check(results, identity, "T^-1's matrix is the inverse of T's");
 }
 
-// The residue of a value modulo the modulus m of a register, in [0, m). The remainder has the sign of the value. The code
-// adds m, and takes the remainder again
+// The residue of a value modulo the modulus m of a register, in [0, m). The remainder has the sign of the value. The
+// code adds m, and takes the remainder again
 static unsigned int boundary_code_reduce(BoundaryProgram *program, unsigned int value, unsigned int modulus)
 {
     const unsigned int signed_residue = boundary_append(program, ENGINE_RECORD_REMAINDER, value, modulus);
@@ -2472,10 +2481,10 @@ static unsigned int boundary_code_reduce(BoundaryProgram *program, unsigned int 
 }
 
 // The mixed radix of Garner over the given moduli: the one value below their product with the given residues. It is
-// x = a_0 + m_0 (a_1 + m_1 (a_2 + ...)), with the digits a_j = (... ((r_j - a_0) m_0^-1 - a_1) m_1^-1 ...) mod m_j. Every
-// constant is below 2^12. The inverses come from Fermat, as each modulus is prime
-static unsigned int boundary_code_garner(BoundaryProgram *program, const unsigned int *residue, const unsigned int *chosen,
-                                  unsigned int count)
+// x = a_0 + m_0 (a_1 + m_1 (a_2 + ...)), with the digits a_j = (... ((r_j - a_0) m_0^-1 - a_1) m_1^-1 ...) mod m_j.
+// Every constant is below 2^12. The inverses come from Fermat, as each modulus is prime
+static unsigned int boundary_code_garner(BoundaryProgram *program, const unsigned int *residue,
+                                         const unsigned int *chosen, unsigned int count)
 {
     unsigned int digit[BOUNDARY_TEST_CODE_MODULI];
     for (unsigned int j = 0u; j < count; j += 1u)
@@ -2508,9 +2517,10 @@ static unsigned int boundary_code_garner(BoundaryProgram *program, const unsigne
     return top_digit;
 }
 
-// 1 where a value that is never negative is at or past the legal range 2^22, and 0 inside it. Its quotient by the range is
-// 0 exactly inside, and the comparison with 0 reads that
-static unsigned int boundary_code_outside(BoundaryProgram *program, unsigned int value, unsigned int range, unsigned int zero)
+// 1 where a value that is never negative is at or past the legal range 2^22, and 0 inside it. Its quotient by the range
+// is 0 exactly inside, and the comparison with 0 reads that
+static unsigned int boundary_code_outside(BoundaryProgram *program, unsigned int value, unsigned int range,
+                                          unsigned int zero)
 {
     const unsigned int above = boundary_append(program, ENGINE_RECORD_QUOTIENT, value, range);
     return boundary_append(program, ENGINE_RECORD_COMPARE, above, zero);

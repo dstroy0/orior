@@ -58,7 +58,7 @@ EMBED_INLINE unsigned long long mesh_mixed(unsigned long long first, unsigned lo
 // The texel `at` of the image as lanes, with its colors multiplied by its alpha. The four lanes take one multiply. The
 // alpha lane starts at 255, and its product rounds to the alpha itself. Each lane rounds as compositor_rounded rounds.
 // A whole or a kept texel of `texels` takes no multiply
-EMBED_INLINE unsigned long long mesh_texel(const Raster *source, size_t at, int premultiplied, embed_u32 texels)
+EMBED_INLINE unsigned long long mesh_texel(const Raster *source, embed_word at, int premultiplied, embed_u32 texels)
 {
     const embed_u32 pixel = source->pixels[at] | ((texels == COMPOSITOR_TEXELS_WHOLE) ? 0xff000000u : 0u);
     if ((premultiplied != 0) || (texels != COMPOSITOR_TEXELS_COLOR))
@@ -78,11 +78,11 @@ EMBED_INLINE embed_i32 mesh_floor(float place)
 }
 
 // The column or row `whole` of an image of `size` of them. A place past an edge takes the texel at that edge
-EMBED_INLINE size_t mesh_kept(embed_i32 whole, embed_i32 size)
+EMBED_INLINE embed_word mesh_kept(embed_i32 whole, embed_i32 size)
 {
     const embed_i32 above = (whole < 0) ? 0 : whole;
     // the place is 0 or more after the first bound
-    return (size_t)((above < size) ? above : (size - 1));
+    return (embed_word)((above < size) ? above : (size - 1));
 }
 
 // The color of the image at `u`, `v`, each 0 to 1 across the image: the nearest texel, or the mix of the four nearest.
@@ -98,7 +98,7 @@ EMBED_INLINE embed_u32 mesh_sampled(const Raster *source, float u, float v, int 
     const float down = v * (float)source->height;
     if (linear == 0)
     {
-        const size_t row = mesh_kept(mesh_floor(down), height) * source->width;
+        const embed_word row = mesh_kept(mesh_floor(down), height) * source->width;
         return mesh_pack(mesh_texel(source, row + mesh_kept(mesh_floor(across), width), premultiplied, texels));
     }
     const float left = across - 0.5f;
@@ -108,10 +108,10 @@ EMBED_INLINE embed_u32 mesh_sampled(const Raster *source, float u, float v, int 
     // each share is 0 to 256
     const embed_u32 share_x = (embed_u32)(((left - (float)column) * 256.0f) + 0.5f);
     const embed_u32 share_y = (embed_u32)(((top - (float)line) * 256.0f) + 0.5f);
-    const size_t x0 = mesh_kept(column, width);
-    const size_t x1 = mesh_kept(column + 1, width);
-    const size_t row0 = mesh_kept(line, height) * source->width;
-    const size_t row1 = mesh_kept(line + 1, height) * source->width;
+    const embed_word x0 = mesh_kept(column, width);
+    const embed_word x1 = mesh_kept(column + 1, width);
+    const embed_word row0 = mesh_kept(line, height) * source->width;
+    const embed_word row1 = mesh_kept(line + 1, height) * source->width;
     const unsigned long long upper = mesh_mixed(mesh_texel(source, row0 + x0, premultiplied, texels),
                                                 mesh_texel(source, row0 + x1, premultiplied, texels), share_x);
     const unsigned long long lower = mesh_mixed(mesh_texel(source, row1 + x0, premultiplied, texels),
@@ -313,7 +313,7 @@ static void mesh_triangle_filled(const CompositorTrianglesCfg *args, const MeshV
         mesh_edge_cut(&held[0], span);
         mesh_edge_cut(&held[1], span);
         mesh_edge_cut(&held[2], span);
-        Color *const row = target->pixels + ((size_t)y * target->width);
+        Color *const row = target->pixels + ((embed_word)y * target->width);
         if ((args->texels == COMPOSITOR_TEXELS_COLOR) && (args->smoothing != 0u))
         {
             mesh_row_filled(args, vertex, edges, span, share, row, 1, args->premultiplied, COMPOSITOR_TEXELS_COLOR,

@@ -30,8 +30,8 @@ static void folder_cut(char *path)
 {
     const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN, .byte = '/'});
     const char *const backslash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN, .byte = '\\'});
-    const size_t after_slash = (slash != NULL) ? (size_t)(slash - path) : 0u;
-    const size_t after_backslash = (backslash != NULL) ? (size_t)(backslash - path) : 0u;
+    const embed_word after_slash = (slash != NULL) ? (embed_word)(slash - path) : 0u;
+    const embed_word after_backslash = (backslash != NULL) ? (embed_word)(backslash - path) : 0u;
     path[(after_slash > after_backslash) ? after_slash : after_backslash] = '\0';
 }
 
@@ -325,8 +325,8 @@ unsigned int command_line_path_folders(const CapacityFoldersCtx *args)
     for (;;)
     {
         // the bytes of the cell after `from`, which is inside the cell
-        const size_t left = QUERY_ENVIRONMENT_MAX_LEN - (size_t)(from - path);
-        const size_t length =
+        const embed_word left = QUERY_ENVIRONMENT_MAX_LEN - (embed_word)(from - path);
+        const embed_word length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = from, .cap = left, .other = separators);
         if ((length != 0u) && (count < args->capacity_u32))
         {

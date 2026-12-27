@@ -11,9 +11,9 @@
 // The run copies the lane's inputs from the device, and its records and errors back. The check (CYCLE_RECORD_CHECK=1)
 // checks it against the interpreter as it checks the device's. On Windows the compiler is nvcc, which gives the source
 // to the host compiler alone, with -ccbin $CYCLE_HOST_CCBIN where it is set. Elsewhere it is $CXX, else c++
+#include "../../../../../includes/base/error_frame/error_note.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../../../../includes/base/error_frame/error_note.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"
@@ -128,7 +128,7 @@ static int cycle_host_file_read(const char *path, PlatformText *contents)
         return 0;
     }
     char block[65536];
-    size_t read = platform_file_read_items(block, 1u, sizeof(block), file);
+    embed_word read = platform_file_read_items(block, 1u, sizeof(block), file);
     while (read != 0u)
     {
         (void)mmgr_line_put_n(&contents->line, block, read);
@@ -145,7 +145,7 @@ static int cycle_host_file_same(const char *path, const char *text, unsigned lon
     platform_text_begun(&contents, CYCLE_HOST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int same = cycle_host_file_read(path, &contents) && (platform_text_size(&contents) == length) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = platform_text_bytes(&contents), .other = text,
-                                 .bytes = (size_t)length) == 0);
+                                 .bytes = (embed_word)length) == 0);
     platform_text_ended(&contents);
     return same;
 }
@@ -157,12 +157,12 @@ static int cycle_host_file_write(const char *path, const char *contents, unsigne
     {
         return 0;
     }
-    const int written = platform_file_write_items(contents, 1u, (size_t)length, file) == length;
+    const int written = platform_file_write_items(contents, 1u, (embed_word)length, file) == length;
     return (platform_file_close(file) == 0) && written;
 }
 
 // the `parts` texts at `part` end to end into `path`, `bytes` of it
-static void cycle_host_path(char *path, size_t bytes, const char *const *part, unsigned int parts)
+static void cycle_host_path(char *path, embed_word bytes, const char *const *part, unsigned int parts)
 {
     VerbaLinea line = mmgr_line_over(path, bytes);
     for (unsigned int at = 0u; at < parts; at += 1u)
@@ -472,9 +472,9 @@ void cycle_host_program_release(CycleHostEntry entry)
                 const unsigned long long after = s_cycle_host_program_count - at - 1ULL;
                 (((const unsigned char *)(program) <= (const unsigned char *)(program + 1))
                      ? EMBED_CALL(memor.move_down, MemoriaCfg, .dst = program, .src = program + 1,
-                                  .bytes = (size_t)(after * sizeof(CycleHostProgram)))
+                                  .bytes = (embed_word)(after * sizeof(CycleHostProgram)))
                      : EMBED_CALL(memor.move_up, MemoriaCfg, .dst = program, .src = program + 1,
-                                  .bytes = (size_t)(after * sizeof(CycleHostProgram))));
+                                  .bytes = (embed_word)(after * sizeof(CycleHostProgram))));
                 s_cycle_host_program_count -= 1ULL;
             }
             break;
@@ -484,7 +484,7 @@ void cycle_host_program_release(CycleHostEntry entry)
 
 // `count` device words copied into a cell of the host, which the caller gives back. `taken` is 1 where the copy went or
 // there was nothing to copy, else 0
-static unsigned int *cycle_host_words_read(const unsigned int *device, size_t count, EngineError *error, int *taken)
+static unsigned int *cycle_host_words_read(const unsigned int *device, embed_word count, EngineError *error, int *taken)
 {
     unsigned int *const words = (unsigned int *)platform_cell_cleared(
         (count != 0u) ? count : 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -567,19 +567,20 @@ int cycle_host_resident(const CycleRecord *record, CycleCompiledLaunch program, 
     unsigned int *const device_out = program.out;
     unsigned int *const device_error = program.error;
     // a lane count and a record's limbs are the ones that the device's buffers hold, which fit in memory
-    const size_t out_words = (size_t)(program.count * record->out_limbs);
+    const embed_word out_words = (embed_word)(program.count * record->out_limbs);
     int index_taken = 0;
     int tables_taken = 0;
     int error_taken = 0;
-    run.index = cycle_host_words_read(program.index, (size_t)(program.count * record->members), error, &index_taken);
-    run.tables = cycle_host_words_read(program.tables, (size_t)record->table_words, error, &tables_taken);
+    run.index =
+        cycle_host_words_read(program.index, (embed_word)(program.count * record->members), error, &index_taken);
+    run.tables = cycle_host_words_read(program.tables, (embed_word)record->table_words, error, &tables_taken);
     run.error_count = cycle_host_words_read(program.error, 1u, error, &error_taken);
     int ok = index_taken && tables_taken && error_taken;
     for (unsigned int member = 0u; (ok != 0) && (member < record->members); member += 1u)
     {
         int member_taken = 0;
         run.in[member] = cycle_host_words_read(
-            program.in[member], (size_t)(program.bodies[member] * record->in_limbs[member]), error, &member_taken);
+            program.in[member], (embed_word)(program.bodies[member] * record->in_limbs[member]), error, &member_taken);
         ok = member_taken;
         program.in[member] = run.in[member];
     }

@@ -11,7 +11,7 @@ static const QasmRational qasm_rational_zero = QASM_RATIONAL_ZERO_INITIALIZER;
 
 int qasm_text_put(QasmText *builder, const char *piece)
 {
-    const size_t count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = piece, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = piece, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((builder->fits != 0) && (count < (builder->capacity - builder->length)))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &builder->text[builder->length], .src = piece, .bytes = count);
@@ -224,7 +224,7 @@ int qasm_rational_is_zero(const QasmRational *value)
     return value->numerator.sign == 0;
 }
 
-long qasm_rational_text(const QasmRational *value, char *text, size_t capacity, EngineError *error)
+long qasm_rational_text(const QasmRational *value, char *text, embed_word capacity, EngineError *error)
 {
     if (QASM_CHECK((value != NULL) && (text != NULL) && (capacity > 0u), value, error, ENGINE_ERROR_REQUEST) == 0)
     {

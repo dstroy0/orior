@@ -34,7 +34,7 @@ static int export_hulled(const float *place, const float *hull, unsigned int cou
     for (unsigned int at = 0u; !held && (at < count); at += 1u)
     {
         const unsigned int next = ((at + 1u) < count) ? (at + 1u) : 0u;
-        held = export_on_line(place, &hull[2u * (size_t)at], &hull[2u * (size_t)next]);
+        held = export_on_line(place, &hull[2u * (embed_word)at], &hull[2u * (embed_word)next]);
     }
     return held;
 }
@@ -51,7 +51,7 @@ void export_meshes_noted(const Reddo2dSkeleton *skeleton, PlatformText *notes)
         int held = 1;
         for (unsigned int vertex = hull; held && (hull != 0u) && (vertex < (mesh->uvs / 2u)); vertex += 1u)
         {
-            held = export_hulled(&places[2u * (size_t)vertex], places, hull);
+            held = export_hulled(&places[2u * (embed_word)vertex], places, hull);
         }
         if (!held)
         {

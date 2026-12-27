@@ -38,7 +38,7 @@ _Alignas(8) static const char s_tessera_lost[] = "lostandfound";
 
 int tessera_text_staged(VerbaLinea *line, const char *text)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     char *const staged =
         (char *)platform_cell_cleared((unsigned long long)((length / 8u) + 1u), (unsigned long long)(8u),
                                       (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
@@ -70,7 +70,7 @@ void tessera_bytes_hex(VerbaLinea *line, const unsigned char *bytes, unsigned in
     }
 }
 
-size_t tessera_hex_span(const char *text, size_t cap)
+embed_word tessera_hex_span(const char *text, embed_word cap)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = cap, .other = s_tessera_hex_digits);
 }
@@ -86,7 +86,7 @@ unsigned long long tessera_hex_value(const char *text, unsigned int digits)
 
 int tessera_hex_bytes(const char *text, unsigned char *bytes, unsigned int count)
 {
-    if (tessera_hex_span(text, 2u * (size_t)count) != (2u * (size_t)count))
+    if (tessera_hex_span(text, 2u * (embed_word)count) != (2u * (embed_word)count))
     {
         return 0;
     }

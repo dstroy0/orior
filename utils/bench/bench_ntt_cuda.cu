@@ -315,7 +315,7 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
     embed_u32 threads = 256u;
     embed_u32 blocks = (length + threads - 1u) / threads;
 
-    CHECK(platform_device_copied(scratch, values, (size_t)length * sizeof(embed_u32)));
+    CHECK(platform_device_copied(scratch, values, (embed_word)length * sizeof(embed_u32)));
     PLATFORM_DEVICE_LAUNCH(scatter, blocks, threads, 0u, scratch, values, length, bits);
     CHECK(platform_device_waited());
 
@@ -349,7 +349,7 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
     embed_u32 low_blocks = length / (threads << 1);
     if (low_blocks >= 1u && here > 0u)
     {
-        size_t shared = (size_t)(threads << 1) * sizeof(embed_u32);
+        embed_word shared = (embed_word)(threads << 1) * sizeof(embed_u32);
         PLATFORM_DEVICE_LAUNCH(fused_low, low_blocks, threads, shared, values, table, here, modulus.prime);
         CHECK(platform_device_waited());
     }
@@ -460,14 +460,14 @@ PLATFORM_DEVICE_KERNEL(garner, const embed_u32 *first, const embed_u32 *second, 
 struct NttLimbs
 {
     embed_u32 *at;
-    size_t count;
+    embed_word count;
 };
 
 /** @brief `count` wide values in a cell of the temporary tier, or no cell where `count` is 0. */
 struct NttWide
 {
     embed_u64 *at;
-    size_t count;
+    embed_word count;
 };
 
 /** @brief The input stream of the process, read as its bytes are: the requests of the pipe and of the domain. */
@@ -491,7 +491,7 @@ static void ntt_stopped(const char *reason, const char *what)
 }
 
 /** @brief `count` limbs, each zero, in a cell of the temporary tier. A pool that cannot meet them stops the program. */
-static NttLimbs ntt_limbs_taken(size_t count)
+static NttLimbs ntt_limbs_taken(embed_word count)
 {
     NttLimbs limbs = {nullptr, count};
     if (count != 0u)
@@ -526,7 +526,7 @@ static NttLimbs limbs_from(const char *path)
     {
         ntt_stopped("cannot open ", path);
     }
-    NttLimbs out = ntt_limbs_taken((size_t)size / sizeof(embed_u32));
+    NttLimbs out = ntt_limbs_taken((embed_word)size / sizeof(embed_u32));
     unsigned long long read = 0ULL;
     if ((platform_file_read(path, out.at, out.count * sizeof(embed_u32), &read) == 0) ||
         (read != out.count * sizeof(embed_u32)))
@@ -536,7 +536,7 @@ static NttLimbs limbs_from(const char *path)
     return out;
 }
 
-static void limbs_into(const char *path, const embed_u32 *values, size_t count)
+static void limbs_into(const char *path, const embed_u32 *values, embed_word count)
 {
     if (qry_member_written(path, values, count * sizeof(embed_u32)) == 0ULL)
     {
@@ -551,15 +551,15 @@ static void limbs_into(const char *path, const embed_u32 *values, size_t count)
  * that is two gigabytes onto a disk and back for every single multiply: 8.6 seconds against 1.77 seconds of actual
  * transform. A pipe keeps it in memory.
  */
-static NttLimbs limbs_from_stream(size_t count)
+static NttLimbs limbs_from_stream(embed_word count)
 {
     NttLimbs out = ntt_limbs_taken(count);
-    size_t want = count * sizeof(embed_u32);
-    size_t got = 0u;
+    embed_word want = count * sizeof(embed_u32);
+    embed_word got = 0u;
     char *into = (char *)out.at;
     while (got < want)
     {
-        size_t step = platform_file_read_items(into + got, 1, want - got, g_requests);
+        embed_word step = platform_file_read_items(into + got, 1, want - got, g_requests);
         if (step == 0u)
         {
             {
@@ -579,14 +579,14 @@ static NttLimbs limbs_from_stream(size_t count)
     return out;
 }
 
-static void limbs_to_stream(const embed_u32 *values, size_t count)
+static void limbs_to_stream(const embed_u32 *values, embed_word count)
 {
-    size_t want = count * sizeof(embed_u32);
-    size_t put = 0u;
+    embed_word want = count * sizeof(embed_u32);
+    embed_word put = 0u;
     const char *from = (const char *)values;
     while (put < want)
     {
-        size_t step = (size_t)platform_line_out_put(from + put, want - put);
+        embed_word step = (embed_word)platform_line_out_put(from + put, want - put);
         if (step == 0u)
         {
             {
@@ -613,15 +613,15 @@ static NttWide host_convolve(const NttLimbs &left, const NttLimbs &right, embed_
     {
         ntt_stopped("the pool cannot meet the convolution of the host", "");
     }
-    for (size_t one = 0u; one < left.count; ++one)
+    for (embed_word one = 0u; one < left.count; ++one)
     {
         if (left.at[one] == 0u)
         {
             continue;
         }
-        for (size_t two = 0u; two < right.count; ++two)
+        for (embed_word two = 0u; two < right.count; ++two)
         {
-            size_t at = (one + two) % out.count;
+            embed_word at = (one + two) % out.count;
             out.at[at] = (out.at[at] + (embed_u64)left.at[one] * (embed_u64)right.at[two]) % (embed_u64)prime;
         }
     }
@@ -656,7 +656,7 @@ static NttWide host_convolve(const NttLimbs &left, const NttLimbs &right, embed_
 struct Resident
 {
     embed_u32 *residues[3]; /**< the three moduli, forward transformed, on the device */
-    size_t used;            /**< coefficients the caller supplied, before padding */
+    embed_word used;        /**< coefficients the caller supplied, before padding */
     bool live;
 };
 
@@ -685,18 +685,18 @@ static float run_multiply(const char *left_path, const char *right_path, const c
         {
             return -1.0f; /* an explicit goodbye, for a caller that wants to stay tidy */
         }
-        left = limbs_from_stream((size_t)counts[0]);
-        right = limbs_from_stream((size_t)counts[1]);
+        left = limbs_from_stream((embed_word)counts[0]);
+        right = limbs_from_stream((embed_word)counts[1]);
     }
     else
     {
         left = limbs_from(left_path);
         right = limbs_from(right_path);
     }
-    size_t wanted = left.count + right.count;
+    embed_word wanted = left.count + right.count;
 
     embed_u32 length = 2u;
-    while ((size_t)length < wanted)
+    while ((embed_word)length < wanted)
     {
         length <<= 1;
     }
@@ -720,7 +720,7 @@ static float run_multiply(const char *left_path, const char *right_path, const c
         }
     }
 
-    size_t bytes = (size_t)length * sizeof(embed_u32);
+    embed_word bytes = (embed_word)length * sizeof(embed_u32);
     embed_u32 *residues[3] = {nullptr, nullptr, nullptr};
     embed_u32 *other = nullptr;
     embed_u32 *scratch = nullptr;
@@ -786,10 +786,10 @@ static float run_multiply(const char *left_path, const char *right_path, const c
      * nothing.
      */
     static const char *names[3] = {"base", "step", "rest"};
-    size_t carried = left.count + right.count;
-    if (carried > (size_t)length)
+    embed_word carried = left.count + right.count;
+    if (carried > (embed_word)length)
     {
-        carried = (size_t)length;
+        carried = (embed_word)length;
     }
     NttLimbs back = ntt_limbs_taken(carried);
     for (embed_u32 at = 0u; at < 3u; ++at)
@@ -885,7 +885,7 @@ static void run_domain(void)
     embed_u32 length = 0u;
     // the resident operands, a cell of the count that OPEN declares
     Resident *slots = nullptr;
-    size_t slot_count = 0u;
+    embed_word slot_count = 0u;
     embed_u32 *scratch = nullptr;
     embed_u32 *table = nullptr;
     embed_u32 *raw = nullptr;
@@ -935,20 +935,20 @@ static void run_domain(void)
                     platform_process_ended(1);
                 }
             }
-            size_t bytes = (size_t)length * sizeof(embed_u32);
+            embed_word bytes = (embed_word)length * sizeof(embed_u32);
             blocks = (length + threads - 1u) / threads;
             if (slots != nullptr)
             {
                 ntt_stopped("a second OPEN, which the session does not take", "");
             }
-            slot_count = (size_t)header[1];
+            slot_count = (embed_word)header[1];
             slots = (Resident *)platform_cell_cleared(slot_count, sizeof(Resident), platform_place_g_program_owner,
                                                       PLATFORM_TIER_TEMPORARY);
             if ((slots == nullptr) && (slot_count != 0u))
             {
                 ntt_stopped("the pool cannot meet the resident operands", "");
             }
-            for (size_t slot = 0u; slot < slot_count; ++slot)
+            for (embed_word slot = 0u; slot < slot_count; ++slot)
             {
                 for (embed_u32 at = 0u; at < 3u; ++at)
                 {
@@ -979,8 +979,8 @@ static void run_domain(void)
             {
                 break;
             }
-            size_t slot = (size_t)header[0];
-            NttLimbs values = limbs_from_stream((size_t)header[1]);
+            embed_word slot = (embed_word)header[0];
+            NttLimbs values = limbs_from_stream((embed_word)header[1]);
             CHECK(platform_device_crossed_into(raw, values.at, values.count * sizeof(embed_u32)));
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
@@ -1006,8 +1006,8 @@ static void run_domain(void)
             {
                 break;
             }
-            size_t slot = (size_t)header[0];
-            NttLimbs values = limbs_from_stream((size_t)header[1]);
+            embed_word slot = (embed_word)header[0];
+            NttLimbs values = limbs_from_stream((embed_word)header[1]);
             CHECK(platform_device_crossed_into(raw, values.at, values.count * sizeof(embed_u32)));
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
@@ -1028,8 +1028,8 @@ static void run_domain(void)
             {
                 break;
             }
-            size_t into = (size_t)header[0];
-            size_t from = (size_t)header[1];
+            embed_word into = (embed_word)header[0];
+            embed_word from = (embed_word)header[1];
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
                 PLATFORM_DEVICE_LAUNCH(pointwise, blocks, threads, 0u, slots[into].residues[at],
@@ -1047,11 +1047,11 @@ static void run_domain(void)
             {
                 break;
             }
-            size_t slot = (size_t)header[0];
-            size_t carried = (size_t)header[1];
-            if (carried > (size_t)length)
+            embed_word slot = (embed_word)header[0];
+            embed_word carried = (embed_word)header[1];
+            if (carried > (embed_word)length)
             {
-                carried = (size_t)length;
+                carried = (embed_word)length;
             }
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
@@ -1086,7 +1086,7 @@ static void run_domain(void)
             {
                 break;
             }
-            slots[(size_t)header[0]].live = false;
+            slots[(embed_word)header[0]].live = false;
             continue;
         }
         {
@@ -1100,7 +1100,7 @@ static void run_domain(void)
         platform_process_ended(1);
     }
 
-    for (size_t slot = 0u; slot < slot_count; ++slot)
+    for (embed_word slot = 0u; slot < slot_count; ++slot)
     {
         for (embed_u32 at = 0u; at < 3u; ++at)
         {
@@ -1279,7 +1279,7 @@ int program_main(int argc, char **argv)
     embed_u32 *two = nullptr;
     embed_u32 *scratch = nullptr;
     embed_u32 *table = nullptr;
-    size_t bytes = (size_t)length * sizeof(embed_u32);
+    embed_word bytes = (embed_word)length * sizeof(embed_u32);
     CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&one));
     CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&two));
     CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&scratch));
@@ -1308,7 +1308,7 @@ int program_main(int argc, char **argv)
     if (grading)
     {
         NttWide wanted = host_convolve(left, right, modulus.prime);
-        size_t wrong = 0u;
+        embed_word wrong = 0u;
         for (embed_u32 at = 0u; at < length; ++at)
         {
             if ((embed_u64)back.at[at] != wanted.at[at])

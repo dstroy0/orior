@@ -130,7 +130,7 @@ static int separate_lines_put(const Reddo2dDopesheetCfg *args, Reddo2dDopesheetE
     {
         // the statement lies inside the key, after its first byte
         (void)mmgr_line_put_n(&out, args->text_out + entry->from,
-                              (size_t)(statement.text - (args->text_out + entry->from)));
+                              (embed_word)(statement.text - (args->text_out + entry->from)));
     }
     if (entry->timeline >= REDDO2D_TIMELINE_RGBA)
     {

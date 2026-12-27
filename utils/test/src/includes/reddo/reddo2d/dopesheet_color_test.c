@@ -290,7 +290,7 @@ static int tint_matches(const char *head, const char *body, unsigned int tint, c
     for (unsigned int line = 1u; at < length; line += 1u)
     {
         const char *const end =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = whole + at, .val = '\n', .bytes = (size_t)(length - at));
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = whole + at, .val = '\n', .bytes = (embed_word)(length - at));
         // each line of the check has its end
         const unsigned int next = (unsigned int)(end - whole) + 1u;
         if (line == lines[0])

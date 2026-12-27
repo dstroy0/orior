@@ -36,7 +36,7 @@ static const char s_plays[] = "skeleton o\nfps 30\nbone root\nanimation walk\nti
 static char s_made[TEXT_BYTES];
 
 // the count of the bytes of `text`
-static size_t text_length(const char *text)
+static embed_word text_length(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = TEXT_BYTES);
 }
@@ -75,7 +75,7 @@ static unsigned int changed(const char *text, void (*use)(const Reddo2dSkeleton 
         }
         VerbaLinea out = mmgr_line_over(s_made, sizeof(s_made));
         // the ends of a run are in the text, the first one before the last
-        (void)mmgr_line_put_n(&out, text, (size_t)(ends[0] - text));
+        (void)mmgr_line_put_n(&out, text, (embed_word)(ends[0] - text));
         (void)mmgr_line_put_n(&out, run->cell, run->bytes);
         (void)mmgr_line_put(&out, ends[1]);
         (void)mmgr_line_finish(&out);

@@ -122,10 +122,10 @@ unsigned int bake_mesh_kept(Bake *bake, const Raster *raster, const unsigned int
     }
     // the place is below 2 to the 32, as the test above holds
     *place_out = (unsigned int)before;
-    const size_t row_bytes = (size_t)box[2] * sizeof(Color);
+    const embed_word row_bytes = (embed_word)box[2] * sizeof(Color);
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
-        const Color *const row = raster->pixels + ((size_t)(box[1] + y) * raster->width) + box[0];
+        const Color *const row = raster->pixels + ((embed_word)(box[1] + y) * raster->width) + box[0];
         if (mmgr_line_put_n(&bake->mesh_text.line, (const char *)(const void *)row, row_bytes) != row_bytes)
         {
             return REDDO2D_NO_CELL;
@@ -177,7 +177,7 @@ unsigned int bake_meshes_made(Bake *bake)
     {
         return REDDO2D_READ;
     }
-    bake->mesh_pixels = bake_cell_taken(bake->args, (size_t)bytes);
+    bake->mesh_pixels = bake_cell_taken(bake->args, (embed_word)bytes);
     if ((bake->mesh_pixels == NULL) || (platform_text_read(&bake->mesh_text, 0ULL, bake->mesh_pixels, bytes) == 0))
     {
         return REDDO2D_NO_CELL;

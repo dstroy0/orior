@@ -112,7 +112,7 @@ const ProbeQuestion *probe_questions(ProbeWriter *writer, unsigned int *count);
 
 // the probe's runs (interface_ptx_probe_runs.cu): PTX's header into `header`, the cubins, and the membership, single
 // and clocks probes main runs
-size_t probe_header(int major, int minor, char *header, size_t room);
+embed_word probe_header(int major, int minor, char *header, embed_word room);
 int probe_cubins(ProbeWriter *writer, const char *header, int major, int minor, const char *folder);
 int probe_membership(ProbeWriter *writer, const char *header, int major, int minor);
 int probe_single(ProbeWriter *writer, const char *header, const char *body, int major, int minor);

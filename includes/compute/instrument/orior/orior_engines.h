@@ -28,8 +28,8 @@ extern "C"
     typedef struct
     {
         const char *name; /**< What to print in a row. Never null. */
-        size_t (*count)(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive, embed_u8 wanted,
-                        size_t offset, unsigned int place);
+        embed_word (*count)(const embed_u8 *corpus, embed_word alignments, const embed_u8 *alive, embed_u8 wanted,
+                            embed_word offset, unsigned int place);
     } OriorSteerEngine;
 
     /**
@@ -87,8 +87,8 @@ extern "C"
      * @param[in] place      The owner of any cell the arm takes. This arm takes none.
      * @return               How many truthy alignments agree.
      */
-    size_t orior_steer_truthy_after_portable(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                             embed_u8 wanted, size_t offset, unsigned int place);
+    embed_word orior_steer_truthy_after_portable(const embed_u8 *corpus, embed_word alignments, const embed_u8 *alive,
+                                                 embed_u8 wanted, embed_word offset, unsigned int place);
 
 #if defined(ORIOR_STEER_HAVE_AVX2) && ORIOR_STEER_HAVE_AVX2
 
@@ -101,8 +101,8 @@ extern "C"
     const OriorSteerEngine *orior_steer_avx2_engine(void);
 
     /** @brief The scan under AVX2. Same contract as the portable one, same count. */
-    size_t orior_steer_truthy_after_avx2(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                         embed_u8 wanted, size_t offset, unsigned int place);
+    embed_word orior_steer_truthy_after_avx2(const embed_u8 *corpus, embed_word alignments, const embed_u8 *alive,
+                                             embed_u8 wanted, embed_word offset, unsigned int place);
 
 #endif
 
@@ -118,8 +118,8 @@ extern "C"
     const OriorSteerEngine *orior_steer_avx512_engine(void);
 
     /** @brief The scan under AVX-512. Same contract as the portable one, same count. */
-    size_t orior_steer_truthy_after_avx512(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                           embed_u8 wanted, size_t offset, unsigned int place);
+    embed_word orior_steer_truthy_after_avx512(const embed_u8 *corpus, embed_word alignments, const embed_u8 *alive,
+                                               embed_u8 wanted, embed_word offset, unsigned int place);
 
 #endif
 
@@ -134,8 +134,8 @@ extern "C"
     const OriorSteerEngine *orior_steer_neon_engine(void);
 
     /** @brief The scan under NEON. Same contract as the portable one, same count. */
-    size_t orior_steer_truthy_after_neon(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                         embed_u8 wanted, size_t offset, unsigned int place);
+    embed_word orior_steer_truthy_after_neon(const embed_u8 *corpus, embed_word alignments, const embed_u8 *alive,
+                                             embed_u8 wanted, embed_word offset, unsigned int place);
 
 #endif
 
@@ -151,8 +151,8 @@ extern "C"
     const OriorSteerEngine *orior_steer_sve_engine(void);
 
     /** @brief The scan under SVE. Same contract as the portable one, same count. */
-    size_t orior_steer_truthy_after_sve(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                        embed_u8 wanted, size_t offset, unsigned int place);
+    embed_word orior_steer_truthy_after_sve(const embed_u8 *corpus, embed_word alignments, const embed_u8 *alive,
+                                            embed_u8 wanted, embed_word offset, unsigned int place);
 
 #endif
 
@@ -174,7 +174,7 @@ extern "C"
      * @param[in]  capacity How many bytes `text` holds.
      * @return          1 where the call wrote a description, 0 where no device answered.
      */
-    int orior_steer_cuda_describe(char *text, size_t capacity);
+    int orior_steer_cuda_describe(char *text, embed_word capacity);
 
     /**
      * @brief The CUDA engine, one alignment for each thread, over the whole object.
@@ -194,8 +194,8 @@ extern "C"
      * @note Falls back to a host count where the device gives an error on the work. A driver that
      *       compares arms reads a count, and never a sentinel that it would read as a disagreement.
      */
-    size_t orior_steer_truthy_after_cuda(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                         embed_u8 wanted, size_t offset, unsigned int place);
+    embed_word orior_steer_truthy_after_cuda(const embed_u8 *corpus, embed_word alignments, const embed_u8 *alive,
+                                             embed_u8 wanted, embed_word offset, unsigned int place);
 
 #endif
 

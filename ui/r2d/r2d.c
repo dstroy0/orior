@@ -166,7 +166,7 @@ static int r2d_words_read(R2d *r2d, int word_count, char **words)
     // a width that fits 32 bits narrows whole into an unsigned int
     r2d->tab_width = ((width_end == width_size) && (pixels <= 0xffffffffULL)) ? (unsigned int)pixels : 0u;
     // a path that ends in `.game` after a name of its own is a game, as r2d_bake.c names one
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r2d->relative, .cap = PATH_MAX_LEN);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r2d->relative, .cap = PATH_MAX_LEN);
     r2d->game = (length > 5u) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = r2d->relative + length - 5u,
                                             .other = ".game", .cap = PATH_MAX_LEN);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = r2d->relative, .joined = r2d->path);
@@ -443,8 +443,8 @@ static int r2d_export_opened(const char *path, VerbaLinea *said)
     // the file manager reads the separator of the system alone
     char own[PATH_MAX_LEN];
     const char separator = system_facts()->path_separator;
-    const size_t length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = own, .src = path, .cap = sizeof(own));
-    for (size_t at = 0u; at < length; at += 1u)
+    const embed_word length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = own, .src = path, .cap = sizeof(own));
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = own + at, .cap = length - at, .other = "/");
         own[at] = (at < length) ? separator : '\0';
@@ -1470,7 +1470,7 @@ static void r2d_chrome_ground(const R2dCfg *args)
 
 // The title of the bar: the name of the file. With Show FPS on, a play adds the frames a second of the window, in the
 // `capacity` bytes of `text`
-static const char *r2d_titled(const R2d *r2d, char *text, size_t capacity)
+static const char *r2d_titled(const R2d *r2d, char *text, embed_word capacity)
 {
     if ((r2d->rate.shown == 0u) ||
         !EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SHOW_FPS))

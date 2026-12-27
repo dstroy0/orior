@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster_entry.cu: the device entry points
+#include "../../../../includes/compute/tessera/tessera_job.h"
 #include "../../../../includes/platform/platform.h"
 #include "../../../../includes/platform/platform_device.h"
-#include "../../../../includes/compute/tessera/tessera_job.h"
 #include "embed_types.h"
 #include "raster_cuda_internal.h"
 
@@ -38,9 +38,10 @@ PLATFORM_DEVICE_KERNEL(raster_identity_kernel, unsigned int *staging, unsigned l
 // The cells of a render taken into `list` as temporary cells of the pool of the device, which the caller gives back
 // before it returns. The staging starts at `identity`, and the error at 0. 1, or 0 where a take, a crossing or the
 // kernel errors
-static int raster_cells_taken(TesseraJobCells *list, size_t cells, unsigned int identity, const embed_u8 *corpus,
-                              size_t corpus_len, const embed_u8 *needle, size_t needle_len, const DeviceProbe *staged,
-                              size_t probe_count, const unsigned long long *occurrences, RasterCells *taken)
+static int raster_cells_taken(TesseraJobCells *list, embed_word cells, unsigned int identity, const embed_u8 *corpus,
+                              embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                              const DeviceProbe *staged, embed_word probe_count, const unsigned long long *occurrences,
+                              RasterCells *taken)
 {
     void *cell[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
     int ok = tessera_job_cells_room(list, (unsigned long long)cells * sizeof(unsigned int), &cell[0]) &&
@@ -69,14 +70,13 @@ static int raster_cells_taken(TesseraJobCells *list, size_t cells, unsigned int 
 
 // The staging crossed out and narrowed into `out`, a byte a cell. A cell still at `identity` reads as empty. 1, or 0
 // where the host cell or the crossing errors
-static int raster_cells_narrowed(const unsigned int *staging, size_t cells, unsigned int identity, embed_u8 *out)
+static int raster_cells_narrowed(const unsigned int *staging, embed_word cells, unsigned int identity, embed_u8 *out)
 {
-    unsigned int *const result =
-        (unsigned int *)platform_cell_taken((unsigned long long)(cells * sizeof(unsigned int)), RASTER_PLACE,
-                                            PLATFORM_TIER_TEMPORARY);
+    unsigned int *const result = (unsigned int *)platform_cell_taken((unsigned long long)(cells * sizeof(unsigned int)),
+                                                                     RASTER_PLACE, PLATFORM_TIER_TEMPORARY);
     const int ok =
         (result != NULL) && tessera_job_crossed_out(result, staging, (unsigned long long)cells * sizeof(unsigned int));
-    for (size_t cell = 0u; (ok != 0) && (cell < cells); cell += 1u)
+    for (embed_word cell = 0u; (ok != 0) && (cell < cells); cell += 1u)
     {
         out[cell] = (result[cell] == identity) ? (embed_u8)ORIOR_RASTER_EMPTY : (embed_u8)result[cell];
     }
@@ -95,8 +95,8 @@ extern "C" int orior_volume_device_available(void)
 }
 
 extern "C" int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus,
-                                   size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                                   const OriorRasterProbe *probes, size_t probe_count, const void *census)
+                                   embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                                   const OriorRasterProbe *probes, embed_word probe_count, const void *census)
 {
     // RESERVED. The code builds it from the corpus below, exactly as the host arm does. The two
     // agree on rarity, and both discard a census that a caller gives.
@@ -116,15 +116,15 @@ extern "C" int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *co
         return 0;
     }
 
-    const size_t cells = config->width * config->height * config->depth;
-    const size_t alignments = (corpus_len - needle_len) + 1u;
+    const embed_word cells = config->width * config->height * config->depth;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
 
     unsigned long long occurrences[256];
-    for (size_t symbol = 0u; symbol < 256u; symbol += 1u)
+    for (embed_word symbol = 0u; symbol < 256u; symbol += 1u)
     {
         occurrences[symbol] = 0u;
     }
-    for (size_t at = 0u; at < corpus_len; at += 1u)
+    for (embed_word at = 0u; at < corpus_len; at += 1u)
     {
         occurrences[corpus[at]] += 1u;
     }
@@ -143,7 +143,7 @@ extern "C" int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *co
     {
         return 0;
     }
-    for (size_t index = 0u; index < probe_count; index += 1u)
+    for (embed_word index = 0u; index < probe_count; index += 1u)
     {
         staged[index].origin = probes[index].origin;
         staged[index].step = probes[index].step;
@@ -176,8 +176,8 @@ extern "C" int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *co
 }
 
 extern "C" int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus,
-                                   size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                                   const OriorRasterProbe *probes, size_t probe_count)
+                                   embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                                   const OriorRasterProbe *probes, embed_word probe_count)
 {
     if ((pixels == NULL) || (config == NULL) || (corpus == NULL) || (needle == NULL) || (config->width == 0u) ||
         (config->height == 0u) || (needle_len == 0u) || (needle_len > corpus_len))
@@ -193,17 +193,17 @@ extern "C" int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *co
         return 0;
     }
 
-    const size_t cells = config->width * config->height;
-    const size_t alignments = (corpus_len - needle_len) + 1u;
+    const embed_word cells = config->width * config->height;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
 
     /* The host builds the census and uploads it. It is one pass over the corpus either way, and a
      * build here would add a second reduction to grade against that of the host. */
     unsigned long long occurrences[256];
-    for (size_t symbol = 0u; symbol < 256u; symbol += 1u)
+    for (embed_word symbol = 0u; symbol < 256u; symbol += 1u)
     {
         occurrences[symbol] = 0u;
     }
-    for (size_t at = 0u; at < corpus_len; at += 1u)
+    for (embed_word at = 0u; at < corpus_len; at += 1u)
     {
         occurrences[corpus[at]] += 1u;
     }
@@ -221,7 +221,7 @@ extern "C" int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *co
     {
         return 0;
     }
-    for (size_t index = 0u; index < probe_count; index += 1u)
+    for (embed_word index = 0u; index < probe_count; index += 1u)
     {
         staged[index].origin = probes[index].origin;
         staged[index].step = probes[index].step;

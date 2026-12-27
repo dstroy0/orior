@@ -246,7 +246,7 @@ typedef struct
 {
     const GameInspectorGroupCfg *args;
     char *put;
-    size_t room;
+    embed_word room;
     unsigned int answer;
     GameReplace replace;
 } GameInspectorGroupEntry;
@@ -459,7 +459,7 @@ typedef struct
     unsigned int *seen;
     unsigned int *placed;
     unsigned char *hides;
-    size_t room;
+    embed_word room;
     unsigned int count;
     unsigned int seen_count;
     unsigned int instances;
@@ -954,9 +954,9 @@ void game_tree_chosen_kept(const GamePart *part, int several);
 // name in the statement `game`. `links` is as tree_instances_filled takes it
 void game_tree_filled(const GamePart *part, const Reddo2dPlay *play, unsigned int room, unsigned int *links);
 // the bytes of a cell with room for `room` rows, their places and their bytes for the draw
-size_t game_tree_bytes(const GamePart *part, size_t room);
+embed_word game_tree_bytes(const GamePart *part, embed_word room);
 // `cell` made the cell of the tree, with room for `room` rows. The places of the rows on show come after the last row
-void game_tree_cell_put(const GamePart *part, void *cell, size_t room);
+void game_tree_cell_put(const GamePart *part, void *cell, embed_word room);
 // The cell of the tree copied into `cell` and given back. The tree then reads `cell`
 void game_tree_cell_moved(const GamePart *part, void *cell);
 // the row of the instance `index`, or NULL for none

@@ -14,7 +14,7 @@ const char *log_rules_set(const TreeRules *rules);
 
 PlatformFile *log_open(void);
 
-void log_when(char *when, size_t capacity);
+void log_when(char *when, embed_word capacity);
 
 const char *log_rules(void);
 

@@ -93,7 +93,7 @@ static unsigned int tmj_walk_begun(TmjWalk *walk, const MapSource *source, const
     *walk = (TmjWalk){.source = source, .count = 0u, .open = REDDO2D_NONE};
     // the groups are fewer than the tokens, whose cell fits a size
     walk->groups =
-        (MapGroupOpen *)g_platform_guard->temporary_buf_alloc((size_t)(groups * sizeof(MapGroupOpen)), owner);
+        (MapGroupOpen *)g_platform_guard->temporary_buf_alloc((embed_word)(groups * sizeof(MapGroupOpen)), owner);
     if (walk->groups == NULL)
     {
         return REDDO2D_NO_CELL;

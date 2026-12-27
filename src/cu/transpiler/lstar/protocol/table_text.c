@@ -114,8 +114,8 @@ unsigned long long table_text(const void *bytes, unsigned long long length)
         s_table_text_row[2] = number;
         s_table_text_row[3] = length;
         s_table_text_row[words - 1ULL] = 0ULL;
-        // the row fits half a ring, whose bytes a size_t counts
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_table_text_row[4], .src = text, .bytes = (size_t)length);
+        // the row fits half a ring, whose bytes an embed_word counts
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_table_text_row[4], .src = text, .bytes = (embed_word)length);
         if (qry_member_append(TABLE_TEXTS, s_table_text_row, words * 8ULL, QRY_ORDINARY))
         {
             table_text_noted(number);

@@ -238,28 +238,28 @@ static embed_i64 zone_rule_offset(const ZoneRule *rule, embed_i64 seconds)
 
 // The offset east of Greenwich of `seconds` from the zone file in `bytes` of `count`: 1 with the offset, or 0 where the
 // file is no zone file
-static int zone_file_offset(const unsigned char *bytes, size_t count, embed_i64 seconds, embed_i64 *offset)
+static int zone_file_offset(const unsigned char *bytes, embed_word count, embed_i64 seconds, embed_i64 *offset)
 {
     if ((count < 44u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = "TZif", .bytes = 4u) != 0))
     {
         return 0;
     }
     // the second block of version 2 and after holds the times in 8 bytes, past the first block of 4
-    size_t at = 0u;
+    embed_word at = 0u;
     unsigned int width = 4u;
     for (unsigned int block = 0u; block < 2u; block += 1u)
     {
         // Explicit casts narrow the counts of the header, which the bytes of the file bound
-        const size_t utc_count = (size_t)zone_number(bytes + at + 20u, 4u);
-        const size_t standard_count = (size_t)zone_number(bytes + at + 24u, 4u);
-        const size_t leap_count = (size_t)zone_number(bytes + at + 28u, 4u);
-        const size_t time_count = (size_t)zone_number(bytes + at + 32u, 4u);
-        const size_t type_count = (size_t)zone_number(bytes + at + 36u, 4u);
-        const size_t char_count = (size_t)zone_number(bytes + at + 40u, 4u);
-        const size_t data = at + 44u;
-        const size_t types = data + (time_count * width);
-        const size_t infos = types + time_count;
-        const size_t end =
+        const embed_word utc_count = (embed_word)zone_number(bytes + at + 20u, 4u);
+        const embed_word standard_count = (embed_word)zone_number(bytes + at + 24u, 4u);
+        const embed_word leap_count = (embed_word)zone_number(bytes + at + 28u, 4u);
+        const embed_word time_count = (embed_word)zone_number(bytes + at + 32u, 4u);
+        const embed_word type_count = (embed_word)zone_number(bytes + at + 36u, 4u);
+        const embed_word char_count = (embed_word)zone_number(bytes + at + 40u, 4u);
+        const embed_word data = at + 44u;
+        const embed_word types = data + (time_count * width);
+        const embed_word infos = types + time_count;
+        const embed_word end =
             infos + (type_count * 6u) + char_count + (leap_count * (width + 4u)) + standard_count + utc_count;
         if ((end > count) || (type_count == 0u))
         {
@@ -273,8 +273,8 @@ static int zone_file_offset(const unsigned char *bytes, size_t count, embed_i64 
             continue;
         }
         // the last change at or before the moment, or the first type before every change
-        size_t type = 0u;
-        size_t change = 0u;
+        embed_word type = 0u;
+        embed_word change = 0u;
         while ((change < time_count) && (zone_number(bytes + data + (change * width), width) <= seconds))
         {
             type = bytes[types + change];
@@ -284,7 +284,7 @@ static int zone_file_offset(const unsigned char *bytes, size_t count, embed_i64 
         if ((change == time_count) && (width == 8u) && (end < count) && (bytes[end] == '\n'))
         {
             char footer[256];
-            const size_t footer_length =
+            const embed_word footer_length =
                 EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = (const char *)bytes + end + 1u,
                            .cap = count - end - 1u, .other = "\n");
             if (footer_length < sizeof(footer))
@@ -316,13 +316,13 @@ int kernel_local_time(embed_i64 seconds, unsigned int calendar[6])
     const int descriptor = kernel_open("/etc/localtime", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     if (descriptor >= 0)
     {
-        size_t held = 0u;
+        embed_word held = 0u;
         kernel_ssize read = 1;
         while ((read > 0) && (held < sizeof(s_zone)))
         {
             read = kernel_read(descriptor, s_zone + held, sizeof(s_zone) - held);
             // Explicit cast takes the count of the bytes read, which the room bounds
-            held += (read > 0) ? (size_t)read : 0u;
+            held += (read > 0) ? (embed_word)read : 0u;
         }
         (void)kernel_close(descriptor);
         // a file past the bound of the platform is no zone that it reads, and the time stays that of Greenwich

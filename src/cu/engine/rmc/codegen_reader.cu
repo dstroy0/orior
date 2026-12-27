@@ -2,22 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // codegen_reader.cu: a ruleset's .krs file read, and its scratch arranged, on the device, and checked against the
 // host's
-#include "codegen_device.h"
-#include "codegen_device_internal.h"
 #include "../../../../includes/file_defs/krs/ruleset_flat.h"
 #include "../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "codegen_device.h"
+#include "codegen_device_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int codegen_reader_text_order(const char *left, const char *right, size_t cap)
+static inline int codegen_reader_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -42,7 +42,7 @@ static int ruleset_same_templates(const InstrTemplate *left, const InstrTemplate
         same = (left[at].placeholder_count == right[at].placeholder_count) &&
                ((left[at].placeholder_count == 0u) ||
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left[at].placeholders, .other = right[at].placeholders,
-                            .bytes = (size_t)left[at].placeholder_count * sizeof(unsigned int)) == 0));
+                            .bytes = (embed_word)left[at].placeholder_count * sizeof(unsigned int)) == 0));
         for (unsigned int piece = 0u; (same != 0) && (piece <= left[at].placeholder_count); piece += 1u)
         {
             same = ruleset_same_text(left[at].pieces[piece], right[at].pieces[piece]);
@@ -234,7 +234,8 @@ unsigned long long ruleset_read_device_bytes(const Ruleset *rules, const char *p
     ruleset_memory_layout(&memory_plan, &sized);
     return codegen_device_take_bytes<unsigned char>(schema_plan.used) +
            codegen_device_take_bytes<unsigned char>(text_length) +
-           codegen_device_take_bytes<unsigned char>(memory_plan.used) + codegen_device_take_bytes<RulesetCoreRead>(1ULL);
+           codegen_device_take_bytes<unsigned char>(memory_plan.used) +
+           codegen_device_take_bytes<RulesetCoreRead>(1ULL);
 }
 
 unsigned long long ruleset_scratch_device_bytes(const Ruleset *rules)
@@ -278,7 +279,7 @@ int ruleset_scratch_device(const Ruleset *rules, const unsigned int *banks, AsmP
     arranged.banks[2] = banks[2];
     arranged.scratch = codegen_device_take<unsigned int>(&scratch_arena, words);
     scratch_arena.ok = (scratch_arena.ok != 0) && (platform_device_filled(arranged.scratch, (unsigned char)(0),
-                                                                          (size_t)words * sizeof(unsigned int)));
+                                                                          (embed_word)words * sizeof(unsigned int)));
     arranged.counted = codegen_device_take<unsigned char>(&scratch_arena, (unsigned long long)forms + 1ULL);
     arranged.frames = codegen_device_take<RulesetCoreFrame>(&scratch_arena, (unsigned long long)forms + 1ULL);
     arranged.taken_bank =

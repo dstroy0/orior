@@ -8,9 +8,9 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-// usage: qasm_test <fixture directory>. The test checks the errors by line and column, and the known answers on the device
-// and on the host. It checks the formula of the bound, and the probabilities within the proved slack of their true values.
-// Then it compares the device with the host word for word
+// usage: qasm_test <fixture directory>. The test checks the errors by line and column, and the known answers on the
+// device and on the host. It checks the formula of the bound, and the probabilities within the proved slack of their
+// true values. Then it compares the device with the host word for word
 
 #define TEXT_CAPACITY (1u << 20u)
 
@@ -21,17 +21,17 @@ static const char HEADER[] = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\n";
 typedef struct
 {
     char *text;
-    size_t length;
+    embed_word length;
 } Text;
 
 static void text_add(Text *text, const char *piece);
 
-static int read_text(const char *name, const char *text, QasmCircuit *circuit, char *reason, size_t capacity);
+static int read_text(const char *name, const char *text, QasmCircuit *circuit, char *reason, embed_word capacity);
 
 static int run(const QasmCircuit *circuit, int on_host, QasmOutcome *outcome, unsigned int *state);
 
 static int within(const unsigned int units[QASM_WIDE_LIMBS], unsigned int num, unsigned int shift,
-           const unsigned int slack_units[QASM_WIDE_LIMBS]);
+                  const unsigned int slack_units[QASM_WIDE_LIMBS]);
 
 static int units_are_power(const unsigned int units[QASM_WIDE_LIMBS], unsigned int shift);
 
@@ -280,7 +280,7 @@ static void measurement(void)
          "100", "registers flattened in declaration order"},
     };
     char reason[QASM_REASON_CAPACITY];
-    for (size_t at = 0u; at < (sizeof(CASES) / sizeof(CASES[0])); at += 1u)
+    for (embed_word at = 0u; at < (sizeof(CASES) / sizeof(CASES[0])); at += 1u)
     {
         QasmCircuit circuit;
         QasmOutcome outcome;
@@ -332,7 +332,7 @@ static void fixtures(const char *directory)
         {"bernstein_vazirani.qasm", "101101001101", 1u},
         {"bell.qasm", NULL, 0u},
     };
-    for (size_t at = 0u; at < (sizeof(FIXTURES) / sizeof(FIXTURES[0])); at += 1u)
+    for (embed_word at = 0u; at < (sizeof(FIXTURES) / sizeof(FIXTURES[0])); at += 1u)
     {
         char path[4096];
         {
@@ -393,7 +393,7 @@ static unsigned int next_random(unsigned int below)
     return (unsigned int)((g_seed >> 33u) % below);
 }
 
-static void random_angle(char *angle, size_t capacity)
+static void random_angle(char *angle, embed_word capacity)
 {
     const unsigned int form = next_random(3u);
     if (form == 0u)
@@ -583,10 +583,10 @@ static void device_against_host(void)
     const int read = read_text("random.qasm", text, &circuit, reason, sizeof(reason));
     const unsigned long long lanes = 1ULL << n;
     unsigned int *const device_state =
-        (unsigned int *)platform_cell_cleared((size_t)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_state =
-        (unsigned int *)platform_cell_cleared((size_t)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     QasmOutcome device;
     QasmOutcome host;
@@ -604,7 +604,7 @@ static void device_against_host(void)
         (void)mmgr_line_finish(&formed_line);
         check(ran &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_state, .other = host_state,
-                              .bytes = (size_t)(lanes * QASM_STATE_LIMBS * sizeof(unsigned int))) == 0) &&
+                              .bytes = (embed_word)(lanes * QASM_STATE_LIMBS * sizeof(unsigned int))) == 0) &&
                   (device.peak == host.peak) && (device.runner_up == host.runner_up) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device.peak_units, .other = host.peak_units,
                               .bytes = sizeof(device.peak_units)) == 0) &&
@@ -718,7 +718,7 @@ static void text_add(Text *text, const char *piece)
     text->length += mmgr_line_finish(&line);
 }
 
-static int read_text(const char *name, const char *text, QasmCircuit *circuit, char *reason, size_t capacity)
+static int read_text(const char *name, const char *text, QasmCircuit *circuit, char *reason, embed_word capacity)
 {
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -770,7 +770,7 @@ static void units_exact(const unsigned int units[QASM_WIDE_LIMBS], OriorExactInt
 
 // |units - num 2^shift| <= slack, all in units of 2^-2F
 static int within(const unsigned int units[QASM_WIDE_LIMBS], unsigned int num, unsigned int shift,
-           const unsigned int slack_units[QASM_WIDE_LIMBS])
+                  const unsigned int slack_units[QASM_WIDE_LIMBS])
 {
     OriorExactInteger value;
     OriorExactInteger target;
@@ -864,7 +864,7 @@ static void known_answers(void)
     char *const text =
         (char *)platform_cell_taken(TEXT_CAPACITY, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     char reason[QASM_REASON_CAPACITY];
-    for (size_t at = 0u; at < (sizeof(KNOWN) / sizeof(KNOWN[0])); at += 1u)
+    for (embed_word at = 0u; at < (sizeof(KNOWN) / sizeof(KNOWN[0])); at += 1u)
     {
         const KnownAnswer *const known = &KNOWN[at];
         Text built = {text, 0u};
@@ -900,10 +900,10 @@ static void known_answers(void)
         QasmOutcome host;
         const unsigned long long lanes = 1ULL << circuit.qubits;
         unsigned int *const device_state =
-            (unsigned int *)platform_cell_cleared((size_t)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
+            (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned int *const host_state =
-            (unsigned int *)platform_cell_cleared((size_t)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
+            (unsigned int *)platform_cell_cleared((embed_word)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         const int ran = run(&circuit, 0, &device, device_state) && run(&circuit, 1, &host, host_state);
         char bitstring[QASM_CLBITS_MAX + 1u];
@@ -925,7 +925,7 @@ static void known_answers(void)
                       (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                   .other = known->expected, .ci = EMBED_FALSE)) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_state, .other = host_state,
-                                  .bytes = (size_t)(lanes * QASM_STATE_LIMBS * sizeof(unsigned int))) == 0) &&
+                                  .bytes = (embed_word)(lanes * QASM_STATE_LIMBS * sizeof(unsigned int))) == 0) &&
                       (host.peak == device.peak) && (host.proved == device.proved),
                   formed);
         }
@@ -966,7 +966,7 @@ static void errors(void)
          "r.qasm:3:12:", "inside a gate definition"},
     };
     char reason[QASM_REASON_CAPACITY];
-    for (size_t at = 0u; at < (sizeof(ERRORS) / sizeof(ERRORS[0])); at += 1u)
+    for (embed_word at = 0u; at < (sizeof(ERRORS) / sizeof(ERRORS[0])); at += 1u)
     {
         QasmCircuit circuit;
         const int read = read_text("r.qasm", ERRORS[at].body, &circuit, reason, sizeof(reason));
@@ -1009,7 +1009,7 @@ static void ties(void)
     char *const text =
         (char *)platform_cell_taken(TEXT_CAPACITY, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     char reason[QASM_REASON_CAPACITY];
-    for (size_t at = 0u; at < (sizeof(TIES) / sizeof(TIES[0])); at += 1u)
+    for (embed_word at = 0u; at < (sizeof(TIES) / sizeof(TIES[0])); at += 1u)
     {
         Text built = {text, 0u};
         {

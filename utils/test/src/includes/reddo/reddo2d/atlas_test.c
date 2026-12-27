@@ -357,9 +357,9 @@ static void pages_checked(void)
                               .pages_out = &pages, .regions_out = &regions) == REDDO2D_READ) &&
                   (pages == CHECK_MANY) && (regions == CHECK_MANY),
               "the first pass counts more pages than a bake packs");
-    const size_t pages_bytes = (size_t)CHECK_MANY * sizeof(Reddo2dAtlasPage);
+    const embed_word pages_bytes = (embed_word)CHECK_MANY * sizeof(Reddo2dAtlasPage);
     unsigned char *const cell = (unsigned char *)g_platform_guard->temporary_buf_alloc(
-        pages_bytes + ((size_t)CHECK_MANY * sizeof(Reddo2dAtlasRegion)), g_view_owner);
+        pages_bytes + ((embed_word)CHECK_MANY * sizeof(Reddo2dAtlasRegion)), g_view_owner);
     Reddo2dAtlas atlas = {.pages = (Reddo2dAtlasPage *)(void *)cell,
                           .pages_room = CHECK_MANY,
                           .regions = (Reddo2dAtlasRegion *)(void *)(cell + pages_bytes),

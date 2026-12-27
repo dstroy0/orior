@@ -51,8 +51,8 @@ static int outline_start(const OutlineFrame *frame, embed_i32 start[2])
         unsigned int x = 0u;
         while (x < frame->width)
         {
-            const size_t clear = EMBED_CALL(memor.run, MemoriaCfg, .src = &row[x],
-                                            .bytes = (size_t)(frame->width - x) * sizeof(Color), .val = 0u);
+            const embed_word clear = EMBED_CALL(memor.run, MemoriaCfg, .src = &row[x],
+                                                .bytes = (embed_word)(frame->width - x) * sizeof(Color), .val = 0u);
             // the words of 0 in a row are fewer than its width, which an unsigned int holds
             x += (unsigned int)(clear / sizeof(Color));
             if ((x < frame->width) && ((row[x] >> 24u) >= frame->cutoff))
@@ -134,7 +134,7 @@ static double outline_off(const embed_i32 point[2], const embed_i32 from[2], con
 static unsigned int outline_next(const unsigned char *kept, unsigned int from, unsigned int count)
 {
     const unsigned char *const found =
-        EMBED_CALL(memor.chr, MemoriaCfg, .src = &kept[from + 1u], .bytes = (size_t)(count - from - 1u), .val = 1u);
+        EMBED_CALL(memor.chr, MemoriaCfg, .src = &kept[from + 1u], .bytes = (embed_word)(count - from - 1u), .val = 1u);
     // a place among the points is below their count, which an unsigned int holds
     return (found != NULL) ? (unsigned int)(found - kept) : count;
 }
@@ -174,13 +174,13 @@ static unsigned int outline_kept(const OutlineFrame *shape, embed_i32 left, embe
         return REDDO2D_READ;
     }
     unsigned char *const cell =
-        g_platform_guard->temporary_buf_alloc(((size_t)count * sizeof(embed_i32[2])) + count, owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count * sizeof(embed_i32[2])) + count, owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
     }
     embed_i32(*const points)[2] = (embed_i32(*)[2])(void *)cell;
-    unsigned char *const kept = &cell[(size_t)count * sizeof(embed_i32[2])];
+    unsigned char *const kept = &cell[(embed_word)count * sizeof(embed_i32[2])];
     (void)outline_walked(shape, start, left, top, points);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = kept, .bytes = count, .val = 0u);
     kept[0] = 1u;
@@ -246,15 +246,15 @@ unsigned int reddo2d_scene_outlined(const Reddo2dSceneCfg *args)
     reddo2d_scene_ended(args);
     unsigned int points = 0u;
     const unsigned int counted = outline_passed(scene, args, &points);
-    const size_t records = (size_t)scene->cutoffs_count * scene->frames_count;
+    const embed_word records = (embed_word)scene->cutoffs_count * scene->frames_count;
     if ((counted != REDDO2D_READ) || (records == 0u))
     {
         return counted;
     }
-    const size_t record_bytes = records * sizeof(Reddo2dSceneOutline);
+    const embed_word record_bytes = records * sizeof(Reddo2dSceneOutline);
     // The outlines last as long as the scene, past this call: the persistent tier
     unsigned char *const cell =
-        g_platform_guard->persistent_buf_alloc(record_bytes + ((size_t)points * sizeof(embed_i32[2])), args->owner);
+        g_platform_guard->persistent_buf_alloc(record_bytes + ((embed_word)points * sizeof(embed_i32[2])), args->owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;

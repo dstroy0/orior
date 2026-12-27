@@ -6,8 +6,8 @@
 //
 // A file's values come from the schema's reader, and a schema's values from the tree's JSON. The pool's temporary cells
 // refuse the one that a case names
-#include "ui/cli/src/code/schema_internal.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/code/schema_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -18,7 +18,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -45,8 +45,8 @@ static void read_let_go(void)
 static void json_let_go(void)
 {
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
 // `text` read as a file, the one before let go: its root
@@ -76,9 +76,9 @@ static unsigned int json_read(const char *text)
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_json,
-                   .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = 0u, .text_more = 0ULL,
-                   .err_msg = &err_msg, .owner = g_schema_owner);
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_json, .text = text,
+                   .size = CLI_UNITY_LENGTH(text), .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg,
+                   .owner = g_schema_owner);
     TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, root);
     return root;
 }
@@ -164,9 +164,9 @@ void test_a_schemas_member_is_one_of_an_object(void)
         EMBED_CALL(cli_schema_get, CliSchemaJsonCtx, .work = s_work, .json = &s_json, .map = root, .name = "list");
     TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, list);
     TEST_ASSERT_EQUAL_UINT(JSON_NONE, EMBED_CALL(cli_schema_get, CliSchemaJsonCtx, .work = s_work, .json = &s_json,
-                                                     .map = list, .name = "a"));
+                                                 .map = list, .name = "a"));
     TEST_ASSERT_EQUAL_UINT(JSON_NONE, EMBED_CALL(cli_schema_get, CliSchemaJsonCtx, .work = s_work, .json = &s_json,
-                                                     .map = JSON_NONE, .name = "a"));
+                                                 .map = JSON_NONE, .name = "a"));
     unsigned long long size = 0ULL;
     TEST_ASSERT_EQUAL_STRING("x", EMBED_CALL(cli_schema_string, CliSchemaJsonCtx, .work = s_work, .json = &s_json,
                                              .map = root, .name = "a", .size_pointer = &size));

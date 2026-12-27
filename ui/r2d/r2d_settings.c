@@ -89,7 +89,7 @@ const char *r2d_spine_key(unsigned int at)
 }
 
 // The setting `name` read into `value`, sized for `capacity`. 1, or 0 where the setting is not there or is empty
-int r2d_setting_read(const char *name, char *value, size_t capacity)
+int r2d_setting_read(const char *name, char *value, embed_word capacity)
 {
     return EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = name, .value_out = value,
                       .capacity = capacity) &&
@@ -218,16 +218,16 @@ void r2d_preferences_nothing(void *context)
 
 // The key of the game of `r2d` into the `capacity` bytes of `key`, and orior's folder into `folder`. 1, or 0 where the
 // path does not fit or there is no folder
-int r2d_scene_keyed(const R2d *r2d, char *key, size_t capacity, char *folder)
+int r2d_scene_keyed(const R2d *r2d, char *key, embed_word capacity, char *folder)
 {
     VerbaLinea line = mmgr_line_over(key, capacity);
     mmgr_line_put(&line, SCENE_KEY);
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r2d->path, .cap = PATH_MAX_LEN);
-    for (size_t at = 0u; at < size;)
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r2d->path, .cap = PATH_MAX_LEN);
+    for (embed_word at = 0u; at < size;)
     {
         // the folders of the path have one separator between them, whichever of those of the system the root came with
-        const size_t part = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = r2d->path + at, .cap = size - at,
-                                       .other = system_facts()->path_separators);
+        const embed_word part = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = r2d->path + at, .cap = size - at,
+                                           .other = system_facts()->path_separators);
         mmgr_line_put_n(&line, r2d->path + at, part);
         at += part;
         if (at < size)

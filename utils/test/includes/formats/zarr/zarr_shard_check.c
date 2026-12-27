@@ -55,7 +55,7 @@ static int check_sunk(void *context, unsigned long long member, const unsigned c
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_sink.bytes[member], .src = bytes, .bytes = (size_t)count);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_sink.bytes[member], .src = bytes, .bytes = (embed_word)count);
     s_sink.count[member] = count;
     s_sink.given[member] += 1u;
     return 1;
@@ -166,10 +166,11 @@ static void check_layouts(void)
 // on the disk
 static int check_store(const char *root)
 {
-    int ok = check_text(root, "zarr.json", "{\"zarr_format\": 3, \"node_type\": \"group\"}\n") &&
-             check_text(root, "notes.txt", "not a chunk\n") && check_text(root, "a/zarr.json", "{\"array\": \"a\"}\n") &&
-             check_text(root, "b/zarr.json", "{\"array\": \"b\"}\n") &&
-             check_text(root, "a/c/9/9/9", "a name past the grid\n") && check_text(root, "a/c/7/0", "a name of rank 2\n");
+    int ok =
+        check_text(root, "zarr.json", "{\"zarr_format\": 3, \"node_type\": \"group\"}\n") &&
+        check_text(root, "notes.txt", "not a chunk\n") && check_text(root, "a/zarr.json", "{\"array\": \"a\"}\n") &&
+        check_text(root, "b/zarr.json", "{\"array\": \"b\"}\n") &&
+        check_text(root, "a/c/9/9/9", "a name past the grid\n") && check_text(root, "a/c/7/0", "a name of rank 2\n");
     unsigned char raw[64];
     unsigned char frame[256];
     char name[64];
@@ -290,15 +291,15 @@ static int check_given(const char *root, const EngineSideBytes *side)
         char name[CHECK_PATH];
         const unsigned long long length = side->name_start[member + 1ULL] - side->name_start[member];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = side->names + side->name_start[member],
-                   .bytes = (size_t)length);
+                   .bytes = (embed_word)length);
         name[length] = '\0';
         char path[CHECK_PATH];
         check_path(path, root, name);
         unsigned long long bytes = 0ULL;
         ok = (s_sink.given[member] == 1u) && platform_file_read(path, file, sizeof(file), &bytes) &&
              (bytes == s_sink.count[member]) &&
-             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = file, .other = s_sink.bytes[member], .bytes = (size_t)bytes) ==
-              0);
+             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = file, .other = s_sink.bytes[member],
+                         .bytes = (embed_word)bytes) == 0);
     }
     return ok;
 }
@@ -608,7 +609,8 @@ int program_main(int count, char **words)
     side.bytes[record + 56u] ^= 1u;
     check_line("writer", "a damaged record gives an error", check_written(&side, 3u, 99u, 99u) < 0LL);
     side.bytes[record + 56u] ^= 1u;
-    check_line("writer", "the record mended writes the store again", check_written(&side, 3u, 99u, 99u) == (long long)total);
+    check_line("writer", "the record mended writes the store again",
+               check_written(&side, 3u, 99u, 99u) == (long long)total);
     check_side_release(&side);
 
     // a chunk over both channels is not the image of one crystal, and the side refuses the store

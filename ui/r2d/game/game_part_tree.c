@@ -587,7 +587,7 @@ static unsigned int rename_numbered(const GamePart *part, const GameRenameCfg *a
 {
     const Reddo2dGame *const game = args->game;
     const unsigned int count = game->count.placements;
-    const size_t letters = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word letters = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
     unsigned long long greatest = 0ULL;
     int twice = 0;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -661,7 +661,7 @@ GameSectionsView game_sections_view(const GamePart *part)
 void game_tree_states_moved(const GamePart *part, const unsigned int *places, unsigned int count)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = part->owns->moved, .val = 0,
-               .bytes = ((size_t)REDDO2D_INSTANCES * sizeof(unsigned short)));
+               .bytes = ((embed_word)REDDO2D_INSTANCES * sizeof(unsigned short)));
     (*part->owns->moved_count) = count;
     for (unsigned int at = 0u; at < part->state->tree->instances; at += 1u)
     {
@@ -738,7 +738,7 @@ int game_tree_objects_stay(const GamePart *part, const Reddo2dGame *game)
 int game_tree_folds_put(const GamePart *part, const GameTreeFolds *folds, int written)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part->owns->named_before, .src = part->owns->named,
-               .bytes = ((size_t)REDDO2D_INSTANCES * sizeof(unsigned long long)));
+               .bytes = ((embed_word)REDDO2D_INSTANCES * sizeof(unsigned long long)));
     for (unsigned int at = 0u; at < part->owns->tree->count; at += 1u)
     {
         R2dGameTreeRow *const row = &part->owns->tree->rows[at];
@@ -828,7 +828,7 @@ static void tree_instance_added(const GamePart *part, const Reddo2dGame *game, u
 static void tree_instances_filled(const GamePart *part, const Reddo2dGame *game, unsigned int *links)
 {
     const unsigned int count = game->count.placements;
-    unsigned int *const turns = links + (2u * (size_t)count);
+    unsigned int *const turns = links + (2u * (embed_word)count);
     const unsigned int *const next = links + count;
     unsigned int at = game_tree_linked(game, links);
     part->owns->tree->instances = count;
@@ -871,13 +871,13 @@ void game_tree_filled(const GamePart *part, const Reddo2dPlay *play, unsigned in
     tree_instances_filled(part, game, links);
 }
 
-size_t game_tree_bytes(const GamePart *part, size_t room)
+embed_word game_tree_bytes(const GamePart *part, embed_word room)
 {
     return room * (sizeof(*part->state->tree->rows) + sizeof(*part->state->tree->seen) +
                    sizeof(*part->state->tree->placed) + sizeof(*part->state->tree->hides));
 }
 
-void game_tree_cell_put(const GamePart *part, void *cell, size_t room)
+void game_tree_cell_put(const GamePart *part, void *cell, embed_word room)
 {
     part->owns->tree->rows = cell;
     part->owns->tree->room = room;

@@ -296,10 +296,10 @@ static void wait_seen_given(const WakeCtx *args)
 }
 
 static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
-                                      .wake_read = system_calls_wake_read,
-                                      .wake_wait_seen = wait_seen_given,
-                                      .wake_wait_for = system_calls_wake_wait_for,
-                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
+                                   .wake_read = system_calls_wake_read,
+                                   .wake_wait_seen = wait_seen_given,
+                                   .wake_wait_for = system_calls_wake_wait_for,
+                                   .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // What another thread does before a job of the ring of the states runs, NULL for none. A case sets it to land a move
 // of another thread between a find and a move of the call
@@ -325,15 +325,15 @@ static const MinimumSecurityGuard *pool_guard(void)
 // of `s_persistent_refused` bytes. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
-static size_t s_persistent_refused;
+static embed_word s_refused_size;
+static embed_word s_persistent_refused;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
-static void *persistent_refused(size_t size, const CellOwner *owner)
+static void *persistent_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_persistent_refused != 0u) && (size == s_persistent_refused))
                ? NULL

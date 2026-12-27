@@ -62,15 +62,15 @@ static const MinimumSecurityGuard *pool_guard(void)
 // `s_movable_refused` bytes. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
-static size_t s_movable_refused;
+static embed_word s_refused_size;
+static embed_word s_movable_refused;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
-static const CarcerMovableEntry *movable_refused(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *movable_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_movable_refused != 0u) && (size == s_movable_refused)) ? NULL
                                                                       : pool_guard()->movable_buf_alloc(size, owner);
@@ -631,7 +631,7 @@ void test_a_read_with_no_cell_for_its_names_or_its_queue_reads_what_fits(void)
     static const char *const imports[2] = {"gone.dll", NULL};
     PeShape shape = pe_of(imports);
     pe_written(s_program, "app.exe", &shape);
-    s_refused_size = (size_t)CLI_BINARY_LIBRARIES * NAME_MAX_LEN;
+    s_refused_size = (embed_word)CLI_BINARY_LIBRARIES * NAME_MAX_LEN;
     TEST_ASSERT_FALSE(read_of("app.exe"));
     s_refused_size = 0u;
     s_movable_refused = CLI_BINARY_QUEUE_FIRST;

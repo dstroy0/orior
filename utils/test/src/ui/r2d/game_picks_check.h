@@ -225,7 +225,7 @@ static inline void text_copied(const EachTextLengthCfg *args)
     // Explicit cast reads the context as the text of the check
     char *const out = (char *)args->context;
     // a length below WRITE_TEXT is inside a size
-    const size_t bytes = (args->length < (WRITE_TEXT - 1ULL)) ? (size_t)args->length : (WRITE_TEXT - 1u);
+    const embed_word bytes = (args->length < (WRITE_TEXT - 1ULL)) ? (embed_word)args->length : (WRITE_TEXT - 1u);
     memor.cpy(&(MemoriaCfg){.dst = out, .src = args->text, .bytes = bytes});
     out[bytes] = '\0';
 }

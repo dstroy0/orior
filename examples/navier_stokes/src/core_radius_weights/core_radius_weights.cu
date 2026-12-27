@@ -384,9 +384,8 @@ void core_radius_orders_taken(CoreRadiusOrders *orders, unsigned int room)
     {
         // The orders last past this call until core_radius_orders_released. No call below the caller holds that
         // life: the persistent tier
-        *fields[field] = (CoreRadiusWeights *)platform_cell_cleared(room, sizeof(CoreRadiusWeights),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_PERSISTENT);
+        *fields[field] = (CoreRadiusWeights *)platform_cell_cleared(
+            room, sizeof(CoreRadiusWeights), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         s_core_radius_unmet |= (*fields[field] == NULL) ? 1 : 0;
     }
     const int whole = (orders->f != NULL) && (orders->g != NULL) && (orders->q != NULL) && (orders->inflow != NULL);
@@ -546,13 +545,13 @@ PLATFORM_DEVICE_KERNEL(core_radius_device_kernel, const embed_u32 *residues, con
             }
             const unsigned int left = left_type[part] * orders + i;
             const unsigned int right = right_type[part] * orders + j;
-            const embed_u32 *const x = residues + ((size_t)left * primes_count + t) * modes;
-            const embed_u32 *const y = residues + ((size_t)right * primes_count + t) * modes;
+            const embed_u32 *const x = residues + ((embed_word)left * primes_count + t) * modes;
+            const embed_u32 *const y = residues + ((embed_word)right * primes_count + t) * modes;
             const unsigned long long pair = core_radius_device_pair(x, lengths[left], y, lengths[right], n, p);
             total = (total + (weight[part] % p) * pair) % p;
         }
     }
-    sums[((size_t)sum * primes_count + t) * modes + n] = (embed_u32)total;
+    sums[((embed_word)sum * primes_count + t) * modes + n] = (embed_u32)total;
 }
 #endif
 
@@ -607,8 +606,8 @@ void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsi
     // persistent tier
     device->lengths = (embed_u32 *)platform_cell_cleared(lengths_count, sizeof(embed_u32),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    device->primes = (embed_u32 *)platform_cell_cleared(primes_count, sizeof(embed_u32),
-                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    device->primes = (embed_u32 *)platform_cell_cleared(primes_count, sizeof(embed_u32), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_PERSISTENT);
     device->inverse =
         (embed_u32 *)platform_cell_cleared((unsigned long long)primes_count * primes_count, sizeof(embed_u32),
                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
@@ -638,14 +637,14 @@ void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsi
         for (unsigned int s = 0u; s < t; s += 1u)
         {
             // Fermat: p_s^(p_t - 2) mod p_t
-            device->inverse[(size_t)t * primes_count + s] = (embed_u32)core_radius_power_mod(
+            device->inverse[(embed_word)t * primes_count + s] = (embed_u32)core_radius_power_mod(
                 device->primes[s], (unsigned long long)device->primes[t] - 2ULL, device->primes[t]);
         }
     }
     int count = 0;
-    const size_t residue_bytes = (size_t)CORE_RADIUS_TYPES * orders * primes_count * modes * sizeof(embed_u32);
-    const size_t sum_bytes = (size_t)CORE_RADIUS_SUMS * primes_count * modes * sizeof(embed_u32);
-    const size_t lengths_bytes = (size_t)lengths_count * sizeof(embed_u32);
+    const embed_word residue_bytes = (embed_word)CORE_RADIUS_TYPES * orders * primes_count * modes * sizeof(embed_u32);
+    const embed_word sum_bytes = (embed_word)CORE_RADIUS_SUMS * primes_count * modes * sizeof(embed_u32);
+    const embed_word lengths_bytes = (embed_word)lengths_count * sizeof(embed_u32);
     device->available =
         host && (platform_device_counted(&count)) && (count > 0) &&
         (platform_device_room_taken(residue_bytes, platform_place_g_program_owner, 1, (void **)&device->residues)) &&
@@ -687,9 +686,8 @@ void core_radius_device_put(CoreRadiusDevice *device, unsigned int type, unsigne
     }
     // the residues of one order, every prime's modes, in a cell of the temporary tier that the call gives back
     const unsigned long long residues_count = (unsigned long long)device->primes_count * device->modes;
-    embed_u32 *const residues = (embed_u32 *)platform_cell_cleared(residues_count, sizeof(embed_u32),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
+    embed_u32 *const residues = (embed_u32 *)platform_cell_cleared(
+        residues_count, sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (residues == NULL)
     {
         s_core_radius_unmet = 1;
@@ -726,15 +724,15 @@ void core_radius_device_put(CoreRadiusDevice *device, unsigned int type, unsigne
                 residue = ((residue << 32u) | whole.limb[index - 1ULL]) % p;
             }
             // a residue modulo a prime below 2^31 fits a limb
-            residues[(size_t)t * device->modes + m] = (embed_u32)residue;
+            residues[(embed_word)t * device->modes + m] = (embed_u32)residue;
         }
     }
-    const size_t at = (size_t)type * device->orders + k;
+    const embed_word at = (embed_word)type * device->orders + k;
     // a length is at max the device's modes, which fit 32 bits
     device->lengths[at] = (embed_u32)weights->count;
     device->available =
         (platform_device_crossed_into(device->residues + at * device->primes_count * device->modes, residues,
-                                      (size_t)residues_count * sizeof(embed_u32))) &&
+                                      (embed_word)residues_count * sizeof(embed_u32))) &&
         (platform_device_crossed_into(device->lengths_device + at, &device->lengths[at], sizeof(embed_u32)));
     platform_cell_released(residues, platform_place_g_program_owner);
 }
@@ -765,8 +763,8 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
         {
             for (unsigned int i = 0u; i <= k; i += 1u)
             {
-                const unsigned int left = device->lengths[(size_t)pairs[sum][part][0] * device->orders + i];
-                const unsigned int right = device->lengths[(size_t)pairs[sum][part][1] * device->orders + (k - i)];
+                const unsigned int left = device->lengths[(embed_word)pairs[sum][part][0] * device->orders + i];
+                const unsigned int right = device->lengths[(embed_word)pairs[sum][part][1] * device->orders + (k - i)];
                 count += 2ULL * left * right;
                 if ((left > 0u) && (right > 0u))
                 {
@@ -795,13 +793,13 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
         (unsigned long long)CORE_RADIUS_SUMS * device->primes_count * device->modes;
     embed_u32 *const residues = (embed_u32 *)platform_cell_taken(
         residues_count * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const digits = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)device->primes_count * sizeof(unsigned long long), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const digits =
+        (unsigned long long *)platform_cell_taken((unsigned long long)device->primes_count * sizeof(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     s_core_radius_unmet |= ((residues == NULL) || (digits == NULL)) ? 1 : 0;
     device->available =
         (residues != NULL) && (digits != NULL) && (platform_device_waited()) &&
-        (platform_device_crossed_out(residues, device->sums, (size_t)residues_count * sizeof(embed_u32)));
+        (platform_device_crossed_out(residues, device->sums, (embed_word)residues_count * sizeof(embed_u32)));
     if (!device->available)
     {
         platform_cell_released(residues, platform_place_g_program_owner);
@@ -822,11 +820,11 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
             for (unsigned int t = 0u; t < device->primes_count; t += 1u)
             {
                 const unsigned long long p = device->primes[t];
-                unsigned long long digit = residues[((size_t)sum * device->primes_count + t) * device->modes + n];
+                unsigned long long digit = residues[((embed_word)sum * device->primes_count + t) * device->modes + n];
                 for (unsigned int s = 0u; s < t; s += 1u)
                 {
-                    digit =
-                        ((digit + p - (digits[s] % p)) % p) * device->inverse[(size_t)t * device->primes_count + s] % p;
+                    digit = ((digit + p - (digits[s] % p)) % p) *
+                            device->inverse[(embed_word)t * device->primes_count + s] % p;
                 }
                 digits[t] = digit;
             }
@@ -929,12 +927,12 @@ void core_radius_extend(const CoreRadiusScale *scale, SimRational s, unsigned in
     }
     orders->inflow_count = 0u;
     // the Z parts of each order to `order`, in cells of the temporary tier that the call gives back before it returns
-    CoreRadiusWeights *const angular_turned = (CoreRadiusWeights *)platform_cell_cleared(
-        (unsigned long long)order + 1ULL, sizeof(CoreRadiusWeights), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    CoreRadiusWeights *const along_turned = (CoreRadiusWeights *)platform_cell_cleared(
-        (unsigned long long)order + 1ULL, sizeof(CoreRadiusWeights), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    CoreRadiusWeights *const angular_turned =
+        (CoreRadiusWeights *)platform_cell_cleared((unsigned long long)order + 1ULL, sizeof(CoreRadiusWeights),
+                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    CoreRadiusWeights *const along_turned =
+        (CoreRadiusWeights *)platform_cell_cleared((unsigned long long)order + 1ULL, sizeof(CoreRadiusWeights),
+                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // the orders hold order + 2 orders of each field, and the inflow order + 1
     const int room =
         (angular_turned != NULL) && (along_turned != NULL) && (orders->room >= order + 2u) && (orders->count != 0u);
@@ -1070,7 +1068,8 @@ SimRational core_radius_value(const CoreRadiusWeights *weights, SimRational xi)
     return sim_rational_difference(core_radius_plus(first, core_radius_times(xi, after)), later);
 }
 
-// the magnitudes of `weights`, or the weights themselves where `exact` is 1, as a copy on the persistent tier in `retained`
+// the magnitudes of `weights`, or the weights themselves where `exact` is 1, as a copy on the persistent tier in
+// `retained`
 static void core_radius_persistent_signed(const CoreRadiusWeights *weights, int exact, CoreRadiusWeights *retained)
 {
     core_radius_taken(retained, weights->count, 0);

@@ -402,7 +402,7 @@ static inline int detector_spread(GameInterval *values, unsigned long long count
 {
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)((size_t)count) * (sizeof(GameInterval)),
+        void *const sort_scratch = platform_cell_taken((unsigned long long)((embed_word)count) * (sizeof(GameInterval)),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (sort_scratch == NULL)
         {
@@ -410,7 +410,7 @@ static inline int detector_spread(GameInterval *values, unsigned long long count
             platform_process_ended(1);
         }
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = values, .bytes = sizeof(GameInterval), .scratch = sort_scratch,
-                         .count = (size_t)count, .order = detector_interval_order);
+                         .count = (embed_word)count, .order = detector_interval_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
     found[0] = values[0];

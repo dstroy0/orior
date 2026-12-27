@@ -217,7 +217,7 @@ static void parent_transform_put(const Reddo2dEditCfg *args, const StatementLine
         {
             mmgr_line_ch(args->out, ' ');
             (void)mmgr_line_put_n(args->out, words[at].text,
-                                  (size_t)(statement_word_end(end, words[at + 1u]) - words[at].text));
+                                  (embed_word)(statement_word_end(end, words[at + 1u]) - words[at].text));
         }
     }
 }
@@ -273,7 +273,7 @@ static int parent_block_put(const ParentWalk *walk)
     const int imaged = ((source->type == REDDO2D_ATTACHMENT_REGION) && (source->shapes == 0u)) ||
                        (source->type == REDDO2D_ATTACHMENT_MESH) || (source->type == REDDO2D_ATTACHMENT_LINKEDMESH);
     const char *const front = args->text + line.at;
-    (void)mmgr_line_put_n(args->out, front, (size_t)(line.text - front));
+    (void)mmgr_line_put_n(args->out, front, (embed_word)(line.text - front));
     mmgr_line_put(args->out, "attachment ");
     statement_name_put(args->out, chain);
     mmgr_line_ch(args->out, ' ');
@@ -286,7 +286,7 @@ static int parent_block_put(const ParentWalk *walk)
     }
     else
     {
-        (void)mmgr_line_put_n(args->out, words[2].text, (size_t)((line.text + line.length) - words[2].text));
+        (void)mmgr_line_put_n(args->out, words[2].text, (embed_word)((line.text + line.length) - words[2].text));
     }
     if (imaged && !pathed && !parent_same(source->path, args->value_word))
     {
@@ -328,14 +328,14 @@ static void parent_keys_put(const ParentWalk *walk, const StatementLine *line, u
         {
             if ((names[key] != NULL) && statement_word_is(words[at], keys[key]))
             {
-                (void)mmgr_line_put_n(out, from, (size_t)(statement_word_from(line->text, words[at + 1u]) - from));
+                (void)mmgr_line_put_n(out, from, (embed_word)(statement_word_from(line->text, words[at + 1u]) - from));
                 statement_name_put(out, names[key]);
                 from = statement_word_end(end, words[at + 1u]);
                 put[key] = 1;
             }
         }
     }
-    (void)mmgr_line_put_n(out, from, (size_t)(end - from));
+    (void)mmgr_line_put_n(out, from, (embed_word)(end - from));
     for (unsigned int key = 0u; key < count; key += 1u)
     {
         if ((names[key] != NULL) && !put[key])
@@ -381,7 +381,7 @@ static int parent_key_put(const ParentWalk *walk, const StatementLine *line, con
     const int attached = REDDO2D_TIMELINE_ATTACHED(key->timeline);
     const int stays = REDDO2D_SKELETON_INDEX(key->target) == args->slot;
     const char *const front = args->text + line->at;
-    (void)mmgr_line_put_n(out, front, (size_t)((stays ? open : line->text) - front));
+    (void)mmgr_line_put_n(out, front, (embed_word)((stays ? open : line->text) - front));
     if (!stays)
     {
         statement_name_put(out, skeleton->slots[args->slot].name);
@@ -399,7 +399,7 @@ static int parent_key_put(const ParentWalk *walk, const StatementLine *line, con
     {
         edit_key_words_put(out, key);
     }
-    (void)mmgr_line_put_n(out, close, (size_t)((line->text + line->length) - close));
+    (void)mmgr_line_put_n(out, close, (embed_word)((line->text + line->length) - close));
     mmgr_line_ch(out, '\n');
     return 1;
 }
@@ -471,9 +471,9 @@ static int parent_spans_walked(ParentWalk *walk)
     const Reddo2dEditCfg *const args = walk->args;
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAttachment *const source = &skeleton->attachments[args->attachment];
-    TreeSpans spans = {.span =
-                           g_platform_guard->temporary_buf_alloc((size_t)walk->count * sizeof(TreeSpan), args->owner),
-                       .count = walk->count};
+    TreeSpans spans = {
+        .span = g_platform_guard->temporary_buf_alloc((embed_word)walk->count * sizeof(TreeSpan), args->owner),
+        .count = walk->count};
     if (spans.span == NULL)
     {
         return 0;

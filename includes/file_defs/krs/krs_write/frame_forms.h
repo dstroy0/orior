@@ -39,7 +39,7 @@ int krs_frame_relation(const char *relation);
 // The result is 1, or 0 where the table maps none or the line does not fit. It is also 0 where the ruleset names
 // another count of parameters than the row gives places. It is also 0 where the text holds a place that no parameter
 // takes
-int krs_frame_named(const KrsFrameForm *form, const char *named_ruleset, char *line, size_t room);
+int krs_frame_named(const KrsFrameForm *form, const char *named_ruleset, char *line, embed_word room);
 
 // The frame forms, written at `*at` into `out`, which has room for `cap` (verba_scribo.h). `*at` moves past them, or to
 // `cap` where they did not fit. There is one line a row of the table, in the order of the table:
@@ -53,7 +53,7 @@ int krs_frame_named(const KrsFrameForm *form, const char *named_ruleset, char *l
 // A written line can replace a given line with another text. The code then stores the given line in the .krf beside
 // the .ksc at `ksc_path` (krf.h). `krs_path` can be NULL or name no file, and then it gives nothing. The result is the
 // count written
-unsigned int krs_frame_written(char *out, size_t cap, size_t *at, const KrsFrameForm *form, unsigned int count,
+unsigned int krs_frame_written(char *out, embed_word cap, embed_word *at, const KrsFrameForm *form, unsigned int count,
                                const char *named_ruleset, const char *krs_path, const char *ksc_path);
 
 #endif

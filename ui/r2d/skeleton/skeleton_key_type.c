@@ -116,7 +116,7 @@ void r2d_skeleton_key_type_mixed(const R2dSkeletonKeyTypeCfg *args)
         return;
     }
     unsigned long long *const places =
-        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(unsigned long long), args->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(unsigned long long), args->owner);
     if (places == NULL)
     {
         return;

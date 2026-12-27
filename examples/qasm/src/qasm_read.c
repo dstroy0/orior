@@ -70,9 +70,9 @@ static int qasm_definitions_taken(QasmParser *parser)
     }
     // one definition at least, so that a text of no gate still takes a cell
     parser->definition_capacity = (gates != 0u) ? gates : 1u;
-    parser->definitions = (QasmDefinition *)platform_cell_taken(
-        (size_t)parser->definition_capacity * sizeof(QasmDefinition), platform_place_g_program_owner,
-        PLATFORM_TIER_PERSISTENT);
+    parser->definitions =
+        (QasmDefinition *)platform_cell_taken((embed_word)parser->definition_capacity * sizeof(QasmDefinition),
+                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!QASM_CHECK(parser->definitions != NULL, parser, parser->error))
     {
         parser->failed = 1;
@@ -300,7 +300,7 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
     platform_array_begun(&circuit->gates, sizeof(QasmGate), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     char *owned = NULL;
     const char *text = request->text;
-    size_t length = request->length;
+    embed_word length = request->length;
     if (text == NULL)
     {
         PlatformFile *const file = platform_file_open(request->path, "rb");
@@ -320,10 +320,10 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
         const long size = sized ? platform_file_tell(file) : -1L;
         sized = sized && (size >= 0L) && (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) == 0);
         // a size checked non-negative above is the file's byte count
-        length = sized ? (size_t)size : 0u;
-        owned = sized ? (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner,
-                                                    PLATFORM_TIER_TEMPORARY)
-                      : NULL;
+        length = sized ? (embed_word)size : 0u;
+        owned = sized
+                    ? (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                    : NULL;
         if ((owned != NULL) && (platform_file_read_items(owned, 1u, length, file) != length))
         {
             platform_cell_released(owned, platform_place_g_program_owner);
@@ -336,9 +336,8 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
         }
         text = owned;
     }
-    QasmParser *const parser =
-        (QasmParser *)platform_cell_cleared(1u, sizeof(QasmParser), platform_place_g_program_owner,
-                                            PLATFORM_TIER_TEMPORARY);
+    QasmParser *const parser = (QasmParser *)platform_cell_cleared(
+        1u, sizeof(QasmParser), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!QASM_CHECK(parser != NULL, request, error))
     {
         platform_cell_released(owned, platform_place_g_program_owner);
@@ -399,9 +398,9 @@ void qasm_release(QasmCircuit *circuit)
     circuit->gate_count = 0u;
 }
 
-void qasm_bitstring(const QasmCircuit *circuit, unsigned long long outcome, char *text, size_t capacity)
+void qasm_bitstring(const QasmCircuit *circuit, unsigned long long outcome, char *text, embed_word capacity)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     for (unsigned int clbit = circuit->clbits; (clbit > 0u) && ((at + 1u) < capacity); clbit -= 1u)
     {
         text[at] = (((outcome >> (clbit - 1u)) & 1ULL) != 0ULL) ? '1' : '0';
@@ -413,7 +412,7 @@ void qasm_bitstring(const QasmCircuit *circuit, unsigned long long outcome, char
     }
 }
 
-void qasm_units_decimal(const unsigned int units[QASM_WIDE_LIMBS], unsigned int places, char *text, size_t capacity)
+void qasm_units_decimal(const unsigned int units[QASM_WIDE_LIMBS], unsigned int places, char *text, embed_word capacity)
 {
     OriorExactInteger value;
     OriorExactInteger scale;

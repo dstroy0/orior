@@ -117,7 +117,7 @@ unsigned int svg_filter_composited(const SvgPrimitive *primitive)
         unsigned int count = 0u;
         answer = svg_primitive_numbers(primitive, s_weights[at], &weights[at], 1u, &count);
     }
-    const size_t count = svg_filter_pixels(primitive->filter);
+    const embed_word count = svg_filter_pixels(primitive->filter);
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -131,7 +131,7 @@ unsigned int svg_filter_composited(const SvgPrimitive *primitive)
                    .count = (embed_u32)count);
         return REDDO2D_READ;
     }
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const embed_u32 top = primitive->in[at];
         const embed_u32 bottom = primitive->in2[at];
@@ -163,8 +163,8 @@ unsigned int svg_filter_blended(const SvgPrimitive *primitive)
 {
     unsigned int mode = REDDO2D_BLEND_NORMAL;
     const unsigned int answer = blend_word_read(primitive, "mode", s_modes, BLEND_WORDS, REDDO2D_BLEND_NORMAL, &mode);
-    const size_t count = svg_filter_pixels(primitive->filter);
-    for (size_t at = 0u; (answer == REDDO2D_READ) && (at < count); at += 1u)
+    const embed_word count = svg_filter_pixels(primitive->filter);
+    for (embed_word at = 0u; (answer == REDDO2D_READ) && (at < count); at += 1u)
     {
         const embed_u32 top = primitive->in[at];
         const embed_u32 bottom = primitive->in2[at];

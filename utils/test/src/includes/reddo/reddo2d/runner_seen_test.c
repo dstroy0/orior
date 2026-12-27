@@ -123,7 +123,7 @@ static unsigned int seen(embed_i32 x, embed_i32 y, unsigned int width, unsigned 
 static void frame_kept(void)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kept, .src = s_runner.view.pixels,
-               .bytes = (size_t)s_runner.view.width * s_runner.view.height * sizeof(Color));
+               .bytes = (embed_word)s_runner.view.width * s_runner.view.height * sizeof(Color));
 }
 
 // The pixels of the kept frame of `width` by `height` that the frame of the runner does not have at `left`, `top`. Two

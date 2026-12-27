@@ -86,7 +86,7 @@ void edit_mesh_ordered(Reddo2dEditMesh *mesh)
     }
     unsigned int from[3u * REDDO2D_MESH_TRIANGLES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = from, .src = mesh->triangle,
-               .bytes = 3u * (size_t)mesh->triangles * sizeof(unsigned int));
+               .bytes = 3u * (embed_word)mesh->triangles * sizeof(unsigned int));
     for (unsigned int at = 0u; at < mesh->triangles; at += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &mesh->triangle[3u * start[key[at]]], .src = &from[3u * at],

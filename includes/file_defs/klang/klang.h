@@ -23,33 +23,34 @@
 // ends, each a place in the text searched
 typedef struct
 {
-    size_t opened;
-    size_t text;
-    size_t text_end;
-    size_t closed;
+    embed_word opened;
+    embed_word text;
+    embed_word text_end;
+    embed_word closed;
 } KlangBlock;
 
 // the place of the first `token`, the `token_length` characters of it, in the `length` characters at `text` from `at`
 // on, or `length` where none is there
-static inline size_t klang_token_next(const char *text, size_t length, size_t at, const char *token,
-                                      size_t token_length)
+static inline embed_word klang_token_next(const char *text, embed_word length, embed_word at, const char *token,
+                                          embed_word token_length)
 {
     const char *const found = (at < length)
                                   ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &text[at], .cap = length - at,
                                                .other = token, .other_cap = token_length, .ci = EMBED_FALSE)
                                   : NULL;
     // a found token lies within the text, at or past `at`
-    return (found != NULL) ? (size_t)(found - text) : length;
+    return (found != NULL) ? (embed_word)(found - text) : length;
 }
 
 // The first block of `lang` in the `length` characters at `text` from `from` on into `block`: 1, or 0 where none opens
 // or the one that opens is never closed. The walk jumps from token to token: an opener inside the block counts one
 // deeper, and a closer one less. The search for the next token starts at the end of the token before it
-static inline int klang_block_find(const char *text, size_t length, size_t from, const char *lang, KlangBlock *block)
+static inline int klang_block_find(const char *text, embed_word length, embed_word from, const char *lang,
+                                   KlangBlock *block)
 {
     char opener[KLANG_NAME + 8u];
     char closer[KLANG_NAME + 8u];
-    const size_t name = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lang, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word name = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lang, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((name == 0u) || (name >= KLANG_NAME))
     {
         return 0;
@@ -60,19 +61,19 @@ static inline int klang_block_find(const char *text, size_t length, size_t from,
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = closer, .src = ")__", .bytes = 3u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &closer[3], .src = lang, .bytes = name);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &closer[3u + name], .src = "__", .bytes = 3u);
-    const size_t opener_length = name + 5u;
-    const size_t closer_length = name + 5u;
-    const size_t at = klang_token_next(text, length, from, opener, opener_length);
+    const embed_word opener_length = name + 5u;
+    const embed_word closer_length = name + 5u;
+    const embed_word at = klang_token_next(text, length, from, opener, opener_length);
     if (at == length)
     {
         return 0;
     }
     unsigned int depth = 1u;
-    size_t inside = at + opener_length;
+    embed_word inside = at + opener_length;
     while (inside < length)
     {
-        const size_t open = klang_token_next(text, length, inside, opener, opener_length);
-        const size_t close = klang_token_next(text, length, inside, closer, closer_length);
+        const embed_word open = klang_token_next(text, length, inside, opener, opener_length);
+        const embed_word close = klang_token_next(text, length, inside, closer, closer_length);
         if (close == length)
         {
             return 0;

@@ -47,9 +47,10 @@ static unsigned char *history_file_read(const char *path, unsigned long long *le
     // The bytes last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     unsigned char *const bytes = ok ? (unsigned char *)platform_cell_taken(
-                                          (size_t)*length, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+                                          (embed_word)*length, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                                     : NULL;
-    ok = ok && (bytes != NULL) && (platform_file_read_items(bytes, 1u, (size_t)*length, file) == (size_t)*length);
+    ok = ok && (bytes != NULL) &&
+         (platform_file_read_items(bytes, 1u, (embed_word)*length, file) == (embed_word)*length);
     platform_file_close(file);
     if (!ok)
     {
@@ -67,7 +68,7 @@ static int history_file_write(const char *path, const unsigned char *bytes, unsi
     {
         return 0;
     }
-    const int written = platform_file_write_items(bytes, 1u, (size_t)length, file) == (size_t)length;
+    const int written = platform_file_write_items(bytes, 1u, (embed_word)length, file) == (embed_word)length;
     return (platform_file_close(file) == 0) && written;
 }
 
@@ -130,8 +131,8 @@ int program_main(int count, char **arguments)
     if (sealed != NULL)
     {
         unsigned char *const damaged = (unsigned char *)platform_cell_taken(
-            (size_t)length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = damaged, .src = sealed, .bytes = (size_t)length);
+            (embed_word)length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = damaged, .src = sealed, .bytes = (embed_word)length);
         // one byte of the first record's peak, past the head, the owner and the signum
         damaged[TESSERA_HISTORY_HEAD + (2u * ENGINE_SIGNUM_BYTES)] ^= 0x01u;
         history_check(history_file_write(history, damaged, length) && !history_read_fresh(),

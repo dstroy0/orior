@@ -68,7 +68,7 @@ int tessera_service_path(const TesseraServicePathCfg *args)
 // the line in `line`, `length` bytes, said on the job's account under the program that printed it
 static void tessera_service_printed(const TesseraServiceCfg *job, char *line, unsigned long long length)
 {
-    length -= EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = line, .cap = (size_t)length, .other = "\r");
+    length -= EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = line, .cap = (embed_word)length, .other = "\r");
     line[length] = '\0';
     job->say(job->context, line);
 }
@@ -118,14 +118,14 @@ long long tessera_service_ran(const TesseraServiceRunCfg *args)
             // the output keeps what fits before its terminator, and drops the rest
             const unsigned long long room = (written < args->capacity) ? (args->capacity - written - 1ULL) : 0ULL;
             const unsigned long long kept = (got < room) ? got : room;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->out[written], .src = piece, .bytes = (size_t)kept);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->out[written], .src = piece, .bytes = (embed_word)kept);
             written += kept;
             continue;
         }
         for (unsigned long long at = 0ULL; at < got;)
         {
             const char *const newline = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &piece[at],
-                                                                 .bytes = (size_t)(got - at), .val = (uint8_t)'\n');
+                                                                 .bytes = (embed_word)(got - at), .val = (uint8_t)'\n');
             // the cast measures a newline that the piece holds at or after `at`
             const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - piece) : got;
             // a full line goes to the account before it takes the next byte
@@ -138,7 +138,7 @@ long long tessera_service_ran(const TesseraServiceRunCfg *args)
                 }
                 const unsigned long long room = (sizeof(line) - 1u) - held;
                 const unsigned long long taken = ((end - at) < room) ? (end - at) : room;
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &line[held], .src = &piece[at], .bytes = (size_t)taken);
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &line[held], .src = &piece[at], .bytes = (embed_word)taken);
                 held += taken;
                 at += taken;
             }

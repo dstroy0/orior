@@ -162,11 +162,13 @@ static int peaks_test_reserve(PeaksTestField *field, unsigned int depth, unsigne
     field->limbs = limbs;
     // The field's cells last past this call until peaks_test_release. No call below the caller holds that life: the
     // persistent tier
-    field->residual = (unsigned int *)platform_cell_taken(((size_t)field->voxels * limbs + 1u) * sizeof(unsigned int),
-                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    field->values = (OriorExactInteger *)platform_cell_taken(((size_t)field->voxels + 1u) * sizeof(OriorExactInteger),
-                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    field->expected = (unsigned int *)platform_cell_taken(((size_t)field->voxels + 1u) * sizeof(unsigned int),
+    field->residual =
+        (unsigned int *)platform_cell_taken(((embed_word)field->voxels * limbs + 1u) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    field->values =
+        (OriorExactInteger *)platform_cell_taken(((embed_word)field->voxels + 1u) * sizeof(OriorExactInteger),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    field->expected = (unsigned int *)platform_cell_taken(((embed_word)field->voxels + 1u) * sizeof(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     return (field->residual != NULL) && (field->values != NULL) && (field->expected != NULL);
 }
@@ -184,22 +186,22 @@ static void peaks_test_prove(SimResults *results, PeaksTestField *field, const c
     const unsigned int limbs = field->limbs;
     for (unsigned int voxel = 0u; voxel < field->voxels; voxel += 1u)
     {
-        peaks_test_exact(&field->residual[(size_t)voxel * limbs], limbs, &field->values[voxel]);
+        peaks_test_exact(&field->residual[(embed_word)voxel * limbs], limbs, &field->values[voxel]);
     }
     field->expected_count = peaks_test_expected(field, field->expected);
-    const size_t bytes = (size_t)field->voxels * limbs * sizeof(unsigned int);
+    const embed_word bytes = (embed_word)field->voxels * limbs * sizeof(unsigned int);
     unsigned int *device = NULL;
     int ok = sim_status_check(results,
                               !platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device),
                               "the residual is allocated on the device") &&
              sim_status_check(results, !platform_device_crossed_into(device, field->residual, bytes),
                               "the residual reaches the device");
-    unsigned int *const voxels = (unsigned int *)platform_cell_taken(
-        ((size_t)field->expected_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    unsigned int *const levels = (unsigned int *)platform_cell_taken(
-        ((size_t)field->expected_count * limbs + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const voxels =
+        (unsigned int *)platform_cell_taken(((embed_word)field->expected_count + 1u) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const levels =
+        (unsigned int *)platform_cell_taken(((embed_word)field->expected_count * limbs + 1u) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (voxels != NULL) && (levels != NULL);
     PeaksRequest request = {device, field->depth, field->height, field->width, limbs, 0u, NULL, NULL};
     const long counted = ok ? peaks_find(&request) : PEAKS_ERROR;
@@ -217,9 +219,10 @@ static void peaks_test_prove(SimResults *results, PeaksTestField *field, const c
     for (unsigned int point = 0u; agree && (point < field->expected_count); point += 1u)
     {
         const unsigned int voxel = field->expected[point];
-        agree = (voxels[point] == voxel) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &levels[(size_t)point * limbs],
-                                                        .other = &field->residual[(size_t)voxel * limbs],
-                                                        .bytes = limbs * sizeof(unsigned int)) == 0);
+        agree =
+            (voxels[point] == voxel) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &levels[(embed_word)point * limbs],
+                                                    .other = &field->residual[(embed_word)voxel * limbs],
+                                                    .bytes = limbs * sizeof(unsigned int)) == 0);
     }
     sim_check(results, agree, name);
     mmgr_line_put(&results->line, "  ");
@@ -256,7 +259,7 @@ static void peaks_test_hessians(SimResults *results, unsigned int width_at)
         const unsigned long long key = 0x7EA45ULL + ((unsigned long long)width_at * PEAKS_TEST_EXTENTS) + extent;
         for (unsigned int voxel = 0u; ok && (voxel < field.voxels); voxel += 1u)
         {
-            peaks_test_value(key, voxel, limbs, &field.residual[(size_t)voxel * limbs]);
+            peaks_test_value(key, voxel, limbs, &field.residual[(embed_word)voxel * limbs]);
         }
         if (ok)
         {
@@ -274,7 +277,7 @@ static void peaks_test_uniform(SimResults *results, unsigned int limbs, unsigned
     sim_check(results, ok, "the uniform field is allocated on the host");
     for (unsigned int voxel = 0u; ok && (voxel < field.voxels); voxel += 1u)
     {
-        unsigned int *const residual = &field.residual[(size_t)voxel * limbs];
+        unsigned int *const residual = &field.residual[(embed_word)voxel * limbs];
         for (unsigned int limb = 0u; limb < limbs; limb += 1u)
         {
             residual[limb] = high;

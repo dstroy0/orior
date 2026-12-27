@@ -78,7 +78,7 @@ static void wave_written(const char *relative, unsigned int value)
     word_put(s_wave + 40, 2u * CHECK_SAMPLES, MMGR_ENDIAN_32);
     for (unsigned int at = 0u; at < CHECK_SAMPLES; at += 1u)
     {
-        word_put(s_wave + CHECK_WAVE_HEAD + ((size_t)at * 2u), value, MMGR_ENDIAN_16);
+        word_put(s_wave + CHECK_WAVE_HEAD + ((embed_word)at * 2u), value, MMGR_ENDIAN_16);
     }
     char path[PATH_MAX_LEN];
     path_of(relative, path);
@@ -91,7 +91,7 @@ static int samples_are(unsigned int from, unsigned int to, int left, int right)
     int same = 1;
     for (unsigned int at = from; at < to; at += 1u)
     {
-        same = same && (s_out[(size_t)at * 2u] == left) && (s_out[((size_t)at * 2u) + 1u] == right);
+        same = same && (s_out[(embed_word)at * 2u] == left) && (s_out[((embed_word)at * 2u) + 1u] == right);
     }
     return same;
 }
@@ -143,8 +143,8 @@ static void track_checked(void)
     {
         const unsigned int left = (CHECK_RATE * 3u) - at;
         const unsigned int part = (left < 701u) ? left : 701u;
-        EMBED_CALL(reddo2d_soundtrack.mixed, Reddo2dSoundtrackCfg, .track = &s_track, .out = &s_out[(size_t)at * 2u],
-                   .count = part);
+        EMBED_CALL(reddo2d_soundtrack.mixed, Reddo2dSoundtrackCfg, .track = &s_track,
+                   .out = &s_out[(embed_word)at * 2u], .count = part);
         at += part;
     }
     cli_check(samples_are(0u, CHECK_SAMPLES, 1000, 1000) && samples_are(CHECK_SAMPLES, CHECK_RATE / 2u, 0, 0),
@@ -176,8 +176,9 @@ static unsigned long long name_found(const char *name, unsigned int count)
     while ((left != 0u) && ((from + 4ULL) <= s_size))
     {
         // the file of the check fits a size
-        const unsigned char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = s_file + from,
-                                                     .val = (unsigned char)name[0], .bytes = (size_t)(s_size - from));
+        const unsigned char *const next =
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = s_file + from, .val = (unsigned char)name[0],
+                       .bytes = (embed_word)(s_size - from));
         if ((next == NULL) || ((unsigned long long)(next - s_file) + 4ULL > s_size))
         {
             break;
@@ -243,7 +244,7 @@ int program_main(int word_count, char **words)
     (void)platform_folders_made(folder, 0755u);
     wave_written("sounds/step.wav", 2000u);
     wave_written("sounds/far/hit.wav", 600u);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     const unsigned int read =
         EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = s_text, .length = sizeof(s_text) - 1u,
                    .sheet = &s_sheet, .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);

@@ -121,7 +121,7 @@ static const QryRecord *krep_run_found(const void *context, unsigned long long t
 int krep_viewed(const KrepFile *file, KrepFile *view)
 {
     krep_open(view, file->type);
-    const size_t named =
+    const embed_word named =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file->table, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     unsigned long long at = 0ULL;
     const QryRecord *record = NULL;
@@ -167,7 +167,7 @@ static const QryRecord *krep_mapped_found(const void *context, unsigned long lon
 // 1 where `record` is a row of `table`
 static int krep_row_of(const QryRecord *record, const char *table)
 {
-    const size_t named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = table, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = table, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (record->name_length == named) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record), .other = table, .bytes = named) == 0);
 }
@@ -191,7 +191,8 @@ static int krep_head_of(const QryRecord *record, const char *table, const char *
         ((name == NULL) ||
          ((length == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
           (length <= (size - named_at)) &&
-          (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + named_at, .other = name, .bytes = (size_t)length) == 0)));
+          (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + named_at, .other = name, .bytes = (embed_word)length) ==
+           0)));
     if (sought)
     {
         // the type's four bytes are the low first in its word
@@ -203,15 +204,15 @@ static int krep_head_of(const QryRecord *record, const char *table, const char *
 }
 
 // `first`, `table` and `last` written into `error`, which has room for `room`
-static void krep_viewed_error(char *error, size_t room, const char *first, const char *table, const char *last)
+static void krep_viewed_error(char *error, embed_word room, const char *first, const char *table, const char *last)
 {
-    size_t at = verba_textus.put(&(VerbaTextusCfg){.out = error, .cap = room, .at = 0u, .text = first});
+    embed_word at = verba_textus.put(&(VerbaTextusCfg){.out = error, .cap = room, .at = 0u, .text = first});
     at = verba_textus.put(&(VerbaTextusCfg){.out = error, .cap = room, .at = at, .text = table});
     at = verba_textus.put(&(VerbaTextusCfg){.out = error, .cap = room, .at = at, .text = last});
     verba_finis.finish(&(VerbaFinisCfg){.out = error, .cap = room, .at = at});
 }
 
-int krep_viewed_at(const char *path, const char *table, const char *name, KrepFile *view, char *error, size_t room)
+int krep_viewed_at(const char *path, const char *table, const char *name, KrepFile *view, char *error, embed_word room)
 {
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = platform_file_mapped(path, &size);

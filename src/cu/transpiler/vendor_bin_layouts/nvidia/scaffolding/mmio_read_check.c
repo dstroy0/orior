@@ -109,8 +109,8 @@ int program_main(int count, char **words)
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                 mmgr_line_hex(&linea_piece_line, (embed_u64)(major), 1u);
-                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
-                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
+                for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                 {
                     if (linea_piece[linea_at] >= 'a')
                     {
@@ -123,8 +123,8 @@ int program_main(int count, char **words)
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                 mmgr_line_hex(&linea_piece_line, (embed_u64)(minor), 1u);
-                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
-                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
+                for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                 {
                     if (linea_piece[linea_at] >= 'a')
                     {

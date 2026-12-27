@@ -70,7 +70,7 @@ void check(const char *name, bool passed, const char *detail = "")
  */
 void print_hash(const embed_u8 *hash)
 {
-    for (size_t at = 0u; at < 32u; at += 1u)
+    for (embed_word at = 0u; at < 32u; at += 1u)
     {
         mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(hash[31u - at]), 2u);
     }
@@ -78,7 +78,7 @@ void print_hash(const embed_u8 *hash)
 
 /** @brief The blocks of the corpus, newest first, and their count. */
 BenchChainBlock g_blocks[BENCH_CHAIN_BLOCKS_MAX];
-size_t g_block_count = 0u;
+embed_word g_block_count = 0u;
 
 /**
  * @brief Hashes every block and requires agreement with the chain's own record.
@@ -91,12 +91,12 @@ void test_every_block_hashes()
     mmgr_line_put(platform_line_out(), " real solves\n");
     mmgr_line_put(platform_line_out(), "================================================================\n");
 
-    size_t hash_matches = 0u;
-    size_t target_matches = 0u;
+    embed_word hash_matches = 0u;
+    embed_word target_matches = 0u;
     const BenchChainBlock *first_failure = nullptr;
     embed_u8 failed_digest[32];
 
-    for (size_t at = 0u; at < g_block_count; at += 1u)
+    for (embed_word at = 0u; at < g_block_count; at += 1u)
     {
         const BenchChainBlock &block = g_blocks[at];
         embed_u8 digest[32];
@@ -162,10 +162,10 @@ void test_chain_links()
     mmgr_line_put(platform_line_out(), "  2. Is the corpus actually a chain?\n");
     mmgr_line_put(platform_line_out(), "================================================================\n");
 
-    size_t links = 0u;
-    size_t checked = 0u;
+    embed_word links = 0u;
+    embed_word checked = 0u;
 
-    for (size_t at = 0u; (at + 1u) < g_block_count; at += 1u)
+    for (embed_word at = 0u; (at + 1u) < g_block_count; at += 1u)
     {
         // Newest first. Thus the parent of block[at] is block[at+1].
         if (blocks[at].height != (blocks[at + 1u].height + 1u))
@@ -208,15 +208,15 @@ void analyse_winning_nonces()
 
     // Sixteen buckets across the 32-bit nonce space.
     const unsigned buckets = 16u;
-    size_t counts[16] = {0u};
-    for (size_t at = 0u; at < g_block_count; at += 1u)
+    embed_word counts[16] = {0u};
+    for (embed_word at = 0u; at < g_block_count; at += 1u)
     {
-        counts[(size_t)(bench_chain_word(g_blocks[at].header, 76u) >> 28)] += 1u;
+        counts[(embed_word)(bench_chain_word(g_blocks[at].header, 76u) >> 28)] += 1u;
     }
 
     const double expected = (double)g_block_count / (double)buckets;
     double chi_square = 0.0;
-    for (size_t bucket = 0u; bucket < buckets; bucket += 1u)
+    for (embed_word bucket = 0u; bucket < buckets; bucket += 1u)
     {
         const double residual = (double)counts[bucket] - expected;
         chi_square += (residual * residual) / expected;
@@ -230,7 +230,7 @@ void analyse_winning_nonces()
     mmgr_line_fixed(platform_line_out(), (double)(expected), 1u, 0u, EMBED_FALSE);
     mmgr_line_put(platform_line_out(), " expected each:\n");
     mmgr_line_put(platform_line_out(), "\n  ");
-    for (size_t bucket = 0u; bucket < buckets; bucket += 1u)
+    for (embed_word bucket = 0u; bucket < buckets; bucket += 1u)
     {
         mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(counts[bucket]), 4u);
     }
@@ -249,13 +249,13 @@ void analyse_winning_nonces()
     // A version roll shows up as many distinct versions across a short span of blocks.
     embed_u32 versions[BENCH_CHAIN_BLOCKS_MAX];
     embed_u32 versions_room[BENCH_CHAIN_BLOCKS_MAX];
-    for (size_t at = 0u; at < g_block_count; at += 1u)
+    for (embed_word at = 0u; at < g_block_count; at += 1u)
     {
         versions[at] = bench_chain_word(g_blocks[at].header, 0u);
     }
     bench_tally_sorted(versions, versions_room, g_block_count);
-    size_t distinct = 0u;
-    for (size_t at = 0u; at < g_block_count;)
+    embed_word distinct = 0u;
+    for (embed_word at = 0u; at < g_block_count;)
     {
         (void)bench_tally_run(versions, g_block_count, &at);
         distinct += 1u;

@@ -40,7 +40,7 @@ static void half_put(unsigned int value)
     s_size += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = s_file + s_size, .val = value, .width = MMGR_ENDIAN_16);
 }
 
-static void bytes_put(const void *bytes, size_t count)
+static void bytes_put(const void *bytes, embed_word count)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file + s_size, .src = bytes, .bytes = count);
     s_size += count;
@@ -262,7 +262,7 @@ static unsigned int pixels_read(unsigned int at)
                       .room = s_plane, .room_bytes = sizeof(s_plane));
 }
 
-static int back_is(const Color *pixels, size_t count)
+static int back_is(const Color *pixels, embed_word count)
 {
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_back, .other = pixels, .bytes = count * sizeof(Color)) == 0;
 }
@@ -385,7 +385,7 @@ static void damage_checked(void)
     {
         // the bytes end at the end of the room, and thus a read past them leaves it
         unsigned char *const from = s_broken + (sizeof(s_broken) - end);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = from, .src = s_file, .bytes = (size_t)end);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = from, .src = s_file, .bytes = (embed_word)end);
         refused += (file_read(from, end) != PSD_READ_WHOLE) ? 1u : 0u;
     }
     cli_check(refused == size, "a file that ends early is a refusal at each place");
@@ -393,7 +393,7 @@ static void damage_checked(void)
     unsigned int read = 0u;
     for (unsigned long long at = 0ULL; at < (3ULL * size); at += 1ULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_broken, .src = s_file, .bytes = (size_t)size);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_broken, .src = s_file, .bytes = (embed_word)size);
         s_broken[at / 3ULL] ^= s_changes[at % 3ULL];
         const int whole = file_read(s_broken, size) == PSD_READ_WHOLE;
         for (unsigned int layer = 0u; whole && (layer < s_open.layers); layer += 1u)

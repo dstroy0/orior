@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ka_psi_sprecher.cu: Sprecher's construction and the scales
-#include "ka_psi_internal.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "ka_psi_internal.h"
 
 void psi_digits(unsigned long long index, unsigned long long base, unsigned int levels, unsigned char *digit)
 {
@@ -179,12 +179,12 @@ void psi_exhaustive(SimResults *results, const PsiCase *psi_case, const PsiScale
     {
         max *= base;
     }
-    OriorExactInteger *below =
-        (OriorExactInteger *)platform_cell_taken((unsigned long long)((size_t)(max + 1ULL) * sizeof(OriorExactInteger)),
-                                                 (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    OriorExactInteger *table =
-        (OriorExactInteger *)platform_cell_taken((unsigned long long)((size_t)(max + 1ULL) * sizeof(OriorExactInteger)),
-                                                 (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    OriorExactInteger *below = (OriorExactInteger *)platform_cell_taken(
+        (unsigned long long)((embed_word)(max + 1ULL) * sizeof(OriorExactInteger)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    OriorExactInteger *table = (OriorExactInteger *)platform_cell_taken(
+        (unsigned long long)((embed_word)(max + 1ULL) * sizeof(OriorExactInteger)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((below == NULL) || (table == NULL))
     {
         sim_check(results, 0, "the level tables were allocated");

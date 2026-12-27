@@ -15,8 +15,8 @@ static const unsigned char zip_wide_locator[4u] = {'P', 'K', 0x06u, 0x07u};
 
 int zip_fits_memory(unsigned long long bytes)
 {
-    // narrowing to size_t and widening back is the test: the count survives only when it fits memory
-    return ((unsigned long long)(size_t)bytes == bytes) ? 1 : 0;
+    // narrowing to embed_word and widening back is the test: the count survives only when it fits memory
+    return ((unsigned long long)(embed_word)bytes == bytes) ? 1 : 0;
 }
 
 int zip_fetch(const EngineIngestTools *tools, const char *path, unsigned long long offset, unsigned long long bytes,
@@ -54,7 +54,7 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
     const unsigned long long file_bytes = (unsigned long long)size;
     const unsigned long long tail_bytes = (file_bytes < ZIP_TAIL_CAPACITY) ? file_bytes : ZIP_TAIL_CAPACITY;
     unsigned char *const tail =
-        platform_cell_taken((size_t)tail_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_cell_taken((embed_word)tail_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!ZIP_CHECK(tail != NULL, &tail_bytes, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
@@ -140,7 +140,7 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
     // The cache of the archive keeps its directory across the calls that read its members, and no call holds that life.
     // The directory thus goes on the persistent tier
     unsigned char *const directory =
-        platform_cell_taken((size_t)directory_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        platform_cell_taken((embed_word)directory_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!ZIP_CHECK(directory != NULL, &directory_bytes, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;

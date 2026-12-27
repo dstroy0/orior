@@ -13,7 +13,7 @@
 #include "../tables/read.h"
 
 // 1 where the output of a read reports that it found an illegal instruction
-int msq_illegal_found(const char *text, size_t length)
+int msq_illegal_found(const char *text, embed_word length)
 {
     static const char s_illegal_marker[] = "Illegal instruction found";
     return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = length, .other = s_illegal_marker,
@@ -42,7 +42,7 @@ int msq_addresses_added(const char *raw, MsqRegisters *set)
     // 1 where the bracket before this one opened a constant bank
     int bank = 0;
     // each open bracket, reached from the one before it
-    for (size_t at =
+    for (embed_word at =
              EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = raw, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "[");
          raw[at] != '\0'; at += 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &raw[at + 1u],
                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "["))
@@ -58,18 +58,18 @@ int msq_addresses_added(const char *raw, MsqRegisters *set)
         }
         // the text of the bracket, to its `]` or to the end of the line
         const char *const text = &raw[at + 1u];
-        const size_t inside =
+        const embed_word inside =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "]");
         const int descriptor =
             (at >= 4u) && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = &raw[at - 4u],
                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "desc", .ci = EMBED_FALSE);
         // each R of the bracket, reached from the one before it
-        for (size_t place = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = inside, .other = "R");
+        for (embed_word place = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = inside, .other = "R");
              place < inside; place += 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[place + 1u],
                                                       .cap = inside - place - 1u, .other = "R"))
         {
             const int uniform = (place > 0u) && (text[place - 1u] == 'U');
-            const size_t start = uniform ? (place - 1u) : place;
+            const embed_word start = uniform ? (place - 1u) : place;
             // Explicit cast reads the byte as its code point
             if (((start > 0u) && msq_word(text[start - 1u])) ||
                 !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)text[place + 1u]))
@@ -95,10 +95,10 @@ int msq_addresses_added(const char *raw, MsqRegisters *set)
 }
 
 // every register the lines `first` to `end` of `listing` read an address from, to the first EXIT with no guard
-void msq_addresses(const MsqListing *listing, size_t first, size_t end, MsqRegisters *set)
+void msq_addresses(const MsqListing *listing, embed_word first, embed_word end, MsqRegisters *set)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
-    for (size_t at = first; at < end; at += 1u)
+    for (embed_word at = first; at < end; at += 1u)
     {
         if (msq_addresses_added(listing->lines[at].raw, set))
         {
@@ -108,10 +108,10 @@ void msq_addresses(const MsqListing *listing, size_t first, size_t end, MsqRegis
 }
 
 // the widest a register the operation `operation` names reaches past itself: 3 for .128, 1 for .WIDE or .64, else 0
-static unsigned int msq_widened(const char *operation, size_t length)
+static unsigned int msq_widened(const char *operation, embed_word length)
 {
     char retained[96];
-    const size_t copied = (length < (sizeof(retained) - 1u)) ? length : (sizeof(retained) - 1u);
+    const embed_word copied = (length < (sizeof(retained) - 1u)) ? length : (sizeof(retained) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = retained, .src = operation, .bytes = copied);
     retained[copied] = '\0';
     return (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = retained, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -127,7 +127,7 @@ static unsigned int msq_widened(const char *operation, size_t length)
 }
 
 // the length of the first word of `text`, its spaces before skipped into `*start`
-size_t msq_first_word(const char *text, size_t *start)
+embed_word msq_first_word(const char *text, embed_word *start)
 {
     *start =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = MSQ_SPACES);
@@ -146,14 +146,14 @@ int msq_register_reached(const char *body, unsigned int registers, unsigned long
     {
         return 0;
     }
-    size_t start = 0u;
-    const size_t operation = msq_first_word(body, &start);
+    embed_word start = 0u;
+    const embed_word operation = msq_first_word(body, &start);
     const unsigned int widened = msq_widened(body + start, operation);
     const char *const rest = body + start + operation;
     int found = 0;
     // each R, reached from the one before it
-    for (size_t at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = rest, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                .other = "R");
+    for (embed_word at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = rest, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                    .other = "R");
          rest[at] != '\0'; at += 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &rest[at + 1u],
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "R"))
     {
@@ -168,7 +168,7 @@ int msq_register_reached(const char *body, unsigned int registers, unsigned long
         const unsigned long long number =
             EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = &rest[at + 1u], .end = &after);
         // Explicit cast reads the place past the number as an offset into the operands
-        const size_t walk = (size_t)(after - rest);
+        const embed_word walk = (embed_word)(after - rest);
         // the width the operand names where `.64` or `.128` follows it and a word's edge after that, else the
         // operation's
         unsigned int width = widened;
@@ -203,10 +203,10 @@ int msq_register_reached(const char *body, unsigned int registers, unsigned long
 void msq_registers_written(const char *body, MsqRegisters *set)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
-    size_t start = 0u;
-    const size_t operation = msq_first_word(body, &start);
+    embed_word start = 0u;
+    const embed_word operation = msq_first_word(body, &start);
     const char *const rest = body + start + operation;
-    size_t operand = 0u;
+    embed_word operand = 0u;
     if (msq_first_word(rest, &operand) == 0u)
     {
         return;
@@ -220,7 +220,7 @@ void msq_registers_written(const char *body, MsqRegisters *set)
     const char *after = NULL;
     const unsigned long long number = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = &first[1], .end = &after);
     // Explicit cast reads the place past the number as an offset into the operand
-    const size_t walk = (size_t)(after - first);
+    const embed_word walk = (embed_word)(after - first);
     if (msq_word(first[walk]))
     {
         return;
@@ -258,10 +258,10 @@ void msq_registers_encoded(const struct TablesSetTag *tables, unsigned long long
         return;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
-    size_t start = 0u;
-    const size_t operation = msq_first_word(body, &start);
+    embed_word start = 0u;
+    const embed_word operation = msq_first_word(body, &start);
     const unsigned int width = msq_widened(body + start, operation);
-    for (size_t each = 0u; each < (sizeof(s_written) / sizeof(s_written[0])); each += 1u)
+    for (embed_word each = 0u; each < (sizeof(s_written) / sizeof(s_written[0])); each += 1u)
     {
         const TablesField *const field = tables_field_by_operand(class_, s_written[each].operand);
         const unsigned long long zero = s_written[each].zero;
@@ -293,7 +293,7 @@ void msq_descriptors_encoded(const struct TablesSetTag *tables, const MsqBytes *
         const TablesClass *const class_ = tables_class_of(tables, low, high);
         const TablesField *const shown = (class_ != NULL) ? tables_field_by_operand(class_, "e_desc") : NULL;
         const int described = (shown != NULL) && (tables_field_read(shown, low, high) != 0ULL);
-        for (size_t each = 0u; described && (each < (sizeof(s_descriptors) / sizeof(s_descriptors[0]))); each += 1u)
+        for (embed_word each = 0u; described && (each < (sizeof(s_descriptors) / sizeof(s_descriptors[0]))); each += 1u)
         {
             const TablesField *const field = tables_field_by_operand(class_, s_descriptors[each]);
             const unsigned long long number = (field != NULL) ? tables_field_read(field, low, high) : MSQ_UNIFORM_RZ;
@@ -310,12 +310,12 @@ void msq_descriptors_encoded(const struct TablesSetTag *tables, const MsqBytes *
 // `C`
 int msq_memory(const char *body)
 {
-    size_t start = 0u;
-    const size_t operation = msq_first_word(body, &start);
+    embed_word start = 0u;
+    const embed_word operation = msq_first_word(body, &start);
     const char *const operands = body + start + operation;
     // each open bracket, reached from the one before it
-    for (size_t at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operands, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                .other = "[");
+    for (embed_word at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operands,
+                                    .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "[");
          operands[at] != '\0'; at += 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &operands[at + 1u],
                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "["))
     {
@@ -331,7 +331,7 @@ int msq_memory(const char *body)
 typedef struct
 {
     MsqBytes item;
-    size_t order;
+    embed_word order;
 } MsqDistinctPut;
 
 // the order of two puts: by their size, then by their bytes, then by the order of the puts
@@ -343,11 +343,11 @@ static int msq_distinct_order(const void *left, const void *right)
     {
         return (one->item.size < other->item.size) ? -1 : 1;
     }
-    // a run is at max a container's code, which a size_t counts
+    // a run is at max a container's code, which an embed_word counts
     const embed_iword bytes = (one->item.size == 0ULL)
                                   ? 0L
                                   : EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->item.bytes,
-                                               .other = other->item.bytes, .bytes = (size_t)one->item.size);
+                                               .other = other->item.bytes, .bytes = (embed_word)one->item.size);
     if (bytes != 0L)
     {
         return (bytes < 0L) ? -1 : 1;
@@ -356,7 +356,7 @@ static int msq_distinct_order(const void *left, const void *right)
 }
 
 // the set made ready for as many as `max` puts: 1, or 0 where the system gives no memory
-int msq_distinct_made(MsqDistinct *set, size_t max)
+int msq_distinct_made(MsqDistinct *set, embed_word max)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
     // the query gives the set back before its call returns: cells of the temporary tier
@@ -364,15 +364,15 @@ int msq_distinct_made(MsqDistinct *set, size_t max)
                                                  PLATFORM_TIER_TEMPORARY);
     set->put = (MsqBytes *)platform_cell_taken((max + 1u) * sizeof(MsqBytes), platform_place_g_program_owner,
                                                PLATFORM_TIER_TEMPORARY);
-    set->index = (size_t **)platform_cell_taken((max + 1u) * sizeof(size_t *), platform_place_g_program_owner,
-                                                PLATFORM_TIER_TEMPORARY);
+    set->index = (embed_word **)platform_cell_taken((max + 1u) * sizeof(embed_word *), platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY);
     set->room = max;
     return (set->items != NULL) && (set->put != NULL) && (set->index != NULL);
 }
 
 // `item` put in the set. msq_distinct_sorted writes its index to `index`. A put past the room of the set is not kept,
 // and the sort then refuses
-void msq_distinct_put(MsqDistinct *set, const MsqBytes *item, size_t *index)
+void msq_distinct_put(MsqDistinct *set, const MsqBytes *item, embed_word *index)
 {
     if (set->put_count < set->room)
     {
@@ -387,7 +387,7 @@ void msq_distinct_put(MsqDistinct *set, const MsqBytes *item, size_t *index)
 // return is 1. It is 0 where the puts passed the room of the set, or the system gives no memory
 int msq_distinct_sorted(MsqDistinct *set)
 {
-    const size_t count = set->put_count;
+    const embed_word count = set->put_count;
     if (count > set->room)
     {
         return 0;
@@ -400,32 +400,32 @@ int msq_distinct_sorted(MsqDistinct *set)
         count * sizeof(MsqDistinctPut), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MsqDistinctPut *const spare = (MsqDistinctPut *)platform_cell_taken(
         count * sizeof(MsqDistinctPut), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    size_t *const first =
-        (size_t *)platform_cell_taken(count * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_word *const first = (embed_word *)platform_cell_taken(
+        count * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int met = (sorted != NULL) && (spare != NULL) && (first != NULL);
     if (met)
     {
-        for (size_t order = 0u; order < count; order += 1u)
+        for (embed_word order = 0u; order < count; order += 1u)
         {
             sorted[order] = (MsqDistinctPut){set->put[order], order};
         }
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sorted, .bytes = sizeof(MsqDistinctPut), .scratch = spare,
                          .count = count, .order = msq_distinct_order);
         // each put names the first put of its run, the least in the order since the order breaks ties
-        size_t lead = sorted[0].order;
-        for (size_t at = 0u; at < count; at += 1u)
+        embed_word lead = sorted[0].order;
+        for (embed_word at = 0u; at < count; at += 1u)
         {
             const int same =
                 (at != 0u) && (sorted[at].item.size == sorted[at - 1u].item.size) &&
                 ((sorted[at].item.size == 0ULL) ||
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = sorted[at].item.bytes, .other = sorted[at - 1u].item.bytes,
-                             .bytes = (size_t)sorted[at].item.size) == 0));
+                             .bytes = (embed_word)sorted[at].item.size) == 0));
             lead = same ? lead : sorted[at].order;
             first[sorted[at].order] = lead;
         }
         // The orders run from 0 to count. A first put takes the next index as the walk meets it, and every later put
         // of its run takes that index after it
-        for (size_t order = 0u; order < count; order += 1u)
+        for (embed_word order = 0u; order < count; order += 1u)
         {
             if (first[order] == order)
             {

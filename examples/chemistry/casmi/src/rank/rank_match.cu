@@ -64,10 +64,10 @@ static unsigned int rank_match_blocks(unsigned long long threads)
     return (unsigned int)((threads + RANK_MATCH_THREADS - 1ULL) / RANK_MATCH_THREADS);
 }
 
-int rank_match_open(RankMatchDevice *device, const unsigned int *envelope, size_t envelope_limbs)
+int rank_match_open(RankMatchDevice *device, const unsigned int *envelope, embed_word envelope_limbs)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
-    const size_t bytes = envelope_limbs * sizeof(unsigned int);
+    const embed_word bytes = envelope_limbs * sizeof(unsigned int);
     return rank_device_taken((void **)&device->envelope, &device->envelope_room, bytes) &&
            (platform_device_crossed_into(device->envelope, envelope, bytes));
 }
@@ -92,9 +92,9 @@ int rank_match_sized(RankMatchDevice *device, unsigned long long query_peaks_max
 {
     // A chunk's reference peaks, its spectra and its retained lanes each number its lanes at max. Each cell takes its
     // bound here once for the stage, and no chunk grows a cell
-    const size_t lanes = (size_t)RANK_CHUNK_LANES;
+    const embed_word lanes = (embed_word)RANK_CHUNK_LANES;
     return rank_device_taken((void **)&device->query, &device->query_room,
-                             ((size_t)query_peaks_max * peak_limbs * sizeof(unsigned int)) + 4u) &&
+                             ((embed_word)query_peaks_max * peak_limbs * sizeof(unsigned int)) + 4u) &&
            rank_device_taken((void **)&device->reference, &device->reference_room,
                              (lanes * peak_limbs * sizeof(unsigned int)) + 4u) &&
            rank_device_taken((void **)&device->lane_first, &device->lane_first_room,
@@ -108,9 +108,9 @@ int rank_match_sized(RankMatchDevice *device, unsigned long long query_peaks_max
                              lanes * out_limbs * sizeof(unsigned int));
 }
 
-int rank_match_query(RankMatchDevice *device, const unsigned int *atoms, size_t limbs)
+int rank_match_query(RankMatchDevice *device, const unsigned int *atoms, embed_word limbs)
 {
-    const size_t bytes = limbs * sizeof(unsigned int);
+    const embed_word bytes = limbs * sizeof(unsigned int);
     return rank_device_taken((void **)&device->query, &device->query_room, bytes + 4u) &&
            (platform_device_crossed_into(device->query, atoms, bytes));
 }
@@ -122,8 +122,8 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
     const RankMachine *const machine = chunk->machine;
     const unsigned int out_limbs = machine->layout.out_limbs;
     const unsigned long long lanes = chunk->lanes;
-    const size_t reference_bytes = (size_t)(chunk->reference_peaks * machine->limbs[1]) * sizeof(unsigned int);
-    const size_t spectra = chunk->spectra;
+    const embed_word reference_bytes = (embed_word)(chunk->reference_peaks * machine->limbs[1]) * sizeof(unsigned int);
+    const embed_word spectra = chunk->spectra;
     // each cell holds the chunk where the chunk keeps to RANK_CHUNK_LANES, and the check refuses any other
     int ok =
         (lanes <= RANK_CHUNK_LANES) &&
@@ -133,10 +133,10 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
         rank_device_taken((void **)&device->atom_first, &device->atom_first_room, spectra * sizeof(unsigned int)) &&
         rank_device_taken((void **)&device->peaks, &device->peaks_room, spectra * sizeof(unsigned int)) &&
         rank_device_taken((void **)&device->index, &device->index_room,
-                          (size_t)(3ULL * lanes) * sizeof(unsigned int)) &&
+                          (embed_word)(3ULL * lanes) * sizeof(unsigned int)) &&
         rank_device_taken((void **)&device->out, &device->out_room,
-                          (size_t)(lanes * out_limbs) * sizeof(unsigned int)) &&
-        rank_device_taken((void **)&device->order, &device->order_room, (size_t)lanes * sizeof(unsigned int)) &&
+                          (embed_word)(lanes * out_limbs) * sizeof(unsigned int)) &&
+        rank_device_taken((void **)&device->order, &device->order_room, (embed_word)lanes * sizeof(unsigned int)) &&
         (platform_device_crossed_into(device->reference, chunk->reference_atoms, reference_bytes)) &&
         (platform_device_crossed_into(device->lane_first, chunk->lane_first,
                                       (spectra + 1u) * sizeof(unsigned long long))) &&
@@ -182,16 +182,16 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
             device->out, lanes, lanes, out_limbs, chunk->matched.offset, chunk->matched.bits, device->order, &error};
         ok = (cycle_record_sort(&sort) != CYCLE_ERROR) &&
              rank_device_taken((void **)&device->matched, &device->matched_room,
-                               (size_t)(retained * out_limbs) * sizeof(unsigned int));
+                               (embed_word)(retained * out_limbs) * sizeof(unsigned int));
         const unsigned int *const tail = device->order + (lanes - retained);
         if (ok)
         {
             PLATFORM_DEVICE_LAUNCH(rank_match_gather_kernel, rank_match_blocks(retained * out_limbs),
                                    RANK_MATCH_THREADS, 0u, device->out, out_limbs, tail, retained, device->matched);
             ok = (platform_device_waited()) &&
-                 (platform_device_crossed_out(matched_lanes, tail, (size_t)retained * sizeof(unsigned int))) &&
+                 (platform_device_crossed_out(matched_lanes, tail, (embed_word)retained * sizeof(unsigned int))) &&
                  (platform_device_crossed_out(matched_records, device->matched,
-                                              (size_t)(retained * out_limbs) * sizeof(unsigned int)));
+                                              (embed_word)(retained * out_limbs) * sizeof(unsigned int)));
         }
     }
     *microseconds += engine_clock_microseconds() - started;

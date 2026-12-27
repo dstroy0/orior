@@ -9,7 +9,7 @@
 static int set_line(CarrierPiece entry)
 {
     static const char s_suffix[] = "_coherence";
-    const size_t suffix = sizeof(s_suffix) - 1u;
+    const embed_word suffix = sizeof(s_suffix) - 1u;
     return (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = entry.text, .cap = entry.length, .byte = ' ') == NULL) &&
            (entry.length > suffix) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &entry.text[entry.length - suffix], .other = s_suffix,
@@ -401,10 +401,10 @@ static int concepts_counted(PlatformText *concepts, unsigned long long *count, u
     *count = 0ULL;
     *shared = 0u;
     const char *const bytes = platform_text_bytes(concepts);
-    // the text of the concepts is at max what a size_t counts
-    const CarrierPiece text = {(bytes != NULL) ? bytes : "", (size_t)platform_text_size(concepts)};
+    // the text of the concepts is at max what an embed_word counts
+    const CarrierPiece text = {(bytes != NULL) ? bytes : "", (embed_word)platform_text_size(concepts)};
     unsigned long long lines = 0ULL;
-    size_t at = 0u;
+    embed_word at = 0u;
     CarrierPiece line;
     while (carrier_piece_next(text, '\n', &at, &line))
     {

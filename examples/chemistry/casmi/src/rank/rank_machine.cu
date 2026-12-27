@@ -89,7 +89,7 @@ RankField rank_output(const RankMachine *machine, unsigned int output)
     return field;
 }
 
-int rank_device_taken(void **buffer, size_t *room, size_t bytes)
+int rank_device_taken(void **buffer, embed_word *room, embed_word bytes)
 {
     if (*buffer != NULL)
     {
@@ -267,21 +267,21 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
         return 0;
     }
     unsigned int *device_in[ENGINE_RECORD_MEMBERS_MAX] = {NULL, NULL, NULL};
-    size_t in_room[ENGINE_RECORD_MEMBERS_MAX] = {0u, 0u, 0u};
+    embed_word in_room[ENGINE_RECORD_MEMBERS_MAX] = {0u, 0u, 0u};
     unsigned int *device_index = NULL;
-    size_t index_room = 0u;
+    embed_word index_room = 0u;
     unsigned int *device_out = NULL;
-    size_t out_room = 0u;
+    embed_word out_room = 0u;
     int ok = 1;
     for (unsigned int member = 0u; ok && (member < count); member += 1u)
     {
         ok = (plan.same[member] != member) ||
-             rank_device_taken((void **)&device_in[member], &in_room[member], (size_t)in_most[member] + 4u);
+             rank_device_taken((void **)&device_in[member], &in_room[member], (embed_word)in_most[member] + 4u);
     }
     ok = ok && ((index == NULL) || rank_device_taken((void **)&device_index, &index_room,
-                                                     (size_t)(index_most * count) * sizeof(unsigned int)));
-    ok = ok &&
-         rank_device_taken((void **)&device_out, &out_room, (size_t)(piece_most * out_limbs) * sizeof(unsigned int));
+                                                     (embed_word)(index_most * count) * sizeof(unsigned int)));
+    ok = ok && rank_device_taken((void **)&device_out, &out_room,
+                                 (embed_word)(piece_most * out_limbs) * sizeof(unsigned int));
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const unsigned long long started = engine_clock_microseconds();

@@ -279,8 +279,8 @@ int khw_runs_read(KhwAnswered *answered, const char *text)
     {
         at +=
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t\r\n");
-        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t\r\n");
+        const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t\r\n");
         words += (length != 0u) ? 1u : 0u;
         at += length;
     }
@@ -313,8 +313,8 @@ int khw_runs_read(KhwAnswered *answered, const char *text)
             const char *end = NULL;
             const int none =
                 (khw_written_text_order(place, KHW_PLACE_NONE_TEXT,
-                                        (size_t)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = KHW_PLACE_NONE_TEXT,
-                                                            .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0);
+                                        (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = KHW_PLACE_NONE_TEXT,
+                                                                .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0);
             answered->place[run] = none ? KHW_PLACE_NONE
                                         : (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = place,
                                                                    .end = &end, .base = 10);

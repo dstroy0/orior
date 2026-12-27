@@ -82,7 +82,7 @@ static int pass_entered_given(PlatformPoolPass *pass)
     return s_pass_refused ? 0 : platform_pool_pass_entered(pass);
 }
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);

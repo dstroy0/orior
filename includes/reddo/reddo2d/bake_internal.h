@@ -351,7 +351,7 @@ unsigned int bake_lane_asked(const Bake *bake, const BakeLane *lane);
 unsigned int bake_frame_posed(Bake *bake, unsigned int *box);
 // A cell of `bytes` from the owner of the call. A pose bake outlasts the call, and takes the persistent tier. Each
 // other bake takes the temporary tier (bake.c)
-void *bake_cell_taken(const Reddo2dBakeCfg *args, size_t bytes);
+void *bake_cell_taken(const Reddo2dBakeCfg *args, embed_word bytes);
 // The light color of the `slot` `slot` and its attachment, BGRA multiplied by its alpha (bake_frame.c)
 embed_u32 bake_light(const Reddo2dPoseSlot *slot, const Reddo2dAttachment *attachment);
 // The transform from the units of an image to the units of the bone of `attachment`, into `local` (bake_art.c). `size`

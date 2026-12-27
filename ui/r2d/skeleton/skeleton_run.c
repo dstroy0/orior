@@ -22,8 +22,8 @@ int r2d_skeleton_run_read(const R2dSkeletonRunCfg *args)
     {
         return 0;
     }
-    // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
-    const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
+    // the tables of a text under REDDO2D_FILE_BYTES fit an embed_word
+    const embed_word bytes = (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
     void *const cell = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
     if (cell == NULL)
     {
@@ -93,7 +93,7 @@ void r2d_skeleton_run_made(const R2dSkeletonRunCfg *args)
 int r2d_skeleton_run_filled(const R2dSkeletonRunCfg *args)
 {
     R2dSkeletonRun *const run = args->run;
-    const size_t bytes = (size_t)platform_text_size(args->text_out);
+    const embed_word bytes = (embed_word)platform_text_size(args->text_out);
     run->cell = args->made ? g_platform_guard->temporary_buf_alloc(bytes + 1u, run->owner) : NULL;
     const int made =
         (run->cell != NULL) && ((bytes == 0u) || platform_text_read(args->text_out, 0ULL, run->cell, bytes));
@@ -152,8 +152,8 @@ char *r2d_skeleton_run_taken(const R2dSkeletonRunCfg *args)
     const int read = EMBED_CALL(run->lines, Reddo2dSkeletonLinesCfg, .context = run->key, .first = args->line,
                                 .last = args->last, .out = &said.line) &&
                      (mmgr_line_ok(&said.line) != EMBED_FALSE);
-    // a text under REDDO2D_FILE_BYTES fits a size_t
-    const size_t bytes = read ? (size_t)platform_text_size(&said) : 0u;
+    // a text under REDDO2D_FILE_BYTES fits an embed_word
+    const embed_word bytes = read ? (embed_word)platform_text_size(&said) : 0u;
     char *cell = read ? g_platform_guard->temporary_buf_alloc(bytes + 1u, run->owner) : NULL;
     if ((cell != NULL) && (bytes != 0u) && !platform_text_read(&said, 0ULL, cell, bytes))
     {
@@ -188,23 +188,23 @@ void r2d_skeleton_run_ended(const R2dSkeletonRunCfg *args)
 }
 
 // the byte of the text of the run where the place `place` is: the start of its line, or the end of the text
-static size_t run_byte(const R2dSkeletonRun *run, Position place)
+static embed_word run_byte(const R2dSkeletonRun *run, Position place)
 {
     const char *const from = (place.col == 0ULL)
                                  ? EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = run->text,
                                               .end = run->text + run->length, .lines = place.line)
                                  : NULL;
-    // a text under REDDO2D_FILE_BYTES fits a size_t, and the line starts inside it
-    return (from != NULL) ? (size_t)(from - run->text) : (size_t)run->length;
+    // a text under REDDO2D_FILE_BYTES fits an embed_word, and the line starts inside it
+    return (from != NULL) ? (embed_word)(from - run->text) : (embed_word)run->length;
 }
 
 char *r2d_skeleton_run_spliced(const R2dSkeletonRunCfg *args)
 {
     const R2dSkeletonRun *const run = args->run;
-    const size_t from = run_byte(run, run->ends[0]);
-    const size_t to = run_byte(run, run->ends[1]);
-    // the second end of a run is not before the first, and the length fits a size_t
-    const size_t rest = (size_t)run->length - to;
+    const embed_word from = run_byte(run, run->ends[0]);
+    const embed_word to = run_byte(run, run->ends[1]);
+    // the second end of a run is not before the first, and the length fits an embed_word
+    const embed_word rest = (embed_word)run->length - to;
     char *const whole = g_platform_guard->temporary_buf_alloc(from + run->bytes + rest + 1u, args->owner);
     if (whole != NULL)
     {

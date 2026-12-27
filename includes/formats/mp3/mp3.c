@@ -718,7 +718,7 @@ static void mp3_short_ordered(Mp3State *state, float *lines, const unsigned char
     }
     // the lines of the bands lie inside a granule
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lines, .src = state->order,
-               .bytes = (size_t)(from - lines) * sizeof(float));
+               .bytes = (embed_word)(from - lines) * sizeof(float));
 }
 
 // the eight butterflies between each two of the first `bands` bands

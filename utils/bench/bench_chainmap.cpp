@@ -82,7 +82,7 @@ struct ChainBlock
 
 /** @brief The blocks of the chain, oldest first, and their count. */
 ChainBlock g_chain[BENCH_CHAIN_BLOCKS_MAX];
-size_t g_chain_count = 0u;
+embed_word g_chain_count = 0u;
 
 /**
  * @brief Returns the order of two blocks by height, lowest first, for memor.sort.
@@ -108,8 +108,8 @@ bool load_chain(const char *path)
 {
     static BenchChainBlock records[BENCH_CHAIN_BLOCKS_MAX];
     static ChainBlock room[BENCH_CHAIN_BLOCKS_MAX];
-    const size_t count = bench_chain_read(path, records);
-    for (size_t at = 0u; at < count; at += 1u)
+    const embed_word count = bench_chain_read(path, records);
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const BenchChainBlock &record = records[at];
         ChainBlock &block = g_chain[at];
@@ -151,7 +151,7 @@ bool load_chain(const char *path)
  * @param[in] blocks The chain, oldest first [BORROWS].
  * @param[in] count  Its blocks.
  */
-void measure_chain_autocorrelation(const ChainBlock *blocks, size_t count)
+void measure_chain_autocorrelation(const ChainBlock *blocks, embed_word count)
 {
     mmgr_line_put(platform_line_out(), "\n================================================================\n");
     mmgr_line_put(platform_line_out(), "  1. Do consecutive block hashes agree beyond chance?\n");
@@ -188,9 +188,9 @@ void measure_chain_autocorrelation(const ChainBlock *blocks, size_t count)
             continue;
         }
         embed_u64 agreeing = 0u;
-        const size_t pairs = count - lag;
+        const embed_word pairs = count - lag;
 
-        for (size_t at = 0u; at < pairs; at += 1u)
+        for (embed_word at = 0u; at < pairs; at += 1u)
         {
             const embed_u64 difference = blocks[at].free_bits ^ blocks[at + lag].free_bits;
             agreeing += (embed_u64)(64 - __builtin_popcountll(difference));
@@ -230,7 +230,7 @@ void measure_chain_autocorrelation(const ChainBlock *blocks, size_t count)
  * @param[in] blocks The chain [BORROWS].
  * @param[in] count  Its blocks.
  */
-void measure_excess_zeros(const ChainBlock *blocks, size_t count)
+void measure_excess_zeros(const ChainBlock *blocks, embed_word count)
 {
     mmgr_line_put(platform_line_out(), "\n================================================================\n");
     mmgr_line_put(platform_line_out(), "  2. Is the excess beyond the target geometric?\n");
@@ -253,7 +253,7 @@ void measure_excess_zeros(const ChainBlock *blocks, size_t count)
                   "  clearing k leading zero bits is 2^(256-k) over that target, capped at one.\n");
 
     unsigned lowest = 256u;
-    for (size_t place = 0u; place < count; place += 1u)
+    for (embed_word place = 0u; place < count; place += 1u)
     {
         const ChainBlock &block = blocks[place];
         lowest = bench_min(lowest, block.leading);
@@ -286,7 +286,7 @@ void measure_excess_zeros(const ChainBlock *blocks, size_t count)
         unsigned measured = 0u;
         double predicted = 0.0;
 
-        for (size_t place = 0u; place < count; place += 1u)
+        for (embed_word place = 0u; place < count; place += 1u)
         {
             const ChainBlock &block = blocks[place];
             if (block.leading >= bits)
@@ -353,7 +353,7 @@ void measure_excess_zeros(const ChainBlock *blocks, size_t count)
  * @param[in] blocks The chain [BORROWS].
  * @param[in] count  Its blocks.
  */
-void measure_nonce_sequence(const ChainBlock *blocks, size_t count)
+void measure_nonce_sequence(const ChainBlock *blocks, embed_word count)
 {
     mmgr_line_put(platform_line_out(), "\n================================================================\n");
     mmgr_line_put(platform_line_out(), "  3. Do the nonces that solved consecutive blocks relate?\n");
@@ -369,9 +369,9 @@ void measure_nonce_sequence(const ChainBlock *blocks, size_t count)
     double sum_left_squared = 0.0;
     double sum_right_squared = 0.0;
     double sum_product = 0.0;
-    const size_t pairs = count - 1u;
+    const embed_word pairs = count - 1u;
 
-    for (size_t at = 0u; at < pairs; at += 1u)
+    for (embed_word at = 0u; at < pairs; at += 1u)
     {
         const double left = (double)blocks[at].nonce / 4294967296.0;
         const double right = (double)blocks[at + 1u].nonce / 4294967296.0;
@@ -409,7 +409,7 @@ void measure_nonce_sequence(const ChainBlock *blocks, size_t count)
  * @note This is the claim, stated so that it can fail. A pattern that repeats, of any length up to
  *       half the corpus, would show as a peak in the power spectrum of the sequence.
  */
-void measure_chain_period(const ChainBlock *blocks, size_t count)
+void measure_chain_period(const ChainBlock *blocks, embed_word count)
 {
     mmgr_line_put(platform_line_out(), "\n================================================================\n");
     mmgr_line_put(platform_line_out(), "  4. Longer patterns, even if repeating\n");
@@ -423,22 +423,22 @@ void measure_chain_period(const ChainBlock *blocks, size_t count)
 
     // Map each block to a centred value so the constant bin does not dominate.
     double series[BENCH_CHAIN_BLOCKS_MAX];
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         series[at] = ((double)(blocks[at].free_bits >> 32) / 4294967296.0) - 0.5;
     }
 
-    const size_t length = count;
-    const size_t bins = length / 2u;
+    const embed_word length = count;
+    const embed_word bins = length / 2u;
     double total_power = 0.0;
     double peak_power = 0.0;
-    size_t peak_bin = 0u;
+    embed_word peak_bin = 0u;
 
-    for (size_t bin = 1u; bin < bins; bin += 1u)
+    for (embed_word bin = 1u; bin < bins; bin += 1u)
     {
         double sum_real = 0.0;
         double sum_imaginary = 0.0;
-        for (size_t at = 0u; at < length; at += 1u)
+        for (embed_word at = 0u; at < length; at += 1u)
         {
             const double angle = -2.0 * 3.14159265358979323846 * (double)bin * (double)at / (double)length;
             sum_real += series[at] * arith_cos(angle);

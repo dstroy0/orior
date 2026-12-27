@@ -163,7 +163,7 @@ static void query_folder_walk(const EachNameIsFolderCfg *args)
         }
         return;
     }
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     // Explicit cast reads the byte as its code point
     level->has_run =
         level->has_run ||
@@ -251,7 +251,7 @@ EMBED_INLINE void query_writers_read(const RetentionCtx *args)
     for (unsigned int at = 0u; (rates_of != NULL) && (at < runs); at += 1u)
     {
         const char *const path = list_entries.path[at];
-        const size_t length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES});
         // A path of the list is the folder, a slash and a run's name, which starts `query`, a digit and a dash. Thus
         // it takes 8 bytes at least, and it holds a slash
         if ((length < 4u) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
@@ -343,7 +343,7 @@ void query_retention_folder(const QueryRetentionContextOwnCtx *args)
     VerbaLinea line = {text, sizeof(text), 0ULL};
     if (newest_path[0] != '\0')
     {
-        const size_t length = cellul.len(&(CatenaFinitaCfg){.src = newest_path, .cap = POOL_BYTES});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = newest_path, .cap = POOL_BYTES});
         QueryWriter newest;
         EMBED_CALL(query_retention_own_internal.writer_get, QueryRetentionOwnCtx, .own = args->own, .qry = newest_path,
                    .writer = &newest);

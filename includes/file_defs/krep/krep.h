@@ -55,10 +55,10 @@ extern "C"
     void krep_file_given(KrepFileRead *read);
 
     // `count` bytes at `bytes` written after those before: 1, or 0 where they did not go
-    int krep_bytes_write(VerbaLinea *line, const void *bytes, size_t count);
+    int krep_bytes_write(VerbaLinea *line, const void *bytes, embed_word count);
 
     // `count` bytes of the file into `to`, the next read past them: 1, or 0 where the file ends before them
-    int krep_bytes_read(KrepFileRead *read, void *to, size_t count);
+    int krep_bytes_read(KrepFileRead *read, void *to, embed_word count);
 
     // the head of a k-file of the type `type` written: 1, or 0 where it did not go
     int krep_head_write(VerbaLinea *line, const char *type);
@@ -67,16 +67,16 @@ extern "C"
     int krep_head_read(KrepFileRead *read, const char *type);
 
     // `count` words, each its eight bytes from the lowest, written: 1, or 0 where they did not go
-    int krep_words_write(VerbaLinea *line, const unsigned long long *words, size_t count);
+    int krep_words_write(VerbaLinea *line, const unsigned long long *words, embed_word count);
 
     // `count` words of the file, each its eight bytes from the lowest, into `words`: 1, or 0 where the file ends first
-    int krep_words_read(KrepFileRead *read, unsigned long long *words, size_t count);
+    int krep_words_read(KrepFileRead *read, unsigned long long *words, embed_word count);
 
     // `count` limbs, each its four bytes from the lowest, written: 1, or 0 where they did not go
-    int krep_limbs_write(VerbaLinea *line, const unsigned int *limbs, size_t count);
+    int krep_limbs_write(VerbaLinea *line, const unsigned int *limbs, embed_word count);
 
     // `count` limbs of the file, each its four bytes from the lowest, into `limbs`: 1, or 0 where the file ends first
-    int krep_limbs_read(KrepFileRead *read, unsigned int *limbs, size_t count);
+    int krep_limbs_read(KrepFileRead *read, unsigned int *limbs, embed_word count);
 
     typedef struct
     {
@@ -115,7 +115,7 @@ extern "C"
     // The path of the construction set beside the crystal at `crystal` into `out`. That is the crystal's path with
     // ".kcs" for ".kcr", or with ".kcs" after it where it has no ".kcr" (kcs.h). 1, or 0 where `capacity` holds too
     // few bytes
-    int krep_construction_path(char *out, size_t capacity, const char *crystal);
+    int krep_construction_path(char *out, embed_word capacity, const char *crystal);
 
     // The bytes of the construction set in its file, its members coded (kcr_bytes.c). 0 where the set has no leaf or
     // the code fails

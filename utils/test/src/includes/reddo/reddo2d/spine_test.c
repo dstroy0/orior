@@ -307,7 +307,7 @@ static unsigned int skeleton_read_back(const char *text, unsigned int size, Redd
     }
     // the counts are inside their bounds, as the count checks, and their bytes fit a size
     *cell = g_platform_guard->temporary_buf_alloc(
-        (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), g_view_owner);
+        (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), g_view_owner);
     if (*cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -417,7 +417,7 @@ static void sample_binary_checked(const CheckSample *sample, const char *folder,
 {
     char path[PATH_MAX_LEN];
     path_joined(folder, sample->json, "", path);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN);
     // the path of a sample ends in `.json`, and `.skel` has as many bytes
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + length - 5u, .src = ".skel", .bytes = 5u);
     unsigned long long size = 0ULL;

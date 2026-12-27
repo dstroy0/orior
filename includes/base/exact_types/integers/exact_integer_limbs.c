@@ -3,10 +3,10 @@
 #include "embed_types.h"
 #include "exact_integer_internal.h"
 
-embed_u32 limbs_add(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t count)
+embed_u32 limbs_add(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, embed_word count)
 {
     embed_u64 carry = 0u;
-    for (size_t at = 0u; at < count; at++)
+    for (embed_word at = 0u; at < count; at++)
     {
         const embed_u64 total = (embed_u64)left[at] + (embed_u64)right[at] + carry;
         result[at] = (embed_u32)(total & LIMB_MASK);
@@ -16,10 +16,10 @@ embed_u32 limbs_add(embed_u32 *result, const embed_u32 *left, const embed_u32 *r
     return (embed_u32)carry;
 }
 
-embed_u32 limbs_subtract(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t count)
+embed_u32 limbs_subtract(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, embed_word count)
 {
     embed_u64 borrow = 0u;
-    for (size_t at = 0u; at < count; at++)
+    for (embed_word at = 0u; at < count; at++)
     {
         const embed_u64 total = LIMB_BASE + (embed_u64)left[at] - (embed_u64)right[at] - borrow;
         result[at] = (embed_u32)(total & LIMB_MASK);
@@ -30,10 +30,10 @@ embed_u32 limbs_subtract(embed_u32 *result, const embed_u32 *left, const embed_u
 }
 
 // value += added, the carry run up through the rest of value; returns the carry out of value's top
-embed_u32 limbs_accumulate(embed_u32 *value, size_t count, const embed_u32 *added, size_t added_count)
+embed_u32 limbs_accumulate(embed_u32 *value, embed_word count, const embed_u32 *added, embed_word added_count)
 {
     embed_u64 carry = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     for (; at < added_count; at++)
     {
         const embed_u64 total = (embed_u64)value[at] + (embed_u64)added[at] + carry;
@@ -51,10 +51,10 @@ embed_u32 limbs_accumulate(embed_u32 *value, size_t count, const embed_u32 *adde
 }
 
 // value -= taken, the borrow run up through the rest of value; returns the borrow out of value's top
-embed_u32 limbs_deduct(embed_u32 *value, size_t count, const embed_u32 *taken, size_t taken_count)
+embed_u32 limbs_deduct(embed_u32 *value, embed_word count, const embed_u32 *taken, embed_word taken_count)
 {
     embed_u64 borrow = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     for (; at < taken_count; at++)
     {
         const embed_u64 total = LIMB_BASE + (embed_u64)value[at] - (embed_u64)taken[at] - borrow;
@@ -76,10 +76,10 @@ embed_u32 limbs_deduct(embed_u32 *value, size_t count, const embed_u32 *taken, s
 // and a column holds at most the shorter count of them. Thus `high` counts at most that many carries out of `low`, and
 // the accumulator holds the column's exact sum. After each column the low limb goes out and the rest carries into the
 // next. The sum is the same integer as row by row, and the loop writes each limb of the result once
-void limbs_long_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
-                        size_t right_count)
+void limbs_long_product(embed_u32 *result, const embed_u32 *left, embed_word left_count, const embed_u32 *right,
+                        embed_word right_count)
 {
-    const size_t columns = left_count + right_count;
+    const embed_word columns = left_count + right_count;
     if ((left_count == 0u) || (right_count == 0u))
     {
         memor.set(&(MemoriaCfg){.dst = result, .bytes = columns * sizeof(result[0]), .val = 0u});
@@ -88,11 +88,11 @@ void limbs_long_product(embed_u32 *result, const embed_u32 *left, size_t left_co
     embed_u64 low = 0u;
     embed_u64 high = 0u;
     // the top column, left_count + right_count - 1, holds no product: only the carry of the columns below it
-    for (size_t column = 0u; (column + 1u) < columns; column++)
+    for (embed_word column = 0u; (column + 1u) < columns; column++)
     {
-        const size_t first = (column < right_count) ? 0u : (column - right_count + 1u);
-        const size_t last = (column < left_count) ? column : (left_count - 1u);
-        for (size_t at = first; at <= last; at++)
+        const embed_word first = (column < right_count) ? 0u : (column - right_count + 1u);
+        const embed_word last = (column < left_count) ? column : (left_count - 1u);
+        for (embed_word at = first; at <= last; at++)
         {
             const embed_u64 product = (embed_u64)left[at] * (embed_u64)right[column - at];
             low += product;
@@ -109,46 +109,46 @@ void limbs_long_product(embed_u32 *result, const embed_u32 *left, size_t left_co
 // The limbs of workspace that the product of these lengths carves, by the same steps as limbs_product_in. Karatsuba
 // takes 4 (high + 1) for its sums and middle, and its three products run after it one at a time. A product by slices
 // takes 2 right_count for a slice, and its pieces run after it one at a time
-static size_t limbs_product_work(size_t left_count, size_t right_count)
+static embed_word limbs_product_work(embed_word left_count, embed_word right_count)
 {
     if (left_count < right_count)
     {
-        const size_t swap = left_count;
+        const embed_word swap = left_count;
         left_count = right_count;
         right_count = swap;
     }
-    if (right_count < (size_t)ORIOR_EXACT_KARATSUBA_LIMBS)
+    if (right_count < (embed_word)ORIOR_EXACT_KARATSUBA_LIMBS)
     {
         return 0u;
     }
     if (left_count == right_count)
     {
-        const size_t low = left_count / 2u;
-        const size_t high = left_count - low;
-        const size_t halves = limbs_product_work(low, low);
-        const size_t highs = limbs_product_work(high, high);
-        const size_t middles = limbs_product_work(high + 1u, high + 1u);
-        const size_t most =
+        const embed_word low = left_count / 2u;
+        const embed_word high = left_count - low;
+        const embed_word halves = limbs_product_work(low, low);
+        const embed_word highs = limbs_product_work(high, high);
+        const embed_word middles = limbs_product_work(high + 1u, high + 1u);
+        const embed_word most =
             (halves > highs) ? ((halves > middles) ? halves : middles) : ((highs > middles) ? highs : middles);
         return (4u * (high + 1u)) + most;
     }
-    const size_t remainder = left_count % right_count;
-    const size_t whole = limbs_product_work(right_count, right_count);
-    const size_t last = (remainder == 0u) ? 0u : limbs_product_work(remainder, right_count);
+    const embed_word remainder = left_count % right_count;
+    const embed_word whole = limbs_product_work(right_count, right_count);
+    const embed_word last = (remainder == 0u) ? 0u : limbs_product_work(remainder, right_count);
     return (2u * right_count) + ((whole > last) ? whole : last);
 }
 
-static void limbs_product_in(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
-                             size_t right_count, embed_u32 *work);
+static void limbs_product_in(embed_u32 *result, const embed_u32 *left, embed_word left_count, const embed_u32 *right,
+                             embed_word right_count, embed_u32 *work);
 
 // Karatsuba on two equal lengths. Let a = a1 B + a0 and b = b1 B + b0. The three products a0 b0, a1 b1 and
 // (a0 + a1)(b0 + b1) give the middle term as the third less the first two. Its sums and middle are the first
 // 4 (high + 1) limbs of `work`, and its products take the rest
-static void limbs_karatsuba_in(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t count,
+static void limbs_karatsuba_in(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, embed_word count,
                                embed_u32 *work)
 {
-    const size_t low = count / 2u;
-    const size_t high = count - low;
+    const embed_word low = count / 2u;
+    const embed_word high = count - low;
     embed_u32 *const rest = &work[4u * (high + 1u)];
     limbs_product_in(result, left, low, right, low, rest);
     limbs_product_in(&result[2u * low], &left[low], high, &right[low], high, rest);
@@ -163,27 +163,27 @@ static void limbs_karatsuba_in(embed_u32 *result, const embed_u32 *left, const e
     (void)limbs_deduct(middle, 2u * (high + 1u), result, 2u * low);
     (void)limbs_deduct(middle, 2u * (high + 1u), &result[2u * low], 2u * high);
     // a0 b1 + a1 b0 sits inside the product's limbs above low; the middle's limbs past them are zero
-    const size_t remaining = (2u * count) - low;
-    const size_t middle_count = (2u * (high + 1u) < remaining) ? (2u * (high + 1u)) : remaining;
+    const embed_word remaining = (2u * count) - low;
+    const embed_word middle_count = (2u * (high + 1u) < remaining) ? (2u * (high + 1u)) : remaining;
     (void)limbs_accumulate(&result[low], remaining, middle, middle_count);
 }
 
 // The product by the rung that fits, its workspace carved from `work`, which holds limbs_product_work of the lengths.
 // That is long multiplication below the Karatsuba width, Karatsuba on equal lengths, and slices of the longer operand
 // else
-static void limbs_product_in(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
-                             size_t right_count, embed_u32 *work)
+static void limbs_product_in(embed_u32 *result, const embed_u32 *left, embed_word left_count, const embed_u32 *right,
+                             embed_word right_count, embed_u32 *work)
 {
     if (left_count < right_count)
     {
         const embed_u32 *const swap = left;
         left = right;
         right = swap;
-        const size_t count_swap = left_count;
+        const embed_word count_swap = left_count;
         left_count = right_count;
         right_count = count_swap;
     }
-    if (right_count < (size_t)ORIOR_EXACT_KARATSUBA_LIMBS)
+    if (right_count < (embed_word)ORIOR_EXACT_KARATSUBA_LIMBS)
     {
         limbs_long_product(result, left, left_count, right, right_count);
         return;
@@ -196,9 +196,9 @@ static void limbs_product_in(embed_u32 *result, const embed_u32 *left, size_t le
     embed_u32 *const slice = work;
     embed_u32 *const rest = &work[2u * right_count];
     memor.set(&(MemoriaCfg){.dst = result, .bytes = (left_count + right_count) * sizeof(embed_u32), .val = 0u});
-    for (size_t start = 0u; start < left_count; start += right_count)
+    for (embed_word start = 0u; start < left_count; start += right_count)
     {
-        const size_t piece = ((left_count - start) < right_count) ? (left_count - start) : right_count;
+        const embed_word piece = ((left_count - start) < right_count) ? (left_count - start) : right_count;
         limbs_product_in(slice, &left[start], piece, right, right_count, rest);
         (void)limbs_accumulate(&result[start], (left_count + right_count) - start, slice, piece + right_count);
     }
@@ -207,10 +207,10 @@ static void limbs_product_in(embed_u32 *result, const embed_u32 *left, size_t le
 // result[0, left_count + right_count) = left . right by the rung that fits. The workspace of every rung below it is one
 // cell, taken once. A take of the pool at each step of Karatsuba cost more than the step's arithmetic. 0 when the
 // allocation of the workspace fails
-int limbs_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
-                  size_t right_count)
+int limbs_product(embed_u32 *result, const embed_u32 *left, embed_word left_count, const embed_u32 *right,
+                  embed_word right_count)
 {
-    const size_t needed = limbs_product_work(left_count, right_count);
+    const embed_word needed = limbs_product_work(left_count, right_count);
     embed_u32 *const work = (needed == 0u) ? NULL : exact_work_taken(needed, 0);
     if ((needed != 0u) && (work == NULL))
     {
@@ -221,10 +221,10 @@ int limbs_product(embed_u32 *result, const embed_u32 *left, size_t left_count, c
     return 1;
 }
 
-unsigned int bits_ceiling_log(size_t value)
+unsigned int bits_ceiling_log(embed_word value)
 {
     unsigned int power = 0u;
-    while (((size_t)1u << power) < value)
+    while (((embed_word)1u << power) < value)
     {
         power++;
     }
@@ -232,12 +232,12 @@ unsigned int bits_ceiling_log(size_t value)
 }
 
 // the top word folded back: 2^n = -1
-static void fermat_settle(embed_u32 *value, size_t limbs)
+static void fermat_settle(embed_u32 *value, embed_word limbs)
 {
     const embed_u32 top = value[limbs];
     value[limbs] = 0u;
     embed_u64 borrow = top;
-    for (size_t at = 0u; (at < limbs) && (borrow != 0u); at++)
+    for (embed_word at = 0u; (at < limbs) && (borrow != 0u); at++)
     {
         const embed_u64 total = LIMB_BASE + (embed_u64)value[at] - borrow;
         value[at] = (embed_u32)(total & LIMB_MASK);
@@ -251,21 +251,21 @@ static void fermat_settle(embed_u32 *value, size_t limbs)
     }
 }
 
-void fermat_add(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t limbs)
+void fermat_add(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, embed_word limbs)
 {
     (void)limbs_add(result, left, right, limbs + 1u);
     fermat_settle(result, limbs);
 }
 
 // a wrapped difference comes back with an add of 2^n + 1, because the wrap of the words cancels
-static void fermat_mend(embed_u32 *value, size_t limbs)
+static void fermat_mend(embed_u32 *value, embed_word limbs)
 {
     embed_u32 one = 1u;
     (void)limbs_accumulate(value, limbs + 1u, &one, 1u);
     value[limbs] += 1u;
 }
 
-void fermat_subtract(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t limbs)
+void fermat_subtract(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, embed_word limbs)
 {
     if (limbs_subtract(result, left, right, limbs + 1u) != 0u)
     {
@@ -273,10 +273,10 @@ void fermat_subtract(embed_u32 *result, const embed_u32 *left, const embed_u32 *
     }
 }
 
-void fermat_negate(embed_u32 *value, size_t limbs)
+void fermat_negate(embed_u32 *value, embed_word limbs)
 {
     embed_u64 borrow = 0u;
-    for (size_t at = 0u; at <= limbs; at++)
+    for (embed_word at = 0u; at <= limbs; at++)
     {
         const embed_u64 total = LIMB_BASE - (embed_u64)value[at] - borrow;
         value[at] = (embed_u32)(total & LIMB_MASK);
@@ -289,16 +289,16 @@ void fermat_negate(embed_u32 *value, size_t limbs)
 }
 
 // result = value . 2^shift modulo 2^n + 1, by a shift and a fold; scratch contains 2 limbs + 2 words
-void fermat_shift(embed_u32 *result, const embed_u32 *value, size_t shift, size_t limbs, embed_u32 *scratch)
+void fermat_shift(embed_u32 *result, const embed_u32 *value, embed_word shift, embed_word limbs, embed_u32 *scratch)
 {
-    const size_t bits = limbs * LIMB_BITS;
+    const embed_word bits = limbs * LIMB_BITS;
     shift %= 2u * bits;
     const int negated = (shift >= bits);
     shift = negated ? (shift - bits) : shift;
-    const size_t limb_shift = shift / LIMB_BITS;
+    const embed_word limb_shift = shift / LIMB_BITS;
     const unsigned int part = (unsigned int)(shift % LIMB_BITS);
     memor.set(&(MemoriaCfg){.dst = scratch, .bytes = ((2u * limbs) + 2u) * sizeof(embed_u32), .val = 0u});
-    for (size_t at = 0u; at <= limbs; at++)
+    for (embed_word at = 0u; at <= limbs; at++)
     {
         scratch[at + limb_shift] |= value[at] << part;
         if (part != 0u)

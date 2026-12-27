@@ -72,7 +72,7 @@ static unsigned long long nifti_load(const unsigned char *bytes, unsigned int co
 
 static unsigned int nifti_fits_memory(unsigned long long bytes)
 {
-    return ((unsigned long long)(size_t)bytes == bytes) ? 1u : 0u;
+    return ((unsigned long long)(embed_word)bytes == bytes) ? 1u : 0u;
 }
 
 static unsigned int nifti_multiply(unsigned long long left, unsigned long long right, unsigned long long *product)
@@ -106,7 +106,7 @@ static unsigned int nifti_fetch(const NiftiSource *source, unsigned long long of
     }
     if ((source->memory != NULL) && (bytes != 0ULL))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = source->memory + offset, .bytes = (size_t)bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = source->memory + offset, .bytes = (embed_word)bytes);
         return 1u;
     }
     return nifti_file_fetch(source->tools, source->path, offset, bytes, out);
@@ -183,9 +183,9 @@ static unsigned int nifti_open(const EngineIngestTools *tools, const char *path,
     // The packed bytes end with this call. The describe or the read gives the unpacked bytes back before its call
     // returns. Both are cells of the temporary tier
     unsigned char *const packed =
-        platform_cell_taken((size_t)file_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_cell_taken((embed_word)file_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const unpacked =
-        platform_cell_taken((size_t)expected, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_cell_taken((embed_word)expected, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (packed != NULL) && (unpacked != NULL) && nifti_file_fetch(tools, path, 0ULL, file_bytes, packed);
     if (ok)
     {
@@ -247,7 +247,7 @@ static unsigned int nifti_header(const unsigned char *bytes, unsigned long long 
     const unsigned long long bitpix = nifti_load(bytes + (second ? 14u : 72u), 2u, big_endian);
     NiftiLayout built = nifti_empty_layout;
     unsigned int typed = 0u;
-    for (size_t entry = 0u; entry < (sizeof nifti_types / sizeof nifti_types[0u]); entry += 1u)
+    for (embed_word entry = 0u; entry < (sizeof nifti_types / sizeof nifti_types[0u]); entry += 1u)
     {
         if (nifti_types[entry].code == datatype)
         {
@@ -313,10 +313,10 @@ static unsigned int nifti_character_is(char defined, char lower)
 
 static char *nifti_sibling(const char *path, const char *from, const char *to, unsigned int toggle_gzip)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int gzipped = (length >= 3u) && (path[length - 3u] == '.') && nifti_character_is(path[length - 2u], 'g') &&
                         nifti_character_is(path[length - 1u], 'z');
-    const size_t stem_end = gzipped ? (length - 3u) : length;
+    const embed_word stem_end = gzipped ? (length - 3u) : length;
     if ((stem_end < 4u) || (path[stem_end - 4u] != '.') || !nifti_character_is(path[stem_end - 3u], from[0u]) ||
         !nifti_character_is(path[stem_end - 2u], from[1u]) || !nifti_character_is(path[stem_end - 1u], from[2u]))
     {
@@ -329,7 +329,7 @@ static char *nifti_sibling(const char *path, const char *from, const char *to, u
         return NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sibling, .src = path, .bytes = stem_end);
-    for (size_t character = 0u; character < 3u; character += 1u)
+    for (embed_word character = 0u; character < 3u; character += 1u)
     {
         // Explicit casts read each byte as its code point, and the folded letter back as a byte of the path
         const embed_u8 original = (embed_u8)path[stem_end - 3u + character];
@@ -477,7 +477,7 @@ long long nifti_read(const EngineArrayRead *request)
     {
         if (agrees && (wanted <= request->out_capacity) && nifti_fits_memory(wanted))
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (size_t)wanted, .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (embed_word)wanted, .val = 0);
         }
         return -1LL;
     }

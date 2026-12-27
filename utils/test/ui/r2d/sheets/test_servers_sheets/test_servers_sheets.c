@@ -10,9 +10,9 @@
 // not of the library, and so the suite compiles them in
 #include "includes/base/arith/arith.h"
 #include "includes/develop/servers/servers_internal.h"
-#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #include "ui/r2d/sheets/servers_sheets.c"
 #include "ui/r2d/sheets/servers_sheets_bake.c"
+#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the pixels of the page of a case
 static const embed_u32 s_page[4] = {0xff0000ffu, 0xff00ff00u, 0xffff0000u, 0xffffffffu};
@@ -24,7 +24,7 @@ static void key_of(const char *path, char *key)
 }
 
 // a movable cell of `bytes` bytes, filled from `from`
-static const CarcerMovableEntry *cell_of(const void *from, size_t bytes)
+static const CarcerMovableEntry *cell_of(const void *from, embed_word bytes)
 {
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_servers_owner);
     TEST_ASSERT_NOT_NULL(cell);
@@ -127,21 +127,21 @@ void test_the_reads_of_a_sheet_give_its_animation_its_frame_and_its_rows(void)
     R2dSheetHead head;
     TEST_ASSERT_TRUE(head_of("/t/a.skeleton", &head));
     R2dSheetSpan span;
-    TEST_ASSERT_TRUE(EMBED_CALL(r2d_sheets.span, CliServersSheetsCfg, .path = "/t/a.skeleton",
-                                .puts = head.puts, .at = 0u, .span_out = &span));
+    TEST_ASSERT_TRUE(EMBED_CALL(r2d_sheets.span, CliServersSheetsCfg, .path = "/t/a.skeleton", .puts = head.puts,
+                                .at = 0u, .span_out = &span));
     TEST_ASSERT_EQUAL_STRING("walk", span.name);
     R2dSheetFrame frame;
-    TEST_ASSERT_TRUE(EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = "/t/a.skeleton",
-                                .puts = head.puts, .at = 0u, .frame_out = &frame));
+    TEST_ASSERT_TRUE(EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = "/t/a.skeleton", .puts = head.puts,
+                                .at = 0u, .frame_out = &frame));
     TEST_ASSERT_EQUAL_UINT(1u, frame.x);
     embed_u32 row[2] = {0u, 0u};
     TEST_ASSERT_TRUE(EMBED_CALL(r2d_sheets.row, CliServersSheetsCfg, .path = "/t/a.skeleton", .puts = head.puts,
                                 .page = 0u, .x = 0u, .y = 1u, .width = 2u, .row_out = row));
     TEST_ASSERT_EQUAL_HEX32(0xffff0000u, row[0]);
-    TEST_ASSERT_FALSE(EMBED_CALL(r2d_sheets.row, CliServersSheetsCfg, .path = "/t/a.skeleton",
-                                 .puts = head.puts, .page = 0u, .x = 1u, .y = 0u, .width = 2u, .row_out = row));
-    TEST_ASSERT_FALSE(EMBED_CALL(r2d_sheets.span, CliServersSheetsCfg, .path = "/t/a.skeleton",
-                                 .puts = head.puts, .at = 1u, .span_out = &span));
+    TEST_ASSERT_FALSE(EMBED_CALL(r2d_sheets.row, CliServersSheetsCfg, .path = "/t/a.skeleton", .puts = head.puts,
+                                 .page = 0u, .x = 1u, .y = 0u, .width = 2u, .row_out = row));
+    TEST_ASSERT_FALSE(EMBED_CALL(r2d_sheets.span, CliServersSheetsCfg, .path = "/t/a.skeleton", .puts = head.puts,
+                                 .at = 1u, .span_out = &span));
 }
 
 void test_a_read_under_the_count_of_an_older_put_refuses(void)
@@ -151,8 +151,8 @@ void test_a_read_under_the_count_of_an_older_put_refuses(void)
     TEST_ASSERT_TRUE(head_of("/t/a.skeleton", &head));
     TEST_ASSERT_TRUE(put("/t/a.skeleton", 2ULL, 0u));
     R2dSheetFrame frame;
-    TEST_ASSERT_FALSE(EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = "/t/a.skeleton",
-                                 .puts = head.puts, .at = 0u, .frame_out = &frame));
+    TEST_ASSERT_FALSE(EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = "/t/a.skeleton", .puts = head.puts,
+                                 .at = 0u, .frame_out = &frame));
 }
 
 // ---- r2d_sheets_baked ----
@@ -260,15 +260,15 @@ void test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame(void)
     TEST_ASSERT_EQUAL_UINT(1u, head.bones);
     TEST_ASSERT_EQUAL_UINT(4u, head.bone_lines[0]);
     Reddo2dBakeBone bones[1];
-    TEST_ASSERT_TRUE(EMBED_CALL(r2d_sheets.bones, CliServersSheetsCfg, .path = "/t/bones.skeleton",
-                                .puts = head.puts, .at = head.setup, .bones_out = bones));
+    TEST_ASSERT_TRUE(EMBED_CALL(r2d_sheets.bones, CliServersSheetsCfg, .path = "/t/bones.skeleton", .puts = head.puts,
+                                .at = head.setup, .bones_out = bones));
     TEST_ASSERT_TRUE(arith_abs_f32(bones[0].x0) < 0.01f);
-    TEST_ASSERT_TRUE(EMBED_CALL(r2d_sheets.bones, CliServersSheetsCfg, .path = "/t/bones.skeleton",
-                                .puts = head.puts, .at = 2u, .bones_out = bones));
+    TEST_ASSERT_TRUE(EMBED_CALL(r2d_sheets.bones, CliServersSheetsCfg, .path = "/t/bones.skeleton", .puts = head.puts,
+                                .at = 2u, .bones_out = bones));
     TEST_ASSERT_TRUE(arith_abs_f32(bones[0].x0 - 2.0f) < 0.01f);
     TEST_ASSERT_TRUE(arith_abs_f32(bones[0].y0) < 0.01f);
-    TEST_ASSERT_FALSE(EMBED_CALL(r2d_sheets.bones, CliServersSheetsCfg, .path = "/t/bones.skeleton",
-                                 .puts = head.puts, .at = 3u, .bones_out = bones));
+    TEST_ASSERT_FALSE(EMBED_CALL(r2d_sheets.bones, CliServersSheetsCfg, .path = "/t/bones.skeleton", .puts = head.puts,
+                                 .at = 3u, .bones_out = bones));
 }
 
 void test_a_refusal_is_a_text_of_the_head_at_its_line(void)

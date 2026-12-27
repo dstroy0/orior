@@ -13,7 +13,7 @@ static void *ruleset_cell_taken(unsigned long long bytes, int tier)
 
 // The `length` bytes at `bytes` placed on `plan` with a terminator after them. On a pass with a base, the copy, else
 // NULL
-static const char *ruleset_text_placed(RulesetCellPlan *plan, const void *bytes, size_t length)
+static const char *ruleset_text_placed(RulesetCellPlan *plan, const void *bytes, embed_word length)
 {
     char *const placed = (char *)ruleset_cell_place(plan, (unsigned long long)length + 1ULL, 1ULL);
     if (placed != NULL)
@@ -83,12 +83,12 @@ int ruleset_relations_read(const char (*paths)[PLATFORM_PATH_BYTES], unsigned in
         const char *const read = platform_text_bytes(&all);
         const char *const end = &read[first + span.length];
         const char *newline =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &read[first], .cap = (size_t)span.length, .byte = '\n');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &read[first], .cap = (embed_word)span.length, .byte = '\n');
         while (newline != NULL)
         {
             lines += 1u;
-            newline = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = newline + 1, .cap = (size_t)(end - (newline + 1)),
-                                 .byte = '\n');
+            newline = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = newline + 1,
+                                 .cap = (embed_word)(end - (newline + 1)), .byte = '\n');
         }
     }
     const RulesetCoreSchema none = {NULL, NULL, NULL, 0u, NULL, 0u, NULL, 0u};
@@ -122,9 +122,9 @@ int ruleset_relations_read(const char (*paths)[PLATFORM_PATH_BYTES], unsigned in
     plan.used = 0ULL;
     ruleset_relation_layout(&plan, characters, count, lines, relation_capacity, relations, &labels);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (void *)relations->text, .src = platform_text_bytes(&all),
-               .bytes = (size_t)characters);
+               .bytes = (embed_word)characters);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (void *)relations->files, .src = files,
-               .bytes = (size_t)count * sizeof(RulesetCoreSpan));
+               .bytes = (embed_word)count * sizeof(RulesetCoreSpan));
     for (unsigned int file = 0u; file < count; file += 1u)
     {
         const char *const label = ruleset_label(paths[file]);
@@ -344,7 +344,7 @@ static void ruleset_flat_why(const RulesetCoreRead *read, const char *text, cons
                              VerbaLinea *why)
 {
     const char *const word = &text[read->word.first];
-    const size_t length = read->word.length;
+    const embed_word length = read->word.length;
     const char *const building = (read->at < schema->form_count) ? schema->forms[read->at].text : "";
     switch (read->end)
     {

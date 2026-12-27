@@ -238,10 +238,10 @@ static int sass_probe_main(int count, char **arguments)
     unsigned int cubins = 0u;
     unsigned int same = 0u;
     unsigned int same_count = 0u;
-    same += (sass_cubin_round(&s_sass_machine, probe->folder, "kernel") &&
-             sass_cubin_same(probe, "kernel", &same_count))
-                ? 1u
-                : 0u;
+    same +=
+        (sass_cubin_round(&s_sass_machine, probe->folder, "kernel") && sass_cubin_same(probe, "kernel", &same_count))
+            ? 1u
+            : 0u;
     cubins += 1u;
     for (unsigned int number = 0u; number < probe->questions; number += 1u)
     {
@@ -252,9 +252,9 @@ static int sass_probe_main(int count, char **arguments)
             mmgr_line_decimal(&buffer_line, number, 1u);
             (void)mmgr_line_finish(&buffer_line);
         }
-        same +=
-            (sass_cubin_round(&s_sass_machine, probe->folder, name) && sass_cubin_same(probe, name, &same_count)) ? 1u
-                                                                                                                  : 0u;
+        same += (sass_cubin_round(&s_sass_machine, probe->folder, name) && sass_cubin_same(probe, name, &same_count))
+                    ? 1u
+                    : 0u;
         cubins += 1u;
     }
     {
@@ -333,13 +333,13 @@ int program_main(int count, char **arguments)
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int forms_text_order(const char *left, const char *right, size_t cap)
+static inline int forms_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -567,11 +567,11 @@ static void sass_bit_read(const SassParts *base, const char *base_text, const ch
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = parts.operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                     .other = base->operation, .ci = EMBED_FALSE))
     {
-        const size_t stem = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = base->operation,
-                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
+        const embed_word stem = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = base->operation,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
         const int same_stem = (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = parts.operation,
                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".") == stem) &&
-                              (forms_text_order(parts.operation, base->operation, (size_t)(stem)) == 0);
+                              (forms_text_order(parts.operation, base->operation, (embed_word)(stem)) == 0);
         {
             VerbaLinea buffer_line = mmgr_line_over(category, SASS_CATEGORY);
             mmgr_line_put(&buffer_line, same_stem ? "modifier" : "operation");
@@ -969,11 +969,11 @@ static int sass_questions_read(SassProbe *probe, const char *output)
         {
             return 0;
         }
-        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = after + 1,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\r\n");
+        const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = after + 1,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\r\n");
         {
             VerbaLinea buffer_line = mmgr_line_over(probe->names[probe->questions], SASS_NAME);
-            mmgr_line_put_max(&buffer_line, after + 1, (size_t)((int)length));
+            mmgr_line_put_max(&buffer_line, after + 1, (embed_word)((int)length));
             (void)mmgr_line_finish(&buffer_line);
         }
         probe->questions += 1u;
@@ -1078,9 +1078,8 @@ static int sass_queries_main(SassProbe *probe, const char *path)
         }
         const int listed = sass_list(probe, name, &s_sass_form);
         unsigned int named = 0u;
-        const int same =
-            listed && sass_cubin_related(probe, &s_sass_machine, &s_sass_form, name, NULL, into, &named) &&
-            sass_cubin_same(probe, name, &same_count);
+        const int same = listed && sass_cubin_related(probe, &s_sass_machine, &s_sass_form, name, NULL, into, &named) &&
+                         sass_cubin_same(probe, name, &same_count);
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  cubin ");
@@ -1109,8 +1108,7 @@ static int sass_queries_main(SassProbe *probe, const char *path)
     // the kernel of form_0 carries each question. A file that did not list leaves no question put, which is a failure
     const int carried = sass_list(probe, "form_0", &s_sass_form);
     unsigned int queried = 0u;
-    const unsigned int answered =
-        carried ? sass_cubin_relations(probe, &s_sass_machine, &s_sass_form, &queried) : 0u;
+    const unsigned int answered = carried ? sass_cubin_relations(probe, &s_sass_machine, &s_sass_form, &queried) : 0u;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "interface sass query: ");

@@ -54,7 +54,7 @@ static void half_put(unsigned int value)
     s_size += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = s_file + s_size, .val = value, .width = MMGR_ENDIAN_16);
 }
 
-static void bytes_put(const void *bytes, size_t count)
+static void bytes_put(const void *bytes, embed_word count)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file + s_size, .src = bytes, .bytes = count);
     s_size += count;
@@ -242,7 +242,7 @@ static int image_is(const char *name, unsigned int width, unsigned int height, u
     {
         return 0;
     }
-    const Color own = raster.pixels[((size_t)y * raster.width) + x];
+    const Color own = raster.pixels[((embed_word)y * raster.width) + x];
     const int same = (raster.width == width) && (raster.height == height) && (own == color);
     g_platform_guard->buf_release(raster.pixels, g_view_owner);
     return same;
@@ -378,7 +378,7 @@ static int file_merged(const char *text, unsigned int replaces)
         return 0;
     }
     const unsigned long long bytes = EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
-    void *const cell = g_platform_guard->temporary_buf_alloc((size_t)bytes, g_view_owner);
+    void *const cell = g_platform_guard->temporary_buf_alloc((embed_word)bytes, g_view_owner);
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &skeleton);
     int whole = EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
                            .skeleton = &skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
@@ -398,9 +398,9 @@ static int file_merged(const char *text, unsigned int replaces)
                                         : end;
     }
     VerbaLinea out = mmgr_line_over(s_whole, sizeof(s_whole));
-    mmgr_line_put_n(&out, text, (size_t)(from[0] - text));
+    mmgr_line_put_n(&out, text, (embed_word)(from[0] - text));
     mmgr_line_put(&out, s_text);
-    mmgr_line_put_n(&out, from[1], (size_t)(end - from[1]));
+    mmgr_line_put_n(&out, from[1], (embed_word)(end - from[1]));
     whole = whole && (mmgr_line_finish(&out) != 0u);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = s_whole, .cap = sizeof(s_text));
     return whole;

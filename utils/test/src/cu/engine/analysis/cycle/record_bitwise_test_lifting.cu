@@ -13,7 +13,7 @@ static void bitwise_stack(BitwiseResults *results)
     const unsigned int count = BITWISE_TEST_STACK_WORDS + (BITWISE_TEST_FLOORS * BITWISE_TEST_FLOOR_STEPS);
     EngineRecordStep *const steps = (EngineRecordStep *)platform_cell_cleared(
         count, sizeof(EngineRecordStep), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    long long *const oracle = (long long *)platform_cell_taken((size_t)count * sizeof(long long),
+    long long *const oracle = (long long *)platform_cell_taken((embed_word)count * sizeof(long long),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((steps == NULL) || (oracle == NULL))
     {
@@ -77,12 +77,12 @@ static void bitwise_stack(BitwiseResults *results)
     const unsigned int lanes = BITWISE_TEST_STACK_LANES;
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const atoms =
-        (unsigned int *)platform_cell_cleared((size_t)lanes * BITWISE_TEST_STACK_WORDS, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * BITWISE_TEST_STACK_WORDS, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int host_ran = 0;
     int device_ran = 0;
     unsigned int lanes_equal = 0u;
@@ -159,7 +159,7 @@ static void bitwise_stack(BitwiseResults *results)
     bitwise_check(results,
                   (host_ran != 0) && (device_ran != 0) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                  .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0),
+                                  .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0),
                   "the stack's device records equal the host's word for word");
     bitwise_check(results, lanes_equal == lanes, "every lane's tapped floors equal the CPU's rounds");
     platform_cell_released(atoms, platform_place_g_program_owner);
@@ -210,9 +210,8 @@ static void bitwise_lifting(BitwiseResults *results)
     const unsigned int count = BITWISE_TEST_LIFT_SAMPLES;
     const unsigned int lows = (count + 1u) / 2u;
     const unsigned int highs = count / 2u;
-    BitwiseLift *const steps = (BitwiseLift *)platform_cell_cleared(1u, sizeof(BitwiseLift),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY);
+    BitwiseLift *const steps = (BitwiseLift *)platform_cell_cleared(
+        1u, sizeof(BitwiseLift), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (steps == NULL)
     {
         bitwise_check(results, 0, "the lifting is allocated");
@@ -306,19 +305,21 @@ static void bitwise_lifting(BitwiseResults *results)
     const unsigned int lanes = BITWISE_TEST_LIFT_LANES;
     const unsigned int record_limbs = in_limbs[0];
     const unsigned int out_limbs = loaded.layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * record_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * record_limbs, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers = (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
     for (unsigned int lane = 0u; (buffers != 0) && (lane < lanes); lane += 1u)
     {
         const unsigned int pattern = bitwise_random();
         for (unsigned int at = 0u; at < count; at += 1u)
         {
-            bitwise_field_fill(&atoms[(size_t)lane * record_limbs], field_offset[at], 16u, pattern >> (3u * (at % 8u)));
+            bitwise_field_fill(&atoms[(embed_word)lane * record_limbs], field_offset[at], 16u,
+                               pattern >> (3u * (at % 8u)));
         }
     }
     int host_ran = 0;
@@ -331,7 +332,7 @@ static void bitwise_lifting(BitwiseResults *results)
     unsigned int rebuilt_ok = 0u;
     for (unsigned int lane = 0u; (host_ran != 0) && (lane < lanes); lane += 1u)
     {
-        const unsigned int *const atom = &atoms[(size_t)lane * record_limbs];
+        const unsigned int *const atom = &atoms[(embed_word)lane * record_limbs];
         long long x[BITWISE_TEST_LIFT_SAMPLES];
         for (unsigned int at = 0u; at < count; at += 1u)
         {
@@ -363,7 +364,7 @@ static void bitwise_lifting(BitwiseResults *results)
         {
             const DeviceRecordStep *const step = &loaded.layout.step_table[outputs[output]];
             OriorExactInteger value;
-            bitwise_take(&device_out[(size_t)lane * out_limbs], step->out_offset, step->out_bits, &value);
+            bitwise_take(&device_out[(embed_word)lane * out_limbs], step->out_offset, step->out_bits, &value);
             // every coefficient and sample lies below 2^20 in magnitude, one limb
             const long long read = (long long)value.sign * (long long)value.limb[0];
             if (output < count)
@@ -392,7 +393,7 @@ static void bitwise_lifting(BitwiseResults *results)
     bitwise_check(results,
                   (host_ran != 0) && (device_ran != 0) &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                  .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0),
+                                  .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0),
                   "the lifting's device records equal the host's word for word");
     bitwise_check(results, coefficients_ok == lanes, "the record floor's coefficients equal tower_*.cu's 5/3 lifting");
     bitwise_check(results, rebuilt_ok == lanes, "the inverse floor returns every sample exactly");
@@ -420,7 +421,7 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = BITWISE_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)BITWISE_TEST_LINE, platform_place_g_program_owner,
+    results.line.out = (char *)platform_cell_taken((embed_word)BITWISE_TEST_LINE, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)

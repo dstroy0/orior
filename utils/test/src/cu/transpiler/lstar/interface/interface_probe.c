@@ -92,10 +92,10 @@ int program_main(int count, char **arguments)
             (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .end = NULL, .base = 10);
         while (left != 0UL)
         {
-            const size_t now = (left < sizeof(piece)) ? (size_t)left : sizeof(piece);
+            const embed_word now = (left < sizeof(piece)) ? (embed_word)left : sizeof(piece);
             {
                 VerbaLinea *const output_line = platform_line_out();
-                (void)mmgr_line_put_n(output_line, (const char *)(piece), (size_t)(1u) * (size_t)(now));
+                (void)mmgr_line_put_n(output_line, (const char *)(piece), (embed_word)(1u) * (embed_word)(now));
                 platform_line_out_ended();
             }
             left -= (unsigned long)now;

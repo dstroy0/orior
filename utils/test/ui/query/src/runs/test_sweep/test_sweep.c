@@ -8,11 +8,11 @@
 // files that the entries work in. Stand-ins also take the place of the run's start and end, its runs and records, and
 // the pool's cells. The clock steps the same span each read, and so each entry's time is exact. The tree is a folder of
 // the case, and the host's header lands there
-#include "includes/file_defs/qry/writer/qry_writer_internal.h"
 #include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/develop/runs/retention_internal.h"
+#include "includes/file_defs/qry/writer/qry_writer_internal.h"
 #include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/develop/runs/retention_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -268,13 +268,13 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *persistent_given(size_t size, const CellOwner *owner)
+static void *persistent_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->persistent_buf_alloc(size, owner);
 }
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -352,8 +352,7 @@ static void header_folder_made(void)
 static unsigned long long header_read(char *text)
 {
     char path[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = QUERY_SWEEP_HOST_HEADER,
-               .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = QUERY_SWEEP_HOST_HEADER, .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, 1023ULL);
     text[(size < 1024ULL) ? size : 0ULL] = '\0';
     return size;
@@ -376,9 +375,9 @@ static void record_written(unsigned int run, const unsigned long long *median, i
 
 // the medians of the swept host: the region's fastest at 256 MiB, the write's at 16 MiB, and the slice's at 256 KiB
 // with 128 KiB within its margin. The slice at 2 MiB did nothing
-static const unsigned long long s_medians[QUERY_SWEEP_ENTRIES] = {40ULL,  30ULL, 10ULL, 20ULL, 60ULL, 50ULL,
-                                                                  40ULL,  30ULL, 20ULL, 25ULL, 100ULL, 52ULL,
-                                                                  50ULL,  70ULL, 80ULL, 90ULL, 0ULL};
+static const unsigned long long s_medians[QUERY_SWEEP_ENTRIES] = {40ULL, 30ULL, 10ULL, 20ULL, 60ULL,  50ULL,
+                                                                  40ULL, 30ULL, 20ULL, 25ULL, 100ULL, 52ULL,
+                                                                  50ULL, 70ULL, 80ULL, 90ULL, 0ULL};
 
 // the sweeps picked from: what the call answers
 static int picked(void)
@@ -390,8 +389,8 @@ static int picked(void)
 static int swept(char *why, unsigned long long capacity)
 {
     VerbaLinea err_msg = {why, capacity, 0ULL};
-    const int code = query_sweep_run(&(QueryLoopCfg){.context = &s_context, .words = NULL, .count = 0u,
-                                                     .err_msg = &err_msg});
+    const int code =
+        query_sweep_run(&(QueryLoopCfg){.context = &s_context, .words = NULL, .count = 0u, .err_msg = &err_msg});
     (void)mmgr_line_finish(&err_msg);
     return code;
 }
@@ -544,17 +543,17 @@ void test_a_median_is_the_middle_of_its_timings_sorted_and_0_for_none(void)
 
 void test_the_size_picked_is_the_fastest_or_the_smallest_within_the_margin(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(256ULL << 20u, EMBED_CALL(sweep_alloc, SweepCtx, .what = "region", .adjacent = 0ULL,
-                                                       .median = s_medians));
-    TEST_ASSERT_EQUAL_UINT64(16ULL << 20u, EMBED_CALL(sweep_alloc, SweepCtx, .what = "write", .adjacent = 0ULL,
-                                                      .median = s_medians));
-    TEST_ASSERT_EQUAL_UINT64(256ULL << 10u, EMBED_CALL(sweep_alloc, SweepCtx, .what = "slice", .adjacent = 0ULL,
-                                                       .median = s_medians));
+    TEST_ASSERT_EQUAL_UINT64(
+        256ULL << 20u, EMBED_CALL(sweep_alloc, SweepCtx, .what = "region", .adjacent = 0ULL, .median = s_medians));
+    TEST_ASSERT_EQUAL_UINT64(16ULL << 20u,
+                             EMBED_CALL(sweep_alloc, SweepCtx, .what = "write", .adjacent = 0ULL, .median = s_medians));
+    TEST_ASSERT_EQUAL_UINT64(256ULL << 10u,
+                             EMBED_CALL(sweep_alloc, SweepCtx, .what = "slice", .adjacent = 0ULL, .median = s_medians));
     TEST_ASSERT_EQUAL_UINT64(128ULL << 10u, EMBED_CALL(sweep_alloc, SweepCtx, .what = "slice",
                                                        .adjacent = QUERY_SWEEP_SLICE_ADJACENT, .median = s_medians));
     const unsigned long long none[QUERY_SWEEP_ENTRIES] = {0ULL};
-    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(sweep_alloc, SweepCtx, .what = "write", .adjacent = 0ULL,
-                                              .median = none));
+    TEST_ASSERT_EQUAL_UINT64(0ULL,
+                             EMBED_CALL(sweep_alloc, SweepCtx, .what = "write", .adjacent = 0ULL, .median = none));
 }
 
 // ---- sweep_pick and sweep_on_write ----
@@ -600,8 +599,7 @@ void test_fewer_sweeps_than_the_least_write_no_header(void)
     TEST_ASSERT_EQUAL_INT(1, picked());
     TEST_ASSERT_EQUAL_STRING("|  fewer sweeps report than the host's sizes are written from", s_said);
     char path[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = QUERY_SWEEP_HOST_HEADER,
-               .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = QUERY_SWEEP_HOST_HEADER, .joined = path);
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
     s_said[0] = '\0';
     s_run_count = 0u;
@@ -660,8 +658,8 @@ void test_a_sweep_takes_no_words(void)
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const char *const words[1] = {"more"};
-    TEST_ASSERT_EQUAL_INT(-1, query_sweep_run(&(QueryLoopCfg){.context = &s_context, .words = words, .count = 1u,
-                                                              .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_INT(
+        -1, query_sweep_run(&(QueryLoopCfg){.context = &s_context, .words = words, .count = 1u, .err_msg = &err_msg}));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_STRING(command_line_message("sweep.sweep-takes-no-words"), why);
     TEST_ASSERT_EQUAL_STRING("", s_said);

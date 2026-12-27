@@ -63,7 +63,7 @@ static unsigned long long cubin_safe_lines_counted(const char *bytes, unsigned l
     while (at < size)
     {
         const char *const line_end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + at,
-                                                              .bytes = (size_t)(size - at), .val = '\n');
+                                                              .bytes = (embed_word)(size - at), .val = '\n');
         // Explicit cast reads the place past the newline as an offset into the bytes
         at = (line_end != NULL) ? ((unsigned long long)(line_end - bytes) + 1ULL) : size;
         lines += 1ULL;
@@ -104,9 +104,9 @@ static int cubin_safe_list_filled(CubinSafeList *list, const char *bytes, unsign
     {
         // the next line, as much of it as a gated line contains
         const char *const line_end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + at,
-                                                              .bytes = (size_t)(size - at), .val = '\n');
-        const size_t length = (line_end != NULL) ? (size_t)(line_end - (bytes + at)) : (size_t)(size - at);
-        const size_t copied = (length < (sizeof(line) - 1u)) ? length : (sizeof(line) - 1u);
+                                                              .bytes = (embed_word)(size - at), .val = '\n');
+        const embed_word length = (line_end != NULL) ? (embed_word)(line_end - (bytes + at)) : (embed_word)(size - at);
+        const embed_word copied = (length < (sizeof(line) - 1u)) ? length : (sizeof(line) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = bytes + at, .bytes = copied);
         line[copied] = '\0';
         at += (unsigned long long)length + 1ULL;
@@ -233,8 +233,8 @@ int cubin_safe_verdict_load(const char *path)
     {
         return 0;
     }
-    char *const bytes =
-        (char *)platform_cell_taken((size != 0ULL) ? size : 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    char *const bytes = (char *)platform_cell_taken((size != 0ULL) ? size : 1ULL, platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY);
     unsigned long long read = 0ULL;
     const int whole = (bytes != NULL) && platform_file_read(path, bytes, size, &read) && (read == size);
     const int loaded = whole && cubin_safe_verdict_read(bytes, size, NULL, 0ULL);

@@ -356,7 +356,7 @@ void skeleton_step_sheet_boxed_called(const SkeletonStepCfg *args)
 {
     args->owns->key_picks->selections = (args->args->adds != 0) ? args->owns->key_picks->selections : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->key_picks->base, .src = args->owns->key_picks->selection,
-               .bytes = (size_t)args->owns->key_picks->selections * sizeof(unsigned int));
+               .bytes = (embed_word)args->owns->key_picks->selections * sizeof(unsigned int));
     args->owns->key_picks->bases = args->owns->key_picks->selections;
     args->owns->dopesheet->boxing = 1;
     // a box without Ctrl takes the place of the kept boxes
@@ -651,7 +651,7 @@ void skeleton_step_graph_boxed_called(const SkeletonStepCfg *args)
 {
     args->owns->key_picks->selections = (args->args->adds != 0) ? args->owns->key_picks->selections : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->key_picks->base, .src = args->owns->key_picks->selection,
-               .bytes = (size_t)args->owns->key_picks->selections * sizeof(unsigned int));
+               .bytes = (embed_word)args->owns->key_picks->selections * sizeof(unsigned int));
     args->owns->key_picks->bases = args->owns->key_picks->selections;
     args->owns->graph->plot_boxing = 1;
     args->owns->graph->plot_box[0] = args->args->x;

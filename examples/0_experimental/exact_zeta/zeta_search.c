@@ -44,20 +44,20 @@ static embed_i64 verdict_not(embed_i64 value)
 }
 
 /** @brief The index that no record holds, for a point that the order does not hold. */
-#define STEERING_NONE (~(size_t)0u)
+#define STEERING_NONE (~(embed_word)0u)
 
 /** @brief A point that a round asks for, and its place among the points of the round. */
 typedef struct
 {
     const ZetaPoint *point; /**< The point [BORROWS]. */
-    size_t at;              /**< Its place in the round. */
+    embed_word at;          /**< Its place in the round. */
 } SteeringAsked;
 
 /** @brief A point new to the table: its index, and the place in the old order that it goes before. */
 typedef struct
 {
-    size_t place; /**< The place in the old order. */
-    size_t index; /**< The index of the record. */
+    embed_word place; /**< The place in the old order. */
+    embed_word index; /**< The index of the record. */
 } SteeringFresh;
 
 /**
@@ -85,14 +85,14 @@ void steering_begin(Steering *steering)
     // The records and their order grow across the rounds and last until steering_free: the movable tier
     platform_array_begun(&steering->records, sizeof(PointRecord), platform_place_g_program_owner,
                          PLATFORM_TIER_MOVABLE);
-    platform_array_begun(&steering->order, sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&steering->order, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
 }
 
 void steering_free(Steering *steering)
 {
     platform_array_ended(&steering->records);
     platform_array_ended(&steering->order);
-    for (size_t at = 0u; at < steering->last_count; at += 1u)
+    for (embed_word at = 0u; at < steering->last_count; at += 1u)
     {
         point_list_free(&steering->last_paths[at]);
     }
@@ -100,7 +100,7 @@ void steering_free(Steering *steering)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = steering, .bytes = sizeof(*steering), .val = 0);
 }
 
-void steering_record(const Steering *steering, size_t index, PointRecord *record)
+void steering_record(const Steering *steering, embed_word index, PointRecord *record)
 {
     if (platform_array_read(&steering->records, index, record) == 0)
     {
@@ -115,7 +115,7 @@ void steering_record(const Steering *steering, size_t index, PointRecord *record
  * @param[in]     index    The index.
  * @param[in]     record   The record [BORROWS].
  */
-static void steering_record_written(Steering *steering, size_t index, const PointRecord *record)
+static void steering_record_written(Steering *steering, embed_word index, const PointRecord *record)
 {
     if (platform_array_written(&steering->records, index, record) == 0)
     {
@@ -130,9 +130,9 @@ static void steering_record_written(Steering *steering, size_t index, const Poin
  * @param[in] place The place.
  * @return          The index.
  */
-static size_t steering_order_at(const PlatformArray *order, size_t place)
+static embed_word steering_order_at(const PlatformArray *order, embed_word place)
 {
-    size_t index = 0u;
+    embed_word index = 0u;
     if (platform_array_read(order, place, &index) == 0)
     {
         zeta_stop("the order of the steering did not read");
@@ -148,16 +148,16 @@ static size_t steering_order_at(const PlatformArray *order, size_t place)
  * @param[out] found    The index of the record of the point, or STEERING_NONE where the order holds none [BORROWS].
  * @return              The place.
  */
-static size_t steering_order_place(const Steering *steering, const ZetaPoint *point, size_t *found)
+static embed_word steering_order_place(const Steering *steering, const ZetaPoint *point, embed_word *found)
 {
     // The order holds the records of the steering, which fit the memory of the machine.
-    const size_t count = (size_t)steering->order.count;
-    size_t low = 0u;
-    size_t high = count;
+    const embed_word count = (embed_word)steering->order.count;
+    embed_word low = 0u;
+    embed_word high = count;
     PointRecord record;
     while (low < high)
     {
-        const size_t middle = low + ((high - low) / 2u);
+        const embed_word middle = low + ((high - low) / 2u);
         steering_record(steering, steering_order_at(&steering->order, middle), &record);
         if (point_order(&record.point, point) < 0)
         {
@@ -171,7 +171,7 @@ static size_t steering_order_place(const Steering *steering, const ZetaPoint *po
     *found = STEERING_NONE;
     if (low < count)
     {
-        const size_t index = steering_order_at(&steering->order, low);
+        const embed_word index = steering_order_at(&steering->order, low);
         steering_record(steering, index, &record);
         *found = (point_order(&record.point, point) == 0) ? index : STEERING_NONE;
     }
@@ -185,28 +185,28 @@ static size_t steering_order_place(const Steering *steering, const ZetaPoint *po
  * @param[in]     fresh       The new records, in their order [BORROWS].
  * @param[in]     fresh_count How many.
  */
-static void steering_order_merged(Steering *steering, const SteeringFresh *fresh, size_t fresh_count)
+static void steering_order_merged(Steering *steering, const SteeringFresh *fresh, embed_word fresh_count)
 {
     if (fresh_count == 0u)
     {
         return;
     }
     // The order holds the records of the steering, which fit the memory of the machine.
-    const size_t old_count = (size_t)steering->order.count;
+    const embed_word old_count = (embed_word)steering->order.count;
     PlatformArray merged;
-    platform_array_begun(&merged, sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&merged, sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     if (platform_array_counted(&merged, (unsigned long long)(old_count + fresh_count)) == 0)
     {
         zeta_stop("out of memory");
     }
-    size_t from = 0u;
-    size_t to = 0u;
-    for (size_t at = 0u; at <= fresh_count; at += 1u)
+    embed_word from = 0u;
+    embed_word to = 0u;
+    for (embed_word at = 0u; at <= fresh_count; at += 1u)
     {
-        const size_t until = (at < fresh_count) ? fresh[at].place : old_count;
+        const embed_word until = (at < fresh_count) ? fresh[at].place : old_count;
         while (from < until)
         {
-            const size_t index = steering_order_at(&steering->order, from);
+            const embed_word index = steering_order_at(&steering->order, from);
             if (platform_array_written(&merged, to, &index) == 0)
             {
                 zeta_stop("the order of the steering did not write");
@@ -224,7 +224,7 @@ static void steering_order_merged(Steering *steering, const SteeringFresh *fresh
     steering->order = merged;
 }
 
-void steering_interned(Steering *steering, const ZetaPoint *asked, size_t count, size_t *indices)
+void steering_interned(Steering *steering, const ZetaPoint *asked, embed_word count, embed_word *indices)
 {
     if (count == 0u)
     {
@@ -233,7 +233,7 @@ void steering_interned(Steering *steering, const ZetaPoint *asked, size_t count,
     // The points of the round, their sort and the new records last for this call alone: the temporary tier
     SteeringAsked *const entries = (SteeringAsked *)steering_memory(
         platform_cell_taken(count * sizeof(SteeringAsked), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         entries[at].point = &asked[at];
         entries[at].at = at;
@@ -245,17 +245,17 @@ void steering_interned(Steering *steering, const ZetaPoint *asked, size_t count,
     platform_cell_released(sort_room, platform_place_g_program_owner);
     SteeringFresh *const fresh = (SteeringFresh *)steering_memory(
         platform_cell_taken(count * sizeof(SteeringFresh), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t fresh_count = 0u;
-    size_t run = 0u;
+    embed_word fresh_count = 0u;
+    embed_word run = 0u;
     while (run < count)
     {
-        size_t end = run + 1u;
+        embed_word end = run + 1u;
         while ((end < count) && (point_order(entries[end].point, entries[run].point) == 0))
         {
             end += 1u;
         }
-        size_t index = STEERING_NONE;
-        const size_t place = steering_order_place(steering, entries[run].point, &index);
+        embed_word index = STEERING_NONE;
+        const embed_word place = steering_order_place(steering, entries[run].point, &index);
         if (index == STEERING_NONE)
         {
             PointRecord record;
@@ -267,12 +267,12 @@ void steering_interned(Steering *steering, const ZetaPoint *asked, size_t count,
                 zeta_stop("out of memory");
             }
             // The records fit the memory of the machine.
-            index = (size_t)steering->records.count - 1u;
+            index = (embed_word)steering->records.count - 1u;
             fresh[fresh_count].place = place;
             fresh[fresh_count].index = index;
             fresh_count += 1u;
         }
-        for (size_t at = run; at < end; at += 1u)
+        for (embed_word at = run; at < end; at += 1u)
         {
             indices[entries[at].at] = index;
         }
@@ -283,15 +283,15 @@ void steering_interned(Steering *steering, const ZetaPoint *asked, size_t count,
     platform_cell_released(entries, platform_place_g_program_owner);
 }
 
-void point_list_taken(PointList *list, size_t capacity, int tier)
+void point_list_taken(PointList *list, embed_word capacity, int tier)
 {
-    list->at = (size_t *)steering_memory(
-        platform_cell_taken((capacity + 1u) * sizeof(size_t), platform_place_g_program_owner, tier));
+    list->at = (embed_word *)steering_memory(
+        platform_cell_taken((capacity + 1u) * sizeof(embed_word), platform_place_g_program_owner, tier));
     list->count = 0u;
     list->capacity = capacity;
 }
 
-void point_list_push(PointList *list, size_t index)
+void point_list_push(PointList *list, embed_word index)
 {
     if (list->count >= list->capacity)
     {
@@ -309,7 +309,7 @@ void point_list_free(PointList *list)
     list->capacity = 0u;
 }
 
-void box_list_taken(BoxList *list, size_t capacity, int tier)
+void box_list_taken(BoxList *list, embed_word capacity, int tier)
 {
     list->boxes = (ZetaBox *)steering_memory(
         platform_cell_taken((capacity + 1u) * sizeof(ZetaBox), platform_place_g_program_owner, tier));
@@ -338,7 +338,7 @@ void box_list_free(BoxList *list)
 /** @brief A point still open in a sweep, with the places and the cut to ask at. */
 typedef struct
 {
-    size_t index;     /**< The point. */
+    embed_word index; /**< The point. */
     embed_i32 places; /**< The places to ask at. */
     embed_i64 n_sum;  /**< The cut N to ask at. */
 } OpenPoint;
@@ -348,14 +348,14 @@ void steering_sweep(Steering *steering, const PointList *points)
     // The points in their first order, each once.
     // The records of the steering fit the memory of the machine.
     unsigned char *const seen = (unsigned char *)steering_memory(platform_cell_cleared(
-        (size_t)steering->records.count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (embed_word)steering->records.count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OpenPoint *open = (OpenPoint *)steering_memory(platform_cell_taken(
         (points->count + 1u) * sizeof(OpenPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t open_count = 0u;
+    embed_word open_count = 0u;
     PointRecord record;
-    for (size_t at = 0u; at < points->count; at += 1u)
+    for (embed_word at = 0u; at < points->count; at += 1u)
     {
-        const size_t index = points->at[at];
+        const embed_word index = points->at[at];
         if (seen[index])
         {
             continue;
@@ -375,8 +375,8 @@ void steering_sweep(Steering *steering, const PointList *points)
     platform_cell_released(seen, platform_place_g_program_owner);
     while (open_count > 0u)
     {
-        size_t next_count = 0u;
-        for (size_t at = 0u; at < open_count; at += 1u)
+        embed_word next_count = 0u;
+        for (embed_word at = 0u; at < open_count; at += 1u)
         {
             const OpenPoint asked = open[at];
             steering->asked += 1u;
@@ -431,7 +431,7 @@ void steering_sweep(Steering *steering, const PointList *points)
  * @param[in] to       The second point.
  * @return             The turns, -4 to 3.
  */
-static embed_i64 steering_turn(const Steering *steering, size_t from, size_t to)
+static embed_i64 steering_turn(const Steering *steering, embed_word from, embed_word to)
 {
     PointRecord first;
     PointRecord second;
@@ -454,7 +454,7 @@ static embed_i64 steering_turn(const Steering *steering, size_t from, size_t to)
  *       |zeta(c)|. That keeps the angle between them under a sixth of a turn. It is negative where it is not, and
  *       zero where the places cannot tell.
  */
-static embed_i64 steering_short(const Steering *steering, size_t from, size_t to, embed_i64 *chord)
+static embed_i64 steering_short(const Steering *steering, embed_word from, embed_word to, embed_i64 *chord)
 {
     PointRecord first_record;
     PointRecord second_record;
@@ -495,7 +495,7 @@ static embed_i64 steering_short(const Steering *steering, size_t from, size_t to
  *       values alone cannot see zeta wind once between them and land where it began. The derivative sees how fast
  *       it turns.
  */
-embed_i64 steering_step(const Steering *steering, size_t from, size_t to, size_t end)
+embed_i64 steering_step(const Steering *steering, embed_word from, embed_word to, embed_word end)
 {
     PointRecord end_record;
     PointRecord from_record;
@@ -536,7 +536,7 @@ embed_i64 steering_step(const Steering *steering, size_t from, size_t to, size_t
  * @param[in]     index    The point.
  * @param[in]     places   The places.
  */
-static void steering_deeper(Steering *steering, size_t index, embed_i32 places)
+static void steering_deeper(Steering *steering, embed_word index, embed_i32 places)
 {
     PointRecord record;
     steering_record(steering, index, &record);
@@ -552,14 +552,14 @@ static void steering_deeper(Steering *steering, size_t index, embed_i32 places)
  * @param[in] index    The point.
  * @return             The places.
  */
-static embed_i32 steering_places(const Steering *steering, size_t index)
+static embed_i32 steering_places(const Steering *steering, embed_word index)
 {
     PointRecord record;
     steering_record(steering, index, &record);
     return record.places;
 }
 
-void steering_middle(const Steering *steering, size_t from, size_t to, ZetaPoint *middle)
+void steering_middle(const Steering *steering, embed_word from, embed_word to, ZetaPoint *middle)
 {
     PointRecord first;
     PointRecord second;
@@ -584,14 +584,14 @@ void box_corners(const ZetaBox *box, ZetaPoint corners[4])
 /** @brief One edge of a path: its two ends and its midpoint. */
 typedef struct
 {
-    size_t from;   /**< The first end. */
-    size_t middle; /**< The midpoint. */
-    size_t to;     /**< The second end. */
+    embed_word from;   /**< The first end. */
+    embed_word middle; /**< The midpoint. */
+    embed_word to;     /**< The second end. */
 } PathEdge;
 
 void steering_count(Steering *steering, const BoxList *boxes, embed_i64 *counts)
 {
-    const size_t total = boxes->count;
+    const embed_word total = boxes->count;
     // The paths last in the steering until the next count or steering_free: the persistent tier
     PointList *const paths = (PointList *)steering_memory(
         platform_cell_cleared(total + 1u, sizeof(PointList), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
@@ -599,14 +599,14 @@ void steering_count(Steering *steering, const BoxList *boxes, embed_i64 *counts)
         // The corners of the boxes and their indices last for this round alone: the temporary tier
         ZetaPoint *const corners = (ZetaPoint *)steering_memory(platform_cell_taken(
             (4u * total + 1u) * sizeof(ZetaPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        size_t *const indices = (size_t *)steering_memory(platform_cell_taken(
-            (4u * total + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        for (size_t at = 0u; at < total; at += 1u)
+        embed_word *const indices = (embed_word *)steering_memory(platform_cell_taken(
+            (4u * total + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        for (embed_word at = 0u; at < total; at += 1u)
         {
             box_corners(&boxes->boxes[at], &corners[4u * at]);
         }
         steering_interned(steering, corners, 4u * total, indices);
-        for (size_t at = 0u; at < total; at += 1u)
+        for (embed_word at = 0u; at < total; at += 1u)
         {
             point_list_taken(&paths[at], 4u, PLATFORM_TIER_PERSISTENT);
             for (unsigned corner = 0u; corner < 4u; corner += 1u)
@@ -618,36 +618,34 @@ void steering_count(Steering *steering, const BoxList *boxes, embed_i64 *counts)
         platform_cell_released(indices, platform_place_g_program_owner);
         platform_cell_released(corners, platform_place_g_program_owner);
     }
-    size_t *active = (size_t *)steering_memory(
-        platform_cell_taken((total + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t active_count = total;
-    for (size_t at = 0u; at < total; at += 1u)
+    embed_word *active = (embed_word *)steering_memory(platform_cell_taken(
+        (total + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_word active_count = total;
+    for (embed_word at = 0u; at < total; at += 1u)
     {
         active[at] = at;
     }
     while (active_count > 0u)
     {
-        PathEdge **const edges = (PathEdge **)steering_memory(
-            platform_cell_cleared(active_count, sizeof(PathEdge *), platform_place_g_program_owner,
-                                  PLATFORM_TIER_TEMPORARY));
-        size_t edge_total = 0u;
-        for (size_t which = 0u; which < active_count; which += 1u)
+        PathEdge **const edges = (PathEdge **)steering_memory(platform_cell_cleared(
+            active_count, sizeof(PathEdge *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        embed_word edge_total = 0u;
+        for (embed_word which = 0u; which < active_count; which += 1u)
         {
             edge_total += paths[active[which]].count;
         }
         // The midpoints of the round and their indices last for this round alone: the temporary tier
         ZetaPoint *const middles = (ZetaPoint *)steering_memory(platform_cell_taken(
             (edge_total + 1u) * sizeof(ZetaPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        size_t *const middle_indices = (size_t *)steering_memory(platform_cell_taken(
-            (edge_total + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        size_t edge_at = 0u;
-        for (size_t which = 0u; which < active_count; which += 1u)
+        embed_word *const middle_indices = (embed_word *)steering_memory(platform_cell_taken(
+            (edge_total + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        embed_word edge_at = 0u;
+        for (embed_word which = 0u; which < active_count; which += 1u)
         {
             const PointList *const path = &paths[active[which]];
-            edges[which] = (PathEdge *)steering_memory(
-                platform_cell_taken(path->count * sizeof(PathEdge), platform_place_g_program_owner,
-                                    PLATFORM_TIER_TEMPORARY));
-            for (size_t at = 0u; at < path->count; at += 1u)
+            edges[which] = (PathEdge *)steering_memory(platform_cell_taken(
+                path->count * sizeof(PathEdge), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            for (embed_word at = 0u; at < path->count; at += 1u)
             {
                 edges[which][at].from = path->at[at];
                 edges[which][at].to = path->at[(at + 1u) % path->count];
@@ -659,9 +657,9 @@ void steering_count(Steering *steering, const BoxList *boxes, embed_i64 *counts)
         PointList asked;
         point_list_taken(&asked, 3u * edge_total, PLATFORM_TIER_TEMPORARY);
         edge_at = 0u;
-        for (size_t which = 0u; which < active_count; which += 1u)
+        for (embed_word which = 0u; which < active_count; which += 1u)
         {
-            for (size_t at = 0u; at < paths[active[which]].count; at += 1u)
+            for (embed_word at = 0u; at < paths[active[which]].count; at += 1u)
             {
                 edges[which][at].middle = middle_indices[edge_at];
                 edge_at += 1u;
@@ -675,19 +673,19 @@ void steering_count(Steering *steering, const BoxList *boxes, embed_i64 *counts)
         steering_sweep(steering, &asked);
         point_list_free(&asked);
 
-        size_t next_count = 0u;
-        for (size_t which = 0u; which < active_count; which += 1u)
+        embed_word next_count = 0u;
+        for (embed_word which = 0u; which < active_count; which += 1u)
         {
-            const size_t box = active[which];
+            const embed_word box = active[which];
             PointList *const path = &paths[box];
-            const size_t edge_count = path->count;
+            const embed_word edge_count = path->count;
             embed_i64 turns = 0;
             embed_i64 least_settled = 1;
             // Each edge gives its first end and at most its midpoint. The path lasts in the steering until the next
             // count or steering_free: the persistent tier
             PointList next_path;
             point_list_taken(&next_path, 2u * edge_count, PLATFORM_TIER_PERSISTENT);
-            for (size_t at = 0u; at < edge_count; at += 1u)
+            for (embed_word at = 0u; at < edge_count; at += 1u)
             {
                 const PathEdge edge = edges[which][at];
                 const embed_i64 first_half = steering_turn(steering, edge.from, edge.middle);
@@ -697,11 +695,11 @@ void steering_count(Steering *steering, const BoxList *boxes, embed_i64 *counts)
                     verdict_not(steering_turn(steering, edge.from, edge.to) - first_half - second_half);
                 embed_i64 positive = agree;
                 embed_i64 retained = agree;
-                const size_t halves[2][2] = {{edge.from, edge.middle}, {edge.middle, edge.to}};
+                const embed_word halves[2][2] = {{edge.from, edge.middle}, {edge.middle, edge.to}};
                 for (unsigned half = 0u; half < 2u; half += 1u)
                 {
-                    const size_t x = halves[half][0];
-                    const size_t y = halves[half][1];
+                    const embed_word x = halves[half][0];
+                    const embed_word y = halves[half][1];
                     embed_i64 chord = 0;
                     const embed_i64 same = steering_short(steering, x, y, &chord);
                     const embed_i32 x_places = steering_places(steering, x);
@@ -752,7 +750,7 @@ void steering_count(Steering *steering, const BoxList *boxes, embed_i64 *counts)
         active_count = next_count;
     }
     platform_cell_released(active, platform_place_g_program_owner);
-    for (size_t at = 0u; at < steering->last_count; at += 1u)
+    for (embed_word at = 0u; at < steering->last_count; at += 1u)
     {
         point_list_free(&steering->last_paths[at]);
     }
@@ -805,7 +803,7 @@ void steering_walk(Steering *steering, const DecimalPair *height, BoxList *found
         // The boxes of the pass last for this pass alone: the temporary tier
         BoxList asked;
         box_list_taken(&asked, boxes.count + 1u, PLATFORM_TIER_TEMPORARY);
-        for (size_t at = 0u; at < boxes.count; at += 1u)
+        for (embed_word at = 0u; at < boxes.count; at += 1u)
         {
             box_list_push(&asked, &boxes.boxes[at]);
         }
@@ -818,15 +816,14 @@ void steering_walk(Steering *steering, const DecimalPair *height, BoxList *found
             fresh.high = high;
             box_list_push(&asked, &fresh);
         }
-        embed_i64 *const counts = (embed_i64 *)steering_memory(
-            platform_cell_taken((asked.count + 1u) * sizeof(embed_i64), platform_place_g_program_owner,
-                                PLATFORM_TIER_TEMPORARY));
+        embed_i64 *const counts = (embed_i64 *)steering_memory(platform_cell_taken(
+            (asked.count + 1u) * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         steering_count(steering, &asked, counts);
         box_list_free(&boxes);
         // Each box of the pass gives two halves at most. The halves last into the next pass of this call alone: the
         // temporary tier
         box_list_taken(&boxes, 2u * asked.count, PLATFORM_TIER_TEMPORARY);
-        for (size_t at = 0u; at < asked.count; at += 1u)
+        for (embed_word at = 0u; at < asked.count; at += 1u)
         {
             if (counts[at] == 1)
             {
@@ -868,10 +865,10 @@ void steering_walk(Steering *steering, const DecimalPair *height, BoxList *found
     box_list_free(&boxes);
     // The boxes fit the memory of the machine. They last past this call until the caller gives them back. No call
     // below the caller holds that life: the persistent tier
-    const size_t found_count = (size_t)gathered.count;
+    const embed_word found_count = (embed_word)gathered.count;
     box_list_taken(found, found_count, PLATFORM_TIER_PERSISTENT);
     ZetaBox box;
-    for (size_t at = 0u; at < found_count; at += 1u)
+    for (embed_word at = 0u; at < found_count; at += 1u)
     {
         if (platform_array_read(&gathered, at, &box) == 0)
         {
@@ -894,15 +891,15 @@ void steering_walk(Steering *steering, const DecimalPair *height, BoxList *found
 void steering_place(Steering *steering, const BoxList *found, int bits, DecimalPair *lows, DecimalPair *highs,
                     char **paths)
 {
-    const size_t count = found->count;
-    for (size_t at = 0u; at < count; at += 1u)
+    const embed_word count = found->count;
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         lows[at] = found->boxes[at].low;
         highs[at] = found->boxes[at].high;
         // The path lasts past this call until the caller gives it back. No call below the caller holds that life:
         // the persistent tier
         paths[at] = (char *)steering_memory(
-            platform_cell_cleared((size_t)bits + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+            platform_cell_cleared((embed_word)bits + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     }
     DecimalPair line;
     pair_small(5, 1, &line);
@@ -913,7 +910,7 @@ void steering_place(Steering *steering, const BoxList *found, int bits, DecimalP
         // The squares of the pass last for this pass alone: the temporary tier
         BoxList squares;
         box_list_taken(&squares, count, PLATFORM_TIER_TEMPORARY);
-        for (size_t at = 0u; at < count; at += 1u)
+        for (embed_word at = 0u; at < count; at += 1u)
         {
             DecimalPair centre;
             pair_middle(&lows[at], &highs[at], &centre);
@@ -930,7 +927,7 @@ void steering_place(Steering *steering, const BoxList *found, int bits, DecimalP
         }
         steering_count(steering, &squares, counts);
         box_list_free(&squares);
-        for (size_t at = 0u; at < count; at += 1u)
+        for (embed_word at = 0u; at < count; at += 1u)
         {
             const int lower = counts[at] == 1;
             DecimalPair centre;

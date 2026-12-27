@@ -172,7 +172,7 @@ EMBED_INLINE int jupyter_shell_queue(const JupyterWireCtx *args)
     mmgr_line_put(&name, args->id);
     mmgr_line_put_n(&args->kernel->shell_queue, named, sizeof(named));
     mmgr_line_put_n(&args->kernel->shell_queue, (const char *)&args->size, sizeof(args->size));
-    // a message is below the cells' pool, which a embed_word counts
+    // a message is below the cells' pool, which an embed_word counts
     mmgr_line_put_n(&args->kernel->shell_queue, (const char *)args->message, (embed_word)args->size);
     return mmgr_line_ok(&args->kernel->shell_queue);
 }

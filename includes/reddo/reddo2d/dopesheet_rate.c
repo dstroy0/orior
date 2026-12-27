@@ -64,7 +64,7 @@ static const char *rate_word_put(const DopesheetRate *rate, const char *from, St
         return from;
     }
     // the word lies after `from` in the same line
-    (void)mmgr_line_put_n(rate->out, from, (size_t)(word.text - from));
+    (void)mmgr_line_put_n(rate->out, from, (embed_word)(word.text - from));
     dopesheet_number_put(rate->out, rate_time(rate, time, snaps));
     return word.text + word.length;
 }
@@ -136,7 +136,7 @@ int reddo2d_dopesheet_rated(const Reddo2dDopesheetCfg *args)
         number += 1u;
         if (number == own)
         {
-            (void)mmgr_line_put_n(args->out, from, (size_t)(line.text - from));
+            (void)mmgr_line_put_n(args->out, from, (embed_word)(line.text - from));
             mmgr_line_put(args->out, "fps ");
             dopesheet_number_put(args->out, args->fps);
             from = line.text + line.length;
@@ -146,7 +146,7 @@ int reddo2d_dopesheet_rated(const Reddo2dDopesheetCfg *args)
             from = rate_line_put(&rate, line, from);
         }
         // the rest of the line lies inside the text
-        (void)mmgr_line_put_n(args->out, from, (size_t)((args->text + line.next) - from));
+        (void)mmgr_line_put_n(args->out, from, (embed_word)((args->text + line.next) - from));
         if ((own == 0u) && (number == named))
         {
             mmgr_line_put(args->out, "fps ");

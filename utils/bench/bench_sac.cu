@@ -122,7 +122,8 @@ __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
 #define PART_EVERYTHING 127u
 
 #if defined(__CUDACC__)
-__device__ __forceinline__ void compress_to(const embed_u32 *message, unsigned rounds, embed_u32 *state, unsigned part_mask)
+__device__ __forceinline__ void compress_to(const embed_u32 *message, unsigned rounds, embed_u32 *state,
+                                            unsigned part_mask)
 {
     embed_u32 schedule[64];
     for (unsigned slot = 0u; slot < 16u; slot += 1u)
@@ -140,8 +141,9 @@ __device__ __forceinline__ void compress_to(const embed_u32 *message, unsigned r
             const embed_u32 two = schedule[slot - 2u];
             const embed_u32 low = turn(fifteen, 7u) ^ turn(fifteen, 18u) ^ (fifteen >> 3u);
             const embed_u32 high = turn(two, 17u) ^ turn(two, 19u) ^ (two >> 10u);
-            schedule[slot] = ((part_mask & PART_ADDITION) != 0u) ? (high + schedule[slot - 7u] + low + schedule[slot - 16u])
-                                                            : (high ^ schedule[slot - 7u] ^ low ^ schedule[slot - 16u]);
+            schedule[slot] = ((part_mask & PART_ADDITION) != 0u)
+                                 ? (high + schedule[slot - 7u] + low + schedule[slot - 16u])
+                                 : (high ^ schedule[slot - 7u] ^ low ^ schedule[slot - 16u]);
         }
     }
     else
@@ -161,7 +163,8 @@ __device__ __forceinline__ void compress_to(const embed_u32 *message, unsigned r
         // Every other sub-function is simply present or absent.
         const embed_u32 big_one = ((part_mask & PART_BIG_ONE) != 0u) ? (turn(e, 6u) ^ turn(e, 11u) ^ turn(e, 25u)) : 0u;
         const embed_u32 choose = ((part_mask & PART_CHOOSE) != 0u) ? (g ^ (e & (f ^ g))) : 0u;
-        const embed_u32 big_zero = ((part_mask & PART_BIG_ZERO) != 0u) ? (turn(a, 2u) ^ turn(a, 13u) ^ turn(a, 22u)) : 0u;
+        const embed_u32 big_zero =
+            ((part_mask & PART_BIG_ZERO) != 0u) ? (turn(a, 2u) ^ turn(a, 13u) ^ turn(a, 22u)) : 0u;
         const embed_u32 many = ((part_mask & PART_MAJORITY) != 0u) ? ((a & b) | (c & (a ^ b))) : 0u;
         const embed_u32 rounder = ((part_mask & PART_CONSTANT) != 0u) ? d_constant[round] : 0u;
 
@@ -257,7 +260,7 @@ PLATFORM_DEVICE_KERNEL(fill_sac_row, embed_u64 trials, embed_u64 seed, unsigned 
     }
     __syncthreads();
 
-    unsigned long long *const row = &matrix[(size_t)input_bit * OUTPUT_BITS];
+    unsigned long long *const row = &matrix[(embed_word)input_bit * OUTPUT_BITS];
     for (unsigned at = threadIdx.x; at < OUTPUT_BITS; at += blockDim.x)
     {
         atomicAdd(&row[at], tally[at]);
@@ -322,7 +325,7 @@ PLATFORM_DEVICE_KERNEL(fill_null_row, embed_u64 trials, embed_u64 seed, unsigned
     }
     __syncthreads();
 
-    unsigned long long *const row = &matrix[(size_t)input_bit * OUTPUT_BITS];
+    unsigned long long *const row = &matrix[(embed_word)input_bit * OUTPUT_BITS];
     for (unsigned at = threadIdx.x; at < OUTPUT_BITS; at += blockDim.x)
     {
         atomicAdd(&row[at], tally[at]);
@@ -415,7 +418,7 @@ PLATFORM_DEVICE_KERNEL(fill_rotated_row, embed_u64 trials, embed_u64 seed, unsig
             into[7] = h;
         }
 
-        unsigned long long *const row = &matrix[(size_t)input_bit * OUTPUT_BITS];
+        unsigned long long *const row = &matrix[(embed_word)input_bit * OUTPUT_BITS];
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
             embed_u32 apart = plain[slot] ^ other[slot];
@@ -491,7 +494,7 @@ PLATFORM_DEVICE_KERNEL(fill_conditional_row, embed_u64 trials, embed_u64 seed, u
 #if defined(__CUDACC__)
 {
     const unsigned input_bit = blockIdx.x;
-    const size_t plane = (size_t)INPUT_BITS * OUTPUT_BITS;
+    const embed_word plane = (embed_word)INPUT_BITS * OUTPUT_BITS;
 
     for (embed_u64 trial = threadIdx.x; trial < trials; trial += blockDim.x)
     {
@@ -516,7 +519,7 @@ PLATFORM_DEVICE_KERNEL(fill_conditional_row, embed_u64 trials, embed_u64 seed, u
         compress_to(message, rounds, plain, PART_EVERYTHING);
         compress_to(flipped, rounds, other, PART_EVERYTHING);
 
-        unsigned long long *const row = &matrix[(which * plane) + ((size_t)input_bit * OUTPUT_BITS)];
+        unsigned long long *const row = &matrix[(which * plane) + ((embed_word)input_bit * OUTPUT_BITS)];
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
             embed_u32 apart = plain[slot] ^ other[slot];
@@ -786,7 +789,7 @@ PLATFORM_DEVICE_KERNEL(fill_wave_row, embed_u64 trials, embed_u64 seed, unsigned
     }
     __syncthreads();
 
-    unsigned long long *const row = &matrix[(size_t)input_bit * OUTPUT_BITS];
+    unsigned long long *const row = &matrix[(embed_word)input_bit * OUTPUT_BITS];
     for (unsigned at = threadIdx.x; at < OUTPUT_BITS; at += blockDim.x)
     {
         atomicAdd(&row[at], tally[at]);
@@ -898,7 +901,7 @@ PLATFORM_DEVICE_KERNEL(fill_linear_row, embed_u64 trials, embed_u64 seed, unsign
     }
     __syncthreads();
 
-    unsigned long long *const row = &agree[(size_t)input_bit * OUTPUT_BITS];
+    unsigned long long *const row = &agree[(embed_word)input_bit * OUTPUT_BITS];
     for (unsigned at = threadIdx.x; at < OUTPUT_BITS; at += blockDim.x)
     {
         atomicAdd(&row[at], tally[at]);
@@ -940,8 +943,9 @@ __device__ __forceinline__ void decompress_to(const embed_u32 *start, const embe
             const embed_u32 two = schedule[slot - 2u];
             const embed_u32 low = turn(fifteen, 7u) ^ turn(fifteen, 18u) ^ (fifteen >> 3u);
             const embed_u32 high = turn(two, 17u) ^ turn(two, 19u) ^ (two >> 10u);
-            schedule[slot] = ((part_mask & PART_ADDITION) != 0u) ? (high + schedule[slot - 7u] + low + schedule[slot - 16u])
-                                                            : (high ^ schedule[slot - 7u] ^ low ^ schedule[slot - 16u]);
+            schedule[slot] = ((part_mask & PART_ADDITION) != 0u)
+                                 ? (high + schedule[slot - 7u] + low + schedule[slot - 16u])
+                                 : (high ^ schedule[slot - 7u] ^ low ^ schedule[slot - 16u]);
         }
     }
     else
@@ -1176,7 +1180,7 @@ PLATFORM_DEVICE_KERNEL(carry_free_agreement, embed_u64 trials, embed_u64 seed, u
 static void fill_deviation_field(const unsigned long long *matrix, embed_u64 trials, double *field)
 {
     const double per_cell = 0.5 / arith_root((double)trials);
-    for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
+    for (embed_word at = 0u; at < (embed_word)INPUT_BITS * OUTPUT_BITS; at += 1u)
     {
         const double rate = (double)matrix[at] / (double)trials;
         field[at] = (rate - 0.5) / per_cell;
@@ -1198,7 +1202,7 @@ static double correlate_along_output(const double *field, unsigned lag)
     double power = 0.0;
     for (unsigned row = 0u; row < INPUT_BITS; row += 1u)
     {
-        const double *const here = &field[(size_t)row * OUTPUT_BITS];
+        const double *const here = &field[(embed_word)row * OUTPUT_BITS];
         for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
         {
             product += here[column] * here[(column + lag) % OUTPUT_BITS];
@@ -1221,8 +1225,8 @@ static double correlate_along_input(const double *field, unsigned lag)
     double power = 0.0;
     for (unsigned row = 0u; row < INPUT_BITS; row += 1u)
     {
-        const double *const here = &field[(size_t)row * OUTPUT_BITS];
-        const double *const there = &field[(size_t)((row + lag) % INPUT_BITS) * OUTPUT_BITS];
+        const double *const here = &field[(embed_word)row * OUTPUT_BITS];
+        const double *const there = &field[(embed_word)((row + lag) % INPUT_BITS) * OUTPUT_BITS];
         for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
         {
             product += here[column] * there[column];
@@ -1252,7 +1256,7 @@ static void fold_onto_residue(const double *field, double *folded)
         for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
         {
             const unsigned residue = ((row % 32u) + 32u - (column % 32u)) % 32u;
-            folded[residue] += field[((size_t)row * OUTPUT_BITS) + column];
+            folded[residue] += field[((embed_word)row * OUTPUT_BITS) + column];
             counted[residue] += 1.0;
         }
     }
@@ -1403,10 +1407,10 @@ int program_main(int argc, char **argv)
     mmgr_line_put(platform_line_out(), "  standard deviations here if it is real.\n");
 
     unsigned long long *device_matrix = nullptr;
-    (void)platform_device_room_taken((size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long),
+    (void)platform_device_room_taken((embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long),
                                      platform_place_g_program_owner, 1, (void **)&device_matrix);
     // static for its size, and cleared here as a vector clears each element
-    static unsigned long long matrix[(size_t)INPUT_BITS * OUTPUT_BITS];
+    static unsigned long long matrix[(embed_word)INPUT_BITS * OUTPUT_BITS];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = matrix, .bytes = sizeof(matrix), .val = 0);
 
     if (conditional_only)
@@ -1444,7 +1448,7 @@ int program_main(int argc, char **argv)
                       "  whether that position passes f or g. Both members of a pair are gated on\n");
         mmgr_line_put(platform_line_out(), "  the base message, so a pair never splits across the two halves.\n");
 
-        const size_t plane = (size_t)INPUT_BITS * OUTPUT_BITS;
+        const embed_word plane = (embed_word)INPUT_BITS * OUTPUT_BITS;
         unsigned long long *device_pair = nullptr;
         (void)platform_device_room_taken(2u * plane * sizeof(unsigned long long), platform_place_g_program_owner, 1,
                                          (void **)&device_pair);
@@ -1517,7 +1521,7 @@ int program_main(int argc, char **argv)
                 for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
                 {
                     const unsigned residue = ((row % 32u) + 32u - (column % 32u)) % 32u;
-                    const size_t at = ((size_t)row * OUTPUT_BITS) + column;
+                    const embed_word at = ((embed_word)row * OUTPUT_BITS) + column;
                     if (low > 0.0)
                     {
                         folded_low[residue] += ((double)both[at] / low) - 0.5;
@@ -1911,7 +1915,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // static for its size, and cleared here as a vector clears each element
-        static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
+        static double field[(embed_word)INPUT_BITS * OUTPUT_BITS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
         double folded[32];
 
@@ -1955,7 +1959,7 @@ int program_main(int argc, char **argv)
             for (unsigned at_round = FROM; at_round <= UNTIL; at_round += 1u)
             {
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
                                        616161001ULL + ((embed_u64)at_round * 1000003ULL), at_round, device_matrix,
                                        variants[which].part_mask);
@@ -2057,7 +2061,7 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < HOW_MANY; which += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_rotated_row, INPUT_BITS, 256, 0u, trials, 979797001ULL, AT_ROUND,
                                    tried[which].a, tried[which].b, tried[which].c, device_matrix);
             (void)platform_device_waited();
@@ -2076,7 +2080,7 @@ int program_main(int argc, char **argv)
             {
                 for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
                 {
-                    if (matrix[((size_t)row * OUTPUT_BITS) + column] != trials)
+                    if (matrix[((embed_word)row * OUTPUT_BITS) + column] != trials)
                     {
                         continue;
                     }
@@ -2102,7 +2106,7 @@ int program_main(int argc, char **argv)
                     mmgr_line_ch(&where_line, ' ');
                 }
             }
-            const size_t used = mmgr_line_finish(&where_line);
+            const embed_word used = mmgr_line_finish(&where_line);
             if (used == 0u)
             {
                 {
@@ -2392,7 +2396,7 @@ int program_main(int argc, char **argv)
         {
             const unsigned at_round = LOOKS[which];
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
                                    686868001ULL + ((embed_u64)at_round * 1000003ULL), at_round, device_matrix,
                                    PART_EVERYTHING);
@@ -2420,7 +2424,7 @@ int program_main(int argc, char **argv)
             {
                 for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
                 {
-                    if (matrix[((size_t)row * OUTPUT_BITS) + column] != trials)
+                    if (matrix[((embed_word)row * OUTPUT_BITS) + column] != trials)
                     {
                         continue;
                     }
@@ -2494,7 +2498,8 @@ int program_main(int argc, char **argv)
                 {
                     for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
                     {
-                        if ((matrix[((size_t)row * OUTPUT_BITS) + column] != trials) || ((row % 32u) == (column % 32u)))
+                        if ((matrix[((embed_word)row * OUTPUT_BITS) + column] != trials) ||
+                            ((row % 32u) == (column % 32u)))
                         {
                             continue;
                         }
@@ -2615,7 +2620,7 @@ int program_main(int argc, char **argv)
         for (unsigned at_round = 1u; at_round <= DEEPEST; at_round += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
                                    575757001ULL + ((embed_u64)at_round * 1000003ULL), at_round, device_matrix,
                                    PART_EVERYTHING);
@@ -2634,7 +2639,7 @@ int program_main(int argc, char **argv)
                 unsigned always_here = 0u;
                 for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
                 {
-                    const unsigned long long count = matrix[((size_t)row * OUTPUT_BITS) + column];
+                    const unsigned long long count = matrix[((embed_word)row * OUTPUT_BITS) + column];
                     if (count == 0ULL)
                     {
                         never_here += 1u;
@@ -2684,7 +2689,7 @@ int program_main(int argc, char **argv)
                 unsigned always_here = 0u;
                 for (unsigned row = 0u; row < INPUT_BITS; row += 1u)
                 {
-                    const unsigned long long count = matrix[((size_t)row * OUTPUT_BITS) + column];
+                    const unsigned long long count = matrix[((embed_word)row * OUTPUT_BITS) + column];
                     if (count == 0ULL)
                     {
                         never_here += 1u;
@@ -2761,7 +2766,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // static for its size, and cleared here as a vector clears each element
-        static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
+        static double field[(embed_word)INPUT_BITS * OUTPUT_BITS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
         double folded[32];
 
@@ -2800,7 +2805,7 @@ int program_main(int argc, char **argv)
             {
                 const embed_u64 seed = 464646001ULL + ((embed_u64)at_round * 1000003ULL);
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 if (sources[which].random)
                 {
                     PLATFORM_DEVICE_LAUNCH(fill_null_row, INPUT_BITS, 256, 0u, trials, seed, device_matrix, 0u);
@@ -2833,7 +2838,7 @@ int program_main(int argc, char **argv)
                     double along = 0.0;
                     for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
                     {
-                        const double here = field[((size_t)row * OUTPUT_BITS) + column];
+                        const double here = field[((embed_word)row * OUTPUT_BITS) + column];
                         along += here * here;
                     }
                     mmgr_line_put(table_line, sources[which].name);
@@ -2851,7 +2856,7 @@ int program_main(int argc, char **argv)
                     double along = 0.0;
                     for (unsigned row = 0u; row < INPUT_BITS; row += 1u)
                     {
-                        const double here = field[((size_t)row * OUTPUT_BITS) + column];
+                        const double here = field[((embed_word)row * OUTPUT_BITS) + column];
                         along += here * here;
                     }
                     mmgr_line_put(table_line, sources[which].name);
@@ -2903,22 +2908,22 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // static for its size, and cleared here as a vector clears each element
-        static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
+        static double field[(embed_word)INPUT_BITS * OUTPUT_BITS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
         double folded[32];
 
         const unsigned DEEPEST = 64u;
         // static for its size, and cleared here as a vector clears each element
-        static double residue_by_round[(size_t)32u * DEEPEST];
+        static double residue_by_round[(embed_word)32u * DEEPEST];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = residue_by_round, .bytes = sizeof(residue_by_round), .val = 0);
         // static for its size, and cleared here as a vector clears each element
-        static double inbit_by_round[(size_t)INPUT_BITS * DEEPEST];
+        static double inbit_by_round[(embed_word)INPUT_BITS * DEEPEST];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = inbit_by_round, .bytes = sizeof(inbit_by_round), .val = 0);
         // static for its size, and cleared here as a vector clears each element
-        static double outbit_by_round[(size_t)OUTPUT_BITS * DEEPEST];
+        static double outbit_by_round[(embed_word)OUTPUT_BITS * DEEPEST];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = outbit_by_round, .bytes = sizeof(outbit_by_round), .val = 0);
         // static for its size, and cleared here as a vector clears each element
-        static double word_by_word[(size_t)16u * 8u * DEEPEST];
+        static double word_by_word[(embed_word)16u * 8u * DEEPEST];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = word_by_word, .bytes = sizeof(word_by_word), .val = 0);
 
         mmgr_line_put(platform_line_out(), "\n  Filling ");
@@ -2932,7 +2937,7 @@ int program_main(int argc, char **argv)
         {
             const unsigned slot = at_round - 1u;
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
                                    929292001ULL + ((embed_u64)at_round * 1000003ULL), at_round, device_matrix,
                                    PART_EVERYTHING);
@@ -2944,7 +2949,7 @@ int program_main(int argc, char **argv)
             fold_onto_residue(field, folded);
             for (unsigned at = 0u; at < 32u; at += 1u)
             {
-                residue_by_round[((size_t)at * DEEPEST) + slot] = folded[at];
+                residue_by_round[((embed_word)at * DEEPEST) + slot] = folded[at];
             }
 
             for (unsigned row = 0u; row < INPUT_BITS; row += 1u)
@@ -2952,11 +2957,11 @@ int program_main(int argc, char **argv)
                 double along = 0.0;
                 for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
                 {
-                    const double here = field[((size_t)row * OUTPUT_BITS) + column];
+                    const double here = field[((embed_word)row * OUTPUT_BITS) + column];
                     along += here * here;
                 }
                 // Excess over the expected one per cell, so that a flat row reads zero instead of 256.
-                inbit_by_round[((size_t)row * DEEPEST) + slot] = along - (double)OUTPUT_BITS;
+                inbit_by_round[((embed_word)row * DEEPEST) + slot] = along - (double)OUTPUT_BITS;
             }
 
             for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
@@ -2964,10 +2969,10 @@ int program_main(int argc, char **argv)
                 double along = 0.0;
                 for (unsigned row = 0u; row < INPUT_BITS; row += 1u)
                 {
-                    const double here = field[((size_t)row * OUTPUT_BITS) + column];
+                    const double here = field[((embed_word)row * OUTPUT_BITS) + column];
                     along += here * here;
                 }
-                outbit_by_round[((size_t)column * DEEPEST) + slot] = along - (double)INPUT_BITS;
+                outbit_by_round[((embed_word)column * DEEPEST) + slot] = along - (double)INPUT_BITS;
             }
 
             for (unsigned in_word = 0u; in_word < 16u; in_word += 1u)
@@ -2981,11 +2986,11 @@ int program_main(int argc, char **argv)
                         for (unsigned other = 0u; other < 32u; other += 1u)
                         {
                             const unsigned column = (out_word * 32u) + other;
-                            const double here = field[((size_t)row * OUTPUT_BITS) + column];
+                            const double here = field[((embed_word)row * OUTPUT_BITS) + column];
                             along += here * here;
                         }
                     }
-                    const size_t where = ((((size_t)in_word * 8u) + out_word) * DEEPEST) + slot;
+                    const embed_word where = ((((embed_word)in_word * 8u) + out_word) * DEEPEST) + slot;
                     word_by_word[where] = along - 1024.0;
                 }
             }
@@ -3008,7 +3013,7 @@ int program_main(int argc, char **argv)
                 mmgr_line_put(table_line, ",0,");
                 mmgr_line_decimal(table_line, (embed_u64)(unsigned)(slot + 1u), 1u);
                 mmgr_line_put(table_line, ",");
-                mmgr_line_fixed(table_line, (double)(residue_by_round[((size_t)at * DEEPEST) + slot]), 4u, 0u,
+                mmgr_line_fixed(table_line, (double)(residue_by_round[((embed_word)at * DEEPEST) + slot]), 4u, 0u,
                                 EMBED_FALSE);
                 mmgr_line_put(table_line, "\n");
             }
@@ -3022,7 +3027,7 @@ int program_main(int argc, char **argv)
                 mmgr_line_put(table_line, ",0,");
                 mmgr_line_decimal(table_line, (embed_u64)(unsigned)(slot + 1u), 1u);
                 mmgr_line_put(table_line, ",");
-                mmgr_line_fixed(table_line, (double)(inbit_by_round[((size_t)row * DEEPEST) + slot]), 2u, 0u,
+                mmgr_line_fixed(table_line, (double)(inbit_by_round[((embed_word)row * DEEPEST) + slot]), 2u, 0u,
                                 EMBED_FALSE);
                 mmgr_line_put(table_line, "\n");
             }
@@ -3036,7 +3041,7 @@ int program_main(int argc, char **argv)
                 mmgr_line_put(table_line, ",0,");
                 mmgr_line_decimal(table_line, (embed_u64)(unsigned)(slot + 1u), 1u);
                 mmgr_line_put(table_line, ",");
-                mmgr_line_fixed(table_line, (double)(outbit_by_round[((size_t)column * DEEPEST) + slot]), 2u, 0u,
+                mmgr_line_fixed(table_line, (double)(outbit_by_round[((embed_word)column * DEEPEST) + slot]), 2u, 0u,
                                 EMBED_FALSE);
                 mmgr_line_put(table_line, "\n");
             }
@@ -3047,7 +3052,7 @@ int program_main(int argc, char **argv)
             {
                 for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
                 {
-                    const size_t where = ((((size_t)in_word * 8u) + out_word) * DEEPEST) + slot;
+                    const embed_word where = ((((embed_word)in_word * 8u) + out_word) * DEEPEST) + slot;
                     mmgr_line_put(table_line, "word,");
                     mmgr_line_decimal(table_line, (embed_u64)(unsigned)(in_word), 1u);
                     mmgr_line_put(table_line, ",");
@@ -3104,7 +3109,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // static for its size, and cleared here as a vector clears each element
-        static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
+        static double field[(embed_word)INPUT_BITS * OUTPUT_BITS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
         double folded[32];
 
@@ -3128,10 +3133,10 @@ int program_main(int argc, char **argv)
         for (unsigned source = 0u; source < 2u; source += 1u)
         {
             // static for its size, and cleared here as a vector clears each element
-            static double line_real[(size_t)TONES * WALK];
+            static double line_real[(embed_word)TONES * WALK];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = line_real, .bytes = sizeof(line_real), .val = 0);
             // static for its size, and cleared here as a vector clears each element
-            static double line_imaginary[(size_t)TONES * WALK];
+            static double line_imaginary[(embed_word)TONES * WALK];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = line_imaginary, .bytes = sizeof(line_imaginary), .val = 0);
             const char *label = (source == 0u) ? "walking wave, control" : "SHA-256";
 
@@ -3141,7 +3146,7 @@ int program_main(int argc, char **argv)
                 const embed_u64 seed = 818181001ULL + ((embed_u64)at_round * 1000003ULL);
 
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 if (source == 0u)
                 {
                     // A wave of fixed amplitude that walks one residue per round. The fit must return drift 1 and decay
@@ -3165,8 +3170,8 @@ int program_main(int argc, char **argv)
                     double real_part = 0.0;
                     double imaginary = 0.0;
                     residue_spectrum_line(folded, tone, &real_part, &imaginary);
-                    line_real[((size_t)tone * WALK) + step] = real_part;
-                    line_imaginary[((size_t)tone * WALK) + step] = imaginary;
+                    line_real[((embed_word)tone * WALK) + step] = real_part;
+                    line_imaginary[((embed_word)tone * WALK) + step] = imaginary;
                 }
             }
 
@@ -3213,10 +3218,10 @@ int program_main(int argc, char **argv)
                 double turned_imaginary = 0.0;
                 for (unsigned at = 0u; (at + 1u) < WALK; at += 1u)
                 {
-                    const double next_real = line_real[((size_t)tone * WALK) + at + 1u];
-                    const double next_imaginary = line_imaginary[((size_t)tone * WALK) + at + 1u];
-                    const double here_real = line_real[((size_t)tone * WALK) + at];
-                    const double here_imaginary = line_imaginary[((size_t)tone * WALK) + at];
+                    const double next_real = line_real[((embed_word)tone * WALK) + at + 1u];
+                    const double next_imaginary = line_imaginary[((embed_word)tone * WALK) + at + 1u];
+                    const double here_real = line_real[((embed_word)tone * WALK) + at];
+                    const double here_imaginary = line_imaginary[((embed_word)tone * WALK) + at];
                     turned_real += (next_real * here_real) + (next_imaginary * here_imaginary);
                     turned_imaginary += (next_imaginary * here_real) - (next_real * here_imaginary);
                 }
@@ -3233,8 +3238,8 @@ int program_main(int argc, char **argv)
                 double first_size = 0.0;
                 for (unsigned at = 0u; at < WALK; at += 1u)
                 {
-                    const double here_real = line_real[((size_t)tone * WALK) + at];
-                    const double here_imaginary = line_imaginary[((size_t)tone * WALK) + at];
+                    const double here_real = line_real[((embed_word)tone * WALK) + at];
+                    const double here_imaginary = line_imaginary[((embed_word)tone * WALK) + at];
                     const double size = arith_root((here_real * here_real) + (here_imaginary * here_imaginary));
                     if (at == 0u)
                     {
@@ -3268,8 +3273,8 @@ int program_main(int argc, char **argv)
                     }
                 }
 
-                const double where = line_imaginary[((size_t)tone * WALK)];
-                const double whence = line_real[((size_t)tone * WALK)];
+                const double where = line_imaginary[((embed_word)tone * WALK)];
+                const double whence = line_real[((embed_word)tone * WALK)];
                 double position = (arith_atan2(where, whence) * 32.0) / (6.283185307179586 * (double)tone);
                 const double wrap = 32.0 / (double)tone;
                 while (position < 0.0)
@@ -3337,7 +3342,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // static for its size, and cleared here as a vector clears each element
-        static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
+        static double field[(embed_word)INPUT_BITS * OUTPUT_BITS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
         double folded[32];
         const double white_error = 1.0 / arith_root((double)(INPUT_BITS * OUTPUT_BITS));
@@ -3395,7 +3400,7 @@ int program_main(int argc, char **argv)
         for (unsigned strength = 8u; strength <= FAINTEST; strength += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_wave_row, INPUT_BITS, 256, 0u, trials, 606060001ULL + (strength * 7919ULL),
                                    device_matrix, WAVE_FREQUENCY, strength, 0u);
             (void)platform_device_waited();
@@ -3404,7 +3409,7 @@ int program_main(int argc, char **argv)
             fill_deviation_field(matrix, trials, field);
 
             double total = 0.0;
-            for (size_t at = 0u; at < (sizeof(field) / sizeof(field[0])); at += 1u)
+            for (embed_word at = 0u; at < (sizeof(field) / sizeof(field[0])); at += 1u)
             {
                 total += field[at] * field[at];
             }
@@ -3460,7 +3465,7 @@ int program_main(int argc, char **argv)
         {
             const char *label = "";
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             if (which == 0u)
             {
                 label = "harness alone";
@@ -3576,10 +3581,10 @@ int program_main(int argc, char **argv)
         for (unsigned source = 0u; source < 3u; source += 1u)
         {
             // static for its size, and cleared here as a vector clears each element
-            static double line_real[(size_t)TONES * SPAN];
+            static double line_real[(embed_word)TONES * SPAN];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = line_real, .bytes = sizeof(line_real), .val = 0);
             // static for its size, and cleared here as a vector clears each element
-            static double line_imaginary[(size_t)TONES * SPAN];
+            static double line_imaginary[(embed_word)TONES * SPAN];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = line_imaginary, .bytes = sizeof(line_imaginary), .val = 0);
             const char *label = "";
 
@@ -3589,7 +3594,7 @@ int program_main(int argc, char **argv)
                 const embed_u64 seed = 515151001ULL + ((embed_u64)at_round * 1000003ULL);
 
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 if (source == 0u)
                 {
                     label = "harness alone";
@@ -3621,8 +3626,8 @@ int program_main(int argc, char **argv)
                     double real_part = 0.0;
                     double imaginary = 0.0;
                     residue_spectrum_line(folded, tone, &real_part, &imaginary);
-                    line_real[((size_t)tone * SPAN) + step] = real_part;
-                    line_imaginary[((size_t)tone * SPAN) + step] = imaginary;
+                    line_real[((embed_word)tone * SPAN) + step] = real_part;
+                    line_imaginary[((embed_word)tone * SPAN) + step] = imaginary;
                 }
             }
 
@@ -3667,8 +3672,8 @@ int program_main(int argc, char **argv)
                     for (unsigned at = 0u; at < SPAN; at += 1u)
                     {
                         const double turn = 6.283185307179586 * drift * (double)at / 32.0;
-                        const double here_real = line_real[((size_t)tone * SPAN) + at];
-                        const double here_imaginary = line_imaginary[((size_t)tone * SPAN) + at];
+                        const double here_real = line_real[((embed_word)tone * SPAN) + at];
+                        const double here_imaginary = line_imaginary[((embed_word)tone * SPAN) + at];
                         const double rotated_real = (here_real * arith_cos(turn)) + (here_imaginary * arith_sin(turn));
                         const double rotated_imaginary =
                             (here_imaginary * arith_cos(turn)) - (here_real * arith_sin(turn));
@@ -3761,8 +3766,8 @@ int program_main(int argc, char **argv)
                     for (unsigned at = 0u; at < SPAN; at += 1u)
                     {
                         const double turn = 6.283185307179586 * (double)tone * speed * (double)at / 32.0;
-                        const double here_real = line_real[((size_t)tone * SPAN) + at];
-                        const double here_imaginary = line_imaginary[((size_t)tone * SPAN) + at];
+                        const double here_real = line_real[((embed_word)tone * SPAN) + at];
+                        const double here_imaginary = line_imaginary[((embed_word)tone * SPAN) + at];
                         summed_real += (here_real * arith_cos(turn)) + (here_imaginary * arith_sin(turn));
                         summed_imaginary += (here_imaginary * arith_cos(turn)) - (here_real * arith_sin(turn));
                     }
@@ -3808,8 +3813,8 @@ int program_main(int argc, char **argv)
                             {
                                 const unsigned where = start + at;
                                 const double turn = 6.283185307179586 * (double)tone * speed * (double)where / 32.0;
-                                const double here_real = line_real[((size_t)tone * SPAN) + where];
-                                const double here_imaginary = line_imaginary[((size_t)tone * SPAN) + where];
+                                const double here_real = line_real[((embed_word)tone * SPAN) + where];
+                                const double here_imaginary = line_imaginary[((embed_word)tone * SPAN) + where];
                                 summed_real += (here_real * arith_cos(turn)) + (here_imaginary * arith_sin(turn));
                                 summed_imaginary += (here_imaginary * arith_cos(turn)) - (here_real * arith_sin(turn));
                             }
@@ -3926,7 +3931,7 @@ int program_main(int argc, char **argv)
     for (unsigned rounds = first_round; rounds <= last_round; rounds += 1u)
     {
         (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                     (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                     (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
         PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL + (rounds * 7919ULL), rounds,
                                device_matrix, PART_EVERYTHING);
         (void)platform_device_waited();
@@ -3937,7 +3942,7 @@ int program_main(int argc, char **argv)
         // the matrix supports.
         double furthest = 0.5;
         double widest = 0.0;
-        for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
+        for (embed_word at = 0u; at < (embed_word)INPUT_BITS * OUTPUT_BITS; at += 1u)
         {
             const double rate = (double)matrix[at] / (double)trials;
             const double apart = (rate < 0.5) ? (0.5 - rate) : (rate - 0.5);
@@ -4019,7 +4024,7 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < VARIANTS; which += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, at_round, device_matrix,
                                    masks[which]);
             (void)platform_device_waited();
@@ -4027,7 +4032,7 @@ int program_main(int argc, char **argv)
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
             double total = 0.0;
-            for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
+            for (embed_word at = 0u; at < (embed_word)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
                 total += (double)matrix[at] / (double)trials;
             }
@@ -4141,7 +4146,7 @@ int program_main(int argc, char **argv)
             for (unsigned arm = 0u; arm < 2u; arm += 1u)
             {
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds_at[which],
                                        device_matrix, masks[arm]);
                 (void)platform_device_waited();
@@ -4149,7 +4154,7 @@ int program_main(int argc, char **argv)
                                                   (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
                 double widest = 0.0;
-                for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
+                for (embed_word at = 0u; at < (embed_word)INPUT_BITS * OUTPUT_BITS; at += 1u)
                 {
                     const double rate = (double)matrix[at] / (double)trials;
                     const double apart = (rate < 0.5) ? (0.5 - rate) : (rate - 0.5);
@@ -4270,7 +4275,7 @@ int program_main(int argc, char **argv)
             for (unsigned arm = 0u; arm < ARMS; arm += 1u)
             {
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds, device_matrix,
                                        arm_mask[arm]);
                 (void)platform_device_waited();
@@ -4278,7 +4283,7 @@ int program_main(int argc, char **argv)
                                                   (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
                 double total = 0.0;
-                for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
+                for (embed_word at = 0u; at < (embed_word)INPUT_BITS * OUTPUT_BITS; at += 1u)
                 {
                     const double rate = (double)matrix[at] / (double)trials;
                     total += (rate < 0.5) ? (0.5 - rate) : (rate - 0.5);
@@ -4536,10 +4541,10 @@ int program_main(int argc, char **argv)
         const char *arm_name[ARMS] = {"full", "Maj only", "Choose only", "carry only", "linear"};
 
         unsigned long long *device_agree = nullptr;
-        (void)platform_device_room_taken((size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long),
+        (void)platform_device_room_taken((embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long),
                                          platform_place_g_program_owner, 1, (void **)&device_agree);
         // static for its size, and cleared here as a vector clears each element
-        static unsigned long long agree[(size_t)INPUT_BITS * OUTPUT_BITS];
+        static unsigned long long agree[(embed_word)INPUT_BITS * OUTPUT_BITS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = agree, .bytes = sizeof(agree), .val = 0);
 
         mmgr_line_put(platform_line_out(), "\n  Largest linear correlation, |2p-1| over the 512 by 256 masks\n");
@@ -4566,7 +4571,7 @@ int program_main(int argc, char **argv)
             for (unsigned arm = 0u; arm < ARMS; arm += 1u)
             {
                 (void)platform_device_filled(device_agree, (unsigned char)(0),
-                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                             (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 PLATFORM_DEVICE_LAUNCH(fill_linear_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds, arm_mask[arm],
                                        device_agree);
                 (void)platform_device_waited();
@@ -4574,7 +4579,7 @@ int program_main(int argc, char **argv)
                                                   (sizeof(agree) / sizeof(agree[0])) * sizeof(unsigned long long));
 
                 double loudest = 0.0;
-                for (size_t at = 0u; at < (sizeof(agree) / sizeof(agree[0])); at += 1u)
+                for (embed_word at = 0u; at < (sizeof(agree) / sizeof(agree[0])); at += 1u)
                 {
                     const double rate = (double)agree[at] / (double)trials;
                     const double correlation = (rate * 2.0) - 1.0;
@@ -4693,7 +4698,7 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < CHECKED; which += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds_at[which],
                                    device_matrix, PART_EVERYTHING);
             (void)platform_device_waited();
@@ -4712,7 +4717,7 @@ int program_main(int argc, char **argv)
             {
                 for (unsigned out_bit = 0u; out_bit < OUTPUT_BITS; out_bit += 1u)
                 {
-                    const size_t at = ((size_t)in_bit * OUTPUT_BITS) + out_bit;
+                    const embed_word at = ((embed_word)in_bit * OUTPUT_BITS) + out_bit;
                     const double rate = (double)matrix[at] / (double)trials;
 
                     // Signed, and not absolute. A structure has a direction, and cancels only if it is not there.
@@ -4941,7 +4946,7 @@ int program_main(int argc, char **argv)
         for (unsigned rounds = FIRST_SEEN; rounds <= LAST_SEEN; rounds += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds, device_matrix,
                                    PART_EVERYTHING);
             (void)platform_device_waited();
@@ -4959,7 +4964,7 @@ int program_main(int argc, char **argv)
             {
                 for (unsigned out_bit = 0u; out_bit < OUTPUT_BITS; out_bit += 1u)
                 {
-                    const size_t at = ((size_t)in_bit * OUTPUT_BITS) + out_bit;
+                    const embed_word at = ((embed_word)in_bit * OUTPUT_BITS) + out_bit;
                     const double rate = (double)matrix[at] / (double)trials;
                     const double apart = (rate < 0.5) ? (0.5 - rate) : (rate - 0.5);
                     const unsigned residue = ((in_bit % 32u) + 32u - (out_bit % 32u)) % 32u;
@@ -5096,7 +5101,7 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < CHECKED; which += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ULL, rounds_at[which],
                                    device_matrix, PART_EVERYTHING);
             (void)platform_device_waited();
@@ -5135,14 +5140,17 @@ int program_main(int argc, char **argv)
                                 const unsigned there = (out_word * 32u) + ((out_bit + shift) % 32u);
 
                                 const double one =
-                                    ((double)matrix[((size_t)first_bit * OUTPUT_BITS) + here] / (double)trials) - 0.5;
+                                    ((double)matrix[((embed_word)first_bit * OUTPUT_BITS) + here] / (double)trials) -
+                                    0.5;
                                 const double two =
-                                    ((double)matrix[((size_t)other_bit * OUTPUT_BITS) + there] / (double)trials) - 0.5;
+                                    ((double)matrix[((embed_word)other_bit * OUTPUT_BITS) + there] / (double)trials) -
+                                    0.5;
 
                                 // The control pairs the same two rows, and does not rotate the second. That is the same
                                 // data with the claimed symmetry removed.
                                 const double flat =
-                                    ((double)matrix[((size_t)other_bit * OUTPUT_BITS) + here] / (double)trials) - 0.5;
+                                    ((double)matrix[((embed_word)other_bit * OUTPUT_BITS) + here] / (double)trials) -
+                                    0.5;
 
                                 first_sum += one;
                                 other_sum += two;
@@ -5517,7 +5525,7 @@ int program_main(int argc, char **argv)
         for (unsigned draw = 0u; draw < CONTROLS; draw += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_null_row, INPUT_BITS, 256, 0u, trials, 777000001ULL + (draw * 2654435761ULL),
                                    device_matrix, 0u);
             (void)platform_device_waited();
@@ -5526,7 +5534,7 @@ int program_main(int argc, char **argv)
 
             const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;
-            for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
+            for (embed_word at = 0u; at < (embed_word)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
                 const double rate = (double)matrix[at] / (double)trials;
                 const double score = (rate - 0.5) / per_cell;
@@ -5569,7 +5577,7 @@ int program_main(int argc, char **argv)
         for (unsigned draw = 0u; draw < CONTROLS; draw += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 313000007ULL + (draw * 2654435761ULL),
                                    SPREAD_AT, device_matrix, PART_EVERYTHING);
             (void)platform_device_waited();
@@ -5578,7 +5586,7 @@ int program_main(int argc, char **argv)
 
             const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;
-            for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
+            for (embed_word at = 0u; at < (embed_word)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
                 const double rate = (double)matrix[at] / (double)trials;
                 const double score = (rate - 0.5) / per_cell;
@@ -5654,7 +5662,7 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < CHECKED; which += 1u)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
-                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                                         (embed_word)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             // A different stream per depth. One shared seed across depths means the same messages at different round
             // counts, and their excesses correlate. A pool of them, divided by the square root of the count, would
             // inflate the significance of whatever they share.
@@ -5667,7 +5675,7 @@ int program_main(int argc, char **argv)
 
             const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;
-            for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
+            for (embed_word at = 0u; at < (embed_word)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
                 const double rate = (double)matrix[at] / (double)trials;
                 const double score = (rate - 0.5) / per_cell;

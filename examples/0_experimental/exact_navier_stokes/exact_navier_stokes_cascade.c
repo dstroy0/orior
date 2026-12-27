@@ -51,9 +51,9 @@ static const char *truth(int value)
  * @param[in,out] vectors The fields [BORROWS].
  * @param[in]     count   How many.
  */
-static void vectors_free(TorusVector *vectors, size_t count)
+static void vectors_free(TorusVector *vectors, embed_word count)
 {
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         vec_free(&vectors[at]);
     }
@@ -85,7 +85,7 @@ static embed_i64 front_of(const TorusVector *vector)
     ModeList list;
     modes_of(vector, &list);
     embed_i64 largest = 0;
-    for (size_t at = 0u; at < list.count; at += 1u)
+    for (embed_word at = 0u; at < list.count; at += 1u)
     {
         const embed_i64 shell = l1_shell(list.modes[at]);
         largest = (shell > largest) ? shell : largest;
@@ -101,10 +101,10 @@ static embed_i64 front_of(const TorusVector *vector)
  * @param[in] count  How many.
  * @param[in] out    The stream [BORROWS].
  */
-static void print_list(const embed_i64 *values, size_t count, PlatformFile *out)
+static void print_list(const embed_i64 *values, embed_word count, PlatformFile *out)
 {
     platform_file_text_put("[", out);
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(platform_file_line(out), (at > 0u) ? ", " : "");
         mmgr_line_decimal_signed(platform_file_line(out), (long long)values[at]);
@@ -119,15 +119,15 @@ static void print_list(const embed_i64 *values, size_t count, PlatformFile *out)
  * @param[out] shells The shells [BORROWS]. SHELL_LIMIT entries.
  * @return            How many shells.
  */
-static size_t energy_shells(const TorusVector *vector, embed_i64 shells[SHELL_LIMIT])
+static embed_word energy_shells(const TorusVector *vector, embed_i64 shells[SHELL_LIMIT])
 {
     ModeList list;
     modes_of(vector, &list);
-    size_t count = 0u;
-    for (size_t at = 0u; at < list.count; at += 1u)
+    embed_word count = 0u;
+    for (embed_word at = 0u; at < list.count; at += 1u)
     {
         const embed_i64 norm = norm_of(list.modes[at]);
-        size_t place = 0u;
+        embed_word place = 0u;
         while ((place < count) && (shells[place] < norm))
         {
             place += 1u;
@@ -181,12 +181,12 @@ static void energy_in_shell(const TorusVector *vector, embed_i64 shell, RingRati
  * @param[out] occupied The shells [BORROWS]. SHELL_LIMIT entries.
  * @return              How many shells.
  */
-static size_t carrying_shells(const TorusVector *vector, embed_i64 occupied[SHELL_LIMIT])
+static embed_word carrying_shells(const TorusVector *vector, embed_i64 occupied[SHELL_LIMIT])
 {
     embed_i64 shells[SHELL_LIMIT];
-    const size_t count = energy_shells(vector, shells);
-    size_t retained = 0u;
-    for (size_t at = 0u; at < count; at += 1u)
+    const embed_word count = energy_shells(vector, shells);
+    embed_word retained = 0u;
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         RingRatio energy;
         energy_in_shell(vector, shells[at], &energy);
@@ -241,7 +241,7 @@ static int report_front(PlatformFile *out, const TorusVector *generic_velocity, 
         for (embed_i64 shell = 1; shell <= widest; shell += 1)
         {
             long long tally = 0;
-            for (size_t at = 0u; at < list.count; at += 1u)
+            for (embed_word at = 0u; at < list.count; at += 1u)
             {
                 tally += (l1_shell(list.modes[at]) == shell) ? 1 : 0;
             }
@@ -341,8 +341,8 @@ static int report_energy(PlatformFile *out, const TorusVector *generic, const To
         RingRatio summed;
         ratio_make(&summed, &nothing, &one);
         embed_i64 shells[SHELL_LIMIT];
-        const size_t count = energy_shells(&generic_velocity[step], shells);
-        for (size_t at = 0u; at < count; at += 1u)
+        const embed_word count = energy_shells(&generic_velocity[step], shells);
+        for (embed_word at = 0u; at < count; at += 1u)
         {
             RingRatio part;
             energy_in_shell(&generic_velocity[step], shells[at], &part);
@@ -363,7 +363,7 @@ static int report_energy(PlatformFile *out, const TorusVector *generic, const To
     for (unsigned step = 0u; step <= DEPTH; step += 1u)
     {
         embed_i64 carrying[SHELL_LIMIT];
-        const size_t count = carrying_shells(&generic_velocity[step], carrying);
+        const embed_word count = carrying_shells(&generic_velocity[step], carrying);
         {
             mmgr_line_put(platform_file_line(out), "    order ");
             mmgr_line_decimal(platform_file_line(out), step, 1u);
@@ -378,7 +378,7 @@ static int report_energy(PlatformFile *out, const TorusVector *generic, const To
     for (unsigned step = 0u; step <= DEPTH; step += 1u)
     {
         embed_i64 carrying[SHELL_LIMIT];
-        const size_t count = carrying_shells(&abc_velocity[step], carrying);
+        const embed_word count = carrying_shells(&abc_velocity[step], carrying);
         abc_only_base = abc_only_base && (count == 1u) && (carrying[0] == 1);
     }
 

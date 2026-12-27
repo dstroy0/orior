@@ -75,8 +75,9 @@ static int listing_read(const char *nvdisasm, const char *architecture, const ch
             s_output_size = answer.output_bytes;
             return ((answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL)) ? 0 : 1;
         }
-        // The output ran past its room, and its count is known now. The old cell goes back, and a new one is taken at
-        // that count, with the room of the terminator. The read again fills it, and so the old bytes need no copy
+        // The output ran past its room, and the code now knows its count. The old cell goes back, and the code takes a
+        // new one at that count, with the room of the terminator. The read again fills it, and so the old bytes need no
+        // copy
         const unsigned long long room = answer.output_bytes + 1ULL;
         platform_cell_released(s_output, platform_place_g_program_owner);
         s_output = (char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -100,23 +101,23 @@ _Alignas(8) static const char s_listing_hex_digits[] = "0123456789abcdef";
 static int listing_stopped_at(unsigned long long *address)
 {
     static const char s_address_marker[] = "at address 0x";
-    const size_t marker_length = sizeof(s_address_marker) - 1u;
+    const embed_word marker_length = sizeof(s_address_marker) - 1u;
     const char *const end = s_output + s_output_size;
     const char *at = (s_output_size != 0ULL) ? s_output : NULL;
     while (at != NULL)
     {
-        at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = (size_t)(end - at), .other = s_address_marker,
-                        .other_len = sizeof(s_address_marker) - 1u);
+        at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = (embed_word)(end - at),
+                        .other = s_address_marker, .other_len = sizeof(s_address_marker) - 1u);
         if (at == NULL)
         {
             return 0;
         }
         const char *const digits_at = at + marker_length;
-        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits_at,
-                                         .cap = (size_t)(end - digits_at), .other = s_listing_hex_digits);
+        const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits_at,
+                                             .cap = (embed_word)(end - digits_at), .other = s_listing_hex_digits);
         if (digits != 0u)
         {
-            const size_t kept = (digits < LISTING_ADDRESS_DIGITS) ? digits : LISTING_ADDRESS_DIGITS;
+            const embed_word kept = (digits < LISTING_ADDRESS_DIGITS) ? digits : LISTING_ADDRESS_DIGITS;
             // the copy ends the digits, so that the conversion reads no byte after them
             char piece[LISTING_ADDRESS_DIGITS + 1u];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece, .src = digits_at + (digits - kept), .bytes = kept);
@@ -141,11 +142,10 @@ static int listing_raw_cleared(ListedCode *codes, unsigned int count, const char
         total += codes[at].size;
     }
     // the joined run and its starts end with this call: cells of the temporary tier
-    unsigned char *const joined = (unsigned char *)platform_cell_taken((size_t)total + 1u,
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+    unsigned char *const joined = (unsigned char *)platform_cell_taken(
+        (embed_word)total + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const start = (unsigned long long *)platform_cell_cleared(
-        (size_t)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((joined == NULL) || (start == NULL))
     {
         platform_cell_released(joined, platform_place_g_program_owner);
@@ -164,7 +164,7 @@ static int listing_raw_cleared(ListedCode *codes, unsigned int count, const char
             if (!codes[at].aside)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined + size, .src = codes[at].code,
-                           .bytes = (size_t)codes[at].size);
+                           .bytes = (embed_word)codes[at].size);
                 size += codes[at].size;
             }
         }
@@ -233,15 +233,12 @@ static int listing_cubin_read(const ListedCode *codes, unsigned int count, const
                               unsigned long long pattern_size, const char *nvdisasm)
 {
     // the parts, the names, the map and the cubin end with this call: cells of the temporary tier
-    ContainerPart *const parts = (ContainerPart *)platform_cell_cleared((size_t)count + 1u, sizeof(ContainerPart),
-                                                                        platform_place_g_program_owner,
-                                                                        PLATFORM_TIER_TEMPORARY);
-    const char **const names = (const char **)platform_cell_cleared((size_t)count + 1u, sizeof(const char *),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY);
-    unsigned int *const of = (unsigned int *)platform_cell_cleared((size_t)count + 1u, sizeof(unsigned int),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
+    ContainerPart *const parts = (ContainerPart *)platform_cell_cleared(
+        (embed_word)count + 1u, sizeof(ContainerPart), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const char **const names = (const char **)platform_cell_cleared(
+        (embed_word)count + 1u, sizeof(const char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const of = (unsigned int *)platform_cell_cleared(
+        (embed_word)count + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long total = 0ULL;
     unsigned int retained = 0u;
     for (unsigned int at = 0u; (parts != NULL) && (names != NULL) && (of != NULL) && (at < count); at += 1u)
@@ -260,7 +257,7 @@ static int listing_cubin_read(const ListedCode *codes, unsigned int count, const
     // every section may move by its alignment, and every part's attributes grow by four bytes an exit
     const unsigned long long room = (pattern_size * 2ULL) + (total * 2ULL) + 1048576ULL;
     unsigned char *const cubin =
-        (unsigned char *)platform_cell_taken((size_t)room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned char *)platform_cell_taken((embed_word)room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long cubin_size = 0ULL;
     const CubinKernels kernels = {pattern, pattern_size, parts, retained};
     char path[1400];
@@ -271,7 +268,7 @@ static int listing_cubin_read(const ListedCode *codes, unsigned int count, const
     platform_cell_released(cubin, platform_place_g_program_owner);
     CubinListingCut cut;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &cut, .bytes = sizeof(cut), .val = 0);
-    read = read && cubin_listing_cut(s_output, (size_t)s_output_size, names, retained, &cut);
+    read = read && cubin_listing_cut(s_output, (embed_word)s_output_size, names, retained, &cut);
     for (unsigned int at = 0u; read && (at < retained); at += 1u)
     {
         read = cut.found[at];
@@ -300,20 +297,20 @@ static int listing_cubin_read(const ListedCode *codes, unsigned int count, const
 // the line of `list` at `*at` into `line`, which has room for `room`, with `*at` moved past it. The return is 1, or 0
 // at the end of the list
 static int listing_line(const unsigned char *list, unsigned long long size, unsigned long long *at, char *line,
-                        size_t room)
+                        embed_word room)
 {
     if (*at >= size)
     {
         return 0;
     }
     const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = list + *at,
-                                                                       .bytes = (size_t)(size - *at), .val = '\n');
-    size_t length = (end != NULL) ? (size_t)(end - (list + *at)) : (size_t)(size - *at);
+                                                                       .bytes = (embed_word)(size - *at), .val = '\n');
+    embed_word length = (end != NULL) ? (embed_word)(end - (list + *at)) : (embed_word)(size - *at);
     const unsigned long long next = *at + length + 1ULL;
     length = ((length != 0u) && (list[*at + length - 1u] == '\r')) ? (length - 1u) : length;
     {
         VerbaLinea buffer_line = mmgr_line_over(line, room);
-        mmgr_line_put_max(&buffer_line, (const char *)(list + *at), (size_t)((int)length));
+        mmgr_line_put_max(&buffer_line, (const char *)(list + *at), (embed_word)((int)length));
         (void)mmgr_line_finish(&buffer_line);
     }
     *at = next;
@@ -364,13 +361,13 @@ int program_main(int count, char **words)
     while (next < list_size)
     {
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(
-            memor.chr, MemoriaCfg, .src = list + next, .bytes = (size_t)(list_size - next), .val = '\n');
+            memor.chr, MemoriaCfg, .src = list + next, .bytes = (embed_word)(list_size - next), .val = '\n');
         lines += (end != NULL) ? 1u : 0u;
         next = (end != NULL) ? ((unsigned long long)(end - list) + 1ULL) : list_size;
     }
     // the codes and their exits end with the command: cells of the temporary tier
     ListedCode *const codes = (ListedCode *)platform_cell_cleared(
-        (size_t)lines + 2u, sizeof(ListedCode), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lines + 2u, sizeof(ListedCode), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (codes == NULL)
     {
         return 2;
@@ -399,9 +396,9 @@ int program_main(int count, char **words)
         {
             VerbaLinea buffer_line = mmgr_line_over(code->number, sizeof(code->number));
             mmgr_line_put_max(&buffer_line, base,
-                              (size_t)((int)((dot != NULL) ? (size_t)(dot - base)
-                                                           : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = base,
-                                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR))));
+                              (embed_word)((int)((dot != NULL) ? (embed_word)(dot - base)
+                                                               : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = base,
+                                                                            .cap = PLATFORM_TEXT_TO_TERMINATOR))));
             (void)mmgr_line_finish(&buffer_line);
         }
         {
@@ -451,7 +448,8 @@ int program_main(int count, char **words)
     }
     s_output_room = ((unsigned long long)code_count * 65536ULL) + 16777216ULL;
     // the output goes back before this call returns: a cell of the temporary tier
-    s_output = (char *)platform_cell_taken((size_t)s_output_room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    s_output =
+        (char *)platform_cell_taken((embed_word)s_output_room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (s_output == NULL)
     {
         return 2;

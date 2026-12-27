@@ -19,8 +19,8 @@
 //
 // Each record prints "case <n> mode <read|draw> status <s>", the measurement's lines when the status is 0, and "end".
 
-#include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/compute/period/period.h"
+#include "../../../../../includes/platform/platform.h"
 #include "sim.h"
 
 #include "../../../../../includes/platform/platform_device.h"
@@ -42,7 +42,7 @@ typedef struct
     unsigned long long lane_count;
 } ProbeRecord;
 
-static int probe_take(PlatformFile *file, void *into, size_t bytes)
+static int probe_take(PlatformFile *file, void *into, embed_word bytes)
 {
     return platform_file_read_items(into, 1u, bytes, file) == bytes;
 }
@@ -78,7 +78,7 @@ static int probe_skip(PlatformFile *file, unsigned long long bytes)
     unsigned char discard[4096];
     while (bytes != 0ULL)
     {
-        const size_t step = (bytes < sizeof(discard)) ? (size_t)bytes : sizeof(discard);
+        const embed_word step = (bytes < sizeof(discard)) ? (embed_word)bytes : sizeof(discard);
         if (!probe_take(file, discard, step))
         {
             return 0;
@@ -242,8 +242,8 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
 {
     const unsigned long long device_lane_count = (record->lane_count != 0ULL) ? record->lane_count : 1ULL;
     unsigned short *device_lanes = NULL;
-    if (!platform_device_room_taken((size_t)device_lane_count * sizeof(unsigned short), platform_place_g_program_owner,
-                                    1, (void **)&device_lanes))
+    if (!platform_device_room_taken((embed_word)device_lane_count * sizeof(unsigned short),
+                                    platform_place_g_program_owner, 1, (void **)&device_lanes))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -255,21 +255,22 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
         }
         return 0;
     }
-    int ok =
-        platform_device_filled(device_lanes, (unsigned char)(0), (size_t)device_lane_count * sizeof(unsigned short));
+    int ok = platform_device_filled(device_lanes, (unsigned char)(0),
+                                    (embed_word)device_lane_count * sizeof(unsigned short));
     if (ok && (record->lane_count != 0ULL))
     {
-        ok = platform_device_crossed_into(device_lanes, lanes, (size_t)record->lane_count * sizeof(unsigned short));
+        ok = platform_device_crossed_into(device_lanes, lanes, (embed_word)record->lane_count * sizeof(unsigned short));
     }
     const unsigned int bounded_rank = (record->rank < ENGINE_ARRAY_RANK) ? record->rank : ENGINE_ARRAY_RANK;
     const unsigned long long entries = period_agreement_entries(bounded_rank, record->extent);
     const unsigned long long band_entries = record->draws * bounded_rank;
-    unsigned long long *const agreement = (unsigned long long *)platform_cell_cleared(
-        (size_t)(entries + 1ULL), sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const agreement =
+        (unsigned long long *)platform_cell_cleared((embed_word)(entries + 1ULL), sizeof(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // a band past the max this probe supports is passed as none, which only a request in error requests
     PeriodMargin *const band =
         (band_entries <= PROBE_BAND_MAX)
-            ? (PeriodMargin *)platform_cell_cleared((size_t)(band_entries + 1ULL), sizeof(PeriodMargin),
+            ? (PeriodMargin *)platform_cell_cleared((embed_word)(band_entries + 1ULL), sizeof(PeriodMargin),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
             : NULL;
     PeriodMargin heights[ENGINE_ARRAY_RANK];
@@ -426,11 +427,11 @@ int program_main(int count, char **arguments)
         {
             break;
         }
-        unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-            (size_t)(record.lane_count + 1ULL) * sizeof(unsigned short), platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
+        unsigned short *const lanes =
+            (unsigned short *)platform_cell_taken((embed_word)(record.lane_count + 1ULL) * sizeof(unsigned short),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if ((read < 0) || (lanes == NULL) ||
-            !probe_take(file, lanes, (size_t)record.lane_count * sizeof(unsigned short)))
+            !probe_take(file, lanes, (embed_word)record.lane_count * sizeof(unsigned short)))
         {
             {
                 VerbaLinea *const output_line = platform_line_out();

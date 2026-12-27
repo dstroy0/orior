@@ -58,8 +58,8 @@ int program_main(int count, char **words)
     }
     TablesText instructions = {NULL, 0u, 0u};
     TablesText latencies = {NULL, 0u, 0u};
-    // a capture that the process holds in one cell has a size that a size_t counts
-    tables_funnelled(bytes, (size_t)size, &instructions, &latencies);
+    // a capture that the process holds in one cell has a size that an embed_word counts
+    tables_funnelled(bytes, (embed_word)size, &instructions, &latencies);
     int code = 0;
     if (instructions.length == 0u)
     {

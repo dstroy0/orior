@@ -1116,7 +1116,7 @@ static void scaled_pole_records(ScaledStage *stage, const ScaledWide &first, con
     {
         return;
     }
-    for (size_t n = 0u; n < poles; n += 1u)
+    for (embed_word n = 0u; n < poles; n += 1u)
     {
         // each field ends inside the `limbs` limbs of its record. The code writes it in place
         unsigned int *const record = &stage->shared[n * limbs];
@@ -1251,7 +1251,7 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
     {
         const char *const end = (error->evacaddr == (embed_word)&stage->key)         ? "the register file"
                                 : (error->evacaddr == (embed_word)stage->key.output) ? "the outputs"
-                                                                                       : "a step";
+                                                                                     : "a step";
         const long long step =
             (end[0] == 'a') ? (long long)((const EngineRecordTerm *)error->evacaddr - stage->key.term) : -1;
         {
@@ -1602,7 +1602,7 @@ static ScaledWide scaled_wide_at(const unsigned int *words, unsigned int offset,
 static ScaledWide scaled_wide_out(const ScaledStage *stage, unsigned long long lane, unsigned int at)
 {
     const DeviceRecordStep *const place = &stage->layout.step_table[stage->outputs[at]];
-    return scaled_wide_at(&stage->records[(size_t)(lane * stage->layout.out_limbs)], place->out_offset,
+    return scaled_wide_at(&stage->records[(embed_word)(lane * stage->layout.out_limbs)], place->out_offset,
                           place->out_bits);
 }
 
@@ -1610,7 +1610,7 @@ static ScaledWide scaled_wide_out(const ScaledStage *stage, unsigned long long l
 static ScaledWide scaled_wide_sum(const ScaledStage *stage, unsigned int which, unsigned long long run)
 {
     const unsigned int limbs = stage->sum_limbs[which];
-    return scaled_wide_at(&stage->sums[which][(size_t)(run * limbs)], 0u, 32u * limbs);
+    return scaled_wide_at(&stage->sums[which][(embed_word)(run * limbs)], 0u, 32u * limbs);
 }
 
 // the signed width that represents a value
@@ -3854,8 +3854,8 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         scaled_index_taken(&change_stage, 3ULL * steps_between);
         for (unsigned long long lane = 0ULL; lane < steps_between; lane += 1ULL)
         {
-            change_stage.index[(size_t)(3ULL * lane + 1ULL)] = (unsigned int)lane;
-            change_stage.index[(size_t)(3ULL * lane + 2ULL)] = (unsigned int)(lane + 1ULL);
+            change_stage.index[(embed_word)(3ULL * lane + 1ULL)] = (unsigned int)lane;
+            change_stage.index[(embed_word)(3ULL * lane + 2ULL)] = (unsigned int)(lane + 1ULL);
         }
         change_stage.group = steps_between;
         {
@@ -3897,7 +3897,7 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
                    .bytes = change_stage.index_count * sizeof(unsigned int));
         for (unsigned long long lane = 0ULL; lane < steps_between; lane += 1ULL)
         {
-            turing_stage.index[(size_t)(3ULL * lane)] = (unsigned int)lane;
+            turing_stage.index[(embed_word)(3ULL * lane)] = (unsigned int)lane;
         }
         turing_stage.group = steps_between;
         {
@@ -3933,13 +3933,13 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         }
         for (unsigned long long lane = 0ULL; lane < pairs; lane += 1ULL)
         {
-            phase_stage.index[(size_t)(3ULL * lane)] = (unsigned int)(lane % heads);
-            phase_stage.index[(size_t)(3ULL * lane + 1ULL)] = (unsigned int)(start + lane / heads);
-            phase_stage.index[(size_t)(3ULL * lane + 2ULL)] = (unsigned int)(start + lane / heads);
+            phase_stage.index[(embed_word)(3ULL * lane)] = (unsigned int)(lane % heads);
+            phase_stage.index[(embed_word)(3ULL * lane + 1ULL)] = (unsigned int)(start + lane / heads);
+            phase_stage.index[(embed_word)(3ULL * lane + 2ULL)] = (unsigned int)(start + lane / heads);
             for (unsigned int side = 0u; side < 2u; side += 1u)
             {
-                term_stages[side].index[(size_t)(2ULL * lane)] = (unsigned int)(lane % heads);
-                term_stages[side].index[(size_t)(2ULL * lane + 1ULL)] = (unsigned int)lane;
+                term_stages[side].index[(embed_word)(2ULL * lane)] = (unsigned int)(lane % heads);
+                term_stages[side].index[(embed_word)(2ULL * lane + 1ULL)] = (unsigned int)lane;
             }
         }
         ok = scaled_sweep(job, &phase_stage, pairs, pairs_checked, error);
@@ -3953,11 +3953,11 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
             for (unsigned int side = 0u; side < 2u; side += 1u)
             {
                 const unsigned int limbs = term_stages[side].sum_limbs[0];
-                const unsigned int *const from = &term_stages[side].sums[0][(size_t)(point * limbs)];
+                const unsigned int *const from = &term_stages[side].sums[0][(embed_word)(point * limbs)];
                 const unsigned int fill = (from[limbs - 1u] >> 31u) ? 0xFFFFFFFFu : 0u;
                 for (unsigned int limb = 0u; limb < sum_limbs; limb += 1u)
                 {
-                    sum_records[(size_t)(((start + point) * 2ULL + side) * sum_limbs + limb)] =
+                    sum_records[(embed_word)(((start + point) * 2ULL + side) * sum_limbs + limb)] =
                         (limb < limbs) ? from[limb] : fill;
                 }
             }
@@ -5320,7 +5320,7 @@ int program_main(int count, char **arguments)
         }
         return 2;
     }
-    size_t cell_count = 0u;
+    embed_word cell_count = 0u;
     unsigned long long refined = 0ULL;
     auto run_cell = [&](unsigned long long nu, unsigned int from) -> unsigned int {
         ScaledCount got = {};
@@ -5336,7 +5336,7 @@ int program_main(int count, char **arguments)
             closes = got.checked && (got.em || (got.between == got.high - got.low));
             refined += (round > 0u) ? 1ULL : 0ULL;
         }
-        const size_t at = (size_t)(nu - first_cell);
+        const embed_word at = (embed_word)(nu - first_cell);
         cells[at] = got;
         rounds[at] = round - 1u;
         cell_count = (at + 1u > cell_count) ? at + 1u : cell_count;
@@ -5348,12 +5348,12 @@ int program_main(int count, char **arguments)
     }
     // the changes across seam `at`, and whether they number N's rise: from cell 1, the changes from t = 2 pi to the
     // first cell Turing's method is valid
-    auto across_of = [&](size_t at) -> long long {
+    auto across_of = [&](embed_word at) -> long long {
         const ScaledCount &got = cells[at];
         const ScaledCount &ahead = cells[at + 1u];
         return got.after + ((got.last_sign * ahead.first_sign < 0) ? 1 : 0) + ahead.before;
     };
-    auto meets_at = [&](size_t at, long long before) -> int {
+    auto meets_at = [&](embed_word at, long long before) -> int {
         const ScaledCount &got = cells[at];
         const ScaledCount &ahead = cells[at + 1u];
         if (ahead.em)
@@ -5381,9 +5381,9 @@ int program_main(int count, char **arguments)
             }
             return 2;
         }
-        size_t short_seams = 0u;
+        embed_word short_seams = 0u;
         long long before = 0;
-        for (size_t at = 0u; at + 1u < cell_count; at += 1u)
+        for (embed_word at = 0u; at + 1u < cell_count; at += 1u)
         {
             before += cells[at].between + ((cells[at].em && cells[at + 1u].em) ? across_of(at) : 0);
             if (!meets_at(at, before))
@@ -5393,7 +5393,7 @@ int program_main(int count, char **arguments)
                 short_seams += 1u;
             }
         }
-        for (size_t at = 0u; ok && (at < cell_count); at += 1u)
+        for (embed_word at = 0u; ok && (at < cell_count); at += 1u)
         {
             if (again[at] && (rounds[at] < SCALED_ROUNDS))
             {
@@ -5412,7 +5412,7 @@ int program_main(int count, char **arguments)
     // N there. Then no zero lies below 2 pi, and each one to point a is on the line and simple
     int closed = ok;
     long long total = 0;
-    for (size_t at = 0u; ok && (at < cell_count); at += 1u)
+    for (embed_word at = 0u; ok && (at < cell_count); at += 1u)
     {
         const ScaledCount &got = cells[at];
         closed = closed && got.checked && (got.em || (got.between == got.high - got.low));

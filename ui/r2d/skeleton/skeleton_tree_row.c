@@ -277,15 +277,15 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
     const int owned = args->every_skin && (owner < skeleton->count.skins) && (owner != args->plain);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row.skin, .src = owned ? skeleton->skins[owner].name : "",
                .cap = REDDO2D_CHAIN_BYTES);
-    size_t named = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row.name, .src = tree_name_shown(args),
-                              .cap = REDDO2D_CHAIN_BYTES);
+    embed_word named = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row.name, .src = tree_name_shown(args),
+                                  .cap = REDDO2D_CHAIN_BYTES);
     // an image shows its name with no end, as an attachment names it
     const int image = (from->kind == REDDO2D_TREE_IMAGE) && (named > TREE_END_BYTES) &&
                       EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = row.name + named - TREE_END_BYTES,
                                  .cap = TREE_END_BYTES, .other = ".png", .ci = 1);
     named -= image ? TREE_END_BYTES : 0u;
     // the name of a folder is its path with no last slash
-    named = (from->kind == REDDO2D_TREE_FOLDER) ? (size_t)(from->path - 1u) : named;
+    named = (from->kind == REDDO2D_TREE_FOLDER) ? (embed_word)(from->path - 1u) : named;
     row.name[named] = '\0';
     row.records = tree_records(from);
     // the name of the skin can stand after the name of the skeleton

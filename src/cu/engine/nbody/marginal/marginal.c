@@ -67,7 +67,7 @@ static int marginal_host_question(const MarginalRequest *request, unsigned int q
     const MarginalQuestion *const one = &request->questions[question];
     const MarginalSource *const sources = &request->sources[one->source_first];
     OriorExactInteger *const totals = (OriorExactInteger *)platform_cell_taken(
-        (unsigned long long)(((size_t)sources[0].options + MARGINAL_SUMS) * sizeof(OriorExactInteger)),
+        (unsigned long long)(((embed_word)sources[0].options + MARGINAL_SUMS) * sizeof(OriorExactInteger)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (totals == NULL)
     {
@@ -130,13 +130,13 @@ static int marginal_host_question(const MarginalRequest *request, unsigned int q
         depth += 1u;
         choice[depth] = 0u;
     }
-    unsigned int *const sums = &request->question_sums[(size_t)question * MARGINAL_SUMS * MARGINAL_LIMBS];
+    unsigned int *const sums = &request->question_sums[(embed_word)question * MARGINAL_SUMS * MARGINAL_LIMBS];
     ok = ok && marginal_host_put(&totals[MARGINAL_TOTAL], &sums[MARGINAL_TOTAL * MARGINAL_LIMBS]) &&
          marginal_host_put(&totals[MARGINAL_ABSENT], &sums[MARGINAL_ABSENT * MARGINAL_LIMBS]);
     for (unsigned int option = 0u; ok && (option < sources[0].options); option += 1u)
     {
         ok = marginal_host_put(&totals[MARGINAL_SUMS + option],
-                               &request->option_sums[(size_t)(sources[0].option_first + option) * MARGINAL_LIMBS]);
+                               &request->option_sums[(embed_word)(sources[0].option_first + option) * MARGINAL_LIMBS]);
     }
     platform_cell_released(totals, (unsigned int)platform_place_g_engine_owner);
     return ok;
@@ -150,7 +150,7 @@ long marginal_run_host(const MarginalRequest *request)
         return MARGINAL_ERROR;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = request->option_sums,
-               .bytes = (size_t)request->option_count * MARGINAL_LIMBS * sizeof(unsigned int), .val = 0);
+               .bytes = (embed_word)request->option_count * MARGINAL_LIMBS * sizeof(unsigned int), .val = 0);
     for (unsigned int question = 0u; question < request->question_count; question += 1u)
     {
         if ((marginal_arrangements(request, &request->questions[question]) == MARGINAL_ERROR) ||

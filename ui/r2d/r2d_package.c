@@ -232,8 +232,9 @@ static int package_file_put(Package *package, unsigned int at, VerbaLinea *line)
     }
     const unsigned long long room = deflate_raw_bound(length);
     // a file is under REDDO2D_FILE_BYTES, and its bound fits a size
-    unsigned char *const out =
-        (package->answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)room, PACKAGE_OWNER) : NULL;
+    unsigned char *const out = (package->answer == REDDO2D_READ)
+                                   ? g_platform_guard->temporary_buf_alloc((embed_word)room, PACKAGE_OWNER)
+                                   : NULL;
     package->answer = ((package->answer == REDDO2D_READ) && (out == NULL)) ? REDDO2D_NO_CELL : package->answer;
     if (package->answer == REDDO2D_READ)
     {
@@ -247,7 +248,7 @@ static int package_file_put(Package *package, unsigned int at, VerbaLinea *line)
         const int put = (packed != NULL) && package_part_put(package, at, zip_write.head, line);
         package->answer = put ? REDDO2D_READ : REDDO2D_TOO_LARGE;
         // Explicit cast reads the bytes as those of a text, which a line takes. They are in memory and fit a size
-        mmgr_line_put_n(line, (const char *)packed, put ? (size_t)member->packed : 0u);
+        mmgr_line_put_n(line, (const char *)packed, put ? (embed_word)member->packed : 0u);
         package->at += put ? member->packed : 0ULL;
     }
     if (out != NULL)

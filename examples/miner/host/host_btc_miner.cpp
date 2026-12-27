@@ -127,7 +127,7 @@ bool text_same(const char *one, const char *other)
 }
 
 /** @brief The bytes of a terminated text. */
-size_t text_length(const char *text)
+embed_word text_length(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
 }
@@ -137,9 +137,9 @@ size_t text_length(const char *text)
  *
  * @return True where it fits with its terminator, and false where it does not, the field then empty.
  */
-bool text_set(char *field, size_t capacity, const char *text)
+bool text_set(char *field, embed_word capacity, const char *text)
 {
-    const size_t length = text_length(text);
+    const embed_word length = text_length(text);
     if (length >= capacity)
     {
         field[0] = '\0';
@@ -157,17 +157,17 @@ bool text_set(char *field, size_t capacity, const char *text)
  * @param[in]  capacity Bytes at bytes.
  * @return              The bytes that they encode, or 0 where the input has a bad form or passes the capacity.
  */
-size_t bytes_from_hex(const char *hex, embed_u8 *bytes, size_t capacity)
+embed_word bytes_from_hex(const char *hex, embed_u8 *bytes, embed_word capacity)
 {
-    const size_t length = text_length(hex);
+    const embed_word length = text_length(hex);
     if (((length % 2u) != 0u) || ((length / 2u) > capacity))
     {
         return 0u;
     }
-    for (size_t at = 0u; at < length; at += 2u)
+    for (embed_word at = 0u; at < length; at += 2u)
     {
         unsigned value = 0u;
-        for (size_t nibble = 0u; nibble < 2u; nibble += 1u)
+        for (embed_word nibble = 0u; nibble < 2u; nibble += 1u)
         {
             // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
             const embed_u8 character = (embed_u8)hex[at + nibble];
@@ -192,10 +192,10 @@ size_t bytes_from_hex(const char *hex, embed_u8 *bytes, size_t capacity)
  * @param[in]  count    How many.
  * @param[out] rendered 2 count + 1 bytes for the hex, terminated [BORROWS].
  */
-void hex_from_bytes(const embed_u8 *bytes, size_t count, char *rendered)
+void hex_from_bytes(const embed_u8 *bytes, embed_word count, char *rendered)
 {
     static const char digits[] = "0123456789abcdef";
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         rendered[2u * at] = digits[bytes[at] >> 4];
         rendered[(2u * at) + 1u] = digits[bytes[at] & 0x0Fu];
@@ -213,7 +213,7 @@ void block_hash_from_digest(const embed_u8 *digest, char *rendered)
 {
     embed_u8 reversed[32];
 
-    for (size_t at = 0u; at < 32u; at += 1u)
+    for (embed_word at = 0u; at < 32u; at += 1u)
     {
         reversed[at] = digest[31u - at];
     }
@@ -308,7 +308,7 @@ struct MinerWork
 {
     MiningJob job;
     char extranonce1_hex[MINER_EXTRANONCE_HEX_BYTES];
-    size_t extranonce2_size;
+    embed_word extranonce2_size;
     double difficulty;
 };
 
@@ -491,7 +491,7 @@ bool share_taken(embed_u64 taken, FoundShare *share)
  * @note Every hash here stays in internal order. The branch entries concatenate as sent, and the
  *       root drops into the header as computed. Thus nothing in this function reverses anything.
  */
-void merkle_root_from_coinbase(const embed_u8 *coinbase, size_t coinbase_size, const MiningJob &job,
+void merkle_root_from_coinbase(const embed_u8 *coinbase, embed_word coinbase_size, const MiningJob &job,
                                embed_u8 *merkle_root)
 {
     sha256_double_hash(coinbase, coinbase_size, merkle_root);
@@ -533,11 +533,11 @@ bool build_header(const MiningJob &job, const char *extranonce1_hex, const char 
         return false;
     }
     // the coinbase: its head, both extranonces and its tail, each put after the one before
-    const size_t head = bytes_from_hex(job.coinbase_head_hex, coinbase, sizeof(coinbase));
-    const size_t first = bytes_from_hex(extranonce1_hex, coinbase + head, sizeof(coinbase) - head);
-    const size_t second = bytes_from_hex(extranonce2_hex, coinbase + head + first, sizeof(coinbase) - head - first);
-    const size_t tail = bytes_from_hex(job.coinbase_tail_hex, coinbase + head + first + second,
-                                       sizeof(coinbase) - head - first - second);
+    const embed_word head = bytes_from_hex(job.coinbase_head_hex, coinbase, sizeof(coinbase));
+    const embed_word first = bytes_from_hex(extranonce1_hex, coinbase + head, sizeof(coinbase) - head);
+    const embed_word second = bytes_from_hex(extranonce2_hex, coinbase + head + first, sizeof(coinbase) - head - first);
+    const embed_word tail = bytes_from_hex(job.coinbase_tail_hex, coinbase + head + first + second,
+                                           sizeof(coinbase) - head - first - second);
     if ((head == 0u) || (tail == 0u))
     {
         return false;
@@ -551,9 +551,9 @@ bool build_header(const MiningJob &job, const char *extranonce1_hex, const char 
     const embed_u32 ntime = word_from_hex(job.ntime_hex);
 
     write_header_field(header, version);
-    for (size_t word = 0u; word < 8u; word += 1u)
+    for (embed_word word = 0u; word < 8u; word += 1u)
     {
-        for (size_t byte = 0u; byte < 4u; byte += 1u)
+        for (embed_word byte = 0u; byte < 4u; byte += 1u)
         {
             header[4u + (word * 4u) + byte] = prevhash[(word * 4u) + (3u - byte)];
         }
@@ -681,12 +681,12 @@ bool g_use_device = true;
 
 /** @brief The extranonce2 of a counter, as hex of the width the pool asked for, the low digits kept or zeros put first.
  */
-void extranonce2_of(embed_u64 counter, size_t extranonce2_size, char *rendered)
+void extranonce2_of(embed_u64 counter, embed_word extranonce2_size, char *rendered)
 {
     char counter_hex[9];
     hex_from_word((embed_u32)counter, counter_hex);
-    const size_t needed = extranonce2_size * 2u;
-    const size_t have = 8u;
+    const embed_word needed = extranonce2_size * 2u;
+    const embed_word have = 8u;
     // a width that the field does not hold renders as the empty extranonce, which the header then refuses
     if (needed >= MINER_EXTRANONCE_HEX_BYTES)
     {
@@ -911,8 +911,8 @@ void mining_worker(void *context)
  */
 bool send_payload(SOCKET connection, const char *payload)
 {
-    const size_t size = text_length(payload);
-    size_t sent_total = 0u;
+    const embed_word size = text_length(payload);
+    embed_word sent_total = 0u;
 
     while (sent_total < size)
     {
@@ -921,7 +921,7 @@ bool send_payload(SOCKET connection, const char *payload)
         {
             return false;
         }
-        sent_total += (size_t)sent;
+        sent_total += (embed_word)sent;
     }
     return true;
 }
@@ -1009,9 +1009,9 @@ void report_job(const MiningJob &job)
     if (bytes_from_hex(job.prevhash_hex, prevhash, sizeof(prevhash)) == 32u)
     {
         embed_u8 header_order[32];
-        for (size_t word = 0u; word < 8u; word += 1u)
+        for (embed_word word = 0u; word < 8u; word += 1u)
         {
-            for (size_t byte = 0u; byte < 4u; byte += 1u)
+            for (embed_word byte = 0u; byte < 4u; byte += 1u)
             {
                 header_order[(word * 4u) + byte] = prevhash[(word * 4u) + (3u - byte)];
             }
@@ -1019,8 +1019,8 @@ void report_job(const MiningJob &job)
         block_hash_from_digest(header_order, previous_block);
     }
 
-    const size_t leading_zeros = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = previous_block,
-                                            .cap = text_length(previous_block), .other = "0");
+    const embed_word leading_zeros = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = previous_block,
+                                                .cap = text_length(previous_block), .other = "0");
 
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -1066,7 +1066,7 @@ void report_job(const MiningJob &job)
  *       difficulty the same job declares. A header assembled wrongly still hashes; it just hashes
  *       to noise, and noise does not sit near a target.
  */
-bool dry_run_check_job(const MiningJob &job, const char *extranonce1_hex, size_t extranonce2_size)
+bool dry_run_check_job(const MiningJob &job, const char *extranonce1_hex, embed_word extranonce2_size)
 {
     embed_u8 header[BITCOIN_HEADER_BYTES];
     char extranonce2_hex[MINER_EXTRANONCE_HEX_BYTES] = "";
@@ -1100,7 +1100,7 @@ bool dry_run_check_job(const MiningJob &job, const char *extranonce1_hex, size_t
 
     // The merkle root must not be all zeros or the literal the old client used.
     bool merkle_is_zero = true;
-    for (size_t at = 36u; at < 68u; at += 1u)
+    for (embed_word at = 36u; at < 68u; at += 1u)
     {
         if (header[at] != 0u)
         {
@@ -1570,7 +1570,7 @@ int program_main(int argument_count, char **arguments)
 
     // the pool's text that waits for its line to end, `inbound_used` bytes of it
     static char s_inbound[MINER_INBOUND_BYTES];
-    size_t inbound_used = 0u;
+    embed_word inbound_used = 0u;
     char buffer[16384];
     embed_u64 submitted = 0u;
     embed_u64 accepted = 0u;
@@ -1614,17 +1614,17 @@ int program_main(int argument_count, char **arguments)
         const int received = recv(connection, buffer, (int)sizeof(buffer) - 1, 0);
         if (received > 0)
         {
-            if ((inbound_used + (size_t)received) > sizeof(s_inbound))
+            if ((inbound_used + (embed_word)received) > sizeof(s_inbound))
             {
                 // a line longer than the text the client holds is refused whole, and the text starts over
                 report_refused("a line from the pool passes the bytes the client holds; dropped");
                 inbound_used = 0u;
             }
-            if ((inbound_used + (size_t)received) <= sizeof(s_inbound))
+            if ((inbound_used + (embed_word)received) <= sizeof(s_inbound))
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_inbound + inbound_used, .src = buffer,
-                           .bytes = (size_t)received);
-                inbound_used += (size_t)received;
+                           .bytes = (embed_word)received);
+                inbound_used += (embed_word)received;
             }
 
             const char *line_end =
@@ -1634,8 +1634,8 @@ int program_main(int argument_count, char **arguments)
                 // the line, its line break made a terminator and its trailing returns and spaces cut, then the
                 // bytes after it moved to the front once the message is read
                 char *const line = s_inbound;
-                size_t line_size = (size_t)(line_end - s_inbound);
-                const size_t consumed = line_size + 1u;
+                embed_word line_size = (embed_word)(line_end - s_inbound);
+                const embed_word consumed = line_size + 1u;
                 while ((line_size > 0u) && ((line[line_size - 1u] == '\r') || (line[line_size - 1u] == ' ')))
                 {
                     line_size -= 1u;
@@ -1733,7 +1733,7 @@ int program_main(int argument_count, char **arguments)
                         }
                         if (json_type(document, extranonce2) == JsonType::Number)
                         {
-                            next->extranonce2_size = (size_t)document->node[extranonce2].number;
+                            next->extranonce2_size = (embed_word)document->node[extranonce2].number;
                         }
                         work_published();
                         {

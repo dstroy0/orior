@@ -378,7 +378,7 @@ static embed_bool pack_named_same(const SpinePack *pack, unsigned int one, unsig
 {
     const CfgJsonToken *const left = &pack->json.tokens[one];
     const CfgJsonToken *const right = &pack->json.tokens[other];
-    const size_t length = left->end - left->start;
+    const embed_word length = left->end - left->start;
     return (length == (right->end - right->start)) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = pack->json.text + left->start,
                        .other = pack->json.text + right->start, .bytes = length) == 0);

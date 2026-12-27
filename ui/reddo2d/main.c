@@ -37,7 +37,7 @@ unsigned long long program_pool_bytes(int count, char **words)
 // the text `text` written to the standard output
 static void game_said(const char *text)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 4096u);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 4096u);
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = text, .length = length);
 }
 

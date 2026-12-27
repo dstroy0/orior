@@ -132,7 +132,7 @@ static void digest_checked(void)
     mmgr_line_put(&said, "  the hash of the still view is ");
     mmgr_line_decimal(&said, hash, 1u);
     mmgr_line_ch(&said, '\n');
-    const size_t length = mmgr_line_finish(&said);
+    const embed_word length = mmgr_line_finish(&said);
     (void)platform_line_out_put(text, (unsigned long long)length);
     cli_check(hash == SIZE_HASH, "its steps have the digests that the check holds");
 }

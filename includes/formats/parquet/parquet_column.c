@@ -301,7 +301,7 @@ static int parquet_dictionary_page_decode(ParquetColumnWalk *walk, const Parquet
     walk->dictionary_count = 0ULL;
     // the dictionary goes back before parquet_column_read returns: the temporary tier
     walk->dictionary_bytes = (unsigned char *)platform_cell_taken(
-        (size_t)header->uncompressed_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)header->uncompressed_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (walk->dictionary_bytes == NULL)
     {
         return 0;
@@ -325,10 +325,12 @@ static int parquet_dictionary_page_decode(ParquetColumnWalk *walk, const Parquet
     {
         return 0;
     }
-    walk->dictionary_offset = (unsigned long long *)platform_cell_taken(
-        ((size_t)entries + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    walk->dictionary_length = (unsigned long long *)platform_cell_taken(
-        ((size_t)entries + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    walk->dictionary_offset =
+        (unsigned long long *)platform_cell_taken(((embed_word)entries + 1u) * sizeof(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    walk->dictionary_length =
+        (unsigned long long *)platform_cell_taken(((embed_word)entries + 1u) * sizeof(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((walk->dictionary_offset == NULL) || (walk->dictionary_length == NULL))
     {
         return 0;
@@ -363,7 +365,7 @@ static int parquet_levels_store(const ParquetColumnWalk *walk, const ParquetHybr
     unsigned char *const into = levels + walk->levels_done;
     if (max == 0u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = into, .bytes = (size_t)read->value_count, .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = into, .bytes = (embed_word)read->value_count, .val = 0);
         return 1;
     }
     if (!parquet_hybrid_decode(read))
@@ -656,10 +658,10 @@ int parquet_column_read(const EngineIngestTools *tools, const char *path, const 
     }
     // the code stores the levels a byte each, and decodes the levels or indices of a page a word each into the
     // scratch. The chunk, the pages and the scratch end with this call: the temporary tier
-    const size_t levels = (size_t)chunk->level_count + 1u;
+    const embed_word levels = (embed_word)chunk->level_count + 1u;
     unsigned char *const chunk_bytes = (unsigned char *)platform_cell_taken(
-        (size_t)chunk->compressed_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    walk.page_bytes = (unsigned char *)platform_cell_taken((size_t)chunk->uncompressed_bytes + 1u,
+        (embed_word)chunk->compressed_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    walk.page_bytes = (unsigned char *)platform_cell_taken((embed_word)chunk->uncompressed_bytes + 1u,
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     walk.scratch = (unsigned int *)platform_cell_taken(levels * sizeof(unsigned int), platform_place_g_program_owner,
                                                        PLATFORM_TIER_TEMPORARY);
@@ -691,11 +693,11 @@ int parquet_column_read(const EngineIngestTools *tools, const char *path, const 
     {
         column->values.room = column->values.count;
         column->values.bytes = (unsigned char *)platform_cell_taken(
-            (size_t)column->values.room + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+            (embed_word)column->values.room + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         column->lengths.room = column->lengths.count;
         column->lengths.bytes =
             (walk.value_width == 0u)
-                ? (unsigned char *)platform_cell_taken((size_t)column->lengths.room + 1u,
+                ? (unsigned char *)platform_cell_taken((embed_word)column->lengths.room + 1u,
                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                 : NULL;
         ok = PARQUET_CHECK((column->values.bytes != NULL) &&

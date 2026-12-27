@@ -13,13 +13,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int read_text_order(const char *left, const char *right, size_t cap)
+static inline int read_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -53,10 +53,10 @@ typedef enum
 // `CLASS "<name>"` or `ALTERNATE CLASS "<name>"`: the name into `name`, `room` long. The line is no class head, a head
 // read, or a head whose name passes `room`. An alternate class is a class of its own, with its own FORMAT, OPCODES
 // and ENCODING
-static TablesLineRead tables_class_head(const char *line, char *name, size_t room)
+static TablesLineRead tables_class_head(const char *line, char *name, embed_word room)
 {
-    const char *const head = (read_text_order(line, "ALTERNATE ", (size_t)(10u)) == 0) ? (line + 10) : line;
-    if (read_text_order(head, "CLASS \"", (size_t)(7u)) != 0)
+    const char *const head = (read_text_order(line, "ALTERNATE ", (embed_word)(10u)) == 0) ? (line + 10) : line;
+    if (read_text_order(head, "CLASS \"", (embed_word)(7u)) != 0)
     {
         return TABLES_LINE_NONE;
     }
@@ -67,7 +67,7 @@ static TablesLineRead tables_class_head(const char *line, char *name, size_t roo
         return TABLES_LINE_NONE;
     }
     // the quote that closes the name lies past the one that opens it
-    const size_t length = (size_t)(end - (head + 7));
+    const embed_word length = (embed_word)(end - (head + 7));
     if (length >= room)
     {
         return TABLES_LINE_PAST;
@@ -87,7 +87,7 @@ static TablesLineRead tables_opcode_read(const char *line, unsigned long long *o
     {
         return TABLES_LINE_NONE;
     }
-    const size_t bits =
+    const embed_word bits =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at + 2, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "01");
     if (bits > 64u)
     {
@@ -95,7 +95,7 @@ static TablesLineRead tables_opcode_read(const char *line, unsigned long long *o
     }
     // each bit is a step of the value, the high bit first
     unsigned long long value = 0ULL;
-    for (size_t bit = 0u; bit < bits; bit += 1u)
+    for (embed_word bit = 0u; bit < bits; bit += 1u)
     {
         value = (value << 1u) | (unsigned long long)(at[2u + bit] - '0');
     }
@@ -104,13 +104,13 @@ static TablesLineRead tables_opcode_read(const char *line, unsigned long long *o
 }
 
 // The commas in the `length` bytes at `from`. The walk jumps from one comma to the next
-static unsigned int tables_commas(const char *from, size_t length)
+static unsigned int tables_commas(const char *from, embed_word length)
 {
     unsigned int commas = 0u;
     const char *const end = from + length;
     for (const char *comma = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = from, .cap = length, .byte = ',');
          comma != NULL; comma = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = comma + 1,
-                                           .cap = (size_t)(end - (comma + 1)), .byte = ','))
+                                           .cap = (embed_word)(end - (comma + 1)), .byte = ','))
     {
         commas += 1u;
     }
@@ -129,18 +129,18 @@ static unsigned int tables_line_fields(const char *line)
         return 0u;
     }
     // the equals sign lies inside the line, past its start
-    return 1u + tables_commas(line, (size_t)(equals - line));
+    return 1u + tables_commas(line, (embed_word)(equals - line));
 }
 
 // One field, `BITS_<n>_<hi>_<lo>..._<name>`, the bytes from `part` to `part_end`, that writes from the `length`
 // bytes at `operand`, into `field`. The part is no field, a field read, or a field past a bound. Its runs, its name,
 // its operand and the call of its operand each have a room. A field past one passes a bound. A width that is not the
 // width of its runs also passes a bound. A field of no bits, `BITS_0_Sb`, writes nothing and is no field
-static TablesLineRead tables_field_line(const char *part, const char *part_end, const char *operand, size_t length,
+static TablesLineRead tables_field_line(const char *part, const char *part_end, const char *operand, embed_word length,
                                         TablesField *field)
 {
     // the end of the part lies past its start
-    const size_t part_length = (size_t)(part_end - part);
+    const embed_word part_length = (embed_word)(part_end - part);
     if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = part, .cap = part_length, .other = "BITS_",
                     .ci = EMBED_FALSE))
     {
@@ -196,7 +196,7 @@ static TablesLineRead tables_field_line(const char *part, const char *part_end, 
         return TABLES_LINE_PAST;
     }
     // the name runs to the end of the part, spaces before it dropped. The name lies inside the part
-    size_t name = (size_t)(part_end - at);
+    embed_word name = (embed_word)(part_end - at);
     name -= EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = at, .cap = name, .other = " ");
     length -= EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = operand, .cap = length, .other = " ");
     if ((name >= TABLES_NAME) || (length >= TABLES_FIELD_OPERAND))
@@ -215,8 +215,8 @@ static TablesLineRead tables_field_line(const char *part, const char *part_end, 
     }
     // the name of a call is the name of a table that the reader looks for among the lists and the tables
     const char *const open = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = field->operand, .cap = length, .byte = '(');
-    return ((open != NULL) && ((size_t)(open - field->operand) >= TABLES_LIST_NAME)) ? TABLES_LINE_PAST
-                                                                                     : TABLES_LINE_READ;
+    return ((open != NULL) && ((embed_word)(open - field->operand) >= TABLES_LIST_NAME)) ? TABLES_LINE_PAST
+                                                                                         : TABLES_LINE_READ;
 }
 
 // The fields of an ENCODING line, written into `into` from its start, and their count through `made`. The caller gives
@@ -236,7 +236,7 @@ static TablesLineRead tables_fields_line(const char *line, TablesField *into, un
     const char *const equals =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '=');
     const char *const operand = tables_past_spaces(equals + 1);
-    const size_t operand_length =
+    const embed_word operand_length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operand, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ";");
     // the operand's arguments, where it is a call: the text between its parentheses, split on commas
     const char *const open =
@@ -250,24 +250,24 @@ static TablesLineRead tables_fields_line(const char *line, TablesField *into, un
     {
         // the part ends at its comma, the last at the equals sign. Each comma lies between the start and the sign
         const char *const comma =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = part, .cap = (size_t)(equals - part), .byte = ',');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = part, .cap = (embed_word)(equals - part), .byte = ',');
         const char *const part_end = (comma != NULL) ? comma : equals;
         // the argument in this field's place, or the whole operand
         const char *argument = operand;
-        size_t argument_length = operand_length;
+        embed_word argument_length = operand_length;
         if (arguments)
         {
             const char *at = open + 1;
             for (unsigned int skipped = 0u; (skipped < index) && (at < close); skipped += 1u)
             {
                 const char *const next =
-                    EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = (size_t)(close - at), .byte = ',');
+                    EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = (embed_word)(close - at), .byte = ',');
                 at = (next != NULL) ? (next + 1) : close;
             }
             const char *const next =
-                EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = (size_t)(close - at), .byte = ',');
+                EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = (embed_word)(close - at), .byte = ',');
             argument = at;
-            argument_length = (size_t)(((next != NULL) ? next : close) - at);
+            argument_length = (embed_word)(((next != NULL) ? next : close) - at);
         }
         const TablesLineRead read = tables_field_line(part, part_end, argument, argument_length, &into[*made]);
         if (read == TABLES_LINE_PAST)
@@ -290,7 +290,7 @@ static TablesLineRead tables_fields_line(const char *line, TablesField *into, un
 
 // the `length` bytes at `from` copied into `list`, the name of a list, with its terminator: 1, or 0 where they pass the
 // bound of the name of a list
-static int tables_list_copied(char *list, const char *from, size_t length)
+static int tables_list_copied(char *list, const char *from, embed_word length)
 {
     if (length >= TABLES_LIST_NAME)
     {
@@ -302,7 +302,7 @@ static int tables_list_copied(char *list, const char *from, size_t length)
 }
 
 // the `length` bytes at `from` copied into `name`, with its terminator: 1, or 0 where they pass the bound of a name
-static int tables_name_copied(char *name, const char *from, size_t length)
+static int tables_name_copied(char *name, const char *from, embed_word length)
 {
     if (length >= TABLES_NAME)
     {
@@ -320,13 +320,13 @@ static TablesLineRead tables_name_before(const char *text, const char *end, char
     name[0] = '\0';
     // the end lies past the text, and the colon before the end
     const char *const colon =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = (size_t)(end - text), .byte = ':');
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = (embed_word)(end - text), .byte = ':');
     if (colon == NULL)
     {
         return TABLES_LINE_NONE;
     }
-    const size_t length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = colon + 1, .cap = (size_t)(end - (colon + 1)),
-                                     .other = TABLES_DOTTED_CHARACTERS);
+    const embed_word length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = colon + 1,
+                                         .cap = (embed_word)(end - (colon + 1)), .other = TABLES_DOTTED_CHARACTERS);
     return tables_name_copied(name, colon + 1, length) ? TABLES_LINE_READ : TABLES_LINE_PAST;
 }
 
@@ -336,7 +336,7 @@ static unsigned int tables_immediate_bits(const char *open, const char *end)
 {
     // the end lies past the open bracket
     const char *const immediate =
-        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = open, .cap = (size_t)(end - open), .other = "Imm(",
+        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = open, .cap = (embed_word)(end - open), .other = "Imm(",
                    .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
     return (immediate != NULL) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = immediate + 4,
                                                           .end = NULL, .base = 10)
@@ -345,7 +345,7 @@ static unsigned int tables_immediate_bits(const char *open, const char *end)
 
 // The bits of one choice of a size list, the `length` bytes at `choice`: its digits past the letters before them. A
 // count after an `x` multiplies them. `F16x2RN`, two halves of 16 bits, holds 32
-static unsigned long tables_choice_bits(const char *choice, size_t length)
+static unsigned long tables_choice_bits(const char *choice, embed_word length)
 {
     const char *const digits =
         choice + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = choice, .cap = length, .other = "0123456789");
@@ -379,7 +379,7 @@ static TablesLineRead tables_size_read(const char *line, TablesClass *class_)
     class_->sizes = 0u;
     // the list's name, from the slash to the parenthesis, which a condition's constant names a choice under. The
     // parenthesis lies past the slash
-    if (!tables_list_copied(class_->size_list, size + 1, (size_t)(open - (size + 1))))
+    if (!tables_list_copied(class_->size_list, size + 1, (embed_word)(open - (size + 1))))
     {
         return TABLES_LINE_PAST;
     }
@@ -392,14 +392,14 @@ static TablesLineRead tables_size_read(const char *line, TablesClass *class_)
         // the choice up to its underscore. Explicit casts take the bytes before the parenthesis and before the
         // underscore as counts, which never run back
         const char *const end =
-            at + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = (size_t)(open - at), .other = "_");
-        class_->size_bytes[class_->sizes] = (unsigned int)(tables_choice_bits(at, (size_t)(end - at)) / 8UL);
+            at + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = (embed_word)(open - at), .other = "_");
+        class_->size_bytes[class_->sizes] = (unsigned int)(tables_choice_bits(at, (embed_word)(end - at)) / 8UL);
         class_->sizes += 1u;
         at = end + 1;
     }
     // the size's name up to its space or its semicolon
-    const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = close + 2,
-                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ;");
+    const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = close + 2,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ;");
     return tables_name_copied(class_->size, close + 2, length) ? TABLES_LINE_READ : TABLES_LINE_PAST;
 }
 
@@ -417,7 +417,7 @@ unsigned long long tables_class_offset(const TablesClass *class_, unsigned long 
 }
 
 int tables_class_described(const TablesSet *set, unsigned long long low, unsigned long long high, char *text,
-                           size_t room)
+                           embed_word room)
 {
     const TablesClass *const class_ = tables_class_of(set, low, high);
     if (class_ == NULL)
@@ -507,7 +507,7 @@ static TablesLineRead tables_constant_read(const char *line, TablesClass *class_
     // the last bracket opens after the first closes, and closes at the last close
     const char *const last_open = (last_close != NULL)
                                       ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = first_close,
-                                                   .cap = (size_t)(last_close - first_close), .byte = '[')
+                                                   .cap = (embed_word)(last_close - first_close), .byte = '[')
                                       : NULL;
     if (last_open == NULL)
     {
@@ -531,7 +531,7 @@ static int tables_refused(TablesSet *set, const char *line)
 // The default that the text of a FORMAT's parentheses gives, `length` bytes at `text`, into `standing`. It is the text
 // after the slash with no star after it, a quoted name with its quotes, or a bare name. It is empty where the text
 // gives a width alone or where `text` is NULL. 1, or 0 where the default passes the bound of a name
-static int tables_standing_copied(char *standing, const char *text, size_t length)
+static int tables_standing_copied(char *standing, const char *text, embed_word length)
 {
     standing[0] = '\0';
     if ((text == NULL) || (length == 0u))
@@ -542,7 +542,7 @@ static int tables_standing_copied(char *standing, const char *text, size_t lengt
     if (slash != NULL)
     {
         // the slash lies inside the text, before its end
-        size_t kept = length - (size_t)((slash + 1) - text);
+        embed_word kept = length - (embed_word)((slash + 1) - text);
         kept -= ((kept != 0u) && (slash[kept] == '*')) ? 1u : 0u;
         return tables_name_copied(standing, slash + 1, kept);
     }
@@ -569,11 +569,11 @@ static int tables_format_operands_read(const char *line, TablesClass *class_)
         {
             return 1;
         }
-        const size_t list = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                       .other = TABLES_DOTTED_CHARACTERS);
+        const embed_word list = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                           .other = TABLES_DOTTED_CHARACTERS);
         const char *after = at + list;
         const char *standing = NULL;
-        size_t standing_length = 0u;
+        embed_word standing_length = 0u;
         if (*after == '(')
         {
             const char *const close =
@@ -584,7 +584,7 @@ static int tables_format_operands_read(const char *line, TablesClass *class_)
             }
             standing = after + 1;
             // the parenthesis that closes lies past the one that opens
-            standing_length = (size_t)(close - standing);
+            standing_length = (embed_word)(close - standing);
             after = close + 1;
         }
         after += (*after == '*') ? 1 : 0;
@@ -593,8 +593,8 @@ static int tables_format_operands_read(const char *line, TablesClass *class_)
             at = after;
             continue;
         }
-        const size_t operand = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = after + 1,
-                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_DOTTED_CHARACTERS);
+        const embed_word operand = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = after + 1,
+                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_DOTTED_CHARACTERS);
         if (operand != 0u)
         {
             if (class_->format_operands >= TABLES_FORMAT_OPERANDS)
@@ -638,8 +638,8 @@ static int tables_qualifiers_read(const char *line, TablesClass *class_)
         }
         TablesQualifier *const qualifier = &class_->qualifier[class_->qualifiers];
         at += 1;
-        const size_t list = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                       .other = TABLES_DOTTED_CHARACTERS);
+        const embed_word list = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                           .other = TABLES_DOTTED_CHARACTERS);
         if (!tables_list_copied(qualifier->list, at, list))
         {
             return 0;
@@ -652,7 +652,7 @@ static int tables_qualifiers_read(const char *line, TablesClass *class_)
             const char *const close =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 2, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"');
             // the quote that closes the default lies past the one that opens it
-            if ((close == NULL) || !tables_name_copied(qualifier->standing, at + 2, (size_t)(close - (at + 2))))
+            if ((close == NULL) || !tables_name_copied(qualifier->standing, at + 2, (embed_word)(close - (at + 2))))
             {
                 return 0;
             }
@@ -664,8 +664,8 @@ static int tables_qualifiers_read(const char *line, TablesClass *class_)
             return 1;
         }
         at += 1;
-        const size_t operand = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                          .other = TABLES_DOTTED_CHARACTERS);
+        const embed_word operand = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at,
+                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_DOTTED_CHARACTERS);
         if (!tables_name_copied(qualifier->operand, at, operand))
         {
             return 0;
@@ -685,15 +685,15 @@ static TablesLineRead tables_format_kept(const char *line, TablesClass *class_)
                       .ci = EMBED_FALSE))
               ? 7
               : 0;
-    size_t kept = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = class_->format, .cap = TABLES_FORMAT_TEXT);
+    embed_word kept = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = class_->format, .cap = TABLES_FORMAT_TEXT);
     while (*at != '\0')
     {
         const char *const group =
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "$(",
                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
         // the group lies past the place of the walk
-        const size_t length =
-            (group != NULL) ? (size_t)(group - at)
+        const embed_word length =
+            (group != NULL) ? (embed_word)(group - at)
                             : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if ((kept + 1u + length) >= TABLES_FORMAT_TEXT)
         {
@@ -724,7 +724,7 @@ static TablesLineRead tables_mnemonic_read(const char *line, TablesClass *class_
 {
     const char *const at = tables_past_spaces(line);
     // the name runs to its space or its `=`, and holds a dot where the vendor prints one, `UIADD3.64`
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t=");
     return tables_name_copied(class_->mnemonic, at, length) ? TABLES_LINE_READ : TABLES_LINE_PAST;
 }
@@ -745,8 +745,8 @@ static TablesLineRead tables_property_read(const char *line, TablesClass *class_
         {
             return TABLES_LINE_NONE;
         }
-        const size_t length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = sign + 1,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_NAME_CHARACTERS);
+        const embed_word length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = sign + 1,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_NAME_CHARACTERS);
         return tables_name_copied(class_->sidl, sign + 1, length) ? TABLES_LINE_READ : TABLES_LINE_PAST;
     }
     if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -761,9 +761,9 @@ static TablesLineRead tables_property_read(const char *line, TablesClass *class_
         return TABLES_LINE_NONE;
     }
     const char *const expression = tables_past_spaces(sign + 1);
-    const size_t before = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = expression,
-                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ";");
-    const size_t length =
+    const embed_word before = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = expression,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ";");
+    const embed_word length =
         before - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = expression, .cap = before, .other = " \t");
     if (length >= TABLES_MASK_TEXT)
     {
@@ -779,7 +779,7 @@ static unsigned int tables_argument_place(const char *open, const char *operand)
 // The place of `operand` among the arguments of the call that `field` writes from, `TABLES_mem_1(sem,sco,private)`.
 // Also the length of the name of the table of the call, through `table_length`. TABLES_ROW_VALUES where the field
 // writes from no call of a table, or where the call does not take `operand`
-static unsigned int tables_call_place(const TablesField *field, const char *operand, size_t *table_length)
+static unsigned int tables_call_place(const TablesField *field, const char *operand, embed_word *table_length)
 {
     if (field->fixed || !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = field->operand,
                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "TABLES_", .ci = EMBED_FALSE))
@@ -793,7 +793,7 @@ static unsigned int tables_call_place(const TablesField *field, const char *oper
         return TABLES_ROW_VALUES;
     }
     // the name of the table lies before the parenthesis
-    *table_length = (size_t)(open - field->operand);
+    *table_length = (embed_word)(open - field->operand);
     return tables_argument_place(open, operand);
 }
 
@@ -801,12 +801,12 @@ static unsigned int tables_call_place(const TablesField *field, const char *oper
 // TABLES_ROW_VALUES where the call does not take it
 static unsigned int tables_argument_place(const char *open, const char *operand)
 {
-    const size_t operand_length =
+    const embed_word operand_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = operand, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *at = open + 1;
     for (unsigned int place = 0u; place < TABLES_ROW_VALUES; place += 1u)
     {
-        const size_t argument =
+        const embed_word argument =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ",)");
         if ((argument == operand_length) && (argument != 0u) && (read_text_order(at, operand, argument) == 0))
         {
@@ -830,13 +830,13 @@ typedef struct
 
 // the length of the name of the call that `field` writes from, `TABLES_opex_0(batch_t,usched_info)`; 0 where the field
 // holds a fixed value or writes from no call
-static size_t tables_call_length(const TablesField *field)
+static embed_word tables_call_length(const TablesField *field)
 {
     const char *const open = field->fixed ? NULL
                                           : EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = field->operand,
                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '(');
     // the parenthesis lies inside the operand, past its start
-    return (open != NULL) ? (size_t)(open - field->operand) : 0u;
+    return (open != NULL) ? (embed_word)(open - field->operand) : 0u;
 }
 
 // The names that the classes of `set` give, written into `named` where it is not NULL. They are the list of each
@@ -859,7 +859,7 @@ static unsigned int tables_names_given(const TablesSet *set, TablesNamed *named)
         }
         for (unsigned int field = 0u; field < class_->fields; field += 1u)
         {
-            const size_t call = tables_call_length(&class_->field[field]);
+            const embed_word call = tables_call_length(&class_->field[field]);
             if (call == 0u)
             {
                 continue;
@@ -880,7 +880,7 @@ static int tables_named_order(const void *left, const void *right)
 }
 
 // 1 where the sorted names `named`, `count` of them, hold the `length` bytes at `name`
-static int tables_named_holds(const TablesNamed *named, unsigned int count, const char *name, size_t length)
+static int tables_named_holds(const TablesNamed *named, unsigned int count, const char *name, embed_word length)
 {
     TablesNamed key = {{0}};
     if (!tables_list_copied(key.name, name, length))
@@ -952,9 +952,9 @@ static int tables_row_read(TablesSet *set, const char *line, const char *table, 
 typedef struct
 {
     const unsigned char *text;
-    size_t size;
+    embed_word size;
     char *line;
-    size_t room;
+    embed_word room;
 } TablesLines;
 
 // The choices and the rows that the names `named`, `count` of them, need. They come from the lines of the text before
@@ -996,8 +996,8 @@ static int tables_named_walk(TablesSet *set, const TablesLines *lines, const Tab
             }
             continue;
         }
-        const size_t name = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = start, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                       .other = TABLES_DOTTED_CHARACTERS);
+        const embed_word name = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = start,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_DOTTED_CHARACTERS);
         if ((name == 0u) || !tables_named_holds(named, count, start, name))
         {
             continue;
@@ -1044,9 +1044,9 @@ static int tables_sorted(void *elements, unsigned long long count, unsigned long
     {
         return 0;
     }
-    // the elements of one cell are far below what a size_t counts
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = elements, .bytes = (size_t)size, .scratch = spare,
-                     .count = (size_t)count, .order = order);
+    // the elements of one cell are far below what an embed_word counts
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = elements, .bytes = (embed_word)size, .scratch = spare,
+                     .count = (embed_word)count, .order = order);
     platform_cell_released(spare, platform_place_g_program_owner);
     return 1;
 }
@@ -1178,8 +1178,8 @@ static int tables_unused_kept(TablesSet *set, const TablesLines *lines)
     while (kept && line_read(lines->text, lines->size, &at, lines->line, lines->room))
     {
         const char *const start = tables_past_spaces(lines->line);
-        const size_t name = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = start, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                       .other = TABLES_NAME_CHARACTERS);
+        const embed_word name = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = start,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_NAME_CHARACTERS);
         if ((name == 0u) || (name >= sizeof(named[0].name)) || (start[name] != ' ') || (start[name + 1u] != '\''))
         {
             continue;
@@ -1203,8 +1203,8 @@ static int tables_unused_kept(TablesSet *set, const TablesLines *lines)
         }
         // several classes can name one mask, and each takes it
         const char *const marks = start + name + 2u;
-        const size_t marked = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = marks,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "'");
+        const embed_word marked = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = marks,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "'");
         unsigned long long mask_low = 0ULL;
         unsigned long long mask_high = 0ULL;
         // each X is one unused bit, and the walk jumps from one X to the next
@@ -1216,7 +1216,7 @@ static int tables_unused_kept(TablesSet *set, const TablesLines *lines)
             const unsigned int bit = 127u - (unsigned int)(mark - marks);
             mask_low |= (bit < 64u) ? (1ULL << bit) : 0ULL;
             mask_high |= (bit >= 64u) ? (1ULL << (bit - 64u)) : 0ULL;
-            const size_t past = (size_t)(mark - marks) + 1u;
+            const embed_word past = (embed_word)(mark - marks) + 1u;
             mark = (past < marked)
                        ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mark + 1, .cap = marked - past, .byte = 'X')
                        : NULL;
@@ -1251,10 +1251,10 @@ typedef struct
 //
 // Both walks of the classes read the conditions through this call. The count of the first walk is then the fill of
 // the second
-static size_t tables_register_condition(const char *line, TablesConditionsPlace *place, const char **text,
-                                        int *encoding)
+static embed_word tables_register_condition(const char *line, TablesConditionsPlace *place, const char **text,
+                                            int *encoding)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "CONDITIONS",
                    .ci = EMBED_FALSE))
     {
@@ -1299,7 +1299,7 @@ static size_t tables_register_condition(const char *line, TablesConditionsPlace 
     }
     *encoding = (place->kept_type == TABLES_KEPT_ENCODING);
     *text = tables_past_spaces(line);
-    const size_t rest = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = *text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word rest = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = *text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return rest - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = *text, .cap = rest, .other = " :");
 }
 
@@ -1308,9 +1308,9 @@ static size_t tables_register_condition(const char *line, TablesConditionsPlace 
 static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
 {
     const unsigned char *const text = lines->text;
-    const size_t size = lines->size;
+    const embed_word size = lines->size;
     char *const line = lines->line;
-    const size_t room = lines->room;
+    const embed_word room = lines->room;
     unsigned long long at = 0ULL;
     TablesClass *class_ = NULL;
     enum
@@ -1322,7 +1322,7 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
     } part = ELSEWHERE;
     TablesConditionsPlace place = {0, 0};
     // the place of the first class in the text, where the lists and the tables end
-    size_t classes_at = size;
+    embed_word classes_at = size;
     tables_set_freed(set);
     set->refused[0] = '\0';
     // The classes, their conditions and their fields counted first, and the cell of each taken once at its count. The
@@ -1377,14 +1377,14 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
             {
                 return 0;
             }
-            // a place in the text is below its size, which a size_t counts
-            classes_at = (classes_at < size) ? classes_at : (size_t)line_at;
+            // a place in the text is below its size, which an embed_word counts
+            classes_at = (classes_at < size) ? classes_at : (embed_word)line_at;
             line_at = at;
             class_ = &set->class_[set->count];
             set->count += 1u;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = class_, .bytes = sizeof(*class_), .val = 0);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = class_->name, .src = name, .bytes = sizeof(name));
-            class_->alternate = (read_text_order(line, "ALTERNATE ", (size_t)(10u)) == 0);
+            class_->alternate = (read_text_order(line, "ALTERNATE ", (embed_word)(10u)) == 0);
             class_->condition_first = set->conditions;
             class_->field = &set->field[set->fields];
             part = ELSEWHERE;
@@ -1398,7 +1398,7 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
         }
         const char *condition_text = NULL;
         int encoding = 0;
-        const size_t condition_length = tables_register_condition(line, &place, &condition_text, &encoding);
+        const embed_word condition_length = tables_register_condition(line, &place, &condition_text, &encoding);
         if (condition_length != 0u)
         {
             // the count of the first walk bounds the second, over the same text
@@ -1418,7 +1418,8 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
             class_->conditions += 1u;
             continue;
         }
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "FORMAT", .ci = EMBED_FALSE))
         {
@@ -1494,7 +1495,7 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
         else if ((part == ENCODING) && (line[0] == '!'))
         {
             // the name of the mask of the unused bits, `!imad__RRR_RRR_unused;`, which tables_unused_kept reads
-            const size_t unused_length =
+            const embed_word unused_length =
                 EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = TABLES_NAME_CHARACTERS);
             if (unused_length >= sizeof(class_->unused))
@@ -1566,7 +1567,7 @@ static int tables_opcodes_kept(TablesSet *set)
 
 static int tables_steps_kept(TablesSet *set);
 
-int tables_set_read(TablesSet *set, const unsigned char *text, size_t size)
+int tables_set_read(TablesSet *set, const unsigned char *text, embed_word size)
 {
     // one line cell for the whole read, at the longest line of the text and its terminator. The read gives it back
     // before it returns
@@ -1577,8 +1578,8 @@ int tables_set_read(TablesSet *set, const unsigned char *text, size_t size)
         tables_set_freed(set);
         return 0;
     }
-    // the room of a line is below the size of the text, which a size_t counts
-    const TablesLines lines = {text, size, line, (size_t)room};
+    // the room of a line is below the size of the text, which an embed_word counts
+    const TablesLines lines = {text, size, line, (embed_word)room};
     const int read = tables_set_lines_read(set, &lines);
     platform_cell_released(line, platform_place_g_program_owner);
     // A refused read keeps the opcodes and the steps of the classes that it read. Then tables_class_of finds those
@@ -1651,7 +1652,7 @@ static const TablesChoice *tables_choice_named(const TablesSet *set, const Table
 
 // the first row, in the order of the text, of the table named by the `length` bytes at `table` that gives `result`;
 // NULL where the table has none
-static const TablesRow *tables_row_first(const TablesSet *set, const char *table, size_t length,
+static const TablesRow *tables_row_first(const TablesSet *set, const char *table, embed_word length,
                                          unsigned long long result)
 {
     TablesRow key;
@@ -1713,7 +1714,7 @@ static int tables_qualifier_value(const TablesSet *set, const TablesClass *class
     }
     for (unsigned int each = 0u; each < class_->fields; each += 1u)
     {
-        size_t table_length = 0u;
+        embed_word table_length = 0u;
         const unsigned int place = tables_call_place(&class_->field[each], operand, &table_length);
         if (place == TABLES_ROW_VALUES)
         {
@@ -1776,7 +1777,7 @@ static int tables_qualifier_value(const TablesSet *set, const TablesClass *class
 }
 
 unsigned int tables_class_qualified(const TablesSet *set, const TablesClass *class_, unsigned long long low,
-                                    unsigned long long high, char *text, size_t room)
+                                    unsigned long long high, char *text, embed_word room)
 {
     VerbaLinea line = mmgr_line_over(text, room);
     unsigned int written = 0u;
@@ -1937,7 +1938,7 @@ typedef struct
     int unjudged;
 } TablesCondition;
 
-static int tables_choice_value(const TablesSet *set, const char *list, const char *name, size_t length,
+static int tables_choice_value(const TablesSet *set, const char *list, const char *name, embed_word length,
                                unsigned long long *value);
 
 // The value that the step `step` pushes, over the encoding `low` and `high`. `*judged` goes to 0 where the step reads
@@ -1980,7 +1981,7 @@ static long long tables_step_value(const TablesSet *set, const TablesStep *step,
 // field holds the operand at `*place`, and `*length` is the length of the name of the table.
 // The first field that gives the operand is `*source`. 0 where no field gives the operand
 static unsigned int tables_operand_source(const TablesClass *class_, const char *operand, const TablesField **source,
-                                          unsigned int *place, size_t *length)
+                                          unsigned int *place, embed_word *length)
 {
     for (unsigned int each = 0u; each < class_->fields; each += 1u)
     {
@@ -1992,7 +1993,7 @@ static unsigned int tables_operand_source(const TablesClass *class_, const char 
             *source = &class_->field[each];
             return TABLES_STEP_FIELD_BARE;
         }
-        size_t table_length = 0u;
+        embed_word table_length = 0u;
         const unsigned int at = tables_call_place(&class_->field[each], operand, &table_length);
         if (at != TABLES_ROW_VALUES)
         {
@@ -2045,7 +2046,7 @@ int tables_operand_read(const TablesSet *set, const TablesClass *class_, const c
 }
 
 // The field of `class_` that writes through the call of the table named by the `length` bytes at `table`, or NULL
-static const TablesField *tables_field_calling(const TablesClass *class_, const char *table, size_t length)
+static const TablesField *tables_field_calling(const TablesClass *class_, const char *table, embed_word length)
 {
     for (unsigned int each = 0u; each < class_->fields; each += 1u)
     {
@@ -2077,8 +2078,8 @@ static void tables_condition_spaces(TablesCondition *condition)
 static int tables_condition_word(TablesCondition *condition, const char *word)
 {
     tables_condition_spaces(condition);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    if (read_text_order(condition->at, word, (size_t)(length)) != 0)
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    if (read_text_order(condition->at, word, (embed_word)(length)) != 0)
     {
         return 0;
     }
@@ -2087,7 +2088,7 @@ static int tables_condition_word(TablesCondition *condition, const char *word)
 }
 
 // the bytes of a name at the place of `condition`, of TABLES_DOTTED_CHARACTERS
-static size_t tables_condition_name_length(const TablesCondition *condition)
+static embed_word tables_condition_name_length(const TablesCondition *condition)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = condition->at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                       .other = TABLES_DOTTED_CHARACTERS);
@@ -2095,10 +2096,10 @@ static size_t tables_condition_name_length(const TablesCondition *condition)
 
 // The `length` bytes at the place of `condition` copied into `text`, with room for `room`, and the place moved past
 // them. 1, or 0 where they pass the room, with `text` then empty
-static int tables_condition_copied(TablesCondition *condition, size_t length, char *text, size_t room)
+static int tables_condition_copied(TablesCondition *condition, embed_word length, char *text, embed_word room)
 {
     const int fits = (length < room);
-    const size_t copied = fits ? length : 0u;
+    const embed_word copied = fits ? length : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = condition->at, .bytes = copied);
     text[copied] = '\0';
     condition->at += length;
@@ -2122,9 +2123,9 @@ static long long tables_condition_constant(TablesCondition *condition)
     const int quoted = (*condition->at == '"');
     condition->at += quoted ? 1 : 0;
     // a quoted value runs to its quote, a parenthesis or a space, and a bare value is a name
-    const size_t length = quoted ? EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = condition->at,
-                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\") ")
-                                 : tables_condition_name_length(condition);
+    const embed_word length = quoted ? EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = condition->at,
+                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\") ")
+                                     : tables_condition_name_length(condition);
     if (!tables_condition_copied(condition, length, value, sizeof(value)))
     {
         condition->unjudged = 1;
@@ -2190,7 +2191,7 @@ static void tables_condition_implies(TablesCondition *condition);
 // One step of `kind` put after the steps of `condition`. The pass that counts the steps only counts it. A step of a
 // value adds one to the depth of the stack, and a step of two values takes one off it
 static void tables_condition_step(TablesCondition *condition, unsigned int kind, long long number,
-                                  const TablesField *field, unsigned int place, size_t length)
+                                  const TablesField *field, unsigned int place, embed_word length)
 {
     if (condition->step != NULL)
     {
@@ -2231,7 +2232,7 @@ static void tables_condition_unread(TablesCondition *condition)
 static void tables_condition_operand(TablesCondition *condition)
 {
     char operand[TABLES_NAME];
-    const size_t length = tables_condition_name_length(condition);
+    const embed_word length = tables_condition_name_length(condition);
     const int fits = tables_condition_copied(condition, length, operand, sizeof(operand));
     const TablesField *const field =
         (fits && (length != 0u)) ? tables_field_by_operand(condition->class_, operand) : NULL;
@@ -2242,7 +2243,7 @@ static void tables_condition_operand(TablesCondition *condition)
     }
     const TablesField *source = NULL;
     unsigned int place = 0u;
-    size_t table_length = 0u;
+    embed_word table_length = 0u;
     const unsigned int kind = (fits && (length != 0u))
                                   ? tables_operand_source(condition->class_, operand, &source, &place, &table_length)
                                   : 0u;
@@ -2266,7 +2267,7 @@ static void tables_condition_primary(TablesCondition *condition)
     {
         tables_condition_spaces(condition);
         const char *const table = condition->at;
-        const size_t length = tables_condition_name_length(condition);
+        const embed_word length = tables_condition_name_length(condition);
         const char *const close = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = table + length,
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ')');
         const TablesField *const field = ((length != 0u) && (table[length] == '(') && (close != NULL))
@@ -2707,13 +2708,13 @@ const char *tables_choice_name(const TablesSet *set, const char *list, unsigned 
     return name;
 }
 
-int tables_choice_valued(const TablesSet *set, const char *list, const char *name, size_t length,
+int tables_choice_valued(const TablesSet *set, const char *list, const char *name, embed_word length,
                          unsigned long long *value)
 {
     return tables_choice_value(set, list, name, length, value);
 }
 
-unsigned int tables_rows_of(const TablesSet *set, const char *table, size_t length, const TablesRow **first)
+unsigned int tables_rows_of(const TablesSet *set, const char *table, embed_word length, const TablesRow **first)
 {
     *first = NULL;
     TablesRow key;
@@ -2797,7 +2798,7 @@ static unsigned int tables_field_broken(const TablesSet *set, const TablesClass 
         }
         return (value != wanted) ? TABLES_RULE_STARRED : 0u;
     }
-    const size_t call = tables_call_length(field);
+    const embed_word call = tables_call_length(field);
     if (call != 0u)
     {
         const int table = EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = operand, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -3133,7 +3134,7 @@ const TablesClass *tables_class_named(const TablesSet *set, const char *name)
 }
 
 // 1 where the name `name`, read to its terminator, is the `length` bytes at `text`
-static int tables_name_is(const char *name, const char *text, size_t length)
+static int tables_name_is(const char *name, const char *text, embed_word length)
 {
     return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR) == length) &&
            (read_text_order(name, text, length) == 0);
@@ -3141,7 +3142,7 @@ static int tables_name_is(const char *name, const char *text, size_t length)
 
 // the value of the choice of the list `list` named by the `length` bytes at `name`, through `value`: 1, or 0 where the
 // list names no such choice. The choices of the list begin at its first choice at value 0 or above
-static int tables_choice_value(const TablesSet *set, const char *list, const char *name, size_t length,
+static int tables_choice_value(const TablesSet *set, const char *list, const char *name, embed_word length,
                                unsigned long long *value)
 {
     TablesChoice key = {{0}, {0}, 0ULL};
@@ -3176,7 +3177,7 @@ static int tables_choice_value(const TablesSet *set, const char *list, const cha
 // The result of the row of the table named by the `length` bytes at `table` whose values are `value`, `values` of
 // them, through `result`. The first such row in the order of the rows gives it. 1, or 0 where the table has no such
 // row
-static int tables_row_given(const TablesSet *set, const char *table, size_t length, const unsigned long long *value,
+static int tables_row_given(const TablesSet *set, const char *table, embed_word length, const unsigned long long *value,
                             unsigned int values, unsigned long long *result)
 {
     TablesRow key;
@@ -3204,7 +3205,7 @@ static int tables_row_given(const TablesSet *set, const char *table, size_t leng
     {
         const TablesRow *const row = &set->row[each];
         if ((row->values == values) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = row->value, .other = value,
-                                                   .bytes = (size_t)values * sizeof(value[0])) == 0))
+                                                   .bytes = (embed_word)values * sizeof(value[0])) == 0))
         {
             *result = row->result;
             return 1;
@@ -3226,7 +3227,7 @@ typedef struct
 // gives. Where the caller gives none, a modifier, `Pg@not`, takes 0, which the FORMAT writes as no mark. Else it is the
 // default of the FORMAT. That is a number, or the choice of the operand's list that the default names, quoted or bare.
 // 1, or 0 where none gives it
-static int tables_operand_value(const TablesEncoding *encoding, const char *operand, size_t length,
+static int tables_operand_value(const TablesEncoding *encoding, const char *operand, embed_word length,
                                 unsigned long long *value)
 {
     for (unsigned int at = 0u; at < encoding->givens; at += 1u)
@@ -3259,8 +3260,8 @@ static int tables_operand_value(const TablesEncoding *encoding, const char *oper
         // a quoted name is the text between its quotes
         const int quoted = (format->standing[0] == '"');
         const char *const name = format->standing + (quoted ? 1 : 0);
-        const size_t name_length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name,
-                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\"");
+        const embed_word name_length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name,
+                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\"");
         return tables_choice_value(encoding->set, format->list, name, name_length, value);
     }
     return 0;
@@ -3278,7 +3279,7 @@ static int tables_call_value(const TablesEncoding *encoding, const char *operand
     for (;;)
     {
         at = tables_past_spaces(at);
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ",) ");
         if ((arguments == TABLES_ROW_VALUES) || !tables_operand_value(encoding, at, length, &argument[arguments]))
         {
@@ -3293,7 +3294,7 @@ static int tables_call_value(const TablesEncoding *encoding, const char *operand
         at = after + 1;
     }
     // the parenthesis lies inside the operand, past its start
-    return tables_row_given(encoding->set, operand, (size_t)(open - operand), argument, arguments, value);
+    return tables_row_given(encoding->set, operand, (embed_word)(open - operand), argument, arguments, value);
 }
 
 // The value of `field` in the encoding `encoding`, through `value`. The opcode field takes the opcode, and a field

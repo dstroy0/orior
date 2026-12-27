@@ -38,7 +38,7 @@ int vector_alike(const IdentityCode *code, const HostCases *host, const unsigned
 // the lines of `text` cut at each line's end, each a piece of `text`, onto `lines`, a PlatformArray of CarrierPiece
 static void text_lines(CarrierPiece text, PlatformArray *lines)
 {
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece line;
     while (carrier_piece_next(text, '\n', &cut, &line))
     {
@@ -86,7 +86,7 @@ int carrier_cut_at_read(const CarrierLinks *links, long cases_defined, const cha
         (void)mmgr_line_put_n(line, each.text, each.length);
         mmgr_line_ch(line, '\n');
     }
-    const size_t located_length =
+    const embed_word located_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = located, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if (located_length != 0u)
     {
@@ -203,7 +203,7 @@ void read_shape(const CarrierLinks *links, CarrierPiece chain_text, long cases_d
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = read.text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
         // the dot lies within the name
         (void)mmgr_line_put_n(&base_line, read.text,
-                              (dot != NULL) ? (size_t)(dot - read.text)
+                              (dot != NULL) ? (embed_word)(dot - read.text)
                                             : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = read.text,
                                                          .cap = PLATFORM_TEXT_TO_TERMINATOR));
         (void)mmgr_line_finish(&base_line);
@@ -225,12 +225,12 @@ void read_shape(const CarrierLinks *links, CarrierPiece chain_text, long cases_d
 void form_tokens(CarrierPiece text, PlatformArray *tokens)
 {
     (void)platform_array_counted(tokens, 0ULL);
-    for (size_t at = 0u; at < text.length;)
+    for (embed_word at = 0u; at < text.length;)
     {
         const char character = text.text[at];
         if ((character == '\x01') && ((at + 2u) < text.length))
         {
-            size_t end = at + 3u;
+            embed_word end = at + 3u;
             if ((end < text.length) && (text.text[end] == '.'))
             {
                 end += 1u;
@@ -251,7 +251,7 @@ void form_tokens(CarrierPiece text, PlatformArray *tokens)
             at += 1u;
             continue;
         }
-        size_t end = at + 1u;
+        embed_word end = at + 1u;
         if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (unsigned char)character) ||
             (character == '_') || (character == '.'))
         {
@@ -369,7 +369,7 @@ void form_conditions(const char *text, FormConditions *conditions)
     table_walk_begun(&walk, table_once(&s_condition, "[A-Z]*SETP\\.([A-Z]+)", 0), read.text, read.length);
     while (table_walk_next(&walk))
     {
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *const condition = table_walk_group(&walk, 1u, &length);
         IdentityName named;
         (void)IDENTITY_SET(named, condition, length);
@@ -408,13 +408,13 @@ struct FormInstruction
 // The next instruction of the form `text` from `*cut` into `instruction`, a label and a guard before it passed over:
 // 1, or 0 past the last instruction. The read cuts the instructions at each `;`. It reads the operands to the line's
 // end after the opcode
-static int form_instruction_next(CarrierPiece text, size_t *cut, FormInstruction *instruction)
+static int form_instruction_next(CarrierPiece text, embed_word *cut, FormInstruction *instruction)
 {
     CarrierPiece line;
     while (carrier_piece_next(text, ';', cut, &line))
     {
         const CarrierPiece words = carrier_trimmed(line);
-        size_t at = 0u;
+        embed_word at = 0u;
         CarrierPiece opcode = {words.text, 0u};
         int found = identity_word_next(words, &at, &opcode);
         while (found && ((opcode.text[opcode.length - 1u] == ':') || (opcode.text[0] == '@')))
@@ -429,10 +429,10 @@ static int form_instruction_next(CarrierPiece text, size_t *cut, FormInstruction
         const char *const line_end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = rest.text, .cap = rest.length, .byte = '\n');
         // the line's end lies within the rest
-        rest.length = (line_end != NULL) ? (size_t)(line_end - rest.text) : rest.length;
+        rest.length = (line_end != NULL) ? (embed_word)(line_end - rest.text) : rest.length;
         instruction->opcode = opcode;
         instruction->count = 0u;
-        size_t operand_cut = 0u;
+        embed_word operand_cut = 0u;
         CarrierPiece operand;
         while (carrier_piece_next(rest, ',', &operand_cut, &operand))
         {
@@ -453,7 +453,7 @@ static CarrierPiece opcode_stem(CarrierPiece opcode)
     const char *const dot =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = opcode.text, .cap = opcode.length, .byte = '.');
     // the dot lies within the opcode
-    const CarrierPiece stem = {opcode.text, (dot != NULL) ? (size_t)(dot - opcode.text) : opcode.length};
+    const CarrierPiece stem = {opcode.text, (dot != NULL) ? (embed_word)(dot - opcode.text) : opcode.length};
     return stem;
 }
 
@@ -509,10 +509,10 @@ static int instruction_commutes(const FormInstruction *instruction)
             return 0;
         }
         // the dot lies within the opcode, and the condition runs from past it to the next dot
-        const CarrierPiece after = carrier_after(opcode, (size_t)(dot - opcode.text) + 1u);
+        const CarrierPiece after = carrier_after(opcode, (embed_word)(dot - opcode.text) + 1u);
         const char *const next =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = after.text, .cap = after.length, .byte = '.');
-        const CarrierPiece condition = {after.text, (next != NULL) ? (size_t)(next - after.text) : after.length};
+        const CarrierPiece condition = {after.text, (next != NULL) ? (embed_word)(next - after.text) : after.length};
         return identity_piece_is(condition, "EQ") || identity_piece_is(condition, "NE");
     }
     if (stem_matched(&s_lop3, "U?LOP3", opcode))
@@ -546,7 +546,7 @@ int form_controls(const char *text)
 {
     const CarrierPiece form = carrier_piece_of(text);
     int controls = 0;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     FormInstruction instruction;
     while (form_instruction_next(form, &cut, &instruction))
     {
@@ -558,7 +558,7 @@ int form_controls(const char *text)
 int form_addresses(const char *text)
 {
     const CarrierPiece form = carrier_piece_of(text);
-    size_t cut = 0u;
+    embed_word cut = 0u;
     FormInstruction instruction;
     while (form_instruction_next(form, &cut, &instruction))
     {
@@ -585,7 +585,7 @@ int form_operates(const char *text)
 {
     const CarrierPiece form = carrier_piece_of(text);
     int operates = 0;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     FormInstruction instruction;
     while (form_instruction_next(form, &cut, &instruction))
     {
@@ -599,7 +599,7 @@ int form_commutes(const char *text)
     const CarrierPiece form = carrier_piece_of(text);
     int any = 0;
     int commutes = 1;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     FormInstruction instruction;
     while (form_instruction_next(form, &cut, &instruction))
     {
@@ -613,7 +613,7 @@ int form_verbs(const char *text)
 {
     const CarrierPiece form = carrier_piece_of(text);
     int verbs = 0;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     FormInstruction instruction;
     while (form_instruction_next(form, &cut, &instruction))
     {
@@ -640,7 +640,7 @@ int form_const_loaded(const char *first, const char *second)
     {
         const CarrierPiece one = identity_piece_at(&first_tokens, 0ULL);
         const CarrierPiece other = identity_piece_at(&second_tokens, 0ULL);
-        const size_t suffix = 9u;
+        const embed_word suffix = 9u;
         loaded =
             ((other.length == (one.length + suffix)) &&
              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = other.text, .other = one.text, .bytes = one.length) == 0) &&

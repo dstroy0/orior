@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/compute/tessera/tessera_job.h"
+#include "../../../../../includes/platform/platform.h"
 #include "box_history.h"
 
 #include "../../../../../includes/platform/platform_device.h"
@@ -169,8 +169,9 @@ extern "C" long box_history_gather(const BoxHistoryRequest *request)
                                          (unsigned int)request->history->extent[2],
                                          (unsigned int)request->history->extent[3]};
     const unsigned int windows = (unsigned int)request->history->windows;
-    const size_t key_cells = (size_t)(box_extent.depth + 1u) * (box_extent.height + 1u) * (box_extent.width + 1u);
-    const size_t count_entries = (size_t)request->bodies * windows * ENGINE_HISTORY_BITS;
+    const embed_word key_cells =
+        (embed_word)(box_extent.depth + 1u) * (box_extent.height + 1u) * (box_extent.width + 1u);
+    const embed_word count_entries = (embed_word)request->bodies * windows * ENGINE_HISTORY_BITS;
     const unsigned long long window_bytes = voxels * sizeof(unsigned long long);
     const unsigned long long key_bytes = (unsigned long long)key_cells * sizeof(unsigned int);
     // The extents cross in. The window, the key, the counts and the count of the disagreements are temporary cells of
@@ -197,8 +198,8 @@ extern "C" long box_history_gather(const BoxHistoryRequest *request)
     const unsigned int body_blocks = (request->bodies + BOX_HISTORY_THREADS - 1u) / BOX_HISTORY_THREADS;
     for (unsigned int window = 0u; steps_succeeded && (window < windows); window += 1u)
     {
-        steps_succeeded = tessera_job_crossed_into(device_window_counts,
-                                                   &request->history->history[(size_t)window * voxels], window_bytes);
+        steps_succeeded = tessera_job_crossed_into(
+            device_window_counts, &request->history->history[(embed_word)window * voxels], window_bytes);
         for (unsigned int bit = 0u; steps_succeeded && (bit < ENGINE_HISTORY_BITS); bit += 1u)
         {
             steps_succeeded = tessera_job_cleared(device_key, key_bytes);

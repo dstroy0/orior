@@ -89,8 +89,8 @@ typedef char bench_exact_places_fit_a_quarter[(PLACES_EXACT >= 2ULL) ? 1 : -1];
 
 static void emit_text(const char *text)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    for (size_t at = 0u; at < length; at++)
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    for (embed_word at = 0u; at < length; at++)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_hex(output_line, (unsigned int)(unsigned char)text[at], 2u);
@@ -100,7 +100,7 @@ static void emit_text(const char *text)
 
 static void emit_limbs(const OriorExactInteger *value)
 {
-    size_t used = (size_t)ORIOR_EXACT_LIMBS;
+    embed_word used = (embed_word)ORIOR_EXACT_LIMBS;
     while ((used > 0u) && (value->limb[used - 1u] == 0u))
     {
         used--;
@@ -113,7 +113,7 @@ static void emit_limbs(const OriorExactInteger *value)
         mmgr_line_decimal(output_line, (unsigned)used, 1u);
         platform_line_out_ended();
     }
-    for (size_t at = 0u; at < used; at++)
+    for (embed_word at = 0u; at < used; at++)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, " ");
@@ -150,16 +150,16 @@ static void emit_status(const char *label, OriorExactStatus status)
 static void set_sentinel(OriorExactInteger *value)
 {
     orior_exact_zero(value);
-    for (size_t at = 0u; at < (size_t)ORIOR_EXACT_LIMBS; at++)
+    for (embed_word at = 0u; at < (embed_word)ORIOR_EXACT_LIMBS; at++)
     {
         value->limb[at] = 0x5A5A5A5Au ^ (embed_u32)at;
     }
     value->sign = -1;
 }
 
-static void read_subject(size_t index, const char *text, OriorExactInteger *subject)
+static void read_subject(embed_word index, const char *text, OriorExactInteger *subject)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
 
     static OriorExactInteger sentinel;
     set_sentinel(&sentinel);
@@ -268,22 +268,22 @@ static void read_subject(size_t index, const char *text, OriorExactInteger *subj
 static void run_arithmetic(void)
 {
     static char wide[WIDE_DIGITS + 1ULL];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = wide, .bytes = (size_t)WIDE_DIGITS, .val = '9');
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = wide, .bytes = (embed_word)WIDE_DIGITS, .val = '9');
     wide[WIDE_DIGITS] = '\0';
 
-    const size_t total = SUBJECT_COUNT + 1u;
+    const embed_word total = SUBJECT_COUNT + 1u;
     static OriorExactInteger subjects[SUBJECT_COUNT + 1u];
     char label[128];
 
-    for (size_t at = 0u; at < SUBJECT_COUNT; at++)
+    for (embed_word at = 0u; at < SUBJECT_COUNT; at++)
     {
         read_subject(at, SUBJECTS[at], &subjects[at]);
     }
     read_subject(SUBJECT_COUNT, wide, &subjects[SUBJECT_COUNT]);
 
-    for (size_t low = 0u; low < total; low++)
+    for (embed_word low = 0u; low < total; low++)
     {
-        for (size_t high = 0u; high < total; high++)
+        for (embed_word high = 0u; high < total; high++)
         {
             static OriorExactInteger result;
 
@@ -434,7 +434,7 @@ static void run_agreement(void)
     embed_u64 values[PLACES_IN_RUN];
     char label[128];
 
-    for (size_t at = 0u; at < (size_t)PLACES_IN_RUN; at++)
+    for (embed_word at = 0u; at < (embed_word)PLACES_IN_RUN; at++)
     {
         char text[64];
         {
@@ -478,7 +478,7 @@ static void run_agreement(void)
         {
             continue;
         }
-        const size_t agreed = orior_exact_agreement(positions, values, (size_t)PLACES_IN_RUN, &lag);
+        const embed_word agreed = orior_exact_agreement(positions, values, (embed_word)PLACES_IN_RUN, &lag);
         {
             VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
             mmgr_line_put(&buffer_line, "agree ");
@@ -509,7 +509,7 @@ static void run_repeated_agreement(void)
         ENTRIES = sizeof(REPEATED_POSITIONS) / sizeof(REPEATED_POSITIONS[0])
     };
     static OriorExactInteger positions[ENTRIES];
-    for (size_t at = 0u; at < (size_t)ENTRIES; at++)
+    for (embed_word at = 0u; at < (embed_word)ENTRIES; at++)
     {
         if (orior_exact_from_decimal(REPEATED_POSITIONS[at],
                                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = REPEATED_POSITIONS[at],
@@ -544,7 +544,7 @@ static void run_repeated_agreement(void)
         {
             continue;
         }
-        const size_t agreed = orior_exact_agreement(positions, REPEATED_VALUES, (size_t)ENTRIES, &lag);
+        const embed_word agreed = orior_exact_agreement(positions, REPEATED_VALUES, (embed_word)ENTRIES, &lag);
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "agreerep ");

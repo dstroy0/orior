@@ -218,7 +218,7 @@ static inline unsigned long long energy_recover_bytes(unsigned long long length,
 static inline void energy_shuffle(const long long *values, long long *shuffled, unsigned long long length,
                                   unsigned long long key)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled, .src = values, .bytes = (size_t)length * sizeof(long long));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled, .src = values, .bytes = (embed_word)length * sizeof(long long));
     // fewer than two values shuffle to themselves, and length - 1 would wrap at 0
     if (length < 2ULL)
     {

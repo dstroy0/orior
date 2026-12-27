@@ -840,7 +840,7 @@ static int ljpeg_recipe_verbatim(LjpegWalk *walk, unsigned long long end)
         return ljpeg_fail(walk, "a recipe larger than the space given for it");
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->recipe + walk->recipe_at, .src = walk->in + walk->verbatim_from,
-               .bytes = (size_t)length);
+               .bytes = (embed_word)length);
     walk->recipe_at += length;
     walk->verbatim_from = end;
     return 1;
@@ -1415,7 +1415,7 @@ static int ljpeg_replay_walk(LjpegWalk *walk, LjpegRecipe *recipe, LjpegPut *put
             return ljpeg_fail(walk, "a stream larger than the space given for it");
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = put->out + put->at, .src = recipe->in + recipe->at,
-                   .bytes = (size_t)length);
+                   .bytes = (embed_word)length);
         put->at += length;
         recipe->at += length;
         walk->in_bytes = put->at;

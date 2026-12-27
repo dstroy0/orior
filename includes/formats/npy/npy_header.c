@@ -19,7 +19,7 @@ unsigned long long npy_load(const unsigned char *bytes, unsigned int count)
 
 unsigned int npy_fits_memory(unsigned long long bytes)
 {
-    return ((unsigned long long)(size_t)bytes == bytes) ? 1u : 0u;
+    return ((unsigned long long)(embed_word)bytes == bytes) ? 1u : 0u;
 }
 
 unsigned int npy_multiply(unsigned long long left, unsigned long long right, unsigned long long *product)
@@ -57,7 +57,7 @@ unsigned int npy_source_fetch(const NpySource *source, unsigned long long offset
     }
     if (source->memory != NULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = source->memory + offset, .bytes = (size_t)bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = source->memory + offset, .bytes = (embed_word)bytes);
         return 1u;
     }
     return npy_file_fetch(source->tools, source->path, source->base + offset, bytes, out);
@@ -136,7 +136,7 @@ static unsigned int npy_quoted(NpyText *text, unsigned long long *start, unsigne
 static unsigned int npy_word(NpyText *text, const char *word)
 {
     npy_space(text);
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if (((text->length - text->at) < size) ||
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text->text + text->at, .other = word, .bytes = size) != 0))
     {
@@ -148,7 +148,7 @@ static unsigned int npy_word(NpyText *text, const char *word)
 
 static unsigned int npy_named(const unsigned char *defined, unsigned long long length, const char *name)
 {
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return ((length == size) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = defined, .other = name, .bytes = size) == 0))
                ? 1u
                : 0u;

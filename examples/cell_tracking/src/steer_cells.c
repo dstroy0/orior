@@ -66,13 +66,13 @@ int program_main(int argc, char **argv)
     unsigned int value = 0u;
     PlatformFields scanned;
     // The first pass counts the rows, and the columns then take their cells once at that count
-    size_t rows = 0u;
+    embed_word rows = 0u;
     while (platform_fields_file(&scanned, handle) && platform_field_u32(&scanned, &z) &&
            platform_field_u32(&scanned, &y) && platform_field_u32(&scanned, &x) && platform_field_u32(&scanned, &value))
     {
         rows += 1u;
     }
-    const size_t capacity = (rows != 0u) ? rows : 1u;
+    const embed_word capacity = (rows != 0u) ? rows : 1u;
     unsigned int *const levels =
         platform_cell_taken(capacity * sizeof(*levels), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const zs =
@@ -88,7 +88,7 @@ int program_main(int argc, char **argv)
         return 1;
     }
 
-    size_t count = 0u;
+    embed_word count = 0u;
     while ((count < rows) && platform_fields_file(&scanned, handle) && platform_field_u32(&scanned, &z) &&
            platform_field_u32(&scanned, &y) && platform_field_u32(&scanned, &x) && platform_field_u32(&scanned, &value))
     {
@@ -105,7 +105,7 @@ int program_main(int argc, char **argv)
     {
         return 1;
     }
-    for (size_t at = 0u; at < count; at++)
+    for (embed_word at = 0u; at < count; at++)
     {
         field[at] = (embed_u8)(levels[at] & 0xFFu);
     }
@@ -222,7 +222,7 @@ int program_main(int argc, char **argv)
     PlatformFile *out = platform_file_open("steered.txt", "w");
     if (out != NULL)
     {
-        for (size_t at = 0u; at < count; at++)
+        for (embed_word at = 0u; at < count; at++)
         {
             if (admitted[field[at]])
             {

@@ -33,11 +33,11 @@ __device__ static void max_tree_start_voxel(unsigned int *belongs, unsigned long
     belongs[voxel] = voxel;
     for (unsigned int word = 0u; word < MAX_TREE_KEY_WORDS; word += 1u)
     {
-        strongest[((size_t)voxel * MAX_TREE_KEY_WORDS) + word] = 0ULL;
+        strongest[((embed_word)voxel * MAX_TREE_KEY_WORDS) + word] = 0ULL;
     }
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {
-        bound[((size_t)voxel * 3u) + axis] = 0u;
+        bound[((embed_word)voxel * 3u) + axis] = 0u;
     }
 }
 
@@ -76,13 +76,13 @@ __device__ static void max_tree_choose_voxel(const unsigned int *residual, const
         const unsigned int weaker = (((flags >> (axis + 3u)) & 1u) != 0u) ? beside : voxel;
         const unsigned int name = (voxel * 3u) + axis;
         const unsigned long long mine = max_tree_key_word(residual, weaker, name, word);
-        if (max_tree_leads(residual, weaker, name, word, &strongest[(size_t)one * MAX_TREE_KEY_WORDS]) != 0u)
+        if (max_tree_leads(residual, weaker, name, word, &strongest[(embed_word)one * MAX_TREE_KEY_WORDS]) != 0u)
         {
-            atomicMax(&strongest[((size_t)one * MAX_TREE_KEY_WORDS) + word], mine);
+            atomicMax(&strongest[((embed_word)one * MAX_TREE_KEY_WORDS) + word], mine);
         }
-        if (max_tree_leads(residual, weaker, name, word, &strongest[(size_t)other * MAX_TREE_KEY_WORDS]) != 0u)
+        if (max_tree_leads(residual, weaker, name, word, &strongest[(embed_word)other * MAX_TREE_KEY_WORDS]) != 0u)
         {
-            atomicMax(&strongest[((size_t)other * MAX_TREE_KEY_WORDS) + word], mine);
+            atomicMax(&strongest[((embed_word)other * MAX_TREE_KEY_WORDS) + word], mine);
         }
     }
 }
@@ -91,7 +91,7 @@ __device__ static void max_tree_partner_voxel(const unsigned long long *stronges
                                               unsigned int height, unsigned int width, unsigned int *partner,
                                               unsigned int voxel)
 {
-    const unsigned long long low = strongest[(size_t)voxel * MAX_TREE_KEY_WORDS];
+    const unsigned long long low = strongest[(embed_word)voxel * MAX_TREE_KEY_WORDS];
     const unsigned int chose = (unsigned int)((belongs[voxel] == voxel) && (low != 0ULL));
     if (chose == 0u)
     {
@@ -112,10 +112,10 @@ __device__ static void max_tree_hook_voxel(unsigned long long *strongest, const 
                                            unsigned int tick, unsigned int *belongs, unsigned char *bound,
                                            unsigned int *moved, unsigned int *last, unsigned int voxel)
 {
-    const unsigned long long low = strongest[(size_t)voxel * MAX_TREE_KEY_WORDS];
+    const unsigned long long low = strongest[(embed_word)voxel * MAX_TREE_KEY_WORDS];
     for (unsigned int word = 0u; word < MAX_TREE_KEY_WORDS; word += 1u)
     {
-        strongest[((size_t)voxel * MAX_TREE_KEY_WORDS) + word] = 0ULL;
+        strongest[((embed_word)voxel * MAX_TREE_KEY_WORDS) + word] = 0ULL;
     }
     const unsigned int other = partner[voxel];
     const unsigned int mutual = (unsigned int)(partner[other] == voxel);

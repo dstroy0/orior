@@ -91,7 +91,7 @@ EMBED_INLINE char *cli_transferred_cell(const SettingsSyncCtx *args)
                            : NULL;
     if (cell != NULL)
     {
-        // a size below CLI_TRANSFERRED_TEXT fits a embed_word
+        // a size below CLI_TRANSFERRED_TEXT fits an embed_word
         memor.cpy(&(MemoriaCfg){.dst = cell, .src = args->text, .bytes = (embed_word)args->size});
         cell[args->size] = '\0';
     }

@@ -1130,7 +1130,7 @@ int cuda_miner_keyhole(CudaMinerContext *context, const CudaScanParameters *para
     });
 }
 
-int cuda_miner_device_report(char *text, size_t text_size)
+int cuda_miner_device_report(char *text, embed_word text_size)
 {
     int device_count = 0;
 

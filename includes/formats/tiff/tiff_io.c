@@ -62,13 +62,13 @@ int tiff_reserve(TiffFile *file, unsigned char **buffer, unsigned long long *cap
         return file->reason == NULL;
     }
     const unsigned long long requested = (needed == 0ULL) ? 1ULL : needed;
-    if ((unsigned long long)(size_t)requested != requested)
+    if ((unsigned long long)(embed_word)requested != requested)
     {
         return tiff_fail(file, "a buffer larger than this machine can address");
     }
     platform_cell_released(*buffer, platform_place_g_program_owner);
     // the file keeps the buffer until its read ends, within one call: a cell of the temporary tier
-    *buffer = (unsigned char *)platform_cell_taken((size_t)requested, platform_place_g_program_owner,
+    *buffer = (unsigned char *)platform_cell_taken((embed_word)requested, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     *capacity = (*buffer != NULL) ? requested : 0ULL;
     return (*buffer != NULL) ? (file->reason == NULL) : tiff_fail(file, "out of memory");
@@ -99,7 +99,7 @@ static int tiff_fetch_kept(TiffFile *file, unsigned long long offset, unsigned l
         const unsigned long long run_end = (hole < file->hole_count) ? file->holes[hole].offset : file->file_bytes;
         const unsigned long long held = (hole < file->hole_count) ? file->holes[hole].held_before : file->held;
         const unsigned long long run = ((run_end - at) < (bytes - put)) ? (run_end - at) : (bytes - put);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = file->kept + (at - held), .bytes = (size_t)run);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = file->kept + (at - held), .bytes = (embed_word)run);
         put += run;
         at += run;
     }
@@ -118,7 +118,7 @@ int tiff_fetch(TiffFile *file, unsigned long long offset, unsigned long long byt
     }
     if (file->image != NULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = file->image + offset, .bytes = (size_t)bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = file->image + offset, .bytes = (embed_word)bytes);
         return file->reason == NULL;
     }
     if (file->kept != NULL)
@@ -265,7 +265,7 @@ int tiff_entry_bytes(TiffFile *file, const TiffEntry *entry, unsigned long long 
     const unsigned int inline_bytes = file->bigtiff ? 8u : 4u;
     if ((file->reason == NULL) && (total <= inline_bytes))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = entry->value, .bytes = (size_t)total);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = entry->value, .bytes = (embed_word)total);
         return file->reason == NULL;
     }
     return tiff_fetch(file, tiff_unpack(file, entry->value, inline_bytes), total, out);
@@ -359,9 +359,8 @@ static int tiff_ifd_find(TiffFile *file, unsigned long long ifd, const unsigned 
     {
         return tiff_fail(file, "an IFD with no tags, or more tags than any image has");
     }
-    unsigned char *const table =
-        (unsigned char *)platform_cell_taken((size_t)(entries * entry_bytes), platform_place_g_program_owner,
-                                             PLATFORM_TIER_TEMPORARY);
+    unsigned char *const table = (unsigned char *)platform_cell_taken(
+        (embed_word)(entries * entry_bytes), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (table == NULL)
     {
         return tiff_fail(file, "out of memory");
@@ -436,8 +435,8 @@ static int tiff_ifd_sub_full(TiffFile *file, unsigned long long ifd, unsigned lo
     for (unsigned long long at = 0ULL; (file->reason == NULL) && (at < entry.count); at += 1ULL)
     {
         unsigned long long kind = 1ULL;
-        if (tiff_ifd_tag(file, offsets[at], 254ULL, &kind_entry) &&
-            tiff_entry_scalar(file, &kind_entry, 0ULL, &kind) && (kind == 0ULL))
+        if (tiff_ifd_tag(file, offsets[at], 254ULL, &kind_entry) && tiff_entry_scalar(file, &kind_entry, 0ULL, &kind) &&
+            (kind == 0ULL))
         {
             *sub = offsets[at];
             break;

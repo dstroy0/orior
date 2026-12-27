@@ -32,7 +32,7 @@ _Static_assert(EXPORT_AT(format) == 0u, "skeleton_export.c: a `when` of 0 is the
 typedef struct
 {
     unsigned int formats;
-    size_t place;
+    embed_word place;
     double least;
     double most;
     const char *text;
@@ -117,7 +117,7 @@ static void export_derive(Reddo2dExportSettings *settings, unsigned int derived)
 }
 
 // the setting at the place `place` of the record, a whole number
-static unsigned int export_whole(const Reddo2dExportSettings *settings, size_t place)
+static unsigned int export_whole(const Reddo2dExportSettings *settings, embed_word place)
 {
     return *(const unsigned int *)(const void *)((const unsigned char *)settings + place);
 }
@@ -289,7 +289,7 @@ static void export_list_put(VerbaLinea *line, const Reddo2dExportSettings *setti
         }
         else
         {
-            mmgr_line_put(line, (const char *)place + ((size_t)at * REDDO2D_SETTING_BYTES));
+            mmgr_line_put(line, (const char *)place + ((embed_word)at * REDDO2D_SETTING_BYTES));
         }
     }
 }
@@ -419,7 +419,7 @@ static int export_color_typed(Reddo2dExportSettings *settings, const char *text,
 }
 
 // The number of the `length` bytes at `word` into `number_out`: 1, or 0 where they are no number alone
-static int export_number_read(const char *word, size_t length, double *number_out)
+static int export_number_read(const char *word, embed_word length, double *number_out)
 {
     char act = '=';
     float number = 0.0f;
@@ -445,18 +445,19 @@ static int export_list_typed(const R2dSkeletonExportCfg *args, const ExportRow *
     double numbers[REDDO2D_PACK_SCALES] = {0.0};
     char texts[REDDO2D_PACK_SCALES][REDDO2D_SETTING_BYTES] = {{0}};
     unsigned int count = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     int more = 1;
     while (more && (count < REDDO2D_PACK_SCALES))
     {
-        const size_t left = args->length - at;
-        const size_t blanks =
+        const embed_word left = args->length - at;
+        const embed_word blanks =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = args->text + at, .cap = left, .other = " ");
         const char *const member = args->text + at + blanks;
-        const size_t whole =
+        const embed_word whole =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = member, .cap = left - blanks, .other = ",");
         // a member ends at its last blank, and a name of a file has none in it
-        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = member, .cap = whole, .other = " ");
+        const embed_word length =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = member, .cap = whole, .other = " ");
         if (row->form == R2D_SKELETON_EXPORT_NUMBERS)
         {
             if (!export_number_read(member, length, &numbers[count]) || (numbers[count] < row->least) ||

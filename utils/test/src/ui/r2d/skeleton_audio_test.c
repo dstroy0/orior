@@ -108,7 +108,7 @@ int program_main(int argument_count, char **argument_values)
     (void)pool_made(POOL_BYTES);
     cli_check_folder("skeleton_audio", s_root);
     silence_written("step.wav");
-    const size_t before = mmgr_owner_in_use(g_r2d_owner);
+    const embed_word before = mmgr_owner_in_use(g_r2d_owner);
     unsigned int line = 0u;
     unsigned int step = 0u;
     const unsigned int read =
@@ -124,7 +124,7 @@ int program_main(int argument_count, char **argument_values)
         cli_check(played(0u, 5u) == 2u, "a key between two frames starts its sound with the frame before it");
         cli_check((played(1u, 0u) == 0u) && (played(2u, 5u) == 0u),
                   "a file that is not there and an event with no path start nothing");
-        const size_t banked = mmgr_owner_in_use(g_r2d_owner);
+        const embed_word banked = mmgr_owner_in_use(g_r2d_owner);
         animation_read(0u);
         cli_check((mmgr_owner_in_use(g_r2d_owner) == banked) && (played(0u, 0u) == 1u),
                   "a second read of the same files keeps the sounds");

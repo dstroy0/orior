@@ -413,7 +413,7 @@ int complain(const char *what)
 
 } // namespace
 
-extern "C" int renyi_cuda_available(char *text, size_t text_size)
+extern "C" int renyi_cuda_available(char *text, embed_word text_size)
 {
     // the device answers where the pool of the device comes from the system
     if (!platform_device_storage_taken())
@@ -431,10 +431,10 @@ extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 d
                                 embed_u64 *byte_window, embed_u64 *word_window, embed_u64 *leading_zero,
                                 unsigned char *wide_window)
 {
-    const size_t byte_bytes = (size_t)BYTE_WINDOWS * BYTE_BINS * sizeof(unsigned long long);
-    const size_t word_bytes = (size_t)WORD_WINDOWS * WORD_BINS * sizeof(unsigned long long);
-    const size_t zero_bytes = 257u * sizeof(unsigned long long);
-    const size_t wide_bytes = (size_t)1u << 32;
+    const embed_word byte_bytes = (embed_word)BYTE_WINDOWS * BYTE_BINS * sizeof(unsigned long long);
+    const embed_word word_bytes = (embed_word)WORD_WINDOWS * WORD_BINS * sizeof(unsigned long long);
+    const embed_word zero_bytes = 257u * sizeof(unsigned long long);
+    const embed_word wide_bytes = (embed_word)1u << 32;
 
     unsigned long long *device_byte = nullptr;
     unsigned long long *device_word = nullptr;
@@ -485,9 +485,9 @@ extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 d
 
     // Read back into scratch and add, because the contract says these counters accumulate. The scratch is a cell of
     // the temporary tier of the host pool, which the call gives back before it returns
-    unsigned long long *const scratch = (unsigned long long *)platform_cell_taken(
-        (size_t)WORD_WINDOWS * WORD_BINS * sizeof(unsigned long long), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const scratch =
+        (unsigned long long *)platform_cell_taken((embed_word)WORD_WINDOWS * WORD_BINS * sizeof(unsigned long long),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (scratch == nullptr)
     {
         platform_device_given(device_wide, platform_place_g_program_owner);
@@ -498,19 +498,19 @@ extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 d
     }
 
     (void)platform_device_crossed_out(scratch, device_byte, byte_bytes);
-    for (size_t slot = 0u; slot < ((size_t)BYTE_WINDOWS * BYTE_BINS); slot += 1u)
+    for (embed_word slot = 0u; slot < ((embed_word)BYTE_WINDOWS * BYTE_BINS); slot += 1u)
     {
         byte_window[slot] += (embed_u64)scratch[slot];
     }
 
     (void)platform_device_crossed_out(scratch, device_word, word_bytes);
-    for (size_t slot = 0u; slot < ((size_t)WORD_WINDOWS * WORD_BINS); slot += 1u)
+    for (embed_word slot = 0u; slot < ((embed_word)WORD_WINDOWS * WORD_BINS); slot += 1u)
     {
         word_window[slot] += (embed_u64)scratch[slot];
     }
 
     (void)platform_device_crossed_out(scratch, device_zero, zero_bytes);
-    for (size_t slot = 0u; slot < 257u; slot += 1u)
+    for (embed_word slot = 0u; slot < 257u; slot += 1u)
     {
         leading_zero[slot] += (embed_u64)scratch[slot];
     }

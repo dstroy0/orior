@@ -413,9 +413,9 @@ Position r2d_text_end(const R2dTextCfg *args)
         ends = line.stop == args->length;
         breaks += ends ? 0ULL : 1ULL;
     }
-    // the last line of a write lies inside its text, which fits a size_t
+    // the last line of a write lies inside its text, which fits an embed_word
     const unsigned long long units = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = args->text + last,
-                                                .size = (size_t)(args->length - last));
+                                                .size = (embed_word)(args->length - last));
     return (Position){args->from.line + breaks, ((breaks == 0ULL) ? args->from.col : 0ULL) + units};
 }
 
@@ -448,7 +448,7 @@ static int text_taken_read(TextFile *file, const FilePageEdit *edits, unsigned l
                            unsigned long long *ends)
 {
     FilePageRange *const ranges =
-        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(FilePageRange), g_r2d_owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(FilePageRange), g_r2d_owner);
     if (ranges == NULL)
     {
         return 0;
@@ -503,7 +503,7 @@ static unsigned int text_step_type(unsigned int drag)
 static int text_edits_put(TextFile *file, const FilePageEdit *edits, unsigned long long count, unsigned int drag)
 {
     unsigned long long *const ends =
-        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(unsigned long long), g_r2d_owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(unsigned long long), g_r2d_owner);
     if (ends == NULL)
     {
         return 0;
@@ -575,12 +575,13 @@ static int text_span_put(TextFile *file, Position *from, Position *to, const cha
         head = EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = old, .at = from->col, .size = first.stop);
         tail =
             last + EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = old + last, .at = to->col, .size = rest);
-        from->col = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = old, .size = (size_t)head);
-        to->col = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = old + last, .size = (size_t)(tail - last));
+        from->col = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = old, .size = (embed_word)head);
+        to->col =
+            EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = old + last, .size = (embed_word)(tail - last));
         whole = head <= tail;
     }
     const unsigned long long size = whole ? (head + length + (bytes - tail)) : 0ULL;
-    char *const cell = whole ? g_platform_guard->temporary_buf_alloc((size_t)size + 1u, g_r2d_owner) : NULL;
+    char *const cell = whole ? g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, g_r2d_owner) : NULL;
     if (cell != NULL)
     {
         VerbaLinea out = mmgr_line_over(cell, size + 1ULL);
@@ -698,7 +699,7 @@ int r2d_text_placed(const R2dTextCfg *args)
         // a line of a read is below FILE_PAGE_READ_TEXT bytes
         const unsigned long long units =
             reads ? EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = line.text + line.start[0],
-                               .size = (size_t)line.length[0])
+                               .size = (embed_word)line.length[0])
                   : 0ULL;
         place.col = (place.col < units) ? place.col : units;
         EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &line);

@@ -132,11 +132,11 @@ int krs_word_written(const Word *word, const KrsForm *form, unsigned int *order)
 // where the text does not fit or has a place that no parameter names. It is 0 where the text leaves a place that the
 // word reads unwritten
 int krs_text_named(const KrsForm *form, const unsigned int *order, char parameter[][KRS_NAME], unsigned int parameters,
-                   char *written, size_t room)
+                   char *written, embed_word room)
 {
     const unsigned int words = s_ladder_words[form->anchor];
     unsigned int found = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     for (const char *walk = form->text; *walk != '\0';)
     {
         unsigned int place = 0u;
@@ -161,7 +161,7 @@ int krs_text_named(const KrsForm *form, const unsigned int *order, char paramete
             mmgr_line_put(&formed_line_1, parameter[named]);
             mmgr_line_put(&formed_line_1, "}");
             (void)mmgr_line_finish(&formed_line_1);
-            at += (size_t)(int)formed_line_1.at;
+            at += (embed_word)(int)formed_line_1.at;
             found |= 1u << place;
             walk += length;
             continue;
@@ -221,7 +221,7 @@ int krs_given_written(const char *given, const KrsForm *form, const unsigned int
 }
 
 // the folder `path` lies in, into `folder`, which has room for `room`: "." where it names none
-void krs_folder_of(const char *path, char *folder, size_t room)
+void krs_folder_of(const char *path, char *folder, embed_word room)
 {
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
@@ -239,7 +239,7 @@ void krs_folder_of(const char *path, char *folder, size_t room)
     }
     {
         VerbaLinea buffer_line = mmgr_line_over(folder, room);
-        mmgr_line_put_max(&buffer_line, path, (size_t)((int)(last - path)));
+        mmgr_line_put_max(&buffer_line, path, (embed_word)((int)(last - path)));
         (void)mmgr_line_finish(&buffer_line);
     }
 }

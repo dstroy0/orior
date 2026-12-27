@@ -226,8 +226,8 @@ void fill_digest(const Job &job, Source source, embed_u32 nonce, embed_u8 *diges
 /** @brief Everything one worker counts, merged into one set at the end. */
 struct Counts
 {
-    embed_u64 byte_window[(size_t)BYTE_WINDOWS * BYTE_BINS]; /**< [window][value], 32 by 256. */
-    embed_u64 word_window[(size_t)WORD_WINDOWS * WORD_BINS]; /**< [window][value], 16 by 65536. */
+    embed_u64 byte_window[(embed_word)BYTE_WINDOWS * BYTE_BINS]; /**< [window][value], 32 by 256. */
+    embed_u64 word_window[(embed_word)WORD_WINDOWS * WORD_BINS]; /**< [window][value], 16 by 65536. */
     embed_u64 leading_zero[257]; /**< How many digests carried exactly k leading zero bits. */
 };
 
@@ -237,7 +237,7 @@ struct Counts
  * @param[in] count The sets.
  * @return          The cell, or null where the pool cannot meet it [RETURNS OWNERSHIP].
  */
-Counts *counts_taken(size_t count)
+Counts *counts_taken(embed_word count)
 {
     return (Counts *)platform_cell_cleared(count, sizeof(Counts), platform_place_g_program_owner,
                                            PLATFORM_TIER_TEMPORARY);
@@ -324,13 +324,13 @@ void count_range(const Job &job, Source source, embed_u64 first, embed_u64 count
             // Byte-aligned: a whole-byte read, with no bit walk.
             for (unsigned window = 0u; window < BYTE_WINDOWS; window += 1u)
             {
-                counts->byte_window[((size_t)window * BYTE_BINS) + digest[window]] += 1u;
+                counts->byte_window[((embed_word)window * BYTE_BINS) + digest[window]] += 1u;
             }
 
             for (unsigned window = 0u; window < WORD_WINDOWS; window += 1u)
             {
                 const unsigned value = ((unsigned)digest[window * 2u] << 8) | (unsigned)digest[(window * 2u) + 1u];
-                counts->word_window[((size_t)window * WORD_BINS) + value] += 1u;
+                counts->word_window[((embed_word)window * WORD_BINS) + value] += 1u;
             }
         }
         else
@@ -338,13 +338,13 @@ void count_range(const Job &job, Source source, embed_u64 first, embed_u64 count
             for (unsigned window = 0u; window < BYTE_WINDOWS; window += 1u)
             {
                 const unsigned value = extract_bits(digest, (window * 8u) + phase, 8u);
-                counts->byte_window[((size_t)window * BYTE_BINS) + value] += 1u;
+                counts->byte_window[((embed_word)window * BYTE_BINS) + value] += 1u;
             }
 
             for (unsigned window = 0u; window < WORD_WINDOWS; window += 1u)
             {
                 const unsigned value = extract_bits(digest, (window * 16u) + phase, 16u);
-                counts->word_window[((size_t)window * WORD_BINS) + value] += 1u;
+                counts->word_window[((embed_word)window * WORD_BINS) + value] += 1u;
             }
         }
 
@@ -377,8 +377,8 @@ struct CountShares
 struct FlowShares
 {
     const unsigned char *wide_window; /**< One counter to each 32-bit value [BORROWS]. */
-    size_t block_count;               /**< The blocks of the window. */
-    size_t block_span;                /**< The counters of each block. */
+    embed_word block_count;           /**< The blocks of the window. */
+    embed_word block_span;            /**< The counters of each block. */
     embed_u64 *joint_by_direction;    /**< The joint sum of each of the 32 directions [BORROWS]. */
     unsigned flow_workers;            /**< The seats, which step the directions. */
 };
@@ -431,14 +431,14 @@ long double deficit_term(const Order &order, long double deviation, int is_empty
  *       expm1. Thus a deviation of 1e-5 does not have to survive an addition to one and a
  *       subtraction again. The difference of two logarithms loses the answer.
  */
-double deficit_at(const embed_u64 *counts, size_t bins, embed_u64 total, const Order &order)
+double deficit_at(const embed_u64 *counts, embed_word bins, embed_u64 total, const Order &order)
 {
     const double mean = (double)total / (double)bins;
 
     if (order.is_support != 0)
     {
-        size_t occupied = 0u;
-        for (size_t bin = 0u; bin < bins; bin += 1u)
+        embed_word occupied = 0u;
+        for (embed_word bin = 0u; bin < bins; bin += 1u)
         {
             occupied += (counts[bin] != 0u) ? 1u : 0u;
         }
@@ -448,7 +448,7 @@ double deficit_at(const embed_u64 *counts, size_t bins, embed_u64 total, const O
     if (order.is_peak != 0)
     {
         embed_u64 largest = 0u;
-        for (size_t bin = 0u; bin < bins; bin += 1u)
+        for (embed_word bin = 0u; bin < bins; bin += 1u)
         {
             largest = (counts[bin] > largest) ? counts[bin] : largest;
         }
@@ -456,7 +456,7 @@ double deficit_at(const embed_u64 *counts, size_t bins, embed_u64 total, const O
     }
 
     long double accumulated = 0.0L;
-    for (size_t bin = 0u; bin < bins; bin += 1u)
+    for (embed_word bin = 0u; bin < bins; bin += 1u)
     {
         const long double deviation = ((long double)counts[bin] - (long double)mean) / (long double)mean;
         accumulated += deficit_term(order, deviation, (counts[bin] == 0u) ? 1 : 0);
@@ -481,7 +481,7 @@ double deficit_at(const embed_u64 *counts, size_t bins, embed_u64 total, const O
  * @note This is the linearization, valid where the mean bin count is far above one. The variance
  *       of the relative deviation is exactly (r-1)/d for a multinomial. Thus the function fits nothing.
  */
-double predicted_deficit(size_t bins, embed_u64 total, const Order &order)
+double predicted_deficit(embed_word bins, embed_u64 total, const Order &order)
 {
     const double variance = ((double)bins - 1.0) / (double)total;
 
@@ -523,7 +523,7 @@ double predicted_deficit(size_t bins, embed_u64 total, const Order &order)
  *       this program. At mean one, the moments are the Bell numbers. That is a useful fact, but the
  *       function does not assume it.
  */
-double predicted_deficit_sparse(size_t bins, embed_u64 total, const Order &order)
+double predicted_deficit_sparse(embed_word bins, embed_u64 total, const Order &order)
 {
     const double mean = (double)total / (double)bins;
     // Enough terms that the tail left out is far below the smallest quantity read off this sum.
@@ -662,36 +662,37 @@ int wide_same(const WideSum *left, const WideSum *right)
 /** @brief The shares of the seats of one stage of walsh_transform. */
 struct WalshShares
 {
-    embed_i32 *values;  /**< The values that the stage transforms in place [BORROWS]. */
-    size_t butterflies; /**< The butterflies of the stage. */
-    size_t span;        /**< The distance between the two values of a butterfly. */
-    unsigned stage;     /**< The stage, from 0. */
-    unsigned movers;    /**< The seats, which split the butterflies. */
+    embed_i32 *values;      /**< The values that the stage transforms in place [BORROWS]. */
+    embed_word butterflies; /**< The butterflies of the stage. */
+    embed_word span;        /**< The distance between the two values of a butterfly. */
+    unsigned stage;         /**< The stage, from 0. */
+    unsigned movers;        /**< The seats, which split the butterflies. */
 };
 
-void walsh_transform(embed_i32 *values, size_t span_total, unsigned stages, unsigned workers)
+void walsh_transform(embed_i32 *values, embed_word span_total, unsigned stages, unsigned workers)
 {
-    const size_t butterflies = span_total / 2u;
+    const embed_word butterflies = span_total / 2u;
     const unsigned movers = workers;
 
     for (unsigned stage = 0u; stage < stages; stage += 1u)
     {
-        WalshShares shares = {values, butterflies, (size_t)1u << stage, stage, movers};
+        WalshShares shares = {values, butterflies, (embed_word)1u << stage, stage, movers};
 
         bench_jobs_run(
             [](void *context, unsigned slice) {
                 const WalshShares *const walsh = (const WalshShares *)context;
-                const size_t butterflies = walsh->butterflies;
-                const size_t span = walsh->span;
+                const embed_word butterflies = walsh->butterflies;
+                const embed_word span = walsh->span;
                 const unsigned stage = walsh->stage;
                 const unsigned workers = walsh->movers;
                 embed_i32 *const values = walsh->values;
-                const size_t first = (butterflies / workers) * slice;
-                const size_t last = (slice + 1u == workers) ? butterflies : ((butterflies / workers) * (slice + 1u));
+                const embed_word first = (butterflies / workers) * slice;
+                const embed_word last =
+                    (slice + 1u == workers) ? butterflies : ((butterflies / workers) * (slice + 1u));
 
-                for (size_t step = first; step < last; step += 1u)
+                for (embed_word step = first; step < last; step += 1u)
                 {
-                    const size_t low = ((step >> stage) << (stage + 1u)) | (step & (span - 1u));
+                    const embed_word low = ((step >> stage) << (stage + 1u)) | (step & (span - 1u));
                     const embed_i32 left = values[low];
                     const embed_i32 right = values[low + span];
                     values[low] = left + right;
@@ -720,12 +721,11 @@ void walsh_transform(embed_i32 *values, size_t span_total, unsigned stages, unsi
  */
 int walsh_transform_self_test(unsigned workers, unsigned stages)
 {
-    const size_t span_total = (size_t)1u << stages;
+    const embed_word span_total = (embed_word)1u << stages;
 
     // the values of the test, in a cell of the temporary tier that the test gives back before it returns
-    embed_i32 *const values =
-        (embed_i32 *)platform_cell_cleared(span_total, sizeof(embed_i32), platform_place_g_program_owner,
-                                           PLATFORM_TIER_TEMPORARY);
+    embed_i32 *const values = (embed_i32 *)platform_cell_cleared(
+        span_total, sizeof(embed_i32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (values == nullptr)
     {
         mmgr_line_put(platform_line_out(), "  [!] self test: the pool cannot meet 2^");
@@ -736,7 +736,7 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
     embed_u64 marked = 0u;
-    for (size_t at = 0u; at < span_total; at += 1u)
+    for (embed_word at = 0u; at < span_total; at += 1u)
     {
         values[at] = ((table_draw_next(&generator) & 3u) == 0u) ? 1 : 0;
         marked += (embed_u64)values[at];
@@ -760,7 +760,7 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
     // hold it.
     WideSum energy = {0u, 0u};
     embed_i64 largest = 0;
-    for (size_t mask = 0u; mask < span_total; mask += 1u)
+    for (embed_word mask = 0u; mask < span_total; mask += 1u)
     {
         const embed_i64 here = (embed_i64)values[mask];
         const embed_i64 size = (here < 0) ? -here : here;
@@ -769,7 +769,7 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
     }
 
     WideSum expected = {0u, 0u};
-    for (size_t step = 0u; step < span_total; step += 1u)
+    for (embed_word step = 0u; step < span_total; step += 1u)
     {
         wide_add(&expected, marked);
     }
@@ -791,7 +791,7 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
     return 1;
 }
 
-void report_full_spectrum(const unsigned char *wide_window, size_t bins, embed_u64 hole_total, unsigned workers)
+void report_full_spectrum(const unsigned char *wide_window, embed_word bins, embed_u64 hole_total, unsigned workers)
 {
     const embed_u64 wanted = (embed_u64)bins * sizeof(embed_i32);
     const embed_u64 budget = bench_memory_budget();
@@ -842,9 +842,8 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, embed_u
     mmgr_line_put(platform_line_out(), "\n");
 
     // the spectrum, in a cell of the temporary tier that the pass gives back before it returns
-    embed_i32 *const spectrum = (embed_i32 *)platform_cell_taken((unsigned long long)bins * sizeof(embed_i32),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
+    embed_i32 *const spectrum = (embed_i32 *)platform_cell_taken(
+        (unsigned long long)bins * sizeof(embed_i32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (spectrum == nullptr)
     {
         mmgr_line_put(platform_line_out(), "\n  [!] the allocation failed, so this pass is skipped.\n");
@@ -872,7 +871,7 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, embed_u
     mmgr_line_put_right(platform_line_out(), (mark_holes != 0) ? "the holes" : "the reached", 14u);
     mmgr_line_put(platform_line_out(), "\n");
 
-    for (size_t value = 0u; value < bins; value += 1u)
+    for (embed_word value = 0u; value < bins; value += 1u)
     {
         const int is_hole = (wide_window[value] == 0u) ? 1 : 0;
         spectrum[value] = ((mark_holes != 0) == (is_hole != 0)) ? 1 : 0;
@@ -882,7 +881,7 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, embed_u
     // transform. A wrong answer that is not deterministic is a race or bad memory, and not wrong
     // arithmetic.
     embed_u64 filled = 0u;
-    for (size_t value = 0u; value < bins; value += 1u)
+    for (embed_word value = 0u; value < bins; value += 1u)
     {
         filled += (embed_u64)spectrum[value];
     }
@@ -908,7 +907,7 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, embed_u
     // bits only by a factor of one and a half, and does not fit once the marked count is larger.
     WideSum energy = {0u, 0u};
     embed_i64 largest_seen = 0;
-    for (size_t mask = 0u; mask < bins; mask += 1u)
+    for (embed_word mask = 0u; mask < bins; mask += 1u)
     {
         const embed_i64 here = (embed_i64)spectrum[mask];
         const embed_i64 size = (here < 0) ? -here : here;
@@ -919,7 +918,7 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, embed_u
     // The length times the marked count, formed by repeated addition into the same wide type. Thus
     // the comparison is between two values built the same way, and neither can wrap past the other.
     WideSum expected_energy = {0u, 0u};
-    for (size_t step = 0u; step < bins; step += 1u)
+    for (embed_word step = 0u; step < bins; step += 1u)
     {
         wide_add(&expected_energy, marked);
     }
@@ -958,11 +957,11 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, embed_u
     const double deviation = arith_root(subset * (population - subset) / (population - 1.0));
 
     double worst = 0.0;
-    size_t worst_mask = 0u;
+    embed_word worst_mask = 0u;
     embed_u64 beyond_five = 0u;
     embed_u64 beyond_six = 0u;
 
-    for (size_t mask = 1u; mask < bins; mask += 1u)
+    for (embed_word mask = 1u; mask < bins; mask += 1u)
     {
         const double score = arith_abs((double)spectrum[mask]) / deviation;
         beyond_five += (score > 5.0) ? 1u : 0u;
@@ -1033,7 +1032,7 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, embed_u
  * @param[in] bins    Bins per window.
  * @param[in] total   Domain size.
  */
-void report_family(const char *title, const embed_u64 *counts, unsigned windows, size_t bins, embed_u64 total)
+void report_family(const char *title, const embed_u64 *counts, unsigned windows, embed_word bins, embed_u64 total)
 {
     const double mean = (double)total / (double)bins;
     // The linearized prediction is an expansion in the relative deviation, which is not small once
@@ -1093,7 +1092,7 @@ void report_family(const char *title, const embed_u64 *counts, unsigned windows,
 
         for (unsigned window = 0u; window < windows; window += 1u)
         {
-            per_window[window] = deficit_at(&counts[(size_t)window * bins], bins, total, order);
+            per_window[window] = deficit_at(&counts[(embed_word)window * bins], bins, total, order);
             sum += per_window[window];
         }
 
@@ -1202,7 +1201,7 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
 
     if (wide_window != nullptr)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (void *)wide_window, .bytes = (size_t)1u << 32, .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (void *)wide_window, .bytes = (embed_word)1u << 32, .val = 0);
     }
 
     // the counts of every worker merged, in a cell of the temporary tier that the run gives back before it returns
@@ -1270,11 +1269,11 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
 
         for (unsigned worker = 0u; worker < counters; worker += 1u)
         {
-            for (size_t slot = 0u; slot < (size_t)BYTE_WINDOWS * BYTE_BINS; slot += 1u)
+            for (embed_word slot = 0u; slot < (embed_word)BYTE_WINDOWS * BYTE_BINS; slot += 1u)
             {
                 merged.byte_window[slot] += parts[worker].byte_window[slot];
             }
-            for (size_t slot = 0u; slot < (size_t)WORD_WINDOWS * WORD_BINS; slot += 1u)
+            for (embed_word slot = 0u; slot < (embed_word)WORD_WINDOWS * WORD_BINS; slot += 1u)
             {
                 merged.word_window[slot] += parts[worker].word_window[slot];
             }
@@ -1295,7 +1294,7 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
     {
         // The 32-bit window over a 2^32 domain is the only place where a bin can be empty. For that
         // reason alone, it is worth the four gigabytes that it costs.
-        const size_t bins = (size_t)1u << 32;
+        const embed_word bins = (embed_word)1u << 32;
         // One pass over four gigabytes reduces the whole window to how many bins carry each count.
         // Counts here are Poisson about a mean of one. Thus only about a dozen distinct values ever
         // occur, and every statistic below is a sum over those, and not over the bins. A scan of
@@ -1303,7 +1302,7 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
         // to produce the same numbers.
         const unsigned spectrum_span = 256u;
         embed_u64 spectrum[256] = {0u};
-        for (size_t bin = 0u; bin < bins; bin += 1u)
+        for (embed_word bin = 0u; bin < bins; bin += 1u)
         {
             const unsigned count = wide_window[bin];
             spectrum[(count < (spectrum_span - 1u)) ? count : (spectrum_span - 1u)] += 1u;
@@ -1393,11 +1392,11 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
         mmgr_line_put(platform_line_out(), " ");
         mmgr_line_put_right(platform_line_out(), "------------", 12u);
         mmgr_line_put(platform_line_out(), "\n");
-        size_t occupied = 0u;
+        embed_word occupied = 0u;
         embed_u64 largest = 0u;
         for (unsigned count = 1u; count < spectrum_span; count += 1u)
         {
-            occupied += (size_t)spectrum[count];
+            occupied += (embed_word)spectrum[count];
             largest = (spectrum[count] != 0u) ? (embed_u64)count : largest;
         }
 
@@ -1474,11 +1473,11 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
             const unsigned PAIR_RIGHT[6] = {1u, 2u, 3u, 2u, 3u, 3u};
 
             // the counts of each pair of bytes, static for their size; one run reads them at a time
-            static embed_i64 pair_counts[(size_t)6u * 65536u];
+            static embed_i64 pair_counts[(embed_word)6u * 65536u];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = pair_counts, .bytes = sizeof(pair_counts), .val = 0);
             embed_u64 hole_total = 0u;
 
-            for (size_t bin = 0u; bin < bins; bin += 1u)
+            for (embed_word bin = 0u; bin < bins; bin += 1u)
             {
                 if (wide_window[bin] != 0u)
                 {
@@ -1490,7 +1489,7 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
                 for (unsigned pair = 0u; pair < PAIR_COUNT; pair += 1u)
                 {
                     const unsigned key = (byte[PAIR_LEFT[pair]] << 8) | byte[PAIR_RIGHT[pair]];
-                    pair_counts[((size_t)pair * PAIR_BINS) + key] += 1;
+                    pair_counts[((embed_word)pair * PAIR_BINS) + key] += 1;
                 }
             }
 
@@ -1508,7 +1507,7 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
 
             for (unsigned pair = 0u; pair < PAIR_COUNT; pair += 1u)
             {
-                embed_i64 *const row = &pair_counts[(size_t)pair * PAIR_BINS];
+                embed_i64 *const row = &pair_counts[(embed_word)pair * PAIR_BINS];
                 // Fast Walsh-Hadamard in place. Afterwards row[m] is the sum over values of the
                 // hole indicator times minus one to the parity of value and m.
                 for (unsigned span = 1u; span < PAIR_BINS; span <<= 1)
@@ -1605,7 +1604,7 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
                 embed_u32 first_holes[8];
                 unsigned first_seen = 0u;
 
-                for (size_t bin = 0u; bin < bins; bin += 1u)
+                for (embed_word bin = 0u; bin < bins; bin += 1u)
                 {
                     const int is_hole = (wide_window[bin] == 0u) ? 1 : 0;
 
@@ -1738,8 +1737,8 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
             // -------------------------------------------------------------------------------
             {
                 const unsigned BLOCK_BITS = 16u;
-                const size_t block_span = (size_t)1u << BLOCK_BITS;
-                const size_t block_count = bins >> BLOCK_BITS;
+                const embed_word block_span = (embed_word)1u << BLOCK_BITS;
+                const embed_word block_count = bins >> BLOCK_BITS;
 
                 double mean_count = 0.0;
                 double mean_square = 0.0;
@@ -1800,23 +1799,24 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
                         [](void *context, unsigned slice) {
                             const FlowShares *const flow = (const FlowShares *)context;
                             const unsigned char *const wide_window = flow->wide_window;
-                            const size_t block_count = flow->block_count;
-                            const size_t block_span = flow->block_span;
+                            const embed_word block_count = flow->block_count;
+                            const embed_word block_span = flow->block_span;
                             for (unsigned bit = slice; bit < 32u; bit += flow->flow_workers)
                             {
                                 const embed_u64 direction = (embed_u64)1u << bit;
                                 embed_u64 joint = 0u;
 
-                                for (size_t block = 0u; block < block_count; block += 1u)
+                                for (embed_word block = 0u; block < block_count; block += 1u)
                                 {
-                                    const size_t partner =
+                                    const embed_word partner =
                                         (bit < BLOCK_BITS) ? block : (block ^ (direction >> BLOCK_BITS));
-                                    const size_t left_base = block << BLOCK_BITS;
-                                    const size_t right_base = partner << BLOCK_BITS;
+                                    const embed_word left_base = block << BLOCK_BITS;
+                                    const embed_word right_base = partner << BLOCK_BITS;
 
-                                    for (size_t offset = 0u; offset < block_span; offset += 1u)
+                                    for (embed_word offset = 0u; offset < block_span; offset += 1u)
                                     {
-                                        const size_t mate = (bit < BLOCK_BITS) ? (offset ^ (size_t)direction) : offset;
+                                        const embed_word mate =
+                                            (bit < BLOCK_BITS) ? (offset ^ (embed_word)direction) : offset;
                                         joint += (embed_u64)wide_window[left_base + offset] *
                                                  (embed_u64)wide_window[right_base + mate];
                                     }
@@ -2090,8 +2090,8 @@ int program_main(int argc, char **argv)
     {
         const char *const supplied = argv[7];
         // the length of the supplied header, with no bound but its terminator
-        const size_t given = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = supplied, .cap = ~(size_t)0);
-        if (given != ((size_t)BITCOIN_HEADER_BYTES * 2u))
+        const embed_word given = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = supplied, .cap = ~(embed_word)0);
+        if (given != ((embed_word)BITCOIN_HEADER_BYTES * 2u))
         {
             mmgr_line_put(platform_line_out(), "\n  [!] a supplied header must be exactly ");
             mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(BITCOIN_HEADER_BYTES * 2u), 1u);
@@ -2146,8 +2146,7 @@ int program_main(int argc, char **argv)
     {
         // 2^30 words, four byte counters to each word, one counter to each 32-bit value
         wide_window = (embed_atomic_u32 *)platform_cell_taken((unsigned long long)sizeof(embed_atomic_u32) << 30u,
-                                                              platform_place_g_program_owner,
-                                                              PLATFORM_TIER_TEMPORARY);
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (wide_window == nullptr)
         {
             mmgr_line_put(platform_line_out(), "\n  [!] four gigabytes unavailable, the 32-bit window is skipped\n");

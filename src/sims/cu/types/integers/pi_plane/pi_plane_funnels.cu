@@ -65,9 +65,9 @@ int plane_blind(SimResults *results, const PlaneRings *sizes, unsigned long long
     VerbaLinea answer = mmgr_line_over(text, sizeof(text));
     for (unsigned int pair = 0u; ok && (pair < pairs); pair += 1u)
     {
-        const size_t from = (size_t)(seen + ((first + pair) * block));
+        const embed_word from = (embed_word)(seen + ((first + pair) * block));
         const unsigned char *const mine = &all[from];
-        plane_shuffle(mine, (size_t)block, 7919u + first + pair, other);
+        plane_shuffle(mine, (embed_word)block, 7919u + first + pair, other);
         const int pi_first =
             balanced ? (sides[pair] != 0u) : ((sim_draw(PLANE_KEY ^ 0x424C494E44ULL, first + pair) & 1ULL) == 0ULL);
         char number[24];
@@ -125,20 +125,20 @@ static const char *const s_plane_funnel_names[PLANE_FUNNEL_READINGS] = {
 typedef struct
 {
     PlaneBar bar[PLANE_RINGS_MAX];
-    size_t count;
+    embed_word count;
 } PlaneBars;
 
 // the first bit of each ring
 static void plane_ring_starts(const PlaneRings *rings, unsigned long long *starts)
 {
     starts[0] = 0ULL;
-    for (size_t ring = 1u; ring < rings->count; ring += 1u)
+    for (embed_word ring = 1u; ring < rings->count; ring += 1u)
     {
         starts[ring] = starts[ring - 1u] + rings->size[ring - 1u];
     }
 }
 
-static void plane_bar_put(PlaneBars *bars, size_t ring, unsigned long long first, unsigned long long last)
+static void plane_bar_put(PlaneBars *bars, embed_word ring, unsigned long long first, unsigned long long last)
 {
     bars->bar[bars->count].ring = ring;
     bars->bar[bars->count].first = first;
@@ -148,7 +148,7 @@ static void plane_bar_put(PlaneBars *bars, size_t ring, unsigned long long first
 
 // the bars of the funnel whose mouth is cells first to last of the ring
 static void plane_funnel_trace(const PlaneRings *rings, const unsigned long long *starts, const unsigned char *bits,
-                               size_t ring, unsigned long long first, unsigned long long last, PlaneBars *bars)
+                               embed_word ring, unsigned long long first, unsigned long long last, PlaneBars *bars)
 {
     const unsigned char bit = bits[starts[ring] + first];
     bars->count = 0u;
@@ -215,7 +215,7 @@ static unsigned long long plane_funnel_fit(const PlaneRings *rings, const PlaneB
 }
 
 // the last ring that holds a funnel's mouth
-static size_t plane_last_mouth(const PlaneRings *rings)
+static embed_word plane_last_mouth(const PlaneRings *rings)
 {
     return ((rings->count - 1u) < PLANE_FUNNEL_MOUTH_LAST) ? (rings->count - 1u) : PLANE_FUNNEL_MOUTH_LAST;
 }
@@ -240,8 +240,8 @@ static PlaneFunnelMeasurement plane_funnel_read(const PlaneRings *rings, const u
     unsigned long long fit = 0ULL;
     unsigned long long triples = 0ULL;
     PlaneBars bars;
-    const size_t last_mouth = plane_last_mouth(rings);
-    for (size_t ring = 1u; ring <= last_mouth; ring += 1u)
+    const embed_word last_mouth = plane_last_mouth(rings);
+    for (embed_word ring = 1u; ring <= last_mouth; ring += 1u)
     {
         const unsigned char *const cells = bits + starts[ring];
         unsigned long long place = 0ULL;
@@ -252,7 +252,7 @@ static PlaneFunnelMeasurement plane_funnel_read(const PlaneRings *rings, const u
             {
                 plane_funnel_trace(rings, starts, bits, ring, place, end, &bars);
                 measurement.value[0] += bars.count - 1u;
-                for (size_t bar = 0u; bar + 2u < bars.count; bar += 1u)
+                for (embed_word bar = 0u; bar + 2u < bars.count; bar += 1u)
                 {
                     if (bars.bar[bar].last > bars.bar[bar].first)
                     {
@@ -276,11 +276,11 @@ static int plane_funnel_picture(const PlaneRings *rings, const unsigned char *bi
     plane_ring_starts(rings, starts);
     const unsigned long long total = plane_ring_total(rings);
     unsigned char *const marked = (unsigned char *)plane_taken(total, 1u, 1);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = marked, .bytes = (size_t)total, .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = marked, .bytes = (embed_word)total, .val = 0u);
     PlaneBars bars;
     bars.count = 0u;
-    const size_t last_mouth = plane_last_mouth(rings);
-    for (size_t ring = 1u; ring <= last_mouth; ring += 1u)
+    const embed_word last_mouth = plane_last_mouth(rings);
+    for (embed_word ring = 1u; ring <= last_mouth; ring += 1u)
     {
         const unsigned char *const cells = bits + starts[ring];
         unsigned long long place = 0ULL;
@@ -294,12 +294,12 @@ static int plane_funnel_picture(const PlaneRings *rings, const unsigned char *bi
             if ((end + 1ULL >= place + PLANE_FUNNEL_DRAWN_MOUTH) &&
                 (bars.bar[bars.count - 1u].ring + 1u == rings->count))
             {
-                for (size_t at = 0u; at < bars.count; at += 1u)
+                for (embed_word at = 0u; at < bars.count; at += 1u)
                 {
                     const PlaneBar &bar = bars.bar[at];
                     for (unsigned long long cell = bar.first; cell <= bar.last; cell += 1ULL)
                     {
-                        marked[(size_t)(starts[bar.ring] + cell)] = 1u;
+                        marked[(embed_word)(starts[bar.ring] + cell)] = 1u;
                     }
                 }
             }
@@ -309,18 +309,19 @@ static int plane_funnel_picture(const PlaneRings *rings, const unsigned char *bi
     const unsigned long long width = PLANE_RING_UNROLLED_WIDTH;
     const unsigned long long height = rings->count * PLANE_RING_ROW;
     unsigned char *const pixels = (unsigned char *)plane_taken(width * height * 3ULL, 1u, 1);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .bytes = (size_t)(width * height * 3ULL),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .bytes = (embed_word)(width * height * 3ULL),
                .val = PLANE_EMPTY_SHADE);
     unsigned long long *const ones = (unsigned long long *)plane_taken(width, sizeof(unsigned long long), 1);
     unsigned long long *const counted = (unsigned long long *)plane_taken(width, sizeof(unsigned long long), 1);
     unsigned long long *const tinted = (unsigned long long *)plane_taken(width, sizeof(unsigned long long), 1);
-    for (size_t ring = 0u; ring < rings->count; ring += 1u)
+    for (embed_word ring = 0u; ring < rings->count; ring += 1u)
     {
         const unsigned long long size = rings->size[ring];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = (size_t)width * sizeof(unsigned long long), .val = 0u);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = counted, .bytes = (size_t)width * sizeof(unsigned long long),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = ones, .bytes = (embed_word)width * sizeof(unsigned long long),
                    .val = 0u);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = tinted, .bytes = (size_t)width * sizeof(unsigned long long),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = counted, .bytes = (embed_word)width * sizeof(unsigned long long),
+                   .val = 0u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = tinted, .bytes = (embed_word)width * sizeof(unsigned long long),
                    .val = 0u);
         for (unsigned long long place = 0ULL; place < size; place += 1ULL)
         {
@@ -329,9 +330,9 @@ static int plane_funnel_picture(const PlaneRings *rings, const unsigned char *bi
             const unsigned long long to = (reach > (from + 1ULL)) ? reach : (from + 1ULL);
             for (unsigned long long column = from; column < to; column += 1ULL)
             {
-                ones[(size_t)column] += (unsigned long long)bits[starts[ring] + place];
-                counted[(size_t)column] += 1ULL;
-                tinted[(size_t)column] += (unsigned long long)marked[(size_t)(starts[ring] + place)];
+                ones[(embed_word)column] += (unsigned long long)bits[starts[ring] + place];
+                counted[(embed_word)column] += 1ULL;
+                tinted[(embed_word)column] += (unsigned long long)marked[(embed_word)(starts[ring] + place)];
             }
         }
         for (unsigned long long row = 1ULL; row + 1ULL < PLANE_RING_ROW; row += 1ULL)
@@ -339,9 +340,9 @@ static int plane_funnel_picture(const PlaneRings *rings, const unsigned char *bi
             for (unsigned long long column = 0ULL; column < width; column += 1ULL)
             {
                 // the share of ones, scaled to 255, is at max 255, and each tint below stays within a byte
-                const unsigned long long shade = (255ULL * ones[(size_t)column]) / counted[(size_t)column];
-                const int red = tinted[(size_t)column] != 0ULL;
-                const size_t at = (size_t)(((((ring * PLANE_RING_ROW) + row) * width) + column) * 3ULL);
+                const unsigned long long shade = (255ULL * ones[(embed_word)column]) / counted[(embed_word)column];
+                const int red = tinted[(embed_word)column] != 0ULL;
+                const embed_word at = (embed_word)(((((ring * PLANE_RING_ROW) + row) * width) + column) * 3ULL);
                 pixels[at] = (unsigned char)(red ? (110ULL + ((145ULL * shade) / 255ULL)) : shade);
                 pixels[at + 1u] = (unsigned char)(red ? ((150ULL * shade) / 255ULL) : shade);
                 pixels[at + 2u] = pixels[at + 1u];
@@ -375,7 +376,7 @@ static void plane_funnel_blocks(SimResults *results, const PlaneRings *rings, co
     unsigned char *const drawn = (unsigned char *)plane_taken(block, 1u, 1);
     for (unsigned int each = 0u; each < blocks; each += 1u)
     {
-        const unsigned char *const mine = &all[(size_t)(from + (each * block))];
+        const unsigned char *const mine = &all[(embed_word)(from + (each * block))];
         const PlaneFunnelMeasurement measurement = plane_funnel_read(rings, starts, mine);
         for (unsigned int type = 0u; type < PLANE_FUNNEL_READINGS; type += 1u)
         {
@@ -383,7 +384,7 @@ static void plane_funnel_blocks(SimResults *results, const PlaneRings *rings, co
         }
         for (unsigned int draw = 0u; draw < draws; draw += 1u)
         {
-            plane_shuffle(mine, (size_t)block, draw, drawn);
+            plane_shuffle(mine, (embed_word)block, draw, drawn);
             const PlaneFunnelMeasurement drawn_measurement = plane_funnel_read(rings, starts, drawn);
             for (unsigned int type = 0u; type < PLANE_FUNNEL_READINGS; type += 1u)
             {
@@ -454,9 +455,9 @@ int plane_funnels(SimResults *results, const PlaneRings *sizes, unsigned long lo
     int ok = plane_bits(results, (unsigned int)needed, all);
     if (ok)
     {
-        const unsigned char *const mine = &all[(size_t)seen];
+        const unsigned char *const mine = &all[(embed_word)seen];
         unsigned char *const other = (unsigned char *)plane_taken(block, 1u, 1);
-        plane_shuffle(mine, (size_t)block, 7919u, other);
+        plane_shuffle(mine, (embed_word)block, 7919u, other);
         char path[PLATFORM_PATH_BYTES];
         plane_path(path, directory, "/funnels_pi.png", "", "");
         ok = plane_funnel_picture(&rings, mine, path);

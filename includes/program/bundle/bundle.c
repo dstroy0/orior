@@ -64,7 +64,7 @@ EMBED_INLINE void bundle_bytes_written(const BundleCfg *args)
 
 // the flush of an array's line: the `size` bytes of `bytes` put on the end of the file at `context`. 1, or 0 where the
 // file refuses them
-static int bundle_array_flushed(void *context, const char *bytes, size_t size)
+static int bundle_array_flushed(void *context, const char *bytes, embed_word size)
 {
     return EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = (const char *)context, .bytes = bytes,
                       .size = size, .fresh = 0);

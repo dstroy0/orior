@@ -8,11 +8,11 @@
 // the PATH, and it looks for a program beside nvcc. Where it does not find a program, it reports the program by its
 // name. A run starts, the writer writes it and reads it, and the run stops. The run tees the output of a program into
 // itself
-#include "includes/file_defs/qry/writer/qry_member.h"
 #include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/messages/messages.h"
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/develop/tools/tools.c"
+#include "includes/file_defs/qry/writer/qry_member.h"
+#include "includes/text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----
@@ -165,7 +165,7 @@ static unsigned long long piece_given(const QueryProcessPieceCtx *args)
     }
     const unsigned long long left = CLI_UNITY_LENGTH(s_output) - s_output_at;
     const unsigned long long piece = (left < 4ULL) ? left : 4ULL;
-    memor.cpy(&(MemoriaCfg){.dst = args->piece, .src = s_output + s_output_at, .bytes = (size_t)piece});
+    memor.cpy(&(MemoriaCfg){.dst = args->piece, .src = s_output + s_output_at, .bytes = (embed_word)piece});
     s_output_at += piece;
     return piece;
 }

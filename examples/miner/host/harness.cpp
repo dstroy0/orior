@@ -58,11 +58,11 @@ const PublishedHeader PUBLISHED_HEADERS[] = {
  * @param[in]  capacity Bytes at bytes.
  * @return              The bytes written.
  */
-size_t bytes_from_hex(const char *hex, embed_u8 *bytes, size_t capacity)
+embed_word bytes_from_hex(const char *hex, embed_u8 *bytes, embed_word capacity)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hex, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    size_t count = 0u;
-    for (size_t at = 0u; ((at + 1u) < length) && (count < capacity); at += 2u)
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hex, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    embed_word count = 0u;
+    for (embed_word at = 0u; ((at + 1u) < length) && (count < capacity); at += 2u)
     {
         const char pair[3] = {hex[at], hex[at + 1u], '\0'};
         // strtoul returns at most 0xFF for two hex digits. The cast narrows that to one byte and loses nothing.

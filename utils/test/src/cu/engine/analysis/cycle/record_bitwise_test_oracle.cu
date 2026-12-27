@@ -141,34 +141,35 @@ void bitwise_run(BitwiseLoaded *loaded, const unsigned int *atoms, unsigned int 
         if (*host_ran != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_out, .src = host_out,
-                       .bytes = (size_t)count * out_limbs * sizeof(unsigned int));
+                       .bytes = (embed_word)count * out_limbs * sizeof(unsigned int));
         }
         *device_ran = *host_ran;
         return;
     }
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
-    int ok = (platform_device_room_taken((size_t)count * in_limbs * sizeof(unsigned int),
+    int ok = (platform_device_room_taken((embed_word)count * in_limbs * sizeof(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
-             (platform_device_room_taken((size_t)count * out_limbs * sizeof(unsigned int),
+             (platform_device_room_taken((embed_word)count * out_limbs * sizeof(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_record)) &&
-             (platform_device_crossed_into(device_atoms, atoms, (size_t)count * in_limbs * sizeof(unsigned int)));
+             (platform_device_crossed_into(device_atoms, atoms, (embed_word)count * in_limbs * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
             loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
             &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
-        ok = ok &&
-             (platform_device_crossed_out(device_out, device_record, (size_t)count * out_limbs * sizeof(unsigned int)));
+        ok = ok && (platform_device_crossed_out(device_out, device_record,
+                                                (embed_word)count * out_limbs * sizeof(unsigned int)));
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
     platform_device_given(device_record, platform_place_g_program_owner);
     *device_ran = ok;
 }
 
-// raw two's complement bits for one field, in an edge case picked by `pattern`: random bits, zero, all ones (-1), the
-// top bit alone (the max negative), all but the top bit (the max positive), one, or random under a set top bit
+// Raw two's complement bits for one field, in the edge case that `pattern` picks. The first cases are random bits, zero
+// and all ones (-1). Then the top bit alone (the max negative), and all but the top bit (the max positive). The last
+// are one, and random bits under a set top bit
 void bitwise_field_fill(unsigned int *atom, unsigned int offset, unsigned int bits, unsigned int pattern)
 {
     const unsigned int type = pattern % 7u;

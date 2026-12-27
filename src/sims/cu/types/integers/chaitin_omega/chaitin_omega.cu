@@ -8,24 +8,24 @@
 #include "chaitin_omega_internal.h"
 
 // the bytes of one thread's buffers, each rounded to 16
-static EMBED_HOST_DEVICE size_t omega_buffers_bytes(unsigned int tokens, unsigned int token_capacity)
+static EMBED_HOST_DEVICE embed_word omega_buffers_bytes(unsigned int tokens, unsigned int token_capacity)
 {
-    const size_t shorts = (((size_t)token_capacity * 2u) + 15u) & ~(size_t)15u;
-    const size_t token_bytes = (((size_t)tokens * 2u) + 15u) & ~(size_t)15u;
-    const size_t ends = ((((size_t)token_capacity + 1u) * 2u) + 15u) & ~(size_t)15u;
-    const size_t stored_ends = ((((size_t)tokens + 1u) * 2u) + 15u) & ~(size_t)15u;
-    const size_t stack = (((size_t)token_capacity + 1u) + 15u) & ~(size_t)15u;
+    const embed_word shorts = (((embed_word)token_capacity * 2u) + 15u) & ~(embed_word)15u;
+    const embed_word token_bytes = (((embed_word)tokens * 2u) + 15u) & ~(embed_word)15u;
+    const embed_word ends = ((((embed_word)token_capacity + 1u) * 2u) + 15u) & ~(embed_word)15u;
+    const embed_word stored_ends = ((((embed_word)tokens + 1u) * 2u) + 15u) & ~(embed_word)15u;
+    const embed_word stack = (((embed_word)token_capacity + 1u) + 15u) & ~(embed_word)15u;
     return (2u * shorts) + token_bytes + ends + stored_ends + stack;
 }
 
 // the blocks of a launch: OMEGA_THREADS_PER_SM threads on each processor of the device
-static size_t omega_device_blocks(const PlatformDeviceFacts *facts)
+static embed_word omega_device_blocks(const PlatformDeviceFacts *facts)
 {
-    return ((size_t)facts->processors * OMEGA_THREADS_PER_SM) / OMEGA_BLOCK;
+    return ((embed_word)facts->processors * OMEGA_THREADS_PER_SM) / OMEGA_BLOCK;
 }
 
-// The device bytes that omega_device holds at once: the count table, the buffers of every thread of a launch, the
-// passed back hand and the batch. 0 where the device has no facts
+// The device bytes that omega_device holds at once. They are the count table, the buffers of every thread of a launch,
+// the passed back hand and the batch. 0 where the device has no facts
 unsigned long long omega_device_bytes(const OmegaCounts *counts)
 {
     PlatformDeviceFacts facts;
@@ -46,18 +46,18 @@ PLATFORM_DEVICE_KERNEL(omega_kernel, OmegaBatch *batch, const unsigned long long
                        unsigned char *scratch, unsigned long long *hand)
 #if defined(__CUDACC__)
 {
-    const size_t thread = ((size_t)blockIdx.x * blockDim.x) + threadIdx.x;
+    const embed_word thread = ((embed_word)blockIdx.x * blockDim.x) + threadIdx.x;
     unsigned char *base = scratch + (thread * omega_buffers_bytes(tokens, buffer));
-    const size_t shorts = (((size_t)buffer * 2u) + 15u) & ~(size_t)15u;
+    const embed_word shorts = (((embed_word)buffer * 2u) + 15u) & ~(embed_word)15u;
     OmegaBuffers buffers;
     buffers.term = (short *)base;
     buffers.next = (short *)(base + shorts);
     buffers.stored = (short *)(base + (2u * shorts));
-    base += (2u * shorts) + ((((size_t)tokens * 2u) + 15u) & ~(size_t)15u);
+    base += (2u * shorts) + ((((embed_word)tokens * 2u) + 15u) & ~(embed_word)15u);
     buffers.ends = (unsigned short *)base;
-    base += ((((size_t)buffer + 1u) * 2u) + 15u) & ~(size_t)15u;
+    base += ((((embed_word)buffer + 1u) * 2u) + 15u) & ~(embed_word)15u;
     buffers.stored_ends = (unsigned short *)base;
-    base += ((((size_t)tokens + 1u) * 2u) + 15u) & ~(size_t)15u;
+    base += ((((embed_word)tokens + 1u) * 2u) + 15u) & ~(embed_word)15u;
     buffers.stack = base;
     unsigned long long halts = 0ULL;
     unsigned long long steps_key = 0ULL;
@@ -185,10 +185,10 @@ static void omega_hand_settle(const OmegaCounts *counts, unsigned int length, un
 // text is the run's or lives as long as the process (omega_text_read). The jobs go in one cell of the persistent tier
 // at the count of the ledger's lines, which `jobs` names. The caller reads them to the end of its run. The answer is
 // their count [RETURNS OWNERSHIP]
-static size_t omega_ledger_read(const char *path, OmegaLedgerJob **jobs)
+static embed_word omega_ledger_read(const char *path, OmegaLedgerJob **jobs)
 {
     *jobs = NULL;
-    size_t length = 0u;
+    embed_word length = 0u;
     const char *const text = omega_text_read(path, &length);
     if (text == NULL)
     {
@@ -196,9 +196,9 @@ static size_t omega_ledger_read(const char *path, OmegaLedgerJob **jobs)
     }
     OmegaLedgerJob *const read_jobs =
         (OmegaLedgerJob *)omega_taken(omega_text_lines(text, length) + 1u, sizeof(OmegaLedgerJob), 0);
-    size_t count = 0u;
+    embed_word count = 0u;
     char line[1024];
-    size_t at = 0u;
+    embed_word at = 0u;
     while (omega_text_line(text, length, &at, line, sizeof(line)) != 0)
     {
         OmegaLedgerJob job;
@@ -206,7 +206,8 @@ static size_t omega_ledger_read(const char *path, OmegaLedgerJob **jobs)
         unsigned long long fate[6];
         unsigned long long contradictions = 0ULL;
         unsigned long long max[4];
-        const size_t written = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word written =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         // the line's numbers, each after its white space, at max OMEGA_LEDGER_FIELDS of them
         unsigned long long field[OMEGA_LEDGER_FIELDS];
         const char *walk = line;
@@ -244,7 +245,7 @@ static size_t omega_ledger_read(const char *path, OmegaLedgerJob **jobs)
             max[one] = field[12u + one];
         }
         // the whole line and nothing after, and every term of the job given one fate
-        if (((size_t)(walk - line) != (written - 1u)) || (job.length > OMEGA_LENGTH_MAX) ||
+        if (((embed_word)(walk - line) != (written - 1u)) || (job.length > OMEGA_LENGTH_MAX) ||
             ((fate[0] + fate[1] + fate[2] + fate[3] + fate[4] + fate[5]) != job.count))
         {
             continue;
@@ -317,7 +318,7 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
 {
     omega_results_open(fates);
     OmegaLedgerJob *done = NULL;
-    size_t done_count = 0u;
+    embed_word done_count = 0u;
     if (ledger != NULL)
     {
         done_count = omega_ledger_read(ledger, &done);
@@ -331,8 +332,8 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
     {
         return 0;
     }
-    const size_t buffers_bytes = omega_buffers_bytes(tokens, token_capacity);
-    const size_t blocks = omega_device_blocks(&facts);
+    const embed_word buffers_bytes = omega_buffers_bytes(tokens, token_capacity);
+    const embed_word blocks = omega_device_blocks(&facts);
     *threads_used = (unsigned int)(blocks * OMEGA_BLOCK);
     unsigned char *scratch = NULL;
     unsigned long long *hand = NULL;
@@ -362,7 +363,7 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
                    "device: batch");
     // the state of each worker that settles the passed back terms, its tables at the room of the token budget
     OmegaHandWorker *const states = (OmegaHandWorker *)omega_taken(workers, sizeof(OmegaHandWorker), 1);
-    const size_t room = omega_rewrite_room(counts->tokens);
+    const embed_word room = omega_rewrite_room(counts->tokens);
     for (unsigned int worker = 0u; worker < workers; worker += 1u)
     {
         omega_rewrite_taken(&states[worker].rewrite, room, 1);
@@ -382,7 +383,7 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
             const unsigned long long job_count =
                 ((total - job_from) < OMEGA_JOB_TERMS) ? (total - job_from) : OMEGA_JOB_TERMS;
             const OmegaLedgerJob *ledger_job = NULL;
-            for (size_t at = 0u; at < done_count; at += 1u)
+            for (embed_word at = 0u; at < done_count; at += 1u)
             {
                 if ((done[at].steps == counts->steps) && (done[at].tokens == counts->tokens) &&
                     (done[at].length == length) && (done[at].from == job_from) && (done[at].count == job_count))

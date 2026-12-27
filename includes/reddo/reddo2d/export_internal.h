@@ -55,7 +55,7 @@ typedef int (*ExportMeet)(const char *one, const Reddo2dAtlasImage *other);
 
 // The bytes of the name `one` of the image of an attachment that the name of the image `other` can have. With an index,
 // they are the bytes before the `_` of that index, and 0 where `one` has some other index
-size_t export_name_length(const char *one, const Reddo2dAtlasImage *other);
+embed_word export_name_length(const char *one, const Reddo2dAtlasImage *other);
 // The boxes and the triangles of the meshes of each skeleton of `args` put on the `count` images at `images`. An image
 // is that of a mesh where the two paths have the same end. The answer is REDDO2D_READ, or a refusal with the path of
 // the skeleton in `refused_out` of `args` (export_folder.c)

@@ -3393,7 +3393,7 @@ void servers_check_own(const ServersPathSizeRootSinkCtx *args)
     own->run = EMBED_CALL(servers_key_internal.run_count, ServersKeyCtx, .key = key, .id = SERVERS_OWN);
     own->sink = *sink;
     own->size = size;
-    // a size under SERVERS_LARGEST fits a embed_word
+    // a size under SERVERS_LARGEST fits an embed_word
     memor.cpy(&(MemoriaCfg){.dst = job + sizeof(*own), .src = args->text, .bytes = (embed_word)size});
     (void)EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = own_job, .job = job,
                      .size = sizeof(*own) + size);
@@ -3888,7 +3888,7 @@ void servers_run_checkers(const ServersPathSizeRootSinkCtx *args)
         one->size = text_size;
         if (has_text)
         {
-            // a size under SERVERS_LARGEST fits a embed_word
+            // a size under SERVERS_LARGEST fits an embed_word
             memor.cpy(&(MemoriaCfg){.dst = job + sizeof(*one), .src = args->text, .bytes = (embed_word)text_size});
         }
         (void)EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = checkers_file_job, .job = job,

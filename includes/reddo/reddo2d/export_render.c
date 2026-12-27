@@ -193,11 +193,11 @@ static unsigned int render_pause(const Reddo2dExportSettings *settings)
 
 // The place of the skin or the animation `name` among `count` records of `bytes` bytes at `records`, whose names come
 // first. REDDO2D_NONE is no such record
-static unsigned int render_named(const void *records, size_t bytes, unsigned int count, const char *name)
+static unsigned int render_named(const void *records, embed_word bytes, unsigned int count, const char *name)
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const char *const other = (const char *)records + ((size_t)at * bytes);
+        const char *const other = (const char *)records + ((embed_word)at * bytes);
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = other, .cap = REDDO2D_CHAIN_BYTES))
         {
             return at;
@@ -339,13 +339,14 @@ static void render_name_put(VerbaLinea *line, const char *name)
 {
     static const char s_refused[] = "/\\:*?\"<>|";
     const char *from = name;
-    size_t left = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    embed_word left = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
     while (left != 0u)
     {
-        const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = from, .cap = left, .other = s_refused);
+        const embed_word run =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = from, .cap = left, .other = s_refused);
         mmgr_line_put_n(line, from, run);
         mmgr_line_put(line, (run < left) ? "-" : "");
-        const size_t passed = run + ((run < left) ? 1u : 0u);
+        const embed_word passed = run + ((run < left) ? 1u : 0u);
         from += passed;
         left -= passed;
     }
@@ -382,9 +383,9 @@ static int render_path(const ExportRender *render, const RenderFile *file, char 
     const char *const out = render->args->out;
     const char *const end =
         EMBED_CALL(reddo2d_export_sink.extension, Reddo2dExportSinkCfg, .settings_read = render->settings);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = REDDO2D_ART_PATH);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = REDDO2D_ART_PATH);
     const int folder = (length != 0u) && (out[length - 1u] == '/');
-    const size_t end_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = REDDO2D_SETTING_BYTES);
+    const embed_word end_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = REDDO2D_SETTING_BYTES);
     const int ended = (length > end_length) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = out + (length - end_length),
                                                            .other = end, .bytes = end_length) == 0);
     VerbaLinea line = mmgr_line_over(path, REDDO2D_ART_PATH);
@@ -533,8 +534,8 @@ static unsigned int render_painted(ExportRender *render, const RenderFile *file,
         ((parts & RENDER_GROUND) != 0u) && (settings->has_background != 0u) && (settings->format != REDDO2D_FORMAT_GIF);
     const Color ground = grounded ? raster_premultiplied(settings->background) : 0u;
     // both sides of a raster widen to a size
-    const size_t pixels = (size_t)raster->width * raster->height;
-    for (size_t place = 0u; place < pixels; place += 1u)
+    const embed_word pixels = (embed_word)raster->width * raster->height;
+    for (embed_word place = 0u; place < pixels; place += 1u)
     {
         raster->pixels[place] = ground;
     }
@@ -544,8 +545,8 @@ static unsigned int render_painted(ExportRender *render, const RenderFile *file,
     const unsigned int foot = ((box[1] + box[3]) < file->view.height) ? (box[1] + box[3]) : file->view.height;
     for (unsigned int row = box[1]; images && (row < foot) && (box[0] < right); row += 1u)
     {
-        Color *const target = raster->pixels + ((size_t)(file->top + row) * raster->width) + file->left + box[0];
-        const Color *const source = bake->frame.pixels + ((size_t)row * bake->frame.width) + box[0];
+        Color *const target = raster->pixels + ((embed_word)(file->top + row) * raster->width) + file->left + box[0];
+        const Color *const source = bake->frame.pixels + ((embed_word)row * bake->frame.width) + box[0];
         EMBED_CALL(compositor_blend.over, CompositorOverCfg, .target = target, .source = source,
                    .count = right - box[0]);
     }
@@ -573,7 +574,7 @@ static unsigned int render_painted(ExportRender *render, const RenderFile *file,
 // the most bytes of the name of a frame, for the layers of a PSD
 static unsigned int render_names_most(const ExportRender *render)
 {
-    size_t most = 0u;
+    embed_word most = 0u;
     for (unsigned int skin = 0u; skin < render->skins_count; skin += 1u)
     {
         for (unsigned int at = 0u; at < render->animations; at += 1u)
@@ -582,7 +583,7 @@ static unsigned int render_names_most(const ExportRender *render)
             VerbaLinea line = mmgr_line_over(name, sizeof(name));
             const RenderFile file = {.skin = render->skins[skin], .animation = render->walked[at]};
             render_frame_put(render, &file, 1, &line);
-            const size_t length = mmgr_line_finish(&line);
+            const embed_word length = mmgr_line_finish(&line);
             most = (length > most) ? length : most;
         }
     }
@@ -655,10 +656,10 @@ static unsigned int render_layers_drawn(ExportRender *render, unsigned int at)
     const unsigned int over = ((settings->bones != 0u) || (settings->others != 0u)) ? 1u : 0u;
     unsigned int layers = ground + over;
     // the names of the layers that are not an attachment have 10 bytes at most
-    size_t names = 10u;
+    embed_word names = 10u;
     for (unsigned int slot = 0u; slot < slots; slot += 1u)
     {
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = skeleton->slots[slot].name, .cap = REDDO2D_CHAIN_BYTES);
         names = (length > names) ? length : names;
         shown[slot] = render_slot_shown(render, slot) ? render->pose.slots[slot].attachment : REDDO2D_NONE;
@@ -717,7 +718,7 @@ static unsigned int render_picture_put(const ExportRender *render, const Raster 
     Raster picture = {.width = (across != 0u) ? across : 1u, .height = (down != 0u) ? down : 1u};
     sides[0] = picture.width;
     sides[1] = picture.height;
-    const size_t bytes = (size_t)picture.width * picture.height * sizeof(Color);
+    const embed_word bytes = (embed_word)picture.width * picture.height * sizeof(Color);
     unsigned int answer = REDDO2D_READ;
     if (most == longest)
     {
@@ -958,12 +959,12 @@ static void *render_tables_laid(ExportRender *render)
     const unsigned int vertices = EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg,
                                              .skeleton_read = render->skeleton, .count_out = &render->outlines_count);
     // each count is inside its bound, and the bytes of each table fit a size
-    const size_t images = (size_t)render->skeleton->count.attachments * sizeof(Reddo2dBakeImage);
-    const size_t files = (size_t)render->files_count * sizeof(RenderFile);
-    const size_t outlines = (size_t)render->outlines_count * sizeof(Reddo2dBakeOutline);
-    const size_t sizes = (size_t)render->times * sizeof(unsigned int);
-    const size_t places = (size_t)vertices * 2u * sizeof(float);
-    const size_t whole = images + files + outlines + (2u * sizes) + places + 8u;
+    const embed_word images = (embed_word)render->skeleton->count.attachments * sizeof(Reddo2dBakeImage);
+    const embed_word files = (embed_word)render->files_count * sizeof(RenderFile);
+    const embed_word outlines = (embed_word)render->outlines_count * sizeof(Reddo2dBakeOutline);
+    const embed_word sizes = (embed_word)render->times * sizeof(unsigned int);
+    const embed_word places = (embed_word)vertices * 2u * sizeof(float);
+    const embed_word whole = images + files + outlines + (2u * sizes) + places + 8u;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(whole, render->args->owner);
     if (cell == NULL)
     {
@@ -985,14 +986,14 @@ static void *render_tables_laid(ExportRender *render)
 static unsigned int render_packed(ExportRender *render)
 {
     const char *const out = render->args->out;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = REDDO2D_ART_PATH);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = REDDO2D_ART_PATH);
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = length, .byte = '\\');
     // each mark lies inside the path
-    const size_t ends[2] = {(slash != NULL) ? (size_t)(slash + 1 - out) : 0u,
-                            (back != NULL) ? (size_t)(back + 1 - out) : 0u};
-    const size_t begun = (ends[0] > ends[1]) ? ends[0] : ends[1];
-    const size_t png = sizeof(".png") - 1u;
+    const embed_word ends[2] = {(slash != NULL) ? (embed_word)(slash + 1 - out) : 0u,
+                                (back != NULL) ? (embed_word)(back + 1 - out) : 0u};
+    const embed_word begun = (ends[0] > ends[1]) ? ends[0] : ends[1];
+    const embed_word png = sizeof(".png") - 1u;
     const int ended = (length > (begun + png)) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = out + length - png,
                                                               .other = ".png", .bytes = png) == 0);
     char folder[REDDO2D_ART_PATH];
@@ -1037,10 +1038,10 @@ static unsigned int render_ran(ExportRender *render, unsigned int pass)
     render->room_bytes = EMBED_CALL(reddo2d_export_sink.room, Reddo2dExportSinkCfg, .settings_read = render->settings,
                                     .width = render->raster.width, .height = render->raster.height);
     // both sides widen before the product, and the bytes of the raster of the largest file fit a size
-    const size_t raster = (size_t)render->raster.width * render->raster.height * sizeof(Color);
+    const embed_word raster = (embed_word)render->raster.width * render->raster.height * sizeof(Color);
     unsigned char *const cell =
         (render->room_bytes != 0ULL)
-            ? g_platform_guard->temporary_buf_alloc(raster + (size_t)render->room_bytes, args->owner)
+            ? g_platform_guard->temporary_buf_alloc(raster + (embed_word)render->room_bytes, args->owner)
             : NULL;
     if (cell == NULL)
     {

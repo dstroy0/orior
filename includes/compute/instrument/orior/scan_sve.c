@@ -63,8 +63,8 @@ static int steer_sve_present(void)
 #endif
 }
 
-size_t orior_steer_truthy_after_sve(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive, embed_u8 wanted,
-                                    size_t offset, unsigned int place)
+embed_word orior_steer_truthy_after_sve(const embed_u8 *corpus, embed_word alignments, const embed_u8 *alive,
+                                        embed_u8 wanted, embed_word offset, unsigned int place)
 {
     // a host arm takes no cell, and leaves the owner unread
     (void)place;
@@ -99,7 +99,7 @@ size_t orior_steer_truthy_after_sve(const embed_u8 *corpus, size_t alignments, c
         located += (embed_u64)svcntp_b8(live, svand_b_z(live, agrees, alive_mask));
     }
 
-    return (size_t)located;
+    return (embed_word)located;
 }
 
 const OriorSteerEngine *orior_steer_sve_engine(void)

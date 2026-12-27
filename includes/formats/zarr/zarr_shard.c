@@ -48,8 +48,8 @@ static int zarr_shard_path(const char *root, const char *name, char *path)
 typedef struct
 {
     char path[ZARR_PATH_CAPACITY];
-    size_t root_length;
-    size_t length;
+    embed_word root_length;
+    embed_word length;
     char *names;
     unsigned long long name_bytes;
     unsigned long long files;
@@ -66,12 +66,12 @@ static void zarr_shard_walked(ZarrShardWalk *walk)
 static void zarr_shard_entry(void *context, const char *name, int folder)
 {
     ZarrShardWalk *const walk = (ZarrShardWalk *)context;
-    const size_t length = walk->length;
+    const embed_word length = walk->length;
     VerbaLinea line = mmgr_line_over(&walk->path[length], ZARR_PATH_CAPACITY - length);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
     const int formed = mmgr_line_ok(&line);
-    const size_t added = mmgr_line_finish(&line);
+    const embed_word added = mmgr_line_finish(&line);
     walk->ok = walk->ok && formed;
     if (walk->ok && (folder != 0))
     {
@@ -83,7 +83,7 @@ static void zarr_shard_entry(void *context, const char *name, int folder)
     {
         // a name counts from the root, past the separator after it
         const char *const relative = &walk->path[walk->root_length + 1u];
-        const size_t bytes = (length + added) - (walk->root_length + 1u);
+        const embed_word bytes = (length + added) - (walk->root_length + 1u);
         if (walk->names != NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &walk->names[walk->name_bytes], .src = relative, .bytes = bytes);
@@ -114,20 +114,20 @@ static int zarr_shard_places(const ZarrShardArray *array, const char *name, unsi
 {
     const ZarrLayout *const layout = array->layout;
     const unsigned int rank = layout->extent.rank;
-    size_t prefix = 0u;
+    embed_word prefix = 0u;
     while (array->path[prefix] != '\0')
     {
         prefix += 1u;
     }
     int ok = 1;
-    for (size_t letter = 0u; ok && (letter < prefix); letter += 1u)
+    for (embed_word letter = 0u; ok && (letter < prefix); letter += 1u)
     {
         ok = name[letter] == array->path[letter];
     }
     ok = ok && ((prefix == 0u) || (name[prefix] == '/'));
     const char *const key = (prefix == 0u) ? name : &name[prefix + 1u];
     unsigned int count = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (ok && (key[at] != '\0'))
     {
         const int digit = (key[at] >= '0') && (key[at] <= '9');
@@ -150,7 +150,7 @@ static int zarr_shard_places(const ZarrShardArray *array, const char *name, unsi
     char formed[ZARR_PATH_CAPACITY];
     ok = ok && (count == rank) && (rank != 0u) && zarr_key(layout, "", places, rank, formed);
     // An empty root's key starts with its separator
-    for (size_t place = 0u; ok && ((place == 0u) || (key[place - 1u] != '\0')); place += 1u)
+    for (embed_word place = 0u; ok && ((place == 0u) || (key[place - 1u] != '\0')); place += 1u)
     {
         ok = formed[place + 1u] == key[place];
     }
@@ -196,7 +196,7 @@ static int zarr_shard_recorded(const ZarrShardArray *array, const unsigned long 
         zarr_shard_word_put(record, word + 1ULL, layout->chunk[axis]);
         zarr_shard_word_put(record, word + 2ULL, places[axis] * layout->chunk[axis]);
         zarr_shard_word_put(record, word + 3ULL, array->tile[axis]);
-        ok = ok &&(layout->chunk[axis] <= (ZARR_SHARD_CHUNK_ELEMENTS_MAX / count));
+        ok = ok && (layout->chunk[axis] <= (ZARR_SHARD_CHUNK_ELEMENTS_MAX / count));
         count *= ok ? layout->chunk[axis] : 1ULL;
     }
     *elements = count;
@@ -224,7 +224,7 @@ static int zarr_shard_member(const ZarrShardRequest *request, const char *name, 
 static int zarr_shard_side_taken(EngineSideBytes *side, unsigned long long leaves, unsigned long long names,
                                  unsigned long long bytes)
 {
-    const size_t cells = (size_t)leaves + 1u;
+    const embed_word cells = (embed_word)leaves + 1u;
     side->leaves = leaves;
     // The side is a local of the ingest, which gives it back before its call returns. It outlasts this call, and so it
     // is on the persistent tier
@@ -241,8 +241,8 @@ static int zarr_shard_side_taken(EngineSideBytes *side, unsigned long long leave
     side->member_bytes = (unsigned long long *)platform_cell_cleared(
         cells, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->names =
-        (char *)platform_cell_taken((size_t)names + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    side->bytes = (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner,
+        (char *)platform_cell_taken((embed_word)names + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->bytes = (unsigned char *)platform_cell_taken((embed_word)bytes + 1u, platform_place_g_program_owner,
                                                        PLATFORM_TIER_PERSISTENT);
     return (side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
            (side->name_start != NULL) && (side->member_crc != NULL) && (side->member_bytes != NULL) &&
@@ -285,7 +285,7 @@ static int zarr_shard_members(const ZarrShardRequest *request, const char *const
         }
         side->name_start[member] = name_at;
         side->byte_start[member] = byte_at;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &side->names[name_at], .src = name, .bytes = (size_t)length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &side->names[name_at], .src = name, .bytes = (embed_word)length);
         name_at += length;
         unsigned long long elements = 0ULL;
         int recorded = 0;
@@ -345,17 +345,17 @@ long zarr_shard_side(const ZarrShardRequest *request)
     const unsigned long long files = ok ? walk->files : 0ULL;
     const unsigned long long name_bytes = ok ? walk->name_bytes : 0ULL;
     // the names, their order and the merge end with this call: cells of the temporary tier
-    char *const names = ok ? (char *)platform_cell_taken((size_t)name_bytes + 1u, platform_place_g_program_owner,
+    char *const names = ok ? (char *)platform_cell_taken((embed_word)name_bytes + 1u, platform_place_g_program_owner,
                                                          PLATFORM_TIER_TEMPORARY)
                            : NULL;
-    const char **const sorted = ok ? (const char **)platform_cell_cleared((size_t)files + 1u, sizeof(const char *),
-                                                                          platform_place_g_program_owner,
-                                                                          PLATFORM_TIER_TEMPORARY)
-                                   : NULL;
-    const char **const merged = ok ? (const char **)platform_cell_cleared((size_t)files + 1u, sizeof(const char *),
-                                                                          platform_place_g_program_owner,
-                                                                          PLATFORM_TIER_TEMPORARY)
-                                   : NULL;
+    const char **const sorted =
+        ok ? (const char **)platform_cell_cleared((embed_word)files + 1u, sizeof(const char *),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
+    const char **const merged =
+        ok ? (const char **)platform_cell_cleared((embed_word)files + 1u, sizeof(const char *),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok =
         ok && ZARR_CHECK((names != NULL) && (sorted != NULL) && (merged != NULL), &names, error, ENGINE_ERROR_RESOURCE);
     if (ok)
@@ -377,10 +377,10 @@ long zarr_shard_side(const ZarrShardRequest *request)
     }
     // The system lists a folder in an order of its own. The bytes of the names give one order on every system. Each
     // system then writes the same shard of a store
-    ok = ok &&
-         ZARR_CHECK(EMBED_CALL(memor.sort, MemoriaCfg, .dst = (void *)sorted, .scratch = (void *)merged,
-                               .count = (size_t)files, .bytes = sizeof(const char *), .order = zarr_shard_name_order),
-                    sorted, error, ENGINE_ERROR_LOGIC);
+    ok = ok && ZARR_CHECK(EMBED_CALL(memor.sort, MemoriaCfg, .dst = (void *)sorted, .scratch = (void *)merged,
+                                     .count = (embed_word)files, .bytes = sizeof(const char *),
+                                     .order = zarr_shard_name_order),
+                          sorted, error, ENGINE_ERROR_LOGIC);
     // the first pass over the members sizes the side bytes and the largest chunk's file
     unsigned long long side_bytes = 0ULL;
     unsigned long long scratch_bytes = 0ULL;
@@ -398,7 +398,7 @@ long zarr_shard_side(const ZarrShardRequest *request)
         scratch_bytes = ((array >= 0) && (size > scratch_bytes)) ? size : scratch_bytes;
     }
     unsigned char *const scratch =
-        ok ? (unsigned char *)platform_cell_taken((size_t)scratch_bytes + 1u, platform_place_g_program_owner,
+        ok ? (unsigned char *)platform_cell_taken((embed_word)scratch_bytes + 1u, platform_place_g_program_owner,
                                                   PLATFORM_TIER_TEMPORARY)
            : NULL;
     ok = ok && ZARR_CHECK(scratch != NULL, &scratch, error, ENGINE_ERROR_RESOURCE);
@@ -557,11 +557,12 @@ static int zarr_shard_gathered(const ZarrShardChunk *chunk, const unsigned char 
         if (kept != 0ULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[at * bytes], .src = &elements[from * bytes],
-                       .bytes = (size_t)(kept * bytes));
+                       .bytes = (embed_word)(kept * bytes));
         }
         for (unsigned long long element = kept; element < run; element += 1ULL)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[(at + element) * bytes], .src = fill, .bytes = (size_t)bytes);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[(at + element) * bytes], .src = fill,
+                       .bytes = (embed_word)bytes);
         }
         at += run;
         // the places of the axes before the last count as an odometer, the last of them the fastest
@@ -605,7 +606,7 @@ static int zarr_shard_chunk_given(ZarrShardWriter *writer, unsigned long long me
     const unsigned long long frame_bytes = side->member_bytes[member];
     const int coded = chunk->kind != ZARR_SHARD_RAW;
     unsigned char *const frame =
-        coded ? (unsigned char *)platform_cell_taken((size_t)frame_bytes + 1u, platform_place_g_program_owner,
+        coded ? (unsigned char *)platform_cell_taken((embed_word)frame_bytes + 1u, platform_place_g_program_owner,
                                                      PLATFORM_TIER_TEMPORARY)
               : NULL;
     int ok = ZARR_CHECK(!coded || (frame != NULL), &frame, error, ENGINE_ERROR_RESOURCE);
@@ -637,7 +638,7 @@ static int zarr_shard_chunk_written(ZarrShardWriter *writer, unsigned long long 
 {
     const unsigned long long raw_bytes = writer->side->pixel_stored[member] * chunk->element_bytes;
     unsigned char *const raw = (unsigned char *)platform_cell_taken(
-        (size_t)raw_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)raw_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int ok = ZARR_CHECK(raw != NULL, &raw, error, ENGINE_ERROR_RESOURCE) &&
                    ZARR_CHECK(zarr_shard_gathered(chunk, elements, count, raw), chunk, error, ENGINE_ERROR_LOGIC) &&
                    zarr_shard_chunk_given(writer, member, chunk, raw, error);
@@ -735,8 +736,7 @@ unsigned long long zarr_shard_working(const EngineSideBytes *side)
             }
             inside = inside && ((chunk.start[axis] + chunk.chunk[axis]) <= chunk.size[axis]);
             open *= (cut >= 0) ? ((chunk.size[axis] + chunk.chunk[axis] - 1ULL) / chunk.chunk[axis]) : 1ULL;
-            cut = ((cut < 0) && (chunk.tile[axis] != 0ULL) && (chunk.tile[axis] < chunk.chunk[axis])) ? (int)axis
-                                                                                                     : cut;
+            cut = ((cut < 0) && (chunk.tile[axis] != 0ULL) && (chunk.tile[axis] < chunk.chunk[axis])) ? (int)axis : cut;
         }
         if ((cut < 0) || !inside)
         {
@@ -886,8 +886,8 @@ static int zarr_shard_grid_read(const EngineSideBytes *side, unsigned long long 
             }
             cut |= (chunk.tile[axis] != 0ULL) ? 1u : 0u;
             whole |= (chunk.tile[axis] == 0ULL) ? 1u : 0u;
-            tiles *= (chunk.tile[axis] != 0ULL) ? ((chunk.size[axis] + chunk.tile[axis] - 1ULL) / chunk.tile[axis])
-                                                : 1ULL;
+            tiles *=
+                (chunk.tile[axis] != 0ULL) ? ((chunk.size[axis] + chunk.tile[axis] - 1ULL) / chunk.tile[axis]) : 1ULL;
         }
         // a grid with an axis of no tile is no grid, and so its image goes whole
         grid->tiles = (cut != 0u) && (whole == 0u) ? tiles : 0ULL;
@@ -985,7 +985,7 @@ static void zarr_shard_box_copied(const ZarrShardChunk *chunk, const unsigned lo
             to += (place[axis] - chunk->start[axis]) * chunk_stride[axis];
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &raw[to * bytes], .src = &elements[from * bytes],
-                   .bytes = (size_t)(run * bytes));
+                   .bytes = (embed_word)(run * bytes));
         // the places of the axes before the last count as an odometer
         more = 0;
         for (unsigned int axis = last; (more == 0) && (axis > 0u); axis -= 1u)
@@ -1000,8 +1000,8 @@ static void zarr_shard_box_copied(const ZarrShardChunk *chunk, const unsigned lo
 // The open chunk of member `member`, taken where the writer holds none. A chunk `streamed` takes its coder's stream
 // and the cell of its frame. Each other chunk's elements start as the fill value, as zarr writes a chunk at the
 // array's edge. NULL where the pool has no room, with the error set
-static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long long member,
-                                        const ZarrShardChunk *chunk, int streamed, EngineError *error)
+static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long long member, const ZarrShardChunk *chunk,
+                                        int streamed, EngineError *error)
 {
     for (unsigned long long at = 0ULL; at < writer->opened; at += 1ULL)
     {
@@ -1026,7 +1026,7 @@ static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long l
     {
         const unsigned long long frame_bytes = writer->side->member_bytes[member];
         const ZstdLibzstdRecipe recipe = {(int)chunk->level, (unsigned int)chunk->checksum};
-        open->frame = (unsigned char *)platform_cell_taken((size_t)frame_bytes + 1u, platform_place_g_program_owner,
+        open->frame = (unsigned char *)platform_cell_taken((embed_word)frame_bytes + 1u, platform_place_g_program_owner,
                                                            PLATFORM_TIER_PERSISTENT);
         const int begun = (open->frame != NULL) && (zstd_libzstd_stream_begun(&open->stream, elements * bytes, recipe,
                                                                               open->frame, frame_bytes) == 0L);
@@ -1038,9 +1038,8 @@ static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long l
         writer->opened += 1ULL;
         return open;
     }
-    unsigned char *const raw =
-        (unsigned char *)platform_cell_taken((size_t)(elements * bytes) + 1u, platform_place_g_program_owner,
-                                             PLATFORM_TIER_PERSISTENT);
+    unsigned char *const raw = (unsigned char *)platform_cell_taken(
+        (embed_word)(elements * bytes) + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!ZARR_CHECK(raw != NULL, &writer->opened, error, ENGINE_ERROR_RESOURCE))
     {
         return NULL;
@@ -1052,11 +1051,11 @@ static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long l
     }
     if (chunk->fill == 0ULL)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = raw, .bytes = (size_t)(elements * bytes), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = raw, .bytes = (embed_word)(elements * bytes), .val = 0);
     }
     for (unsigned long long element = 0ULL; (chunk->fill != 0ULL) && (element < elements); element += 1ULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &raw[element * bytes], .src = fill, .bytes = (size_t)bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &raw[element * bytes], .src = fill, .bytes = (embed_word)bytes);
     }
     open->raw = raw;
     writer->opened += 1ULL;
@@ -1107,9 +1106,8 @@ static int zarr_shard_streams(const ZarrShardChunk *chunk, const unsigned long l
     int inside = (chunk->kind == ZARR_SHARD_ZSTD) && (chunk->checksum == 0ULL) && (chunk->big_endian == 0ULL);
     for (unsigned int axis = 0u; inside && (axis < chunk->rank); axis += 1u)
     {
-        inside = (axis == chunk->channel_axis) ||
-                 (((chunk->start[axis] + chunk->chunk[axis]) <= chunk->size[axis]) && (tile_low[axis] == low[axis]) &&
-                  (tile_high[axis] == high[axis]));
+        inside = (axis == chunk->channel_axis) || (((chunk->start[axis] + chunk->chunk[axis]) <= chunk->size[axis]) &&
+                                                   (tile_low[axis] == low[axis]) && (tile_high[axis] == high[axis]));
     }
     return inside && zarr_shard_run_next(chunk, low, high, meets, 0ULL);
 }
@@ -1242,9 +1240,9 @@ long zarr_shard_tile(ZarrShardWriter *writer, const unsigned char *elements, uns
     {
         expected *= tile_high[axis] - tile_low[axis];
     }
-    int ok = ZARR_CHECK((elements != NULL) && (grid->tiles != 0ULL) && (writer->tile < grid->tiles) &&
-                            (count == expected),
-                        &writer->tile, error, ENGINE_ERROR_REQUEST);
+    int ok =
+        ZARR_CHECK((elements != NULL) && (grid->tiles != 0ULL) && (writer->tile < grid->tiles) && (count == expected),
+                   &writer->tile, error, ENGINE_ERROR_REQUEST);
     ZarrShardChunk chunk;
     for (unsigned long long member = 0ULL; ok && (member < side->leaves); member += 1ULL)
     {

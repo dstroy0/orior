@@ -344,7 +344,7 @@ static int replayed(unsigned long long bytes, unsigned int category_16_bits, lon
     const EngineBytesRequest replay = {s_recipe, (unsigned long long)recipe, s_again, sizeof(s_again)};
     const long long again = ljpeg_replay(&replay, s_out, (unsigned long long)produced, reason);
     return (again == (long long)bytes) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_again, .other = s_stream, .bytes = (size_t)bytes) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_again, .other = s_stream, .bytes = (embed_word)bytes) == 0);
 }
 
 // the decode against the samples written, then the stream replayed from its recipe

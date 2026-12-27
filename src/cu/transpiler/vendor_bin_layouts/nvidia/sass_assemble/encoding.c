@@ -10,13 +10,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int encoding_text_order(const char *left, const char *right, size_t cap)
+static inline int encoding_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -146,19 +146,19 @@ static int sass_form_lands(const SassForm *form, const SassForm *other)
 // every modifier that `plain` carries. IMAD.IADD carries those of IMAD, and IMAD.MOV.U32 those of IMAD.U32
 static int sass_name_within(const char *plain, const char *named)
 {
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = plain, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
     int within = (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = named, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = ".") == length) &&
-                 (encoding_text_order(plain, named, (size_t)(length)) == 0) &&
+                 (encoding_text_order(plain, named, (embed_word)(length)) == 0) &&
                  (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = plain, .cap = PLATFORM_TEXT_TO_TERMINATOR) <
                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = PLATFORM_TEXT_TO_TERMINATOR));
     for (const char *walk = plain + length; within && (*walk == '.');
          walk += 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                  .other = "."))
     {
-        const size_t modifier = 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk + 1,
-                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
+        const embed_word modifier = 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk + 1,
+                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
         int carried = 0;
         for (const char *seek = named + length; !carried && (*seek == '.');
              seek += 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = seek + 1,
@@ -166,7 +166,7 @@ static int sass_name_within(const char *plain, const char *named)
         {
             carried = ((1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = seek + 1,
                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".")) == modifier) &&
-                      (encoding_text_order(seek, walk, (size_t)(modifier)) == 0);
+                      (encoding_text_order(seek, walk, (embed_word)(modifier)) == 0);
         }
         within = carried;
     }
@@ -220,7 +220,7 @@ static int sass_holder_named(const SassHolder *holder, const SassHolder *sibling
 int sass_encoding_places_built(SassMachine *machine)
 {
     // the machine keeps its places for every assembly of the run, and no call holds that life: the persistent tier
-    SassFormPlaced *const placed_all = platform_cell_taken((size_t)machine->forms * sizeof(SassFormPlaced) + 1u,
+    SassFormPlaced *const placed_all = platform_cell_taken((embed_word)machine->forms * sizeof(SassFormPlaced) + 1u,
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (placed_all == NULL)
     {
@@ -360,7 +360,7 @@ static void sass_register_put(VerbaLinea *line, const char *bank, const char *ze
 // the text of operand `at`, read from where the assembler writes it
 static void sass_operand_read(const SassForm *form, const SassInstructionParts *base, const SassPlace *place,
                               unsigned int at, unsigned long long low, unsigned long long high,
-                              unsigned long long address, char *operand, size_t room)
+                              unsigned long long address, char *operand, embed_word room)
 {
     static const char *const s_marks[] = {"", "-", "~", "!"};
     const char *const mark = (form->mark[at] < (sizeof(s_marks) / sizeof(s_marks[0]))) ? s_marks[form->mark[at]] : "";
@@ -505,7 +505,7 @@ static void sass_operand_read(const SassForm *form, const SassInstructionParts *
 }
 
 int sass_encoding_read(const SassMachine *machine, unsigned long long low, unsigned long long high,
-                       unsigned long long address, char *text, size_t room)
+                       unsigned long long address, char *text, embed_word room)
 {
     SassPlace places[SASS_MACHINE_OPERANDS];
     const SassForm *const form = sass_encoding_form(machine, low, high, places);
@@ -522,7 +522,7 @@ int sass_encoding_read(const SassMachine *machine, unsigned long long low, unsig
     sass_instruction_read(form->text, &base);
     const unsigned long long guard = sass_bits_read(low, high, SASS_GUARD_FIRST, SASS_GUARD_BITS);
     const unsigned long long negated = sass_bits_read(low, high, SASS_GUARD_NOT, 1u);
-    size_t at = 0u;
+    embed_word at = 0u;
     if ((guard != 7ULL) || (negated != 0ULL))
     {
         char predicate[16];
@@ -535,12 +535,12 @@ int sass_encoding_read(const SassMachine *machine, unsigned long long low, unsig
         mmgr_line_put(&formed_line_1, predicate);
         mmgr_line_put(&formed_line_1, " ");
         (void)mmgr_line_finish(&formed_line_1);
-        at += (size_t)(int)formed_line_1.at;
+        at += (embed_word)(int)formed_line_1.at;
     }
     VerbaLinea formed_line_2 = mmgr_line_over(text + at, (at < room) ? (room - at) : 0u);
     mmgr_line_put(&formed_line_2, form->operation);
     (void)mmgr_line_finish(&formed_line_2);
-    at += (size_t)(int)formed_line_2.at;
+    at += (embed_word)(int)formed_line_2.at;
     for (unsigned int place = 0u; (place < form->operands) && (at < room); place += 1u)
     {
         char operand[SASS_MACHINE_TOKEN];
@@ -549,7 +549,7 @@ int sass_encoding_read(const SassMachine *machine, unsigned long long low, unsig
         mmgr_line_put(&formed_line_3, (place == 0u) ? " " : ", ");
         mmgr_line_put(&formed_line_3, operand);
         (void)mmgr_line_finish(&formed_line_3);
-        at += (size_t)(int)formed_line_3.at;
+        at += (embed_word)(int)formed_line_3.at;
     }
     return 1;
 }

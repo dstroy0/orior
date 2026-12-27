@@ -68,7 +68,7 @@ typedef struct
     unsigned int from;
     unsigned int to;
     char *put;
-    size_t room;
+    embed_word room;
     GameReplace replace;
     GameFrames frames;
 } GameNestEntry;

@@ -53,7 +53,8 @@ static inline int decoder_is(CarrierPiece piece, const char *text)
 // 1 where `piece` begins with the terminated `prefix`
 static inline int decoder_begins(CarrierPiece piece, const char *prefix)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (piece.length >= length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = piece.text, .other = prefix, .bytes = length) == 0);
 }
@@ -86,7 +87,7 @@ static inline unsigned int decoder_set_bit(const char *name)
 static inline unsigned int decoder_category_bits(void)
 {
     unsigned int bits = 0u;
-    for (size_t at = 0u; at < DECODER_COUNT(s_categories); at += 1u)
+    for (embed_word at = 0u; at < DECODER_COUNT(s_categories); at += 1u)
     {
         bits |= decoder_set_bit(s_categories[at]);
     }
@@ -96,8 +97,8 @@ static inline unsigned int decoder_category_bits(void)
 // the byte order of two pieces, as strcmp orders two texts: below 0, 0 or above 0
 static inline int decoder_order(CarrierPiece left, CarrierPiece right)
 {
-    const size_t shorter = (left.length < right.length) ? left.length : right.length;
-    for (size_t at = 0u; at < shorter; at += 1u)
+    const embed_word shorter = (left.length < right.length) ? left.length : right.length;
+    for (embed_word at = 0u; at < shorter; at += 1u)
     {
         const unsigned char one = (unsigned char)left.text[at];
         const unsigned char other = (unsigned char)right.text[at];
@@ -291,12 +292,12 @@ struct DecoderWords
 static inline void decoder_words(CarrierPiece line, DecoderWords *words)
 {
     words->count = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     while ((at < line.length) && (words->count < DECODER_WORDS_MAX))
     {
         at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &line.text[at], .cap = line.length - at,
                          .other = CARRIER_SPACES);
-        const size_t start = at;
+        const embed_word start = at;
         at += (at < line.length) ? EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &line.text[at],
                                               .cap = line.length - at, .other = CARRIER_SPACES)
                                  : 0u;
@@ -313,7 +314,7 @@ static inline void decoder_words(CarrierPiece line, DecoderWords *words)
 static inline unsigned long long decoder_hex(CarrierPiece piece)
 {
     char text[32];
-    const size_t length = (piece.length < (sizeof(text) - 1u)) ? piece.length : (sizeof(text) - 1u);
+    const embed_word length = (piece.length < (sizeof(text) - 1u)) ? piece.length : (sizeof(text) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = piece.text, .bytes = length);
     text[length] = '\0';
     const int prefixed = (text[0] == '0') && ((text[1] == 'x') || (text[1] == 'X'));
@@ -342,9 +343,9 @@ static inline int decoder_sorted(void *elements, unsigned long long count, unsig
     {
         return 0;
     }
-    // the elements of one cell are far below what a size_t counts
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = elements, .bytes = (size_t)size, .scratch = spare,
-                     .count = (size_t)count, .order = order);
+    // the elements of one cell are far below what an embed_word counts
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = elements, .bytes = (embed_word)size, .scratch = spare,
+                     .count = (embed_word)count, .order = order);
     platform_cell_released(spare, platform_place_g_program_owner);
     return 1;
 }

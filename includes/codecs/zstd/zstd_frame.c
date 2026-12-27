@@ -184,7 +184,7 @@ static int zstd_block(ZstdDecoder *decoder, ZstdSpan *input, int *last)
         {
             return 0;
         }
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &decoder->out[decoder->written], .bytes = (size_t)size,
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &decoder->out[decoder->written], .bytes = (embed_word)size,
                    .val = input->bytes[0u]);
         decoder->written += size;
         zstd_advance(input, 1ULL);
@@ -204,9 +204,9 @@ static int zstd_block(ZstdDecoder *decoder, ZstdSpan *input, int *last)
         }
         (((const unsigned char *)(&decoder->out[decoder->written]) <= (const unsigned char *)(content.bytes))
              ? EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &decoder->out[decoder->written], .src = content.bytes,
-                          .bytes = (size_t)size)
+                          .bytes = (embed_word)size)
              : EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &decoder->out[decoder->written], .src = content.bytes,
-                          .bytes = (size_t)size));
+                          .bytes = (embed_word)size));
         decoder->written += size;
         return 1;
     }
@@ -301,7 +301,7 @@ static int zstd_stream_fetched(ZstdStream *stream, unsigned long long want)
     if ((kept != 0ULL) && (stream->coded_used != 0ULL))
     {
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = stream->coded, .src = &stream->coded[stream->coded_used],
-                   .bytes = (size_t)kept);
+                   .bytes = (embed_word)kept);
     }
     stream->coded_held = kept;
     stream->coded_used = 0ULL;
@@ -333,8 +333,7 @@ long zstd_stream_begun(ZstdStream *stream, ZstdStreamFetch fetch, void *context)
                                                                     PLATFORM_TIER_PERSISTENT);
     stream->state = decoder;
     if ((stream->coded == NULL) || (decoder == NULL) || !zstd_stream_fetched(stream, 6ULL) ||
-        (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = stream->coded, .width = MMGR_ENDIAN_32) !=
-         ZSTD_FRAME_MAGIC))
+        (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = stream->coded, .width = MMGR_ENDIAN_32) != ZSTD_FRAME_MAGIC))
     {
         zstd_stream_released(stream);
         return -1L;
@@ -355,10 +354,9 @@ long zstd_stream_begun(ZstdStream *stream, ZstdStreamFetch fetch, void *context)
     const unsigned int window_byte = stream->coded[5u];
     const unsigned long long window_base = 1ULL << (10u + (window_byte >> 3u));
     const unsigned long long content_field =
-        (content_width == 0u)
-            ? 0ULL
-            : EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &stream->coded[5u + window_width],
-                         .width = (mmgr_endian_width)content_width);
+        (content_width == 0u) ? 0ULL
+                              : EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &stream->coded[5u + window_width],
+                                           .width = (mmgr_endian_width)content_width);
     const unsigned long long content = content_field + ((content_width == 2u) ? 256ULL : 0ULL);
     stream->window_bytes = (single != 0u) ? content : (window_base + ((window_base >> 3u) * (window_byte & 7u)));
     const unsigned long long block_max =
@@ -366,8 +364,8 @@ long zstd_stream_begun(ZstdStream *stream, ZstdStreamFetch fetch, void *context)
     // the window keeps the bytes a match may reach, and one block more decodes after them
     stream->capacity = stream->window_bytes + block_max;
     // the window lasts past this call until zstd_stream_released, with the room and the decoder: the persistent tier
-    stream->window = (unsigned char *)platform_cell_taken((size_t)stream->capacity + 1u, platform_place_g_program_owner,
-                                                          PLATFORM_TIER_PERSISTENT);
+    stream->window = (unsigned char *)platform_cell_taken((embed_word)stream->capacity + 1u,
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (stream->window == NULL)
     {
         zstd_stream_released(stream);
@@ -398,16 +396,15 @@ static int zstd_stream_block(ZstdStream *stream)
     if ((decoder->written + decoder->block_max) > stream->capacity)
     {
         const unsigned long long ungiven = stream->given - stream->shift;
-        const unsigned long long past = (decoder->written > stream->window_bytes)
-                                            ? (decoder->written - stream->window_bytes)
-                                            : 0ULL;
+        const unsigned long long past =
+            (decoder->written > stream->window_bytes) ? (decoder->written - stream->window_bytes) : 0ULL;
         const unsigned long long move = (ungiven < past) ? ungiven : past;
         if (move == 0ULL)
         {
             return 0;
         }
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = stream->window, .src = &stream->window[move],
-                   .bytes = (size_t)(decoder->written - move));
+                   .bytes = (embed_word)(decoder->written - move));
         decoder->written -= move;
         stream->shift += move;
     }
@@ -454,7 +451,7 @@ long long zstd_stream_read(ZstdStream *stream, unsigned char *out, unsigned long
         if (out != NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[done], .src = &stream->window[stream->given - stream->shift],
-                       .bytes = (size_t)taken);
+                       .bytes = (embed_word)taken);
         }
         done += taken;
         stream->given += taken;
@@ -532,7 +529,7 @@ long long zstd_decode(const EngineBytesRequest *request)
     {
         if (written > 0ULL)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (size_t)written, .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (embed_word)written, .val = 0);
         }
         return ENGINE_BYTES_ERROR;
     }

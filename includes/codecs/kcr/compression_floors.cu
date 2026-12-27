@@ -4,8 +4,8 @@
 // A warp codes each strip, and the blocks of the grid spread the strips over the processors. The host codes the heads
 // and carries the model in. The job carries the bytes or the values out. It reaches the device through the platform
 // alone, and thus an engine and arto both link it
-#include "compression_internal.h"
 #include "compression_floors.h"
+#include "compression_internal.h"
 
 #include "../../platform/platform_device.h"
 #include "../tower/tower_lifting.h"
@@ -79,7 +79,7 @@ struct FloorsJob
 // `count` items of `from` into `to` by every thread of the grid, each thread a stride of the grid apart
 template <typename Item>
 static __device__ inline void floors_grid_copied(const PlatformDeviceGrid &grid, Item *to, const Item *from,
-                                               unsigned int count)
+                                                 unsigned int count)
 {
     for (unsigned long long item = grid.thread_rank(); item < count; item += grid.size())
     {
@@ -90,7 +90,7 @@ static __device__ inline void floors_grid_copied(const PlatformDeviceGrid &grid,
 // A strip's probabilities from the shared model, the cells of its class, by every thread of the grid, as
 // kcr_strip_probs_taken takes them on the host
 static __device__ inline void floors_strip_probs_taken(const PlatformDeviceGrid &grid, KcrStripModel *own,
-                                                     const KcrModel *shared, unsigned int class_at)
+                                                       const KcrModel *shared, unsigned int class_at)
 {
     floors_grid_copied(grid, &own->token[0][0], &shared->token[class_at][0][0], KCR_BUCKETS * KCR_TOKENS);
     floors_grid_copied(grid, &own->second[0][0], &shared->second[0][0], KCR_SECOND_CONTEXTS * KCR_TOKENS);
@@ -111,7 +111,7 @@ static __device__ inline int floors_strip_active(const KcrStrip &one, unsigned l
 // it back.
 // Each value's index and contexts go to the strip's lists for the round's counts
 static __device__ inline void floors_strip_row(const FloorsJob &floors, const KcrStrip &one, unsigned int strip,
-                                             unsigned long long round, int first, unsigned int role)
+                                               unsigned long long round, int first, unsigned int role)
 {
     const KcrBand *const band = &floors.bands[one.band];
     KcrStripRow found;
@@ -161,14 +161,14 @@ static __device__ inline void floors_strip_counted(const FloorsJob &floors, cons
 // The strip's model from the strip to its left and the shared model, by every thread of the grid. The host's
 // kcr_strip_model_taken takes it the same way
 static __device__ inline void floors_strip_model_taken(const PlatformDeviceGrid &grid, const FloorsJob &floors,
-                                                     unsigned int strip, unsigned int class_at)
+                                                       unsigned int strip, unsigned int class_at)
 {
     KcrStripModel *const own = &floors.own[strip];
     const KcrStripModel *const left = &floors.own[strip - 1u];
     floors_strip_probs_taken(grid, own, floors.shared, class_at);
     floors_grid_copied(grid, &own->weight[0][0], &left->weight[0][0], KCR_TOKENS * KCR_STRIP_INPUTS);
     floors_grid_copied(grid, &own->mantissa_weight[0][0][0], &left->mantissa_weight[0][0][0],
-                     KCR_TOKENS * 3u * KCR_SMALL_INPUTS);
+                       KCR_TOKENS * 3u * KCR_SMALL_INPUTS);
     floors_grid_copied(grid, &own->sign_weight[0][0], &left->sign_weight[0][0], KCR_SIGN_CONTEXTS * KCR_SMALL_INPUTS);
     floors_grid_copied(grid, &own->apm[0][0][0], &left->apm[0][0][0], KCR_TOKENS * KCR_BUCKETS * KCR_APM_POINTS);
 }
@@ -356,9 +356,9 @@ struct FloorsCells
 // the cells of the job back to the pool of the device, the last taken first
 static void floors_cells_given(FloorsCells *cells)
 {
-    void *const order[] = {cells->counts,  cells->segments, cells->bytes, cells->at,       cells->contexts,
-                           cells->ranges,  cells->own,      cells->head,  cells->shared,   cells->previous,
-                           cells->values,  cells->strips,   cells->bands};
+    void *const order[] = {cells->counts, cells->segments, cells->bytes, cells->at,     cells->contexts,
+                           cells->ranges, cells->own,      cells->head,  cells->shared, cells->previous,
+                           cells->values, cells->strips,   cells->bands};
     for (unsigned int at = 0u; at < (sizeof(order) / sizeof(order[0])); at += 1u)
     {
         floors_given(order[at]);
@@ -366,8 +366,8 @@ static void floors_cells_given(FloorsCells *cells)
 }
 
 // One plane's floors on the device from the fill of its slot to its give. The slot keeps its cells and its job. It
-// also keeps the strips of its widest floor, and the tier of its cells. A slot that lasts past the call that fills it holds its cells on the persistent
-// tier, and its `ephemeral` is 0
+// also keeps the strips of its widest floor, and the tier of its cells. A slot that lasts past the call that fills it
+// holds its cells on the persistent tier, and its `ephemeral` is 0
 struct FloorsSlot
 {
     FloorsCells cells;
@@ -392,19 +392,19 @@ static int floors_slot_filled(const KcrFloorsJobRequest *request, FloorsSlot *sl
     slot->job = {};
     slot->strips_most = request->strips_most;
     const int tier = slot->ephemeral;
-    const int taken =
-        floors_taken(request->band_count * sizeof(KcrBand), tier, &cells->bands) &&
-        floors_taken(strips * sizeof(KcrStrip), tier, &cells->strips) &&
-        floors_taken(lanes * sizeof(int), tier, &cells->values) &&
-        ((request->previous == NULL) || floors_taken(lanes * sizeof(int), tier, &cells->previous)) &&
-        floors_taken(sizeof(KcrModel), tier, &cells->shared) && floors_taken(sizeof(KcrApm), tier, &cells->head) &&
-        floors_taken(most * sizeof(KcrStripModel), tier, &cells->own) &&
-        floors_taken(most * sizeof(KcrRange), tier, &cells->ranges) &&
-        floors_taken(most * KCR_STRIP_COLUMNS * sizeof(KcrContexts), tier, &cells->contexts) &&
-        floors_taken(most * KCR_STRIP_COLUMNS * sizeof(unsigned long long), tier, &cells->at) &&
-        floors_taken(request->bytes_count + 1ULL, tier, &cells->bytes) &&
-        floors_taken(segment_bytes, tier, &cells->segments) &&
-        floors_taken(cell_words * sizeof(unsigned int), tier, &cells->counts);
+    const int taken = floors_taken(request->band_count * sizeof(KcrBand), tier, &cells->bands) &&
+                      floors_taken(strips * sizeof(KcrStrip), tier, &cells->strips) &&
+                      floors_taken(lanes * sizeof(int), tier, &cells->values) &&
+                      ((request->previous == NULL) || floors_taken(lanes * sizeof(int), tier, &cells->previous)) &&
+                      floors_taken(sizeof(KcrModel), tier, &cells->shared) &&
+                      floors_taken(sizeof(KcrApm), tier, &cells->head) &&
+                      floors_taken(most * sizeof(KcrStripModel), tier, &cells->own) &&
+                      floors_taken(most * sizeof(KcrRange), tier, &cells->ranges) &&
+                      floors_taken(most * KCR_STRIP_COLUMNS * sizeof(KcrContexts), tier, &cells->contexts) &&
+                      floors_taken(most * KCR_STRIP_COLUMNS * sizeof(unsigned long long), tier, &cells->at) &&
+                      floors_taken(request->bytes_count + 1ULL, tier, &cells->bytes) &&
+                      floors_taken(segment_bytes, tier, &cells->segments) &&
+                      floors_taken(cell_words * sizeof(unsigned int), tier, &cells->counts);
     if (taken == 0)
     {
         floors_cells_given(cells);
@@ -415,15 +415,15 @@ static int floors_slot_filled(const KcrFloorsJobRequest *request, FloorsSlot *sl
     unsigned long long *const segment_at = (unsigned long long *)cells->segments;
     unsigned long long *const segment_room = segment_at + strips;
     unsigned int *const counts = (unsigned int *)cells->counts;
-    int ok = floors_carried_in(cells->bands, request->bands, request->band_count * sizeof(KcrBand)) &&
-             floors_carried_in(cells->strips, request->strips, strips * sizeof(KcrStrip)) &&
-             floors_carried_in(cells->values, request->values, lanes * sizeof(int)) &&
-             ((request->previous == NULL) ||
-              floors_carried_in(cells->previous, request->previous, lanes * sizeof(int))) &&
-             floors_carried_in(cells->shared, request->shared, sizeof(KcrModel)) &&
-             floors_carried_in(cells->head, request->head, sizeof(KcrApm)) &&
-             floors_carried_in(segment_at, request->segment_at, strips * sizeof(unsigned long long)) &&
-             floors_carried_in(segment_room, request->segment_room, strips * sizeof(unsigned long long));
+    int ok =
+        floors_carried_in(cells->bands, request->bands, request->band_count * sizeof(KcrBand)) &&
+        floors_carried_in(cells->strips, request->strips, strips * sizeof(KcrStrip)) &&
+        floors_carried_in(cells->values, request->values, lanes * sizeof(int)) &&
+        ((request->previous == NULL) || floors_carried_in(cells->previous, request->previous, lanes * sizeof(int))) &&
+        floors_carried_in(cells->shared, request->shared, sizeof(KcrModel)) &&
+        floors_carried_in(cells->head, request->head, sizeof(KcrApm)) &&
+        floors_carried_in(segment_at, request->segment_at, strips * sizeof(unsigned long long)) &&
+        floors_carried_in(segment_room, request->segment_room, strips * sizeof(unsigned long long));
     // A decode crosses each floor's bytes in, from its first strip's segment to the end of its last. The plane's
     // strips of a floor lie in order in the plan, each segment after the one before it
     for (unsigned int level = 1u; ok && (request->role == KCR_ROLE_DECODE) && (level <= request->cut); level += 1u)
@@ -480,9 +480,9 @@ static int floors_slot_filled(const KcrFloorsJobRequest *request, FloorsSlot *sl
 }
 
 // The jobs of `count` filled slots in one launch, which does not wait. The launch takes a block for each strip of the
-// widest floor of each job. It takes at max the blocks that the device holds at once. Each job takes an equal part. The cell of
-// the jobs goes back after the launch ends. 1, or 0 where the pool refuses a cell, the grid holds fewer blocks than
-// jobs, or the launch or a crossing fails
+// widest floor of each job. It takes at max the blocks that the device holds at once. Each job takes an equal part. The
+// cell of the jobs goes back after the launch ends. 1, or 0 where the pool refuses a cell, the grid holds fewer blocks
+// than jobs, or the launch or a crossing fails
 static int floors_slots_ran(const FloorsSlot *const *slots, unsigned int count)
 {
     FloorsLaunch launch = {};
@@ -500,8 +500,8 @@ static int floors_slots_ran(const FloorsSlot *const *slots, unsigned int count)
         }
     }
     // The jobs go to the device as one list, from a temporary cell of the host that goes back before the call returns
-    FloorsJob *const jobs = (FloorsJob *)platform_cell_taken((size_t)count * sizeof(FloorsJob),
-                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    FloorsJob *const jobs = (FloorsJob *)platform_cell_taken((embed_word)count * sizeof(FloorsJob),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     void *cell = NULL;
     int ok = (jobs != NULL) && floors_taken((unsigned long long)count * sizeof(FloorsJob), 1, &cell);
     for (unsigned int at = 0u; ok && (at < count); at += 1u)
@@ -561,7 +561,7 @@ static int floors_slot_emptied(const KcrFloorsJobRequest *request, FloorsSlot *s
             if ((request->segment_overflow[strip] == 0) && (*length != 0ULL))
             {
                 *length -= EMBED_CALL(memor.run_last, MemoriaCfg, .src = request->bytes + request->segment_at[strip],
-                                      .bytes = (size_t)*length, .val = 0u);
+                                      .bytes = (embed_word)*length, .val = 0u);
             }
         }
     }
@@ -591,9 +591,9 @@ extern "C" long compression_floors_job(const KcrFloorsJobRequest *request)
     }
     EngineError *const error = request->error;
     const unsigned long long lanes = (request->plane[0] * request->plane[1] * request->plane[2] * request->plane[3]);
-    if (!COMPRESSION_CHECK((request->cut >= 1u) && (request->cut < COMPRESSION_FLOORS_MAX) && (request->strips_most != 0u) &&
-                              (lanes != 0ULL),
-                          request, error, ENGINE_ERROR_REQUEST))
+    if (!COMPRESSION_CHECK((request->cut >= 1u) && (request->cut < COMPRESSION_FLOORS_MAX) &&
+                               (request->strips_most != 0u) && (lanes != 0ULL),
+                           request, error, ENGINE_ERROR_REQUEST))
     {
         return COMPRESSION_ERROR;
     }
@@ -650,9 +650,9 @@ static void floors_table_given(void *slot)
     floors_slot_given((FloorsSlot *)slot);
 }
 
-static const CompressionFloorsSlots s_floors_slots = {
-    floors_table_filled, floors_table_ran, floors_table_emptied, floors_table_values_read, floors_table_given,
-    sizeof(FloorsSlot)};
+static const CompressionFloorsSlots s_floors_slots = {floors_table_filled,  floors_table_ran,
+                                                      floors_table_emptied, floors_table_values_read,
+                                                      floors_table_given,   sizeof(FloorsSlot)};
 
 extern "C" const CompressionFloorsSlots *compression_floors_slots(void)
 {

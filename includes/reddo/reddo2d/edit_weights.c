@@ -227,9 +227,9 @@ int reddo2d_weights_taken(const Reddo2dWeightsCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->bone, .src = set->bind_bone,
                .bytes = weights->bones * sizeof(unsigned int));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->bind, .src = set->bind,
-               .bytes = (size_t)weights->bones * REDDO2D_BIND_NUMBERS * sizeof(float));
+               .bytes = (embed_word)weights->bones * REDDO2D_BIND_NUMBERS * sizeof(float));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->world, .src = set->world,
-               .bytes = 2u * (size_t)set->vertices * sizeof(float));
+               .bytes = 2u * (embed_word)set->vertices * sizeof(float));
     for (unsigned int each = 0u; (set->weighted != 0u) && (each < set->weights); each += 1u)
     {
         if (weights_bone_put(args, set->bone[each]) == REDDO2D_NONE)
@@ -373,7 +373,7 @@ static void weights_arranged(Reddo2dEditWeights *weights, const unsigned int *or
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->weight[vertex], .src = row, .bytes = count * sizeof(float));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->place[vertex], .src = place,
-                   .bytes = 2u * (size_t)count * sizeof(float));
+                   .bytes = 2u * (embed_word)count * sizeof(float));
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->bone, .src = bones, .bytes = count * sizeof(unsigned int));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = weights->bind, .src = bind, .bytes = count * sizeof(bind[0]));
@@ -699,9 +699,9 @@ int reddo2d_weights_put(const Reddo2dWeightsCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->bind_bone, .src = weights->bone,
                .bytes = weights->bones * sizeof(unsigned int));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->bind, .src = weights->bind,
-               .bytes = (size_t)weights->bones * REDDO2D_BIND_NUMBERS * sizeof(float));
+               .bytes = (embed_word)weights->bones * REDDO2D_BIND_NUMBERS * sizeof(float));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->world, .src = weights->world,
-               .bytes = 2u * (size_t)weights->vertices * sizeof(float));
+               .bytes = 2u * (embed_word)weights->vertices * sizeof(float));
     for (unsigned int vertex = 0u; vertex < weights->vertices; vertex += 1u)
     {
         if (weights->bones == 0u)

@@ -13,7 +13,7 @@ PLATFORM_DEVICE_KERNEL(max_tree_select_kernel, const unsigned int *residual, uns
     {
         return;
     }
-    const unsigned int *const limbs = &residual[(size_t)voxel * ENGINE_RESIDUAL_LIMBS];
+    const unsigned int *const limbs = &residual[(embed_word)voxel * ENGINE_RESIDUAL_LIMBS];
     const unsigned int negative = (limbs[ENGINE_RESIDUAL_LIMBS - 1u] >> 31u) & 1u;
     unsigned int any = 0u;
     for (unsigned int limb = 0u; limb < ENGINE_RESIDUAL_LIMBS; limb += 1u)
@@ -55,14 +55,14 @@ PLATFORM_DEVICE_KERNEL(max_tree_count_kernel, const unsigned int *residual, cons
     if (index < selected_count)
     {
         const unsigned int voxel = order[index];
-        const unsigned int limb = residual[((size_t)voxel * ENGINE_RESIDUAL_LIMBS) + (at / 4u)];
+        const unsigned int limb = residual[((embed_word)voxel * ENGINE_RESIDUAL_LIMBS) + (at / 4u)];
         const unsigned int byte = (~(limb >> ((at % 4u) * 8u))) & 0xFFu;
         atomicAdd(&mine[byte], 1u);
     }
     __syncthreads();
     for (unsigned int bucket = threadIdx.x; bucket < MAX_TREE_BUCKETS; bucket += blockDim.x)
     {
-        counts[((size_t)blockIdx.x * MAX_TREE_BUCKETS) + bucket] = mine[bucket];
+        counts[((embed_word)blockIdx.x * MAX_TREE_BUCKETS) + bucket] = mine[bucket];
     }
 }
 #endif
@@ -80,13 +80,13 @@ PLATFORM_DEVICE_KERNEL(max_tree_scatter_kernel, const unsigned int *residual, co
     unsigned int running[MAX_TREE_BUCKETS];
     for (unsigned int bucket = 0u; bucket < MAX_TREE_BUCKETS; bucket += 1u)
     {
-        running[bucket] = places[((size_t)block * MAX_TREE_BUCKETS) + bucket];
+        running[bucket] = places[((embed_word)block * MAX_TREE_BUCKETS) + bucket];
     }
     const unsigned int end = ((first + MAX_TREE_BLOCK) < selected_count) ? (first + MAX_TREE_BLOCK) : selected_count;
     for (unsigned int index = first; index < end; index += 1u)
     {
         const unsigned int voxel = order[index];
-        const unsigned int limb = residual[((size_t)voxel * ENGINE_RESIDUAL_LIMBS) + (at / 4u)];
+        const unsigned int limb = residual[((embed_word)voxel * ENGINE_RESIDUAL_LIMBS) + (at / 4u)];
         const unsigned int byte = (~(limb >> ((at % 4u) * 8u))) & 0xFFu;
         sorted[running[byte]] = voxel;
         running[byte] += 1u;
@@ -107,7 +107,7 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
     {
         return 0;
     }
-    const size_t voxels = (size_t)depth * height * width;
+    const embed_word voxels = (embed_word)depth * height * width;
     const unsigned int selected_count = host.admitted;
     const unsigned int blocks = (unsigned int)((selected_count + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK);
     const unsigned int spread = (unsigned int)((voxels + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK);
@@ -158,7 +158,7 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(admits, device_admits, lanes * sizeof(unsigned int)), admits,
                               error, ENGINE_ERROR_RESOURCE);
     unsigned int running = 0u;
-    for (size_t voxel = 0u; (ok != 0) && (voxel < voxels); voxel += 1u)
+    for (embed_word voxel = 0u; (ok != 0) && (voxel < voxels); voxel += 1u)
     {
         offsets[voxel] = running;
         running += admits[voxel];
@@ -173,7 +173,7 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_order, error);
     }
     unsigned int *const counts = (unsigned int *)platform_cell_taken(
-        (unsigned long long)((size_t)blocks * MAX_TREE_BUCKETS * sizeof(unsigned int)),
+        (unsigned long long)((embed_word)blocks * MAX_TREE_BUCKETS * sizeof(unsigned int)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && MAX_TREE_CHECK(counts != NULL, &counts, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int at = 0u; (ok != 0) && (at < MAX_TREE_KEY_BYTES); at += 1u)
@@ -188,7 +188,7 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
         {
             for (unsigned int block = 0u; block < blocks; block += 1u)
             {
-                const size_t index = ((size_t)block * MAX_TREE_BUCKETS) + bucket;
+                const embed_word index = ((embed_word)block * MAX_TREE_BUCKETS) + bucket;
                 const unsigned int many = counts[index];
                 counts[index] = place;
                 place += many;
@@ -208,9 +208,9 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
         device_order = device_sorted;
         device_sorted = swap;
     }
-    unsigned int *const theirs =
-        (unsigned int *)platform_cell_taken((unsigned long long)(((size_t)selected_count + 1u) * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const theirs = (unsigned int *)platform_cell_taken(
+        (unsigned long long)(((embed_word)selected_count + 1u) * sizeof(unsigned int)),
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && MAX_TREE_CHECK(theirs != NULL, &theirs, error, ENGINE_ERROR_RESOURCE);
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(theirs, device_order,
                                                       (unsigned long long)selected_count * sizeof(unsigned int)),

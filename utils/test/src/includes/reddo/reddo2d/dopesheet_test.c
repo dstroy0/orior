@@ -190,7 +190,7 @@ static int write_matches(Reddo2dDopesheetEntry *entries, unsigned int count, con
                    .lines_out = &lines, .owner = g_view_owner);
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = sizeof(put)});
     return written && (out.at == length) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (size_t)length) == 0) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (embed_word)length) == 0) &&
            (entries[one].line == line) && (lines == wanted_lines);
 }
 
@@ -273,10 +273,11 @@ static void paste_checked(void)
                                   .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                   .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
     const unsigned long long wanted = sizeof(s_pasted) - 1u;
-    cli_check(pasted && (count == 6u) && (lines == 9u) && (out.at == wanted) &&
-                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_pasted, .bytes = (size_t)wanted) == 0) &&
-                  (entries[4].selected == 1u) && (entries[5].selected == 1u),
-              "a paste replaces the key of its timeline at its time, and keeps its curve");
+    cli_check(
+        pasted && (count == 6u) && (lines == 9u) && (out.at == wanted) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_pasted, .bytes = (embed_word)wanted) == 0) &&
+            (entries[4].selected == 1u) && (entries[5].selected == 1u),
+        "a paste replaces the key of its timeline at its time, and keeps its curve");
     char whole[1024];
     VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
     (void)mmgr_line_put_n(&joined, s_text, body.from);
@@ -446,7 +447,7 @@ static int offset_matches(const OffsetCase *offset_case, const char *wanted, uns
     (void)mmgr_line_put_n(&joined, put, out.at);
     (void)mmgr_line_put(&joined, "end\n");
     return offset && (count == wanted_count) && (out.at == wanted_length) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (size_t)wanted_length) == 0) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (embed_word)wanted_length) == 0) &&
            // the text of the check is far inside an unsigned int
            text_read(whole, (unsigned int)joined.at);
 }
@@ -519,7 +520,7 @@ static int adjust_matches(unsigned int tool, unsigned int selected_from, int ans
                         .lines_out = &lines, .owner = g_view_owner);
     const unsigned long long wanted_length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = sizeof(put)});
     return adjust && (out.at == wanted_length) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (size_t)wanted_length) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (embed_word)wanted_length) == 0);
 }
 
 // Adjust adds the turn of a drag to each selected key of rotate, and a key not selected stays. With Translate, no key
@@ -617,7 +618,7 @@ static void key_checked(void)
                                 .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
     const unsigned long long wanted = sizeof(s_keyed) - 1u;
     cli_check(keyed && (count == 7u) && (lines == 11u) && (out.at == wanted) &&
-                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_keyed, .bytes = (size_t)wanted) == 0),
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_keyed, .bytes = (embed_word)wanted) == 0),
               "each key goes at its time, and a key of the frame takes the place of the key before it");
     char whole[1024];
     VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
@@ -666,7 +667,7 @@ static int body_is(const char *put, unsigned long long length, const char *wante
 {
     const unsigned long long wanted_length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = 512u});
     return (length == wanted_length) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (size_t)length) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (embed_word)length) == 0);
 }
 
 // A curve of its own across the writes. The take keeps its handles against the key. A move of the next key stretches
@@ -1162,8 +1163,8 @@ static void scale_checked(void)
     cli_check(body_is(put, kept, s_shape_kept), "in the mode Shape, each handle keeps its seconds from its key");
     const unsigned long long reversed = scale_written(7u, 2.0, -1.0, 0u, put);
     const unsigned long long head = sizeof(s_reversed_head) - 1u;
-    cli_check((reversed > head) &&
-                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_reversed_head, .bytes = (size_t)head) == 0),
+    cli_check((reversed > head) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_reversed_head,
+                                               .bytes = (embed_word)head) == 0),
               "a scale below 0 puts the selected keys in the other order");
 }
 

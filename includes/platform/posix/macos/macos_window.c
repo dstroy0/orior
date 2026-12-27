@@ -485,7 +485,7 @@ static void system_view_draw(id self, SEL command, CGRect dirty)
     {
         return;
     }
-    const size_t row_bytes = (size_t)raster->width * sizeof(Color);
+    const embed_word row_bytes = (embed_word)raster->width * sizeof(Color);
     const CGDataProviderRef provider =
         CGDataProviderCreateWithData(NULL, raster->pixels, row_bytes * raster->height, NULL);
     const CGImageRef image = CGImageCreate(raster->width, raster->height, 8u, 32u, row_bytes, s_color_space,
@@ -1525,7 +1525,7 @@ void system_icon(const SystemTitleIconCfg *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = s_icon_pixels, .src = icon->pixels, .bytes = pixels * sizeof(Color)});
     const id pool = system_pool_open();
-    const size_t row_bytes = (size_t)icon->width * sizeof(Color);
+    const embed_word row_bytes = (embed_word)icon->width * sizeof(Color);
     const CGDataProviderRef provider =
         CGDataProviderCreateWithData(NULL, s_icon_pixels, row_bytes * icon->height, NULL);
     // the icon's alpha is straight, not multiplied into its colors
@@ -1771,7 +1771,7 @@ void system_pointer_put(const SystemPointerCfg *args)
     {
         // the picture's pixels, each its color multiplied by its alpha, kept for the layer
         Color *const retained = s_pointer_pixels[args->at];
-        const size_t row_bytes = (size_t)args->width * sizeof(Color);
+        const embed_word row_bytes = (embed_word)args->width * sizeof(Color);
         memor.cpy(&(MemoriaCfg){.dst = retained, .src = args->picture, .bytes = row_bytes * args->height});
         const CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, retained, row_bytes * args->height, NULL);
         const CGImageRef image =

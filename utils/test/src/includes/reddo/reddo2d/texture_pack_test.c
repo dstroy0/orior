@@ -60,12 +60,12 @@ static unsigned int check_drawn(void *context, unsigned int at, Raster *raster)
 static unsigned int check_page_put(void *context, unsigned int page, const Raster *raster)
 {
     (void)context;
-    if ((page != 0u) || (((size_t)raster->width * raster->height) > CHECK_PIXELS))
+    if ((page != 0u) || (((embed_word)raster->width * raster->height) > CHECK_PIXELS))
     {
         return REDDO2D_TOO_LARGE;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page, .src = raster->pixels,
-               .bytes = (size_t)raster->width * raster->height * sizeof(Color));
+               .bytes = (embed_word)raster->width * raster->height * sizeof(Color));
     s_raster = (Raster){.width = raster->width, .height = raster->height, .pixels = s_page};
     return REDDO2D_READ;
 }
@@ -91,7 +91,7 @@ static Color page_at(unsigned int at, int x, int y)
     // the check asks for places inside the page alone
     const unsigned int across = (unsigned int)((int)s_images[at].x + x);
     const unsigned int down = (unsigned int)((int)s_images[at].y + y);
-    return s_page[((size_t)down * s_raster.width) + across];
+    return s_page[((embed_word)down * s_raster.width) + across];
 }
 
 static void stripped_checked(void)
@@ -209,7 +209,7 @@ int program_main(int argument_count, char **argument_values)
     (void)argument_count;
     (void)argument_values;
     (void)pool_made(POOL_BYTES);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     stripped_checked();
     kept_checked();
     turned_checked();

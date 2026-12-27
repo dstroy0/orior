@@ -38,7 +38,7 @@ void put_viewed(const LoggedPut *put, PutView *view)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = view, .bytes = sizeof(*view), .val = 0);
     // the read counts the values each side writes first, and takes their cells once at their count
     unsigned long long write_values[2] = {0ULL, 0ULL};
-    size_t at = 0u;
+    embed_word at = 0u;
     CarrierPiece line;
     while (carrier_piece_next(put->block, '\n', &at, &line))
     {
@@ -153,7 +153,7 @@ CarrierPiece operation_stem(CarrierPiece text)
     {
         word = (words.count > 1u) ? words.word[1] : CarrierPiece{"", 0u};
     }
-    for (size_t at = 0u; at < word.length; at += 1u)
+    for (embed_word at = 0u; at < word.length; at += 1u)
     {
         if (word.text[at] == '.')
         {
@@ -177,12 +177,12 @@ static int case_viewed(CarrierPiece cases, CaseView *view)
 {
     unsigned long long case_count = 0ULL;
     unsigned long long operand_count = 0ULL;
-    size_t at = 0u;
+    embed_word at = 0u;
     CarrierPiece written;
     while (carrier_piece_next(cases, ' ', &at, &written))
     {
         case_count += 1ULL;
-        size_t cut = 0u;
+        embed_word cut = 0u;
         CarrierPiece operand;
         while (carrier_piece_next(written, ',', &cut, &operand))
         {
@@ -203,7 +203,7 @@ static int case_viewed(CarrierPiece cases, CaseView *view)
     {
         view->first[case_at] = put_at;
         case_at += 1ULL;
-        size_t cut = 0u;
+        embed_word cut = 0u;
         CarrierPiece operand;
         while (carrier_piece_next(written, ',', &cut, &operand))
         {
@@ -316,7 +316,7 @@ static int operand_names(CarrierPiece operand, const char *source)
 
 // The file at `path` as the run stores it (qry_member_file_blob), copied into a cell of the temporary tier, terminated,
 // its bytes into `size`. NULL where the file does not read or the pool cannot meet the cell
-static char *decoder_file_read(const char *path, size_t *size)
+static char *decoder_file_read(const char *path, embed_word *size)
 {
     const unsigned char *bytes = NULL;
     unsigned long long read = 0ULL;
@@ -329,10 +329,10 @@ static char *decoder_file_read(const char *path, size_t *size)
         *size = 0u;
         return NULL;
     }
-    // the run's blob of a file is at max the buffer's bytes, which a size_t counts
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = bytes, .bytes = (size_t)read);
+    // the run's blob of a file is at max the buffer's bytes, which an embed_word counts
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = bytes, .bytes = (embed_word)read);
     text[read] = '\0';
-    *size = (size_t)read;
+    *size = (embed_word)read;
     return text;
 }
 
@@ -363,17 +363,17 @@ static int form_operands(const LoggedPut *put, const PutView *view, const char *
     mmgr_line_put(&path_line, folder);
     mmgr_line_ch(&path_line, '/');
     // the address's carrier ends at its colon, which lies past its start
-    (void)mmgr_line_put_n(&path_line, address.text, (size_t)(colon - address.text));
+    (void)mmgr_line_put_n(&path_line, address.text, (embed_word)(colon - address.text));
     mmgr_line_put(&path_line, ".sass");
     (void)mmgr_line_finish(&path_line);
     // the place after the colon, in hex, up to the address's end
     char place[32];
     VerbaLinea place_line = mmgr_line_over(place, sizeof(place));
     // the colon lies within the address
-    (void)mmgr_line_put_n(&place_line, colon + 1, address.length - (size_t)(colon + 1 - address.text));
+    (void)mmgr_line_put_n(&place_line, colon + 1, address.length - (embed_word)(colon + 1 - address.text));
     (void)mmgr_line_finish(&place_line);
     const long at = (long)(EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = place, .end = NULL, .base = 16) / 16u);
-    size_t carrier_size = 0u;
+    embed_word carrier_size = 0u;
     char *const carrier = decoder_file_read(path, &carrier_size);
     if (carrier == NULL)
     {
@@ -393,7 +393,7 @@ static int form_operands(const LoggedPut *put, const PutView *view, const char *
     // each line of the form at its own place in the carrier. A register an earlier line of the form writes is the
     // form's own, and the read follows it no further
     long line_at = at;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece form_line;
     while (carrier_piece_next(view->from_text, ';', &cut, &form_line))
     {
@@ -504,7 +504,7 @@ unsigned int put_decoded(const LoggedPut *put, const PutView *view, CarrierPiece
         return 0u;
     }
     int past_every_statement = 1;
-    for (size_t place = 0u; place < put->came_back.length; place += 1u)
+    for (embed_word place = 0u; place < put->came_back.length; place += 1u)
     {
         if (put->came_back.text[place] != 'x')
         {

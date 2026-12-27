@@ -56,8 +56,8 @@ static int tables_spec_read(const char *at, TablesSpec *spec)
     spec->inside[0] = '\0';
     spec->operand[0] = '\0';
     spec->end = at;
-    const size_t list = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                   .other = TABLES_PRINT_NAME);
+    const embed_word list = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                       .other = TABLES_PRINT_NAME);
     if ((list == 0u) || (list >= TABLES_LIST_NAME))
     {
         return 0;
@@ -70,7 +70,7 @@ static int tables_spec_read(const char *at, TablesSpec *spec)
         const char *const close =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = after, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ')');
         // the parenthesis that closes lies past the one that opens
-        const size_t inside = (close != NULL) ? (size_t)(close - (after + 1)) : TABLES_NAME;
+        const embed_word inside = (close != NULL) ? (embed_word)(close - (after + 1)) : TABLES_NAME;
         if (inside >= TABLES_NAME)
         {
             return 0;
@@ -85,8 +85,8 @@ static int tables_spec_read(const char *at, TablesSpec *spec)
         return 0;
     }
     after += 1;
-    const size_t operand = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = after, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                      .other = TABLES_PRINT_DOTTED);
+    const embed_word operand = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = after,
+                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_PRINT_DOTTED);
     if ((operand == 0u) || (operand >= TABLES_NAME))
     {
         return 0;
@@ -121,7 +121,7 @@ static int tables_spec_default(const TablesPrinting *printing, const TablesSpec 
         return 1;
     }
     const char *const name = text + ((text[0] == '"') ? 1 : 0);
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\"*");
     return (length != 0u) && tables_choice_valued(printing->set, spec->list, name, length, value);
 }
@@ -248,7 +248,7 @@ static const char *tables_slash_named(const TablesPrinting *printing, const Tabl
                .bytes = sizeof(qualifier.operand));
     // the default of a slash operand is the quoted name in its parentheses, without its quotes
     const char *const name = spec->inside + ((spec->inside[0] == '"') ? 1 : 0);
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\"");
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qualifier.standing, .src = name,
                .bytes = (length < sizeof(qualifier.standing)) ? length : 0u);
@@ -257,7 +257,7 @@ static const char *tables_slash_named(const TablesPrinting *printing, const Tabl
 
 // The marks of a FORMAT bracket that holds marks alone, `[-]`, `[||]`, `[!]` or `[~]`, the `length` bytes at `text`.
 // 0 where the bracket holds anything else
-static unsigned int tables_marks_of(const char *text, size_t length)
+static unsigned int tables_marks_of(const char *text, embed_word length)
 {
     if (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = "-|!~") != length)
     {
@@ -302,7 +302,7 @@ static void tables_bracket_put(VerbaLinea *line, const TablesPrinting *printing,
             const char *const close =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ']');
             // the bracket that closes lies past the one that opens
-            marks |= (close != NULL) ? tables_marks_of(at + 1, (size_t)(close - (at + 1))) : 0u;
+            marks |= (close != NULL) ? tables_marks_of(at + 1, (embed_word)(close - (at + 1))) : 0u;
             at = (close != NULL) ? (close + 1) : end;
             continue;
         }
@@ -381,9 +381,9 @@ static const char *tables_bracketed_put(VerbaLinea *line, const TablesPrinting *
                                       .other = "DESC", .ci = EMBED_FALSE);
     if (!descriptor || described)
     {
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = spec->list, .cap = TABLES_LIST_NAME);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = spec->list, .cap = TABLES_LIST_NAME);
         // each byte of the list is a step of the fold to lower case
-        for (size_t at = 0u; at < length; at += 1u)
+        for (embed_word at = 0u; at < length; at += 1u)
         {
             // Explicit cast reads the byte as its code point, and the fold gives a byte back
             mmgr_line_ch(line, (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)spec->list[at]));
@@ -446,9 +446,9 @@ static const char *tables_bracketed_put(VerbaLinea *line, const TablesPrinting *
 static void tables_operation_put(VerbaLinea *line, const TablesPrinting *printing)
 {
     const TablesClass *const class_ = printing->class_;
-    const size_t word = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = class_->mnemonic,
-                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
-    const size_t sidl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = class_->sidl, .cap = TABLES_NAME);
+    const embed_word word = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = class_->mnemonic,
+                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
+    const embed_word sidl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = class_->sidl, .cap = TABLES_NAME);
     if ((sidl != 0u) && ((sidl < word) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = class_->sidl,
                                                       .other = class_->mnemonic, .bytes = word) != 0)))
     {
@@ -485,7 +485,7 @@ static const char *tables_guard_put(VerbaLinea *line, const TablesPrinting *prin
             return at;
         }
         // the bracket that closes lies past the one that opens
-        marks = tables_marks_of(at + 1, (size_t)(close - (at + 1)));
+        marks = tables_marks_of(at + 1, (embed_word)(close - (at + 1)));
         at = close + 1;
     }
     TablesSpec spec;
@@ -592,7 +592,7 @@ static void tables_operands_put(VerbaLinea *line, const TablesPrinting *printing
                 continue;
             }
             // the bracket that closes lies past the one that opens
-            const unsigned int marked = tables_marks_of(at + 1, (size_t)(close - (at + 1)));
+            const unsigned int marked = tables_marks_of(at + 1, (embed_word)(close - (at + 1)));
             if (marked != 0u)
             {
                 marks |= marked;
@@ -662,7 +662,7 @@ static void tables_operands_put(VerbaLinea *line, const TablesPrinting *printing
 }
 
 TablesPrinted tables_encoding_printed(const TablesSet *set, unsigned long long low, unsigned long long high, char *text,
-                                      size_t room)
+                                      embed_word room)
 {
     text[0] = '\0';
     TablesJudgment judgment;

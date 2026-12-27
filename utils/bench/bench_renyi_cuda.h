@@ -44,7 +44,7 @@ extern "C"
      * @param[in]  text_size Bytes available at text.
      * @return               Nonzero where the device is usable.
      */
-    int renyi_cuda_available(char *text, size_t text_size);
+    int renyi_cuda_available(char *text, embed_word text_size);
 
     /**
      * @brief Enumerates a nonce range on the device and fills the same histograms the host would.

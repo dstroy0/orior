@@ -19,7 +19,7 @@ extern "C" long grow_leaves(const EngineBody *bodies, unsigned int count, Engine
         return GROW_ERROR;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = leaves, .bytes = sizeof(*leaves), .val = 0);
-    const size_t capacity = (size_t)count + 1u;
+    const embed_word capacity = (embed_word)count + 1u;
     // The leaves last past this call until the caller releases them, and no call below the caller holds that life: the
     // persistent tier
     leaves->peaks = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
@@ -53,9 +53,9 @@ extern "C" long grow_leaves(const EngineBody *bodies, unsigned int count, Engine
         leaves->peaks[leaf] = body->peak;
         leaves->sizes[leaf] = body->mass;
         leaves->touches[leaf] = body->touches;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &leaves->sums[(size_t)leaf * 3u], .src = body->sums,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &leaves->sums[(embed_word)leaf * 3u], .src = body->sums,
                    .bytes = 3u * sizeof(unsigned long long));
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &leaves->moments[(size_t)leaf * 6u], .src = body->moments,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &leaves->moments[(embed_word)leaf * 6u], .src = body->moments,
                    .bytes = 6u * sizeof(unsigned long long));
     }
     leaves->leaf_count = count;
@@ -73,8 +73,8 @@ extern "C" void grow_group_voxels(const EngineGroupRequest *request)
     {
         leaf_at_peak[request->peaks[leaf]] = (int)leaf;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = start, .bytes = ((size_t)request->leaf_count + 2u) * sizeof(unsigned int),
-               .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = start,
+               .bytes = ((embed_word)request->leaf_count + 2u) * sizeof(unsigned int), .val = 0);
     // each pass reads its first run at voxel 0, and an empty volume reads no label
     unsigned int run_label = 0u;
     int run_leaf = -1;

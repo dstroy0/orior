@@ -80,13 +80,13 @@ static int text_read(const char *text, unsigned int length)
 }
 
 // the byte of the start of the line `line` from 1 of the `length` bytes at `text`, the end of the text for 0
-static size_t line_byte(const char *text, size_t length, unsigned int line)
+static embed_word line_byte(const char *text, embed_word length, unsigned int line)
 {
-    size_t at = (line != 0u) ? 0u : length;
+    embed_word at = (line != 0u) ? 0u : length;
     for (unsigned int step = 1u; step < line; step += 1u)
     {
         const char *const end = EMBED_CALL(memor.chr, MemoriaCfg, .src = text + at, .val = '\n', .bytes = length - at);
-        at = (end != NULL) ? ((size_t)(end - text) + 1u) : length;
+        at = (end != NULL) ? ((embed_word)(end - text) + 1u) : length;
     }
     return at;
 }
@@ -126,7 +126,7 @@ static int splits(const SplitCase *split)
     unsigned int line = 0u;
     const unsigned long long picks[REDDO2D_POSE_BONE_WORDS] = {split->picks};
     unsigned long long picks_new[REDDO2D_POSE_BONE_WORDS] = {0ULL};
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = split->text, .cap = CHECK_TEXT});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = split->text, .cap = CHECK_TEXT});
     // a text of the check is a few hundred bytes
     if (!text_read(split->text, (unsigned int)length))
     {
@@ -144,7 +144,7 @@ static int splits(const SplitCase *split)
         return 0;
     }
     VerbaLinea joined = mmgr_line_over(s_new, sizeof(s_new));
-    const size_t rest = line_byte(split->text, length, places[1]);
+    const embed_word rest = line_byte(split->text, length, places[1]);
     (void)mmgr_line_put_n(&joined, split->text, line_byte(split->text, length, places[0]));
     (void)mmgr_line_put_n(&joined, s_put, out.at);
     (void)mmgr_line_put_n(&joined, split->text + rest, length - rest);
@@ -168,7 +168,7 @@ static int splits(const SplitCase *split)
 static unsigned int most(const char *text, unsigned long long picks, unsigned int options)
 {
     const unsigned long long bits[REDDO2D_POSE_BONE_WORDS] = {picks};
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CHECK_TEXT});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CHECK_TEXT});
     // a text of the check is a few hundred bytes
     return text_read(text, (unsigned int)length)
                ? EMBED_CALL(reddo2d_edit_bone.splits, Reddo2dEditCfg, .skeleton_read = &s_skeleton,

@@ -533,7 +533,7 @@ void reddo2d_world_keyed(const Reddo2dWorldCfg *args)
     Reddo2dWorld *const world = args->world;
     char name[REDDO2D_CHAIN_BYTES];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = name, .val = 0, .bytes = REDDO2D_CHAIN_BYTES);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = args->name, .bytes = length);
     const unsigned int key = (length < REDDO2D_CHAIN_BYTES) ? world_key_found(world, name) : REDDO2D_NONE;
     if (key == REDDO2D_NONE)

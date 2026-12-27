@@ -256,8 +256,8 @@ static unsigned int sink_encoded(const Reddo2dExportSinkCfg *args, unsigned int 
         return (answer == JPEG_WRITTEN) ? REDDO2D_READ : REDDO2D_RANGE;
     }
     // both sides of a raster widen to a size
-    const size_t pixels = (size_t)raster->width * raster->height;
-    for (size_t at = 0u; at < pixels; at += 1u)
+    const embed_word pixels = (embed_word)raster->width * raster->height;
+    for (embed_word at = 0u; at < pixels; at += 1u)
     {
         raster->pixels[at] = raster_straight(raster->pixels[at]);
     }
@@ -379,8 +379,8 @@ static unsigned int sink_psd_put(const Reddo2dExportSinkCfg *args)
                   .room = args->room,
                   .size_out = &size};
     const unsigned long long merged = formats_psd.merged_bound(&psd);
-    const size_t pixels = (size_t)args->raster->width * args->raster->height;
-    for (size_t at = 0u; at < pixels; at += 1u)
+    const embed_word pixels = (embed_word)args->raster->width * args->raster->height;
+    for (embed_word at = 0u; at < pixels; at += 1u)
     {
         args->raster->pixels[at] = raster_straight(args->raster->pixels[at]);
     }
@@ -484,11 +484,11 @@ unsigned int reddo2d_export_sink_measured(const Reddo2dExportSinkCfg *args)
         return (written == GIF_WRITTEN) ? REDDO2D_READ : ((written == GIF_NO_CELL) ? REDDO2D_NO_CELL : REDDO2D_RANGE);
     }
     // both sides of a raster widen to a size
-    const size_t pixels = (size_t)raster->width * raster->height;
+    const embed_word pixels = (embed_word)raster->width * raster->height;
     unsigned int answer = REDDO2D_READ;
     if (settings->format == REDDO2D_FORMAT_PSD)
     {
-        for (size_t at = 0u; at < pixels; at += 1u)
+        for (embed_word at = 0u; at < pixels; at += 1u)
         {
             raster->pixels[at] = raster_straight(raster->pixels[at]);
         }
@@ -510,7 +510,7 @@ unsigned int reddo2d_export_sink_measured(const Reddo2dExportSinkCfg *args)
                                              .height_max = raster->height, .owner = args->owner);
         return (read == JPEG_READ) ? REDDO2D_READ : ((read == JPEG_NO_CELL) ? REDDO2D_NO_CELL : REDDO2D_RANGE);
     }
-    for (size_t at = 0u; at < pixels; at += 1u)
+    for (embed_word at = 0u; at < pixels; at += 1u)
     {
         raster->pixels[at] = raster_premultiplied(raster->pixels[at]);
     }
@@ -531,7 +531,7 @@ static unsigned int sink_video_closed(const Reddo2dExportSinkCfg *args)
         chunked ? (AVI_INDEX_BYTES * (sound ? 2u : 1u)) : (sound ? MOV_SOUND_SIZE_BYTES : MOV_SIZE_BYTES);
     const unsigned long long room = whole_bytes + (each * sink->put);
     // an export has a bound on its frames, and 32 bytes for each fit a size
-    unsigned char *const end = g_platform_guard->temporary_buf_alloc((size_t)room, args->owner);
+    unsigned char *const end = g_platform_guard->temporary_buf_alloc((embed_word)room, args->owner);
     if (end == NULL)
     {
         return REDDO2D_NO_CELL;

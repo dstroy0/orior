@@ -121,8 +121,8 @@ static unsigned int frame_hull(const Bake *bake, unsigned int count)
 // the box of the whole frame
 static void frame_cover_inverted(Bake *bake)
 {
-    const size_t pixels = (size_t)bake->width * bake->height;
-    for (size_t at = 0u; at < pixels; at += 1u)
+    const embed_word pixels = (embed_word)bake->width * bake->height;
+    for (embed_word at = 0u; at < pixels; at += 1u)
     {
         bake->cover[at] = 1.0f - bake->cover[at];
     }
@@ -177,8 +177,8 @@ static void frame_clip_ended(Bake *bake)
     const BakeClip *const clip = &bake->clip;
     for (unsigned int y = clip->box[1]; y < clip->box[3]; y += 1u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover + ((size_t)y * bake->width) + clip->box[0], .val = 0u,
-                   .bytes = (size_t)(clip->box[2] - clip->box[0]) * sizeof(float));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover + ((embed_word)y * bake->width) + clip->box[0], .val = 0u,
+                   .bytes = (embed_word)(clip->box[2] - clip->box[0]) * sizeof(float));
     }
 }
 
@@ -282,7 +282,7 @@ static unsigned int frame_layer_blended(Bake *bake, unsigned int slot, unsigned 
     const embed_u32 dark = frame_dark(posed);
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
-        const size_t start = ((size_t)(box[1] + y) * bake->width) + box[0];
+        const embed_word start = ((embed_word)(box[1] + y) * bake->width) + box[0];
         if (clipped != 0u)
         {
             EMBED_CALL(compositor_blend.covered, CompositorCoverCfg, .target = bake->layer.pixels + start,
@@ -316,7 +316,7 @@ static unsigned int frame_samples_drawn(Bake *bake, CompositorTrianglesCfg *tria
 {
     const signed char (*const samples)[2] = s_samples[power - 1u];
     // both sides widen before the product
-    const size_t pixels = (size_t)within[2] * within[3];
+    const embed_word pixels = (embed_word)within[2] * within[3];
     unsigned long long *const sums =
         g_platform_guard->temporary_buf_alloc((pixels + 1u) * sizeof(*sums), bake->args->owner);
     if (sums == NULL)
@@ -330,17 +330,17 @@ static unsigned int frame_samples_drawn(Bake *bake, CompositorTrianglesCfg *tria
         triangles->sample[0] = samples[sample][0] * 16;
         triangles->sample[1] = samples[sample][1] * 16;
         drawn = compositor_mesh.triangles(triangles);
-        for (size_t at = 0u; at < pixels; at += 1u)
+        for (embed_word at = 0u; at < pixels; at += 1u)
         {
-            const size_t place = ((within[1] + (at / within[2])) * bake->width) + within[0] + (at % within[2]);
+            const embed_word place = ((within[1] + (at / within[2])) * bake->width) + within[0] + (at % within[2]);
             const unsigned long long pixel = bake->layer.pixels[place];
             sums[at] += (pixel & 0x00ff00ffULL) | ((pixel & 0xff00ff00ULL) << 24u);
             bake->layer.pixels[place] = 0u;
         }
     }
-    for (size_t at = 0u; drawn && (at < pixels); at += 1u)
+    for (embed_word at = 0u; drawn && (at < pixels); at += 1u)
     {
-        const size_t place = ((within[1] + (at / within[2])) * bake->width) + within[0] + (at % within[2]);
+        const embed_word place = ((within[1] + (at / within[2])) * bake->width) + within[0] + (at % within[2]);
         const unsigned long long mean = ((sums[at] + (FRAME_LANE_ONES << (power - 1u))) >> power) & FRAME_LANES;
         // the lanes hold a byte each, which the bytes of the pixel take whole
         bake->layer.pixels[place] = (Color)(mean & 0x00ff00ffULL) | (Color)((mean >> 24u) & 0xff00ff00ULL);
@@ -521,7 +521,7 @@ static void frame_trimmed(Bake *bake, BakeFrame *frame)
     frame->width = box[2u];
     frame->height = box[3u];
     // a width inside a frame widens to a size
-    const size_t row_bytes = (size_t)box[2u] * sizeof(Color);
+    const embed_word row_bytes = (embed_word)box[2u] * sizeof(Color);
     Blake3 digest;
     blake3_begun(&digest);
     for (unsigned int raster = 0u; raster <= REDDO2D_COMPANIONS; raster += 1u)
@@ -532,7 +532,7 @@ static void frame_trimmed(Bake *bake, BakeFrame *frame)
         for (unsigned int line = 0u; drawn && (line < box[3u]); line += 1u)
         {
             // a row inside a frame widens to a size
-            blake3_taken(&digest, pixels + ((size_t)(box[1u] + line) * bake->width) + box[0u], row_bytes);
+            blake3_taken(&digest, pixels + ((embed_word)(box[1u] + line) * bake->width) + box[0u], row_bytes);
         }
     }
     blake3_digest(&digest, frame->digest);
@@ -556,7 +556,7 @@ static void frame_trimmed(Bake *bake, BakeFrame *frame)
 static void frame_bones_put(const Bake *bake, unsigned int frame)
 {
     const unsigned int count = bake->skeleton->count.bones;
-    Reddo2dBakeBone *const bones = bake->args->bones_out + ((size_t)frame * count);
+    Reddo2dBakeBone *const bones = bake->args->bones_out + ((embed_word)frame * count);
     const float scale = bake->scale;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -592,7 +592,7 @@ unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int i
     }
     if (bake->args->outlines_out != NULL)
     {
-        const size_t frame = bake->frames_count;
+        const embed_word frame = bake->frames_count;
         EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = bake->skeleton, .pose_read = &bake->pose,
                    .scale = bake->args->scale, .images_read = bake->args->images_out,
                    .images = (bake->args->images_out != NULL) ? bake->skeleton->count.attachments : 0u,
@@ -629,11 +629,12 @@ unsigned int bake_frame_placed(Bake *bake, const BakeFrame *frame, Raster *page)
         pixels = (((bake->companions >> kind) & 1u) != 0u) ? bake->companion_frame[kind].pixels : pixels;
     }
     // a width and the rows inside a frame and a page widen to a size
-    const size_t row_bytes = (size_t)frame->width * sizeof(Color);
+    const embed_word row_bytes = (embed_word)frame->width * sizeof(Color);
     for (unsigned int line = 0u; (answer == REDDO2D_READ) && (line < frame->height); line += 1u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = page->pixels + ((size_t)(frame->y + line) * page->width) + frame->x,
-                   .src = pixels + ((size_t)(frame->top + line) * bake->width) + frame->left, .bytes = row_bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg,
+                   .dst = page->pixels + ((embed_word)(frame->y + line) * page->width) + frame->x,
+                   .src = pixels + ((embed_word)(frame->top + line) * bake->width) + frame->left, .bytes = row_bytes);
     }
     unsigned int box[4u];
     if (frame_covered(bake, box) != 0u)

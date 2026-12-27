@@ -82,7 +82,7 @@ static void digest_said(const DigestPlay *play, unsigned long long hash)
     mmgr_line_put(&line, " is ");
     mmgr_line_decimal(&line, hash, 1u);
     mmgr_line_ch(&line, '\n');
-    const size_t length = mmgr_line_finish(&line);
+    const embed_word length = mmgr_line_finish(&line);
     (void)platform_line_out_put(text, (unsigned long long)length);
 }
 

@@ -433,7 +433,7 @@ static int written(void)
     VerbaLinea all = mmgr_line_over(s_whole, sizeof(s_whole));
     (void)mmgr_line_put_n(&all, s_text, line_byte(places[0]));
     (void)mmgr_line_put_n(&all, s_change, out.at);
-    (void)mmgr_line_put_n(&all, s_text + to, (size_t)s_length - to);
+    (void)mmgr_line_put_n(&all, s_text + to, (embed_word)s_length - to);
     (void)mmgr_line_finish(&all);
     pieces_carried(reddo2d_edit_mesh.written,
                    &(Reddo2dEditCfg){.skeleton_read = &s_skeleton,
@@ -448,7 +448,7 @@ static int written(void)
                                      .owner = g_view_owner},
                    s_whole);
     s_length = length_of(s_whole);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = s_whole, .bytes = (size_t)s_length + 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = s_whole, .bytes = (embed_word)s_length + 1u);
     return begun(s_text, s_length, 1);
 }
 

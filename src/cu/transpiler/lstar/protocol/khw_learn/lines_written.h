@@ -86,7 +86,7 @@ void khw_listed_addresses_printed(unsigned int put);
 
 // The operation of the load text `text`, its first word, into `operation` of `room` bytes. The result is 1, or 0 where
 // the text has no word or the word passes the room
-int khw_late_operation(const char *text, char *operation, size_t room);
+int khw_late_operation(const char *text, char *operation, embed_word room);
 
 // 1 where the .ksc at `path` answers `operation` late: a row `run answers <late> late <operation> ...` whose answer is
 // not 0

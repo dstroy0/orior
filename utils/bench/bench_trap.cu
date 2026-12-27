@@ -106,7 +106,8 @@ __device__ __forceinline__ embed_u32 small_one(embed_u32 value)
 PLATFORM_DEVICE_KERNEL(look_for_the_trap, const embed_u32 *midstate, const embed_u32 *tail, embed_u32 nonces,
                        unsigned watch, unsigned long long *ones_all, unsigned long long *ones_win,
                        unsigned long long *winners, unsigned long long *walked, embed_u32 *winner_photos,
-                       embed_u32 *control_photos, unsigned *winner_count_out, unsigned *control_count_out, unsigned photo_limit)
+                       embed_u32 *control_photos, unsigned *winner_count_out, unsigned *control_count_out,
+                       unsigned photo_limit)
 #if defined(__CUDACC__)
 {
     __shared__ unsigned long long tally_all[256];
@@ -429,18 +430,18 @@ int program_main(int argc, char **argv)
     embed_u32 *device_control_photos = nullptr;
     unsigned *device_winner_count = nullptr;
     unsigned *device_control_count = nullptr;
-    (void)platform_device_room_taken((size_t)PHOTO_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
-                                     (void **)&device_winner_photos);
-    (void)platform_device_room_taken((size_t)PHOTO_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
-                                     (void **)&device_control_photos);
+    (void)platform_device_room_taken((embed_word)PHOTO_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner,
+                                     1, (void **)&device_winner_photos);
+    (void)platform_device_room_taken((embed_word)PHOTO_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner,
+                                     1, (void **)&device_control_photos);
     (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1,
                                      (void **)&device_winner_count);
     (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1,
                                      (void **)&device_control_count);
 
     // the photographs that come back, static for their size: PHOTO_LIMIT a kind, eight words each
-    static embed_u32 winner_photos[(size_t)PHOTO_LIMIT * 8u];
-    static embed_u32 control_photos[(size_t)PHOTO_LIMIT * 8u];
+    static embed_u32 winner_photos[(embed_word)PHOTO_LIMIT * 8u];
+    static embed_u32 control_photos[(embed_word)PHOTO_LIMIT * 8u];
     (void)platform_device_crossed_into(device_midstate, midstate, sizeof(midstate));
     (void)platform_device_crossed_into(device_tail, tail, sizeof(tail));
 
@@ -550,9 +551,9 @@ int program_main(int argc, char **argv)
         if ((winners_found > 200u) && (control_found > 200u))
         {
             (void)platform_device_crossed_out(winner_photos, device_winner_photos,
-                                              (size_t)winners_found * 8u * sizeof(embed_u32));
+                                              (embed_word)winners_found * 8u * sizeof(embed_u32));
             (void)platform_device_crossed_out(control_photos, device_control_photos,
-                                              (size_t)control_found * 8u * sizeof(embed_u32));
+                                              (embed_word)control_found * 8u * sizeof(embed_u32));
 
             double loudest_pair = 0.0;
             unsigned loud_left = 0u;
@@ -565,7 +566,7 @@ int program_main(int argc, char **argv)
                     unsigned won_ones = 0u;
                     for (unsigned at = 0u; at < winners_found; at += 1u)
                     {
-                        const embed_u32 *photo = &winner_photos[(size_t)at * 8u];
+                        const embed_u32 *photo = &winner_photos[(embed_word)at * 8u];
                         const unsigned one = (photo[left / 32u] >> (left % 32u)) & 1u;
                         const unsigned two = (photo[right / 32u] >> (right % 32u)) & 1u;
                         won_ones += (one ^ two);
@@ -573,7 +574,7 @@ int program_main(int argc, char **argv)
                     unsigned con_ones = 0u;
                     for (unsigned at = 0u; at < control_found; at += 1u)
                     {
-                        const embed_u32 *photo = &control_photos[(size_t)at * 8u];
+                        const embed_u32 *photo = &control_photos[(embed_word)at * 8u];
                         const unsigned one = (photo[left / 32u] >> (left % 32u)) & 1u;
                         const unsigned two = (photo[right / 32u] >> (right % 32u)) & 1u;
                         con_ones += (one ^ two);

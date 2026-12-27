@@ -167,7 +167,7 @@ int zstd_literals(ZstdDecoder *decoder, ZstdSpan *input)
         }
         else
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = decoder->literal_buffer, .bytes = (size_t)regenerated,
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = decoder->literal_buffer, .bytes = (embed_word)regenerated,
                        .val = input->bytes[0u]);
             decoder->literals = decoder->literal_buffer;
         }
@@ -290,9 +290,9 @@ int zstd_literal_copy(ZstdDecoder *decoder, unsigned long long length)
     (((const unsigned char *)(&decoder->out[decoder->written]) <=
       (const unsigned char *)(&decoder->literals[decoder->literals_used]))
          ? EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &decoder->out[decoder->written],
-                      .src = &decoder->literals[decoder->literals_used], .bytes = (size_t)length)
+                      .src = &decoder->literals[decoder->literals_used], .bytes = (embed_word)length)
          : EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &decoder->out[decoder->written],
-                      .src = &decoder->literals[decoder->literals_used], .bytes = (size_t)length));
+                      .src = &decoder->literals[decoder->literals_used], .bytes = (embed_word)length));
     decoder->literals_used += length;
     decoder->written += length;
     return 1;
@@ -309,7 +309,7 @@ int zstd_match_copy(ZstdDecoder *decoder, unsigned long long offset, unsigned lo
     const unsigned char *const source = target - offset;
     if (offset >= length)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = (size_t)length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = (embed_word)length);
     }
     else
     {

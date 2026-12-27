@@ -104,15 +104,15 @@ static SassMachine s_machine;
 
 // the path of the .ksc of the part beside the machine file at `path`, into `ksc`, which has room for `room`. Its
 // extension takes the place of the extension of the machine file. The result is 1, or 0 where it does not fit
-static int khw_ksc_path(const char *path, char *ksc, size_t room)
+static int khw_ksc_path(const char *path, char *ksc, embed_word room)
 {
     static const char s_extension[] = ".ksc";
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
-    const size_t stem = (dot != NULL)
-                            ? (size_t)(dot - path)
-                            : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t extension = (dot != NULL) ? sizeof(s_extension) : 1u;
+    const embed_word stem =
+        (dot != NULL) ? (embed_word)(dot - path)
+                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word extension = (dot != NULL) ? sizeof(s_extension) : 1u;
     if ((stem + extension) > room)
     {
         return 0;
@@ -181,7 +181,7 @@ int program_main(int count, char **word)
             s_kernel_places, s_registers, (from < s_kernel_places) ? from : 0u,
             ((place != KHW_PROBE_PLACE_NONE) && (place < s_kernel_places)) ? place : KERNEL_BLOB_PLACE_NONE};
         static unsigned char s_kernel_blob[sizeof(KernelBlobHead) + sizeof(s_kernel_text)];
-        const size_t code = (size_t)s_kernel_places * KHW_INSTRUCTION;
+        const embed_word code = (embed_word)s_kernel_places * KHW_INSTRUCTION;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_blob, .src = &head, .bytes = sizeof(head));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_blob + sizeof(head), .src = s_kernel_text, .bytes = code);
         const QryShared *const run = qry_member_run();
@@ -217,7 +217,7 @@ int program_main(int count, char **word)
             const SassForm *const form = &s_machine.form[at];
             FormsBlobRow *const row = &s_rows[written];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = sizeof(*row), .val = 0);
-            const size_t relation =
+            const embed_word relation =
                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = form->relation, .cap = PLATFORM_TEXT_TO_TERMINATOR);
             if ((relation == 0u) || (relation >= sizeof(row->relation)) ||
                 !sass_text_placed(form, row->text, sizeof(row->text)))
@@ -265,8 +265,8 @@ int program_main(int count, char **word)
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        // a file that the process holds in one cell has a size that a size_t counts
-        else if (!tables_set_read(&s_tables, text, (size_t)size))
+        // a file that the process holds in one cell has a size that an embed_word counts
+        else if (!tables_set_read(&s_tables, text, (embed_word)size))
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  orior_khw_machine_write: ");
@@ -521,17 +521,17 @@ int khw_pieces_read(const char *path)
         }
         {
             VerbaLinea buffer_line = mmgr_line_over(s_piece[s_pieces].type, sizeof(s_piece[s_pieces].type));
-            mmgr_line_put_max(&buffer_line, line, (size_t)((int)(KHW_PIECE - 1u)));
+            mmgr_line_put_max(&buffer_line, line, (embed_word)((int)(KHW_PIECE - 1u)));
             (void)mmgr_line_finish(&buffer_line);
         }
         {
             VerbaLinea buffer_line = mmgr_line_over(s_piece[s_pieces].piece, sizeof(s_piece[s_pieces].piece));
-            mmgr_line_put_max(&buffer_line, piece + 1, (size_t)((int)(KHW_PIECE - 1u)));
+            mmgr_line_put_max(&buffer_line, piece + 1, (embed_word)((int)(KHW_PIECE - 1u)));
             (void)mmgr_line_finish(&buffer_line);
         }
         {
             VerbaLinea buffer_line = mmgr_line_over(s_piece[s_pieces].reads, sizeof(s_piece[s_pieces].reads));
-            mmgr_line_put_max(&buffer_line, reads + 1, (size_t)((int)(KHW_READS - 1u)));
+            mmgr_line_put_max(&buffer_line, reads + 1, (embed_word)((int)(KHW_READS - 1u)));
             (void)mmgr_line_finish(&buffer_line);
         }
         s_pieces += 1u;
@@ -555,7 +555,7 @@ int khw_pieces_read(const char *path)
 // 1 where the reads of `piece` contain `word` whole, and not as part of a longer one
 static int khw_reads_contain(const KhwPiece *piece, const char *word)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *at = piece->reads;
     while ((at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = word,
                             .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE)) != NULL)
@@ -613,7 +613,7 @@ static const char *khw_piece_named(const char *type, const char *text)
 //   - the join of a flag to another.
 //   - the qualifiers that the vendor's instruction set gives the encoding, where the `qualified` row reads the
 //   relation.
-void khw_name_composed(const KhwForm *form, char *written, size_t room)
+void khw_name_composed(const KhwForm *form, char *written, embed_word room)
 {
     const char *const type = khw_piece_reading("type", form->relation);
     const char *const operation = khw_piece_reading("operation", form->relation);
@@ -622,12 +622,12 @@ void khw_name_composed(const KhwForm *form, char *written, size_t room)
     {
         return;
     }
-    size_t at = 0u;
+    embed_word at = 0u;
     VerbaLinea formed_line_1 = mmgr_line_over(&written[at], room - at);
     mmgr_line_put(&formed_line_1, (type != NULL) ? type : "");
     mmgr_line_put(&formed_line_1, operation);
     (void)mmgr_line_finish(&formed_line_1);
-    at += (size_t)(int)formed_line_1.at;
+    at += (embed_word)(int)formed_line_1.at;
     // the count of sources the part answered fields for, written where the table contains that count for this relation
     char sources[KHW_PIECE];
     {
@@ -646,7 +646,7 @@ void khw_name_composed(const KhwForm *form, char *written, size_t room)
             VerbaLinea formed_line_2 = mmgr_line_over(&written[at], room - at);
             mmgr_line_put(&formed_line_2, sources);
             (void)mmgr_line_finish(&formed_line_2);
-            at += (size_t)(int)formed_line_2.at;
+            at += (embed_word)(int)formed_line_2.at;
             break;
         }
     }
@@ -659,7 +659,7 @@ void khw_name_composed(const KhwForm *form, char *written, size_t room)
         mmgr_line_put(&formed_line_3, ".");
         mmgr_line_put(&formed_line_3, test);
         (void)mmgr_line_finish(&formed_line_3);
-        at += (size_t)(int)formed_line_3.at;
+        at += (embed_word)(int)formed_line_3.at;
     }
     // a qualifier whose reads hold the relation comes next, each one in the order of the table
     for (unsigned int piece = 0u; piece < s_pieces; piece += 1u)
@@ -672,7 +672,7 @@ void khw_name_composed(const KhwForm *form, char *written, size_t room)
             mmgr_line_put(&formed_line_6, ".");
             mmgr_line_put(&formed_line_6, s_piece[piece].piece);
             (void)mmgr_line_finish(&formed_line_6);
-            at += (size_t)(int)formed_line_6.at;
+            at += (embed_word)(int)formed_line_6.at;
         }
     }
     if ((form->signedness_queried != 0) && ((test == NULL) || (form->signed_read == 0)))
@@ -685,7 +685,7 @@ void khw_name_composed(const KhwForm *form, char *written, size_t room)
             mmgr_line_put(&formed_line_4, ".");
             mmgr_line_put(&formed_line_4, read_as);
             (void)mmgr_line_finish(&formed_line_4);
-            at += (size_t)(int)formed_line_4.at;
+            at += (embed_word)(int)formed_line_4.at;
         }
     }
     const char *const join = khw_piece_reading("join", form->relation);
@@ -695,7 +695,7 @@ void khw_name_composed(const KhwForm *form, char *written, size_t room)
         mmgr_line_put(&formed_line_5, ".");
         mmgr_line_put(&formed_line_5, join);
         (void)mmgr_line_finish(&formed_line_5);
-        at += (size_t)(int)formed_line_5.at;
+        at += (embed_word)(int)formed_line_5.at;
     }
     // the qualifiers that the vendor's instruction set gives the encoding, where the `qualified` row reads the relation
     const TablesClass *const class_ = ((s_tables != NULL) && (khw_piece_reading("qualified", form->relation) != NULL))
@@ -725,7 +725,7 @@ int khw_machine_begun(SassMachine *machine, const unsigned char *found, unsigned
     // the part of the pass names the machine, and the field cuts a longer name to what it fits
     {
         VerbaLinea buffer_line = mmgr_line_over(machine->part, sizeof(machine->part));
-        mmgr_line_put_max(&buffer_line, part, (size_t)((int)(sizeof(machine->part) - 1u)));
+        mmgr_line_put_max(&buffer_line, part, (embed_word)((int)(sizeof(machine->part) - 1u)));
         (void)mmgr_line_finish(&buffer_line);
     }
     return 1;
@@ -755,13 +755,13 @@ unsigned int khw_machine_left(SassMachine *machine, const unsigned char *left, u
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int kernel_text_order(const char *left, const char *right, size_t cap)
+static inline int kernel_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -808,7 +808,8 @@ int khw_kernel_read(const char *path)
         }
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_text, .src = &s_pattern[offsets[0]], .bytes = (size_t)sizes[0]);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_text, .src = &s_pattern[offsets[0]],
+               .bytes = (embed_word)sizes[0]);
     s_kernel_places = (unsigned int)(sizes[0] / KHW_INSTRUCTION);
     s_registers = cubin_registers_read(s_pattern, s_pattern_size, s_kernel);
     if (s_registers == 0u)
@@ -994,8 +995,8 @@ static int khw_runs_read(KhwForm *answered_form, const char *text)
     {
         at +=
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t\r\n");
-        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t\r\n");
+        const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t\r\n");
         words += (length != 0u) ? 1u : 0u;
         at += length;
     }
@@ -1030,8 +1031,8 @@ static int khw_runs_read(KhwForm *answered_form, const char *text)
             const char *end = NULL;
             const int none =
                 (kernel_text_order(place, SASS_RUN_NO_PLACE_TEXT,
-                                   (size_t)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SASS_RUN_NO_PLACE_TEXT,
-                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0);
+                                   (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SASS_RUN_NO_PLACE_TEXT,
+                                                           .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0);
             answered_form->place[run] = none ? SASS_RUN_NO_PLACE
                                              : (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
                                                                         .src = place, .end = &end, .base = 10);
@@ -1086,12 +1087,12 @@ static unsigned int khw_answers_read(const char *answers, KhwForm *form, unsigne
     unsigned long long next = 0ULL;
     while ((next < size) && (read < room))
     {
-        const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + next,
-                                                                           .bytes = (size_t)(size - next), .val = '\n');
-        const size_t length = (end != NULL) ? (size_t)(end - (bytes + next)) : (size_t)(size - next);
+        const unsigned char *const end = (const unsigned char *)EMBED_CALL(
+            memor.chr, MemoriaCfg, .src = bytes + next, .bytes = (embed_word)(size - next), .val = '\n');
+        const embed_word length = (end != NULL) ? (embed_word)(end - (bytes + next)) : (embed_word)(size - next);
         {
             VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-            mmgr_line_put_max(&buffer_line, (const char *)(bytes + next), (size_t)((int)length));
+            mmgr_line_put_max(&buffer_line, (const char *)(bytes + next), (embed_word)((int)length));
             (void)mmgr_line_finish(&buffer_line);
         }
         next += (unsigned long long)length + 1ULL;
@@ -1177,7 +1178,7 @@ static unsigned int writings_table(const SassForm *form)
 // .hi, and keeps every other suffix
 static void writings_placed(const char *operand, char place, VerbaLinea *line)
 {
-    size_t length = 0u;
+    embed_word length = 0u;
     if (operand[0] == 'R')
     {
         length = (operand[1] == 'Z') ? 2u
@@ -1185,7 +1186,7 @@ static void writings_placed(const char *operand, char place, VerbaLinea *line)
                                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "0123456789"));
     }
     const char *const rest = operand + length;
-    const size_t rest_length =
+    const embed_word rest_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rest, .cap = PLATFORM_TEXT_TO_TERMINATOR) -
         (sass_high_half(operand) ? 3u : 0u);
     mmgr_line_ch(line, '{');
@@ -1288,9 +1289,9 @@ static char s_reason[QRY_NAME_MAX_LEN + 64u];
 // the texts: 0
 static int khw_assembled_reason(const char *first, const char *second)
 {
-    const size_t first_length =
+    const embed_word first_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = first, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t second_length =
+    const embed_word second_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = second, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((first_length + second_length) <= sizeof(s_reason))
     {
@@ -1323,7 +1324,8 @@ int khw_texts_assembled(const char *path, const char *answers)
     // the call's number, the digits after `call ` on the first line
     static const char s_call[] = "call ";
     unsigned long long from = sizeof(s_call) - 1u;
-    if ((size < from) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = texts, .other = s_call, .bytes = (size_t)from) != 0))
+    if ((size < from) ||
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = texts, .other = s_call, .bytes = (embed_word)from) != 0))
     {
         return khw_assembled_reason(answers, " names no call");
     }
@@ -1339,13 +1341,13 @@ int khw_texts_assembled(const char *path, const char *answers)
     }
     from += 1ULL;
     unsigned int taken = 0u;
-    size_t written = sizeof(call) + sizeof(taken);
+    embed_word written = sizeof(call) + sizeof(taken);
     while (from < size)
     {
-        // the rest of the blob, which a size_t counts as the blob fits the buffer
-        const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = texts + from,
-                                                                           .bytes = (size_t)(size - from), .val = '\f');
-        const size_t length = (end == NULL) ? 0u : (size_t)(end - (texts + from));
+        // the rest of the blob, which an embed_word counts as the blob fits the buffer
+        const unsigned char *const end = (const unsigned char *)EMBED_CALL(
+            memor.chr, MemoriaCfg, .src = texts + from, .bytes = (embed_word)(size - from), .val = '\f');
+        const embed_word length = (end == NULL) ? 0u : (embed_word)(end - (texts + from));
         if ((end == NULL) || (taken == ASSEMBLED_BLOB_TEXTS) || (length > ASSEMBLED_BLOB_TEXT_BYTES))
         {
             return khw_assembled_reason(answers, " contains a text past the room to assemble it");
@@ -1357,7 +1359,7 @@ int khw_texts_assembled(const char *path, const char *answers)
                                 KHW_INSTRUCTION * ASSEMBLED_BLOB_MAX);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_assembled + written, .src = &instructions,
                    .bytes = sizeof(instructions));
-        written += sizeof(instructions) + ((size_t)instructions * KHW_INSTRUCTION);
+        written += sizeof(instructions) + ((embed_word)instructions * KHW_INSTRUCTION);
         taken += 1u;
         // past the form feed and the line's end after it
         from = (unsigned long long)(end - texts) + 2ULL;

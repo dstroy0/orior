@@ -16,7 +16,7 @@ static unsigned long long file_table_bytes(unsigned int count, unsigned long lon
 // read of an empty table
 static void *file_cell(Reddo2dSvgFile *file, unsigned int step, unsigned long long bytes, const CellOwner *owner)
 {
-    const size_t size = (size_t)((bytes == 0ULL) ? 8ULL : bytes);
+    const embed_word size = (embed_word)((bytes == 0ULL) ? 8ULL : bytes);
     file->cells[step] = (file->persistent != 0u) ? g_platform_guard->persistent_buf_alloc(size, owner)
                                                  : g_platform_guard->temporary_buf_alloc(size, owner);
     return file->cells[step];

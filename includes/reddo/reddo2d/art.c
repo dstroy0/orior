@@ -68,7 +68,7 @@ typedef struct
 } ArtWalk;
 
 // a cell of `bytes` from the owner of the walk, on the persistent tier where the walk asks for it, else temporary
-static void *art_cell_taken(const ArtWalk *walk, size_t bytes)
+static void *art_cell_taken(const ArtWalk *walk, embed_word bytes)
 {
     return (walk->persistent != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, walk->owner)
                                     : g_platform_guard->temporary_buf_alloc(bytes, walk->owner);
@@ -97,7 +97,8 @@ static int art_joined(ArtWalk *walk, const char *name)
         return 0;
     }
     walk->path[walk->length] = '/';
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->path + walk->length + 1u, .src = name, .bytes = (size_t)length + 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->path + walk->length + 1u, .src = name,
+               .bytes = (embed_word)length + 1u);
     walk->length += 1u + length;
     return 1;
 }
@@ -149,7 +150,7 @@ static void art_image_seen(ArtSequence *sequence, const char *name, unsigned int
     if ((digits == 0u) || (digits > REDDO2D_SEQUENCE_DIGITS) ||
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = sequence->name, .bytes = sequence->length) != 0) ||
         (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = name + sequence->length, .cap = digits, .other = s_digits) !=
-         (size_t)digits))
+         (embed_word)digits))
     {
         return;
     }
@@ -205,7 +206,7 @@ static unsigned int art_image_named(const char *path, unsigned int length, char 
     VerbaLinea line = mmgr_line_over(image, ART_IMAGE_BYTES);
     (void)mmgr_line_put_n(&line, part.name, stem);
     // the name of the part takes the place of as many bytes of the path
-    (void)mmgr_line_put_n(&line, path + stem, (size_t)length - ART_END_BYTES - stem);
+    (void)mmgr_line_put_n(&line, path + stem, (embed_word)length - ART_END_BYTES - stem);
     // a name of an image is under ART_IMAGE_BYTES
     return (unsigned int)mmgr_line_finish(&line);
 }
@@ -281,11 +282,11 @@ static unsigned int art_folder_read(ArtWalk *walk, unsigned int *line_out)
     {
         return REDDO2D_BUDGET;
     }
-    const size_t parts = (((size_t)count * sizeof(Reddo2dPngPart)) + 7u) & ~(size_t)7u;
-    const size_t rasters = (((size_t)count * sizeof(Raster)) + 7u) & ~(size_t)7u;
-    const size_t list = (((size_t)count * sizeof(Raster *)) + 7u) & ~(size_t)7u;
+    const embed_word parts = (((embed_word)count * sizeof(Reddo2dPngPart)) + 7u) & ~(embed_word)7u;
+    const embed_word rasters = (((embed_word)count * sizeof(Raster)) + 7u) & ~(embed_word)7u;
+    const embed_word list = (((embed_word)count * sizeof(Raster *)) + 7u) & ~(embed_word)7u;
     // the largest file is under the bound of the pixels of a PNG, as checked, and fits a size
-    const size_t bytes = (size_t)walk->largest + 1u;
+    const embed_word bytes = (embed_word)walk->largest + 1u;
     unsigned char *const cell = art_cell_taken(walk, parts + rasters + list + bytes);
     if (cell == NULL)
     {
@@ -321,7 +322,7 @@ static unsigned int art_svg_read(ArtWalk *walk, unsigned int *line_out)
     {
         return REDDO2D_NAME_UNKNOWN;
     }
-    art->text = art_cell_taken(walk, (size_t)size + 1u);
+    art->text = art_cell_taken(walk, (embed_word)size + 1u);
     if (art->text == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -380,7 +381,7 @@ static int art_path_put(ArtWalk *walk, const Reddo2dArtCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->path, .src = args->folder, .bytes = (size_t)walk->length + 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->path, .src = args->folder, .bytes = (embed_word)walk->length + 1u);
     if (!art_joined(walk, args->images))
     {
         return 0;
@@ -541,7 +542,7 @@ unsigned int reddo2d_art_missing(const Reddo2dArtCfg *args)
                .bytes = REDDO2D_ART_WORDS * sizeof(unsigned long long));
     const int svg = art_ends(skeleton->images, art_length(skeleton->images), s_svg_end);
     ArtMissing missing = {.names = g_platform_guard->temporary_buf_alloc(
-                              ((size_t)skeleton->count.attachments + 1u) * ART_IMAGE_BYTES, args->owner),
+                              ((embed_word)skeleton->count.attachments + 1u) * ART_IMAGE_BYTES, args->owner),
                           .count = skeleton->count.attachments,
                           .missing = args->missing_out};
     if (missing.names == NULL)
@@ -643,7 +644,7 @@ unsigned int reddo2d_art_used(const Reddo2dArtCfg *args)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const int svg = art_ends(skeleton->images, art_length(skeleton->images), s_svg_end);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->used_out, .val = 0u,
-               .bytes = ((size_t)(args->count + 63u) / 64u) * sizeof(unsigned long long));
+               .bytes = ((embed_word)(args->count + 63u) / 64u) * sizeof(unsigned long long));
     // the attachments are under REDDO2D_ATTACHMENTS, and so the images of all sequences lie inside the sum
     unsigned int room = 1u;
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
@@ -651,10 +652,10 @@ unsigned int reddo2d_art_used(const Reddo2dArtCfg *args)
         room += art_attachment_images(&skeleton->attachments[at]);
     }
     char (*const names)[ART_IMAGE_BYTES] =
-        g_platform_guard->temporary_buf_alloc((size_t)room * ART_IMAGE_BYTES, args->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)room * ART_IMAGE_BYTES, args->owner);
     // the scratch of the sort, and then a bit for each name that has a file
     unsigned long long *const spare =
-        (names != NULL) ? g_platform_guard->temporary_buf_alloc((size_t)room * ART_IMAGE_BYTES, args->owner) : NULL;
+        (names != NULL) ? g_platform_guard->temporary_buf_alloc((embed_word)room * ART_IMAGE_BYTES, args->owner) : NULL;
     if (spare == NULL)
     {
         if (names != NULL)
@@ -663,7 +664,7 @@ unsigned int reddo2d_art_used(const Reddo2dArtCfg *args)
         }
         return REDDO2D_NO_CELL;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = names, .val = 0u, .bytes = (size_t)room * ART_IMAGE_BYTES);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = names, .val = 0u, .bytes = (embed_word)room * ART_IMAGE_BYTES);
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
@@ -677,7 +678,7 @@ unsigned int reddo2d_art_used(const Reddo2dArtCfg *args)
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = names, .bytes = ART_IMAGE_BYTES, .scratch = spare, .count = count,
                      .order = art_name_order);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = spare, .val = 0u,
-               .bytes = ((size_t)(room + 63u) / 64u) * sizeof(unsigned long long));
+               .bytes = ((embed_word)(room + 63u) / 64u) * sizeof(unsigned long long));
     for (unsigned int file = 0u; file < args->count; file += 1u)
     {
         const char *const path = args->names_read[file];

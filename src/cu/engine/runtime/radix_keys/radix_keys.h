@@ -11,7 +11,7 @@ extern "C"
 {
 #endif
 
-    static inline int radix_sort_keys(unsigned long long *keys, size_t count)
+    static inline int radix_sort_keys(unsigned long long *keys, embed_word count)
     {
         if (count < 2u)
         {
@@ -26,11 +26,11 @@ extern "C"
         }
         unsigned long long *source = keys;
         unsigned long long *destination = scratch;
-        size_t histogram[256];
+        embed_word histogram[256];
         for (unsigned int shift = 0u; shift < 64u; shift += 8u)
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = histogram, .bytes = sizeof(histogram), .val = 0);
-            for (size_t at = 0u; at < count; at += 1u)
+            for (embed_word at = 0u; at < count; at += 1u)
             {
                 histogram[(source[at] >> shift) & 0xFFULL] += 1u;
             }
@@ -38,16 +38,16 @@ extern "C"
             {
                 continue;
             }
-            size_t running = 0u;
+            embed_word running = 0u;
             for (unsigned int digit = 0u; digit < 256u; digit += 1u)
             {
-                const size_t here = histogram[digit];
+                const embed_word here = histogram[digit];
                 histogram[digit] = running;
                 running += here;
             }
-            for (size_t at = 0u; at < count; at += 1u)
+            for (embed_word at = 0u; at < count; at += 1u)
             {
-                const size_t digit = (size_t)((source[at] >> shift) & 0xFFULL);
+                const embed_word digit = (embed_word)((source[at] >> shift) & 0xFFULL);
                 destination[histogram[digit]] = source[at];
                 histogram[digit] += 1u;
             }
@@ -63,7 +63,7 @@ extern "C"
         return 1;
     }
 
-    static inline int radix_sort_keyed(unsigned long long *keys, unsigned int *values, size_t count)
+    static inline int radix_sort_keyed(unsigned long long *keys, unsigned int *values, embed_word count)
     {
         if (count < 2u)
         {
@@ -84,11 +84,11 @@ extern "C"
         unsigned int *source_values = values;
         unsigned long long *destination_keys = scratch_keys;
         unsigned int *destination_values = scratch_values;
-        size_t histogram[256];
+        embed_word histogram[256];
         for (unsigned int shift = 0u; shift < 64u; shift += 8u)
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = histogram, .bytes = sizeof(histogram), .val = 0);
-            for (size_t at = 0u; at < count; at += 1u)
+            for (embed_word at = 0u; at < count; at += 1u)
             {
                 histogram[(source_keys[at] >> shift) & 0xFFULL] += 1u;
             }
@@ -96,16 +96,16 @@ extern "C"
             {
                 continue;
             }
-            size_t running = 0u;
+            embed_word running = 0u;
             for (unsigned int digit = 0u; digit < 256u; digit += 1u)
             {
-                const size_t here = histogram[digit];
+                const embed_word here = histogram[digit];
                 histogram[digit] = running;
                 running += here;
             }
-            for (size_t at = 0u; at < count; at += 1u)
+            for (embed_word at = 0u; at < count; at += 1u)
             {
-                const size_t digit = (size_t)((source_keys[at] >> shift) & 0xFFULL);
+                const embed_word digit = (embed_word)((source_keys[at] >> shift) & 0xFFULL);
                 destination_keys[histogram[digit]] = source_keys[at];
                 destination_values[histogram[digit]] = source_values[at];
                 histogram[digit] += 1u;

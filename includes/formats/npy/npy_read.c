@@ -61,7 +61,7 @@ static unsigned int npy_layout(const NpySource *source, NpyLayout *layout)
         return 0u;
     }
     unsigned char *const header =
-        platform_cell_taken((size_t)header_length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        platform_cell_taken((embed_word)header_length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (header == NULL)
     {
         return 0u;
@@ -100,11 +100,10 @@ static unsigned int npy_zip_open(const EngineIngestTools *tools, const char *pat
         *source = stored;
         return 1u;
     }
-    unsigned char *const unpacked =
-        npy_fits_memory(entry->uncompressed + 1ULL)
-            ? platform_cell_taken((size_t)entry->uncompressed + 1u, platform_place_g_program_owner,
-                                  PLATFORM_TIER_TEMPORARY)
-            : NULL;
+    unsigned char *const unpacked = npy_fits_memory(entry->uncompressed + 1ULL)
+                                        ? platform_cell_taken((embed_word)entry->uncompressed + 1u,
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                        : NULL;
     if (!NPY_CHECK(unpacked != NULL, entry, error, ENGINE_ERROR_RESOURCE))
     {
         return 0u;
@@ -131,7 +130,7 @@ static unsigned int npy_zip_candidate(const ZipEntry *entry, const char *member)
     {
         return 1u;
     }
-    const size_t member_length =
+    const embed_word member_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = member, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int exact =
         (entry->name_length == member_length) &&
@@ -184,7 +183,7 @@ static void npy_zip_list(const EngineIngestTools *tools, const char *path, const
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line, "npy:   ");
-            mmgr_line_put_max(&engine_note.line, (const char *)entry.name, (size_t)((int)entry.name_length));
+            mmgr_line_put_max(&engine_note.line, (const char *)entry.name, (embed_word)((int)entry.name_length));
             mmgr_line_put(&engine_note.line, " ");
             engine_note_written(&engine_note);
         }
@@ -326,9 +325,8 @@ static unsigned int npy_fortran_copy(const NpySource *source, const NpyLayout *l
     const unsigned long long range =
         (run < NPY_FORTRAN_BLOCK) ? (1ULL + ((NPY_FORTRAN_BLOCK - run) / column_bytes)) : 1ULL;
     const unsigned long long group = (range < columns) ? range : columns;
-    unsigned char *const block =
-        platform_cell_taken((size_t)(((group - 1ULL) * column_bytes) + run), platform_place_g_program_owner,
-                            PLATFORM_TIER_TEMPORARY);
+    unsigned char *const block = platform_cell_taken((embed_word)(((group - 1ULL) * column_bytes) + run),
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (block == NULL)
     {
         return 0u;
@@ -347,7 +345,7 @@ static unsigned int npy_fortran_copy(const NpySource *source, const NpyLayout *l
             for (unsigned long long row = 0ULL; row < count; row += 1ULL)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + (((row * columns) + place) * element),
-                           .src = from + (row * element), .bytes = (size_t)element);
+                           .src = from + (row * element), .bytes = (embed_word)element);
             }
             for (unsigned int axis = 1u; axis < extent->rank; axis += 1u)
             {
@@ -421,7 +419,7 @@ long long npy_read(const EngineArrayRead *request)
     platform_cell_released(owned, platform_place_g_program_owner);
     if (!copied)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (size_t)wanted, .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (embed_word)wanted, .val = 0);
         return -1LL;
     }
     if (layout.big_endian != 0u)

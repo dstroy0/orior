@@ -25,10 +25,10 @@ unsigned int sass_text_read(const char *output, const char *kernel, char *text, 
     const char *walk = output;
     while ((walk != NULL) && (*walk != '\0'))
     {
-        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n");
+        const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n");
         char line[SASS_TEXT * 2u];
-        const size_t taken = (length < (sizeof(line) - 1u)) ? length : (sizeof(line) - 1u);
+        const embed_word taken = (length < (sizeof(line) - 1u)) ? length : (sizeof(line) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = walk, .bytes = taken);
         line[taken] = '\0';
         // the disassembler's output ends its lines the way the host does, and a carriage return is none of the text
@@ -56,7 +56,7 @@ unsigned int sass_text_read(const char *output, const char *kernel, char *text, 
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/*",
                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
         const char *chosen = NULL;
-        size_t copied = 0u;
+        embed_word copied = 0u;
         if ((address != NULL) &&
             (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = address, .cap = PLATFORM_TEXT_TO_TERMINATOR) > 8u) &&
             (address[6] == '*') && (address[7] == '/'))
@@ -68,7 +68,7 @@ unsigned int sass_text_read(const char *output, const char *kernel, char *text, 
                 EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = chosen, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = "/*", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
             copied = (encoding != NULL)
-                         ? (size_t)(encoding - chosen)
+                         ? (embed_word)(encoding - chosen)
                          : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = chosen, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         }
         else if ((line[0] == '.') &&
@@ -112,9 +112,9 @@ static char s_check_texts[SASS_CHECK_BLOCK][SASS_TEXT];
 static char s_check_queried[SASS_CHECK_BLOCK][SASS_TEXT];
 
 // `text` with .reuse cut out of it, into `without`: reuse lies in the scheduler's bits, which the text does not carry
-static void sass_reuse_cut(const char *text, char *without, size_t room)
+static void sass_reuse_cut(const char *text, char *without, embed_word room)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     for (const char *walk = text; (*walk != '\0') && (at < (room - 1u)); walk += 1)
     {
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = walk, .cap = PLATFORM_TEXT_TO_TERMINATOR,

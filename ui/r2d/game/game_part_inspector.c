@@ -538,9 +538,10 @@ static void group_measured(const EachTextLengthCfg *given)
     if (inspector_group_fits(part, args))
     {
         entry->room =
-            (size_t)(game_group_end(args, part->state->inspector_group->at[part->state->inspector_group->lines - 1u]) -
-                     part->state->inspector_group->at[0]) +
-            ((size_t)part->state->inspector_group->lines * (size_t)GAME_INSPECTOR_ENTRY_BYTES) + 1u;
+            (embed_word)(game_group_end(args,
+                                        part->state->inspector_group->at[part->state->inspector_group->lines - 1u]) -
+                         part->state->inspector_group->at[0]) +
+            ((embed_word)part->state->inspector_group->lines * (embed_word)GAME_INSPECTOR_ENTRY_BYTES) + 1u;
     }
 }
 

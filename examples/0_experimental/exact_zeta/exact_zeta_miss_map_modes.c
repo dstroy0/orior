@@ -21,13 +21,14 @@
  * @param[out] out           The places [BORROWS].
  * @note A uniform lattice is the pattern (1,), and {1,1,2} is a kick of period 3.
  */
-static void comb_indices(size_t count_fine, embed_i64 step, const embed_i64 *pattern, size_t pattern_count, Places *out)
+static void comb_indices(embed_word count_fine, embed_i64 step, const embed_i64 *pattern, embed_word pattern_count,
+                         Places *out)
 {
     // The places rise strictly below the fine count, and so that count bounds them. They last past this call until the
     // caller gives them back. No call below the caller holds that life: the persistent tier
     places_taken(out, count_fine, PLATFORM_TIER_PERSISTENT);
     embed_i64 total = 0;
-    for (size_t at = 0u; at < pattern_count; at += 1u)
+    for (embed_word at = 0u; at < pattern_count; at += 1u)
     {
         total += pattern[at];
     }
@@ -38,22 +39,22 @@ static void comb_indices(size_t count_fine, embed_i64 step, const embed_i64 *pat
     }
     // The step and the pattern are small counts.
     const double scale = (double)(step * (embed_i64)pattern_count) / (double)total;
-    const size_t stride = (size_t)((step > 1) ? step : 1);
-    const size_t characters = (((count_fine / stride) + pattern_count) * 2u) + 8u;
+    const embed_word stride = (embed_word)((step > 1) ? step : 1);
+    const embed_word characters = (((count_fine / stride) + pattern_count) * 2u) + 8u;
     places_push(out, 0u);
     double acc = 0.0;
-    for (size_t at = 0u; at < characters; at += 1u)
+    for (embed_word at = 0u; at < characters; at += 1u)
     {
         acc += (double)pattern[at % pattern_count] * scale;
         const embed_i64 lane = py_round(acc);
         // The lane is not negative.
-        if ((size_t)lane >= count_fine)
+        if ((embed_word)lane >= count_fine)
         {
             break;
         }
-        if ((size_t)lane > out->values[out->count - 1u])
+        if ((embed_word)lane > out->values[out->count - 1u])
         {
-            places_push(out, (size_t)lane);
+            places_push(out, (embed_word)lane);
         }
     }
 }
@@ -68,7 +69,7 @@ static void comb_indices(size_t count_fine, embed_i64 step, const embed_i64 *pat
  * @note Beta is the metallic mean (n + sqrt(n^2 + 4)) / 2. The word has two gaps in ratio beta, scaled to the mean
  *       step.
  */
-static void metallic_indices(size_t count_fine, embed_i64 step, embed_i64 metal, Places *out)
+static void metallic_indices(embed_word count_fine, embed_i64 step, embed_i64 metal, Places *out)
 {
     // The metal is a small count.
     const double beta = ((double)metal + arith_root((double)((metal * metal) + 4))) / 2.0;
@@ -76,25 +77,25 @@ static void metallic_indices(size_t count_fine, embed_i64 step, embed_i64 metal,
     const double short_gap = (double)step / ((1.0 - omega) + (beta * omega));
     const double long_gap = beta * short_gap;
     // The count is a small positive number.
-    const size_t count = (size_t)((double)count_fine / short_gap) + 8u;
+    const embed_word count = (embed_word)((double)count_fine / short_gap) + 8u;
     // The places rise strictly below the fine count, and so that count bounds them. They last past this call until the
     // caller gives them back. No call below the caller holds that life: the persistent tier
     places_taken(out, count_fine, PLATFORM_TIER_PERSISTENT);
     places_push(out, 0u);
     double acc = 0.0;
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const double bit = arith_floor((double)(at + 1u) * omega) - arith_floor((double)at * omega);
         acc += (bit != 0.0) ? long_gap : short_gap;
         const embed_i64 lane = py_round(acc);
         // The lane is not negative.
-        if ((size_t)lane >= count_fine)
+        if ((embed_word)lane >= count_fine)
         {
             break;
         }
-        if ((size_t)lane > out->values[out->count - 1u])
+        if ((embed_word)lane > out->values[out->count - 1u])
         {
-            places_push(out, (size_t)lane);
+            places_push(out, (embed_word)lane);
         }
     }
 }
@@ -108,17 +109,17 @@ static void metallic_indices(size_t count_fine, embed_i64 step, embed_i64 metal,
  * @note A zero is where Re(w) crosses zero. The two axes alternate as w winds, and two antinodes trap each zero. A pair
  *       hides only where w crosses the imaginary axis twice with no crossing of the real axis between.
  */
-static void antinode_indices(const MapPoint *fine, size_t count, Places *out)
+static void antinode_indices(const MapPoint *fine, embed_word count, Places *out)
 {
     // The places rise strictly below the count, and so the count bounds them. They last past this call until the
     // caller gives them back. No call below the caller holds that life: the persistent tier
     places_taken(out, count, PLATFORM_TIER_PERSISTENT);
     places_push(out, 0u);
-    for (size_t lane = 1u; lane < count; lane += 1u)
+    for (embed_word lane = 1u; lane < count; lane += 1u)
     {
         if ((fine[lane - 1u].w.im <= 0.0) != (fine[lane].w.im <= 0.0))
         {
-            const size_t near_lane =
+            const embed_word near_lane =
                 (arith_abs(fine[lane].w.im) <= arith_abs(fine[lane - 1u].w.im)) ? lane : (lane - 1u);
             if (near_lane > out->values[out->count - 1u])
             {
@@ -140,13 +141,13 @@ static void antinode_indices(const MapPoint *fine, size_t count, Places *out)
  * @param[out] out   The places [BORROWS].
  * @note By Rolle, Z is monotone between consecutive extrema, and holds one zero at most there.
  */
-static void extremum_indices(const MapPoint *fine, size_t count, Places *out)
+static void extremum_indices(const MapPoint *fine, embed_word count, Places *out)
 {
     // The places rise strictly below the count, and so the count bounds them. They last past this call until the
     // caller gives them back. No call below the caller holds that life: the persistent tier
     places_taken(out, count, PLATFORM_TIER_PERSISTENT);
     places_push(out, 0u);
-    for (size_t lane = 1u; (lane + 1u) < count; lane += 1u)
+    for (embed_word lane = 1u; (lane + 1u) < count; lane += 1u)
     {
         if (((fine[lane].z - fine[lane - 1u].z) > 0.0) != ((fine[lane + 1u].z - fine[lane].z) > 0.0))
         {
@@ -166,9 +167,9 @@ static void extremum_indices(const MapPoint *fine, size_t count, Places *out)
 static embed_i64 wiggles_of(const Places *places, const MapPoint *fine)
 {
     embed_i64 count = 0;
-    for (size_t at = 1u; (at + 1u) < places->count; at += 1u)
+    for (embed_word at = 1u; (at + 1u) < places->count; at += 1u)
     {
-        const size_t lane = places->values[at];
+        const embed_word lane = places->values[at];
         const int low = fine[lane].z < fine[lane - 1u].z;
         if ((low && (fine[lane].z > 0.0)) || (!low && (fine[lane].z < 0.0)))
         {
@@ -179,15 +180,15 @@ static embed_i64 wiggles_of(const Places *places, const MapPoint *fine)
 }
 
 /** @brief A uniform coarse lattice of about a count of places across the fine lattice. */
-static void uniform_indices(size_t count_fine, size_t points, Places *out)
+static void uniform_indices(embed_word count_fine, embed_word points, Places *out)
 {
-    const size_t divisor = (points > 1u) ? points : 1u;
-    const size_t quotient = count_fine / divisor;
-    const size_t step = (quotient > 1u) ? quotient : 1u;
+    const embed_word divisor = (points > 1u) ? points : 1u;
+    const embed_word quotient = count_fine / divisor;
+    const embed_word step = (quotient > 1u) ? quotient : 1u;
     // The places rise strictly below the fine count, and so that count bounds them. They last past this call until the
     // caller gives them back. No call below the caller holds that life: the persistent tier
     places_taken(out, count_fine, PLATFORM_TIER_PERSISTENT);
-    for (size_t lane = 0u; lane < count_fine; lane += step)
+    for (embed_word lane = 0u; lane < count_fine; lane += step)
     {
         places_push(out, lane);
     }
@@ -211,7 +212,7 @@ static void exact_rate(double rate, ExactRate *exact)
     char text[64];
     py_repr(rate, 1, text, sizeof(text));
     char digits[64];
-    size_t length = 0u;
+    embed_word length = 0u;
     embed_i32 places = 0;
     embed_i32 after = 0;
     embed_i32 power = 0;
@@ -236,7 +237,7 @@ static void exact_rate(double rate, ExactRate *exact)
     }
     digits[length] = '\0';
     z_set(&exact->num, 0);
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         z_mul_small(&exact->num, 10, &exact->num);
         OriorExactInteger digit;
@@ -267,7 +268,7 @@ static void exact_rate(double rate, ExactRate *exact)
  * @note For each k in turn, it takes the first fine point whose theta / pi less its bound reaches a mark. The mark is
  *       that of the first point of the cell plus k / rate.
  */
-static void theta_indices(const MapPoint *fine, size_t count, double rate, Places *out)
+static void theta_indices(const MapPoint *fine, embed_word count, double rate, Places *out)
 {
     static ExactRate exact;
     exact_rate(rate, &exact);
@@ -287,7 +288,7 @@ static void theta_indices(const MapPoint *fine, size_t count, double rate, Place
     // The places rise strictly below the count, and so the count bounds them. They last past this call until the
     // caller gives them back. No call below the caller holds that life: the persistent tier
     places_taken(out, count, PLATFORM_TIER_PERSISTENT);
-    for (size_t lane = 0u; lane < count; lane += 1u)
+    for (embed_word lane = 0u; lane < count; lane += 1u)
     {
         turing_parse_hex(fine[lane].low_text, &low);
         z_sub(&low, &origin, &low);
@@ -322,7 +323,7 @@ static const char *const CARRIER_NAMES[CARRIER_COUNT] = {
  * @note Each trap comes with a uniform lattice of its own point count, for a comparison at the same density. The
  *       {1,1,2} and golden combs at the rate come for reference.
  */
-static void carrier_lattices(const MapPoint *fine, size_t count, embed_i64 step, double rate,
+static void carrier_lattices(const MapPoint *fine, embed_word count, embed_i64 step, double rate,
                              Places schemes[CARRIER_COUNT])
 {
     static const embed_i64 UNIFORM[1] = {1};
@@ -341,10 +342,10 @@ static void carrier_lattices(const MapPoint *fine, size_t count, embed_i64 step,
 /** @brief The pickle of a run: the width across the track, the RMS along it, and the share within a step. */
 typedef struct
 {
-    double cross; /**< The RMS across the track. */
-    double along; /**< The RMS along the track. */
-    double under; /**< The share within a step of the center, in percent. */
-    size_t count; /**< The misses. */
+    double cross;     /**< The RMS across the track. */
+    double along;     /**< The RMS along the track. */
+    double under;     /**< The share within a step of the center, in percent. */
+    embed_word count; /**< The misses. */
 } Pickle;
 
 /** @brief The pickle of a list of misses placed on a lattice. */
@@ -358,8 +359,8 @@ static Pickle pickle_of(const Placements *misses)
     const double count = (double)misses->count;
     Sum cross = {0.0, 0.0};
     Sum along = {0.0, 0.0};
-    size_t under = 0u;
-    for (size_t at = 0u; at < misses->count; at += 1u)
+    embed_word under = 0u;
+    for (embed_word at = 0u; at < misses->count; at += 1u)
     {
         sum_add(&cross, arith_pow(misses->values[at].cross, 2.0));
         sum_add(&along, arith_pow(misses->values[at].along, 2.0));
@@ -417,7 +418,7 @@ static int main_carrier(const char *binary, embed_i64 base, embed_i64 count, dou
         {
             Misses found;
             misses_on(&schemes[scheme], fine.points, fine.count, &found);
-            for (size_t miss = 0u; miss < found.count; miss += 1u)
+            for (embed_word miss = 0u; miss < found.count; miss += 1u)
             {
                 Placed placed;
                 place_on(at, &schemes[scheme], fine.points, &found.values[miss], &placed);
@@ -551,10 +552,10 @@ typedef struct
  * @note The drag is 1 where F does not turn, and below 0 where the clock runs back. The swell is the plane on the
  *       rise. The code reads phi, the arg of w, across the point before to the point after.
  */
-static Ripple ripple_at(const MapPoint *fine, size_t count, const double *squares, size_t lane)
+static Ripple ripple_at(const MapPoint *fine, embed_word count, const double *squares, embed_word lane)
 {
-    const size_t low = (lane > 0u) ? (lane - 1u) : 0u;
-    const size_t high = ((lane + 1u) < (count - 1u)) ? (lane + 1u) : (count - 1u);
+    const embed_word low = (lane > 0u) ? (lane - 1u) : 0u;
+    const embed_word high = ((lane + 1u) < (count - 1u)) ? (lane + 1u) : (count - 1u);
     const Complex before = fine[low].w;
     const Complex after = fine[high].w;
     const double dt = TWO_PI * (squares[high] - squares[low]);
@@ -595,11 +596,11 @@ static Lock rayleigh(const Doubles *times, double omega)
     }
     Sum cosine = {0.0, 0.0};
     Sum sine = {0.0, 0.0};
-    for (size_t at = 0u; at < times->count; at += 1u)
+    for (embed_word at = 0u; at < times->count; at += 1u)
     {
         sum_add(&cosine, arith_cos(omega * times->values[at]));
     }
-    for (size_t at = 0u; at < times->count; at += 1u)
+    for (embed_word at = 0u; at < times->count; at += 1u)
     {
         sum_add(&sine, arith_sin(omega * times->values[at]));
     }
@@ -691,11 +692,11 @@ static void lock_rows(const Doubles *times)
  * @param[in]  capacity Bytes of the text.
  */
 static void deciles_text(const Doubles *values, unsigned int decimals, unsigned int columns, char *text,
-                         size_t capacity)
+                         embed_word capacity)
 {
     double *const ordered = sorted_copy(values->values, values->count);
     static const double FRACTIONS[3] = {0.1, 0.5, 0.9};
-    size_t used = 0u;
+    embed_word used = 0u;
     text[0] = '\0';
     for (int at = 0; at < 3; at += 1)
     {
@@ -708,7 +709,7 @@ static void deciles_text(const Doubles *values, unsigned int decimals, unsigned 
         mmgr_line_put(&formed_line_1, (at > 0) ? " " : "");
         mmgr_line_put(&formed_line_1, part);
         (void)mmgr_line_finish(&formed_line_1);
-        used += (size_t)(int)formed_line_1.at;
+        used += (embed_word)(int)formed_line_1.at;
     }
     platform_cell_released(ordered, platform_place_g_program_owner);
 }
@@ -748,7 +749,7 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
         Listing fine;
         failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
         double *const squares = squares_of(at, fine.count);
-        for (size_t lane = 1u; (lane + 1u) < fine.count; lane += 7u)
+        for (embed_word lane = 1u; (lane + 1u) < fine.count; lane += 7u)
         {
             const Ripple ripple = ripple_at(fine.points, fine.count, squares, lane);
             const double swell = arith_abs(ripple.swell);
@@ -759,9 +760,9 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
         comb_indices(fine.count, step, UNIFORM, 1u, &idx);
         Misses found;
         misses_on(&idx, fine.points, fine.count, &found);
-        for (size_t miss = 0u; miss < found.count; miss += 1u)
+        for (embed_word miss = 0u; miss < found.count; miss += 1u)
         {
-            const size_t dip = dip_of(fine.points, &found.values[miss]);
+            const embed_word dip = dip_of(fine.points, &found.values[miss]);
             const Ripple ripple = ripple_at(fine.points, fine.count, squares, dip);
             const double time = TWO_PI * squares[dip];
             const double swell = arith_abs(ripple.swell);
@@ -843,13 +844,13 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    size_t back_every = 0u;
-    for (size_t at = 0u; at < every_drags.count; at += 1u)
+    embed_word back_every = 0u;
+    for (embed_word at = 0u; at < every_drags.count; at += 1u)
     {
         back_every += (every_drags.values[at] < 0.0) ? 1u : 0u;
     }
-    size_t back_dips = 0u;
-    for (size_t at = 0u; at < dip_drags.count; at += 1u)
+    embed_word back_dips = 0u;
+    for (embed_word at = 0u; at < dip_drags.count; at += 1u)
     {
         back_dips += (dip_drags.values[at] < 0.0) ? 1u : 0u;
     }
@@ -895,16 +896,16 @@ typedef struct
     double loop_high;   /**< The same, its 90th percentile. */
     double egg;         /**< The lead of the swell over its trail. */
     double turn;        /**< The turn over the window over 2 atan(reach). */
-    size_t low;         /**< The first fine place of the window. */
-    size_t high;        /**< The last. */
+    embed_word low;     /**< The first fine place of the window. */
+    embed_word high;    /**< The last. */
 } Pulse;
 
 /** @brief A list of pulses, taken once at a count known before it fills. */
 typedef struct
 {
-    Pulse *values;   /**< The pulses [OWNS]. */
-    size_t count;    /**< How many. */
-    size_t capacity; /**< How many the array holds. */
+    Pulse *values;       /**< The pulses [OWNS]. */
+    embed_word count;    /**< How many. */
+    embed_word capacity; /**< How many the array holds. */
 } Pulses;
 
 /**
@@ -916,14 +917,14 @@ typedef struct
  * @param[in] clock theta' there.
  * @return          exp(i theta) F' at the point.
  */
-static Complex derivative_at(const MapPoint *fine, size_t lane, double dt, double clock)
+static Complex derivative_at(const MapPoint *fine, embed_word lane, double dt, double clock)
 {
     const Complex step = c_over(c_sub(fine[lane + 1u].w, fine[lane - 1u].w), 2.0 * dt);
     return c_sub(step, c_mul(cx(0.0, clock), fine[lane].w));
 }
 
 /** @brief Whether a fine point is a local minimum of |F|, as the Python tests it. */
-static int minimum_at(const MapPoint *fine, size_t lane)
+static int minimum_at(const MapPoint *fine, embed_word lane)
 {
     const double here = c_abs(fine[lane].w);
     return (here < c_abs(fine[lane - 1u].w)) && (here <= c_abs(fine[lane + 1u].w));
@@ -941,7 +942,7 @@ static int minimum_at(const MapPoint *fine, size_t lane)
  * @note The code takes each local minimum of |F| where delta = |F| / |F'| is 4 fine steps or more. Delta must also be
  *       under the own 1 / theta' of the clock. For the pulses past the clock, it reads 4 deltas each side.
  */
-static void pulses_of(const MapPoint *fine, size_t count, const double *squares, Pulses *out)
+static void pulses_of(const MapPoint *fine, embed_word count, const double *squares, Pulses *out)
 {
     const double reach = 4.0;
     const double least = 4.0;
@@ -960,7 +961,7 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
         platform_cell_taken((count + 1u) * sizeof(Pulse), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     out->count = 0u;
     out->capacity = count;
-    for (size_t lane = 2u; (lane + 2u) < count; lane += 1u)
+    for (embed_word lane = 2u; (lane + 2u) < count; lane += 1u)
     {
         if (!minimum_at(fine, lane))
         {
@@ -992,15 +993,15 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
             doubles_push(&swells, (arith_log(c_abs(fine[at + 1].w)) - arith_log(c_abs(fine[at - 1].w))) / (2.0 * dt));
         }
         // The window is a small positive count of fine steps.
-        const size_t middle = (size_t)span;
+        const embed_word middle = (embed_word)span;
         const double sign = (twists.values[middle] > 0.0) ? 1.0 : -1.0;
         double peak = sign * twists.values[0];
-        for (size_t at = 1u; at < twists.count; at += 1u)
+        for (embed_word at = 1u; at < twists.count; at += 1u)
         {
             peak = ((sign * twists.values[at]) > peak) ? (sign * twists.values[at]) : peak;
         }
         loop.count = 0u;
-        for (size_t at = 0u; at < twists.count; at += 1u)
+        for (embed_word at = 0u; at < twists.count; at += 1u)
         {
             const double swell_value = swells.values[at];
             const double twist_value = twists.values[at];
@@ -1013,18 +1014,18 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
         }
         doubles_sort(&loop);
         double lead = swells.values[0];
-        for (size_t at = 1u; at <= middle; at += 1u)
+        for (embed_word at = 1u; at <= middle; at += 1u)
         {
             lead = (swells.values[at] < lead) ? swells.values[at] : lead;
         }
         lead = -lead;
         double trail = swells.values[middle];
-        for (size_t at = middle + 1u; at < swells.count; at += 1u)
+        for (embed_word at = middle + 1u; at < swells.count; at += 1u)
         {
             trail = (swells.values[at] > trail) ? swells.values[at] : trail;
         }
         Sum total = {0.0, 0.0};
-        for (size_t at = 0u; at < twists.count; at += 1u)
+        for (embed_word at = 0u; at < twists.count; at += 1u)
         {
             sum_add(&total, twists.values[at]);
         }
@@ -1042,8 +1043,8 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
         pulse->egg = (trail > 0.0) ? (lead / trail) : 0.0;
         pulse->turn = ((sign * sum_value(&total)) * dt) / (2.0 * arith_atan(reach));
         // The window lies inside the lattice, and its ends are not negative.
-        pulse->low = (size_t)(here - span);
-        pulse->high = (size_t)(here + span);
+        pulse->low = (embed_word)(here - span);
+        pulse->high = (embed_word)(here + span);
         out->count += 1u;
     }
     platform_cell_released(swells.values, platform_place_g_program_owner);
@@ -1089,19 +1090,18 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         double *const squares = squares_of(at, fine.count);
         Pulses pulses;
         pulses_of(fine.points, fine.count, squares, &pulses);
-        unsigned char *const marks =
-            (unsigned char *)map_memory(platform_cell_cleared(fine.count + 1u, 1u, platform_place_g_program_owner,
-                                                              PLATFORM_TIER_TEMPORARY));
-        for (size_t pulse = 0u; pulse < pulses.count; pulse += 1u)
+        unsigned char *const marks = (unsigned char *)map_memory(
+            platform_cell_cleared(fine.count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        for (embed_word pulse = 0u; pulse < pulses.count; pulse += 1u)
         {
-            for (size_t lane = pulses.values[pulse].low; lane <= pulses.values[pulse].high; lane += 1u)
+            for (embed_word lane = pulses.values[pulse].low; lane <= pulses.values[pulse].high; lane += 1u)
             {
                 marks[lane] = 1u;
             }
             gathered_put(&pulses_gathered, &pulses.values[pulse]);
         }
         platform_cell_released(pulses.values, platform_place_g_program_owner);
-        for (size_t lane = 0u; lane < fine.count; lane += 1u)
+        for (embed_word lane = 0u; lane < fine.count; lane += 1u)
         {
             covered += marks[lane];
         }
@@ -1111,15 +1111,15 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         comb_indices(fine.count, step, UNIFORM, 1u, &idx);
         Misses found;
         misses_on(&idx, fine.points, fine.count, &found);
-        for (size_t miss = 0u; miss < found.count; miss += 1u)
+        for (embed_word miss = 0u; miss < found.count; miss += 1u)
         {
             const Miss *const pair = &found.values[miss];
-            const size_t dip = dip_of(fine.points, pair);
+            const embed_word dip = dip_of(fine.points, pair);
             misses += 1;
             inside += marks[dip];
             double low_drag = 0.0;
             double high_drag = 0.0;
-            for (size_t lane = pair->first.before; lane <= pair->second.after; lane += 1u)
+            for (embed_word lane = pair->first.before; lane <= pair->second.after; lane += 1u)
             {
                 const double drag = ripple_at(fine.points, fine.count, squares, lane).drag;
                 low_drag = ((lane == pair->first.before) || (drag < low_drag)) ? drag : low_drag;
@@ -1158,11 +1158,11 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
     // The gather is whole, and it gives its count. The pulses last for this call alone: the temporary tier
     Pulses pulses;
     // The count of a gather fits the memory of the machine, because the gather holds it.
-    pulses.count = (size_t)pulses_gathered.count;
+    pulses.count = (embed_word)pulses_gathered.count;
     pulses.capacity = pulses.count;
     pulses.values = (Pulse *)map_memory(platform_cell_taken((pulses.count + 1u) * sizeof(Pulse),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t pulse = 0u; pulse < pulses.count; pulse += 1u)
+    for (embed_word pulse = 0u; pulse < pulses.count; pulse += 1u)
     {
         if (platform_array_read(&pulses_gathered, pulse, &pulses.values[pulse]) == 0)
         {
@@ -1171,7 +1171,7 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
     }
     platform_array_ended(&pulses_gathered);
     embed_i64 against = 0;
-    for (size_t pulse = 0u; pulse < pulses.count; pulse += 1u)
+    for (embed_word pulse = 0u; pulse < pulses.count; pulse += 1u)
     {
         against += (pulses.values[pulse].sign < 0.0) ? 1 : 0;
     }
@@ -1205,7 +1205,7 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         Doubles values = {NULL, 0u, 0u};
         // The list takes one value a pulse. It lasts for this pass alone: the temporary tier
         doubles_taken(&values, pulses.count, PLATFORM_TIER_TEMPORARY);
-        for (size_t pulse = 0u; pulse < pulses.count; pulse += 1u)
+        for (embed_word pulse = 0u; pulse < pulses.count; pulse += 1u)
         {
             const Pulse *const one = &pulses.values[pulse];
             const double fields[6] = {one->clock_delta, one->peak, one->loop_low, one->loop_high, one->egg, one->turn};
@@ -1376,21 +1376,21 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
         Doubles measured = {NULL, 0u, 0u};
         // The list takes one value a time of the sample. It lasts for this pass alone: the temporary tier
         doubles_taken(&measured, sample->count, PLATFORM_TIER_TEMPORARY);
-        for (size_t at = 0u; at < sample->count; at += 1u)
+        for (embed_word at = 0u; at < sample->count; at += 1u)
         {
             doubles_push(&measured, lowest ? harmonic_size(sample->values[at], harmonics)
                                            : source_density(sample->values[at], harmonics));
         }
-        const size_t place_at = lowest ? (sample->count / 5u) : ((4u * sample->count) / 5u);
+        const embed_word place_at = lowest ? (sample->count / 5u) : ((4u * sample->count) / 5u);
         const double cut = sorted_at(measured.values, measured.count, place_at);
         platform_cell_released(measured.values, platform_place_g_program_owner);
         embed_i64 hit_dips = 0;
-        for (size_t at = 0u; at < dips->count; at += 1u)
+        for (embed_word at = 0u; at < dips->count; at += 1u)
         {
             hit_dips += in_fifth(dips->values[at], harmonics, cut, lowest) ? 1 : 0;
         }
         embed_i64 hit_near = 0;
-        for (size_t at = 0u; at < near->count; at += 1u)
+        for (embed_word at = 0u; at < near->count; at += 1u)
         {
             hit_near += in_fifth(near->values[at], harmonics, cut, lowest) ? 1 : 0;
         }
@@ -1478,7 +1478,7 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
         zeros_total += (embed_i64)zero_count(fine.points, fine.count);
         double *const squares = squares_of(at, fine.count);
         const double dt = TWO_PI * (squares[1] - squares[0]);
-        for (size_t lane = 1u; (lane + 1u) < fine.count; lane += 1u)
+        for (embed_word lane = 1u; (lane + 1u) < fine.count; lane += 1u)
         {
             const Complex w = fine.points[lane].w;
             if (!minimum_at(fine.points, lane))
@@ -1499,7 +1499,7 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
             source.clock_delta = arith_abs(delta) * clock;
             gathered_put(&sources_gathered, &source);
         }
-        for (size_t lane = 0u; lane < fine.count; lane += 64u)
+        for (embed_word lane = 0u; lane < fine.count; lane += 64u)
         {
             const double time = TWO_PI * squares[lane];
             gathered_put(&sample_gathered, &time);
@@ -1508,7 +1508,7 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
         comb_indices(fine.count, step, UNIFORM, 1u, &idx);
         Misses found;
         misses_on(&idx, fine.points, fine.count, &found);
-        for (size_t miss = 0u; miss < found.count; miss += 1u)
+        for (embed_word miss = 0u; miss < found.count; miss += 1u)
         {
             const double time = TWO_PI * squares[dip_of(fine.points, &found.values[miss])];
             gathered_put(&dips_gathered, &time);
@@ -1534,10 +1534,10 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
     doubles_gathered(&dips_gathered, &dips, PLATFORM_TIER_TEMPORARY);
     doubles_gathered(&sample_gathered, &sample, PLATFORM_TIER_TEMPORARY);
     // The count of a gather fits the memory of the machine, because the gather holds it.
-    const size_t source_count = (size_t)sources_gathered.count;
+    const embed_word source_count = (embed_word)sources_gathered.count;
     Source *const sources = (Source *)map_memory(platform_cell_taken(
         (source_count + 1u) * sizeof(Source), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < source_count; at += 1u)
+    for (embed_word at = 0u; at < source_count; at += 1u)
     {
         if (platform_array_read(&sources_gathered, at, &sources[at]) == 0)
         {
@@ -1573,9 +1573,9 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
     }
     for (int band = 0; band < SOURCE_BAND_COUNT; band += 1)
     {
-        size_t inside = 0u;
-        size_t back = 0u;
-        for (size_t at = 0u; at < source_count; at += 1u)
+        embed_word inside = 0u;
+        embed_word back = 0u;
+        for (embed_word at = 0u; at < source_count; at += 1u)
         {
             if (sources[at].clock_delta < SOURCE_BANDS[band])
             {
@@ -1604,7 +1604,7 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
     Doubles near = {NULL, 0u, 0u};
     // The list takes some of the sources. It lasts for this call alone: the temporary tier
     doubles_taken(&near, source_count, PLATFORM_TIER_TEMPORARY);
-    for (size_t at = 0u; at < source_count; at += 1u)
+    for (embed_word at = 0u; at < source_count; at += 1u)
     {
         if (sources[at].clock_delta < 1.0)
         {
@@ -1674,24 +1674,24 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
 static double *sieve_mangoldt(embed_i64 top)
 {
     // The top is a small count, and a negative top holds no values.
-    const size_t size = (size_t)((top > 0) ? top : 0) + 1u;
+    const embed_word size = (embed_word)((top > 0) ? top : 0) + 1u;
     // The weights last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     double *const out = (double *)map_memory(
         platform_cell_cleared(size + 1u, sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     unsigned char *const composite = (unsigned char *)map_memory(
         platform_cell_cleared(size + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t prime = 2u; prime < size; prime += 1u)
+    for (embed_word prime = 2u; prime < size; prime += 1u)
     {
         if (composite[prime] != 0u)
         {
             continue;
         }
-        for (size_t multiple = prime * prime; multiple < size; multiple += prime)
+        for (embed_word multiple = prime * prime; multiple < size; multiple += prime)
         {
             composite[multiple] = 1u;
         }
-        for (size_t power = prime; power < size; power *= prime)
+        for (embed_word power = prime; power < size; power *= prime)
         {
             out[power] = arith_log((double)prime);
         }
@@ -1810,11 +1810,11 @@ static embed_u64 whole_root(embed_u64 value)
  * @brief Puts each zero of Z on the fine lattice into a gather. Its t comes from the chord between the two certified
  *        points on each side of it.
  */
-static void zeros_located(const MapPoint *fine, size_t count, const double *squares, PlatformArray *out)
+static void zeros_located(const MapPoint *fine, embed_word count, const double *squares, PlatformArray *out)
 {
     Zeros zeros = {NULL, 0u};
     zeros_of(fine, count, &zeros, NULL);
-    for (size_t at = 0u; at < zeros.count; at += 1u)
+    for (embed_word at = 0u; at < zeros.count; at += 1u)
     {
         const double za = fine[zeros.values[at].before].z;
         const double zb = fine[zeros.values[at].after].z;
@@ -1860,7 +1860,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
         double *const squares = squares_of(at, fine.count);
         const double dt = TWO_PI * (squares[1] - squares[0]);
-        for (size_t lane = 1u; (lane + 1u) < fine.count; lane += 1u)
+        for (embed_word lane = 1u; (lane + 1u) < fine.count; lane += 1u)
         {
             const Complex w = fine.points[lane].w;
             if (!minimum_at(fine.points, lane) || (c_abs(w) == 0.0))
@@ -1913,7 +1913,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     Doubles power_directions = {NULL, 0u, 0u};
     // Each list takes one value a term at most, and the terms run from 2 to N. Each lasts for this call alone: the
     // temporary tier. N is a small count of cells
-    const size_t terms = (top_n > 1) ? (size_t)(top_n - 1) : 0u;
+    const embed_word terms = (top_n > 1) ? (embed_word)(top_n - 1) : 0u;
     doubles_taken(&power_z, terms, PLATFORM_TIER_TEMPORARY);
     doubles_taken(&other_z, terms, PLATFORM_TIER_TEMPORARY);
     doubles_taken(&ratio, terms, PLATFORM_TIER_TEMPORARY);
@@ -1939,21 +1939,21 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         zeta_stop("the cells reach too few n to lock both the prime powers and the other n");
     }
     double cut = other_z.values[0];
-    for (size_t at = 1u; at < other_z.count; at += 1u)
+    for (embed_word at = 1u; at < other_z.count; at += 1u)
     {
         cut = (other_z.values[at] > cut) ? other_z.values[at] : cut;
     }
     double least = power_z.values[0];
     embed_i64 locked = 0;
     embed_i64 opposed = 0;
-    for (size_t at = 0u; at < power_z.count; at += 1u)
+    for (embed_word at = 0u; at < power_z.count; at += 1u)
     {
         least = (power_z.values[at] < least) ? power_z.values[at] : least;
         locked += (power_z.values[at] > cut) ? 1 : 0;
         opposed += (arith_abs(power_directions.values[at] - 180.0) <= 30.0) ? 1 : 0;
     }
-    const size_t power_count = power_z.count;
-    const size_t other_count = other_z.count;
+    const embed_word power_count = power_z.count;
+    const embed_word other_count = other_z.count;
     const double power_middle = sorted_place(&power_z, power_count / 2u);
     const double other_middle = sorted_place(&other_z, other_count / 2u);
     {
@@ -2003,7 +2003,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     }
     double t_low = gammas.values[0];
     double t_high = gammas.values[0];
-    for (size_t at = 1u; at < gammas.count; at += 1u)
+    for (embed_word at = 1u; at < gammas.count; at += 1u)
     {
         t_low = (gammas.values[at] < t_low) ? gammas.values[at] : t_low;
         t_high = (gammas.values[at] > t_high) ? gammas.values[at] : t_high;
@@ -2012,10 +2012,9 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     // The reach is a small positive count.
     const embed_i64 reach = (embed_i64)(span / (4.0 * PI_DOUBLE));
     double *const lam = sieve_mangoldt(reach);
-    double *const weights = (double *)map_memory(
-        platform_cell_taken((gammas.count + 1u) * sizeof(double), platform_place_g_program_owner,
-                            PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < gammas.count; at += 1u)
+    double *const weights = (double *)map_memory(platform_cell_taken(
+        (gammas.count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (embed_word at = 0u; at < gammas.count; at += 1u)
     {
         weights[at] = arith_pow(arith_sin((PI_DOUBLE * (gammas.values[at] - t_low)) / span), 2.0);
     }
@@ -2034,14 +2033,14 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         platform_line_out_ended();
     }
     // The reach is a small positive count.
-    double *const reading = (double *)map_memory(platform_cell_cleared(
-        (size_t)((reach > 0) ? reach : 0) + 2u, sizeof(double), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY));
+    double *const reading =
+        (double *)map_memory(platform_cell_cleared((embed_word)((reach > 0) ? reach : 0) + 2u, sizeof(double),
+                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_i64 integer = 2; integer <= reach; integer += 1)
     {
         const double lx = arith_log((double)integer);
         double total = 0.0;
-        for (size_t at = 0u; at < gammas.count; at += 1u)
+        for (embed_word at = 0u; at < gammas.count; at += 1u)
         {
             total += weights[at] * arith_cos(gammas.values[at] * lx);
         }
@@ -2091,7 +2090,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         Doubles ratios = {NULL, 0u, 0u};
         // The list takes one value an integer of the band at most. It lasts for this pass alone: the temporary tier.
         // The band is a small count of integers, and low is not above high
-        doubles_taken(&ratios, (size_t)(high - low) + 1u, PLATFORM_TIER_TEMPORARY);
+        doubles_taken(&ratios, (embed_word)(high - low) + 1u, PLATFORM_TIER_TEMPORARY);
         for (embed_i64 integer = low; integer <= high; integer += 1)
         {
             const int is_power = lam[integer] > 0.0;
@@ -2202,7 +2201,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     Doubles rest = {NULL, 0u, 0u};
     // Each list takes one value an integer at most, and the integers run from 2 to the reach. Each lasts for this call
     // alone: the temporary tier. The reach is a small count
-    const size_t integers = (reach > 1) ? (size_t)(reach - 1) : 0u;
+    const embed_word integers = (reach > 1) ? (embed_word)(reach - 1) : 0u;
     doubles_taken(&all_ratio, integers, PLATFORM_TIER_TEMPORARY);
     doubles_taken(&rest, integers, PLATFORM_TIER_TEMPORARY);
     for (embed_i64 integer = 2; integer <= reach; integer += 1)
@@ -2506,12 +2505,12 @@ static double side_of(Complex first, Complex second, Complex third)
  * @param[in] count How many.
  * @return          The count.
  */
-static embed_i64 crossings_of(const Complex *path, size_t count)
+static embed_i64 crossings_of(const Complex *path, embed_word count)
 {
     embed_i64 crossings = 0;
-    for (size_t first = 0u; (first + 1u) < count; first += 1u)
+    for (embed_word first = 0u; (first + 1u) < count; first += 1u)
     {
-        for (size_t second = first + 2u; (second + 1u) < count; second += 1u)
+        for (embed_word second = first + 2u; (second + 1u) < count; second += 1u)
         {
             const Complex start = path[first];
             const Complex finish = path[first + 1u];
@@ -2546,9 +2545,9 @@ typedef struct
 /** @brief A list of shapes, taken once at the count of a whole gather. */
 typedef struct
 {
-    Shape *values;   /**< The shapes [OWNS]. */
-    size_t count;    /**< How many. */
-    size_t capacity; /**< How many the array holds. */
+    Shape *values;       /**< The shapes [OWNS]. */
+    embed_word count;    /**< How many. */
+    embed_word capacity; /**< How many the array holds. */
 } Shapes;
 
 /** @brief Z' = 2 Re(w (i theta' + F'/F)) at a point, the slope of the remainder left out. */
@@ -2569,16 +2568,17 @@ static double slope_at(const MapPoint *point, double clock)
  *       that turns with the carrier. It reads the signs that the angular momentum L = Im(conj(w) w') runs through, one
  * a run. It reads the crossings of the phase portrait (Z, Z' / theta').
  */
-static void figure_of(const MapPoint *fine, const double *squares, size_t low, size_t high, PlatformArray *shapes)
+static void figure_of(const MapPoint *fine, const double *squares, embed_word low, embed_word high,
+                      PlatformArray *shapes)
 {
-    const size_t count = (high - low) + 1u;
-    Complex *const portrait = (Complex *)map_memory(platform_cell_taken(
-        (count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    Complex *const track = (Complex *)map_memory(platform_cell_taken(
-        (count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    Complex *const frame = (Complex *)map_memory(platform_cell_taken(
-        (count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t lane = low; lane <= high; lane += 1u)
+    const embed_word count = (high - low) + 1u;
+    Complex *const portrait = (Complex *)map_memory(
+        platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    Complex *const track = (Complex *)map_memory(
+        platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    Complex *const frame = (Complex *)map_memory(
+        platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (embed_word lane = low; lane <= high; lane += 1u)
     {
         const double clock = 0.5 * arith_log(squares[lane]);
         portrait[lane - low] = cx(fine[lane].z, slope_at(&fine[lane], clock) / clock);
@@ -2590,8 +2590,8 @@ static void figure_of(const MapPoint *fine, const double *squares, size_t low, s
     // persistent tier
     char *const signs =
         (char *)map_memory(platform_cell_taken(count + 2u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    size_t sign_count = 0u;
-    for (size_t at = 0u; (at + 1u) < count; at += 1u)
+    embed_word sign_count = 0u;
+    for (embed_word at = 0u; (at + 1u) < count; at += 1u)
     {
         const Complex conjugate = cx(track[at].re, -track[at].im);
         const double moment = c_mul(conjugate, c_sub(track[at + 1u], track[at])).im;
@@ -2617,7 +2617,7 @@ static void figure_of(const MapPoint *fine, const double *squares, size_t low, s
 /** @brief Frees the signs and the array of a list of shapes. */
 static void shapes_free(Shapes *shapes)
 {
-    for (size_t at = 0u; at < shapes->count; at += 1u)
+    for (embed_word at = 0u; at < shapes->count; at += 1u)
     {
         platform_cell_released(shapes->values[at].signs, platform_place_g_program_owner);
     }
@@ -2660,13 +2660,13 @@ static int slip_order(const void *left, const void *right)
 /** @brief A list of complex numbers, taken once at the count of a whole gather. */
 typedef struct
 {
-    Complex *values; /**< The numbers [OWNS]. */
-    size_t count;    /**< How many. */
-    size_t capacity; /**< How many the array holds. */
+    Complex *values;     /**< The numbers [OWNS]. */
+    embed_word count;    /**< How many. */
+    embed_word capacity; /**< How many the array holds. */
 } Complexes;
 
 /** @brief The coupling zeta = 1 + (F'/F) / (i theta') at a fine point. */
-static Complex coupling_at(const MapPoint *fine, const double *squares, size_t lane)
+static Complex coupling_at(const MapPoint *fine, const double *squares, embed_word lane)
 {
     return c_plus_real(1.0, c_div(fine[lane].ratio, cx(0.0, 0.5 * arith_log(squares[lane]))));
 }
@@ -2678,11 +2678,11 @@ static double off_one(Complex value)
 }
 
 /** @brief The coupling farthest from 1 over a stretch of fine points, the first of equals. */
-static Complex coupling_farthest(const MapPoint *fine, const double *squares, size_t low, size_t high)
+static Complex coupling_farthest(const MapPoint *fine, const double *squares, embed_word low, embed_word high)
 {
     Complex best = coupling_at(fine, squares, low);
     double distance = off_one(best);
-    for (size_t lane = low + 1u; lane <= high; lane += 1u)
+    for (embed_word lane = low + 1u; lane <= high; lane += 1u)
     {
         const Complex value = coupling_at(fine, squares, lane);
         const double here = off_one(value);
@@ -2696,7 +2696,7 @@ static Complex coupling_farthest(const MapPoint *fine, const double *squares, si
 }
 
 /** @brief A source placed by the step of Newton from a fine point, t - F/F'. */
-static Complex newton_source(const MapPoint *fine, const double *squares, size_t lane)
+static Complex newton_source(const MapPoint *fine, const double *squares, embed_word lane)
 {
     return c_real_less(TWO_PI * squares[lane], c_div(cx(1.0, 0.0), fine[lane].ratio));
 }
@@ -2710,21 +2710,21 @@ static Complex newton_source(const MapPoint *fine, const double *squares, size_t
 static void shape_rows(const char *label, const Shapes *rows)
 {
     const double count = (double)((rows->count > 0u) ? rows->count : 1u);
-    size_t in_w = 0u;
-    size_t in_f = 0u;
-    size_t in_portrait = 0u;
+    embed_word in_w = 0u;
+    embed_word in_f = 0u;
+    embed_word in_portrait = 0u;
     const char **const keys = (const char **)map_memory(platform_cell_taken(
         (rows->count + 1u) * sizeof(char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_i64 *const tallies = (embed_i64 *)map_memory(platform_cell_taken(
         (rows->count + 1u) * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t key_count = 0u;
-    for (size_t at = 0u; at < rows->count; at += 1u)
+    embed_word key_count = 0u;
+    for (embed_word at = 0u; at < rows->count; at += 1u)
     {
         const Shape *const shape = &rows->values[at];
         in_w += (shape->in_w > 0) ? 1u : 0u;
         in_f += (shape->in_f > 0) ? 1u : 0u;
         in_portrait += (shape->in_portrait > 0) ? 1u : 0u;
-        size_t key = 0u;
+        embed_word key = 0u;
         while ((key < key_count) &&
                (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = keys[key], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = shape->signs, .ci = EMBED_FALSE)))
@@ -2758,13 +2758,12 @@ static void shape_rows(const char *label, const Shapes *rows)
         platform_line_out_ended();
     }
     // The usual: the four largest tallies, ties in the order of first sight, as the stable sort of Python leaves them.
-    unsigned char *const shown =
-        (unsigned char *)map_memory(platform_cell_cleared(key_count + 1u, 1u, platform_place_g_program_owner,
-                                                          PLATFORM_TIER_TEMPORARY));
-    for (size_t rank = 0u; (rank < 4u) && (rank < key_count); rank += 1u)
+    unsigned char *const shown = (unsigned char *)map_memory(
+        platform_cell_cleared(key_count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (embed_word rank = 0u; (rank < 4u) && (rank < key_count); rank += 1u)
     {
-        size_t best = key_count;
-        for (size_t key = 0u; key < key_count; key += 1u)
+        embed_word best = key_count;
+        for (embed_word key = 0u; key < key_count; key += 1u)
         {
             if ((shown[key] == 0u) && ((best == key_count) || (tallies[key] > tallies[best])))
             {
@@ -2824,12 +2823,13 @@ static void range_take(Range *range, double value, int first)
  * @note It gives R = Z - 2 Re w, and the level R / (2 |F|) that the cosine of the phase must reach. It also gives the
  *       drag and the swell over theta', the length of the step in zeros, and the coupling.
  */
-static void hermite_left(const MapPoint *fine, size_t count, const double *squares, const Places *idx, const Miss *miss)
+static void hermite_left(const MapPoint *fine, embed_word count, const double *squares, const Places *idx,
+                         const Miss *miss)
 {
-    const size_t low = miss->first.before;
-    const size_t high = miss->second.after;
+    const embed_word low = miss->first.before;
+    const embed_word high = miss->second.after;
     Complex least = coupling_at(fine, squares, low);
-    for (size_t lane = low + 1u; lane <= high; lane += 1u)
+    for (embed_word lane = low + 1u; lane <= high; lane += 1u)
     {
         const Complex value = coupling_at(fine, squares, lane);
         if (value.re < least.re)
@@ -2863,7 +2863,7 @@ static void hermite_left(const MapPoint *fine, size_t count, const double *squar
     Range cosines = {0.0, 0.0};
     Range drags = {0.0, 0.0};
     Range swells = {0.0, 0.0};
-    for (size_t lane = low; lane <= high; lane += 1u)
+    for (embed_word lane = low; lane <= high; lane += 1u)
     {
         const double size = c_abs(fine[lane].w);
         const Ripple ripple = ripple_at(fine, count, squares, lane);
@@ -2917,10 +2917,10 @@ static void coupling_row(const char *label, const Complexes *values, double rate
     Doubles far = {NULL, 0u, 0u};
     // The list takes one value a coupling. It lasts for this call alone: the temporary tier
     doubles_taken(&far, values->count, PLATFORM_TIER_TEMPORARY);
-    size_t negative = 0u;
-    size_t large = 0u;
-    size_t turned = 0u;
-    for (size_t at = 0u; at < values->count; at += 1u)
+    embed_word negative = 0u;
+    embed_word large = 0u;
+    embed_word turned = 0u;
+    for (embed_word at = 0u; at < values->count; at += 1u)
     {
         const Complex value = values->values[at];
         doubles_push(&far, off_one(value));
@@ -2957,7 +2957,7 @@ static void coupling_row(const char *label, const Complexes *values, double rate
 /** @brief Whether a rule marks any coarse step of a miss. */
 static int miss_marked(const Miss *miss, const unsigned char (*marked)[TWIST_RULE_COUNT], int rule)
 {
-    for (size_t coarse = miss->start; coarse < miss->finish; coarse += 1u)
+    for (embed_word coarse = miss->start; coarse < miss->finish; coarse += 1u)
     {
         if (marked[coarse][rule] != 0u)
         {
@@ -2970,32 +2970,32 @@ static int miss_marked(const Miss *miss, const unsigned char (*marked)[TWIST_RUL
 /** @brief The work lists of the twist mode, over every cell. */
 typedef struct
 {
-    Doubles diffs;                       /**< |F'/F of the device less the differences| / theta'. */
-    Doubles courses;                     /**< The course off the tangent at every 97th point. */
-    Doubles miss_courses;                /**< The course at the dips. */
-    Complexes coupling;                  /**< The coupling at every 97th point. */
-    Complexes miss_coupling;             /**< The coupling farthest from 1 across each miss. */
-    Shapes figures;                      /**< The figures of the misses. */
-    Shapes lots;                         /**< The figures of the windows by lot. */
-    Half *halves;                        /**< The passes of the half twist [OWNS]. */
-    size_t half_count;                   /**< How many. */
-    size_t half_capacity;                /**< How many the array holds. */
-    Slip *slips;                         /**< The slips [OWNS]. */
-    size_t slip_count;                   /**< How many. */
-    size_t slip_capacity;                /**< How many the array holds. */
-    PlatformArray diffs_gathered;        /**< The gather of the diffs across the cells. */
-    PlatformArray courses_gathered;      /**< The gather of the courses across the cells. */
-    PlatformArray miss_courses_gathered; /**< The gather of the courses at the dips across the cells. */
-    PlatformArray coupling_gathered;     /**< The gather of the coupling across the cells. */
+    Doubles diffs;                        /**< |F'/F of the device less the differences| / theta'. */
+    Doubles courses;                      /**< The course off the tangent at every 97th point. */
+    Doubles miss_courses;                 /**< The course at the dips. */
+    Complexes coupling;                   /**< The coupling at every 97th point. */
+    Complexes miss_coupling;              /**< The coupling farthest from 1 across each miss. */
+    Shapes figures;                       /**< The figures of the misses. */
+    Shapes lots;                          /**< The figures of the windows by lot. */
+    Half *halves;                         /**< The passes of the half twist [OWNS]. */
+    embed_word half_count;                /**< How many. */
+    embed_word half_capacity;             /**< How many the array holds. */
+    Slip *slips;                          /**< The slips [OWNS]. */
+    embed_word slip_count;                /**< How many. */
+    embed_word slip_capacity;             /**< How many the array holds. */
+    PlatformArray diffs_gathered;         /**< The gather of the diffs across the cells. */
+    PlatformArray courses_gathered;       /**< The gather of the courses across the cells. */
+    PlatformArray miss_courses_gathered;  /**< The gather of the courses at the dips across the cells. */
+    PlatformArray coupling_gathered;      /**< The gather of the coupling across the cells. */
     PlatformArray miss_coupling_gathered; /**< The gather of the coupling of the misses across the cells. */
-    PlatformArray figures_gathered;      /**< The gather of the figures across the cells. */
-    PlatformArray lots_gathered;         /**< The gather of the figures by lot across the cells. */
-    PlatformArray halves_gathered;       /**< The gather of the halves across the cells. */
-    PlatformArray slips_gathered;        /**< The gather of the slips across the cells. */
-    embed_i64 caught[TWIST_RULE_COUNT];  /**< The misses each rule catches. */
-    embed_i64 flagged[TWIST_RULE_COUNT]; /**< The steps each rule flags. */
-    embed_i64 misses;                    /**< The misses. */
-    embed_i64 steps;                     /**< The coarse steps. */
+    PlatformArray figures_gathered;       /**< The gather of the figures across the cells. */
+    PlatformArray lots_gathered;          /**< The gather of the figures by lot across the cells. */
+    PlatformArray halves_gathered;        /**< The gather of the halves across the cells. */
+    PlatformArray slips_gathered;         /**< The gather of the slips across the cells. */
+    embed_i64 caught[TWIST_RULE_COUNT];   /**< The misses each rule catches. */
+    embed_i64 flagged[TWIST_RULE_COUNT];  /**< The steps each rule flags. */
+    embed_i64 misses;                     /**< The misses. */
+    embed_i64 steps;                      /**< The coarse steps. */
 } TwistTally;
 
 /** @brief Begins the gathers of a tally, one for each of its lists, before the first cell. */
@@ -3024,8 +3024,8 @@ static void twist_tally_whole(TwistTally *tally)
     tally->coupling.values =
         (Complex *)gathered_taken(&tally->coupling_gathered, &tally->coupling.count, PLATFORM_TIER_PERSISTENT);
     tally->coupling.capacity = tally->coupling.count;
-    tally->miss_coupling.values = (Complex *)gathered_taken(&tally->miss_coupling_gathered,
-                                                            &tally->miss_coupling.count, PLATFORM_TIER_PERSISTENT);
+    tally->miss_coupling.values = (Complex *)gathered_taken(&tally->miss_coupling_gathered, &tally->miss_coupling.count,
+                                                            PLATFORM_TIER_PERSISTENT);
     tally->miss_coupling.capacity = tally->miss_coupling.count;
     tally->figures.values =
         (Shape *)gathered_taken(&tally->figures_gathered, &tally->figures.count, PLATFORM_TIER_PERSISTENT);
@@ -3047,9 +3047,9 @@ static void twist_tally_whole(TwistTally *tally)
  * @param[in]     dt      The fine step in t.
  * @param[in,out] tally   The work lists [BORROWS].
  */
-static void twist_check(const MapPoint *fine, size_t count, const double *squares, double dt, TwistTally *tally)
+static void twist_check(const MapPoint *fine, embed_word count, const double *squares, double dt, TwistTally *tally)
 {
-    for (size_t lane = 1u; (lane + 1u) < count; lane += 97u)
+    for (embed_word lane = 1u; (lane + 1u) < count; lane += 97u)
     {
         const Ripple ripple = ripple_at(fine, count, squares, lane);
         const double course = arith_abs(degrees(arith_atan2(ripple.swell, ripple.drag)));
@@ -3082,9 +3082,9 @@ static void twist_check(const MapPoint *fine, size_t count, const double *square
  * @note The code reads the twist of the device, summed over u in [-3 |delta|, 3 |delta|], against the
  *       2 atan(3) sign(delta) of the single pass.
  */
-static void twist_halves(const MapPoint *fine, size_t count, const double *squares, double dt, TwistTally *tally)
+static void twist_halves(const MapPoint *fine, embed_word count, const double *squares, double dt, TwistTally *tally)
 {
-    for (size_t lane = 1u; (lane + 1u) < count; lane += 1u)
+    for (embed_word lane = 1u; (lane + 1u) < count; lane += 1u)
     {
         if (!minimum_at(fine, lane) || c_zero(fine[lane].ratio))
         {
@@ -3126,13 +3126,13 @@ static void twist_halves(const MapPoint *fine, size_t count, const double *squar
  * @note The coupling zeta = 1 + (F'/F) / (i theta') comes from the device, and least |zeta - 1| is the best grip.
  *       Across the two zeros of the miss, the run takes its value farthest from 1.
  */
-static void twist_slips(const MapPoint *fine, size_t count, const double *squares, const Misses *found,
+static void twist_slips(const MapPoint *fine, embed_word count, const double *squares, const Misses *found,
                         TwistTally *tally)
 {
-    for (size_t miss = 0u; miss < found->count; miss += 1u)
+    for (embed_word miss = 0u; miss < found->count; miss += 1u)
     {
         const Miss *const pair = &found->values[miss];
-        const size_t dip = dip_of(fine, pair);
+        const embed_word dip = dip_of(fine, pair);
         const Ripple ripple = ripple_at(fine, count, squares, dip);
         const double course = arith_abs(degrees(arith_atan2(ripple.swell, ripple.drag)));
         gathered_put(&tally->miss_courses_gathered, &course);
@@ -3164,16 +3164,16 @@ static void twist_slips(const MapPoint *fine, size_t count, const double *square
 static void twist_flags(const MapPoint *fine, const double *squares, const Places *idx, double rate,
                         unsigned char (*marked)[TWIST_RULE_COUNT], TwistTally *tally)
 {
-    const size_t step_count = (idx->count > 0u) ? (idx->count - 1u) : 0u;
-    for (size_t coarse = 0u; coarse < step_count; coarse += 1u)
+    const embed_word step_count = (idx->count > 0u) ? (idx->count - 1u) : 0u;
+    for (embed_word coarse = 0u; coarse < step_count; coarse += 1u)
     {
         tally->steps += 1;
-        const size_t ends[2] = {idx->values[coarse], idx->values[coarse + 1u]};
+        const embed_word ends[2] = {idx->values[coarse], idx->values[coarse + 1u]};
         const double t_a = TWO_PI * squares[ends[0]];
         const double t_b = TWO_PI * squares[ends[1]];
         const double clock = 0.5 * arith_log(squares[ends[0]]);
         Complex places[2];
-        size_t place_count = 0u;
+        embed_word place_count = 0u;
         for (int end = 0; end < 2; end += 1)
         {
             if (!c_zero(fine[ends[end]].ratio))
@@ -3185,7 +3185,7 @@ static void twist_flags(const MapPoint *fine, const double *squares, const Place
         int hits[TWIST_RULE_COUNT] = {0};
         for (int reach = 0; reach < TWIST_REACH_COUNT; reach += 1)
         {
-            for (size_t source = 0u; source < place_count; source += 1u)
+            for (embed_word source = 0u; source < place_count; source += 1u)
             {
                 const Complex one = places[source];
                 if ((t_a <= one.re) && (one.re <= t_b) && ((arith_abs(one.im) * clock) < TWIST_REACH[reach]))
@@ -3208,7 +3208,7 @@ static void twist_flags(const MapPoint *fine, const double *squares, const Place
         }
         hits[TWIST_MODEL] = same && model;
         int pole = 0;
-        for (size_t source = 0u; source < place_count; source += 1u)
+        for (embed_word source = 0u; source < place_count; source += 1u)
         {
             double low = 0.0;
             double high = 0.0;
@@ -3252,7 +3252,7 @@ static embed_i64 twist_cell(const char *binary, const TuringConstants *constants
     Listing listed;
     const embed_i64 failed = run_listed(binary, constants, nu, fine_p, 2, &listed);
     const MapPoint *const fine = listed.points;
-    const size_t count = listed.count;
+    const embed_word count = listed.count;
     double *const squares = squares_of(nu, count);
     const double dt = TWO_PI * (squares[1] - squares[0]);
     twist_check(fine, count, squares, dt, tally);
@@ -3265,36 +3265,36 @@ static embed_i64 twist_cell(const char *binary, const TuringConstants *constants
     // The count of misses fits a machine integer.
     tally->misses += (embed_i64)found.count;
     // The figure: the track of each miss over its steps and one step each side, against windows as long, by lot.
-    for (size_t miss = 0u; miss < found.count; miss += 1u)
+    for (embed_word miss = 0u; miss < found.count; miss += 1u)
     {
         const Miss *const pair = &found.values[miss];
-        const size_t low = idx.values[(pair->start > 0u) ? (pair->start - 1u) : 0u];
-        const size_t last = idx.count - 1u;
-        const size_t high = idx.values[((pair->finish + 1u) < last) ? (pair->finish + 1u) : last];
+        const embed_word low = idx.values[(pair->start > 0u) ? (pair->start - 1u) : 0u];
+        const embed_word last = idx.count - 1u;
+        const embed_word high = idx.values[((pair->finish + 1u) < last) ? (pair->finish + 1u) : last];
         figure_of(fine, squares, low, high, &tally->figures_gathered);
     }
     // The span is a small positive count of fine steps. A window starts below count - span - 1, and a lot too short for
     // one window takes none.
-    const size_t span = (size_t)(3 * step);
+    const embed_word span = (embed_word)(3 * step);
     for (int window = 0; (count > (span + 1u)) && (window < 60); window += 1)
     {
         // The width of the lot is far below 2^32.
-        const size_t low = (size_t)twister_below(lot, (embed_u32)(count - span - 1u));
+        const embed_word low = (embed_word)twister_below(lot, (embed_u32)(count - span - 1u));
         figure_of(fine, squares, low, low + span, &tally->lots_gathered);
     }
-    unsigned char (*const marked)[TWIST_RULE_COUNT] = (unsigned char (*)[TWIST_RULE_COUNT])map_memory(
-        platform_cell_cleared(idx.count + 1u, TWIST_RULE_COUNT, platform_place_g_program_owner,
-                              PLATFORM_TIER_TEMPORARY));
+    unsigned char (*const marked)[TWIST_RULE_COUNT] =
+        (unsigned char (*)[TWIST_RULE_COUNT])map_memory(platform_cell_cleared(
+            idx.count + 1u, TWIST_RULE_COUNT, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     twist_flags(fine, squares, &idx, rate, marked, tally);
     for (int rule = 0; rule < TWIST_RULE_COUNT; rule += 1)
     {
-        for (size_t miss = 0u; miss < found.count; miss += 1u)
+        for (embed_word miss = 0u; miss < found.count; miss += 1u)
         {
             tally->caught[rule] +=
                 miss_marked(&found.values[miss], (const unsigned char (*)[TWIST_RULE_COUNT])marked, rule);
         }
     }
-    for (size_t miss = 0u; miss < found.count; miss += 1u)
+    for (embed_word miss = 0u; miss < found.count; miss += 1u)
     {
         if (!miss_marked(&found.values[miss], (const unsigned char (*)[TWIST_RULE_COUNT])marked, TWIST_HERMITE))
         {
@@ -3329,7 +3329,7 @@ static embed_i64 twist_cell(const char *binary, const TuringConstants *constants
 static void slip_rows(TwistTally *tally)
 {
     Slip *const slips = tally->slips;
-    const size_t slip_count = tally->slip_count;
+    const embed_word slip_count = tally->slip_count;
     if (slip_count > 1u)
     {
         {
@@ -3364,7 +3364,7 @@ static void slip_rows(TwistTally *tally)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    for (size_t at = 0u; (at < 8u) && (at < slip_count); at += 1u)
+    for (embed_word at = 0u; (at < 8u) && (at < slip_count); at += 1u)
     {
         const Slip *const slip = &slips[at];
         {
@@ -3387,12 +3387,12 @@ static void slip_rows(TwistTally *tally)
         }
     }
     // A quarter of no slips takes every slip as the deep quarter, as slips[-0:] of Python does.
-    const size_t quarter = slip_count / 4u;
+    const embed_word quarter = slip_count / 4u;
     static const char *const QUARTER_LABELS[2] = {"shallowest quarter", "deepest quarter"};
     for (int which = 0; which < 2; which += 1)
     {
         const Slip *const rows = (which == 0) ? slips : (slips + ((quarter > 0u) ? (slip_count - quarter) : 0u));
-        const size_t row_count = (which == 0) ? quarter : ((quarter > 0u) ? quarter : slip_count);
+        const embed_word row_count = (which == 0) ? quarter : ((quarter > 0u) ? quarter : slip_count);
         if (row_count == 0u)
         {
             zeta_stop("the twist has too few slips for its quarters");
@@ -3408,7 +3408,7 @@ static void slip_rows(TwistTally *tally)
         doubles_taken(&apart, row_count, PLATFORM_TIER_TEMPORARY);
         doubles_taken(&level, row_count, PLATFORM_TIER_TEMPORARY);
         doubles_taken(&over, row_count, PLATFORM_TIER_TEMPORARY);
-        for (size_t at = 0u; at < row_count; at += 1u)
+        for (embed_word at = 0u; at < row_count; at += 1u)
         {
             doubles_push(&cosine, arith_abs(rows[at].cosine));
             doubles_push(&drag, arith_abs(rows[at].drag));
@@ -3417,7 +3417,7 @@ static void slip_rows(TwistTally *tally)
             doubles_push(&level, rows[at].level);
             doubles_push(&over, (rows[at].level != 0.0) ? (rows[at].depth / rows[at].level) : 0.0);
         }
-        const size_t middle = row_count / 2u;
+        const embed_word middle = row_count / 2u;
         const double cosine_middle = sorted_place(&cosine, middle);
         const double drag_middle = sorted_place(&drag, middle);
         // The zeros apart are a small whole count.
@@ -3458,7 +3458,7 @@ static void half_rows(const TwistTally *tally)
         Doubles rows = {NULL, 0u, 0u};
         // The list takes some of the halves. It lasts for this pass alone: the temporary tier
         doubles_taken(&rows, tally->half_count, PLATFORM_TIER_TEMPORARY);
-        for (size_t at = 0u; at < tally->half_count; at += 1u)
+        for (embed_word at = 0u; at < tally->half_count; at += 1u)
         {
             const double depth = tally->halves[at].depth;
             if ((HALF_BANDS[band][0] <= depth) && (depth < HALF_BANDS[band][1]))
@@ -3470,8 +3470,8 @@ static void half_rows(const TwistTally *tally)
         {
             char text[128];
             deciles_text(&rows, 3u, 0u, text, sizeof(text));
-            size_t positive = 0u;
-            for (size_t at = 0u; at < rows.count; at += 1u)
+            embed_word positive = 0u;
+            for (embed_word at = 0u; at < rows.count; at += 1u)
             {
                 positive += (rows.values[at] > 0.0) ? 1u : 0u;
             }
@@ -3594,8 +3594,8 @@ static int main_twist(const char *binary, embed_i64 base, embed_i64 count, doubl
         doubles_sort(values);
         char text[128];
         deciles_text(values, 1u, 0u, text, sizeof(text));
-        size_t past = 0u;
-        for (size_t at = 0u; at < values->count; at += 1u)
+        embed_word past = 0u;
+        for (embed_word at = 0u; at < values->count; at += 1u)
         {
             past += (values->values[at] > 60.0) ? 1u : 0u;
         }

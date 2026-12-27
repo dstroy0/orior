@@ -111,8 +111,8 @@ unsigned int spine_text(SpineImport *import, unsigned int node, const char *name
         out[0] = '\0';
         return REDDO2D_TEXT_LONG;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = room);
-    const size_t held =
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = room);
+    const embed_word held =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = out, .cap = length, .other = s_refused[kind]);
     return (held == length) ? REDDO2D_READ : REDDO2D_UNKNOWN;
 }

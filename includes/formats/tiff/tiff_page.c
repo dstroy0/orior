@@ -5,10 +5,9 @@
 #include "memoria_operor/memoria_operor.h"
 #include "tiff_internal.h"
 
-static const unsigned long long tiff_tag_numbers[TIFF_TAGS] = {256ULL, 257ULL, 258ULL, 259ULL, 266ULL, 270ULL,
-                                                               273ULL, 277ULL, 278ULL, 279ULL, 284ULL, 317ULL,
-                                                               322ULL, 323ULL, 324ULL, 325ULL, 339ULL, 50974ULL,
-                                                               50975ULL};
+static const unsigned long long tiff_tag_numbers[TIFF_TAGS] = {
+    256ULL, 257ULL, 258ULL, 259ULL, 266ULL, 270ULL, 273ULL, 277ULL,   278ULL,  279ULL,
+    284ULL, 317ULL, 322ULL, 323ULL, 324ULL, 325ULL, 339ULL, 50974ULL, 50975ULL};
 
 static int tiff_page_extent(TiffFile *file, TiffPage *page, const TiffEntry *found)
 {
@@ -173,9 +172,8 @@ int tiff_page(TiffFile *file, unsigned long long ifd, TiffPage *page)
         return tiff_fail(file, "an IFD with no tags, or more tags than any image has");
     }
     const unsigned long long table_bytes = (entries * entry_bytes) + value_bytes;
-    unsigned char *const table = (unsigned char *)platform_cell_taken((size_t)table_bytes,
-                                                                      platform_place_g_program_owner,
-                                                                      PLATFORM_TIER_TEMPORARY);
+    unsigned char *const table = (unsigned char *)platform_cell_taken(
+        (embed_word)table_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (table == NULL)
     {
         return tiff_fail(file, "out of memory");
@@ -239,9 +237,9 @@ int tiff_page_chunks(TiffFile *file, const TiffPage *page, unsigned long long **
         return tiff_fail(file, "more strips or tiles than the file has bytes");
     }
     // the caller gives both tables back before its call returns: cells of the temporary tier
-    *offsets = (unsigned long long *)platform_cell_taken((size_t)(chunks * sizeof(unsigned long long)),
+    *offsets = (unsigned long long *)platform_cell_taken((embed_word)(chunks * sizeof(unsigned long long)),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    *counts = (unsigned long long *)platform_cell_taken((size_t)(chunks * sizeof(unsigned long long)),
+    *counts = (unsigned long long *)platform_cell_taken((embed_word)(chunks * sizeof(unsigned long long)),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((*offsets == NULL) || (*counts == NULL))
     {
@@ -371,7 +369,7 @@ static long long tiff_packbits_decode(const EngineBytesRequest *request)
                 return ENGINE_BYTES_ERROR;
             }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &request->out[produced], .src = &request->in[at],
-                       .bytes = (size_t)literal);
+                       .bytes = (embed_word)literal);
             at += literal;
             produced += literal;
         }
@@ -382,7 +380,7 @@ static long long tiff_packbits_decode(const EngineBytesRequest *request)
             {
                 return ENGINE_BYTES_ERROR;
             }
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &request->out[produced], .bytes = (size_t)run,
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &request->out[produced], .bytes = (embed_word)run,
                        .val = request->in[at]);
             at += 1ULL;
             produced += run;
@@ -432,8 +430,8 @@ unsigned long long tiff_packed_row_bytes(const TiffPage *page)
     return ((page->chunk_width * page->bits) + 7ULL) / 8ULL;
 }
 
-void tiff_unpack_rows(const unsigned char *packed, unsigned long long rows, unsigned long long width,
-                      unsigned int bits, unsigned char *out)
+void tiff_unpack_rows(const unsigned char *packed, unsigned long long rows, unsigned long long width, unsigned int bits,
+                      unsigned char *out)
 {
     const unsigned long long row_bytes = ((width * bits) + 7ULL) / 8ULL;
     const unsigned int mask = (1u << bits) - 1u;
@@ -504,8 +502,8 @@ int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
         produced = ljpeg_decode_rules(&request, &file->rules, &reason);
         if (produced < 0LL)
         {
-            return tiff_fail_named(file, "a lossless JPEG chunk does not decode:",
-                                   (reason != NULL) ? reason : "no reason given");
+            return tiff_fail_named(
+                file, "a lossless JPEG chunk does not decode:", (reason != NULL) ? reason : "no reason given");
         }
         // The frame need not have the chunk's width, length or components, only its count of samples. Its samples
         // fill the chunk's rows in turn (DNG 1.7.1.0, Chapter 3, "Compression")

@@ -48,7 +48,7 @@ static const char s_mesh[] = CHECK_HEAD "attachment root.body.m mesh path face h
                                         "triangles 0 1 2 0 2 3\nvertices -2 -2 4 -2 4 2 -2 2\nend\n" CHECK_TAIL;
 
 // the length of a terminated text of the check
-static inline size_t length_of(const char *text)
+static inline embed_word length_of(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_TEXT);
 }
@@ -65,7 +65,7 @@ static inline void file_written(const char *relative, const char *text, char *pa
 // the text of a view copied into the text of the check, cut at its room
 static inline void text_copied(const EachTextLengthCfg *args)
 {
-    const size_t bytes = (args->length < (CHECK_TEXT - 1u)) ? (size_t)args->length : (CHECK_TEXT - 1u);
+    const embed_word bytes = (args->length < (CHECK_TEXT - 1u)) ? (embed_word)args->length : (CHECK_TEXT - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = args->text, .bytes = bytes);
     s_text[bytes] = '\0';
 }
@@ -163,7 +163,7 @@ static inline int vertex_at(unsigned int vertex, float x, float y)
 static inline int view_holds(const char *key, const char *line)
 {
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = NULL);
-    const size_t length = length_of(line);
+    const embed_word length = length_of(line);
     return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_text, .cap = CHECK_TEXT, .other = line,
                       .other_cap = length + 1u, .other_len = length) != EMBED_FALSE;
 }
@@ -177,7 +177,7 @@ static inline void text_put(const char *key, const char *text)
     while (next != NULL)
     {
         lines += 1ULL;
-        const size_t rest = length_of(s_text) - (size_t)(next + 1 - s_text);
+        const embed_word rest = length_of(s_text) - (embed_word)(next + 1 - s_text);
         next = EMBED_CALL(memor.chr, MemoriaCfg, .src = next + 1, .val = '\n', .bytes = rest);
     }
     char why[ERR_MSG_MAX_LEN];

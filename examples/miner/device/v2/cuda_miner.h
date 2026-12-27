@@ -110,6 +110,6 @@ int cuda_miner_keyhole(CudaMinerContext *context, const CudaScanParameters *para
                        embed_u32 nonce_count, embed_u32 salt, unsigned long long *difference_one_count);
 
 /** @brief Describes the device, for a caller that wants to print it. */
-int cuda_miner_device_report(char *text, size_t text_size);
+int cuda_miner_device_report(char *text, embed_word text_size);
 
 #endif

@@ -348,7 +348,7 @@ void skeleton_read_weights_places_put(const SkeletonReadCfg *args)
                         (outline->count == args->table->vertices);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->table->world,
                    .src = &args->state->viewport->outline_places[own ? (2u * outline->first) : 0u],
-                   .bytes = own ? (2u * (size_t)outline->count * sizeof(float)) : 0u);
+                   .bytes = own ? (2u * (embed_word)outline->count * sizeof(float)) : 0u);
     }
 }
 

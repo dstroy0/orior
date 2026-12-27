@@ -73,7 +73,7 @@ EMBED_INLINE int spine_cut_unsized(const Reddo2dAtlasRegion *region)
 // bytes. 1, or 0 where the path does not fit
 int spine_cut_joined(char *path, const char *folder, const char *name, const char *end);
 // The place of the last slash of either kind among the `length` bytes at `path`, or `length` where it holds none
-size_t spine_cut_slash(const char *path, size_t length);
+embed_word spine_cut_slash(const char *path, embed_word length);
 // The images that the cut can put, sorted once, each with its row. `keys` holds `count` names, and `done` has a byte
 // for each. The answer is REDDO2D_READ or REDDO2D_NO_CELL
 unsigned int spine_cut_parts_laid(SpineCut *cut, Reddo2dNameKey *keys, unsigned char *done, unsigned int count);

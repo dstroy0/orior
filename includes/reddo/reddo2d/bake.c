@@ -176,7 +176,7 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
         place += measure->parts[at];
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u,
-               .bytes = (size_t)(measure->parts[0] + measure->parts[1] + measure->parts[2] + measure->parts[3]));
+               .bytes = (embed_word)(measure->parts[0] + measure->parts[1] + measure->parts[2] + measure->parts[3]));
     Bake *const bake = (Bake *)(void *)parts[0];
     bake->args = args;
     bake->measure = measure;
@@ -197,7 +197,7 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     bake->clip.scratch = (VectorFillWork *)(void *)parts[6];
     bake->clip.counts = parts[7];
     bake->regions = (BakeRegion *)(void *)parts[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->regions, .val = 0u, .bytes = (size_t)measure->parts[8]);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->regions, .val = 0u, .bytes = (embed_word)measure->parts[8]);
     bake->records = measure->records;
     bake_records_laid(bake);
     bake->frames = (BakeFrame *)(void *)parts[9];
@@ -211,7 +211,7 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
             (Raster){.width = bake->width, .height = bake->height, .pixels = (Color *)(void *)parts[13u + kind]};
     }
     bake->companion_art = (BakeCompanion *)(void *)parts[15];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->companion_art, .val = 0u, .bytes = (size_t)measure->parts[15]);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->companion_art, .val = 0u, .bytes = (embed_word)measure->parts[15]);
     bake_companions_begun(bake);
     return bake;
 }
@@ -402,7 +402,7 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
         return REDDO2D_RANGE;
     }
     // the cell of a skeleton inside its bounds is one frame and its tables, which a size holds
-    unsigned char *const cell = bake_cell_taken(args, (size_t)measure.cell);
+    unsigned char *const cell = bake_cell_taken(args, (embed_word)measure.cell);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -437,7 +437,7 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     return answer;
 }
 
-void *bake_cell_taken(const Reddo2dBakeCfg *args, size_t bytes)
+void *bake_cell_taken(const Reddo2dBakeCfg *args, embed_word bytes)
 {
     // A bake of poses keeps the cell past this call, from pose to pose: the persistent tier
     return (args->pose_bake != NULL) ? g_platform_guard->persistent_buf_alloc(bytes, args->owner)
@@ -474,7 +474,7 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
     {
         return REDDO2D_RANGE;
     }
-    unsigned char *const cell = bake_cell_taken(args, (size_t)measure.cell);
+    unsigned char *const cell = bake_cell_taken(args, (embed_word)measure.cell);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -539,11 +539,11 @@ unsigned int reddo2d_bake_posed(const Reddo2dBakeCfg *args)
     }
     // The layer, the cover of a clip and the room of the paints last as long as this draw. Their bytes are those of a
     // few frames, which a size holds
-    const size_t pixels = (size_t)bake->width * bake->height;
-    const size_t layer = ((pixels * sizeof(Color)) + 7u) & ~(size_t)7u;
-    const size_t cover = (bake->measure->points > 1u) ? (((pixels * sizeof(float)) + 7u) & ~(size_t)7u) : 0u;
+    const embed_word pixels = (embed_word)bake->width * bake->height;
+    const embed_word layer = ((pixels * sizeof(Color)) + 7u) & ~(embed_word)7u;
+    const embed_word cover = (bake->measure->points > 1u) ? (((pixels * sizeof(float)) + 7u) & ~(embed_word)7u) : 0u;
     unsigned char *const planes =
-        g_platform_guard->temporary_buf_alloc(layer + cover + (size_t)bake_room_bytes(bake), bake->args->owner);
+        g_platform_guard->temporary_buf_alloc(layer + cover + (embed_word)bake_room_bytes(bake), bake->args->owner);
     if (planes == NULL)
     {
         return REDDO2D_NO_CELL;

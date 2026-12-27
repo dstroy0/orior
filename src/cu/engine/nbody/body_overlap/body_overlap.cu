@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/compute/tessera/tessera_job.h"
+#include "../../../../../includes/platform/platform.h"
 #include "../../runtime/radix_keys/radix_keys.h"
 #include "body_overlap.h"
 #include "memoria_operor/memoria_operor.h"
@@ -197,11 +197,10 @@ static int overlap_lags(const BodyOverlapRequest *args, TesseraJobCells *cells, 
     }
     void *peaks = NULL;
     void *steps = NULL;
-    const int ok =
-        tessera_job_cells_in(cells, args->lag_peaks, (unsigned long long)args->lag_count * sizeof(unsigned int),
-                             &peaks) &&
-        tessera_job_cells_in(cells, args->lag_steps,
-                             (unsigned long long)args->lag_count * args->axes * sizeof(int), &steps);
+    const int ok = tessera_job_cells_in(cells, args->lag_peaks,
+                                        (unsigned long long)args->lag_count * sizeof(unsigned int), &peaks) &&
+                   tessera_job_cells_in(cells, args->lag_steps,
+                                        (unsigned long long)args->lag_count * args->axes * sizeof(int), &steps);
     // Explicit casts read the cells as the peaks and the steps that they hold
     view->lag_peaks = (const unsigned int *)peaks;
     view->lag_steps = (const int *)steps;
@@ -228,9 +227,9 @@ static long overlap_results(const BodyOverlapRequest *args, TesseraJobCells *cel
     unsigned int *const device_counts = (unsigned int *)counts_cell;
     unsigned int *const device_offsets = (unsigned int *)offsets_cell;
     unsigned int *const offsets =
-        (ok != 0) ? (unsigned int *)platform_cell_taken(chunk_bytes, platform_place_g_program_owner,
-                                                        PLATFORM_TIER_TEMPORARY)
-                  : NULL;
+        (ok != 0)
+            ? (unsigned int *)platform_cell_taken(chunk_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     ok = ok && (offsets != NULL);
     if (ok != 0)
     {
@@ -241,12 +240,12 @@ static long overlap_results(const BodyOverlapRequest *args, TesseraJobCells *cel
     }
     ok = ok && tessera_job_crossed_out(offsets, device_counts, chunk_bytes);
 
-    size_t total = 0u;
+    embed_word total = 0u;
     for (unsigned int chunk = 0u; (ok != 0) && (chunk < chunks); chunk += 1u)
     {
         const unsigned int count = offsets[chunk];
         offsets[chunk] = (unsigned int)total;
-        total += (size_t)count;
+        total += (embed_word)count;
     }
     if (args->runs != NULL)
     {
@@ -266,16 +265,15 @@ static long overlap_results(const BodyOverlapRequest *args, TesseraJobCells *cel
         ok = overlap_launched();
     }
     // the runs on the host, one run at least so that a call of no runs still takes a cell
-    const size_t room = (total != 0u) ? total : 1u;
+    const embed_word room = (total != 0u) ? total : 1u;
     unsigned long long *const pairs =
         (ok != 0) ? (unsigned long long *)platform_cell_taken(room * sizeof(unsigned long long),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                   : NULL;
     unsigned int *const lengths =
-        (pairs != NULL)
-            ? (unsigned int *)platform_cell_taken(room * sizeof(unsigned int), platform_place_g_program_owner,
-                                                  PLATFORM_TIER_TEMPORARY)
-            : NULL;
+        (pairs != NULL) ? (unsigned int *)platform_cell_taken(room * sizeof(unsigned int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                        : NULL;
     ok = ok && (lengths != NULL) &&
          ((total == 0u) ||
           (tessera_job_crossed_out(pairs, pairs_cell, (unsigned long long)total * sizeof(unsigned long long)) &&
@@ -285,21 +283,21 @@ static long overlap_results(const BodyOverlapRequest *args, TesseraJobCells *cel
     ok = ok && radix_sort_keyed(pairs, lengths, total);
     if (ok != 0)
     {
-        size_t distinct = 0u;
-        for (size_t run = 0u; run < total; run += 1u)
+        embed_word distinct = 0u;
+        for (embed_word run = 0u; run < total; run += 1u)
         {
             if ((run == 0u) || (pairs[run] != pairs[run - 1u]))
             {
                 distinct += 1u;
             }
         }
-        if (distinct <= (size_t)BODY_OVERLAP_CAPACITY_LIMIT)
+        if (distinct <= (embed_word)BODY_OVERLAP_CAPACITY_LIMIT)
         {
             answer = (long)distinct;
-            if (distinct <= (size_t)args->capacity)
+            if (distinct <= (embed_word)args->capacity)
             {
-                size_t written = 0u;
-                for (size_t run = 0u; run < total; run += 1u)
+                embed_word written = 0u;
+                for (embed_word run = 0u; run < total; run += 1u)
                 {
                     if ((run != 0u) && (pairs[run] == pairs[run - 1u]))
                     {

@@ -40,15 +40,15 @@ typedef struct
 } TreeCopies;
 
 // `name` with no digits at the end of its part from the byte `front`. A part of digits alone stays
-static void copy_stem(char *name, size_t front)
+static void copy_stem(char *name, embed_word front)
 {
-    const size_t length = tree_names_length(name);
-    size_t at = front;
+    const embed_word length = tree_names_length(name);
+    embed_word at = front;
     // the walk jumps over each run of other bytes, then over each run of digits. The run that ends the name goes
     while (at < length)
     {
         at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name + at, .cap = length - at, .other = COPY_DIGITS);
-        const size_t digits =
+        const embed_word digits =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = name + at, .cap = length - at, .other = COPY_DIGITS);
         if (((at + digits) == length) && (at != front))
         {
@@ -105,7 +105,7 @@ static int copy_attachment_vacant(const TreeNames *names, unsigned int slot, con
 // The name of the copy of `source` into `made`: the source with no digits at its end, and the first number from 2 that
 // no thing has. The first `front` bytes stay. `slot` is the `slot` of an attachment, REDDO2D_NONE for another thing. 1,
 // or 0 where the name is too long
-static int copy_named(const TreeCopies *copies, const char *source, size_t front, unsigned int slot, char *made)
+static int copy_named(const TreeCopies *copies, const char *source, embed_word front, unsigned int slot, char *made)
 {
     const Reddo2dSkeletonCounts *const count = &copies->names->args->skeleton_read->count;
     const char *const folder = copies->names->args->folder_read;
@@ -249,7 +249,7 @@ static int copy_chains_made(TreeCopies *copies)
     {
         const Reddo2dBone *const bone = &skeleton->bones[at];
         const unsigned int parent = bone->parent;
-        const size_t front = (parent != REDDO2D_NONE) ? (tree_names_length(skeleton->bones[parent].name) + 1u) : 0u;
+        const embed_word front = (parent != REDDO2D_NONE) ? (tree_names_length(skeleton->bones[parent].name) + 1u) : 0u;
         if (copies->bone[at] == 0u)
         {
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = names->bone[at], .src = bone->name,
@@ -267,7 +267,7 @@ static int copy_chains_made(TreeCopies *copies)
     for (unsigned int at = 0u; at < skeleton->count.slots; at += 1u)
     {
         const Reddo2dSlot *const slot = &skeleton->slots[at];
-        const size_t front = tree_names_length(skeleton->bones[slot->bone].name) + 1u;
+        const embed_word front = tree_names_length(skeleton->bones[slot->bone].name) + 1u;
         if (copies->slot[at] == 0u)
         {
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = names->slot[at], .src = slot->name,
@@ -285,11 +285,11 @@ static int copy_chains_made(TreeCopies *copies)
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
         const char *const name = skeleton->constraints[at].name;
-        size_t length = 0u;
+        embed_word length = 0u;
         const unsigned int place = tree_names_front(skeleton, name, 1u << REDDO2D_SKELETON_BONE, 0, &length);
         const unsigned int bone = (place != REDDO2D_NONE) ? REDDO2D_SKELETON_INDEX(place) : 0u;
         const int under = (place != REDDO2D_NONE) && (copies->bone[bone] != 0u);
-        const size_t front = (place != REDDO2D_NONE) ? (length + 1u) : 0u;
+        const embed_word front = (place != REDDO2D_NONE) ? (length + 1u) : 0u;
         if (copies->constraint[at] == 0u)
         {
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = names->constraint[at], .src = name,

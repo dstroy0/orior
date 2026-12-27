@@ -15,7 +15,7 @@ typedef struct
 {
     OriorExactInteger *positions;
     embed_u64 *values;
-    size_t count;
+    embed_word count;
 } CellFrame;
 
 static int shift_from_unsigned(unsigned long long value, OriorExactInteger *result)
@@ -25,11 +25,11 @@ static int shift_from_unsigned(unsigned long long value, OriorExactInteger *resu
     mmgr_line_decimal(&formed_line_1, value, 1u);
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
-    if ((written <= 0) || ((size_t)written >= sizeof(text)))
+    if ((written <= 0) || ((embed_word)written >= sizeof(text)))
     {
         return 0;
     }
-    return orior_exact_from_decimal(text, (size_t)written, ORIOR_EXACT_DIGITS, result) == ORIOR_EXACT_OK;
+    return orior_exact_from_decimal(text, (embed_word)written, ORIOR_EXACT_DIGITS, result) == ORIOR_EXACT_OK;
 }
 
 static int shift_read_frame(const char *path, unsigned long long side_y, unsigned long long side_x, CellFrame *frame)
@@ -46,7 +46,7 @@ static int shift_read_frame(const char *path, unsigned long long side_y, unsigne
     unsigned long long value = 0u;
     PlatformFields scanned;
     // The first pass counts the rows, and the frame then takes its cells once at that count
-    size_t rows = 0u;
+    embed_word rows = 0u;
     while (platform_fields_file(&scanned, handle) && platform_field_u64(&scanned, &z) &&
            platform_field_u64(&scanned, &y) && platform_field_u64(&scanned, &x) && platform_field_u64(&scanned, &value))
     {
@@ -54,7 +54,7 @@ static int shift_read_frame(const char *path, unsigned long long side_y, unsigne
     }
     // The frame lasts past this call until program_main gives it back. No call below the caller holds that life: the
     // persistent tier
-    const size_t capacity = (rows != 0u) ? rows : 1u;
+    const embed_word capacity = (rows != 0u) ? rows : 1u;
     frame->positions = platform_cell_taken(capacity * sizeof(*frame->positions), platform_place_g_program_owner,
                                            PLATFORM_TIER_PERSISTENT);
     frame->values = platform_cell_taken(capacity * sizeof(*frame->values), platform_place_g_program_owner,
@@ -139,7 +139,7 @@ int program_main(int argc, char **argv)
         return 1;
     }
 
-    const size_t total = first.count + second.count;
+    const embed_word total = first.count + second.count;
     OriorExactInteger *positions =
         platform_cell_taken(total * sizeof(*positions), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u64 *values =
@@ -215,7 +215,7 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    size_t best = 0u;
+    embed_word best = 0u;
     long best_dz = 0;
     for (long dz = 0; dz <= max_step; dz++)
     {
@@ -225,8 +225,8 @@ int program_main(int argc, char **argv)
         {
             continue;
         }
-        const size_t agreed = engine->agreement(positions, values, total, &lag);
-        if (agreed == (size_t)-1)
+        const embed_word agreed = engine->agreement(positions, values, total, &lag);
+        if (agreed == (embed_word)-1)
         {
             {
                 EngineNote engine_note;

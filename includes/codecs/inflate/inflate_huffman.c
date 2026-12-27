@@ -212,7 +212,7 @@ int inflate_codes(InflateStream *stream, const InflateHuffman *literals, const I
         const unsigned char *const source = target - distance;
         if (distance >= count)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = (size_t)count);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = (embed_word)count);
         }
         else
         {

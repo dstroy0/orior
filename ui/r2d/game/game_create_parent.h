@@ -36,7 +36,7 @@ typedef struct
     long long y;
     char name[REDDO2D_CHAIN_BYTES];
     char *put;
-    size_t room;
+    embed_word room;
     GameReplace replace;
     const unsigned char *marked;
 } GameCreateParentEntry;

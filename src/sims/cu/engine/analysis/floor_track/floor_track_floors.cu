@@ -51,7 +51,7 @@ void track_floor_host(const unsigned short *lanes, long long *work, long long *b
         for (unsigned int axis = 0u; axis < SIM_AXES; axis += 1u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = before, .src = work,
-                       .bytes = (size_t)TRACK_SAMPLES * sizeof(long long));
+                       .bytes = (embed_word)TRACK_SAMPLES * sizeof(long long));
             for (unsigned long long z = 0ULL; z < active; z += 1ULL)
             {
                 for (unsigned long long y = 0ULL; y < active; y += 1ULL)
@@ -101,7 +101,7 @@ int track_floor_engine(const unsigned short *device_lanes, int *crystal, int *co
     lift.floors = &floors;
     lift.error = &error;
     int ok = (tower_lift(&lift) == 0L) && (error.type == ENGINE_ERROR_NONE) &&
-             (platform_device_crossed_out(crystal, coefficients, (size_t)TRACK_SAMPLES * sizeof(int)));
+             (platform_device_crossed_out(crystal, coefficients, (embed_word)TRACK_SAMPLES * sizeof(int)));
     for (unsigned long long z = 0ULL; ok && (z < TRACK_FLOOR_SIDE); z += 1ULL)
     {
         for (unsigned long long y = 0ULL; y < TRACK_FLOOR_SIDE; y += 1ULL)
@@ -116,7 +116,7 @@ int track_floor_engine(const unsigned short *device_lanes, int *crystal, int *co
     const unsigned long long floor_extent[4] = {1ULL, TRACK_FLOOR_SIDE, TRACK_FLOOR_SIDE, TRACK_FLOOR_SIDE};
     int *device_buffer = NULL;
     ok = ok && (tower_capacity(floor_extent, &device_buffer, &error) == 0L) &&
-         (platform_device_crossed_into(device_buffer, corner, (size_t)TRACK_FLOOR_VALUES * sizeof(int)));
+         (platform_device_crossed_into(device_buffer, corner, (embed_word)TRACK_FLOOR_VALUES * sizeof(int)));
     unsigned long long mismatches = 0ULL;
     const unsigned short *device_rebuilt = NULL;
     TowerLowerRequest lower;

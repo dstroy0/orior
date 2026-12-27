@@ -62,8 +62,8 @@ int game_copy_put(const GamePart *part, const GameCopyCfg *args, const GameCopyB
     GameCopyEntry entry = {
         .args = args, .block = block, .keeps = keeps, .parent = parent, .frames = game_frames_view(part)};
     // the names, then the text. Each line gets a line end and its changes
-    const size_t names = (size_t)block->count * REDDO2D_CHAIN_BYTES;
-    entry.room = block->length + ((size_t)block->count * ((size_t)GAME_NEST_LINE_ADDED + 1u)) + 1u;
+    const embed_word names = (embed_word)block->count * REDDO2D_CHAIN_BYTES;
+    entry.room = block->length + ((embed_word)block->count * ((embed_word)GAME_NEST_LINE_ADDED + 1u)) + 1u;
     if (parent != REDDO2D_NONE)
     {
         // the line of a parent that gets a name goes into the same cell
@@ -328,7 +328,7 @@ void game_state_read(const GamePart *part, const R2dSceneStateCfg *args)
     }
     R2dGameTreeState *const states =
         (rows != 0u)
-            ? g_platform_guard->temporary_buf_alloc((size_t)rows * sizeof(R2dGameTreeState), g_game_editor_owner)
+            ? g_platform_guard->temporary_buf_alloc((embed_word)rows * sizeof(R2dGameTreeState), g_game_editor_owner)
             : NULL;
     if (states == NULL)
     {
@@ -352,22 +352,22 @@ void game_texts_begun(const GamePart *part, const GameTextsCfg *args)
     part->owns->texts->refused[0] = '\0';
     part->owns->texts->rooted = 0u;
     char full[PATH_MAX_LEN];
-    const size_t head = sizeof(R2D_TEXT_KEY_HEAD) - 1u;
-    const size_t key_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->key, .cap = GAME_TEXTS_KEY_BYTES);
+    const embed_word head = sizeof(R2D_TEXT_KEY_HEAD) - 1u;
+    const embed_word key_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->key, .cap = GAME_TEXTS_KEY_BYTES);
     if ((key_bytes <= head) || !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
                                            .path = args->path, .full = full, .capacity = sizeof(full)))
     {
         return;
     }
     const char *const relative = args->key + head;
-    const size_t relative_bytes = key_bytes - head;
-    const size_t full_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = full, .cap = sizeof(full));
+    const embed_word relative_bytes = key_bytes - head;
+    const embed_word full_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = full, .cap = sizeof(full));
     if (full_bytes <= relative_bytes + 1u)
     {
         return;
     }
     // the top ends at the separator before the path of the game from the top
-    const size_t top = full_bytes - relative_bytes - 1u;
+    const embed_word top = full_bytes - relative_bytes - 1u;
     // Explicit cast reads the byte before the path of the game as the unsigned byte that chr seeks
     const int parted =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_separators, .cap = 2u, .byte = (uint8_t)full[top]) != NULL;

@@ -166,8 +166,8 @@ static int table_interval_read(const char *text, long long *low, long long *high
         return 1;
     }
     char end[64];
-    const size_t low_length = (size_t)(comma - (text + 1));
-    const size_t high_length = (size_t)(close - (comma + 1));
+    const embed_word low_length = (embed_word)(comma - (text + 1));
+    const embed_word high_length = (embed_word)(close - (comma + 1));
     if (low_length == 0u || low_length >= sizeof(end) || high_length == 0u || high_length >= sizeof(end))
     {
         return 0;
@@ -185,7 +185,7 @@ static int table_interval_read(const char *text, long long *low, long long *high
 
 static const char *table_field(const char *line, const char *name)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = name,
                     .ci = EMBED_FALSE))
     {
@@ -244,8 +244,8 @@ int program_main(int argument_count, char **arguments)
         }
         else if ((value = table_field(line, "Atomic Symbol = ")) != NULL)
         {
-            size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = value,
-                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \r\n");
+            embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = value,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \r\n");
             if (length == 0u || length >= sizeof(current.symbol))
             {
                 {

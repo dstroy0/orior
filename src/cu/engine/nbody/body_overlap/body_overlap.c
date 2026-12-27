@@ -29,7 +29,7 @@ static const int *overlap_lag_of(const BodyOverlapRequest *args, unsigned int la
         high = (args->lag_peaks[middle] < label) ? high : middle;
     }
     const int found = (low < args->lag_count) && (args->lag_peaks[low] == label);
-    return (found != 0) ? &args->lag_steps[(size_t)low * args->axes] : args->lag;
+    return (found != 0) ? &args->lag_steps[(embed_word)low * args->axes] : args->lag;
 }
 
 static long long overlap_moved(const BodyOverlapRequest *args, unsigned int position)
@@ -73,17 +73,17 @@ long body_overlap_host(const BodyOverlapRequest *args)
     {
         return BODY_OVERLAP_ERROR;
     }
-    const size_t voxels = (size_t)args->voxels;
-    unsigned long long *const pairs = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)(voxels * sizeof(unsigned long long)), (unsigned int)platform_place_g_engine_owner,
-        PLATFORM_TIER_TEMPORARY);
+    const embed_word voxels = (embed_word)args->voxels;
+    unsigned long long *const pairs =
+        (unsigned long long *)platform_cell_taken((unsigned long long)(voxels * sizeof(unsigned long long)),
+                                                  (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (pairs == NULL)
     {
         return BODY_OVERLAP_ERROR;
     }
 
-    size_t total = 0u;
-    for (size_t voxel = 0u; voxel < voxels; voxel += 1u)
+    embed_word total = 0u;
+    for (embed_word voxel = 0u; voxel < voxels; voxel += 1u)
     {
         const unsigned long long bit = 1ULL << (voxel % 64u);
         if ((args->positive_before[voxel / 64u] & bit) == 0ULL)
@@ -95,7 +95,7 @@ long body_overlap_host(const BodyOverlapRequest *args)
         {
             continue;
         }
-        const size_t there = (size_t)moved;
+        const embed_word there = (embed_word)moved;
         if ((args->positive_after[there / 64u] & (1ULL << (there % 64u))) == 0ULL)
         {
             continue;
@@ -115,8 +115,8 @@ long body_overlap_host(const BodyOverlapRequest *args)
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
 
-    size_t distinct = 0u;
-    for (size_t pair = 0u; pair < total; pair += 1u)
+    embed_word distinct = 0u;
+    for (embed_word pair = 0u; pair < total; pair += 1u)
     {
         if ((pair == 0u) || (pairs[pair] != pairs[pair - 1u]))
         {
@@ -124,13 +124,13 @@ long body_overlap_host(const BodyOverlapRequest *args)
         }
     }
     long answer = BODY_OVERLAP_ERROR;
-    if (distinct <= (size_t)BODY_OVERLAP_CAPACITY_LIMIT)
+    if (distinct <= (embed_word)BODY_OVERLAP_CAPACITY_LIMIT)
     {
         answer = (long)distinct;
-        if (distinct <= (size_t)args->capacity)
+        if (distinct <= (embed_word)args->capacity)
         {
-            size_t at = 0u;
-            for (size_t pair = 0u; pair < total; pair += 1u)
+            embed_word at = 0u;
+            for (embed_word pair = 0u; pair < total; pair += 1u)
             {
                 if ((pair != 0u) && (pairs[pair] == pairs[pair - 1u]))
                 {

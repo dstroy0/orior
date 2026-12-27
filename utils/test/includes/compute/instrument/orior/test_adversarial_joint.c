@@ -61,7 +61,7 @@ int adversarial_case_trichotomy(void)
     adversarial_fill_field(corpus, ADVERSARIAL_CORPUS, 6u, &state);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 128u, .bytes = sizeof(needle));
 
-    const size_t alignments = (ADVERSARIAL_CORPUS - sizeof(needle)) + 1u;
+    const embed_word alignments = (ADVERSARIAL_CORPUS - sizeof(needle)) + 1u;
     embed_u8 *const survivors =
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survivors == NULL)
@@ -78,14 +78,14 @@ int adversarial_case_trichotomy(void)
 
     // ERRORS. Six malformed questions, each against a sentinel filled buffer. The contract is that
     // an errored call returns zero AND writes nothing, and only the second half needs looking for.
-    const size_t sentinel = (size_t)0xABCDEF01u;
+    const embed_word sentinel = (embed_word)0xABCDEF01u;
     struct
     {
         const char *what;
         OriorSteerDescent args;
     } errors[6];
 
-    size_t offsets[ORIOR_STEER_ANCHORS];
+    embed_word offsets[ORIOR_STEER_ANCHORS];
 
     errors[0].what = "null offsets";
     errors[0].args = (OriorSteerDescent){.place = platform_place_g_program_owner,
@@ -148,14 +148,14 @@ int adversarial_case_trichotomy(void)
                                          .survivors = survivors,
                                          .survivors_length = alignments - 1u};
 
-    for (size_t which = 0u; which < 6u; which += 1u)
+    for (embed_word which = 0u; which < 6u; which += 1u)
     {
-        for (size_t at = 0u; at < ORIOR_STEER_ANCHORS; at += 1u)
+        for (embed_word at = 0u; at < ORIOR_STEER_ANCHORS; at += 1u)
         {
             offsets[at] = sentinel;
         }
 
-        const size_t placed = orior_steer_spawn_coarms(&errors[which].args);
+        const embed_word placed = orior_steer_spawn_coarms(&errors[which].args);
         if (placed != 0u)
         {
             {
@@ -170,7 +170,7 @@ int adversarial_case_trichotomy(void)
             }
             failed += 1;
         }
-        for (size_t at = 0u; at < ORIOR_STEER_ANCHORS; at += 1u)
+        for (embed_word at = 0u; at < ORIOR_STEER_ANCHORS; at += 1u)
         {
             if (offsets[at] != sentinel)
             {
@@ -202,15 +202,15 @@ int adversarial_case_trichotomy(void)
 
     // RECURSES, and NEVER REVISITS. A well formed call places distinct offsets. Forcing full depth
     // takes the branch that ignores the destroy test, the recursing branch by construction.
-    const size_t forced = ORIOR_STEER_CALL(
+    const embed_word forced = ORIOR_STEER_CALL(
         orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = offsets,
         .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = ADVERSARIAL_CORPUS, .needle = needle,
         .needle_len = sizeof(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u,
         .force_full_depth = 1);
 
-    for (size_t at = 0u; at < forced; at += 1u)
+    for (embed_word at = 0u; at < forced; at += 1u)
     {
-        for (size_t seen = 0u; seen < at; seen += 1u)
+        for (embed_word seen = 0u; seen < at; seen += 1u)
         {
             if (offsets[at] == offsets[seen])
             {
@@ -240,7 +240,7 @@ int adversarial_case_trichotomy(void)
     }
 
     // STOPS. Honoring the destroy test can only place fewer, never more.
-    const size_t stopped = ORIOR_STEER_CALL(
+    const embed_word stopped = ORIOR_STEER_CALL(
         orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = offsets,
         .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = ADVERSARIAL_CORPUS, .needle = needle,
         .needle_len = sizeof(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
@@ -290,7 +290,7 @@ int adversarial_case_trichotomy(void)
  * @param[in] position Joint position.
  * @return             The symbol stored there.
  */
-static embed_u32 adversarial_joint_symbol(const AdversarialJointSymbols *joint, size_t position)
+static embed_u32 adversarial_joint_symbol(const AdversarialJointSymbols *joint, embed_word position)
 {
     if (position < joint->corpus_length)
     {
@@ -300,7 +300,7 @@ static embed_u32 adversarial_joint_symbol(const AdversarialJointSymbols *joint, 
 }
 
 /** @brief Equality between two joint positions, the oracle orior_field_pair_project queries. */
-static int adversarial_same_joint(const void *field, size_t left, size_t right)
+static int adversarial_same_joint(const void *field, embed_word left, embed_word right)
 {
     const AdversarialJointSymbols *const joint = (const AdversarialJointSymbols *)field;
 
@@ -308,7 +308,7 @@ static int adversarial_same_joint(const void *field, size_t left, size_t right)
 }
 
 /** @brief Equality between two positions of one symbol array, for projecting one side alone. */
-static int adversarial_same_symbol(const void *field, size_t left, size_t right)
+static int adversarial_same_symbol(const void *field, embed_word left, embed_word right)
 {
     const embed_u32 *const symbols = (const embed_u32 *)field;
 
@@ -326,14 +326,14 @@ static int adversarial_same_symbol(const void *field, size_t left, size_t right)
  * @note The truth both projected routes answer to. It shares no code with the projection or with the
  *       byte engine, and that makes agreement with it agreement between two independent routes.
  */
-size_t adversarial_count_symbols(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
-                                 size_t needle_length)
+embed_word adversarial_count_symbols(const embed_u32 *corpus, embed_word corpus_length, const embed_u32 *needle,
+                                     embed_word needle_length)
 {
-    size_t found = 0u;
+    embed_word found = 0u;
 
-    for (size_t at = 0u; (at + needle_length) <= corpus_length; at += 1u)
+    for (embed_word at = 0u; (at + needle_length) <= corpus_length; at += 1u)
     {
-        size_t offset = 0u;
+        embed_word offset = 0u;
 
         while ((offset < needle_length) && (corpus[at + offset] == needle[offset]))
         {
@@ -354,9 +354,9 @@ size_t adversarial_count_symbols(const embed_u32 *corpus, size_t corpus_length, 
  * @note Retained in the suite as the negative control. A case that cannot show this route
  *       losing an occurrence cannot show the joint route recovering one.
  */
-int adversarial_count_apart(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
-                            size_t needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
-                            const AdversarialClassBuffers *buffers, size_t *count)
+int adversarial_count_apart(const embed_u32 *corpus, embed_word corpus_length, const embed_u32 *needle,
+                            embed_word needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
+                            const AdversarialClassBuffers *buffers, embed_word *count)
 {
     const OriorFieldProjection corpus_side = {.same_in_field = adversarial_same_symbol,
                                               .field = corpus,
@@ -391,9 +391,9 @@ int adversarial_count_apart(const embed_u32 *corpus, size_t corpus_length, const
  *
  * @return 1 where the projection ran and `count` and `distinct` were written, 0 where it errored.
  */
-int adversarial_count_together(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
-                               size_t needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
-                               const AdversarialClassBuffers *buffers, size_t *count, size_t *distinct)
+int adversarial_count_together(const embed_u32 *corpus, embed_word corpus_length, const embed_u32 *needle,
+                               embed_word needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
+                               const AdversarialClassBuffers *buffers, embed_word *count, embed_word *distinct)
 {
     const AdversarialJointSymbols joint = {.corpus = corpus, .corpus_length = corpus_length, .needle = needle};
     const OriorFieldPairProjection both = {.same_in_field = adversarial_same_joint,

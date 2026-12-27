@@ -16,14 +16,14 @@ extern "C"
 #define HMAC_SHA512_BYTES 64u
 
     // the HMAC-SHA-512 tag of the `message_bytes` bytes at `message` under the `key_bytes` bytes at `key`, into `tag`
-    void hmac_sha512(const void *key, size_t key_bytes, const void *message, size_t message_bytes,
+    void hmac_sha512(const void *key, embed_word key_bytes, const void *message, embed_word message_bytes,
                      unsigned char tag[HMAC_SHA512_BYTES]);
 
     // `derived_bytes` bytes of PBKDF2 with HMAC-SHA-512 as the PRF, over the password, the salt and `iterations`
     // iterations, into `derived`. Returns 1. Returns 0 and writes nothing where RFC 8018 step 1 refuses the length,
     // or where `iterations` is zero, which RFC 8018 does not allow
-    int pbkdf2_hmac_sha512(const void *password, size_t password_bytes, const void *salt, size_t salt_bytes,
-                           unsigned long iterations, unsigned char *derived, size_t derived_bytes);
+    int pbkdf2_hmac_sha512(const void *password, embed_word password_bytes, const void *salt, embed_word salt_bytes,
+                           unsigned long iterations, unsigned char *derived, embed_word derived_bytes);
 
 #ifdef __cplusplus
 }

@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_minimal.c: the walk that makes JSON of the forms of libGDX. It goes from one mark to the next. A mark is a
-// bracket, a `:`, a `,`, a quote, a comment or a line end. A bit for each open bracket says whether it is an object, and
-// another bit says whether it has a member.
+// bracket, a `:`, a `,`, a quote, a comment or a line end. A bit for each open bracket says whether it is an object,
+// and another bit says whether it has a member.
 //
-// The `,` of the text goes nowhere. Each member after the first of its bracket puts a `,` before itself. Thus a line end
-// is as good as a `,`
+// The `,` of the text goes nowhere. Each member after the first of its bracket puts a `,` before itself. Thus a line
+// end is as good as a `,`
 #include "json_minimal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -19,8 +19,8 @@
 typedef struct
 {
     const char *text;
-    size_t length;
-    size_t at;
+    embed_word length;
+    embed_word at;
     VerbaLinea *out;
     unsigned int level;
     unsigned long long objects;
@@ -30,17 +30,17 @@ typedef struct
 } MinimalWalk;
 
 // the bytes from the place of the walk that are in `set`, and those that are not in it
-static size_t minimal_span(const MinimalWalk *walk, size_t at, const char *set)
+static embed_word minimal_span(const MinimalWalk *walk, embed_word at, const char *set)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = walk->text + at, .cap = walk->length - at, .other = set);
 }
-static size_t minimal_until(const MinimalWalk *walk, size_t at, const char *set)
+static embed_word minimal_until(const MinimalWalk *walk, embed_word at, const char *set)
 {
     return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk->text + at, .cap = walk->length - at, .other = set);
 }
 
 // 1 where a comment begins at the place `at`
-static int minimal_comment_is(const MinimalWalk *walk, size_t at)
+static int minimal_comment_is(const MinimalWalk *walk, embed_word at)
 {
     return ((at + 1u) < walk->length) && (walk->text[at] == '/') &&
            ((walk->text[at + 1u] == '/') || (walk->text[at + 1u] == '*'));
@@ -116,7 +116,7 @@ static int minimal_member(MinimalWalk *walk)
 // The string in quotes at the place of the walk copied whole. 1, or 0 for a string with no end
 static int minimal_quoted(MinimalWalk *walk)
 {
-    const size_t from = walk->at;
+    const embed_word from = walk->at;
     walk->at += 1u;
     while (walk->at < walk->length)
     {
@@ -138,18 +138,18 @@ static int minimal_quoted(MinimalWalk *walk)
 }
 
 // 1 where the `length` bytes at `word` are a number of JSON
-static int minimal_number_is(const char *word, size_t length)
+static int minimal_number_is(const char *word, embed_word length)
 {
     static const char s_digits[] = "0123456789";
-    size_t at = (word[0] == '-') ? 1u : 0u;
-    const size_t whole =
+    embed_word at = (word[0] == '-') ? 1u : 0u;
+    const embed_word whole =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = word + at, .cap = length - at, .other = s_digits);
     // a number with a 0 before its other digits is a string
     int right = (whole == 1u) || ((whole > 1u) && (word[at] != '0'));
     at += whole;
     if (right && (at < length) && (word[at] == '.'))
     {
-        const size_t part =
+        const embed_word part =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = word + at + 1u, .cap = length - at - 1u, .other = s_digits);
         right = part != 0u;
         at += part + 1u;
@@ -158,7 +158,7 @@ static int minimal_number_is(const char *word, size_t length)
     {
         at += 1u;
         at += ((at < length) && ((word[at] == '-') || (word[at] == '+'))) ? 1u : 0u;
-        const size_t part =
+        const embed_word part =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = word + at, .cap = length - at, .other = s_digits);
         right = part != 0u;
         at += part;
@@ -167,20 +167,20 @@ static int minimal_number_is(const char *word, size_t length)
 }
 
 // 1 where the `length` bytes at `word` are `literal`
-static int minimal_word_is(const char *word, size_t length, const char *literal)
+static int minimal_word_is(const char *word, embed_word length, const char *literal)
 {
     return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = literal, .cap = 8u) == length) &&
            EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = word, .cap = length, .other = literal);
 }
 
 // the `length` bytes at `word` put in quotes, with a back slash before each quote, and `\t` for each tab
-static void minimal_string_put(MinimalWalk *walk, const char *word, size_t length)
+static void minimal_string_put(MinimalWalk *walk, const char *word, embed_word length)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     mmgr_line_ch(walk->out, '"');
     while (at < length)
     {
-        const size_t run =
+        const embed_word run =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = word + at, .cap = length - at, .other = "\"\t");
         mmgr_line_put_n(walk->out, word + at, run);
         at += run;
@@ -198,15 +198,15 @@ static void minimal_string_put(MinimalWalk *walk, const char *word, size_t lengt
 static void minimal_bare(MinimalWalk *walk, int name)
 {
     const char *const stops = name ? ":\r\n \t" : ",}]\r\n/ \t";
-    const size_t from = walk->at;
-    size_t end = from;
+    const embed_word from = walk->at;
+    embed_word end = from;
     int open = 1;
     while (open)
     {
         walk->at += minimal_until(walk, walk->at, stops);
         end = walk->at;
-        const size_t blanks = minimal_span(walk, walk->at, " \t");
-        const size_t next = walk->at + blanks;
+        const embed_word blanks = minimal_span(walk, walk->at, " \t");
+        const embed_word next = walk->at + blanks;
         const char mark = (next < walk->length) ? walk->text[next] : '\n';
         const int ends = (mark == '\r') || (mark == '\n') || (name && (mark == ':')) ||
                          (!name && ((mark == ',') || (mark == '}') || (mark == ']') || minimal_comment_is(walk, next)));
@@ -215,7 +215,7 @@ static void minimal_bare(MinimalWalk *walk, int name)
         walk->at = open ? (next + ((!name && (mark == '/')) ? 1u : 0u)) : walk->at;
     }
     const char *const word = walk->text + from;
-    const size_t length = end - from;
+    const embed_word length = end - from;
     const int literal = !name && (minimal_number_is(word, length) || minimal_word_is(word, length, "true") ||
                                   minimal_word_is(word, length, "false") || minimal_word_is(word, length, "null"));
     if (literal)
@@ -304,7 +304,7 @@ unsigned int reddo2d_json_minimal_put(const Reddo2dJsonMinimalCfg *args)
     const char *const nul = (args->length != 0u)
                                 ? EMBED_CALL(memor.chr, MemoriaCfg, .src = args->text, .val = 0, .bytes = args->length)
                                 : NULL;
-    const size_t length = (nul != NULL) ? (size_t)(nul - args->text) : args->length;
+    const embed_word length = (nul != NULL) ? (embed_word)(nul - args->text) : args->length;
     MinimalWalk walk = {.text = args->text, .length = length, .out = &args->text_out->line};
     unsigned int answer = REDDO2D_READ;
     walk.at = minimal_span(&walk, 0u, " \t\r");
@@ -315,9 +315,9 @@ unsigned int reddo2d_json_minimal_put(const Reddo2dJsonMinimalCfg *args)
     }
     answer = ((answer == REDDO2D_READ) && ((walk.level != 0u) || (nul != NULL))) ? REDDO2D_MARKUP : answer;
     answer = ((answer == REDDO2D_READ) && !mmgr_line_ok(walk.out)) ? REDDO2D_TOO_LARGE : answer;
-    const size_t passed = (walk.at < walk.length) ? walk.at : walk.length;
+    const embed_word passed = (walk.at < walk.length) ? walk.at : walk.length;
     unsigned int line = 1u;
-    size_t at = minimal_until(&walk, 0u, "\n");
+    embed_word at = minimal_until(&walk, 0u, "\n");
     while (at < passed)
     {
         line += 1u;

@@ -43,10 +43,10 @@ static embed_u32 next_random(embed_u64 *state)
  * @param[out] corpus Bytes to fill [BORROWS].
  * @param[in]  length How many.
  */
-static void fill_uniform(embed_u8 *corpus, size_t length)
+static void fill_uniform(embed_u8 *corpus, embed_word length)
 {
     embed_u64 state = 0x0123456789abcdefULL;
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         corpus[at] = (embed_u8)(next_random(&state) >> 24u);
     }
@@ -58,10 +58,10 @@ static void fill_uniform(embed_u8 *corpus, size_t length)
  * @param[out] corpus Bytes to fill [BORROWS].
  * @param[in]  length How many.
  */
-static void fill_skewed(embed_u8 *corpus, size_t length)
+static void fill_skewed(embed_u8 *corpus, embed_word length)
 {
     embed_u64 state = 0xfedcba9876543210ULL;
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         embed_u32 draw = next_random(&state);
         embed_u8 symbol = 0u;
@@ -83,16 +83,16 @@ static void fill_skewed(embed_u8 *corpus, size_t length)
  * @param[in] needle_len The needle length to put in the plan.
  * @return               The plan.
  */
-static AnchorSiftPlan plan_for(const embed_u8 *corpus, size_t length, size_t needle_len)
+static AnchorSiftPlan plan_for(const embed_u8 *corpus, embed_word length, embed_word needle_len)
 {
-    size_t histogram[256] = {0u};
-    for (size_t at = 0u; at < length; at += 1u)
+    embed_word histogram[256] = {0u};
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         histogram[corpus[at]] += 1u;
     }
     double collision = 0.0;
-    size_t distinct = 0u;
-    for (size_t value = 0u; value < 256u; value += 1u)
+    embed_word distinct = 0u;
+    for (embed_word value = 0u; value < 256u; value += 1u)
     {
         if (histogram[value] != 0u)
         {
@@ -137,22 +137,22 @@ static void report(const char *name, int passed)
  */
 static void check_agreement(const char *label, const embed_u8 *corpus, embed_u64 seed)
 {
-    static const size_t lengths[] = {1u, 2u, 3u, 4u, 5u, 8u, 13u, 16u, 17u, 32u, 64u};
+    static const embed_word lengths[] = {1u, 2u, 3u, 4u, 5u, 8u, 13u, 16u, 17u, 32u, 64u};
     const AnchorSiftArm arms[] = {anchor_sift_inorder, anchor_sift_free};
     unsigned disagreements = 0u;
     embed_u64 state = seed;
 
-    for (size_t which = 0u; which < (sizeof(lengths) / sizeof(lengths[0])); which += 1u)
+    for (embed_word which = 0u; which < (sizeof(lengths) / sizeof(lengths[0])); which += 1u)
     {
-        const size_t needle_len = lengths[which];
+        const embed_word needle_len = lengths[which];
         for (unsigned draw = 0u; draw < NEEDLE_DRAWS; draw += 1u)
         {
-            const size_t start = next_random(&state) % (CORPUS_BYTES - needle_len);
+            const embed_word start = next_random(&state) % (CORPUS_BYTES - needle_len);
             const embed_u8 *needle = corpus + start;
-            const size_t expected = anchor_sift_naive(corpus, CORPUS_BYTES, needle, needle_len);
-            for (size_t arm = 0u; arm < (sizeof(arms) / sizeof(arms[0])); arm += 1u)
+            const embed_word expected = anchor_sift_naive(corpus, CORPUS_BYTES, needle, needle_len);
+            for (embed_word arm = 0u; arm < (sizeof(arms) / sizeof(arms[0])); arm += 1u)
             {
-                const size_t count = arms[arm](corpus, CORPUS_BYTES, needle, needle_len);
+                const embed_word count = arms[arm](corpus, CORPUS_BYTES, needle, needle_len);
                 if ((count != expected) || (expected == 0u))
                 {
                     disagreements += 1u;
@@ -179,9 +179,9 @@ static void check_agreement(const char *label, const embed_u8 *corpus, embed_u64
  * @param[in] needle_len How many.
  * @return               Seconds of processor time.
  */
-static double time_arm(AnchorSiftArm arm, const embed_u8 *corpus, const embed_u8 *needle, size_t needle_len)
+static double time_arm(AnchorSiftArm arm, const embed_u8 *corpus, const embed_u8 *needle, embed_word needle_len)
 {
-    volatile size_t sink = 0u;
+    volatile embed_word sink = 0u;
     const unsigned long long start = platform_clock_ns();
     for (unsigned pass = 0u; pass < TIMING_PASSES; pass += 1u)
     {

@@ -202,8 +202,8 @@ void game_layers_move_read(const EachTextLengthCfg *args)
 // digit, or more digits than an order has
 int game_layers_order_of(const char *field, unsigned int field_length, unsigned int *order)
 {
-    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field, .cap = field_length, .other = s_digits,
-                                     .other_cap = sizeof(s_digits) - 1u);
+    const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field, .cap = field_length,
+                                         .other = s_digits, .other_cap = sizeof(s_digits) - 1u);
     if ((field_length == 0u) || (field_length > GAME_LAYER_ROWS_ORDER_DIGITS) || (digits != field_length))
     {
         return 0;

@@ -114,9 +114,10 @@ static void deform_checked(void)
                                 .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                 .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
     const unsigned long long wanted = sizeof(s_deformed) - 1u;
-    cli_check(keyed && (count == 4u) && (lines == 10u) && (out.at == wanted) &&
-                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_deformed, .bytes = (size_t)wanted) == 0),
-              "each deform key goes at its frame, and a key of the frame takes the place of the key there");
+    cli_check(
+        keyed && (count == 4u) && (lines == 10u) && (out.at == wanted) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_deformed, .bytes = (embed_word)wanted) == 0),
+        "each deform key goes at its frame, and a key of the frame takes the place of the key there");
     char whole[1024];
     VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
     (void)mmgr_line_put_n(&joined, s_text, body.from);

@@ -251,7 +251,7 @@ unsigned int psd_merge_put(const PsdImport *import, VerbaLinea *out)
 {
     const Reddo2dPsdImportCfg *const args = import->args;
     // the folder of the images, the PSD file, each bone, and for each image its slot and its attachment or its skin
-    const size_t room = 2u + import->set.bones_count + (2u * (size_t)import->set.images_count);
+    const embed_word room = 2u + import->set.bones_count + (2u * (embed_word)import->set.images_count);
     PsdPart *const parts = g_platform_guard->temporary_buf_alloc(room * sizeof(PsdPart), args->owner);
     if (parts == NULL)
     {
@@ -281,7 +281,7 @@ unsigned int psd_merge_put(const PsdImport *import, VerbaLinea *out)
         // the lines between two parts go out again as they are
         const int between = part != 0u;
         // both places are in the text, and their distance fits a size
-        mmgr_line_put_n(out, from, between ? (size_t)(start - from) : 0u);
+        mmgr_line_put_n(out, from, between ? (embed_word)(start - from) : 0u);
         const int breaks = open && (start == end);
         if (!between)
         {

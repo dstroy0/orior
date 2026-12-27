@@ -12,7 +12,7 @@
 // The access of the operation `operation`, `length` bytes: 'L' for a load or 'S' for a store, and its space, the letter
 // after `LD` or `ST`. The return is 0 where the operation is neither, or its third letter is not a capital that ends
 // the name or comes before a `.`
-static char msq_access_kind(const char *operation, size_t length, char *space)
+static char msq_access_kind(const char *operation, embed_word length, char *space)
 {
     // Explicit cast reads the byte as its code point
     if ((length < 3u) || !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_UPPER, .byte = (embed_u8)operation[2]) ||
@@ -34,7 +34,7 @@ static char msq_access_kind(const char *operation, size_t length, char *space)
 
 // the bytes that the access `operation`, `length` bytes, moves: 16 for .128, 8 for .64, 2 for .U16 or .S16, 1 for .U8
 // or .S8, else 4
-static unsigned long long msq_access_size(const char *operation, size_t length)
+static unsigned long long msq_access_size(const char *operation, embed_word length)
 {
     // each part of an operation that names a size, and the bytes of that size
     static const struct
@@ -42,7 +42,7 @@ static unsigned long long msq_access_size(const char *operation, size_t length)
         const char *part;
         unsigned long long bytes;
     } s_sizes[] = {{".128", 16ULL}, {".64", 8ULL}, {".U16", 2ULL}, {".S16", 2ULL}, {".U8", 1ULL}, {".S8", 1ULL}};
-    for (size_t each = 0u; each < (sizeof(s_sizes) / sizeof(s_sizes[0])); each += 1u)
+    for (embed_word each = 0u; each < (sizeof(s_sizes) / sizeof(s_sizes[0])); each += 1u)
     {
         if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = operation, .cap = length, .other = s_sizes[each].part,
                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL)
@@ -58,7 +58,7 @@ static unsigned long long msq_access_size(const char *operation, size_t length)
 // `*negative` set where it reads `+-`. It is 0 for any other form, and where a second `[` follows the bracket
 static int msq_address_read(const char *operands, unsigned long long *number, unsigned long long *offset, int *negative)
 {
-    size_t at =
+    embed_word at =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operands, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "[");
     if ((operands[at] != '\0') && (at >= 4u) &&
         EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = &operands[at - 4u], .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -146,15 +146,15 @@ static unsigned long long msq_align_of(unsigned long long value)
 // The operand `index` of `body`, the text past its operation, into `operand` of `room` bytes. The operands part at
 // each comma and end at the semicolon, and an operand holds no space. The return is 1, or 0 where the body has no
 // such operand, or the operand does not fit
-static int msq_operand_read(const char *body, unsigned int index, char *operand, size_t room)
+static int msq_operand_read(const char *body, unsigned int index, char *operand, embed_word room)
 {
-    size_t start = 0u;
-    const size_t operation = msq_first_word(body, &start);
+    embed_word start = 0u;
+    const embed_word operation = msq_first_word(body, &start);
     const char *at = body + start + operation;
     for (unsigned int each = 0u; each <= index; each += 1u)
     {
         at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ",; ");
         if ((length == 0u) || (length >= room))
         {
@@ -242,8 +242,8 @@ static MsqValue msq_index_range(unsigned int count)
 static unsigned int msq_values_given(const MsqQuestion *question, const MsqValue *values, const char *body,
                                      unsigned long long *to, MsqValue given[2])
 {
-    size_t start = 0u;
-    const size_t length = msq_first_word(body, &start);
+    embed_word start = 0u;
+    const embed_word length = msq_first_word(body, &start);
     char operation[48];
     char operand[4][48];
     if ((length >= sizeof(operation)) || !msq_operand_read(body, 0u, operand[0], sizeof(operand[0])) ||
@@ -346,7 +346,7 @@ static unsigned int msq_values_given(const MsqQuestion *question, const MsqValue
 static int msq_registers_held(const MsqRegisters *needed, const MsqRegisters *set)
 {
     int held = 1;
-    for (size_t word = 0u; word < (sizeof(set->bits) / sizeof(set->bits[0])); word += 1u)
+    for (embed_word word = 0u; word < (sizeof(set->bits) / sizeof(set->bits[0])); word += 1u)
     {
         held = held && ((needed->bits[word] & ~set->bits[word]) == 0ULL);
     }
@@ -372,8 +372,8 @@ static int msq_registers_held(const MsqRegisters *needed, const MsqRegisters *se
 int msq_access_bounded(const struct TablesSetTag *tables, const MsqQuestion *question, const MsqListing *listing,
                        const char *probe, unsigned long long at, const char *body)
 {
-    size_t start = 0u;
-    const size_t operation = msq_first_word(body, &start);
+    embed_word start = 0u;
+    const embed_word operation = msq_first_word(body, &start);
     char space = '\0';
     const char kind = msq_access_kind(body + start, operation, &space);
     unsigned long long number = 0ULL;
@@ -394,7 +394,7 @@ int msq_access_bounded(const struct TablesSetTag *tables, const MsqQuestion *que
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &described, .bytes = sizeof(described), .val = 0);
     MsqValue values[MSQ_VALUED];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = values, .bytes = sizeof(values), .val = 0);
-    for (size_t place = 0u; (place < listing->count) && (listing->lines[place].offset < at); place += 1u)
+    for (embed_word place = 0u; (place < listing->count) && (listing->lines[place].offset < at); place += 1u)
     {
         const MsqLine *const line = &listing->lines[place];
         const int probe_line = (line->offset == probe_at);
@@ -408,12 +408,12 @@ int msq_access_bounded(const struct TablesSetTag *tables, const MsqQuestion *que
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = encoding.bytes, .bytes = 8u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = encoding.bytes + 8u, .bytes = 8u);
         const char *const text = probe_line ? probe : line->body;
-        size_t raw_start = 0u;
+        embed_word raw_start = 0u;
         (void)msq_first_word(line->raw, &raw_start);
         // the guard of the probe is its field at bits 12 to 15, which reads 7 for PT, the guard that always holds
         const int guarded = probe_line ? (((low >> 12u) & 0xfULL) != 0x7ULL) : (line->raw[raw_start] == '@');
-        size_t line_start = 0u;
-        const size_t line_operation = msq_first_word(text, &line_start);
+        embed_word line_start = 0u;
+        const embed_word line_operation = msq_first_word(text, &line_start);
         char line_space = '\0';
         const char line_kind = msq_access_kind(text + line_start, line_operation, &line_space);
         if (!guarded && (line_kind == kind) && (line_space == space))
@@ -430,7 +430,7 @@ int msq_access_bounded(const struct TablesSetTag *tables, const MsqQuestion *que
         const unsigned int given_count = guarded ? 0u : msq_values_given(question, values, text, &to, given);
         MsqRegisters written;
         msq_registers_encoded(tables, low, high, text, &written);
-        for (size_t word = 0u; word < (sizeof(set.bits) / sizeof(set.bits[0])); word += 1u)
+        for (embed_word word = 0u; word < (sizeof(set.bits) / sizeof(set.bits[0])); word += 1u)
         {
             set.bits[word] &= ~written.bits[word];
             described.bits[word] &= ~written.bits[word];

@@ -28,7 +28,7 @@ static int text_lines(const Reddo2dSkeletonLinesCfg *args)
     }
     const char *const stop = EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = last, .end = end);
     // the lines lie inside the text
-    (void)mmgr_line_put_n(args->out, from, (size_t)(stop - from));
+    (void)mmgr_line_put_n(args->out, from, (embed_word)(stop - from));
     return 1;
 }
 
@@ -61,12 +61,12 @@ static inline void lines_pieces_put(const R2dSkeletonRun *run, const char *text,
                                                            .text = from, .end = end, .lines = piece.out)
                                               : NULL;
         // the pieces lie inside the text
-        (void)mmgr_line_put_n(out, at, (from != NULL) ? (size_t)(from - at) : 0u);
+        (void)mmgr_line_put_n(out, at, (from != NULL) ? (embed_word)(from - at) : 0u);
         (void)mmgr_line_put_n(out, run->cell + piece.from, piece.bytes);
         at = to;
         line = piece.line + piece.out;
     }
-    (void)mmgr_line_put_n(out, at, (at != NULL) ? (size_t)(end - at) : 0u);
+    (void)mmgr_line_put_n(out, at, (at != NULL) ? (embed_word)(end - at) : 0u);
 }
 
 #endif

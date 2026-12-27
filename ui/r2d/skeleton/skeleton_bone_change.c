@@ -16,7 +16,7 @@
 #define BONE_CHANGE_SPLIT_ADDS 640u
 
 // the cell of `run` of `room` bytes, and the line `out` over it. 1, or 0 where the pool has no room
-static int bone_change_begun(R2dSkeletonRun *run, size_t room, VerbaLinea *out)
+static int bone_change_begun(R2dSkeletonRun *run, embed_word room, VerbaLinea *out)
 {
     run->cell = g_platform_guard->temporary_buf_alloc(room, run->owner);
     if (run->cell == NULL)
@@ -87,9 +87,10 @@ static int bone_change_slots_moved(const R2dSkeletonBoneChangeCfg *args, int (*e
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     unsigned int nodes[REDDO2D_SLOTS];
     char (*const chains)[REDDO2D_CHAIN_BYTES] =
-        (args->slot < skeleton->count.slots) ? g_platform_guard->temporary_buf_alloc(
-                                                   (size_t)(REDDO2D_SLOTS + 1u) * REDDO2D_CHAIN_BYTES, args->run->owner)
-                                             : NULL;
+        (args->slot < skeleton->count.slots)
+            ? g_platform_guard->temporary_buf_alloc((embed_word)(REDDO2D_SLOTS + 1u) * REDDO2D_CHAIN_BYTES,
+                                                    args->run->owner)
+            : NULL;
     if (chains == NULL)
     {
         return 0;
@@ -163,8 +164,8 @@ void r2d_skeleton_bone_change_stretched(const R2dSkeletonBoneChangeCfg *args)
                                      .keep = args->keep, .vertex_picks = args->picks_read, .changed_out = changed);
     VerbaLinea out;
     if (!stretched ||
-        !bone_change_begun(args->run, (size_t)args->run->length + ((size_t)skeleton->count.bones * BONE_CHANGE_ADDS),
-                           &out))
+        !bone_change_begun(
+            args->run, (embed_word)args->run->length + ((embed_word)skeleton->count.bones * BONE_CHANGE_ADDS), &out))
     {
         return;
     }
@@ -230,7 +231,7 @@ static void bone_change_bones_parented(const R2dSkeletonBoneChangeCfg *args, int
     }
     // an order gives no new chain, and the names of the bones stay for the move after it
     char (*const chains)[REDDO2D_CHAIN_BYTES] =
-        found ? g_platform_guard->temporary_buf_alloc((size_t)args->count * REDDO2D_CHAIN_BYTES, args->run->owner)
+        found ? g_platform_guard->temporary_buf_alloc((embed_word)args->count * REDDO2D_CHAIN_BYTES, args->run->owner)
               : NULL;
     if (chains == NULL)
     {
@@ -241,7 +242,7 @@ static void bone_change_bones_parented(const R2dSkeletonBoneChangeCfg *args, int
     if (bone_change_parented(&own, edit, way) && (way == REDDO2D_PIECES_RENAME))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->names_out, .src = chains,
-                   .bytes = (size_t)args->count * REDDO2D_CHAIN_BYTES);
+                   .bytes = (embed_word)args->count * REDDO2D_CHAIN_BYTES);
     }
     g_platform_guard->buf_release(chains, args->run->owner);
 }
@@ -259,9 +260,9 @@ void r2d_skeleton_bone_change_parented(const R2dSkeletonBoneChangeCfg *args)
 void r2d_skeleton_bone_change_split(const R2dSkeletonBoneChangeCfg *args)
 {
     // the bones and the new bones are REDDO2D_BONES at most
-    const size_t adds = (size_t)REDDO2D_BONES * (REDDO2D_CHAIN_BYTES + BONE_CHANGE_SPLIT_ADDS);
+    const embed_word adds = (embed_word)REDDO2D_BONES * (REDDO2D_CHAIN_BYTES + BONE_CHANGE_SPLIT_ADDS);
     VerbaLinea out;
-    if (!bone_change_begun(args->run, (size_t)args->run->length + adds, &out))
+    if (!bone_change_begun(args->run, (embed_word)args->run->length + adds, &out))
     {
         return;
     }

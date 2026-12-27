@@ -35,11 +35,11 @@
 // "host 1" where the host's records over the first `checked` lanes equal the device's word for word, else "host 0",
 // and the line "steps P compiled C".
 
+#include "../../includes/base/error_frame/error_note.h"
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../includes/base/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
@@ -467,7 +467,7 @@ static int lobes_position(SimResults *job, LobesStage *stage, EngineError *error
     {
         const char *const end = (error->evacaddr == (embed_word)&stage->key)         ? "the register file"
                                 : (error->evacaddr == (embed_word)stage->key.output) ? "the outputs"
-                                                                                       : "a step";
+                                                                                     : "a step";
         const long long step =
             (end[0] == 'a') ? (long long)((const EngineRecordTerm *)error->evacaddr - stage->key.term) : -1;
         {
@@ -576,7 +576,7 @@ static void lobes_write(PlatformFile *out, const LobesStage *stage, unsigned lon
             {
                 mmgr_line_ch(platform_file_line(out), ' ');
             }
-            mmgr_line_hex(platform_file_line(out), stage->records[(size_t)(lane * out_limbs + limb)], 1u);
+            mmgr_line_hex(platform_file_line(out), stage->records[(embed_word)(lane * out_limbs + limb)], 1u);
         }
         {
             mmgr_line_put(platform_file_line(out), "\n");

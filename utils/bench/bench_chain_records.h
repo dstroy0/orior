@@ -55,7 +55,7 @@ static inline embed_u32 bench_chain_word(const embed_u8 *header, unsigned offset
  * @param[out] blocks Room for BENCH_CHAIN_BLOCKS_MAX blocks [BORROWS].
  * @return            The blocks read, or 0 where the read fails or the file holds no whole run of records.
  */
-static inline size_t bench_chain_read(const char *path, BenchChainBlock *blocks)
+static inline embed_word bench_chain_read(const char *path, BenchChainBlock *blocks)
 {
     // the bytes of the file, one more than the records at max, so that a longer file shows
     static embed_u8 bytes[(BENCH_CHAIN_BLOCKS_MAX * BENCH_CHAIN_RECORD_BYTES) + 1u];
@@ -80,8 +80,8 @@ static inline size_t bench_chain_read(const char *path, BenchChainBlock *blocks)
         platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         return 0u;
     }
-    const size_t count = read / BENCH_CHAIN_RECORD_BYTES;
-    for (size_t at = 0u; at < count; at += 1u)
+    const embed_word count = read / BENCH_CHAIN_RECORD_BYTES;
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const embed_u8 *const record = &bytes[at * BENCH_CHAIN_RECORD_BYTES];
         blocks[at].height = bench_chain_word(record, 0u);

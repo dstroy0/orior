@@ -181,7 +181,7 @@ static unsigned int khw_printed_runs(const KhwForm *form, unsigned int *order)
 //   - a number `0x<n>`. The distance of a branch is `0x<n>` or `-0x<n>`, its signed count of bytes.
 //   - the operand of the constant bank, `c[0x<bank>][0x<offset>]`, which its offset run prints once. A parameter
 //     relation prints `c[0x<bank>][0x<base>+0x<place>]`, with the byte place of the parameter that it answers.
-void khw_text_composed(const KhwForm *form, char *written, size_t room)
+void khw_text_composed(const KhwForm *form, char *written, embed_word room)
 {
     char name[KHW_NAME];
     khw_name_composed(form, name, sizeof(name));
@@ -190,7 +190,7 @@ void khw_text_composed(const KhwForm *form, char *written, size_t room)
     {
         return;
     }
-    size_t at = 0u;
+    embed_word at = 0u;
     for (unsigned int run = 0u; (run < form->runs) && (at < room); run += 1u)
     {
         if (!khw_guard(form, run) || khw_place_printed(form, run))
@@ -208,13 +208,13 @@ void khw_text_composed(const KhwForm *form, char *written, size_t room)
             mmgr_line_decimal(&formed_line_6, predicate, 1u);
             mmgr_line_put(&formed_line_6, " ");
             (void)mmgr_line_finish(&formed_line_6);
-            at += (size_t)(int)formed_line_6.at;
+            at += (embed_word)(int)formed_line_6.at;
         }
     }
     VerbaLinea formed_line_7 = mmgr_line_over(&written[at], room - at);
     mmgr_line_put(&formed_line_7, name);
     (void)mmgr_line_finish(&formed_line_7);
-    at += (size_t)(int)formed_line_7.at;
+    at += (embed_word)(int)formed_line_7.at;
     // the mark the vendor writes before the operand at the relation's second word, where the table gives one
     const char *const marked = khw_piece_reading("mark", form->relation);
     unsigned int printed = 0u;
@@ -278,7 +278,7 @@ void khw_text_composed(const KhwForm *form, char *written, size_t room)
             }
             mmgr_line_put(&formed_line_8, "]");
             (void)mmgr_line_finish(&formed_line_8);
-            at += (size_t)(int)formed_line_8.at;
+            at += (embed_word)(int)formed_line_8.at;
         }
         else if (form->type[run] == KHW_TYPE_IMMEDIATE)
         {
@@ -294,7 +294,7 @@ void khw_text_composed(const KhwForm *form, char *written, size_t room)
             mmgr_line_put(&formed_line_9, (distance < 0LL) ? "-0x" : "0x");
             mmgr_line_hex(&formed_line_9, printed_number, 1u);
             (void)mmgr_line_finish(&formed_line_9);
-            at += (size_t)(int)formed_line_9.at;
+            at += (embed_word)(int)formed_line_9.at;
         }
         else if (form->type[run] == KHW_TYPE_ADDRESS)
         {
@@ -304,7 +304,7 @@ void khw_text_composed(const KhwForm *form, char *written, size_t room)
             mmgr_line_decimal(&formed_line_10, number, 1u);
             mmgr_line_put(&formed_line_10, ".64]");
             (void)mmgr_line_finish(&formed_line_10);
-            at += (size_t)(int)formed_line_10.at;
+            at += (embed_word)(int)formed_line_10.at;
         }
         else if (number == KHW_REGISTER_NONE)
         {
@@ -312,7 +312,7 @@ void khw_text_composed(const KhwForm *form, char *written, size_t room)
             mmgr_line_put(&formed_line_11, between);
             mmgr_line_put(&formed_line_11, KHW_REGISTER_NONE_TEXT);
             (void)mmgr_line_finish(&formed_line_11);
-            at += (size_t)(int)formed_line_11.at;
+            at += (embed_word)(int)formed_line_11.at;
         }
         else
         {
@@ -321,7 +321,7 @@ void khw_text_composed(const KhwForm *form, char *written, size_t room)
             mmgr_line_put(&formed_line_12, "R");
             mmgr_line_decimal(&formed_line_12, number, 1u);
             (void)mmgr_line_finish(&formed_line_12);
-            at += (size_t)(int)formed_line_12.at;
+            at += (embed_word)(int)formed_line_12.at;
         }
         printed += 1u;
     }
@@ -353,7 +353,7 @@ int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text)
     // the name of the relation fits the room of the form, and the code cuts a longer name to it
     {
         VerbaLinea buffer_line = mmgr_line_over(stored->relation, sizeof(stored->relation));
-        mmgr_line_put_max(&buffer_line, form->relation, (size_t)((int)(sizeof(stored->relation) - 1u)));
+        mmgr_line_put_max(&buffer_line, form->relation, (embed_word)((int)(sizeof(stored->relation) - 1u)));
         (void)mmgr_line_finish(&buffer_line);
     }
     stored->signed_read = form->signed_read;

@@ -82,14 +82,15 @@ static const unsigned int s_loop_counts[] = {2u, 1u, 3u, 5u, 0x40u};
 // the max forms that the program keeps as ones that come back
 #define SASS_LOOPS_MAX 64u
 
-int sass_cubin_answer_first(const SassProbe *probe, const char *path, unsigned int first, char *answered, size_t room);
+int sass_cubin_answer_first(const SassProbe *probe, const char *path, unsigned int first, char *answered,
+                            embed_word room);
 
 // how many times the carrier launches each cubin again after its answer, to time it. 0 times none
 void sass_cubin_launches(unsigned int launches);
 
 // the time of one of those launches in nanoseconds, 0 where none ran
 double sass_cubin_nanoseconds(void);
-int sass_query_text(const char *was, const char *instruction, char *text, size_t room);
-void sass_query_named(const char *instruction, char *named, size_t room);
+int sass_query_text(const char *was, const char *instruction, char *text, embed_word room);
+void sass_query_named(const char *instruction, char *named, embed_word room);
 
 #endif

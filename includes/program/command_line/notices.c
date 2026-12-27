@@ -111,7 +111,7 @@ EMBED_INLINE unsigned int notices_count(const NoticesCtx *args)
 // the notice `at` past a ring's oldest
 EMBED_INLINE Notice *notices_at(const NoticesCtx *args)
 {
-    size_t front = 0u;
+    embed_word front = 0u;
     (void)anularis.seg_front(&(AnularisCfg){.ring = &args->ring->ring, .out_index = &front});
     return &args->ring->notice[MMGR_RING_WRAP(front + args->at, NOTICES_RING)];
 }
@@ -119,7 +119,7 @@ EMBED_INLINE Notice *notices_at(const NoticesCtx *args)
 // the notice put after a ring's newest
 EMBED_INLINE void notices_put(const NoticesCtx *args)
 {
-    size_t segment = 0u;
+    embed_word segment = 0u;
     (void)anularis.seg_next(&(AnularisCfg){.ring = &args->ring->ring, .out_index = &segment});
     args->ring->notice[segment] = *args->notice_read;
     anularis.seg_publish(&(AnularisCfg){.ring = &args->ring->ring});

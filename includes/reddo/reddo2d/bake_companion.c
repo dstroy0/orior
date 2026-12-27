@@ -126,7 +126,7 @@ void bake_companions_begun(Bake *bake)
 
 BakeCompanion *bake_companion_of(const Bake *bake, unsigned int kind, unsigned int at)
 {
-    return &bake->companion_art[((size_t)kind * bake->records) + at];
+    return &bake->companion_art[((embed_word)kind * bake->records) + at];
 }
 
 void bake_companions_found(Bake *bake)
@@ -177,7 +177,7 @@ void bake_companion_whole(const Raster *raster, const unsigned int *box, unsigne
 {
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
-        Color *const row = raster->pixels + ((size_t)(box[1] + y) * raster->width) + box[0];
+        Color *const row = raster->pixels + ((embed_word)(box[1] + y) * raster->width) + box[0];
         for (unsigned int x = 0u; x < box[2]; x += 1u)
         {
             const embed_u32 cover = ALPHA_OF(row[x]);
@@ -204,7 +204,7 @@ static void companion_box_turned(const Bake *bake, const unsigned int *box, cons
 {
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
-        Color *const row = bake->companion.pixels + ((size_t)(box[1] + y) * bake->width) + box[0];
+        Color *const row = bake->companion.pixels + ((embed_word)(box[1] + y) * bake->width) + box[0];
         for (unsigned int x = 0u; x < box[2]; x += 1u)
         {
             row[x] =
@@ -283,7 +283,7 @@ static void companion_mesh_whole(const Bake *bake, const unsigned int *box)
 {
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
-        const size_t start = ((size_t)(box[1] + y) * bake->width) + box[0];
+        const embed_word start = ((embed_word)(box[1] + y) * bake->width) + box[0];
         const Color *const layer = bake->layer.pixels + start;
         Color *const row = bake->companion.pixels + start;
         for (unsigned int x = 0u; x < box[2]; x += 1u)
@@ -405,7 +405,7 @@ static void companion_blended(const Bake *bake, unsigned int kind, const unsigne
     const Color whole = (kind == REDDO2D_COMPANION_NORMALS) ? 0xff000000u : 0u;
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
-        const size_t start = ((size_t)(box[1] + y) * bake->width) + box[0];
+        const embed_word start = ((embed_word)(box[1] + y) * bake->width) + box[0];
         const Color *const layer = bake->layer.pixels + start;
         const Color *const made = bake->companion.pixels + start;
         const Color *const color = bake->frame.pixels + start;

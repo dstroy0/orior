@@ -5,11 +5,11 @@
 // body_overlap_run_on_device from cells that cross into the device, and through body_overlap_host. The answers of each
 // device path must equal the answers of the host. The signum of the answers of the device paths must equal the signum
 // of the device path
+#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
+#include "../../../../../../../includes/compute/tessera/tessera_job.h"
+#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/body_overlap/body_overlap.h"
-#include "../../../../../../../includes/compute/tessera/tessera_job.h"
-#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../../../../includes/platform/platform.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -240,9 +240,9 @@ static void overlap_test_request(const OverlapTestCase *one, const unsigned int 
 // 1 where the answers of a device path equal the answers of the host. The host counts no runs
 static int overlap_test_agree(const OverlapTestAnswer *device, const OverlapTestAnswer *host)
 {
-    const size_t written = ((host->returned > 0L) && ((unsigned long)host->returned <= OVERLAP_TEST_CAPACITY))
-                               ? (size_t)host->returned
-                               : 0u;
+    const embed_word written = ((host->returned > 0L) && ((unsigned long)host->returned <= OVERLAP_TEST_CAPACITY))
+                                   ? (embed_word)host->returned
+                                   : 0u;
     return (device->returned == host->returned) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device->peaks_before, .other = host->peaks_before,
                        .bytes = written * sizeof(unsigned int)) == 0) &&

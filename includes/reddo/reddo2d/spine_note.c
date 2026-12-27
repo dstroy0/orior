@@ -10,7 +10,7 @@
 #include "spine_internal.h"
 
 // the count of the line ends of the JSON from the byte `from` to the byte `to`
-static unsigned int spine_line_ends(const SpineImport *import, size_t from, size_t to)
+static unsigned int spine_line_ends(const SpineImport *import, embed_word from, embed_word to)
 {
     unsigned int line = 0u;
     const char *at = import->text + from;
@@ -18,7 +18,8 @@ static unsigned int spine_line_ends(const SpineImport *import, size_t from, size
     while (at < end)
     {
         // the loop holds at below end, and so the distance between them is above zero
-        const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (size_t)(end - at), .val = '\n');
+        const char *const next =
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (embed_word)(end - at), .val = '\n');
         if (next == NULL)
         {
             break;
@@ -184,7 +185,7 @@ unsigned int spine_unknown_noted(SpineImport *import)
     }
     // each unknown member is a token of the JSON and smaller than its token, whose cell fits a size
     import->unknown =
-        (SpineUnknown *)g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(SpineUnknown), import->owner);
+        (SpineUnknown *)g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(SpineUnknown), import->owner);
     if (import->unknown == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -214,10 +215,10 @@ unsigned int spine_unknown_noted(SpineImport *import)
                  : answer;
     // the notes go in the order of the file, and so each line counts on from the line before it
     unsigned int line = 1u;
-    size_t from = 0u;
+    embed_word from = 0u;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < kept); at += 1u)
     {
-        const size_t start = import->tokens[unknown[at].node].start;
+        const embed_word start = import->tokens[unknown[at].node].start;
         line += spine_line_ends(import, from, start);
         from = start;
         spine_note_line_put(import, line, "a member that the import does not know", unknown[at].node);

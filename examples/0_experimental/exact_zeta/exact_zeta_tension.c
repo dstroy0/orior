@@ -65,22 +65,22 @@ static void *analysis_memory(void *block)
  * @param[in] lag    The lag.
  * @return           The correlation.
  */
-static double autocorrelation(const double *series, size_t count, size_t lag)
+static double autocorrelation(const double *series, embed_word count, embed_word lag)
 {
     double mean = 0.0;
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         mean += series[at];
     }
     mean /= (double)count;
     double variance = 0.0;
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         variance += (series[at] - mean) * (series[at] - mean);
     }
     variance /= (double)count;
     double total = 0.0;
-    for (size_t at = 0u; (at + lag) < count; at += 1u)
+    for (embed_word at = 0u; (at + lag) < count; at += 1u)
     {
         total += (series[at] - mean) * (series[at + lag] - mean);
     }
@@ -98,17 +98,17 @@ static double autocorrelation(const double *series, size_t count, size_t lag)
  * @param[in] count  How many.
  * @return           The slope.
  */
-static double pull(const double *series, size_t count)
+static double pull(const double *series, embed_word count)
 {
     double mean = 0.0;
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         mean += series[at];
     }
     mean /= (double)count;
     double top = 0.0;
     double bottom = 0.0;
-    for (size_t at = 0u; (at + 1u) < count; at += 1u)
+    for (embed_word at = 0u; (at + 1u) < count; at += 1u)
     {
         const double x = series[at] - mean;
         const double y = series[at + 1u] - series[at];
@@ -126,13 +126,13 @@ static double pull(const double *series, size_t count)
  * @param[in] x      The value.
  * @return           The place.
  */
-static size_t bisect_right(const double *values, size_t count, double x)
+static embed_word bisect_right(const double *values, embed_word count, double x)
 {
-    size_t low = 0u;
-    size_t high = count;
+    embed_word low = 0u;
+    embed_word high = count;
     while (low < high)
     {
-        const size_t middle = (low + high) / 2u;
+        const embed_word middle = (low + high) / 2u;
         if (x < values[middle])
         {
             high = middle;
@@ -155,15 +155,15 @@ static size_t bisect_right(const double *values, size_t count, double x)
  * @param[in]     samples   The windows.
  * @return                  The variance.
  */
-static double number_variance(ZetaTwister *twister, const double *positions, size_t count, double length,
-                              size_t samples)
+static double number_variance(ZetaTwister *twister, const double *positions, embed_word count, double length,
+                              embed_word samples)
 {
     const double low = positions[0];
     const double high = positions[count - 1u] - length;
     embed_i64 *const counts = (embed_i64 *)analysis_memory(
         platform_cell_taken(samples * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_i64 total = 0;
-    for (size_t at = 0u; at < samples; at += 1u)
+    for (embed_word at = 0u; at < samples; at += 1u)
     {
         const double x = low + ((high - low) * twister_random(twister));
         // The counts of zeros fit a machine integer.
@@ -173,7 +173,7 @@ static double number_variance(ZetaTwister *twister, const double *positions, siz
     }
     const double mean = (double)total / (double)samples;
     double variance = 0.0;
-    for (size_t at = 0u; at < samples; at += 1u)
+    for (embed_word at = 0u; at < samples; at += 1u)
     {
         const double gap = (double)counts[at] - mean;
         variance += gap * gap;
@@ -190,13 +190,13 @@ static double number_variance(ZetaTwister *twister, const double *positions, siz
  */
 static int analyse(const TensionZeros *zeros)
 {
-    const size_t count = zeros->count;
+    const embed_word count = zeros->count;
     const double *const s_values = zeros->zeros;
     // The count of zeros fits a machine integer.
     const embed_i64 n_end = zeros->n_start + (embed_i64)count;
     double *const u = (double *)analysis_memory(
         platform_cell_taken(count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         u[at] = tension_theta_pi(s_values[at]) + 1.0;
     }
@@ -226,13 +226,13 @@ static int analyse(const TensionZeros *zeros)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    const size_t s_count = count - 1u;
+    const embed_word s_count = count - 1u;
     double *const s_series = (double *)analysis_memory(
         platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     double mean = 0.0;
     double least = 0.0;
     double most = 0.0;
-    for (size_t k = 0u; k < s_count; k += 1u)
+    for (embed_word k = 0u; k < s_count; k += 1u)
     {
         // k fits a machine integer.
         s_series[k] = (double)(zeros->n_start + (embed_i64)k + 1) - (0.5 * (u[k] + u[k + 1u]));
@@ -242,7 +242,7 @@ static int analyse(const TensionZeros *zeros)
     }
     mean /= (double)s_count;
     double variance = 0.0;
-    for (size_t k = 0u; k < s_count; k += 1u)
+    for (embed_word k = 0u; k < s_count; k += 1u)
     {
         variance += (s_series[k] - mean) * (s_series[k] - mean);
     }
@@ -271,15 +271,15 @@ static int analyse(const TensionZeros *zeros)
         platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     double *const shuffled = (double *)analysis_memory(
         platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t k = 0u; k < s_count; k += 1u)
+    for (embed_word k = 0u; k < s_count; k += 1u)
     {
         gaps[k] = u[k + 1u] - u[k];
         shuffled[k] = gaps[k];
     }
-    for (size_t at = s_count - 1u; (s_count > 1u) && (at > 0u); at -= 1u)
+    for (embed_word at = s_count - 1u; (s_count > 1u) && (at > 0u); at -= 1u)
     {
         // The count of gaps is small, and the index fits a uint32_t.
-        const size_t other = twister_below(&twister, (embed_u32)(at + 1u));
+        const embed_word other = twister_below(&twister, (embed_u32)(at + 1u));
         const double held = shuffled[at];
         shuffled[at] = shuffled[other];
         shuffled[other] = held;
@@ -287,27 +287,27 @@ static int analyse(const TensionZeros *zeros)
     double *const u_shuffled = (double *)analysis_memory(
         platform_cell_taken(count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     u_shuffled[0] = u[0];
-    for (size_t k = 0u; k < s_count; k += 1u)
+    for (embed_word k = 0u; k < s_count; k += 1u)
     {
         u_shuffled[k + 1u] = u_shuffled[k] + shuffled[k];
     }
     double *const s_shuffled = (double *)analysis_memory(
         platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t k = 0u; k < s_count; k += 1u)
+    for (embed_word k = 0u; k < s_count; k += 1u)
     {
         // k fits a machine integer.
         s_shuffled[k] = (double)(zeros->n_start + (embed_i64)k + 1) - (0.5 * (u_shuffled[k] + u_shuffled[k + 1u]));
     }
     double gap_variance = 0.0;
     double gap_sum = 0.0;
-    for (size_t k = 0u; k < s_count; k += 1u)
+    for (embed_word k = 0u; k < s_count; k += 1u)
     {
         gap_variance += (gaps[k] - 1.0) * (gaps[k] - 1.0);
         gap_sum += gaps[k];
     }
     gap_variance /= (double)s_count;
     double neighbors = 0.0;
-    for (size_t k = 0u; (k + 1u) < s_count; k += 1u)
+    for (embed_word k = 0u; (k + 1u) < s_count; k += 1u)
     {
         neighbors += (gaps[k] - 1.0) * (gaps[k + 1u] - 1.0);
     }
@@ -334,12 +334,12 @@ static int analyse(const TensionZeros *zeros)
     }
 
     double correlations[LAGS + 1];
-    for (size_t lag = 0u; lag <= LAGS; lag += 1u)
+    for (embed_word lag = 0u; lag <= LAGS; lag += 1u)
     {
         correlations[lag] = autocorrelation(s_series, s_count, lag);
     }
-    size_t deepest = 1u;
-    for (size_t lag = 2u; lag <= LAGS; lag += 1u)
+    embed_word deepest = 1u;
+    for (embed_word lag = 2u; lag <= LAGS; lag += 1u)
     {
         deepest = (correlations[lag] < correlations[deepest]) ? lag : deepest;
     }
@@ -357,14 +357,14 @@ static int analyse(const TensionZeros *zeros)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    for (size_t row = 0u; row < LAGS; row += 10u)
+    for (embed_word row = 0u; row < LAGS; row += 10u)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "   ");
             platform_line_out_ended();
         }
-        for (size_t at = row + 1u; at <= (row + 10u); at += 1u)
+        for (embed_word at = row + 1u; at <= (row + 10u); at += 1u)
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, " ");
@@ -381,11 +381,11 @@ static int analyse(const TensionZeros *zeros)
     for (int which = 0; which < 2; which += 1)
     {
         embed_i64(*powers)[2] = NULL;
-        const size_t power_count = tension_prime_powers(LIMITS[which], &powers);
+        const embed_word power_count = tension_prime_powers(LIMITS[which], &powers);
         double weight = 0.0;
         double *const sizes = (double *)analysis_memory(
             platform_cell_taken(power_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        for (size_t at = 0u; at < power_count; at += 1u)
+        for (embed_word at = 0u; at < power_count; at += 1u)
         {
             embed_i64 value = 1;
             for (embed_i64 r = 0; r < powers[at][1]; r += 1)
@@ -396,10 +396,10 @@ static int analyse(const TensionZeros *zeros)
             weight += 1.0 / sizes[at];
         }
         double model[LAGS + 1];
-        for (size_t lag = 0u; lag <= LAGS; lag += 1u)
+        for (embed_word lag = 0u; lag <= LAGS; lag += 1u)
         {
             double total = 0.0;
-            for (size_t at = 0u; at < power_count; at += 1u)
+            for (embed_word at = 0u; at < power_count; at += 1u)
             {
                 // The lag and the power are small.
                 const double angle =
@@ -410,7 +410,7 @@ static int analyse(const TensionZeros *zeros)
         }
         double top = 0.0;
         double bottom = 0.0;
-        for (size_t lag = 1u; lag <= LAGS; lag += 1u)
+        for (embed_word lag = 1u; lag <= LAGS; lag += 1u)
         {
             top += correlations[lag] * model[lag];
             bottom += model[lag] * model[lag];
@@ -418,7 +418,7 @@ static int analyse(const TensionZeros *zeros)
         const double scale = top / bottom;
         double residual = 0.0;
         int agree = 0;
-        for (size_t lag = 1u; lag <= LAGS; lag += 1u)
+        for (embed_word lag = 1u; lag <= LAGS; lag += 1u)
         {
             const double gap = correlations[lag] - (scale * model[lag]);
             residual += gap * gap;
@@ -443,7 +443,7 @@ static int analyse(const TensionZeros *zeros)
         platform_cell_released(sizes, platform_place_g_program_owner);
         platform_cell_released(powers, platform_place_g_program_owner);
     }
-    static const size_t FAR[4] = {100u, 200u, 500u, 1000u};
+    static const embed_word FAR[4] = {100u, 200u, 500u, 1000u};
     for (int at = 0; at < 4; at += 1)
     {
         VerbaLinea *const output_line = platform_line_out();

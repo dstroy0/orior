@@ -52,10 +52,8 @@ static const char s_fallback[] =
 
 // the bits of a hat at each of its eight places, from up round to the right
 static const unsigned char s_hat_bits[8] = {
-    GAMEPAD_HAT_UP,    GAMEPAD_HAT_UP | GAMEPAD_HAT_RIGHT,
-    GAMEPAD_HAT_RIGHT, GAMEPAD_HAT_DOWN | GAMEPAD_HAT_RIGHT,
-    GAMEPAD_HAT_DOWN,  GAMEPAD_HAT_DOWN | GAMEPAD_HAT_LEFT,
-    GAMEPAD_HAT_LEFT,  GAMEPAD_HAT_UP | GAMEPAD_HAT_LEFT,
+    GAMEPAD_HAT_UP,   GAMEPAD_HAT_UP | GAMEPAD_HAT_RIGHT,  GAMEPAD_HAT_RIGHT, GAMEPAD_HAT_DOWN | GAMEPAD_HAT_RIGHT,
+    GAMEPAD_HAT_DOWN, GAMEPAD_HAT_DOWN | GAMEPAD_HAT_LEFT, GAMEPAD_HAT_LEFT,  GAMEPAD_HAT_UP | GAMEPAD_HAT_LEFT,
 };
 
 unsigned int gamepads_begun(const GamepadsCfg *args)
@@ -69,10 +67,10 @@ unsigned int gamepads_begun(const GamepadsCfg *args)
     (void)EMBED_CALL(gamepad.mapping_read, GamepadCfg, .text = s_fallback,
                      .length = (unsigned int)(sizeof(s_fallback) - 1u), .mapping_out = &pads->fallback);
     unsigned int line = 0u;
-    const unsigned int answer = EMBED_CALL(
-        gamepad.read, GamepadCfg, .text = s_built_in, .length = (unsigned int)(sizeof(s_built_in) - 1u),
-        .platform = args->platform, .mappings = pads->built_in, .room = GAMEPAD_BUILT_IN,
-        .count_out = &pads->built_in_count, .line_out = &line, .owner = args->owner);
+    const unsigned int answer =
+        EMBED_CALL(gamepad.read, GamepadCfg, .text = s_built_in, .length = (unsigned int)(sizeof(s_built_in) - 1u),
+                   .platform = args->platform, .mappings = pads->built_in, .room = GAMEPAD_BUILT_IN,
+                   .count_out = &pads->built_in_count, .line_out = &line, .owner = args->owner);
     // the system's own lines always read, and only a pool with no cell refuses them
     return (answer == GAMEPAD_READ) ? GAMEPAD_READ : GAMEPAD_NO_CELL;
 }
@@ -117,9 +115,9 @@ unsigned int gamepads_joined(const GamepadsCfg *args)
     slot->vendor = args->vendor;
     slot->product = args->product;
     slot->version = args->version;
-    const size_t name = (args->name == NULL) ? 0u
-                                             : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name,
-                                                          .cap = GAMEPAD_NAME_BYTES - 1u);
+    const embed_word name = (args->name == NULL) ? 0u
+                                                 : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name,
+                                                              .cap = GAMEPAD_NAME_BYTES - 1u);
     if (name != 0u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slot->name, .src = args->name, .bytes = name);
@@ -166,13 +164,11 @@ static unsigned int gamepad_element_kind(unsigned int page, unsigned int usage)
     {
         return GAMEPAD_AXIS;
     }
-    if ((page == GAMEPAD_PAGE_SIMULATION) &&
-        ((usage == GAMEPAD_USAGE_ACCELERATOR) || (usage == GAMEPAD_USAGE_BRAKE)))
+    if ((page == GAMEPAD_PAGE_SIMULATION) && ((usage == GAMEPAD_USAGE_ACCELERATOR) || (usage == GAMEPAD_USAGE_BRAKE)))
     {
         return GAMEPAD_AXIS;
     }
-    return ((page == GAMEPAD_PAGE_DESKTOP) && (usage == GAMEPAD_USAGE_HAT)) ? GAMEPAD_HAT
-                                                                                    : GAMEPAD_NONE;
+    return ((page == GAMEPAD_PAGE_DESKTOP) && (usage == GAMEPAD_USAGE_HAT)) ? GAMEPAD_HAT : GAMEPAD_NONE;
 }
 
 // the order of the kinds: the buttons, the axes, the hats, then the controls of no kind

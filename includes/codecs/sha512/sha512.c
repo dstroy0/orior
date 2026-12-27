@@ -98,15 +98,15 @@ void sha512_begun(Sha512 *sha)
     sha->taken = 0ULL;
 }
 
-void sha512_taken(Sha512 *sha, const void *data, size_t bytes)
+void sha512_taken(Sha512 *sha, const void *data, embed_word bytes)
 {
     const unsigned char *at = (const unsigned char *)data;
-    size_t left = bytes;
+    embed_word left = bytes;
     sha->taken += bytes;
     while (left > 0u)
     {
-        const size_t room = SHA512_BLOCK_BYTES - sha->buffered;
-        const size_t piece = (left < room) ? left : room;
+        const embed_word room = SHA512_BLOCK_BYTES - sha->buffered;
+        const embed_word piece = (left < room) ? left : room;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sha->block + sha->buffered, .src = at, .bytes = piece);
         // a piece is at max the block's 128 bytes, which an unsigned int represents
         sha->buffered += (unsigned int)piece;
@@ -148,7 +148,7 @@ void sha512_ended(Sha512 *sha, unsigned char digest[SHA512_BYTES])
     }
 }
 
-void sha512(const void *data, size_t bytes, unsigned char digest[SHA512_BYTES])
+void sha512(const void *data, embed_word bytes, unsigned char digest[SHA512_BYTES])
 {
     Sha512 sha;
     sha512_begun(&sha);

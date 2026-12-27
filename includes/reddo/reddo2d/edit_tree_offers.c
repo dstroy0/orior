@@ -42,7 +42,7 @@ const char *tree_names_own(const Reddo2dSkeleton *skeleton, unsigned int node)
     {
         return NULL;
     }
-    size_t front = 0u;
+    embed_word front = 0u;
     const Reddo2dAttachment *one = NULL;
     switch (kind)
     {

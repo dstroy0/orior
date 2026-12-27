@@ -50,9 +50,9 @@ static int tiles_line_solid(const PhysicsTiles *tiles, int across, embed_i64 lin
     {
         return 0;
     }
-    // the tiles of a line fit the grid, and their count is far below the range of a size_t
-    const size_t count = (size_t)(to - from + 1);
-    const size_t open =
+    // the tiles of a line fit the grid, and their count is far below the range of an embed_word
+    const embed_word count = (embed_word)(to - from + 1);
+    const embed_word open =
         EMBED_CALL(memor.run, MemoriaCfg, .src = &grid[(line * length) + from], .bytes = count, .val = 0u);
     return open < count;
 }

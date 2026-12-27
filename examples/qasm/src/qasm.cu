@@ -312,13 +312,13 @@ int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host
     EMBED_CALL(memor.set, MemoriaCfg, .dst = space, .bytes = sizeof(*space), .val = 0);
     space->on_host = on_host;
     space->lanes = 1ULL << circuit->qubits;
-    const size_t sizes[7] = {(size_t)(space->lanes * QASM_STATE_LIMBS * sizeof(unsigned int)),
-                             (size_t)(space->lanes * QASM_WIDE_LIMBS * sizeof(unsigned int)),
-                             (size_t)(space->lanes * ENGINE_RECORD_MEMBERS_MAX * sizeof(unsigned int)),
-                             QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS * sizeof(unsigned int),
-                             QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS * sizeof(unsigned int),
-                             QASM_PHASES * QASM_PHASE_LIMBS * sizeof(unsigned int),
-                             sizeof(unsigned int)};
+    const embed_word sizes[7] = {(embed_word)(space->lanes * QASM_STATE_LIMBS * sizeof(unsigned int)),
+                                 (embed_word)(space->lanes * QASM_WIDE_LIMBS * sizeof(unsigned int)),
+                                 (embed_word)(space->lanes * ENGINE_RECORD_MEMBERS_MAX * sizeof(unsigned int)),
+                                 QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS * sizeof(unsigned int),
+                                 QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS * sizeof(unsigned int),
+                                 QASM_PHASES * QASM_PHASE_LIMBS * sizeof(unsigned int),
+                                 sizeof(unsigned int)};
     unsigned int **const buffers[7] = {
         &space->state,  &space->out,     &space->index, &space->pair_rows, &space->diagonal_entries,
         &space->phases, &space->overflow};

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // qasm_run.cu: the sweep, the run and the job
+#include "../../../includes/base/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/platform/platform_device.h"
-#include "../../../includes/base/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "qasm_device_internal.h"
@@ -17,9 +17,9 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
     unsigned int *const gate_records =
         (gate->type == QASM_GATE_PAIR) ? space->pair_rows
                                        : ((gate->type == QASM_GATE_DIAGONAL) ? space->diagonal_entries : space->phases);
-    const size_t record_bytes = (gate->type == QASM_GATE_PAIR)
-                                    ? (QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS * sizeof(unsigned int))
-                                    : (QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS * sizeof(unsigned int));
+    const embed_word record_bytes = (gate->type == QASM_GATE_PAIR)
+                                        ? (QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS * sizeof(unsigned int))
+                                        : (QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS * sizeof(unsigned int));
     const unsigned long long lanes = space->lanes;
     const unsigned int out_limbs = program->layout.out_limbs;
     if (space->on_host != 0)
@@ -143,9 +143,8 @@ static int qasm_probabilities(QasmSpace *space, const QasmProgram *program, Qasm
         return 0;
     }
     const unsigned long long chunk = (lanes < QASM_CHUNK_LANES) ? lanes : QASM_CHUNK_LANES;
-    unsigned int *const staging = (unsigned int *)platform_cell_taken((size_t)(chunk * limbs * sizeof(unsigned int)),
-                                                                      platform_place_g_program_owner,
-                                                                      PLATFORM_TIER_TEMPORARY);
+    unsigned int *const staging = (unsigned int *)platform_cell_taken(
+        (embed_word)(chunk * limbs * sizeof(unsigned int)), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!QASM_CHECK(staging != NULL, space, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
@@ -155,7 +154,7 @@ static int qasm_probabilities(QasmSpace *space, const QasmProgram *program, Qasm
     {
         const unsigned long long count = ((lanes - first) < chunk) ? (lanes - first) : chunk;
         ok = QASM_STATUS_CHECK(!platform_device_crossed_out(staging, &space->out[first * limbs],
-                                                            (size_t)(count * limbs * sizeof(unsigned int))),
+                                                            (embed_word)(count * limbs * sizeof(unsigned int))),
                                staging, error);
         if (ok)
         {
@@ -212,7 +211,7 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
     }
     if (ok && (request->state_out != NULL))
     {
-        const size_t bytes = (size_t)(space.lanes * QASM_STATE_LIMBS * sizeof(unsigned int));
+        const embed_word bytes = (embed_word)(space.lanes * QASM_STATE_LIMBS * sizeof(unsigned int));
         if (on_host != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->state_out, .src = space.state, .bytes = bytes);
@@ -237,7 +236,7 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
     results.full = (results.measured_count == circuit->qubits);
     if (ok && (results.full == 0))
     {
-        results.bins = (QasmWide *)platform_cell_cleared((size_t)(1ULL << results.measured_count), sizeof(QasmWide),
+        results.bins = (QasmWide *)platform_cell_cleared((embed_word)(1ULL << results.measured_count), sizeof(QasmWide),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = QASM_CHECK(results.bins != NULL, &results, error, ENGINE_ERROR_RESOURCE);
     }
@@ -326,8 +325,8 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     }
     // The job lasts past this call until qasm_job_release. No call below the caller holds that life: the persistent
     // tier
-    QasmJob *const new_job = (QasmJob *)platform_cell_cleared(1u, sizeof(QasmJob), platform_place_g_program_owner,
-                                                              PLATFORM_TIER_PERSISTENT);
+    QasmJob *const new_job =
+        (QasmJob *)platform_cell_cleared(1u, sizeof(QasmJob), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!QASM_CHECK(new_job != NULL, job, error, ENGINE_ERROR_RESOURCE))
     {
         TesseraTicket released;

@@ -75,9 +75,9 @@ typedef struct
 } SvgPrimitive;
 
 // the count of the pixels of a result of the filter
-EMBED_INLINE size_t svg_filter_pixels(const SvgFilter *filter)
+EMBED_INLINE embed_word svg_filter_pixels(const SvgFilter *filter)
 {
-    return (size_t)filter->width * filter->height;
+    return (embed_word)filter->width * filter->height;
 }
 
 // The region of the filter and the units of its primitives, from the target (svg_filter_region.c). A region with no
@@ -89,7 +89,7 @@ unsigned int svg_filter_subregion(const SvgFilter *filter, unsigned int node, co
                                   unsigned int count, int *box);
 // The colors of `count` pixels of `from`, each multiplied by its alpha, into `to`: the linear colors of each where
 // `linear` is 1, else the colors of sRGB (svg_filter_color.c). `from` and `to` can be the same pixels
-void svg_filter_colors_moved(const embed_u32 *from, embed_u32 *to, size_t count, unsigned int linear);
+void svg_filter_colors_moved(const embed_u32 *from, embed_u32 *to, embed_word count, unsigned int linear);
 // The numbers of the attribute `name` of the primitive into `numbers`, `room` at most, and their count into `count`.
 // An attribute that is not there gives no numbers. The answer is REDDO2D_READ, REDDO2D_NUMBER, or REDDO2D_WORD_COUNT
 // past the room

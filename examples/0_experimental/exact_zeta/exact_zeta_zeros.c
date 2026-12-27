@@ -52,10 +52,10 @@ static const char *truth(embed_i64 value)
  * @param[in] count  How many.
  * @param[in] out    The stream [BORROWS].
  */
-static void print_list(const OriorExactInteger *values, size_t count, PlatformFile *out)
+static void print_list(const OriorExactInteger *values, embed_word count, PlatformFile *out)
 {
     platform_file_text_put("[", out);
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         if (at > 0u)
         {
@@ -91,7 +91,7 @@ int program_main(int argument_count, char **arguments)
     pair_small(0, 0, &two.t);
     OriorExactInteger value[2];
     OriorExactInteger gaps[64];
-    size_t gap_count = 0u;
+    embed_word gap_count = 0u;
     const embed_i64 n_sum = zeta_agreed_value(&two, places, value, gaps, &gap_count);
     const embed_i32 digits = places + ZETA_GUARD;
     OriorExactInteger pi_value;
@@ -128,12 +128,10 @@ int program_main(int argument_count, char **arguments)
     pair_print(&height, height.places, out);
     platform_file_text_put(", each alone in a box symmetric about Re(s) = 1/2\n", out);
 
-    DecimalPair *const lows = (DecimalPair *)platform_cell_taken((found.count + 1u) * sizeof(DecimalPair),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
-    DecimalPair *const highs = (DecimalPair *)platform_cell_taken((found.count + 1u) * sizeof(DecimalPair),
-                                                                  platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_TEMPORARY);
+    DecimalPair *const lows = (DecimalPair *)platform_cell_taken(
+        (found.count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    DecimalPair *const highs = (DecimalPair *)platform_cell_taken(
+        (found.count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     char **const paths = (char **)platform_cell_taken((found.count + 1u) * sizeof(char *),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((lows == NULL) || (highs == NULL) || (paths == NULL))
@@ -159,7 +157,7 @@ int program_main(int argument_count, char **arguments)
         mmgr_line_put(platform_file_line(out), "\n");
     }
     embed_i64 every = found.count >= 1u;
-    for (size_t at = 0u; at < found.count; at += 1u)
+    for (embed_word at = 0u; at < found.count; at += 1u)
     {
         platform_file_text_put("  [", out);
         pair_print(&lows[at], 8, out);
@@ -203,13 +201,13 @@ int program_main(int argument_count, char **arguments)
     ZetaPoint point;
     pair_small(5, 1, &point.sigma);
     pair_small(20, 0, &point.t);
-    size_t true_count = 0u;
+    embed_word true_count = 0u;
     const embed_i64 n_true = zeta_agreed_value(&point, 4, value, gaps, &true_count);
     // Four doublings past the agreement, and N = 2^j stays at or below 2^62, the most an embed_i64 shifts to. The
     // agreement ends by 63 gaps, and so the null run has 4 at least
     OriorExactInteger null_gaps[68];
-    const size_t null_count = ((true_count + 4u) < 63u) ? (true_count + 4u) : 63u;
-    for (size_t j = 0u; j < null_count; j += 1u)
+    const embed_word null_count = ((true_count + 4u) < 63u) ? (true_count + 4u) : 63u;
+    for (embed_word j = 0u; j < null_count; j += 1u)
     {
         OriorExactInteger ignored[2];
         zeta_gap(&point, 4, (embed_i64)1 << j, 0, &null_gaps[j], ignored);
@@ -236,8 +234,8 @@ int program_main(int argument_count, char **arguments)
     }
     platform_file_flush(out);
 
-    size_t published_below = 0u;
-    for (size_t at = 0u; at < 40u; at += 1u)
+    embed_word published_below = 0u;
+    for (embed_word at = 0u; at < 40u; at += 1u)
     {
         DecimalPair ordinate;
         pair_units(ZETA_PUBLISHED_ZEROS[at], &ordinate);
@@ -255,7 +253,7 @@ int program_main(int argument_count, char **arguments)
         mmgr_line_put(platform_file_line(out), "\n");
     }
     platform_file_flush(out);
-    for (size_t at = 0u; at < found.count; at += 1u)
+    for (embed_word at = 0u; at < found.count; at += 1u)
     {
         platform_cell_released(paths[at], platform_place_g_program_owner);
     }

@@ -84,7 +84,7 @@ static void choose_name_turned(const Reddo2dSkeleton *skeleton, const R2dSkeleto
     }
     // the names after it keep their order, and move down by one
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = read->list->names[at], .src = read->list->names[at + 1u],
-               .bytes = (size_t)(read->list->count - at - 1u) * REDDO2D_CHAIN_BYTES);
+               .bytes = (embed_word)(read->list->count - at - 1u) * REDDO2D_CHAIN_BYTES);
     read->list->count -= 1u;
 }
 
@@ -170,7 +170,7 @@ static void choose_bone_put(const Reddo2dSkeleton *skeleton, const Reddo2dPose *
     {
         root = skeleton->bones[root].parent;
     }
-    const size_t room = REDDO2D_CHAIN_BYTES + CHOOSE_ADDS;
+    const embed_word room = REDDO2D_CHAIN_BYTES + CHOOSE_ADDS;
     // a constrained root has no bone over it that the target can go under
     read->run.cell = (root != read->bones[0]) ? g_platform_guard->temporary_buf_alloc(room, read->run.owner) : NULL;
     if (read->run.cell == NULL)
@@ -211,9 +211,9 @@ static void choose_statement_put(const Reddo2dSkeleton *skeleton, R2dSkeletonCho
     {
         return;
     }
-    const size_t held = news ? 0u : (size_t)(end - from);
+    const embed_word held = news ? 0u : (embed_word)(end - from);
     // each name stands in quotes at most, after a blank
-    const size_t room = held + (((size_t)read->count + 2u) * (REDDO2D_CHAIN_BYTES + 3u)) + CHOOSE_ADDS;
+    const embed_word room = held + (((embed_word)read->count + 2u) * (REDDO2D_CHAIN_BYTES + 3u)) + CHOOSE_ADDS;
     read->run.cell = g_platform_guard->temporary_buf_alloc(room, read->run.owner);
     if (read->run.cell == NULL)
     {

@@ -53,7 +53,7 @@ static void levels_overlap_agree(LevelsResults *results, unsigned int case_numbe
             const unsigned int later_marks = levels_flood(later, later_level, later_label);
             levels_components_agree(later, later_nodes, later_level, later_label, later_marks, later_node);
             EMBED_CALL(memor.set, MemoriaCfg, .dst = direct,
-                       .bytes = (size_t)earlier_marks * later_marks * sizeof(unsigned long long), .val = 0);
+                       .bytes = (embed_word)earlier_marks * later_marks * sizeof(unsigned long long), .val = 0);
             for (unsigned int voxel = 0u; voxel < earlier->voxels; voxel += 1u)
             {
                 if (earlier_label[voxel] == MAX_TREE_ABSENT)

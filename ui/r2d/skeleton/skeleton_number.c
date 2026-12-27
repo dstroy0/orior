@@ -164,7 +164,7 @@ static void math_number_put(MathRead *read)
     const unsigned long long part = digits_from(from + after, left - after);
     // the text is under R2D_SKELETON_MATH_BYTES, and so is a number of it
     char word[R2D_SKELETON_MATH_BYTES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = from, .bytes = (size_t)(after + part));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = from, .bytes = (embed_word)(after + part));
     word[after + part] = '\0';
     word[whole] = point ? '.' : '\0';
     read->whole = read->whole && ((whole + part) != 0ULL) && !(comma && ((part == 3ULL) || (part == 0ULL)));
@@ -180,7 +180,7 @@ static int math_word_put(MathRead *read)
     const unsigned long long length =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = from, .cap = read->length - read->at, .other = MATH_LETTERS);
     char word[R2D_SKELETON_MATH_BYTES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = from, .bytes = (size_t)length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = from, .bytes = (embed_word)length);
     word[length] = '\0';
     unsigned int act = MATH_ACTS;
     for (unsigned int at = 0u; at < MATH_WORDS; at += 1u)
@@ -522,7 +522,7 @@ int r2d_skeleton_number_counted(const R2dSkeletonNumberCfg *args)
         return 0;
     }
     char digits[NUMBER_COUNT + 1u] = {0};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = args->text, .bytes = (size_t)args->length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = args->text, .bytes = (embed_word)args->length);
     // nine digits fit an unsigned int
     *args->count_out =
         (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = NULL, .base = 10u);

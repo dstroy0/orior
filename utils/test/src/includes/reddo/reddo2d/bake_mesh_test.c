@@ -97,7 +97,7 @@ static void page_kept(void *context, unsigned int page, const Raster *raster)
     if (pixels <= CHECK_PAGE_PIXELS)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page, .src = raster->pixels,
-                   .bytes = (size_t)pixels * sizeof(Color));
+                   .bytes = (embed_word)pixels * sizeof(Color));
     }
 }
 

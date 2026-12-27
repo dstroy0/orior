@@ -150,8 +150,8 @@ EMBED_INLINE void cli_pattern_read(const PatternsCtx *args)
     const char *from = args->from;
     const char *to = args->to;
     // the line's white space at either end left off
-    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
-    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
+    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(to - from), .other = TEXT_WHITE});
+    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(to - from), .other = TEXT_WHITE});
     from += (((to - from) >= 2) && (from[0] == '.') && (from[1] == '/')) ? 2 : 0;
     const int folders = (to > from) && (to[-1] == '/');
     to = from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = from,
@@ -204,8 +204,8 @@ EMBED_INLINE void cli_line_read(const PatternsCtx *args)
     const char *from = args->line;
     const char *to = args->line + args->size;
     // the line's white space at either end left off
-    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
-    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
+    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(to - from), .other = TEXT_WHITE});
+    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(to - from), .other = TEXT_WHITE});
     if ((from == to) || (from[0] == '#'))
     {
         return;
@@ -234,8 +234,8 @@ EMBED_INLINE void cli_set_line_read(const PatternsCtx *args)
     const char *from = args->line;
     const char *to = args->line + args->size;
     // the line's white space at either end left off
-    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
-    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
+    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(to - from), .other = TEXT_WHITE});
+    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(to - from), .other = TEXT_WHITE});
     if ((from == to) || (from[0] == '#'))
     {
         return;

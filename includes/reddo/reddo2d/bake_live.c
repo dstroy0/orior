@@ -323,8 +323,8 @@ static void live_points_posed(const Bake *bake, unsigned int frame)
 {
     const Reddo2dLive *const live = bake->args->live;
     Reddo2dLiveRig *const rig = live->rig;
-    embed_i32 *const targets = &live->targets[(size_t)frame * REDDO2D_LIVE_POINTS * 2u];
-    embed_i32 *const rests = &live->rests[(size_t)frame * REDDO2D_LIVE_POINTS];
+    embed_i32 *const targets = &live->targets[(embed_word)frame * REDDO2D_LIVE_POINTS * 2u];
+    embed_i32 *const rests = &live->rests[(embed_word)frame * REDDO2D_LIVE_POINTS];
     float place[REDDO2D_LIVE_POINTS][2];
     for (unsigned int at = 0u; at < rig->points; at += 1u)
     {
@@ -350,8 +350,8 @@ void bake_live_posed(Bake *bake, unsigned int frame)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
     Reddo2dLive *const live = bake->args->live;
-    Reddo2dLiveJoint *const joints = &live->joints[(size_t)frame * live->slots];
-    unsigned char *const order = &live->order[(size_t)frame * live->slots];
+    Reddo2dLiveJoint *const joints = &live->joints[(embed_word)frame * live->slots];
+    unsigned char *const order = &live->order[(embed_word)frame * live->slots];
     for (unsigned int place = 0u; place < skeleton->count.slots; place += 1u)
     {
         const unsigned int slot = bake->pose.order[place];

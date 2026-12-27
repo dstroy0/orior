@@ -18,9 +18,9 @@
 // seals its own ticket in the daemon's folder, and the ticket holds the precalc note.
 //
 // tessera_history_test checks the history's seal, since a test cannot end the system's daemon.
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/compute/tessera/tessera.h"
 #include "../../../../../includes/codecs/obsignatio/obsignatio.h"
+#include "../../../../../includes/compute/tessera/tessera.h"
+#include "../../../../../includes/platform/platform.h"
 
 #include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
@@ -87,9 +87,9 @@ static unsigned char *job_file_read(const char *path, unsigned long long *length
     {
         // The bytes last past this call until the caller gives them back. No call below the caller holds that life:
         // the persistent tier
-        bytes = (unsigned char *)platform_cell_taken((size_t)size, platform_place_g_program_owner,
+        bytes = (unsigned char *)platform_cell_taken((embed_word)size, platform_place_g_program_owner,
                                                      PLATFORM_TIER_PERSISTENT);
-        if ((bytes != NULL) && (platform_file_read_items(bytes, 1u, (size_t)size, file) == (size_t)size))
+        if ((bytes != NULL) && (platform_file_read_items(bytes, 1u, (embed_word)size, file) == (embed_word)size))
         {
             *length = (unsigned long long)size;
         }
@@ -119,7 +119,8 @@ static int job_ticket_sealed(const char *lost_path)
     const int named = (int)formed_line_1.at;
     unsigned long long length = 0ULL;
     // the test compares a non-negative length whole against the capacity
-    unsigned char *const text = ((named > 0) && ((size_t)named < sizeof(path))) ? job_file_read(path, &length) : NULL;
+    unsigned char *const text =
+        ((named > 0) && ((embed_word)named < sizeof(path))) ? job_file_read(path, &length) : NULL;
     const unsigned long long line = 5ULL + (2ULL * OBSIGNATIO_SIGNUM_BYTES) + 1ULL;
     int passed = (text != NULL) && (length > line) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + (length - line), .other = "seal ", .bytes = 5u) == 0);

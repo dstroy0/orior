@@ -293,7 +293,7 @@ void skeleton_work_paths_new_ended(const SkeletonWorkCfg *args)
 void skeleton_work_new_deleted(const SkeletonWorkCfg *args)
 {
     Reddo2dEditVertices *const made = &args->owns->new->made;
-    const size_t tail = 2u * (size_t)(made->vertices - args->vertex - 1u) * sizeof(float);
+    const embed_word tail = 2u * (embed_word)(made->vertices - args->vertex - 1u) * sizeof(float);
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &made->number[2u * args->vertex],
                .src = &made->number[2u * (args->vertex + 1u)], .bytes = tail);
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &made->world[2u * args->vertex],
@@ -583,7 +583,7 @@ void skeleton_work_weights_stroke_begun(const SkeletonWorkCfg *args)
     if (others != 0u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &args->state->weights_others->cell[others],
-                   .src = args->state->weights_others->cell, .bytes = (size_t)others * sizeof(Reddo2dEditWeights));
+                   .src = args->state->weights_others->cell, .bytes = (embed_word)others * sizeof(Reddo2dEditWeights));
     }
 }
 

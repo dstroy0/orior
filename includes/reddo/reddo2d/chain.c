@@ -112,7 +112,7 @@ EMBED_INLINE unsigned int chain_row_found(const ChainCtx *args)
 // byte is a blank or a bracket. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN
 EMBED_INLINE unsigned int chain_links_checked(const ChainCtx *args)
 {
-    const size_t whole =
+    const embed_word whole =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->text, .cap = args->length, .other = s_not_link);
     if ((args->length == 0u) || (whole != args->length) || (args->text[0] == '.') ||
         (args->text[args->length - 1u] == '.') ||
@@ -374,8 +374,8 @@ unsigned int reddo2d_chain_number(const Reddo2dChainCfg *args)
         return REDDO2D_NUMBER;
     }
     const char *const word = args->chain_read->argument[args->argument];
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = REDDO2D_CHAIN_BYTES);
-    const size_t digits_at = ((word[0] == '-') || (word[0] == '+')) ? 1u : 0u;
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word digits_at = ((word[0] == '-') || (word[0] == '+')) ? 1u : 0u;
     if ((length == digits_at) ||
         (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = word, .cap = length, .other = s_number) != length) ||
         (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = word + digits_at, .cap = length - digits_at,

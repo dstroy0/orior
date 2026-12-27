@@ -20,10 +20,10 @@ static int zarr_shard_index(ZarrWalk *walk, const char *path, long long file_byt
         return 0;
     }
     // the raw index ends with this call, and the read gives the index back before its call returns
-    unsigned char *const raw = (unsigned char *)platform_cell_taken((size_t)index_bytes, platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY);
+    unsigned char *const raw = (unsigned char *)platform_cell_taken(
+        (embed_word)index_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const index =
-        (unsigned long long *)platform_cell_taken((size_t)(entries * 2ULL * sizeof(unsigned long long)),
+        (unsigned long long *)platform_cell_taken((embed_word)(entries * 2ULL * sizeof(unsigned long long)),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned long long at =
         (layout->index_at_start != 0u) ? 0ULL : ((unsigned long long)file_bytes - index_bytes);
@@ -189,7 +189,7 @@ static void zarr_fill(const ZarrReadRequest *request, unsigned long long bytes, 
     }
     if (zero != 0u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (size_t)bytes, .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (embed_word)bytes, .val = 0);
         return;
     }
     for (unsigned long long at = 0ULL; at < bytes; at += element_bytes)
@@ -249,7 +249,7 @@ long long zarr_read(const ZarrReadRequest *request)
     {
         return ZARR_ERROR;
     }
-    walk.chunk = (unsigned char *)platform_cell_taken((size_t)leaf_bytes, platform_place_g_program_owner,
+    walk.chunk = (unsigned char *)platform_cell_taken((embed_word)leaf_bytes, platform_place_g_program_owner,
                                                       PLATFORM_TIER_TEMPORARY);
     walk.chunk_capacity = leaf_bytes;
     if (walk.chunk == NULL)
@@ -288,7 +288,8 @@ long long zarr_read(const ZarrReadRequest *request)
 }
 
 // The bytes of the cursor's chunk file from `at` into `into`, `count` of them at most, and none past its end
-static long long zarr_cursor_fetched(void *context, unsigned long long at, unsigned char *into, unsigned long long count)
+static long long zarr_cursor_fetched(void *context, unsigned long long at, unsigned char *into,
+                                     unsigned long long count)
 {
     const ZarrCursor *const cursor = (const ZarrCursor *)context;
     if (at >= cursor->file_bytes)
@@ -362,7 +363,7 @@ static int zarr_cursor_at(ZarrCursor *cursor, const ZarrReadRequest *request, un
     *skip = first * element_bytes;
     const int same = (cursor->open != 0) && (cursor->at <= *skip) &&
                      (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = cursor->path, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                .other = path, .ci = EMBED_FALSE) != 0);
+                                 .other = path, .ci = EMBED_FALSE) != 0);
     if (same)
     {
         return 1;

@@ -98,7 +98,7 @@ static void audio_peaks_put(unsigned int sound)
 // have the same tier. With no cell the plot is empty
 static void audio_peaks_read(void)
 {
-    size_t count = 0u;
+    embed_word count = 0u;
     for (unsigned int sound = 0u; sound < s_audio.bank.count; sound += 1u)
     {
         // the peaks of a sound are AUDIO_FRAMES_MOST / 64 at most, and those of 256 sounds fit 32 bits

@@ -81,12 +81,12 @@ struct Cone
     }
 
     /** @brief Returns the count of input bits in the cone. */
-    size_t count() const
+    embed_word count() const
     {
-        size_t total = 0u;
+        embed_word total = 0u;
         for (unsigned at = 0u; at < CONE_WORDS; at += 1u)
         {
-            total += (size_t)__builtin_popcountll(word[at]);
+            total += (embed_word)__builtin_popcountll(word[at]);
         }
         return total;
     }
@@ -551,10 +551,10 @@ int program_main(int argc, char **argv)
     for (unsigned round = 1u; round <= ROUNDS; round += 1u)
     {
         unsigned widest = 0u;
-        size_t total = 0u;
+        embed_word total = 0u;
         for (unsigned position = 0u; position < 32u; position += 1u)
         {
-            const size_t here = history[round][0].bit[position].count();
+            const embed_word here = history[round][0].bit[position].count();
             widest = (here > widest) ? (unsigned)here : widest;
         }
         for (unsigned word = 0u; word < 8u; word += 1u)
@@ -564,7 +564,7 @@ int program_main(int argc, char **argv)
                 total += history[round][word].bit[position].count();
             }
         }
-        const int complete = (total == (size_t)8u * 32u * INPUT_BITS) ? 1 : 0;
+        const int complete = (total == (embed_word)8u * 32u * INPUT_BITS) ? 1 : 0;
         if ((saturated_at == 0u) && (complete != 0))
         {
             saturated_at = round;
@@ -577,7 +577,7 @@ int program_main(int argc, char **argv)
             mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(widest), 22u);
             mmgr_line_put(platform_line_out(), " ");
             mmgr_line_fixed(platform_line_out(),
-                            (double)(100.0 * (double)total / (double)((size_t)8u * 32u * INPUT_BITS)), 4u, 22u,
+                            (double)(100.0 * (double)total / (double)((embed_word)8u * 32u * INPUT_BITS)), 4u, 22u,
                             EMBED_FALSE);
             mmgr_line_put(platform_line_out(), "%\n");
         }
@@ -672,15 +672,15 @@ int program_main(int argc, char **argv)
             backward[6] = before_g;
             backward[7] = before_h;
 
-            size_t forward_widest = 0u;
-            size_t backward_widest = 0u;
+            embed_word forward_widest = 0u;
+            embed_word backward_widest = 0u;
             for (unsigned position = 0u; position < 32u; position += 1u)
             {
-                const size_t ahead = history[round][0].bit[position].count();
+                const embed_word ahead = history[round][0].bit[position].count();
                 forward_widest = (ahead > forward_widest) ? ahead : forward_widest;
                 for (unsigned word = 0u; word < 8u; word += 1u)
                 {
-                    const size_t behind = backward[word].bit[position].count();
+                    const embed_word behind = backward[word].bit[position].count();
                     backward_widest = (behind > backward_widest) ? behind : backward_widest;
                 }
             }

@@ -63,15 +63,15 @@ static const char *const s_type_written[] = {"form", "nop", "err", "construct"};
 // the map of the language and the bridge. The code puts each together here, and then passes it to the writer of the run
 // as its file. Then the bytes that each holds so far, or the room once a write did not fit
 static char s_map_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-static size_t s_map_at;
+static embed_word s_map_at;
 static char s_bridge_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-static size_t s_bridge_at;
+static embed_word s_bridge_at;
 
 // a name or a line as the bytes that hold it and their count, which no terminator ends
 struct KlqName
 {
     const char *text;
-    size_t length;
+    embed_word length;
 };
 
 // the terminated `text` as a name
@@ -92,13 +92,14 @@ static int klq_names_same(KlqName left, KlqName right)
 // 1 where `line` begins with the terminated `prefix`
 static int klq_begins(KlqName line, const char *prefix)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (line.length >= length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line.text, .other = prefix, .bytes = length) == 0);
 }
 
 // `length` bytes of `text` written after what the text at `bytes` contains, `*at` of them so far
-static void klq_text_put(char *bytes, size_t room, size_t *at, const char *text, size_t length)
+static void klq_text_put(char *bytes, embed_word room, embed_word *at, const char *text, embed_word length)
 {
     if (length != 0u)
     {
@@ -132,7 +133,7 @@ static void bridge_text(const char *text)
 }
 
 // 1 where every write after `at` bytes of a text of `room` fit
-static int text_fits(size_t room, size_t at)
+static int text_fits(embed_word room, embed_word at)
 {
     const VerbaFinisCfg written = {NULL, room, at};
     return verba_finis.ok(&written) != 0;
@@ -330,19 +331,19 @@ struct KlqLine
 // other lines are the bridge's identities between texts and between slices with their verdicts, its primitives and
 // its chains. A line of these is not the first of the bridge, a key, a pair or a line beneath a pair. The writer
 // writes each as the read found it
-static void bridge_lines_read(const char *bytes, size_t size, KlqLine *lines, unsigned int *count)
+static void bridge_lines_read(const char *bytes, embed_word size, KlqLine *lines, unsigned int *count)
 {
     static const char s_set_suffix[] = "_coherence";
-    const size_t suffix = sizeof(s_set_suffix) - 1u;
+    const embed_word suffix = sizeof(s_set_suffix) - 1u;
     KlqName pair_key = {NULL, 0u};
     int first = 1;
     *count = 0u;
-    for (size_t at = 0u; at < size;)
+    for (embed_word at = 0u; at < size;)
     {
         // the end of the line, or of the bytes where no line feed follows. Explicit cast reads the found byte as a
         // byte of the file
         const void *const ended = EMBED_CALL(memor.chr, MemoriaCfg, .src = &bytes[at], .bytes = size - at, .val = '\n');
-        const size_t end = (ended != NULL) ? (size_t)((const char *)ended - bytes) : size;
+        const embed_word end = (ended != NULL) ? (embed_word)((const char *)ended - bytes) : size;
         KlqName line = {&bytes[at], end - at};
         at = end + 1u;
         line.length -= ((line.length != 0u) && (line.text[line.length - 1u] == '\r')) ? 1u : 0u;
@@ -493,7 +494,7 @@ int program_main(int argc, char **argv)
         const char *const dot =
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
         // the stem ends at the last dot, which is at or past the file's first byte
-        const KlqName stem = {file, (dot != NULL) ? (size_t)(dot - file)
+        const KlqName stem = {file, (dot != NULL) ? (embed_word)(dot - file)
                                                   : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file,
                                                                .cap = PLATFORM_TEXT_TO_TERMINATOR)};
         char map_path[PLATFORM_PATH_BYTES];
@@ -502,9 +503,9 @@ int program_main(int argc, char **argv)
         relation_total += s_sets[language].relations.relation_count;
     }
     // the pairs whose sameness the text leaves open, a cell of the run of every relation of every language
-    KlqPair *const pairs = (KlqPair *)platform_cell_cleared((relation_total != 0ULL) ? relation_total : 1ULL,
-                                                            sizeof(KlqPair), platform_place_g_program_owner,
-                                                            PLATFORM_TIER_TEMPORARY);
+    KlqPair *const pairs =
+        (KlqPair *)platform_cell_cleared((relation_total != 0ULL) ? relation_total : 1ULL, sizeof(KlqPair),
+                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int pair_count = 0u;
     unsigned int unkeyed = 0u;
     for (unsigned int language = 0u; (pairs != NULL) && (language < languages); language += 1u)
@@ -541,8 +542,8 @@ int program_main(int argc, char **argv)
     const unsigned char *bridge_bytes = NULL;
     unsigned long long bridge_size = 0ULL;
     const int bridge_found = qry_member_file_blob(bridge_path, &bridge_bytes, &bridge_size);
-    // a file read whole is at max what a size_t counts, and a line of it is at least its newline
-    const size_t bridge_length = (bridge_found != 0) ? (size_t)bridge_size : 0u;
+    // a file read whole is at max what an embed_word counts, and a line of it is at least its newline
+    const embed_word bridge_length = (bridge_found != 0) ? (embed_word)bridge_size : 0u;
     KlqLine *const lines = (KlqLine *)platform_cell_cleared((unsigned long long)bridge_length + 1ULL, sizeof(KlqLine),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int line_count = 0u;

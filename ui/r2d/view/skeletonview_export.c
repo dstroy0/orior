@@ -720,7 +720,7 @@ static void export_warnings_draw(const SkeletonviewCtx *args, Rect rect)
     const char *at = exporter->warnings;
     for (unsigned int row = 0u; row < exporter->warnings_count; row += 1u)
     {
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = EXPORT_WARNING_BYTES, .other = "\n");
         // a row is one of a few, far inside an int
         const Rect line = {rect.x, rect.y + ((int)row * (rect.height + gap)), rect.width, rect.height};

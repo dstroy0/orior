@@ -96,7 +96,7 @@ const char *khw_piece_reading(const char *type, const char *word);
 unsigned long long khw_bits_read(unsigned long long low, unsigned long long high, unsigned int first,
                                  unsigned int last);
 // the name of a form that the part answered `form` of, into `written`, which has room for `room` (pieces.c)
-void khw_name_composed(const KhwForm *form, char *written, size_t room);
+void khw_name_composed(const KhwForm *form, char *written, embed_word room);
 // the field that the .ksc of the part names the guard, `first` and `bits`. A predicate run inside it prints as the
 // guard. A predicate run outside it prints as an operand in its order. With neither set, each predicate run is the
 // guard
@@ -105,7 +105,7 @@ void khw_guard_field_set(unsigned int first, unsigned int bits);
 // (read.h). With NULL, no form takes a qualifier of the instruction set
 struct TablesSetTag;
 void khw_tables_set(const struct TablesSetTag *tables);
-void khw_text_composed(const KhwForm *form, char *written, size_t room);
+void khw_text_composed(const KhwForm *form, char *written, embed_word room);
 int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text);
 // `machine` begun for the part `part` with the forms of the `size` bytes at `found`, the machine file as the pass found
 // it. These are the forms that the part answered for before the pass. Where `found` is NULL, the machine begins with

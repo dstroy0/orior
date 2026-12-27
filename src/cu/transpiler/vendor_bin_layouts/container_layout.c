@@ -203,7 +203,7 @@ int layout_text(const ContainerLayout *layout, const char *name, const char *par
     }
     {
         VerbaLinea buffer_line = mmgr_line_over(written, room);
-        mmgr_line_put_max(&buffer_line, row->text, (size_t)((int)(is - row->text)));
+        mmgr_line_put_max(&buffer_line, row->text, (embed_word)((int)(is - row->text)));
         mmgr_line_put(&buffer_line, (part != NULL) ? part : "");
         mmgr_line_put(&buffer_line, is + 6);
         (void)mmgr_line_finish(&buffer_line);

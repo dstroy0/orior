@@ -80,7 +80,7 @@ unsigned int game_tree_linked(const Reddo2dGame *game, unsigned int *links)
     const unsigned int count = game->count.placements;
     unsigned int *const next = links + count;
     // each byte of REDDO2D_NONE is 0xff
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = links, .val = 0xff, .bytes = 2u * (size_t)count * sizeof(*links));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = links, .val = 0xff, .bytes = 2u * (embed_word)count * sizeof(*links));
     unsigned int first = REDDO2D_NONE;
     // the last instance goes first, and thus each one stands before its later siblings
     for (unsigned int left = count; left > 0u; left -= 1u)
@@ -127,9 +127,9 @@ GameTreeFolds game_tree_folds_taken(const R2dGameTreeRow *rows, unsigned int cou
         held += game_tree_stated(&rows[at], state);
     }
     // the second half of the cell is the room of the sort
-    folds.ids = (held != 0u)
-                    ? g_platform_guard->temporary_buf_alloc(2u * (size_t)held * sizeof(*folds.ids), g_game_editor_owner)
-                    : NULL;
+    folds.ids = (held != 0u) ? g_platform_guard->temporary_buf_alloc(2u * (embed_word)held * sizeof(*folds.ids),
+                                                                     g_game_editor_owner)
+                             : NULL;
     if (folds.ids == NULL)
     {
         return folds;
@@ -143,7 +143,7 @@ GameTreeFolds game_tree_folds_taken(const R2dGameTreeRow *rows, unsigned int cou
         }
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = folds.ids, .bytes = sizeof(*folds.ids), .scratch = folds.ids + held,
-                     .count = (size_t)held, .order = game_tree_order);
+                     .count = (embed_word)held, .order = game_tree_order);
     return folds;
 }
 
@@ -160,16 +160,17 @@ unsigned int game_tree_bits(const R2dGameTreeRow *rows, unsigned int count, unsi
 int game_tree_names_stay(const unsigned long long *named, const unsigned long long *before, unsigned int count)
 {
     unsigned long long *const ids =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc(2u * (size_t)count * sizeof(*ids), g_game_editor_owner)
-                      : NULL;
+        (count != 0u)
+            ? g_platform_guard->temporary_buf_alloc(2u * (embed_word)count * sizeof(*ids), g_game_editor_owner)
+            : NULL;
     if (ids == NULL)
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ids, .src = before, .bytes = (size_t)count * sizeof(*ids));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ids, .src = before, .bytes = (embed_word)count * sizeof(*ids));
     // the second half of the cell is the room of the sort
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ids, .bytes = sizeof(*ids), .scratch = ids + count,
-                     .count = (size_t)count, .order = game_tree_order);
+                     .count = (embed_word)count, .order = game_tree_order);
     const GameTreeFolds names = {ids, count};
     int stay = 1;
     for (unsigned int at = 0u; stay && (at < count); at += 1u)

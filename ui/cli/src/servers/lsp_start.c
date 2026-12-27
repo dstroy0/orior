@@ -234,7 +234,7 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
             return 0;
         }
         (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = args->table + ((size_t)at * args->width), .src = name, .cap = args->width});
+            &(CatenaFinitaCfg){.dst = args->table + ((embed_word)at * args->width), .src = name, .cap = args->width});
     }
     if (args->count < 2u)
     {

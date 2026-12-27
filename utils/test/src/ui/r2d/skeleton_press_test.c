@@ -39,7 +39,7 @@ static char s_text[CHECK_TEXT];
 static char s_root[PATH_MAX_LEN];
 static char s_key[NAME_MAX_LEN];
 
-static size_t length_of(const char *text)
+static embed_word length_of(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_TEXT);
 }
@@ -76,7 +76,7 @@ static int moved(const CheckLines *lines, const char *made)
         const Reddo2dSkeletonPiece piece = {.line = lines[at].first,
                                             .out = (lines[at].last - lines[at].first) + 1u,
                                             // the text of a move is below CHECK_TEXT bytes
-                                            .from = (size_t)platform_text_size(&text),
+                                            .from = (embed_word)platform_text_size(&text),
                                             .bytes = length_of(lines[at].put)};
         mmgr_line_put(&text.line, lines[at].put);
         gives = platform_array_appended(pieces, &piece) && gives;

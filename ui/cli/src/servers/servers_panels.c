@@ -589,7 +589,7 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
                .size = size);
     // the Markdown written into the asker's line, where it gives one; a line it does not hold goes back to as it was
     VerbaLinea *const out = ask->out;
-    const size_t begun = (out != NULL) ? out->at : 0u;
+    const embed_word begun = (out != NULL) ? out->at : 0u;
     if (out != NULL)
     {
         mmgr_line_put(out, "```\n");
@@ -677,7 +677,7 @@ static void panels_hover_tree_run(void *context)
                              .id_out = found.wanted);
     // the Markdown written into the asker's line, where it gives one
     VerbaLinea *const out = ask->out;
-    const size_t begun = (out != NULL) ? out->at : 0u;
+    const embed_word begun = (out != NULL) ? out->at : 0u;
     const SymbolsQueryMaxCfg query = {
         .query = ask->word_text, .max = CLI_PANELS_DECLARATIONS, .each = panels_hover_found, .context = &found};
     ask->reading = remote

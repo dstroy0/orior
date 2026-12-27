@@ -75,7 +75,7 @@ const BenchArm BENCH_ARMS[] = {
 };
 
 /** @brief How many arms BENCH_ARMS holds. */
-const size_t BENCH_ARM_COUNT = sizeof(BENCH_ARMS) / sizeof(BENCH_ARMS[0]);
+const embed_word BENCH_ARM_COUNT = sizeof(BENCH_ARMS) / sizeof(BENCH_ARMS[0]);
 
 /**
  * @brief Timed rounds per arm, interleaved across arms.
@@ -93,7 +93,7 @@ const int BENCH_ROUNDS = 5;
  * @param[in] offset Byte offset of the field.
  * @return           The number the four bytes encode.
  */
-embed_u32 header_field_value(const embed_u8 *header, size_t offset)
+embed_u32 header_field_value(const embed_u8 *header, embed_word offset)
 {
     return (embed_u32)header[offset] | ((embed_u32)header[offset + 1u] << 8) | ((embed_u32)header[offset + 2u] << 16) |
            ((embed_u32)header[offset + 3u] << 24);
@@ -142,7 +142,7 @@ void report(const char *name, bool passed, const char *detail = "")
 }
 
 /** @brief The bytes of the name of a test at max, its end with it. */
-const size_t REPORT_NAME_BYTES = 192u;
+const embed_word REPORT_NAME_BYTES = 192u;
 
 /**
  * @brief Builds device parameters from a published header.
@@ -295,7 +295,7 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
     // Walk the CPU arm across the same window. Collect every winner, and not only the first.
     // the winners of the CPU arm, as many at max as the device arm reports
     embed_u32 cpu_winners[4096];
-    size_t cpu_count = 0u;
+    embed_word cpu_count = 0u;
     embed_u32 cursor = 0u;
     while ((cursor < window) && (cpu_count < 4096u))
     {
@@ -421,7 +421,7 @@ int measure_arm_rates(CudaMinerContext *context, double *medians)
     double warm_hashes = 0.0;
 
     // One untimed round per arm. Thus the first timed round measures the kernel, and not the setup.
-    for (size_t which = 0u; which < BENCH_ARM_COUNT; which += 1u)
+    for (embed_word which = 0u; which < BENCH_ARM_COUNT; which += 1u)
     {
         if (time_arm_round(context, BENCH_ARMS[which], &warm_hashes) < 0.0)
         {
@@ -431,7 +431,7 @@ int measure_arm_rates(CudaMinerContext *context, double *medians)
 
     for (int round = 0; round < BENCH_ROUNDS; round += 1)
     {
-        for (size_t which = 0u; which < BENCH_ARM_COUNT; which += 1u)
+        for (embed_word which = 0u; which < BENCH_ARM_COUNT; which += 1u)
         {
             double hashes = 0.0;
             const double seconds = time_arm_round(context, BENCH_ARMS[which], &hashes);
@@ -454,7 +454,7 @@ int measure_arm_rates(CudaMinerContext *context, double *medians)
         }
     }
 
-    for (size_t which = 0u; which < BENCH_ARM_COUNT; which += 1u)
+    for (embed_word which = 0u; which < BENCH_ARM_COUNT; which += 1u)
     {
         double sorted[BENCH_ROUNDS];
         double sorted_room[BENCH_ROUNDS];
@@ -496,7 +496,7 @@ int program_main(int argc, char **argv)
     }
 
     mmgr_line_put(platform_line_out(), "\n[1] Recovering nonces the chain recorded, every arm\n");
-    for (size_t which = 0u; which < BENCH_ARM_COUNT; which += 1u)
+    for (embed_word which = 0u; which < BENCH_ARM_COUNT; which += 1u)
     {
         test_device_finds_nonce(context, BENCH_ARMS[which], GENESIS_HEADER_HEX, GENESIS_EXPECTED_NONCE,
                                 "genesis block, height 0");
@@ -504,7 +504,7 @@ int program_main(int argc, char **argv)
     }
 
     mmgr_line_put(platform_line_out(), "\n[2] Agreement with the CPU arm, every arm\n");
-    for (size_t which = 0u; which < BENCH_ARM_COUNT; which += 1u)
+    for (embed_word which = 0u; which < BENCH_ARM_COUNT; which += 1u)
     {
         test_device_agrees_with_cpu(context, BENCH_ARMS[which]);
     }
@@ -532,7 +532,7 @@ int program_main(int argc, char **argv)
     }
 
     mmgr_line_put(platform_line_out(), "\n[4] Medians, and what each saving buys\n");
-    for (size_t which = 0u; which < BENCH_ARM_COUNT; which += 1u)
+    for (embed_word which = 0u; which < BENCH_ARM_COUNT; which += 1u)
     {
         mmgr_line_put(platform_line_out(), "  ");
         mmgr_line_put_columns(platform_line_out(), BENCH_ARMS[which].name, 22u);
@@ -540,7 +540,7 @@ int program_main(int argc, char **argv)
         mmgr_line_fixed(platform_line_out(), (double)(medians[which] / 1.0e6), 2u, 0u, EMBED_FALSE);
         mmgr_line_put(platform_line_out(), " MH/s\n");
     }
-    for (size_t which = 1u; which < BENCH_ARM_COUNT; which += 1u)
+    for (embed_word which = 1u; which < BENCH_ARM_COUNT; which += 1u)
     {
         mmgr_line_put(platform_line_out(), "  ");
         mmgr_line_put_columns(platform_line_out(), BENCH_ARMS[which].name, 22u);

@@ -383,10 +383,10 @@ static void describe(PlatformFile *out, const char *name, Verdict verdict)
  * @param[in] values The values [BORROWS].
  * @param[in] count  How many.
  */
-static void print_truths(PlatformFile *out, const int *values, size_t count)
+static void print_truths(PlatformFile *out, const int *values, embed_word count)
 {
     platform_file_text_put("[", out);
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(platform_file_line(out), (at > 0u) ? ", " : "");
         mmgr_line_put(platform_file_line(out), truth(values[at]));
@@ -756,7 +756,7 @@ static void evaluate_part(const PiPoly *poly, const OriorExactInteger *denominat
     pi_scaled(work, &pi_value);
     ExactPair total;
     pair_small(0, 1, &total);
-    for (size_t at = 0u; at < poly->count; at += 1u)
+    for (embed_word at = 0u; at < poly->count; at += 1u)
     {
         const PiTerm *const term = &poly->terms[at];
         const OriorExactInteger *const coefficient = (part == 0u) ? &term->real : &term->imaginary;
@@ -822,7 +822,7 @@ static void exact_rows(const TorusVector *vector, ReachText *rows)
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
         const TorusScalar *const scalar = &vector->axis[axis];
-        for (size_t at = 0u; at < scalar->count; at += 1u)
+        for (embed_word at = 0u; at < scalar->count; at += 1u)
         {
             const ModeEntry *const entry = &scalar->entries[at];
             {
@@ -836,7 +836,7 @@ static void exact_rows(const TorusVector *vector, ReachText *rows)
                 mmgr_line_put(&rows->line, ")");
             }
             text_big(rows, &scalar->denominator);
-            for (size_t term = 0u; term < entry->poly.count; term += 1u)
+            for (embed_word term = 0u; term < entry->poly.count; term += 1u)
             {
                 {
                     mmgr_line_put(&rows->line, "[");
@@ -876,7 +876,7 @@ static void decimal_reach(const void *context, embed_i64 format_level, embed_i64
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
         const TorusScalar *const scalar = &held.axis[axis];
-        for (size_t at = 0u; at < scalar->count; at += 1u)
+        for (embed_word at = 0u; at < scalar->count; at += 1u)
         {
             const ModeEntry *const entry = &scalar->entries[at];
             {
@@ -955,9 +955,9 @@ static void generic_with_amplitude(const ExactPair *amplitude, TorusVector *vect
  * @param[in,out] vectors The fields [BORROWS].
  * @param[in]     count   How many.
  */
-static void vectors_free(TorusVector *vectors, size_t count)
+static void vectors_free(TorusVector *vectors, embed_word count)
 {
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         vec_free(&vectors[at]);
     }
@@ -1006,7 +1006,7 @@ static void ratio_rows(const TorusVector *coefficients, ReachText *rows)
     {
         const int same = scalar_equal(&coefficients[1].axis[axis], &expected.axis[axis]);
         const TorusScalar *const scalar = &coefficients[0].axis[axis];
-        for (size_t at = 0u; at < scalar->count; at += 1u)
+        for (embed_word at = 0u; at < scalar->count; at += 1u)
         {
             const embed_i32 *const mode = scalar->entries[at].mode;
             {
@@ -1272,7 +1272,7 @@ static int report_inheritance(PlatformFile *out)
     platform_file_text_put(" (carried, not lowered by any order)\n", out);
 
     // Completeness: the modes outside a fixed horizon, per order, pass forward and grow.
-    size_t outside[DEPTH + 1];
+    embed_word outside[DEPTH + 1];
     for (unsigned step = 0u; step <= DEPTH; step += 1u)
     {
         outside[step] = vec_modes_outside(&velocities[step], 1);
@@ -1325,7 +1325,7 @@ static int report_inheritance(PlatformFile *out)
 typedef struct
 {
     OriorExactInteger *values; /**< The coefficients [OWNS]. */
-    size_t count;              /**< How many coefficients. At least one. */
+    embed_word count;          /**< How many coefficients. At least one. */
 } LinePoly;
 
 /** @brief One piece of a piecewise polynomial: a polynomial on the cell [lower, upper]. */
@@ -1339,9 +1339,9 @@ typedef struct
 /** @brief A piecewise polynomial: pieces on integer cells. */
 typedef struct
 {
-    LinePiece *pieces; /**< The pieces [OWNS]. */
-    size_t count;      /**< How many pieces. */
-    size_t capacity;   /**< How many pieces the cell holds, a count known before it fills. */
+    LinePiece *pieces;   /**< The pieces [OWNS]. */
+    embed_word count;    /**< How many pieces. */
+    embed_word capacity; /**< How many pieces the cell holds, a count known before it fills. */
 } Piecewise;
 
 /**
@@ -1350,7 +1350,7 @@ typedef struct
  * @param[in]  count The count, at least one.
  * @param[out] poly  The polynomial [BORROWS].
  */
-static void line_zero(size_t count, LinePoly *poly)
+static void line_zero(embed_word count, LinePoly *poly)
 {
     poly->values = (OriorExactInteger *)platform_cell_cleared(count, sizeof(OriorExactInteger),
                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
@@ -1375,10 +1375,10 @@ static void line_zero(size_t count, LinePoly *poly)
  * @param[in]  count  How many.
  * @param[out] poly   The polynomial [BORROWS].
  */
-static void line_from(const embed_i64 *values, size_t count, LinePoly *poly)
+static void line_from(const embed_i64 *values, embed_word count, LinePoly *poly)
 {
     line_zero(count, poly);
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         big_set(&poly->values[at], values[at]);
     }
@@ -1419,9 +1419,9 @@ static void line_free(LinePoly *poly)
 static void line_mul(const LinePoly *left, const LinePoly *right, LinePoly *product)
 {
     line_zero(left->count + right->count - 1u, product);
-    for (size_t left_at = 0u; left_at < left->count; left_at += 1u)
+    for (embed_word left_at = 0u; left_at < left->count; left_at += 1u)
     {
-        for (size_t right_at = 0u; right_at < right->count; right_at += 1u)
+        for (embed_word right_at = 0u; right_at < right->count; right_at += 1u)
         {
             OriorExactInteger term;
             ring_require(orior_exact_multiply(&left->values[left_at], &right->values[right_at], &term), "multiply");
@@ -1450,7 +1450,7 @@ static void line_accumulate(LinePoly *total, const LinePoly *poly)
         }
         platform_process_ended(2);
     }
-    for (size_t at = 0u; at < poly->count; at += 1u)
+    for (embed_word at = 0u; at < poly->count; at += 1u)
     {
         ring_require(orior_exact_add(&total->values[at], &poly->values[at], &total->values[at]), "add");
     }
@@ -1470,7 +1470,7 @@ static void line_derivative(const LinePoly *poly, LinePoly *result)
         return;
     }
     line_zero(poly->count - 1u, result);
-    for (size_t at = 1u; at < poly->count; at += 1u)
+    for (embed_word at = 1u; at < poly->count; at += 1u)
     {
         OriorExactInteger factor;
         big_set(&factor, 8 * (embed_i64)at);
@@ -1486,7 +1486,7 @@ static void line_derivative(const LinePoly *poly, LinePoly *result)
  */
 static int line_is_zero(const LinePoly *poly)
 {
-    for (size_t at = 0u; at < poly->count; at += 1u)
+    for (embed_word at = 0u; at < poly->count; at += 1u)
     {
         if (poly->values[at].sign != 0)
         {
@@ -1511,7 +1511,7 @@ static void line_integral(const LinePoly *poly, embed_i64 lower, embed_i64 upper
     OriorExactInteger high;
     big_set(&low, lower);
     big_set(&high, upper);
-    for (size_t at = 0u; at < poly->count; at += 1u)
+    for (embed_word at = 0u; at < poly->count; at += 1u)
     {
         // The exponent is at + 1, a count of coefficients, and fits a uint32_t.
         OriorExactInteger high_power;
@@ -1539,7 +1539,7 @@ static void line_integral(const LinePoly *poly, embed_i64 lower, embed_i64 upper
  */
 static void piecewise_free(Piecewise *pieces)
 {
-    for (size_t at = 0u; at < pieces->count; at += 1u)
+    for (embed_word at = 0u; at < pieces->count; at += 1u)
     {
         line_free(&pieces->pieces[at].poly);
     }
@@ -1556,10 +1556,10 @@ static void piecewise_free(Piecewise *pieces)
  * @param[in]  capacity The most pieces that it holds.
  * @param[in]  tier     PLATFORM_TIER_TEMPORARY where the call that takes it gives it back, else the persistent tier.
  */
-static void piecewise_taken(Piecewise *pieces, size_t capacity, int tier)
+static void piecewise_taken(Piecewise *pieces, embed_word capacity, int tier)
 {
-    pieces->pieces = (LinePiece *)platform_cell_taken((capacity + 1u) * sizeof(LinePiece),
-                                                      platform_place_g_program_owner, tier);
+    pieces->pieces =
+        (LinePiece *)platform_cell_taken((capacity + 1u) * sizeof(LinePiece), platform_place_g_program_owner, tier);
     if (pieces->pieces == NULL)
     {
         {
@@ -1629,7 +1629,7 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
     result->pieces = NULL;
     result->count = 0u;
     result->capacity = 0u;
-    const size_t total = pieces->count * 2u;
+    const embed_word total = pieces->count * 2u;
     if (total == 0u)
     {
         return;
@@ -1647,7 +1647,7 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
         }
         platform_process_ended(2);
     }
-    for (size_t at = 0u; at < pieces->count; at += 1u)
+    for (embed_word at = 0u; at < pieces->count; at += 1u)
     {
         points[2u * at] = pieces->pieces[at].lower;
         points[(2u * at) + 1u] = pieces->pieces[at].upper;
@@ -1665,8 +1665,8 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
                          .count = total, .order = point_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
-    size_t distinct = 0u;
-    for (size_t at = 0u; at < total; at += 1u)
+    embed_word distinct = 0u;
+    for (embed_word at = 0u; at < total; at += 1u)
     {
         if ((distinct == 0u) || (points[distinct - 1u] != points[at]))
         {
@@ -1677,13 +1677,13 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
     // The result lasts past this call until the caller gives it back. No call below the caller holds that life: the
     // persistent tier. Each pair of next points bounds one piece at most
     piecewise_taken(result, distinct - 1u, PLATFORM_TIER_PERSISTENT);
-    for (size_t at = 0u; (at + 1u) < distinct; at += 1u)
+    for (embed_word at = 0u; (at + 1u) < distinct; at += 1u)
     {
         const embed_i64 lower = points[at];
         const embed_i64 upper = points[at + 1u];
         // The sum takes the coefficients of the widest piece over the cell, and one where no piece covers it.
-        size_t widest = 1u;
-        for (size_t which = 0u; which < pieces->count; which += 1u)
+        embed_word widest = 1u;
+        for (embed_word which = 0u; which < pieces->count; which += 1u)
         {
             if ((pieces->pieces[which].lower <= lower) && (upper <= pieces->pieces[which].upper) &&
                 (pieces->pieces[which].poly.count > widest))
@@ -1693,7 +1693,7 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
         }
         LinePoly sum;
         line_zero(widest, &sum);
-        for (size_t which = 0u; which < pieces->count; which += 1u)
+        for (embed_word which = 0u; which < pieces->count; which += 1u)
         {
             if ((pieces->pieces[which].lower <= lower) && (upper <= pieces->pieces[which].upper))
             {
@@ -1722,13 +1722,13 @@ static void piecewise_add(const Piecewise *left, const Piecewise *right, Piecewi
     // The joined pieces last for this call alone: the temporary tier
     Piecewise joined;
     piecewise_taken(&joined, left->count + right->count, PLATFORM_TIER_TEMPORARY);
-    for (size_t at = 0u; at < left->count; at += 1u)
+    for (embed_word at = 0u; at < left->count; at += 1u)
     {
         LinePoly copy;
         line_copy(&left->pieces[at].poly, &copy);
         piecewise_push(&joined, left->pieces[at].lower, left->pieces[at].upper, &copy);
     }
-    for (size_t at = 0u; at < right->count; at += 1u)
+    for (embed_word at = 0u; at < right->count; at += 1u)
     {
         LinePoly copy;
         line_copy(&right->pieces[at].poly, &copy);
@@ -1748,11 +1748,11 @@ static void piecewise_neg(const Piecewise *pieces, Piecewise *result)
 {
     // The result lasts past this call until the caller gives it back: the persistent tier
     piecewise_taken(result, pieces->count, PLATFORM_TIER_PERSISTENT);
-    for (size_t at = 0u; at < pieces->count; at += 1u)
+    for (embed_word at = 0u; at < pieces->count; at += 1u)
     {
         LinePoly copy;
         line_copy(&pieces->pieces[at].poly, &copy);
-        for (size_t index = 0u; index < copy.count; index += 1u)
+        for (embed_word index = 0u; index < copy.count; index += 1u)
         {
             copy.values[index].sign = -copy.values[index].sign;
         }
@@ -1772,9 +1772,9 @@ static void piecewise_mul(const Piecewise *left, const Piecewise *right, Piecewi
     // The raw products last for this call alone: the temporary tier. Each pair of pieces gives one product at most
     Piecewise raw;
     piecewise_taken(&raw, left->count * right->count, PLATFORM_TIER_TEMPORARY);
-    for (size_t left_at = 0u; left_at < left->count; left_at += 1u)
+    for (embed_word left_at = 0u; left_at < left->count; left_at += 1u)
     {
-        for (size_t right_at = 0u; right_at < right->count; right_at += 1u)
+        for (embed_word right_at = 0u; right_at < right->count; right_at += 1u)
         {
             const LinePiece *const one = &left->pieces[left_at];
             const LinePiece *const other = &right->pieces[right_at];
@@ -1803,7 +1803,7 @@ static void piecewise_derivative(const Piecewise *pieces, Piecewise *result)
     // The raw derivatives last for this call alone: the temporary tier
     Piecewise raw;
     piecewise_taken(&raw, pieces->count, PLATFORM_TIER_TEMPORARY);
-    for (size_t at = 0u; at < pieces->count; at += 1u)
+    for (embed_word at = 0u; at < pieces->count; at += 1u)
     {
         LinePoly poly;
         line_derivative(&pieces->pieces[at].poly, &poly);
@@ -1837,7 +1837,7 @@ static int piecewise_is_zero(const Piecewise *pieces)
 static void piecewise_integral(const Piecewise *pieces, ExactPair *total)
 {
     pair_small(0, 1, total);
-    for (size_t at = 0u; at < pieces->count; at += 1u)
+    for (embed_word at = 0u; at < pieces->count; at += 1u)
     {
         ExactPair piece;
         line_integral(&pieces->pieces[at].poly, pieces->pieces[at].lower, pieces->pieces[at].upper, &piece);

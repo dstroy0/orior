@@ -24,7 +24,7 @@ typedef struct
 } CliStateWriting;
 
 // a piece added to the file that holds the answers, the first made anew. 1, or 0 where the code could not add it
-static int history_append(void *context, const char *bytes, size_t size)
+static int history_append(void *context, const char *bytes, embed_word size)
 {
     CliStateWriting *const writing = context;
     const int put = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = writing->path, .bytes = bytes,

@@ -50,7 +50,7 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
     {
         return KEY_SCHEDULE_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = terms, .bytes = (size_t)count * sizeof(DeviceTerm), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = terms, .bytes = (embed_word)count * sizeof(DeviceTerm), .val = 0u);
     layout->term_table = terms;
     // the weights of every row of every term, counted before the layout takes its one cell
     unsigned long long weight_count = 0ULL;
@@ -103,7 +103,7 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
             out->weights = weight_at;
             const unsigned long long added = row->limbs * row->taps;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = layout->weights + weight_at, .src = &key->limbs[row->first],
-                       .bytes = (size_t)(added * sizeof(unsigned int)));
+                       .bytes = (embed_word)(added * sizeof(unsigned int)));
             weight_at += added;
             const unsigned int used = out->row_limbs + out->in_limbs + 2u;
             columns = (used > columns) ? used : columns;
@@ -156,7 +156,7 @@ static void *key_schedule_work(unsigned long long count, unsigned long long byte
     void *const work = platform_cell_taken(count * bytes, KEY_SCHEDULE_PLACE, PLATFORM_TIER_TEMPORARY);
     if (work != NULL)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = work, .bytes = (size_t)(count * bytes), .val = 0u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = work, .bytes = (embed_word)(count * bytes), .val = 0u);
     }
     return work;
 }
@@ -208,7 +208,8 @@ extern "C" long key_schedule_record_layout(const KeyScheduleRecordRequest *reque
                                 layout, error, ENGINE_ERROR_RESOURCE);
     if (ok)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = steps, .bytes = (size_t)(count * sizeof(DeviceRecordStep)), .val = 0u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = steps, .bytes = (embed_word)(count * sizeof(DeviceRecordStep)),
+                   .val = 0u);
     }
     KeyScheduleCoreLayout core_layout{};
     core_layout.terms = key->term;
@@ -258,7 +259,7 @@ extern "C" long key_schedule_record_layout(const KeyScheduleRecordRequest *reque
             return KEY_SCHEDULE_ERROR;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = layout->table_values, .src = key->table_values,
-                   .bytes = (size_t)key->table_word_count * sizeof(unsigned int));
+                   .bytes = (embed_word)key->table_word_count * sizeof(unsigned int));
         layout->table_word_count = key->table_word_count;
     }
     layout->steps = key->steps;

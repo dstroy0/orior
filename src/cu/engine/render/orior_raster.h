@@ -117,8 +117,8 @@ extern "C"
      */
     typedef struct
     {
-        size_t width;               /**< Pixels across. Non-zero. */
-        size_t height;              /**< Pixel rows. Non-zero. */
+        embed_word width;           /**< Pixels across. Non-zero. */
+        embed_word height;          /**< Pixel rows. Non-zero. */
         OriorRasterLayout layout;   /**< How an alignment index becomes a pixel position. */
         OriorRasterChannel channel; /**< What quantity a pixel carries. */
         OriorRasterReduce reduce;   /**< How collisions resolve. */
@@ -164,9 +164,9 @@ extern "C"
      */
     typedef struct
     {
-        size_t origin; /**< First position in the needle this probe reads. */
-        size_t step;   /**< Distance between successive positions. */
-        size_t length; /**< Positions read. */
+        embed_word origin; /**< First position in the needle this probe reads. */
+        embed_word step;   /**< Distance between successive positions. */
+        embed_word length; /**< Positions read. */
     } OriorRasterProbe;
 
     /**
@@ -218,9 +218,9 @@ extern "C"
      */
     typedef struct
     {
-        size_t width;               /**< Voxels across. Non-zero. */
-        size_t height;              /**< Voxel rows. Non-zero. */
-        size_t depth;               /**< Voxel slabs. Non-zero, and one errors and not flattened. */
+        embed_word width;           /**< Voxels across. Non-zero. */
+        embed_word height;          /**< Voxel rows. Non-zero. */
+        embed_word depth;           /**< Voxel slabs. Non-zero, and one errors and not flattened. */
         OriorVolumeLayout layout;   /**< How an alignment index becomes a voxel position. */
         OriorRasterChannel channel; /**< What quantity a voxel carries. Same set as the raster. */
         OriorRasterReduce reduce;   /**< How collisions resolve. Same set as the raster. */
@@ -235,7 +235,7 @@ extern "C"
      * @return              Index into a width*height*depth block, or the block size where the
      *                      configuration is unusable, which a caller treats as "not placed".
      */
-    size_t orior_volume_cell_for(const OriorVolumeConfig *config, size_t alignment);
+    embed_word orior_volume_cell_for(const OriorVolumeConfig *config, embed_word alignment);
 
     /**
      * @brief Renders the object under examination into a volume, on the host.
@@ -265,8 +265,8 @@ extern "C"
      *       it against the other. That comparison is the only check on the device copy.
      */
     int orior_volume_render_host(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus,
-                                 size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                                 const OriorRasterProbe *probes, size_t probe_count, const void *census);
+                                 embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                                 const OriorRasterProbe *probes, embed_word probe_count, const void *census);
 
     /**
      * @brief Renders a volume on whichever arm this machine has, with the device first.
@@ -287,8 +287,8 @@ extern "C"
      * queries the device first and falls back to the host. A render happens if either arm can do it.
      */
     int orior_volume_render(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus,
-                            size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                            const OriorRasterProbe *probes, size_t probe_count, const void *census);
+                            embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                            const OriorRasterProbe *probes, embed_word probe_count, const void *census);
 
     /**
      * @brief Renders the object under examination into a volume, on the device.
@@ -301,8 +301,8 @@ extern "C"
      *       against both arms links and runs either way.
      */
     int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus,
-                            size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                            const OriorRasterProbe *probes, size_t probe_count, const void *census);
+                            embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                            const OriorRasterProbe *probes, embed_word probe_count, const void *census);
 
     /**
      * @brief Whether a usable CUDA device is present for the device volume renderer.
@@ -349,9 +349,9 @@ extern "C"
      * @note Rejects and writes nothing where a pointer is null, where `width` or `height` is zero,
      *       where `needle_len` is zero, or where `needle_len` exceeds `corpus_len`.
      */
-    int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus, size_t corpus_len,
-                          const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes,
-                          size_t probe_count);
+    int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus,
+                          embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                          const OriorRasterProbe *probes, embed_word probe_count);
 
     /**
      * @brief Pixel index an alignment lands on under a configuration's layout.
@@ -363,7 +363,7 @@ extern "C"
      * @note Exposed because the device rasterizer calls the same function. That retains one
      *       transform and not two that agree until somebody edits one.
      */
-    size_t orior_raster_cell(const OriorRasterConfig *config, size_t at, size_t alignments);
+    embed_word orior_raster_cell(const OriorRasterConfig *config, embed_word at, embed_word alignments);
 
     /**
      * @brief Value one alignment contributes under a configuration's channel.
@@ -374,8 +374,8 @@ extern "C"
      * @note Shared with the device for the same reason orior_raster_cell is.
      */
     embed_u8 orior_raster_sample(const OriorRasterConfig *config, const embed_u8 *corpus, const embed_u8 *needle,
-                                 size_t needle_len, const OriorRasterProbe *probes, size_t probe_count, size_t at,
-                                 const embed_u64 *occurrences, embed_u64 total);
+                                 embed_word needle_len, const OriorRasterProbe *probes, embed_word probe_count,
+                                 embed_word at, const embed_u64 *occurrences, embed_u64 total);
 
     /** @brief Name of a layout, for a caller that prints a row. Never null. */
     const char *orior_raster_layout_name(OriorRasterLayout layout);
@@ -395,7 +395,7 @@ extern "C"
      * @note P5 because the format is a short text header and then the bytes. No encoding applies. A
      *       reader who compares two rasters compares the same bytes that the rasterizer produced.
      */
-    int orior_raster_write_pgm(const char *path, const embed_u8 *pixels, size_t width, size_t height);
+    int orior_raster_write_pgm(const char *path, const embed_u8 *pixels, embed_word width, embed_word height);
 
     /**
      * @brief Renders on whichever arm this machine has, with the device first.
@@ -420,8 +420,8 @@ extern "C"
      *       call one specific arm and compare. A caller that does not care should not have to.
      */
     int orior_raster_render(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus,
-                            size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                            const OriorRasterProbe *probes, size_t probe_count);
+                            embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                            const OriorRasterProbe *probes, embed_word probe_count);
 
     /**
      * @brief Whether a usable CUDA device is present for the device rasterizer.
@@ -452,8 +452,8 @@ extern "C"
      *       lets that reduction run in any order and still agree with the host.
      */
     int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus,
-                            size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                            const OriorRasterProbe *probes, size_t probe_count);
+                            embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                            const OriorRasterProbe *probes, embed_word probe_count);
 
 #ifdef __cplusplus
 }

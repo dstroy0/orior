@@ -25,7 +25,7 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
     unsigned long long clipped = 0ULL;
     int ok = sim_render(results, scene, camera, device->lanes, NULL, NULL, &clipped);
     sim_check(results, ok && (clipped == 0ULL), "the scene's frames render with nothing clipped");
-    const size_t frame_bytes = (size_t)(frames * TRACK_SAMPLES) * sizeof(unsigned short);
+    const embed_word frame_bytes = (embed_word)(frames * TRACK_SAMPLES) * sizeof(unsigned short);
     ok =
         ok && (clipped == 0ULL) &&
         sim_status_check(results, !platform_device_crossed_out(host->lanes, device->lanes, frame_bytes), "frames read");
@@ -48,11 +48,11 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
               "every frame's floor 2 equals the host's two-level lifting at every coefficient");
 
     // the planes of every frame, arranged once
-    ok = ok &&
-         sim_status_check(results,
-                          !platform_device_crossed_into(device->floors, host->floors,
-                                                        (size_t)(frames * TRACK_FLOOR_VALUES) * sizeof(unsigned short)),
-                          "floors write");
+    ok = ok && sim_status_check(
+                   results,
+                   !platform_device_crossed_into(device->floors, host->floors,
+                                                 (embed_word)(frames * TRACK_FLOOR_VALUES) * sizeof(unsigned short)),
+                   "floors write");
     for (unsigned long long frame = 0ULL; ok && (frame < frames); frame += 1ULL)
     {
         // floor 2's values fill whole blocks, far fewer than 2^31
@@ -65,7 +65,7 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
          sim_status_check(
              results,
              !platform_device_crossed_out(host->planes, device->planes,
-                                          (size_t)(frames * TRACK_BITS * TRACK_WORDS) * sizeof(unsigned int)),
+                                          (embed_word)(frames * TRACK_BITS * TRACK_WORDS) * sizeof(unsigned int)),
              "planes read");
     unsigned long long bits_matched = 0ULL;
     for (unsigned long long frame = 0ULL; ok && (frame < frames); frame += 1ULL)
@@ -143,10 +143,10 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
             }
         }
     }
-    ok = ok &&
-         sim_status_check(
-             results, !platform_device_crossed_into(device->queries, host->queries, (size_t)count * sizeof(TrackQuery)),
-             "queries write");
+    ok = ok && sim_status_check(results,
+                                !platform_device_crossed_into(device->queries, host->queries,
+                                                              (embed_word)count * sizeof(TrackQuery)),
+                                "queries write");
     if (ok && (count != 0u))
     {
         PLATFORM_DEVICE_LAUNCH(track_query_kernel, count, (unsigned int)TRACK_WORDS, 0u, device->planes,
@@ -155,11 +155,11 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
              sim_status_check(results, !platform_device_waited(), "query run") &&
              sim_status_check(results,
                               !platform_device_crossed_out(host->candidates, device->candidates,
-                                                           (size_t)count * TRACK_WORDS * sizeof(unsigned int)),
+                                                           (embed_word)count * TRACK_WORDS * sizeof(unsigned int)),
                               "candidates read") &&
              sim_status_check(results,
                               !platform_device_crossed_out(host->reads, device->reads,
-                                                           (size_t)count * TRACK_WORDS * sizeof(unsigned int)),
+                                                           (embed_word)count * TRACK_WORDS * sizeof(unsigned int)),
                               "reads read");
     }
 
@@ -288,36 +288,36 @@ int program_main(int count, char **arguments)
     SimResults results;
     sim_open(&results, line_buffer);
     TrackHost host;
-    host.lanes = (unsigned short *)platform_cell_taken(
-        (size_t)(TRACK_FRAMES_MAX * TRACK_SAMPLES) * sizeof(unsigned short), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    host.crystal = (int *)platform_cell_taken((size_t)TRACK_SAMPLES * sizeof(int), platform_place_g_program_owner,
+    host.lanes =
+        (unsigned short *)platform_cell_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_SAMPLES) * sizeof(unsigned short),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    host.crystal = (int *)platform_cell_taken((embed_word)TRACK_SAMPLES * sizeof(int), platform_place_g_program_owner,
                                               PLATFORM_TIER_TEMPORARY);
-    host.corner =
-        (int *)platform_cell_taken((size_t)TRACK_FLOOR_VALUES * sizeof(int), platform_place_g_program_owner,
-                                   PLATFORM_TIER_TEMPORARY);
-    host.floors = (unsigned short *)platform_cell_taken(
-        (size_t)(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES) * sizeof(unsigned short), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    host.work = (long long *)platform_cell_taken((size_t)TRACK_SAMPLES * sizeof(long long),
+    host.corner = (int *)platform_cell_taken((embed_word)TRACK_FLOOR_VALUES * sizeof(int),
+                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    host.floors = (unsigned short *)platform_cell_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES) *
+                                                            sizeof(unsigned short),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    host.work = (long long *)platform_cell_taken((embed_word)TRACK_SAMPLES * sizeof(long long),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.before = (long long *)platform_cell_taken((size_t)TRACK_SAMPLES * sizeof(long long),
+    host.before = (long long *)platform_cell_taken((embed_word)TRACK_SAMPLES * sizeof(long long),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.floor_host = (long long *)platform_cell_taken((size_t)TRACK_FLOOR_VALUES * sizeof(long long),
+    host.floor_host = (long long *)platform_cell_taken((embed_word)TRACK_FLOOR_VALUES * sizeof(long long),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.planes = (unsigned int *)platform_cell_taken((size_t)(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS) *
+    host.planes = (unsigned int *)platform_cell_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS) *
                                                           sizeof(unsigned int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.queries = (TrackQuery *)platform_cell_taken((size_t)TRACK_QUERIES_MAX * sizeof(TrackQuery),
+    host.queries = (TrackQuery *)platform_cell_taken((embed_word)TRACK_QUERIES_MAX * sizeof(TrackQuery),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.truths = (TrackTruth *)platform_cell_taken((size_t)TRACK_QUERIES_MAX * sizeof(TrackTruth),
+    host.truths = (TrackTruth *)platform_cell_taken((embed_word)TRACK_QUERIES_MAX * sizeof(TrackTruth),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.candidates = (unsigned int *)platform_cell_taken(
-        (size_t)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    host.reads = (unsigned int *)platform_cell_taken((size_t)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
-                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    host.expected = (unsigned int *)platform_cell_taken((size_t)TRACK_WORDS * sizeof(unsigned int),
+    host.candidates =
+        (unsigned int *)platform_cell_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    host.reads =
+        (unsigned int *)platform_cell_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    host.expected = (unsigned int *)platform_cell_taken((embed_word)TRACK_WORDS * sizeof(unsigned int),
                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (host.lanes != NULL) && (host.crystal != NULL) && (host.corner != NULL) && (host.floors != NULL) &&
              (host.work != NULL) && (host.before != NULL) && (host.floor_host != NULL) && (host.planes != NULL) &&
@@ -330,31 +330,33 @@ int program_main(int count, char **arguments)
     ok = ok &&
          sim_status_check(
              &results,
-             !platform_device_room_taken((size_t)(TRACK_FRAMES_MAX * TRACK_SAMPLES) * sizeof(unsigned short),
+             !platform_device_room_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_SAMPLES) * sizeof(unsigned short),
                                          platform_place_g_program_owner, 1, (void **)&device.lanes),
              "device frames") &&
          sim_status_check(
              &results,
-             !platform_device_room_taken((size_t)(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES) * sizeof(unsigned short),
+             !platform_device_room_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES) * sizeof(unsigned short),
                                          platform_place_g_program_owner, 1, (void **)&device.floors),
              "device floors") &&
-         sim_status_check(
-             &results,
-             !platform_device_room_taken((size_t)(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS) * sizeof(unsigned int),
-                                         platform_place_g_program_owner, 1, (void **)&device.planes),
-             "device planes") &&
          sim_status_check(&results,
-                          !platform_device_room_taken((size_t)TRACK_QUERIES_MAX * sizeof(TrackQuery),
+                          !platform_device_room_taken((embed_word)(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS) *
+                                                          sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&device.planes),
+                          "device planes") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken((embed_word)TRACK_QUERIES_MAX * sizeof(TrackQuery),
                                                       platform_place_g_program_owner, 1, (void **)&device.queries),
                           "device queries") &&
-         sim_status_check(&results,
-                          !platform_device_room_taken((size_t)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
-                                                      platform_place_g_program_owner, 1, (void **)&device.candidates),
-                          "device candidates") &&
-         sim_status_check(&results,
-                          !platform_device_room_taken((size_t)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
-                                                      platform_place_g_program_owner, 1, (void **)&device.reads),
-                          "device reads");
+         sim_status_check(
+             &results,
+             !platform_device_room_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
+                                         platform_place_g_program_owner, 1, (void **)&device.candidates),
+             "device candidates") &&
+         sim_status_check(
+             &results,
+             !platform_device_room_taken((embed_word)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
+                                         platform_place_g_program_owner, 1, (void **)&device.reads),
+             "device reads");
 
     // the control: every body a floor-2 cell a frame, no noise, no ramp, no pattern. Floor 2 translates exactly
     SimBody control_body[TRACK_CONTROL_BODIES];

@@ -100,7 +100,7 @@ int platform_folder_made(const char *path)
 int platform_folders_made(const char *path, unsigned int mode)
 {
     char prefix[PLATFORM_PATH_BYTES];
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = sizeof(prefix));
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = sizeof(prefix));
     if (length >= sizeof(prefix))
     {
         return 0;
@@ -109,11 +109,11 @@ int platform_folders_made(const char *path, unsigned int mode)
     // Each run of bytes up to a separator is one folder along the path, and the end of the path ends the last. An
     // empty run is no folder: it is a separator after a separator, or the start of a shared path. A run that ends in
     // the mark of a drive is the drive's own name, which is no folder to make
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
-        const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = prefix + at, .cap = length - at,
-                                      .other = platform_separators());
+        const embed_word run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = prefix + at, .cap = length - at,
+                                          .other = platform_separators());
         at += run;
         // an empty run reads no byte before it, since `at` stays where it was
         const int drive = (run != 0u) && (platform_drive_mark() != '\0') && (prefix[at - 1u] == platform_drive_mark());

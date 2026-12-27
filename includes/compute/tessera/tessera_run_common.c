@@ -78,11 +78,11 @@ int run_arguments(int count, char **arguments, RunRequest *request)
 }
 
 // the own path of this program and its length, or 0 where the call cannot read it whole
-size_t run_own_path(char *path, size_t capacity)
+embed_word run_own_path(char *path, embed_word capacity)
 {
     // The image that holds the platform's code is this program, which links the platform in. The platform gives its
     // path as UTF-8, as each path of the engine is
-    const size_t length = platform_module_path(path, capacity);
+    const embed_word length = platform_module_path(path, capacity);
     if ((length == 0u) || (length >= capacity))
     {
         return 0u;
@@ -103,7 +103,7 @@ int run_signum(const RunRequest *request, char **arguments, int count, EngineSig
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = arguments[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1ULL;
     }
     unsigned char *const text = (unsigned char *)platform_cell_taken(
-        (unsigned long long)((size_t)bytes), (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long)((embed_word)bytes), (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (text == NULL)
     {
         return 0;
@@ -129,7 +129,7 @@ int run_signum(const RunRequest *request, char **arguments, int count, EngineSig
 }
 
 // a text and a suffix as one path, 0 where the capacity does not fit it
-int run_path_joined(const char *first, const char *second, char *path, size_t capacity)
+int run_path_joined(const char *first, const char *second, char *path, embed_word capacity)
 {
     VerbaLinea formed_line_2 = mmgr_line_over(path, capacity);
     mmgr_line_put(&formed_line_2, first);
@@ -137,7 +137,7 @@ int run_path_joined(const char *first, const char *second, char *path, size_t ca
     (void)mmgr_line_finish(&formed_line_2);
     const int written = (int)formed_line_2.at;
     // the call compares a length that is not negative whole against the capacity
-    return (written > 0) && ((size_t)written < capacity);
+    return (written > 0) && ((embed_word)written < capacity);
 }
 
 // a limit in milliseconds from the environment, in microseconds. The return is the fallback where the environment does
@@ -157,7 +157,7 @@ unsigned long long run_limit(const char *name, unsigned long long fallback)
 // numbers read, or -1 for a line that is not whole
 static int run_record_fields(const char *line, char state[RUN_STATE_CAPACITY], unsigned long long numbers[RUN_NUMBERS])
 {
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \n");
     if ((length == 0u) || (length >= RUN_STATE_CAPACITY))
     {
@@ -201,7 +201,7 @@ int run_record_read(const char *path, char state[RUN_STATE_CAPACITY], unsigned l
 // The time now in UTC, as a log entry opens with it, in the form 2026-11-21T23:07:38Z. The date comes from the count
 // of days since 1970 by the eras of the calendar. Each era is 400 years, 146097 days, from the start of a March. A
 // year of an era starts in March, and so the leap day is the last day of its year.
-static void run_stamp(char *text, size_t capacity)
+static void run_stamp(char *text, embed_word capacity)
 {
     const unsigned long long seconds = platform_epoch_seconds();
     const unsigned long long of_day = seconds % 86400ULL;

@@ -456,7 +456,7 @@ int gameview_snap_typed(const GameviewSnapCfg *args)
     const unsigned long long room = SNAP_FIELD_BYTES - 1u - s_field.length;
     // a text with a character of no number leaves the field as it is
     const int fits = (work->length <= room) &&
-                     (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = work->text, .cap = (size_t)work->length,
+                     (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = work->text, .cap = (embed_word)work->length,
                                  .other = "0123456789.-", .other_cap = 13u) == work->length);
     if (fits)
     {

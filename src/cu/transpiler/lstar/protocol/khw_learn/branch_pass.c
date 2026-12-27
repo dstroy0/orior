@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // branch_pass.c: the branch pass (passes.h)
-#include "passes.h"
 #include "../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../vendor_bin_layouts/nvidia/sass_machine.h"
 #include "lines_written.h"
 #include "memoria_operor/memoria_operor.h"
+#include "passes.h"
 #include "runs_cases.h"
 
 // The branch pass. A whole code sets R0 to the first word and branches with no guard. The place after the
@@ -86,7 +86,7 @@ static int khw_branch_asked(const KhwPassCfg *args, unsigned long long distance,
     for (unsigned int text = 0u; text < KHW_BRANCH_TEXTS; text += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_branch_code[place * KHW_INSTRUCTION], .src = s_branch_piece[text],
-                   .bytes = (size_t)s_branch_places[text] * KHW_INSTRUCTION);
+                   .bytes = (embed_word)s_branch_places[text] * KHW_INSTRUCTION);
         place += s_branch_places[text];
         if (text == KHW_BRANCH_HEAD)
         {
@@ -142,8 +142,8 @@ static int khw_branch_asked(const KhwPassCfg *args, unsigned long long distance,
 
 // The texts of the branch question composed from the ruleset and assembled. The result is 1, or 0 with the reason
 // printed
-static int khw_branch_composed(const KhwPassCfg *args, const char *ruleset, size_t ruleset_size, const char *schema,
-                               size_t schema_size)
+static int khw_branch_composed(const KhwPassCfg *args, const char *ruleset, embed_word ruleset_size, const char *schema,
+                               embed_word schema_size)
 {
     static char s_texts[KHW_BRANCH_TEXTS][KHW_COMPOSED_TEXT_BYTES];
     if (!khw_forms_composed(ruleset, ruleset_size, schema, schema_size, s_branch_forms, (unsigned int)KHW_BRANCH_FORMS,
@@ -187,8 +187,8 @@ unsigned int khw_branch_queried(const KhwPassCfg *args)
         platform_line_out_ended();
         return 0u;
     }
-    if (!khw_branch_composed(args, (const char *)ruleset, (size_t)ruleset_size, (const char *)schema,
-                             (size_t)schema_size))
+    if (!khw_branch_composed(args, (const char *)ruleset, (embed_word)ruleset_size, (const char *)schema,
+                             (embed_word)schema_size))
     {
         return 0u;
     }

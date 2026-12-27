@@ -98,7 +98,7 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = DOUBLE_FIELDS_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)DOUBLE_FIELDS_TEST_LINE, platform_place_g_program_owner,
+    results.line.out = (char *)platform_cell_taken((embed_word)DOUBLE_FIELDS_TEST_LINE, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)
@@ -139,23 +139,23 @@ int program_main(int count, char **arguments)
         0xFFFFFFFFFFFFFFFFULL, 0x00000000FFFFFFFFULL};
     const unsigned int out_limbs = layout.out_limbs;
     unsigned int *const bits =
-        (unsigned int *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * 2u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)DOUBLE_FIELDS_TEST_LANES * 2u, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const merges =
-        (unsigned int *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * 4u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)DOUBLE_FIELDS_TEST_LANES * 4u, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const index =
-        (unsigned int *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * 2u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)DOUBLE_FIELDS_TEST_LANES * 2u, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const host_out =
-        (unsigned int *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * (out_limbs + 1u), sizeof(unsigned int),
-                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const device_answer =
-        (unsigned int *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * (out_limbs + 1u), sizeof(unsigned int),
-                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const words =
-        (unsigned long long *)platform_cell_cleared((size_t)DOUBLE_FIELDS_TEST_LANES * 4u, sizeof(unsigned long long),
-                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
+        (embed_word)DOUBLE_FIELDS_TEST_LANES * (out_limbs + 1u), sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_answer = (unsigned int *)platform_cell_cleared(
+        (embed_word)DOUBLE_FIELDS_TEST_LANES * (out_limbs + 1u), sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const words = (unsigned long long *)platform_cell_cleared(
+        (embed_word)DOUBLE_FIELDS_TEST_LANES * 4u, sizeof(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     ok = ok && (bits != NULL) && (merges != NULL) && (index != NULL) && (host_out != NULL) && (device_answer != NULL) &&
          (words != NULL);
     unsigned long long state = 0x9E3779B97F4A7C15ULL;
@@ -193,12 +193,12 @@ int program_main(int count, char **arguments)
     const unsigned long long arranged = (ok != 0) ? layout_device_bytes(&device_request, arena_capacity) : 0ULL;
     const unsigned long long loaded = (ok != 0) ? cycle_record_load_bytes(&layout) : 0ULL;
     const unsigned long long swept =
-        (ok != 0) ? (cycle_record_bytes(&layout) + platform_cell_bytes(lanes * 2u * sizeof(unsigned int)) +
-                     platform_cell_bytes(lanes * 4u * sizeof(unsigned int)) +
-                     platform_cell_bytes(lanes * 2u * sizeof(unsigned int)) +
-                     platform_cell_bytes(lanes * out_limbs * sizeof(unsigned int)) +
-                     cycle_record_run_bytes(out_limbs, lanes))
-                  : 0ULL;
+        (ok != 0)
+            ? (cycle_record_bytes(&layout) + platform_cell_bytes(lanes * 2u * sizeof(unsigned int)) +
+               platform_cell_bytes(lanes * 4u * sizeof(unsigned int)) +
+               platform_cell_bytes(lanes * 2u * sizeof(unsigned int)) +
+               platform_cell_bytes(lanes * out_limbs * sizeof(unsigned int)) + cycle_record_run_bytes(out_limbs, lanes))
+            : 0ULL;
     unsigned long long declared = (arranged > loaded) ? arranged : loaded;
     declared = (swept > declared) ? swept : declared;
     ok = ok && (sim_job_submit(&job, "double_fields_test", count, arguments, declared) != 0);
@@ -219,21 +219,21 @@ int program_main(int count, char **arguments)
     unsigned int *device_merges = NULL;
     unsigned int *device_index = NULL;
     unsigned int *device_out = NULL;
-    const size_t out_bytes = (size_t)DOUBLE_FIELDS_TEST_LANES * out_limbs * sizeof(unsigned int);
+    const embed_word out_bytes = (embed_word)DOUBLE_FIELDS_TEST_LANES * out_limbs * sizeof(unsigned int);
     ok = ok &&
-         (platform_device_room_taken((size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int),
+         (platform_device_room_taken((embed_word)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_bits)) &&
-         (platform_device_room_taken((size_t)DOUBLE_FIELDS_TEST_LANES * 4u * sizeof(unsigned int),
+         (platform_device_room_taken((embed_word)DOUBLE_FIELDS_TEST_LANES * 4u * sizeof(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_merges)) &&
-         (platform_device_room_taken((size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int),
+         (platform_device_room_taken((embed_word)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_index)) &&
          (platform_device_room_taken(out_bytes, platform_place_g_program_owner, 1, (void **)&device_out)) &&
          (platform_device_crossed_into(device_bits, bits,
-                                       (size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int))) &&
+                                       (embed_word)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int))) &&
          (platform_device_crossed_into(device_merges, merges,
-                                       (size_t)DOUBLE_FIELDS_TEST_LANES * 4u * sizeof(unsigned int))) &&
+                                       (embed_word)DOUBLE_FIELDS_TEST_LANES * 4u * sizeof(unsigned int))) &&
          (platform_device_crossed_into(device_index, index,
-                                       (size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int)));
+                                       (embed_word)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int)));
     if (ok)
     {
         const CycleRecordRunRequest run = {record,
@@ -269,7 +269,7 @@ int program_main(int count, char **arguments)
         for (unsigned int output = 0u; output < DOUBLE_FIELDS_RECORD_OUTPUTS; output += 1u)
         {
             int above = 0;
-            const unsigned long long ribosome = double_fields_test_take(&device_answer[(size_t)lane * out_limbs],
+            const unsigned long long ribosome = double_fields_test_take(&device_answer[(embed_word)lane * out_limbs],
                                                                         out_offset[output], out_bits[output], &above);
             if ((ribosome != answer[output]) || (above != 0))
             {

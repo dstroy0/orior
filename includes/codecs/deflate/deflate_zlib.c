@@ -895,14 +895,14 @@ static void deflate_zlib_window_filled(DeflateZlibState *s)
         {
             unsigned long long init = s->window_size - curr;
             init = (init > DEFLATE_ZLIB_WIN_INIT) ? DEFLATE_ZLIB_WIN_INIT : init;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = s->window + curr, .bytes = (size_t)init, .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s->window + curr, .bytes = (embed_word)init, .val = 0);
             s->high_water = curr + init;
         }
         else if (s->high_water < (curr + DEFLATE_ZLIB_WIN_INIT))
         {
             unsigned long long init = curr + DEFLATE_ZLIB_WIN_INIT - s->high_water;
             init = (init > (s->window_size - s->high_water)) ? (s->window_size - s->high_water) : init;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = s->window + s->high_water, .bytes = (size_t)init, .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s->window + s->high_water, .bytes = (embed_word)init, .val = 0);
             s->high_water += init;
         }
     }
@@ -1228,13 +1228,13 @@ static DeflateZlibState *deflate_zlib_begun(const DeflateZlibRecipe *recipe)
     s->window_size = 2ULL * s->w_size;
     const unsigned int lit_bufsize = 1u << (recipe->memory_level + 6u);
     s->sym_end = (lit_bufsize - 1u) * 3u;
-    s->window = (unsigned char *)platform_cell_cleared((size_t)s->window_size, 1u, platform_place_g_program_owner,
+    s->window = (unsigned char *)platform_cell_cleared((embed_word)s->window_size, 1u, platform_place_g_program_owner,
                                                        PLATFORM_TIER_TEMPORARY);
     s->prev = (unsigned short *)platform_cell_cleared(s->w_size, sizeof(unsigned short), platform_place_g_program_owner,
                                                       PLATFORM_TIER_TEMPORARY);
     s->head = (unsigned short *)platform_cell_cleared(s->hash_size, sizeof(unsigned short),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    s->sym_buf = (unsigned char *)platform_cell_taken((size_t)lit_bufsize * 3u, platform_place_g_program_owner,
+    s->sym_buf = (unsigned char *)platform_cell_taken((embed_word)lit_bufsize * 3u, platform_place_g_program_owner,
                                                       PLATFORM_TIER_TEMPORARY);
     if ((s->window == NULL) || (s->prev == NULL) || (s->head == NULL) || (s->sym_buf == NULL))
     {

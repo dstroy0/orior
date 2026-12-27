@@ -74,7 +74,7 @@ static void check_that_put(int passed, const char *what)
 }
 
 // `name` in `folder`, into `path`, which has room for `room`
-static void folder_path(const char *folder, const char *name, char *path, size_t room)
+static void folder_path(const char *folder, const char *name, char *path, embed_word room)
 {
     VerbaLinea buffer_line = mmgr_line_over(path, room);
     mmgr_line_put(&buffer_line, folder);
@@ -99,7 +99,7 @@ static unsigned char *large_bytes(void)
 // 1 where the `size` bytes at `bytes` are the text `text`
 static int bytes_are(const unsigned char *bytes, unsigned long long size, const char *text)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (bytes != NULL) && (size == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = text, .bytes = length) == 0);
 }
@@ -110,7 +110,7 @@ static int file_is(const char *path, const unsigned char *bytes, unsigned long l
     const unsigned char *read = NULL;
     unsigned long long read_size = 0ULL;
     return qry_member_file_blob(path, &read, &read_size) && (read_size == size) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = read, .other = bytes, .bytes = (size_t)size) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = read, .other = bytes, .bytes = (embed_word)size) == 0);
 }
 
 // 1 where the file at `path`, read as the run stores it, is the text `text`
@@ -149,8 +149,8 @@ static int handed_reads(const char *name, const char *text)
     VerbaLinea buffer_line = mmgr_line_over(stream, sizeof(stream));
     mmgr_line_put(&buffer_line, qry);
     mmgr_line_ch(&buffer_line, ':');
-    // a name of a stream is a few bytes, which a size_t counts
-    mmgr_line_put_n(&buffer_line, (const char *)QRY_RECORD_BLOB(record), (size_t)record->blob_length);
+    // a name of a stream is a few bytes, which an embed_word counts
+    mmgr_line_put_n(&buffer_line, (const char *)QRY_RECORD_BLOB(record), (embed_word)record->blob_length);
     return (mmgr_line_finish(&buffer_line) != 0u) && mmgr_line_ok(&buffer_line) && stream_reads(stream, text);
 }
 

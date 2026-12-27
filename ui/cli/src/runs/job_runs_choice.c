@@ -86,7 +86,7 @@ void job_runs_run_cells_released(const JobRunsCtx *args)
 void job_runs_oldest_released(const JobRunsCtx *args)
 {
     JobRunsRings *const rings = args->rings;
-    size_t front = 0u;
+    embed_word front = 0u;
     if (!anularis.seg_front(&(AnularisCfg){.ring = &rings->line, .out_index = &front}))
     {
         return;

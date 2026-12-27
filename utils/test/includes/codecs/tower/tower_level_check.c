@@ -136,7 +136,7 @@ static int check_against(unsigned int rule, unsigned long long above_rows, unsig
     check_reference(rule, 2ULL, above_rows, above_columns, rows, columns);
     return check_made(rule, 2ULL, above_rows, above_columns, rows, columns) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_out, .other = s_reference,
-                       .bytes = (size_t)(2ULL * rows * columns * sizeof(unsigned short))) == 0);
+                       .bytes = (embed_word)(2ULL * rows * columns * sizeof(unsigned short))) == 0);
 }
 
 // the first sample of weight of pixel `at` by the rule's taps: linear's low tap, area's first unit, mean's 2 at
@@ -262,12 +262,12 @@ int program_main(int count, char **words)
     check_fill(2ULL * 9ULL * 13ULL);
     const int same = check_made(TOWER_LEVEL_LINEAR, 2ULL, 9ULL, 13ULL, 9ULL, 13ULL) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_out, .other = s_above,
-                                 .bytes = (size_t)(2ULL * 9ULL * 13ULL * sizeof(unsigned short))) == 0);
+                                 .bytes = (embed_word)(2ULL * 9ULL * 13ULL * sizeof(unsigned short))) == 0);
     check_line("linear", "a level of the same size is the level above", same);
     check_line("area", "a level of the same size is the level above",
                check_made(TOWER_LEVEL_AREA, 2ULL, 9ULL, 13ULL, 9ULL, 13ULL) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_out, .other = s_above,
-                               .bytes = (size_t)(2ULL * 9ULL * 13ULL * sizeof(unsigned short))) == 0));
+                               .bytes = (embed_word)(2ULL * 9ULL * 13ULL * sizeof(unsigned short))) == 0));
 
     // the organoid store's steps, cut to fit, and steps of every remainder
     static const unsigned long long sizes[][4] = {{39, 61, 19, 30}, {19, 30, 9, 15}, {47, 64, 23, 32},

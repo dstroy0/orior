@@ -43,7 +43,7 @@ PLATFORM_DEVICE_KERNEL(peaks_flag_kernel, const unsigned int *residual, unsigned
     {
         return;
     }
-    const unsigned int *const here = &residual[(size_t)voxel * limbs];
+    const unsigned int *const here = &residual[(embed_word)voxel * limbs];
     unsigned int any = 0u;
     for (unsigned int limb = 0u; limb < limbs; limb += 1u)
     {
@@ -67,7 +67,7 @@ PLATFORM_DEVICE_KERNEL(peaks_flag_kernel, const unsigned int *residual, unsigned
         {
             // an inside neighbor's index is below the volume's voxel count, which is below 2^32
             const unsigned int other = (unsigned int)((((beside[0] * extent[1]) + beside[1]) * extent[2]) + beside[2]);
-            const int order = peaks_order(&residual[(size_t)other * limbs], here, limbs);
+            const int order = peaks_order(&residual[(embed_word)other * limbs], here, limbs);
             peak = (unsigned int)((order < 0) || ((order == 0) && (other > voxel)));
         }
     }
@@ -89,7 +89,7 @@ PLATFORM_DEVICE_KERNEL(peaks_place_kernel, const unsigned int *residual, const u
     found[at] = voxel;
     for (unsigned int limb = 0u; limb < limbs; limb += 1u)
     {
-        levels[((size_t)at * limbs) + limb] = residual[((size_t)voxel * limbs) + limb];
+        levels[((embed_word)at * limbs) + limb] = residual[((embed_word)voxel * limbs) + limb];
     }
 }
 #endif
@@ -117,8 +117,8 @@ extern "C" unsigned long long peaks_bytes(unsigned int depth, unsigned int heigh
     const unsigned long long most = peaks_most(depth, height, width);
     // the scan of the flags gives its cells back before the call takes the cells of the points
     const unsigned long long scanned = platform_device_scanned_bytes(voxels, sizeof(unsigned int));
-    const unsigned long long points = platform_cell_bytes(most * sizeof(unsigned int)) +
-                                      platform_cell_bytes(most * limbs * sizeof(unsigned int));
+    const unsigned long long points =
+        platform_cell_bytes(most * sizeof(unsigned int)) + platform_cell_bytes(most * limbs * sizeof(unsigned int));
     return (2ULL * platform_cell_bytes(voxels * sizeof(unsigned int))) + ((scanned > points) ? scanned : points);
 }
 
@@ -138,9 +138,9 @@ extern "C" long peaks_find(const PeaksRequest *request)
     // The cells of the call last until it returns, and it gives them back there: the temporary tier of the device
     PeaksCells cells;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
-    int ok = platform_device_room_taken((size_t)voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
+    int ok = platform_device_room_taken((embed_word)voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                         (void **)&cells.flags) &&
-             platform_device_room_taken((size_t)voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
+             platform_device_room_taken((embed_word)voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                         (void **)&cells.ranks);
     // the voxel count is below 2^31, checked above. It narrows to unsigned int and to int exactly
     const unsigned int count = (unsigned int)voxels;
@@ -162,18 +162,17 @@ extern "C" long peaks_find(const PeaksRequest *request)
         return (ok == 0) ? PEAKS_ERROR : (long)found;
     }
     // the device counts the points before the call takes their cells, at that count
-    const size_t level_words = (size_t)found * request->limbs;
-    ok = (found == 0u) ||
-         (platform_device_room_taken((size_t)found * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                     (void **)&cells.found) &&
-          platform_device_room_taken(level_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                     (void **)&cells.levels));
+    const embed_word level_words = (embed_word)found * request->limbs;
+    ok = (found == 0u) || (platform_device_room_taken((embed_word)found * sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&cells.found) &&
+                           platform_device_room_taken(level_words * sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&cells.levels));
     if (ok && (found != 0u))
     {
         PLATFORM_DEVICE_LAUNCH(peaks_place_kernel, blocks, PEAKS_THREADS, 0u, request->device_residual, cells.flags,
                                cells.ranks, count, request->limbs, cells.found, cells.levels);
         ok = (platform_device_waited()) &&
-             (platform_device_crossed_out(request->voxels, cells.found, (size_t)found * sizeof(unsigned int))) &&
+             (platform_device_crossed_out(request->voxels, cells.found, (embed_word)found * sizeof(unsigned int))) &&
              (platform_device_crossed_out(request->levels, cells.levels, level_words * sizeof(unsigned int)));
     }
     peaks_cells_given(&cells);

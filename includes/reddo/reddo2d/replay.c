@@ -263,7 +263,7 @@ unsigned int reddo2d_replay_read(const Reddo2dReplayCfg *args)
         at = statement_line(text, length, at).next;
     }
     replay->lines = (answer == REDDO2D_READ) ? (Reddo2dReplayLine *)g_platform_guard->persistent_buf_alloc(
-                                                   ((size_t)lines + 1u) * sizeof(Reddo2dReplayLine), args->owner)
+                                                   ((embed_word)lines + 1u) * sizeof(Reddo2dReplayLine), args->owner)
                                              : NULL;
     answer = ((answer == REDDO2D_READ) && (replay->lines == NULL)) ? REDDO2D_NO_CELL : answer;
     answer = (answer == REDDO2D_READ) ? replay_lines_read(replay, text, length, first, args->line_out) : answer;

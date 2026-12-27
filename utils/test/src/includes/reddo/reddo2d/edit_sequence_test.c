@@ -73,7 +73,7 @@ static int put(const char *text, const char *name, Reddo2dSequence sequence, con
     VerbaLinea made = mmgr_line_over(whole, sizeof(whole));
     (void)mmgr_line_put_n(&made, text, from);
     (void)mmgr_line_put_n(&made, change, out.at);
-    (void)mmgr_line_put_n(&made, text + to, (size_t)length - to);
+    (void)mmgr_line_put_n(&made, text + to, (embed_word)length - to);
     (void)mmgr_line_finish(&made);
     pieces_carried(reddo2d_edit_sequence.put,
                    &(Reddo2dEditCfg){.skeleton_read = &s_skeleton,
@@ -84,7 +84,7 @@ static int put(const char *text, const char *name, Reddo2dSequence sequence, con
                                      .length = length,
                                      .owner = g_view_owner},
                    whole);
-    const size_t bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = CHECK_TEXT);
+    const embed_word bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = CHECK_TEXT);
     // the new text is under CHECK_TEXT
     return (made.at == bytes) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = whole, .other = expected, .bytes = bytes) == 0) &&

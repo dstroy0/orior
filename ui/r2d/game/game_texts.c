@@ -59,7 +59,7 @@ int game_texts_opened(const GameTextsCfg *args)
     {
         return 1;
     }
-    const size_t head = sizeof(R2D_TEXT_KEY_HEAD) - 1u;
+    const embed_word head = sizeof(R2D_TEXT_KEY_HEAD) - 1u;
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     char opened[NAME_MAX_LEN];

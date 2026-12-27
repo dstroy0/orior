@@ -256,7 +256,7 @@ embed_i64 py_round(double value)
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-void py_repr(double value, int dot_zero, char *text, size_t capacity)
+void py_repr(double value, int dot_zero, char *text, embed_word capacity)
 {
     if (arith_is_nan(value))
     {
@@ -320,7 +320,7 @@ void py_repr(double value, int dot_zero, char *text, size_t capacity)
     significant[0] = digits[negative];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = significant + 1, .src = digits + negative + 2,
                // Explicit cast takes the count of the digits after the point, from 0 to 16, as unsigned
-               .bytes = (precision > 1) ? (size_t)(precision - 1) : 0u);
+               .bytes = (precision > 1) ? (embed_word)(precision - 1) : 0u);
     VerbaLinea buffer_line = mmgr_line_over(text, capacity);
     mmgr_line_put(&buffer_line, negative ? "-" : "");
     if (exponent < 0)
@@ -332,7 +332,7 @@ void py_repr(double value, int dot_zero, char *text, size_t capacity)
             mmgr_line_ch(&buffer_line, '0');
         }
         // Explicit cast takes the count of the digits, from 1 to 17, as unsigned
-        (void)mmgr_line_put_n(&buffer_line, significant, (size_t)precision);
+        (void)mmgr_line_put_n(&buffer_line, significant, (embed_word)precision);
     }
     else
     {
@@ -346,7 +346,7 @@ void py_repr(double value, int dot_zero, char *text, size_t capacity)
         {
             mmgr_line_ch(&buffer_line, '.');
             // Explicit cast takes the count of the digits after the point, from 1 to 16, as unsigned
-            (void)mmgr_line_put_n(&buffer_line, significant + exponent + 1, (size_t)(precision - 1 - exponent));
+            (void)mmgr_line_put_n(&buffer_line, significant + exponent + 1, (embed_word)(precision - 1 - exponent));
         }
         else if (dot_zero)
         {
@@ -363,7 +363,7 @@ void py_repr(double value, int dot_zero, char *text, size_t capacity)
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-void complex_repr(Complex value, char *text, size_t capacity)
+void complex_repr(Complex value, char *text, embed_word capacity)
 {
     char re[64];
     char im[64];
@@ -509,10 +509,10 @@ double sum_value(const Sum *sum)
  * @param[in]  count The most values that the list holds.
  * @param[in]  tier  The tier of the cell: temporary where the call that fills it gives it back, else persistent.
  */
-void doubles_taken(Doubles *list, size_t count, int tier)
+void doubles_taken(Doubles *list, embed_word count, int tier)
 {
-    list->values = (double *)map_memory(
-        platform_cell_taken((count + 1u) * sizeof(double), platform_place_g_program_owner, tier));
+    list->values =
+        (double *)map_memory(platform_cell_taken((count + 1u) * sizeof(double), platform_place_g_program_owner, tier));
     list->count = 0u;
     list->capacity = count;
 }
@@ -524,7 +524,7 @@ void doubles_taken(Doubles *list, size_t count, int tier)
  * @param[out] gathered The gather [BORROWS].
  * @param[in]  element  The bytes of one value.
  */
-void gathered_begun(PlatformArray *gathered, size_t element)
+void gathered_begun(PlatformArray *gathered, embed_word element)
 {
     platform_array_begun(gathered, element, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
 }
@@ -551,14 +551,14 @@ void gathered_put(PlatformArray *gathered, const void *value)
  * @param[in]     tier     The tier of the cell.
  * @return                 The cell [RETURNS OWNERSHIP].
  */
-void *gathered_taken(PlatformArray *gathered, size_t *count, int tier)
+void *gathered_taken(PlatformArray *gathered, embed_word *count, int tier)
 {
     // The count and the bytes of a gather fit the memory of the machine, because the gather holds them.
-    const size_t values = (size_t)gathered->count;
-    const size_t element = (size_t)gathered->element;
-    unsigned char *const cell = (unsigned char *)map_memory(
-        platform_cell_taken((values + 1u) * element, platform_place_g_program_owner, tier));
-    for (size_t at = 0u; at < values; at += 1u)
+    const embed_word values = (embed_word)gathered->count;
+    const embed_word element = (embed_word)gathered->element;
+    unsigned char *const cell =
+        (unsigned char *)map_memory(platform_cell_taken((values + 1u) * element, platform_place_g_program_owner, tier));
+    for (embed_word at = 0u; at < values; at += 1u)
     {
         if (platform_array_read(gathered, at, &cell[at * element]) == 0)
         {
@@ -580,7 +580,7 @@ void *gathered_taken(PlatformArray *gathered, size_t *count, int tier)
 void doubles_gathered(PlatformArray *gathered, Doubles *list, int tier)
 {
     // The count of a gather fits the memory of the machine, because the gather holds it.
-    doubles_taken(list, (size_t)gathered->count, tier);
+    doubles_taken(list, (embed_word)gathered->count, tier);
     for (unsigned long long at = 0ULL; at < gathered->count; at += 1ULL)
     {
         if (platform_array_read(gathered, at, &list->values[at]) == 0)
@@ -588,7 +588,7 @@ void doubles_gathered(PlatformArray *gathered, Doubles *list, int tier)
             zeta_stop("the gather of doubles did not read");
         }
     }
-    list->count = (size_t)gathered->count;
+    list->count = (embed_word)gathered->count;
     platform_array_ended(gathered);
 }
 
@@ -644,7 +644,7 @@ void doubles_sort(Doubles *list)
  * @param[in] count  How many.
  * @return           The copy [OWNS].
  */
-double *sorted_copy(const double *values, size_t count)
+double *sorted_copy(const double *values, embed_word count)
 {
     // The copy lasts past this call until the caller gives it back. No call below the caller holds that life: the
     // persistent tier
@@ -678,7 +678,7 @@ double *sorted_copy(const double *values, size_t count)
  * @param[in] at     The place.
  * @return           The value.
  */
-double sorted_at(const double *values, size_t count, size_t at)
+double sorted_at(const double *values, embed_word count, embed_word at)
 {
     double *const copy = sorted_copy(values, count);
     const double result = copy[at];
@@ -687,31 +687,31 @@ double sorted_at(const double *values, size_t count, size_t at)
 }
 
 /** @brief The value at the middle of the sorted values, or 0 where there are none, as median of the Python. */
-static double median_of(const double *values, size_t count)
+static double median_of(const double *values, embed_word count)
 {
     return (count == 0u) ? 0.0 : sorted_at(values, count, count / 2u);
 }
 
 /** @brief The ninety-fifth percentile of values, or 1 where there are none. */
-static double ninety_fifth(const double *values, size_t count)
+static double ninety_fifth(const double *values, embed_word count)
 {
     if (count == 0u)
     {
         return 1.0;
     }
-    const size_t at = (((95u * count) / 100u) < (count - 1u)) ? ((95u * count) / 100u) : (count - 1u);
+    const embed_word at = (((95u * count) / 100u) < (count - 1u)) ? ((95u * count) / 100u) : (count - 1u);
     return sorted_at(values, count, at);
 }
 
 /** @brief The place int(fraction * (count - 1)) of a sorted list, as the quantiles of the Python take it. */
-size_t quantile_at(double fraction, size_t count)
+embed_word quantile_at(double fraction, embed_word count)
 {
     // The product is a place in the list, below its count.
-    return (size_t)(fraction * (double)(count - 1u));
+    return (embed_word)(fraction * (double)(count - 1u));
 }
 
 /** @brief Sorts a list of doubles in place, and returns the value at a place. */
-double sorted_place(Doubles *values, size_t at)
+double sorted_place(Doubles *values, embed_word at)
 {
     doubles_sort(values);
     return values->values[at];
@@ -724,10 +724,10 @@ double sorted_place(Doubles *values, size_t at)
  * @param[in]  count The most places that the list holds.
  * @param[in]  tier  The tier of the cell: temporary where the call that fills it gives it back, else persistent.
  */
-void places_taken(Places *list, size_t count, int tier)
+void places_taken(Places *list, embed_word count, int tier)
 {
-    list->values = (size_t *)map_memory(
-        platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, tier));
+    list->values = (embed_word *)map_memory(
+        platform_cell_taken((count + 1u) * sizeof(embed_word), platform_place_g_program_owner, tier));
     list->count = 0u;
     list->capacity = count;
 }
@@ -738,7 +738,7 @@ void places_taken(Places *list, size_t count, int tier)
  * @param[in,out] list  The list [BORROWS].
  * @param[in]     value The place.
  */
-void places_push(Places *list, size_t value)
+void places_push(Places *list, embed_word value)
 {
     if (list->count >= list->capacity)
     {
@@ -803,15 +803,15 @@ static double hex_double(const char *text)
  * @param[out]    words The words [BORROWS]. 16 of them at most.
  * @return              How many.
  */
-static size_t words_of(char *line, char *words[16])
+static embed_word words_of(char *line, char *words[16])
 {
-    size_t found = 0u;
+    embed_word found = 0u;
     char *cursor = line;
     while ((*cursor != '\0') && (found < 16u))
     {
         // the blanks before the word, each written over with a terminator
-        const size_t blanks = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = cursor,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \r\n");
+        const embed_word blanks = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = cursor,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \r\n");
         EMBED_CALL(memor.set, MemoriaCfg, .dst = cursor, .bytes = blanks, .val = 0);
         cursor += blanks;
         if (*cursor == '\0')
@@ -835,8 +835,8 @@ static size_t words_of(char *line, char *words[16])
  */
 static void read_listing(const char *path, int listing, Listing *out)
 {
-    size_t size = 0u;
-    size_t capacity = 0u;
+    embed_word size = 0u;
+    embed_word capacity = 0u;
     char *const text = turing_listing_read(path, &size, &capacity);
     // The points last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier. The read counts them before they fill
@@ -844,7 +844,7 @@ static void read_listing(const char *path, int listing, Listing *out)
                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     out->count = 0u;
     out->shift = 0;
-    size_t at = 0u;
+    embed_word at = 0u;
     for (char *line = turing_listing_line(text, size, &at); line != NULL; line = turing_listing_line(text, size, &at))
     {
         const int twist = EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -855,7 +855,7 @@ static void read_listing(const char *path, int listing, Listing *out)
             continue;
         }
         char *words[16];
-        const size_t found = words_of(line, words);
+        const embed_word found = words_of(line, words);
         if (twist)
         {
             out->shift =
@@ -907,9 +907,8 @@ embed_i64 run_listed(const char *binary, const TuringConstants *constants, embed
                      Listing *out)
 {
     platform_line_flushed();
-    TuringCell *const cell =
-        (TuringCell *)map_memory(platform_cell_taken(sizeof(TuringCell), platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY));
+    TuringCell *const cell = (TuringCell *)map_memory(
+        platform_cell_taken(sizeof(TuringCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger bound;
     turing_run_cell(binary, constants, nu, bits, TURING_TRANSFORM, 0, listing, cell, &bound);
     read_listing(cell->path, listing, out);
@@ -941,13 +940,13 @@ embed_i64 coarse_step(embed_i64 bits, double rate, double rise)
  * @param[in] count The fine points.
  * @return          The values [OWNS].
  */
-double *squares_of(embed_i64 nu, size_t count)
+double *squares_of(embed_i64 nu, embed_word count)
 {
     // The squares last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     double *const values = (double *)map_memory(
         platform_cell_taken((count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    for (size_t lane_index = 0u; lane_index < count; lane_index += 1u)
+    for (embed_word lane_index = 0u; lane_index < count; lane_index += 1u)
     {
         // The numerator stays below 2^53, and the quotient rounds once.
         const double part = (double)((embed_i64)lane_index * ((2 * nu) + 1)) / (double)count;
@@ -966,13 +965,13 @@ double *squares_of(embed_i64 nu, size_t count)
  * @param[out] zeros     The changes [BORROWS].
  * @param[out] certified The certified points [BORROWS], or NULL.
  */
-void zeros_of(const MapPoint *points, size_t count, Zeros *zeros, Places *certified)
+void zeros_of(const MapPoint *points, embed_word count, Zeros *zeros, Places *certified)
 {
     Places retained = {NULL, 0u, 0u};
     // The certified points are some of the points. They go to the caller where it asks for them: the persistent tier,
     // as no call below the caller holds that life. Else this call gives them back: the temporary tier
     places_taken(&retained, count, (certified != NULL) ? PLATFORM_TIER_PERSISTENT : PLATFORM_TIER_TEMPORARY);
-    for (size_t lane_index = 0u; lane_index < count; lane_index += 1u)
+    for (embed_word lane_index = 0u; lane_index < count; lane_index += 1u)
     {
         if (points[lane_index].sign != 0)
         {
@@ -984,7 +983,7 @@ void zeros_of(const MapPoint *points, size_t count, Zeros *zeros, Places *certif
     zeros->values = (Zero *)map_memory(platform_cell_taken((retained.count + 1u) * sizeof(Zero),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     zeros->count = 0u;
-    for (size_t at = 0u; (at + 1u) < retained.count; at += 1u)
+    for (embed_word at = 0u; (at + 1u) < retained.count; at += 1u)
     {
         if (points[retained.values[at]].sign != points[retained.values[at + 1u]].sign)
         {
@@ -1004,11 +1003,11 @@ void zeros_of(const MapPoint *points, size_t count, Zeros *zeros, Places *certif
 }
 
 /** @brief How many sign changes the points hold. */
-size_t zero_count(const MapPoint *points, size_t count)
+embed_word zero_count(const MapPoint *points, embed_word count)
 {
     Zeros zeros = {NULL, 0u};
     zeros_of(points, count, &zeros, NULL);
-    const size_t found = zeros.count;
+    const embed_word found = zeros.count;
     platform_cell_released(zeros.values, platform_place_g_program_owner);
     return found;
 }
@@ -1017,7 +1016,7 @@ size_t zero_count(const MapPoint *points, size_t count)
 typedef struct
 {
     embed_i64 size; /**< The gap. */
-    size_t at;      /**< Its place. */
+    embed_word at;  /**< Its place. */
 } Gap;
 
 /** @brief The order of two gaps: by size, then by place, as the stable sort of Python keeps them. */
@@ -1043,8 +1042,8 @@ static int gap_order(const void *left, const void *right)
  * @param[out] misses       The misses [BORROWS].
  * @note In each step, the code pairs the zeros past those the coarse signs show, the nearest gaps first.
  */
-static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size_t *places, const MapPoint *fine,
-                         size_t fine_count, Misses *misses)
+static void hidden_pairs(const MapPoint *coarse, embed_word coarse_count, const embed_word *places,
+                         const MapPoint *fine, embed_word fine_count, Misses *misses)
 {
     Zeros fine_zeros = {NULL, 0u};
     zeros_of(fine, fine_count, &fine_zeros, NULL);
@@ -1060,18 +1059,18 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
     misses->count = 0u;
     Zero *const inside = (Zero *)map_memory(platform_cell_taken(
         (fine_zeros.count + 1u) * sizeof(Zero), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    Gap *const gaps = (Gap *)map_memory(platform_cell_taken(
-        (fine_zeros.count + 1u) * sizeof(Gap), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    Gap *const gaps = (Gap *)map_memory(platform_cell_taken((fine_zeros.count + 1u) * sizeof(Gap),
+                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned char *const taken = (unsigned char *)map_memory(
         platform_cell_cleared(fine_zeros.count + 2u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t at = 0u;
-    for (size_t pair = 0u; (pair + 1u) < certified.count; pair += 1u)
+    embed_word at = 0u;
+    for (embed_word pair = 0u; (pair + 1u) < certified.count; pair += 1u)
     {
-        const size_t start = certified.values[pair];
-        const size_t finish = certified.values[pair + 1u];
-        const size_t low = places[start];
-        const size_t high = places[finish];
-        size_t inside_count = 0u;
+        const embed_word start = certified.values[pair];
+        const embed_word finish = certified.values[pair + 1u];
+        const embed_word low = places[start];
+        const embed_word high = places[finish];
+        embed_word inside_count = 0u;
         while ((at < fine_zeros.count) && (fine_zeros.values[at].after <= high))
         {
             if (fine_zeros.values[at].before >= low)
@@ -1088,7 +1087,7 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
         {
             continue;
         }
-        for (size_t gap = 0u; (gap + 1u) < inside_count; gap += 1u)
+        for (embed_word gap = 0u; (gap + 1u) < inside_count; gap += 1u)
         {
             // The lanes are below 2^63.
             gaps[gap].size = (embed_i64)inside[gap + 1u].before - (embed_i64)inside[gap].before;
@@ -1109,9 +1108,9 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
         }
         EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = inside_count + 1u, .val = 0);
         embed_i64 taken_count = 0;
-        for (size_t gap = 0u; gap < (inside_count - 1u); gap += 1u)
+        for (embed_word gap = 0u; gap < (inside_count - 1u); gap += 1u)
         {
-            const size_t first = gaps[gap].at;
+            const embed_word first = gaps[gap].at;
             if ((taken_count / 2) >= (extra / 2))
             {
                 break;
@@ -1152,12 +1151,12 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
  * @param[in]  lift         The fine steps a coarse step.
  * @param[out] misses       The misses [BORROWS].
  */
-static void misses_of(const MapPoint *coarse, size_t coarse_count, const MapPoint *fine, size_t fine_count, size_t lift,
-                      Misses *misses)
+static void misses_of(const MapPoint *coarse, embed_word coarse_count, const MapPoint *fine, embed_word fine_count,
+                      embed_word lift, Misses *misses)
 {
-    size_t *const places = (size_t *)map_memory(platform_cell_taken(
-        (coarse_count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < coarse_count; at += 1u)
+    embed_word *const places = (embed_word *)map_memory(platform_cell_taken(
+        (coarse_count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (embed_word at = 0u; at < coarse_count; at += 1u)
     {
         places[at] = at * lift;
     }
@@ -1173,11 +1172,11 @@ static void misses_of(const MapPoint *coarse, size_t coarse_count, const MapPoin
  * @param[in]  fine_count How many.
  * @param[out] misses     The misses [BORROWS].
  */
-void misses_on(const Places *places, const MapPoint *fine, size_t fine_count, Misses *misses)
+void misses_on(const Places *places, const MapPoint *fine, embed_word fine_count, Misses *misses)
 {
     MapPoint *const coarse = (MapPoint *)map_memory(platform_cell_taken(
         (places->count + 1u) * sizeof(MapPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < places->count; at += 1u)
+    for (embed_word at = 0u; at < places->count; at += 1u)
     {
         coarse[at] = fine[places->values[at]];
     }
@@ -1192,10 +1191,10 @@ void misses_on(const Places *places, const MapPoint *fine, size_t fine_count, Mi
  * @param[in] miss The miss [BORROWS].
  * @return         The point.
  */
-size_t dip_of(const MapPoint *fine, const Miss *miss)
+embed_word dip_of(const MapPoint *fine, const Miss *miss)
 {
-    size_t dip = miss->first.after;
-    for (size_t lane_index = miss->first.after; lane_index <= miss->second.before; lane_index += 1u)
+    embed_word dip = miss->first.after;
+    for (embed_word lane_index = miss->first.after; lane_index <= miss->second.before; lane_index += 1u)
     {
         if (arith_abs(fine[lane_index].z) > arith_abs(fine[dip].z))
         {
@@ -1269,10 +1268,10 @@ static double placed_field(const Placed *placed, PlacedField field)
 void placements_gathered(PlatformArray *gathered, Placements *list, int tier)
 {
     // The count of a gather fits the memory of the machine, because the gather holds it.
-    const size_t count = (size_t)gathered->count;
-    list->values = (Placed *)map_memory(
-        platform_cell_taken((count + 1u) * sizeof(Placed), platform_place_g_program_owner, tier));
-    for (size_t at = 0u; at < count; at += 1u)
+    const embed_word count = (embed_word)gathered->count;
+    list->values =
+        (Placed *)map_memory(platform_cell_taken((count + 1u) * sizeof(Placed), platform_place_g_program_owner, tier));
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         if (platform_array_read(gathered, at, &list->values[at]) == 0)
         {
@@ -1287,7 +1286,7 @@ void placements_gathered(PlatformArray *gathered, Placements *list, int tier)
 /** @brief Frees the curves and the array of a list of placed misses. */
 void placements_free(Placements *list)
 {
-    for (size_t at = 0u; at < list->count; at += 1u)
+    for (embed_word at = 0u; at < list->count; at += 1u)
     {
         platform_cell_released(list->values[at].curve, platform_place_g_program_owner);
     }
@@ -1312,7 +1311,7 @@ static void field_values(const Placements *misses, PlacedField field, Doubles *o
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     out->count = misses->count;
     out->capacity = misses->count + 1u;
-    for (size_t at = 0u; at < misses->count; at += 1u)
+    for (embed_word at = 0u; at < misses->count; at += 1u)
     {
         out->values[at] = placed_field(&misses->values[at], field);
     }
@@ -1357,7 +1356,7 @@ typedef struct
  * @param[in]  start  The point.
  * @param[out] frame  The frame [BORROWS].
  */
-static void frame_at(const MapPoint *coarse, size_t start, Frame *frame)
+static void frame_at(const MapPoint *coarse, embed_word start, Frame *frame)
 {
     frame->center = coarse[start].w;
     const Complex behind = (start > 0u) ? coarse[start - 1u].w : frame->center;
@@ -1414,16 +1413,16 @@ static Complex track_of(const Frame *frame, double step_place)
  * @note It also gives the radius, the spin and the speed. Last, it gives the curve of fine points across the step in
  *       the frame of the center. The height of that curve is the change in Z toward zero.
  */
-static void place(embed_i64 nu, const MapPoint *coarse, const MapPoint *fine, const Miss *miss, size_t lift,
+static void place(embed_i64 nu, const MapPoint *coarse, const MapPoint *fine, const Miss *miss, embed_word lift,
                   Placed *placed)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = placed, .bytes = sizeof(*placed), .val = 0);
-    const size_t start = miss->start;
-    const size_t finish = miss->finish;
+    const embed_word start = miss->start;
+    const embed_word finish = miss->finish;
     Frame frame;
     frame_at(coarse, start, &frame);
     const embed_i64 toward = (coarse[start].sign > 0) ? -1 : 1;
-    const size_t dip = dip_of(fine, miss);
+    const embed_word dip = dip_of(fine, miss);
     // The lanes are below 2^53, exact as doubles.
     const double step_place = (double)((embed_i64)dip - (embed_i64)(start * lift)) / (double)lift;
     const Complex track = track_of(&frame, step_place);
@@ -1436,7 +1435,7 @@ static void place(embed_i64 nu, const MapPoint *coarse, const MapPoint *fine, co
     double turned = 0.0;
     int has_prior = 0;
     Complex prior = cx(0.0, 0.0);
-    for (size_t lane_index = start * lift; lane_index < (finish * lift); lane_index += 1u)
+    for (embed_word lane_index = start * lift; lane_index < (finish * lift); lane_index += 1u)
     {
         const Complex tangent = c_sub(fine[lane_index + 1u].w, fine[lane_index].w);
         if (has_prior && (c_abs(prior) > 0.0) && (c_abs(tangent) > 0.0))
@@ -1451,7 +1450,7 @@ static void place(embed_i64 nu, const MapPoint *coarse, const MapPoint *fine, co
     // persistent tier
     placed->curve = (double (*)[3])map_memory(platform_cell_taken(
         placed->curve_count * sizeof(double[3]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    for (size_t lane_index = start * lift; lane_index <= (finish * lift); lane_index += 1u)
+    for (embed_word lane_index = start * lift; lane_index <= (finish * lift); lane_index += 1u)
     {
         const Complex shifted = in_frame(&frame, c_sub(fine[lane_index].w, frame.center));
         const Complex scaled = c_over(shifted, frame.radius);
@@ -1492,10 +1491,10 @@ static void place(embed_i64 nu, const MapPoint *coarse, const MapPoint *fine, co
 void place_on(embed_i64 nu, const Places *places, const MapPoint *fine, const Miss *miss, Placed *placed)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = placed, .bytes = sizeof(*placed), .val = 0);
-    const size_t start = miss->start;
+    const embed_word start = miss->start;
     MapPoint window[3];
-    const size_t first = (start > 1u) ? (start - 2u) : 0u;
-    for (size_t at = first; at <= start; at += 1u)
+    const embed_word first = (start > 1u) ? (start - 2u) : 0u;
+    for (embed_word at = first; at <= start; at += 1u)
     {
         window[at - first] = fine[places->values[at]];
     }
@@ -1505,7 +1504,7 @@ void place_on(embed_i64 nu, const Places *places, const MapPoint *fine, const Mi
     const embed_i64 step_size = (start > 0u)
                                     ? ((embed_i64)places->values[start] - (embed_i64)places->values[start - 1u])
                                     : ((embed_i64)places->values[start + 1u] - (embed_i64)places->values[start]);
-    const size_t dip = dip_of(fine, miss);
+    const embed_word dip = dip_of(fine, miss);
     const double step_place =
         (step_size != 0) ? ((double)((embed_i64)dip - (embed_i64)places->values[start]) / (double)step_size) : 0.0;
     const Complex track = track_of(&frame, step_place);
@@ -1532,7 +1531,8 @@ void place_on(embed_i64 nu, const Places *places, const MapPoint *fine, const Mi
  */
 static void join_path(char path[PATH_BYTES], const char *folder, const char *name)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = folder, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = folder, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int ends = (length > 0u) && ((folder[length - 1u] == '/') || (folder[length - 1u] == '\\'));
     {
         VerbaLinea buffer_line = mmgr_line_over(path, PATH_BYTES);
@@ -1560,7 +1560,7 @@ static void write_misses(const Placements *misses, const char *path)
         "nu\tdip_s\tu\tangle\tradii\tunits\tresidual_angle\tresidual_radii\tresidual_steps\tradius\tspin\tseen_turn\t"
         "true_turn\tspeed\tdip_radius\n",
         handle);
-    for (size_t at = 0u; at < misses->count; at += 1u)
+    for (embed_word at = 0u; at < misses->count; at += 1u)
     {
         const Placed *const miss = &misses->values[at];
         const double fields[13] = {miss->step_place,     miss->angle,          miss->radii,          miss->units,
@@ -1594,7 +1594,7 @@ static void write_misses(const Placements *misses, const char *path)
  */
 static void summary(const Placements *misses, const Doubles *radii)
 {
-    const size_t count = radii->count;
+    const embed_word count = radii->count;
     double *const ordered = sorted_copy(radii->values, count);
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -1628,8 +1628,8 @@ static void summary(const Placements *misses, const Doubles *radii)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    size_t small_count = 0u;
-    for (size_t at = 0u; at < taken.count; at += 1u)
+    embed_word small_count = 0u;
+    for (embed_word at = 0u; at < taken.count; at += 1u)
     {
         small_count += (taken.values[at] <= tenth) ? 1u : 0u;
     }
@@ -1650,7 +1650,7 @@ static void summary(const Placements *misses, const Doubles *radii)
     for (int which = 0; which < 2; which += 1)
     {
         embed_i64 sectors[8] = {0};
-        for (size_t at = 0u; at < misses->count; at += 1u)
+        for (embed_word at = 0u; at < misses->count; at += 1u)
         {
             // The sector of a direction from 0 to 360 is a whole number from 0 to 8.
             const embed_i64 sector = (embed_i64)py_floordiv(placed_field(&misses->values[at], fields[which]), 45.0);
@@ -1765,7 +1765,7 @@ static void figure_write(Figure *figure, const char *path)
  * @param[in]  value    The value.
  * @param[in]  top      The top.
  */
-static void shade(char *text, size_t capacity, double value, double top)
+static void shade(char *text, embed_word capacity, double value, double top)
 {
     double share = 0.0;
     if (top > 0.0)
@@ -1868,7 +1868,7 @@ static void polar(Figure *out, int panel_left, int panel_top, const Placements *
             mmgr_line_ch(&out->line, '\n');
         }
     }
-    for (size_t at = 0u; at < misses->count; at += 1u)
+    for (embed_word at = 0u; at < misses->count; at += 1u)
     {
         const Placed *const miss = &misses->values[at];
         const double turn = radians(placed_field(miss, angle));
@@ -2015,14 +2015,14 @@ static void draw(const Placements *misses, const Doubles *radii, const char *fol
                    "turn over the last step, radians", "distance from the arc, radii");
     double spin_low = (misses->count > 0u) ? misses->values[0].spin : 0.0;
     double spin_high = spin_low;
-    for (size_t at = 1u; at < misses->count; at += 1u)
+    for (embed_word at = 1u; at < misses->count; at += 1u)
     {
         spin_low = (misses->values[at].spin < spin_low) ? misses->values[at].spin : spin_low;
         spin_high = (misses->values[at].spin > spin_high) ? misses->values[at].spin : spin_high;
     }
     double reach = field_ninety_fifth(misses, FIELD_RESIDUAL_RADII);
     reach = (reach != 0.0) ? reach : 1.0;
-    for (size_t at = 0u; at < misses->count; at += 1u)
+    for (embed_word at = 0u; at < misses->count; at += 1u)
     {
         const Placed *const miss = &misses->values[at];
         const double span = ((spin_high - spin_low) != 0.0) ? (spin_high - spin_low) : 1.0;
@@ -2061,7 +2061,7 @@ static void draw(const Placements *misses, const Doubles *radii, const char *fol
             field_values(misses, (series == 1) ? FIELD_RADIUS : FIELD_DIP_RADIUS, &values);
         }
         embed_i64 bins[40] = {0};
-        for (size_t at = 0u; at < values.count; at += 1u)
+        for (embed_word at = 0u; at < values.count; at += 1u)
         {
             if (values.values[at] < limit)
             {
@@ -2132,17 +2132,16 @@ static void draw(const Placements *misses, const Doubles *radii, const char *fol
         mmgr_line_put(&out.line, "\" font-size=\"13\">each miss's curve over and under the center's plane</text>");
         mmgr_line_ch(&out.line, '\n');
     }
-    const size_t displayed = (misses->count < 200u) ? misses->count : 200u;
+    const embed_word displayed = (misses->count < 200u) ? misses->count : 200u;
     double span = 0.0;
     int any = 0;
-    double *const heights =
-        (double *)map_memory(platform_cell_taken((displayed + 1u) * sizeof(double), platform_place_g_program_owner,
-                                                 PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < displayed; at += 1u)
+    double *const heights = (double *)map_memory(platform_cell_taken(
+        (displayed + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (embed_word at = 0u; at < displayed; at += 1u)
     {
         const Placed *const miss = &misses->values[at];
         double height = 0.0;
-        for (size_t row = 0u; row < miss->curve_count; row += 1u)
+        for (embed_word row = 0u; row < miss->curve_count; row += 1u)
         {
             double size = arith_abs(miss->curve[row][0]);
             size = (arith_abs(miss->curve[row][1]) > size) ? arith_abs(miss->curve[row][1]) : size;
@@ -2186,12 +2185,12 @@ static void draw(const Placements *misses, const Doubles *radii, const char *fol
         mmgr_line_ch(&out.line, '\n');
     }
     platform_text_ended(&plane);
-    for (size_t at = 0u; at < displayed; at += 1u)
+    for (embed_word at = 0u; at < displayed; at += 1u)
     {
         const Placed *const miss = &misses->values[at];
         Points points;
         platform_text_begun(&points, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        for (size_t row = 0u; row < miss->curve_count; row += 1u)
+        for (embed_word row = 0u; row < miss->curve_count; row += 1u)
         {
             points_spaced(&points);
             mmgr_line_fixed(&points.line,
@@ -2255,8 +2254,8 @@ static void make_folder(const char *path)
         (void)mmgr_line_finish(&buffer_line);
     }
     // each separator after the first byte, reached from the one before it
-    for (size_t at = 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &partial[1],
-                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/\\");
+    for (embed_word at = 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &partial[1],
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/\\");
          partial[at] != '\0'; at += 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &partial[at + 1u],
                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/\\"))
     {
@@ -2306,7 +2305,7 @@ static void write_column(const Doubles *values, const char *path)
     {
         zeta_stop("cannot write a column");
     }
-    for (size_t at = 0u; at < values->count; at += 1u)
+    for (embed_word at = 0u; at < values->count; at += 1u)
     {
         mmgr_line_put(platform_file_line(handle), (at > 0u) ? "\n" : "");
         mmgr_line_fixed(platform_file_line(handle), (double)(values->values[at]), 6u, 0u, EMBED_FALSE);
@@ -2316,9 +2315,9 @@ static void write_column(const Doubles *values, const char *path)
 }
 
 /** @brief The turn of the heading over the last step at each coarse point past the second, into a gather. */
-static void turns_of(const MapPoint *coarse, size_t count, int size, PlatformArray *turns)
+static void turns_of(const MapPoint *coarse, embed_word count, int size, PlatformArray *turns)
 {
-    for (size_t at = 2u; at < count; at += 1u)
+    for (embed_word at = 2u; at < count; at += 1u)
     {
         const Complex heading = c_sub(coarse[at].w, coarse[at - 1u].w);
         const Complex last = c_sub(coarse[at - 1u].w, coarse[at - 2u].w);
@@ -2350,7 +2349,7 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
     TuringConstants constants;
     turing_constants(&constants);
     // The lift is 2 to the difference of two small counts of bits.
-    const size_t lift = (size_t)1u << (unsigned)(fine_p - coarse_bits);
+    const embed_word lift = (embed_word)1u << (unsigned)(fine_p - coarse_bits);
     PlatformArray misses_gathered;
     PlatformArray radii_gathered;
     PlatformArray spins_gathered;
@@ -2364,7 +2363,7 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
         Listing fine;
         failed += run_listed(binary, &constants, nu, coarse_bits, 1, &coarse);
         failed += run_listed(binary, &constants, nu, fine_p, 1, &fine);
-        for (size_t at = 0u; at < coarse.count; at += 1u)
+        for (embed_word at = 0u; at < coarse.count; at += 1u)
         {
             const double radius = c_abs(coarse.points[at].w);
             gathered_put(&radii_gathered, &radius);
@@ -2372,7 +2371,7 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
         turns_of(coarse.points, coarse.count, 0, &spins_gathered);
         Misses found;
         misses_of(coarse.points, coarse.count, fine.points, fine.count, lift, &found);
-        for (size_t at = 0u; at < found.count; at += 1u)
+        for (embed_word at = 0u; at < found.count; at += 1u)
         {
             Placed placed;
             place(nu, coarse.points, fine.points, &found.values[at], lift, &placed);
@@ -2411,8 +2410,8 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
         const double top = ordered[(9u * spins.count) / 10u];
         Doubles miss_spins = {NULL, 0u, 0u};
         field_values(&misses, FIELD_SPIN, &miss_spins);
-        size_t in_top = 0u;
-        for (size_t at = 0u; at < misses.count; at += 1u)
+        embed_word in_top = 0u;
+        for (embed_word at = 0u; at < misses.count; at += 1u)
         {
             in_top += (misses.values[at].spin >= top) ? 1u : 0u;
         }
@@ -2432,14 +2431,14 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
         }
         platform_cell_released(miss_spins.values, platform_place_g_program_owner);
         const double sixth = PI_DOUBLE / 3.0;
-        size_t steps_past = 0u;
-        for (size_t at = 0u; at < spins.count; at += 1u)
+        embed_word steps_past = 0u;
+        for (embed_word at = 0u; at < spins.count; at += 1u)
         {
             steps_past += (arith_abs(spins.values[at]) > sixth) ? 1u : 0u;
         }
-        size_t seen_past = 0u;
-        size_t true_past = 0u;
-        for (size_t at = 0u; at < misses.count; at += 1u)
+        embed_word seen_past = 0u;
+        embed_word true_past = 0u;
+        for (embed_word at = 0u; at < misses.count; at += 1u)
         {
             seen_past += (arith_abs(misses.values[at].seen_turn) > sixth) ? 1u : 0u;
             true_past += (arith_abs(misses.values[at].true_turn) > sixth) ? 1u : 0u;
@@ -2462,10 +2461,9 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        double *const own = (double *)map_memory(
-            platform_cell_taken((misses.count + 1u) * sizeof(double), platform_place_g_program_owner,
-                                PLATFORM_TIER_TEMPORARY));
-        for (size_t at = 0u; at < misses.count; at += 1u)
+        double *const own = (double *)map_memory(platform_cell_taken(
+            (misses.count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        for (embed_word at = 0u; at < misses.count; at += 1u)
         {
             own[at] = arith_abs(misses.values[at].true_turn);
         }
@@ -2482,14 +2480,14 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
                              .count = misses.count, .order = double_order);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
-        const size_t tenth = misses.count / 10u;
-        const size_t stride = (tenth > 1u) ? tenth : 1u;
+        const embed_word tenth = misses.count / 10u;
+        const embed_word stride = (tenth > 1u) ? tenth : 1u;
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  the tip's own turn across a miss's step: deciles [");
             platform_line_out_ended();
         }
-        for (size_t at = tenth; at < misses.count; at += stride)
+        for (embed_word at = tenth; at < misses.count; at += stride)
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, (at > tenth) ? ", " : "");
@@ -2585,12 +2583,11 @@ static void fold_cells(const char *binary, const TuringConstants *constants, emb
         Listing fine;
         fold->failed += run_listed(binary, constants, at, fine_p, 1, &fine);
         // The step is a small positive count.
-        const size_t lift = (size_t)step;
-        const size_t coarse_count = (fine.count + lift - 1u) / lift;
-        MapPoint *const coarse = (MapPoint *)map_memory(
-            platform_cell_taken((coarse_count + 1u) * sizeof(MapPoint), platform_place_g_program_owner,
-                                PLATFORM_TIER_TEMPORARY));
-        for (size_t point = 0u; point < coarse_count; point += 1u)
+        const embed_word lift = (embed_word)step;
+        const embed_word coarse_count = (fine.count + lift - 1u) / lift;
+        MapPoint *const coarse = (MapPoint *)map_memory(platform_cell_taken(
+            (coarse_count + 1u) * sizeof(MapPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        for (embed_word point = 0u; point < coarse_count; point += 1u)
         {
             coarse[point] = fine.points[point * lift];
         }
@@ -2598,7 +2595,7 @@ static void fold_cells(const char *binary, const TuringConstants *constants, emb
         fold->zeros += (embed_i64)zero_count(fine.points, fine.count);
         // The bits of a lattice are a small count.
         sum_add(&rates, arith_ldexp(1.0, (int)fine_p) / ((double)step * rise));
-        for (size_t point = 0u; point < coarse_count; point += 1u)
+        for (embed_word point = 0u; point < coarse_count; point += 1u)
         {
             const double radius = c_abs(coarse[point].w);
             gathered_put(&radii_gathered, &radius);
@@ -2606,7 +2603,7 @@ static void fold_cells(const char *binary, const TuringConstants *constants, emb
         turns_of(coarse, coarse_count, 1, &turns_gathered);
         Misses found;
         misses_of(coarse, coarse_count, fine.points, fine.count, lift, &found);
-        for (size_t miss = 0u; miss < found.count; miss += 1u)
+        for (embed_word miss = 0u; miss < found.count; miss += 1u)
         {
             Placed placed;
             place(at, coarse, fine.points, &found.values[miss], lift, &placed);
@@ -2679,7 +2676,7 @@ static const char *const FOLD_LABELS[FOLD_ROWS] = {"t at the first cell",
 static void fold_row(const Fold *fold, char rows[FOLD_ROWS][64])
 {
     const Placements *const misses = &fold->misses;
-    const size_t count = misses->count;
+    const embed_word count = misses->count;
     const double denominator = (double)((count > 0u) ? count : 1u);
     const double r_mid = median_of(fold->radii.values, fold->radii.count);
     const double t_mid = median_of(fold->turns.values, fold->turns.count);
@@ -2703,9 +2700,9 @@ static void fold_row(const Fold *fold, char rows[FOLD_ROWS][64])
     doubles_taken(&far_dip, count, PLATFORM_TIER_TEMPORARY);
     Sum cross_square = {0.0, 0.0};
     Sum along_square = {0.0, 0.0};
-    size_t small_radius = 0u;
-    size_t large_turn = 0u;
-    for (size_t at = 0u; at < count; at += 1u)
+    embed_word small_radius = 0u;
+    embed_word large_turn = 0u;
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const Placed *const miss = &misses->values[at];
         const double angle = radians(miss->residual_angle);
@@ -2735,7 +2732,7 @@ static void fold_row(const Fold *fold, char rows[FOLD_ROWS][64])
     const double cross_rms = arith_root(sum_value(&cross_square) / denominator);
     const double along_rms = arith_root(sum_value(&along_square) / denominator);
     Sum inertia = {0.0, 0.0};
-    for (size_t at = 0u; at < fold->radii.count; at += 1u)
+    for (embed_word at = 0u; at < fold->radii.count; at += 1u)
     {
         sum_add(&inertia, fold->radii.values[at] * fold->radii.values[at]);
     }
@@ -2941,10 +2938,10 @@ static void fold_row(const Fold *fold, char rows[FOLD_ROWS][64])
  * @param[out] path   The path of the figure [BORROWS]. PATH_BYTES of them.
  * @note Every point has a dashed line, the misses a solid one, and each height one color.
  */
-static void draw_folds(const Fold *folds, size_t count, const char *folder, char path[PATH_BYTES])
+static void draw_folds(const Fold *folds, embed_word count, const char *folder, char path[PATH_BYTES])
 {
     static const char *const COLORS[5] = {"#4a7fb5", "#e08a2c", "#3a9a3a", "#a03ab0", "#b03a3a"};
-    const size_t shown = (count < 5u) ? count : 5u;
+    const embed_word shown = (count < 5u) ? count : 5u;
     const int width = 3 * PANEL;
     Figure out;
     platform_text_begun(&out, FIGURE_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
@@ -2953,16 +2950,16 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
     const double middle_y = (PANEL / 2.0) + 10.0;
     const double rim = (PANEL / 2.0) - MARGIN;
     Doubles every_steps = {NULL, 0u, 0u};
-    size_t every_count = 0u;
-    for (size_t fold = 0u; fold < count; fold += 1u)
+    embed_word every_count = 0u;
+    for (embed_word fold = 0u; fold < count; fold += 1u)
     {
         every_count += folds[fold].misses.count;
     }
     // The list holds the misses of every fold, counted above. It lasts for this call alone: the temporary tier
     doubles_taken(&every_steps, every_count, PLATFORM_TIER_TEMPORARY);
-    for (size_t fold = 0u; fold < count; fold += 1u)
+    for (embed_word fold = 0u; fold < count; fold += 1u)
     {
-        for (size_t at = 0u; at < folds[fold].misses.count; at += 1u)
+        for (embed_word at = 0u; at < folds[fold].misses.count; at += 1u)
         {
             doubles_push(&every_steps, folds[fold].misses.values[at].residual_steps);
         }
@@ -3015,9 +3012,9 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
             mmgr_line_ch(&out.line, '\n');
         }
     }
-    for (size_t fold = 0u; fold < shown; fold += 1u)
+    for (embed_word fold = 0u; fold < shown; fold += 1u)
     {
-        for (size_t at = 0u; at < folds[fold].misses.count; at += 1u)
+        for (embed_word at = 0u; at < folds[fold].misses.count; at += 1u)
         {
             const Placed *const miss = &folds[fold].misses.values[at];
             const double turn = radians(miss->residual_angle);
@@ -3039,13 +3036,12 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
     for (int panel = 0; panel < 2; panel += 1)
     {
         const Box box = axes(&out, (panel + 1) * PANEL, 0, TITLES[panel], "in the height's own units, to 4", "share");
-        const size_t curve_count = 2u * shown;
-        double (*const curves)[40] = (double (*)[40])map_memory(
-            platform_cell_taken((curve_count + 1u) * sizeof(double[40]), platform_place_g_program_owner,
-                                PLATFORM_TIER_TEMPORARY));
+        const embed_word curve_count = 2u * shown;
+        double (*const curves)[40] = (double (*)[40])map_memory(platform_cell_taken(
+            (curve_count + 1u) * sizeof(double[40]), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         double tallest = 0.0;
         int any = 0;
-        for (size_t fold = 0u; fold < shown; fold += 1u)
+        for (embed_word fold = 0u; fold < shown; fold += 1u)
         {
             const Doubles *const every = (panel == 0) ? &folds[fold].radii : &folds[fold].turns;
             double middle = median_of(every->values, every->count);
@@ -3056,7 +3052,7 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
             {
                 const Doubles *const values = (series == 0) ? every : &ours;
                 embed_i64 bins[40] = {0};
-                for (size_t at = 0u; at < values->count; at += 1u)
+                for (embed_word at = 0u; at < values->count; at += 1u)
                 {
                     const double scaled = values->values[at] / middle;
                     if (scaled < 4.0)
@@ -3065,7 +3061,7 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
                         bins[(int)(10.0 * scaled)] += 1;
                     }
                 }
-                double *const shares = curves[(2u * fold) + (size_t)series];
+                double *const shares = curves[(2u * fold) + (embed_word)series];
                 const double total = (double)((values->count > 0u) ? values->count : 1u);
                 for (int bin = 0; bin < 40; bin += 1)
                 {
@@ -3077,7 +3073,7 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
             platform_cell_released(ours.values, platform_place_g_program_owner);
         }
         tallest = (tallest != 0.0) ? tallest : 1.0;
-        for (size_t curve = 0u; curve < curve_count; curve += 1u)
+        for (embed_word curve = 0u; curve < curve_count; curve += 1u)
         {
             Points points;
             platform_text_begun(&points, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -3108,7 +3104,7 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
         }
         platform_cell_released(curves, platform_place_g_program_owner);
     }
-    for (size_t fold = 0u; fold < shown; fold += 1u)
+    for (embed_word fold = 0u; fold < shown; fold += 1u)
     {
         // The place of a legend line is a small count.
         {
@@ -3151,12 +3147,11 @@ int main_folds(const char *binary, embed_i64 base, embed_i64 count, embed_i64 fo
     TuringConstants constants;
     turing_constants(&constants);
     // The count of heights is small and positive.
-    const size_t height_count = (size_t)folds;
-    Fold *const found =
-        (Fold *)map_memory(platform_cell_cleared(height_count + 1u, sizeof(Fold), platform_place_g_program_owner,
-                                                 PLATFORM_TIER_TEMPORARY));
+    const embed_word height_count = (embed_word)folds;
+    Fold *const found = (Fold *)map_memory(platform_cell_cleared(
+        height_count + 1u, sizeof(Fold), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_i64 failed = 0;
-    for (size_t height = 0u; height < height_count; height += 1u)
+    for (embed_word height = 0u; height < height_count; height += 1u)
     {
         const embed_i64 nu = py_round((double)base * arith_exp((double)height / 2.0));
         fold_cells(binary, &constants, nu, count, rate, &found[height]);
@@ -3189,10 +3184,9 @@ int main_folds(const char *binary, embed_i64 base, embed_i64 count, embed_i64 fo
         }
         failed += found[height].failed;
     }
-    char (*const rows)[FOLD_ROWS][64] = (char (*)[FOLD_ROWS][64])map_memory(
-        platform_cell_taken((height_count + 1u) * sizeof(*rows), platform_place_g_program_owner,
-                            PLATFORM_TIER_TEMPORARY));
-    for (size_t height = 0u; height < height_count; height += 1u)
+    char (*const rows)[FOLD_ROWS][64] = (char (*)[FOLD_ROWS][64])map_memory(platform_cell_taken(
+        (height_count + 1u) * sizeof(*rows), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (embed_word height = 0u; height < height_count; height += 1u)
     {
         fold_row(&found[height], rows[height]);
     }
@@ -3203,7 +3197,7 @@ int main_folds(const char *binary, embed_i64 base, embed_i64 count, embed_i64 fo
         mmgr_line_put(output_line, " ");
         platform_line_out_ended();
     }
-    for (size_t height = 0u; height < height_count; height += 1u)
+    for (embed_word height = 0u; height < height_count; height += 1u)
     {
         char label[32];
         {
@@ -3232,7 +3226,7 @@ int main_folds(const char *binary, embed_i64 base, embed_i64 count, embed_i64 fo
             mmgr_line_put(output_line, " ");
             platform_line_out_ended();
         }
-        for (size_t height = 0u; height < height_count; height += 1u)
+        for (embed_word height = 0u; height < height_count; height += 1u)
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put_right(output_line, rows[height][row], 18u);
@@ -3256,7 +3250,7 @@ int main_folds(const char *binary, embed_i64 base, embed_i64 count, embed_i64 fo
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    for (size_t height = 0u; height < height_count; height += 1u)
+    for (embed_word height = 0u; height < height_count; height += 1u)
     {
         placements_free(&found[height].misses);
         platform_cell_released(found[height].radii.values, platform_place_g_program_owner);

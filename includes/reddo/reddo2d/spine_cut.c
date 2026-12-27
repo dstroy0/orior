@@ -60,8 +60,8 @@ static Color spine_cut_straight(Color color)
 
 // The place on `page` of the pixel at `column` and `row` of the region `region`, which its page turns 90, 180 or 270
 // degrees, as the meshes of Spine read it. The size of the region is its size before the turn
-static size_t spine_cut_turned(const Reddo2dAtlasRegion *region, const Raster *page, unsigned int column,
-                               unsigned int row)
+static embed_word spine_cut_turned(const Reddo2dAtlasRegion *region, const Raster *page, unsigned int column,
+                                   unsigned int row)
 {
     const unsigned int width = region->width;
     const unsigned int height = region->height;
@@ -72,7 +72,7 @@ static size_t spine_cut_turned(const Reddo2dAtlasRegion *region, const Raster *p
                               : (region->rotate == SPINE_CUT_HALF)  ? (height - 1u - row)
                                                                     : column;
     // the region lies inside its page, as spine_cut_fits holds, and so its place widens whole into a size
-    return ((size_t)(region->y + down) * page->width) + region->x + across;
+    return ((embed_word)(region->y + down) * page->width) + region->x + across;
 }
 
 // The pixels of the region `region` of `page` put into `frame` at their offsets in the frame, each row in turn. A
@@ -83,9 +83,9 @@ static void spine_cut_copied(const Reddo2dAtlasRegion *region, const Raster *pag
     const unsigned int left = (unsigned int)region->offset_x;
     const unsigned int top = region->original_height - (unsigned int)region->offset_y - region->height;
     // the region lies inside its page and its frame, as spine_cut_fits holds, and each width widens whole into a size
-    const size_t frame_width = frame->width;
-    const size_t page_width = page->width;
-    const size_t row_bytes = region->width * sizeof(Color);
+    const embed_word frame_width = frame->width;
+    const embed_word page_width = page->width;
+    const embed_word row_bytes = region->width * sizeof(Color);
     for (unsigned int row = 0u; row < region->height; row += 1u)
     {
         Color *const into = frame->pixels + ((top + row) * frame_width) + left;
@@ -119,7 +119,7 @@ static void spine_cut_region_refused(SpineCut *cut, unsigned int answer, const c
 static unsigned int spine_cut_region(SpineCut *cut, const Reddo2dAtlasRegion *region, const Raster *page)
 {
     // the frame fits REDDO2D_PNG_PIXELS, as spine_cut_fits holds, and its bytes fit a size
-    const size_t bytes = (size_t)region->original_width * region->original_height * sizeof(Color);
+    const embed_word bytes = (embed_word)region->original_width * region->original_height * sizeof(Color);
     Raster frame = {.width = region->original_width,
                     .height = region->original_height,
                     .pixels = g_platform_guard->temporary_buf_alloc(bytes, cut->args->owner)};
@@ -169,7 +169,7 @@ static unsigned int spine_cut_page_read(const SpineCut *cut, Raster *raster)
         return sized ? REDDO2D_TOO_LARGE : REDDO2D_NAME_UNKNOWN;
     }
     // the page is below REDDO2D_FILE_BYTES, and its bytes fit a size
-    unsigned char *const bytes = g_platform_guard->temporary_buf_alloc((size_t)size + 1u, owner);
+    unsigned char *const bytes = g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, owner);
     if (bytes == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -249,7 +249,7 @@ static unsigned int spine_cut_whole(SpineCut *cut)
         return REDDO2D_READ;
     }
     // the files are two for each region at most, and the bytes of their names fit a size
-    const size_t names = (size_t)count * sizeof(Reddo2dNameKey);
+    const embed_word names = (embed_word)count * sizeof(Reddo2dNameKey);
     unsigned char *const cell = (unsigned char *)g_platform_guard->temporary_buf_alloc(names + count, cut->args->owner);
     if (cell == NULL)
     {
@@ -280,10 +280,10 @@ static unsigned int spine_cut_pages(SpineCut *cut, const char *text, unsigned in
     unsigned int answer = EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = text, .length = length,
                                      .pages_out = &pages, .regions_out = &regions, .pairs_out = &pairs);
     // each region, page and pair is a line of a text below REDDO2D_FILE_BYTES. Thus the bytes of all of them fit a size
-    const size_t regions_bytes = (size_t)regions * sizeof(Reddo2dAtlasRegion);
-    const size_t pages_bytes = (size_t)pages * sizeof(Reddo2dAtlasPage);
-    const size_t pairs_bytes = (size_t)pairs * sizeof(Reddo2dAtlasPair);
-    const size_t failed_bytes = (size_t)regions + pages;
+    const embed_word regions_bytes = (embed_word)regions * sizeof(Reddo2dAtlasRegion);
+    const embed_word pages_bytes = (embed_word)pages * sizeof(Reddo2dAtlasPage);
+    const embed_word pairs_bytes = (embed_word)pairs * sizeof(Reddo2dAtlasPair);
+    const embed_word failed_bytes = (embed_word)regions + pages;
     unsigned char *const cell = (answer == REDDO2D_READ)
                                     ? (unsigned char *)g_platform_guard->temporary_buf_alloc(
                                           regions_bytes + pages_bytes + pairs_bytes + failed_bytes + 8u, args->owner)
@@ -328,7 +328,7 @@ unsigned int spine_cut_atlas(SpineCut *cut)
                                                          : REDDO2D_READ;
     // the atlas is below REDDO2D_FILE_BYTES, and its bytes fit a size
     char *const text =
-        (answer == REDDO2D_READ) ? (char *)g_platform_guard->temporary_buf_alloc((size_t)size + 1u, owner) : NULL;
+        (answer == REDDO2D_READ) ? (char *)g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, owner) : NULL;
     answer = ((answer == REDDO2D_READ) && (text == NULL)) ? REDDO2D_NO_CELL : answer;
     unsigned int line = 0u;
     if (text != NULL)

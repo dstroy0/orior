@@ -43,7 +43,7 @@ static int read_back(unsigned long long size, unsigned int width, unsigned int h
         return 0;
     }
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_read_pixels, .other = s_pixels,
-                      .bytes = (size_t)width * height * sizeof(Color)) == 0;
+                      .bytes = (embed_word)width * height * sizeof(Color)) == 0;
 }
 
 static void colors_checked(void)
@@ -55,8 +55,7 @@ static void colors_checked(void)
         for (unsigned int x = 0u; x < width; x += 1u)
         {
             const unsigned int alpha = (x == 5u) ? 0u : (((x * 7u) + (y * 3u)) & 0xffu) | 1u;
-            const Color color =
-                (((x * 9u) & 0xffu) << 16u) | (((y * 11u) & 0xffu) << 8u) | (((x * y) + 17u) & 0xffu);
+            const Color color = (((x * 9u) & 0xffu) << 16u) | (((y * 11u) & 0xffu) << 8u) | (((x * y) + 17u) & 0xffu);
             s_pixels[(y * width) + x] = (alpha == 0u) ? 0u : ((alpha << 24u) | color);
         }
     }
@@ -116,8 +115,8 @@ static void repeat_checked(void)
     noise_put(0u, group);
     for (unsigned int y = group; y < height; y += group)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_pixels + ((size_t)y * CHECK_SIDE), .src = s_pixels,
-                   .bytes = (size_t)group * CHECK_SIDE * sizeof(Color));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_pixels + ((embed_word)y * CHECK_SIDE), .src = s_pixels,
+                   .bytes = (embed_word)group * CHECK_SIDE * sizeof(Color));
     }
     unsigned long long size = 0ULL;
     cli_check((written(CHECK_SIDE, height, sizeof(s_file), &size) == REDDO2D_READ) && (size < 131072ULL) &&
@@ -151,8 +150,9 @@ static void small_checked(void)
         const unsigned int width = 1u + (at % 8u);
         const unsigned int height = 1u + (at / 8u);
         unsigned long long size = 0ULL;
-        right += ((written(width, height, sizeof(s_file), &size) == REDDO2D_READ) && read_back(size, width, height)) ? 1u
-                                                                                                                  : 0u;
+        right += ((written(width, height, sizeof(s_file), &size) == REDDO2D_READ) && read_back(size, width, height))
+                     ? 1u
+                     : 0u;
     }
     cli_check(right == 64u, "each page of 1 to 8 pixels a side reads back");
 }

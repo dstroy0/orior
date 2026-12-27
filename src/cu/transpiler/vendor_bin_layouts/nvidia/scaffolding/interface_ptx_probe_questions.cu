@@ -125,7 +125,7 @@ struct ProbeAsking
     ProbeName w[4];
     ProbeName p[4];
     VerbaLinea body;
-    size_t used;
+    embed_word used;
 };
 
 // the next body begun over the bodies' bytes after those used
@@ -138,7 +138,7 @@ static void ask_body_begun(ProbeAsking *asking)
 // writer is broken where the bodies' bytes or the questions are full
 static void ask_query(ProbeAsking *asking, const char *name, unsigned int outputs, ProbeRule rule)
 {
-    const size_t length = mmgr_line_finish(&asking->body);
+    const embed_word length = mmgr_line_finish(&asking->body);
     const int retained = mmgr_line_ok(&asking->body) && (s_probe_question_count < PROBE_QUESTIONS_MAX);
     if (retained != 0)
     {

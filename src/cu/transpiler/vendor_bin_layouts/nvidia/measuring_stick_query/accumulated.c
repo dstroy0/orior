@@ -13,7 +13,7 @@
 // The listing of the clean run is `listing`, with every line at its offset in that run. The `start` of each piece is
 // its place in it. A stop at no address that the run holds sets every piece left aside, UNREAD, for a read alone. The
 // return is 1, or 0 where the vendor could not run or the system gave no memory
-int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, size_t count, MsqListing *listing)
+int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, embed_word count, MsqListing *listing)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = listing, .bytes = sizeof(*listing), .val = 0);
     // the runs end with this call: a cell of the temporary tier
@@ -26,9 +26,9 @@ int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, size_t count, MsqL
     }
     while (1)
     {
-        size_t joined = 0u;
+        embed_word joined = 0u;
         unsigned long long at = 0ULL;
-        for (size_t piece = 0u; piece < count; piece += 1u)
+        for (embed_word piece = 0u; piece < count; piece += 1u)
         {
             pieces[piece].start = at;
             if (pieces[piece].state == MSQ_PIECE_READ)
@@ -52,14 +52,14 @@ int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, size_t count, MsqL
         if (status == 0)
         {
             platform_cell_released(runs, (unsigned int)platform_place_g_program_owner);
-            return msq_listing_read(reader->output, (size_t)reader->output_size, listing);
+            return msq_listing_read(reader->output, (embed_word)reader->output_size, listing);
         }
         unsigned long long address = 0ULL;
-        size_t stopped = count;
-        if (msq_stopped_at(reader->output, (size_t)reader->output_size, &address) && (address < at))
+        embed_word stopped = count;
+        if (msq_stopped_at(reader->output, (embed_word)reader->output_size, &address) && (address < at))
         {
             // the piece the stop lies in, the last read whose start lies at or before it
-            for (size_t piece = 0u; piece < count; piece += 1u)
+            for (embed_word piece = 0u; piece < count; piece += 1u)
             {
                 stopped =
                     ((pieces[piece].state == MSQ_PIECE_READ) && (pieces[piece].start <= address)) ? piece : stopped;
@@ -67,7 +67,7 @@ int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, size_t count, MsqL
         }
         if (stopped == count)
         {
-            for (size_t piece = 0u; piece < count; piece += 1u)
+            for (embed_word piece = 0u; piece < count; piece += 1u)
             {
                 pieces[piece].state = (pieces[piece].state == MSQ_PIECE_READ) ? MSQ_PIECE_UNREAD : pieces[piece].state;
             }
@@ -84,11 +84,11 @@ int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, size_t count, MsqL
 // - the reading of an encoding at a probe point is the line at its start, none where the vendor printed none there
 // - the listing of a frame is a view of its own lines, read whole
 // - the call reads from its lines the registers of a tail that address memory
-void msq_pieces_cut(MsqListing *listing, const MsqPiece *pieces, size_t count, MsqReading *readings, MsqFrame *frames,
-                    MsqRegisters *addressed)
+void msq_pieces_cut(MsqListing *listing, const MsqPiece *pieces, embed_word count, MsqReading *readings,
+                    MsqFrame *frames, MsqRegisters *addressed)
 {
-    size_t line = 0u;
-    for (size_t piece = 0u; piece < count; piece += 1u)
+    embed_word line = 0u;
+    for (embed_word piece = 0u; piece < count; piece += 1u)
     {
         const MsqPiece *const one = &pieces[piece];
         if (one->state != MSQ_PIECE_READ)
@@ -100,7 +100,7 @@ void msq_pieces_cut(MsqListing *listing, const MsqPiece *pieces, size_t count, M
         {
             line += 1u;
         }
-        size_t last = line;
+        embed_word last = line;
         while ((last < listing->count) && (listing->lines[last].offset < end))
         {
             listing->lines[last].offset -= one->start;

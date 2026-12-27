@@ -70,7 +70,7 @@ extern "C"
         const char **line;
         unsigned int lines;
         unsigned int room;
-        size_t bytes;
+        embed_word bytes;
         void *cell;
     } KfileLineTable;
 
@@ -159,7 +159,7 @@ extern "C"
     // `table` given one cell of `room` records of `bytes` each, their terminators among them, its old cell let go. The
     // cell is on the temporary tier, and the caller frees it before its function returns. 1, or 0 where the pool gives
     // no cell
-    int kfile_line_table_taken(KfileLineTable *table, unsigned int room, size_t bytes);
+    int kfile_line_table_taken(KfileLineTable *table, unsigned int room, embed_word bytes);
 
     // Every line of `file` copied into `table`. The call takes the cell of the table on the temporary tier. Its size
     // comes from the count of the lines and the length of the longest. The caller frees it before its function returns.

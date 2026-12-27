@@ -52,16 +52,16 @@ static inline int table_pattern_read(TablePattern *pattern, const char *source, 
         return 0;
     }
     Regexp *const regexp = &pattern->regexp;
-    const size_t nodes = (size_t)regexp->nodes * sizeof(RegexpNode);
-    const size_t items = (size_t)regexp->items * sizeof(RegexpItem);
-    const size_t parts = (size_t)regexp->parts * sizeof(unsigned int);
-    const size_t firsts = (size_t)regexp->parts * sizeof(RegexpFirst);
+    const embed_word nodes = (embed_word)regexp->nodes * sizeof(RegexpNode);
+    const embed_word items = (embed_word)regexp->items * sizeof(RegexpItem);
+    const embed_word parts = (embed_word)regexp->parts * sizeof(unsigned int);
+    const embed_word firsts = (embed_word)regexp->parts * sizeof(RegexpFirst);
     // the four arrays one after another, each on a boundary of 16 bytes
-    const size_t nodes_at = 0u;
-    const size_t items_at = (nodes_at + nodes + 15u) & ~(size_t)15u;
-    const size_t parts_at = (items_at + items + 15u) & ~(size_t)15u;
-    const size_t firsts_at = (parts_at + parts + 15u) & ~(size_t)15u;
-    const size_t bytes = firsts_at + firsts + 16u;
+    const embed_word nodes_at = 0u;
+    const embed_word items_at = (nodes_at + nodes + 15u) & ~(embed_word)15u;
+    const embed_word parts_at = (items_at + items + 15u) & ~(embed_word)15u;
+    const embed_word firsts_at = (parts_at + parts + 15u) & ~(embed_word)15u;
+    const embed_word bytes = firsts_at + firsts + 16u;
     char *const cell = (char *)platform_cell_cleared(bytes, 1ULL, platform_place_g_program_owner, tier);
     if (cell == NULL)
     {
@@ -113,7 +113,7 @@ struct TableCharacters
 };
 
 // the `length` bytes of `text` as characters, each a byte
-static inline void table_characters_begun(TableCharacters *characters, const char *text, size_t length)
+static inline void table_characters_begun(TableCharacters *characters, const char *text, embed_word length)
 {
     characters->cell = NULL;
     characters->character = characters->local;
@@ -123,8 +123,8 @@ static inline void table_characters_begun(TableCharacters *characters, const cha
             platform_cell_taken(length * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         characters->character = (unsigned int *)characters->cell;
     }
-    const size_t held = (characters->character != NULL) ? length : 0u;
-    for (size_t at = 0u; at < held; at += 1u)
+    const embed_word held = (characters->character != NULL) ? length : 0u;
+    for (embed_word at = 0u; at < held; at += 1u)
     {
         characters->character[at] = (unsigned char)text[at];
     }
@@ -169,7 +169,7 @@ static inline int table_found(const TablePattern *pattern, const TableCharacters
 }
 
 // 1 where `pattern` matches somewhere in the `length` bytes of `text`, the match into `match`
-static inline int table_search(const TablePattern *pattern, const char *text, size_t length, TableMatch *match)
+static inline int table_search(const TablePattern *pattern, const char *text, embed_word length, TableMatch *match)
 {
     TableCharacters characters;
     table_characters_begun(&characters, text, length);
@@ -180,7 +180,7 @@ static inline int table_search(const TablePattern *pattern, const char *text, si
 
 // 1 where the whole pattern `pattern` (table_pattern_whole) matches the `length` bytes of `text`, the match into
 // `match`
-static inline int table_matched(const TablePattern *pattern, const char *text, size_t length, TableMatch *match)
+static inline int table_matched(const TablePattern *pattern, const char *text, embed_word length, TableMatch *match)
 {
     TableCharacters characters;
     table_characters_begun(&characters, text, length);
@@ -191,10 +191,10 @@ static inline int table_matched(const TablePattern *pattern, const char *text, s
 }
 
 // the bytes of group `group` of `match` in `text`: its first byte and its count, an empty piece where it took no part
-static inline const char *table_group(const TableMatch *match, unsigned int group, const char *text, size_t *length)
+static inline const char *table_group(const TableMatch *match, unsigned int group, const char *text, embed_word *length)
 {
     const RegexpSpan *const span = &match->group[group];
-    *length = span->set ? (size_t)(span->to - span->from) : 0u;
+    *length = span->set ? (embed_word)(span->to - span->from) : 0u;
     return span->set ? &text[span->from] : text;
 }
 
@@ -230,7 +230,7 @@ struct TableWalk
     TableMatch match;
 };
 
-static inline void table_walk_begun(TableWalk *walk, const TablePattern *pattern, const char *text, size_t length)
+static inline void table_walk_begun(TableWalk *walk, const TablePattern *pattern, const char *text, embed_word length)
 {
     walk->pattern = pattern;
     walk->text = text;
@@ -262,14 +262,14 @@ static inline void table_walk_ended(TableWalk *walk)
 }
 
 // the bytes of group `group` of the walk's match [BORROWS]
-static inline const char *table_walk_group(const TableWalk *walk, unsigned int group, size_t *length)
+static inline const char *table_walk_group(const TableWalk *walk, unsigned int group, embed_word *length)
 {
     return table_group(&walk->match, group, walk->text, length);
 }
 
 // The `length` bytes of `text` with each match of `pattern` replaced by `replacement`, onto `out`
-static inline void table_replaced(const TablePattern *pattern, const char *text, size_t length, const char *replacement,
-                                  PlatformText *out)
+static inline void table_replaced(const TablePattern *pattern, const char *text, embed_word length,
+                                  const char *replacement, PlatformText *out)
 {
     TableCharacters characters;
     table_characters_begun(&characters, text, length);
@@ -278,12 +278,12 @@ static inline void table_replaced(const TablePattern *pattern, const char *text,
     while ((at <= characters.length) && table_found(pattern, &characters, at, &match))
     {
         const RegexpSpan whole = match.group[0];
-        (void)mmgr_line_put_n(&out->line, &text[at], (size_t)(whole.from - at));
+        (void)mmgr_line_put_n(&out->line, &text[at], (embed_word)(whole.from - at));
         // each run of the replacement up to a dollar sign as it is, then the dollar sign read with the byte after it
         for (const char *each = replacement; *each != '\0'; each += 1)
         {
-            const size_t plain = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = each,
-                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "$");
+            const embed_word plain = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = each,
+                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "$");
             (void)mmgr_line_put_n(&out->line, each, plain);
             each += plain;
             if (each[0] == '\0')
@@ -292,12 +292,12 @@ static inline void table_replaced(const TablePattern *pattern, const char *text,
             }
             if ((each[0] == '$') && (each[1] == '&'))
             {
-                (void)mmgr_line_put_n(&out->line, &text[whole.from], (size_t)(whole.to - whole.from));
+                (void)mmgr_line_put_n(&out->line, &text[whole.from], (embed_word)(whole.to - whole.from));
                 each += 1;
             }
             else if ((each[0] == '$') && (each[1] >= '1') && (each[1] <= '9'))
             {
-                size_t group_length = 0u;
+                embed_word group_length = 0u;
                 const char *const group = table_group(&match, (unsigned int)(each[1] - '0'), text, &group_length);
                 (void)mmgr_line_put_n(&out->line, group, group_length);
                 each += 1;
@@ -332,7 +332,7 @@ static inline void table_replaced(const TablePattern *pattern, const char *text,
     }
     if (at < characters.length)
     {
-        (void)mmgr_line_put_n(&out->line, &text[at], (size_t)(characters.length - at));
+        (void)mmgr_line_put_n(&out->line, &text[at], (embed_word)(characters.length - at));
     }
     table_characters_ended(&characters);
 }

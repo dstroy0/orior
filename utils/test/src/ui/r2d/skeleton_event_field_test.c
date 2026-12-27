@@ -68,7 +68,7 @@ static int types(unsigned int field, const char *text, double had, double number
 static int states(unsigned int field, double number, const char *text, const char *said)
 {
     char word[R2D_SKELETON_EVENT_WORD];
-    const size_t length =
+    const embed_word length =
         (text != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_FIELD_LONG) : 0u;
     const char *const made = EMBED_CALL(r2d_skeleton_event_field.word, R2dSkeletonEventFieldCfg, .field = field,
                                         .number = number, .text = text, .length = length, .word_out = word);

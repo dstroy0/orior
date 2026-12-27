@@ -118,8 +118,8 @@ PLATFORM_DEVICE_KERNEL(noise_clips_kernel, const unsigned short *lanes, unsigned
         atomicAdd(&constant_values[least], 1ULL);
         // each coordinate is below its extent, which the host bounds under 2^32
         const unsigned int place[NOISE_DETECTOR_AXES] = {(unsigned int)(voxel / (height * width)),
-                                                 (unsigned int)((voxel / width) % height),
-                                                 (unsigned int)(voxel % width)};
+                                                         (unsigned int)((voxel / width) % height),
+                                                         (unsigned int)(voxel % width)};
         for (unsigned int axis = 0u; axis < NOISE_DETECTOR_AXES; axis += 1u)
         {
             atomicMin(&box[2u * axis], place[axis]);
@@ -244,7 +244,7 @@ static void noise_clips_range(const NoiseClips *clips, unsigned int *least, unsi
 // the triples, spikes and dips pooled over the summary's level bins, means 40 to 199
 void noise_spikes_pooled(const NoiseClips *clips, unsigned long long pooled[NOISE_SPIKE_SUMS])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pooled, .bytes = (size_t)NOISE_SPIKE_SUMS * sizeof(unsigned long long),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pooled, .bytes = (embed_word)NOISE_SPIKE_SUMS * sizeof(unsigned long long),
                .val = 0);
     for (unsigned int level_bin = NOISE_SUMMARY_FIRST_BIN; level_bin <= NOISE_SUMMARY_LAST_BIN; level_bin += 1u)
     {

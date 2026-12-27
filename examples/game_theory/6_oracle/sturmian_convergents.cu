@@ -506,12 +506,12 @@ int program_main(int argc, char **argv)
          sim_status_check(&results, !platform_device_filled(device_values, (unsigned char)(0), values * 4ULL),
                           "values cleared");
     unsigned int *const host_index = (unsigned int *)platform_cell_taken(
-        (size_t)(lanes * 2ULL * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)(lanes * 2ULL * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_words = (unsigned int *)platform_cell_taken(
-        (size_t)(words * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const sums = (unsigned int *)platform_cell_taken(
-        (size_t)(series * (DETECTOR_LAGS_MAX + 1ULL) * 2ULL * 4ULL), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+        (embed_word)(words * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const sums =
+        (unsigned int *)platform_cell_taken((embed_word)(series * (DETECTOR_LAGS_MAX + 1ULL) * 2ULL * 4ULL),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (host_index != NULL) && (host_words != NULL) && (sums != NULL);
     // the slopes, the low and the high end each in two limbs; each is below 2^63
     unsigned int records[STURMIAN_SLOPES * 4u];
@@ -556,15 +556,15 @@ int program_main(int argc, char **argv)
     {
         seeds[draw] = draw;
     }
-    unsigned int *const orders = (unsigned int *)platform_cell_taken(
-        (size_t)(STURMIAN_DRAWS * terms * sizeof(unsigned int)), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const orders =
+        (unsigned int *)platform_cell_taken((embed_word)(STURMIAN_DRAWS * terms * sizeof(unsigned int)),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     TwisterSet twister;
     ok = ok && (orders != NULL) && twister_open(&results, &twister, seeds, STURMIAN_DRAWS) &&
          twister_shuffle(&results, &twister, STURMIAN_TERMS, orders);
     // the twister of the host, as a second route: every order of the device equals its order
     unsigned int *const order = (unsigned int *)platform_cell_taken(
-        (size_t)(terms * sizeof(unsigned int)), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)(terms * sizeof(unsigned int)), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long mismatches = 0ULL;
     ok = ok && (order != NULL);
     for (unsigned int draw = 0u; ok && (draw < STURMIAN_DRAWS); draw += 1u)
@@ -611,9 +611,9 @@ int program_main(int argc, char **argv)
     ok = ok && (cycle_record_run(&run_gather) == (long)written);
     sim_check(&results, ok, "the words and their shuffles are written on the device");
     const unsigned int widest = STURMIAN_WINDOWS[STURMIAN_WINDOW_COUNT - 1u];
-    DetectorLagSums *const lag_sums = (DetectorLagSums *)platform_cell_cleared(
-        (size_t)(series * (widest + 1ULL)), sizeof(DetectorLagSums), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    DetectorLagSums *const lag_sums =
+        (DetectorLagSums *)platform_cell_cleared((embed_word)(series * (widest + 1ULL)), sizeof(DetectorLagSums),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (lag_sums != NULL);
     const DetectorSweep sweep = {&lag,   lag_steps,  device_values, series,     terms,
                                  widest, host_index, device_index,  device_out, sums};
@@ -628,7 +628,7 @@ int program_main(int argc, char **argv)
     for (unsigned int slope = 0u; ok && (slope < STURMIAN_SLOPES); slope += 1u)
     {
         char reported[64];
-        size_t used = 0u;
+        embed_word used = 0u;
         int cleared = 1;
         int one_answer = 1;
         reported[0] = '\0';
@@ -675,7 +675,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(&formed_line_1, (window == 0u) ? "[" : ", ");
             mmgr_line_decimal(&formed_line_1, reading.period, 1u);
             (void)mmgr_line_finish(&formed_line_1);
-            used += (size_t)(int)formed_line_1.at;
+            used += (embed_word)(int)formed_line_1.at;
         }
         {
             VerbaLinea buffer_line = mmgr_line_over(reported + used, sizeof(reported) - used);

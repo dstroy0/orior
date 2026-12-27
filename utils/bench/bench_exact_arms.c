@@ -55,22 +55,22 @@ static int plant(OriorExactInteger *positions, embed_u64 *values, unsigned int p
 }
 
 static double sweep(const OriorExactArm *arm, const OriorExactInteger *positions, const embed_u64 *values,
-                    const OriorExactInteger *lags, size_t *answers, unsigned int places)
+                    const OriorExactInteger *lags, embed_word *answers, unsigned int places)
 {
     const unsigned long long started = platform_clock_ns();
     for (unsigned int again = 0u; again < REPEATS; again++)
     {
         for (unsigned int at = 0u; at < LAGS; at++)
         {
-            answers[at] = arm->agreement(positions, values, (size_t)places, &lags[at]);
+            answers[at] = arm->agreement(positions, values, (embed_word)places, &lags[at]);
         }
     }
     return (double)(platform_clock_ns() - started) / 1.0e9;
 }
 
 static int grade_arms(const OriorExactArm *const *arms, unsigned int count, const OriorExactInteger *positions,
-                      const embed_u64 *values, const OriorExactInteger *lags, const size_t *reference, size_t *matched,
-                      unsigned int places, double portable_seconds, const char *portable_name)
+                      const embed_u64 *values, const OriorExactInteger *lags, const embed_word *reference,
+                      embed_word *matched, unsigned int places, double portable_seconds, const char *portable_name)
 {
     int wrong = 0;
     for (unsigned int which = 0u; which < count; which++)
@@ -143,8 +143,8 @@ int program_main(int argc, char **argv)
 {
     static embed_u64 values[RUN_PLACES];
     static OriorExactInteger lags[LAGS];
-    static size_t reference[LAGS];
-    static size_t matched[LAGS];
+    static embed_word reference[LAGS];
+    static embed_word matched[LAGS];
 
     unsigned int places = RUN_DEFAULT;
     if (argc > 1)
@@ -165,7 +165,7 @@ int program_main(int argc, char **argv)
     }
 
     OriorExactInteger *const positions = (OriorExactInteger *)platform_cell_taken(
-        (size_t)places * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)places * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (positions == NULL)
     {
         {
@@ -318,7 +318,7 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    const size_t expected_at_period = (size_t)(places - 4u);
+    const embed_word expected_at_period = (embed_word)(places - 4u);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "\n  planted period is lag 4. portable read ");
@@ -374,8 +374,8 @@ int program_main(int argc, char **argv)
 #if defined(ORIOR_EXACT_HAVE_CUDA) && ORIOR_EXACT_HAVE_CUDA
     if (orior_exact_cuda_available() != 0)
     {
-        const size_t device_answer = orior_exact_agreement_cuda(positions, values, (size_t)places, &lags[3]);
-        if (device_answer == (size_t)-1)
+        const embed_word device_answer = orior_exact_agreement_cuda(positions, values, (embed_word)places, &lags[3]);
+        if (device_answer == (embed_word)-1)
         {
             {
                 VerbaLinea *const output_line = platform_line_out();

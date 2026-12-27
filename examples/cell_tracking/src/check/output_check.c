@@ -163,7 +163,7 @@ typedef struct
     const char *name;
     OutputCheckFile file;
     const char *line;
-    size_t length;
+    embed_word length;
     unsigned long long bytes;
     unsigned long long feeds;
     unsigned long long returns;
@@ -191,8 +191,8 @@ typedef struct
     unsigned int *ahead;
     unsigned int *outside;
     unsigned int *faces;
-    size_t capacity;
-    size_t first_capacity;
+    embed_word capacity;
+    embed_word first_capacity;
     unsigned long long edges;
     unsigned long long divisions;
     unsigned long long moved;
@@ -232,7 +232,7 @@ static int output_check_loaded(const char *path, int tier, OutputCheckFile *file
 }
 
 // the next `bytes` of the file into `words`; 0 where the file holds fewer
-static int output_check_read(OutputCheckFile *file, void *words, size_t bytes)
+static int output_check_read(OutputCheckFile *file, void *words, embed_word bytes)
 {
     if ((file->size - file->at) < bytes)
     {
@@ -263,7 +263,7 @@ static int output_check_ended(const OutputCheckFile *file)
     return file->at == file->size;
 }
 
-static int output_check_path(char *path, size_t capacity, const char *set, const char *sample, const char *suffix)
+static int output_check_path(char *path, embed_word capacity, const char *set, const char *sample, const char *suffix)
 {
     VerbaLinea formed_line_1 = mmgr_line_over(path, capacity);
     mmgr_line_put(&formed_line_1, set);
@@ -275,7 +275,7 @@ static int output_check_path(char *path, size_t capacity, const char *set, const
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
     // the compare takes a non-negative length whole against the capacity
-    return (written > 0) && ((size_t)written < capacity);
+    return (written > 0) && ((embed_word)written < capacity);
 }
 
 // the sample's file of `suffix`, read whole on the temporary tier; 0 where it does not open or does not read whole
@@ -296,7 +296,7 @@ static unsigned long long output_check_counted(const OutputCheckFile *file, int 
     {
         // Explicit cast reads the found place as the bytes of the file
         const unsigned char *const place = (const unsigned char *)EMBED_CALL(
-            memor.chr, MemoriaCfg, .src = &file->bytes[at], .bytes = (size_t)(file->size - at), .val = byte);
+            memor.chr, MemoriaCfg, .src = &file->bytes[at], .bytes = (embed_word)(file->size - at), .val = byte);
         found += (place != NULL) ? 1ULL : 0ULL;
         // a found place lies at or past `at`
         at = (place != NULL) ? ((unsigned long long)(place - file->bytes) + 1ULL) : file->size;
@@ -315,9 +315,9 @@ static int output_check_next(OutputCheckText *text)
     char *const start = (char *)&file->bytes[file->at];
     // Explicit cast reads the found place as the bytes of the text
     const char *const feed = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = start,
-                                                      .bytes = (size_t)(file->size - file->at), .val = '\n');
+                                                      .bytes = (embed_word)(file->size - file->at), .val = '\n');
     // a line feed lies at or past the start of its line
-    const size_t length = (feed != NULL) ? (size_t)(feed - start) : (size_t)(file->size - file->at);
+    const embed_word length = (feed != NULL) ? (embed_word)(feed - start) : (embed_word)(file->size - file->at);
     start[length] = '\0';
     text->line = start;
     text->length = length;
@@ -349,7 +349,7 @@ static void output_check_close(OutputCheckText *text)
 }
 
 // the file's next row against the rebuilt one; `number` is the row's line in the file, counting from 1
-static void output_check_row(OutputCheckText *text, const char *expected, size_t length)
+static void output_check_row(OutputCheckText *text, const char *expected, embed_word length)
 {
     if (output_check_next(text) == 0)
     {
@@ -384,12 +384,12 @@ static void output_check_row(OutputCheckText *text, const char *expected, size_t
 // 1, or 0 where the pool cannot meet a table
 static int output_check_taken(OutputCheckGraph *graph, unsigned long long points, unsigned int frames)
 {
-    if (points > ((~(size_t)0) / sizeof(unsigned long long)))
+    if (points > ((~(embed_word)0) / sizeof(unsigned long long)))
     {
         return 0;
     }
-    const size_t capacity = (size_t)points;
-    const size_t first_capacity = (size_t)frames + 2u;
+    const embed_word capacity = (embed_word)points;
+    const embed_word first_capacity = (embed_word)frames + 2u;
     graph->first = (unsigned long long *)platform_cell_taken(first_capacity * sizeof(unsigned long long),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     graph->voxels = (unsigned int *)platform_cell_taken((capacity + 1u) * sizeof(unsigned int),
@@ -435,7 +435,7 @@ static void output_check_given_back(OutputCheckGraph *graph)
 // 1 where the tables of the graph hold a sample of `points` points over `frames` frames
 static int output_check_fits(const OutputCheckGraph *graph, unsigned long long points, unsigned int frames)
 {
-    return (points <= (unsigned long long)graph->capacity) && (((size_t)frames + 2u) <= graph->first_capacity);
+    return (points <= (unsigned long long)graph->capacity) && (((embed_word)frames + 2u) <= graph->first_capacity);
 }
 
 // The points and the frames of the sample's .points, counted with no table filled. 1, or 0 where the .points does
@@ -513,7 +513,7 @@ static int output_check_points(const char *set, const char *sample, OutputCheckG
         unsigned int count = 0u;
         graph->first[frame] = graph->points;
         ok = output_check_read(&file, &count, sizeof(count)) &&
-             output_check_read(&file, &graph->voxels[graph->points], (size_t)count * sizeof(unsigned int)) &&
+             output_check_read(&file, &graph->voxels[graph->points], (embed_word)count * sizeof(unsigned int)) &&
              output_check_passed(&file, count, graph->head[4]);
         for (unsigned int point = 0u; ok && (point < count); point += 1u)
         {
@@ -696,7 +696,7 @@ static int output_check_drift(const char *set, const char *sample, OutputCheckGr
     {
         unsigned int positives = 0u;
         unsigned int agreement = 0u;
-        int *const lag = &lags[OUTPUT_CHECK_AXES * (size_t)frame];
+        int *const lag = &lags[OUTPUT_CHECK_AXES * (embed_word)frame];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = lag, .bytes = OUTPUT_CHECK_AXES * sizeof(int), .val = 0);
         ok = output_check_read(&file, &positives, sizeof(positives)) &&
              ((frame == 0u) || (output_check_read(&file, lag, OUTPUT_CHECK_AXES * sizeof(int)) &&
@@ -747,7 +747,7 @@ static int output_check_hessian(const char *set, const char *sample, OutputCheck
             output_check_fault(graph, sample, "the .shape's count is not the frame's points", frame);
             ok = 0;
         }
-        ok = ok && output_check_read(&file, &graph->faces[now], (size_t)count * sizeof(unsigned int)) &&
+        ok = ok && output_check_read(&file, &graph->faces[now], (embed_word)count * sizeof(unsigned int)) &&
              output_check_passed(&file, count, differences);
         for (unsigned long long point = now; ok && (point < (now + count)); point += 1ULL)
         {
@@ -807,12 +807,13 @@ static int output_check_rebuild(const char *sample, OutputCheckGraph *graph, con
                 long long backward = place[axis];
                 if (frame != 0u)
                 {
-                    backward -= lags[(OUTPUT_CHECK_AXES * (size_t)frame) + axis];
+                    backward -= lags[(OUTPUT_CHECK_AXES * (embed_word)frame) + axis];
                 }
                 if (carried)
                 {
                     // the link's motion less the drift onto its target's frame
-                    backward -= target[axis] - place[axis] - lags[(OUTPUT_CHECK_AXES * ((size_t)frame + 1u)) + axis];
+                    backward -=
+                        target[axis] - place[axis] - lags[(OUTPUT_CHECK_AXES * ((embed_word)frame + 1u)) + axis];
                 }
                 if ((backward < -0x80000000LL) || (backward > 0x7FFFFFFFLL))
                 {
@@ -874,11 +875,11 @@ static int output_check_faces(const char *set, const char *sample, OutputCheckGr
         output_check_fault(graph, sample, "the .faces was not made from the .links beside it: the CRC-64 differs", 0u);
         ok = 0;
     }
-    int *const lags = (int *)platform_cell_taken(((size_t)graph->head[0] + 1u) * OUTPUT_CHECK_AXES * sizeof(int),
+    int *const lags = (int *)platform_cell_taken(((embed_word)graph->head[0] + 1u) * OUTPUT_CHECK_AXES * sizeof(int),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const rebuilt = (unsigned int *)platform_cell_taken(
-        ((size_t)graph->points + 1u) * OUTPUT_CHECK_FACES_WORDS * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+        ((embed_word)graph->points + 1u) * OUTPUT_CHECK_FACES_WORDS * sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (lags != NULL) && (rebuilt != NULL) && output_check_drift(set, sample, graph, lags) &&
          output_check_hessian(set, sample, graph) && output_check_rebuild(sample, graph, lags, rebuilt);
     for (unsigned int frame = 0u; ok && (frame < graph->head[0]); frame += 1u)
@@ -918,8 +919,8 @@ static int output_check_faces(const char *set, const char *sample, OutputCheckGr
                         char linea_piece[24u];
                         VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                         mmgr_line_hex(&linea_piece_line, (embed_u64)(words[3]), 8u);
-                        const size_t linea_length = mmgr_line_finish(&linea_piece_line);
-                        for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                        const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
+                        for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                         {
                             if (linea_piece[linea_at] >= 'a')
                             {
@@ -939,8 +940,8 @@ static int output_check_faces(const char *set, const char *sample, OutputCheckGr
                         char linea_piece[24u];
                         VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                         mmgr_line_hex(&linea_piece_line, (embed_u64)(expected[3]), 8u);
-                        const size_t linea_length = mmgr_line_finish(&linea_piece_line);
-                        for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                        const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
+                        for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                         {
                             if (linea_piece[linea_at] >= 'a')
                             {
@@ -1155,7 +1156,7 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
             mmgr_line_decimal_signed(&formed_line_2, split_from);
             (void)mmgr_line_finish(&formed_line_2);
             int length = (int)formed_line_2.at;
-            output_check_row(nodes, expected, (length > 0) ? (size_t)length : 0u);
+            output_check_row(nodes, expected, (length > 0) ? (embed_word)length : 0u);
             VerbaLinea formed_line_3 = mmgr_line_over(expected, sizeof(expected));
             mmgr_line_decimal(&formed_line_3, *row, 1u);
             mmgr_line_put(&formed_line_3, ",");
@@ -1173,7 +1174,7 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
             mmgr_line_put(&formed_line_3, ",-1,-1");
             (void)mmgr_line_finish(&formed_line_3);
             length = (int)formed_line_3.at;
-            output_check_row(submission, expected, (length > 0) ? (size_t)length : 0u);
+            output_check_row(submission, expected, (length > 0) ? (embed_word)length : 0u);
             *row += 1ULL;
         }
     }
@@ -1198,7 +1199,7 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
                 mmgr_line_decimal(&formed_line_4, graph->first[frame + 1u] + targets[at] + 1ULL, 1u);
                 (void)mmgr_line_finish(&formed_line_4);
                 const int length = (int)formed_line_4.at;
-                output_check_row(submission, expected, (length > 0) ? (size_t)length : 0u);
+                output_check_row(submission, expected, (length > 0) ? (embed_word)length : 0u);
                 *row += 1ULL;
             }
         }

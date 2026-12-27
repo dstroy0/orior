@@ -241,7 +241,7 @@ unsigned int svg_text_outline(const SvgText *text, const Reddo2dSvgDocument *doc
         return REDDO2D_READ;
     }
     // the shape lies in the table of the document
-    const SvgTextPlace place = text->places[(size_t)(shape - document->shapes)];
+    const SvgTextPlace place = text->places[(embed_word)(shape - document->shapes)];
     TextLaid laid = {.text = text,
                      .document = document,
                      .shape = shape,
@@ -294,7 +294,7 @@ unsigned int svg_text_placed(SvgText *text, const Reddo2dSvgDocument *document, 
     {
         return REDDO2D_READ;
     }
-    text->places = g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(SvgTextPlace), text->owner);
+    text->places = g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(SvgTextPlace), text->owner);
     if (text->places == NULL)
     {
         return REDDO2D_NO_CELL;

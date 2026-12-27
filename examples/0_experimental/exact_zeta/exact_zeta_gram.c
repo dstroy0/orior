@@ -94,25 +94,23 @@ static void *gram_memory(void *block)
  * @param[out]    settled  The settled bracket at each index, by index [BORROWS].
  * @return                 How many further cuts.
  */
-static size_t gram_settle(GramSearch *search, const GramBracket *brackets, size_t count, Steering *zeta,
-                          embed_i64 *signs, GramBracket *settled)
+static embed_word gram_settle(GramSearch *search, const GramBracket *brackets, embed_word count, Steering *zeta,
+                              embed_i64 *signs, GramBracket *settled)
 {
     GramBracket *open = (GramBracket *)gram_memory(platform_cell_taken(
         (count + 1u) * sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open, .src = brackets, .bytes = count * sizeof(GramBracket));
-    size_t open_count = count;
-    size_t cuts = 0u;
+    embed_word open_count = count;
+    embed_word cuts = 0u;
     DecimalPair line;
     pair_small(5, 1, &line);
     while (open_count > 0u)
     {
-        size_t *const ends = (size_t *)gram_memory(
-            platform_cell_taken((2u * open_count + 1u) * sizeof(size_t), platform_place_g_program_owner,
-                                PLATFORM_TIER_TEMPORARY));
-        ZetaPoint *const points = (ZetaPoint *)gram_memory(
-            platform_cell_taken((2u * open_count + 1u) * sizeof(ZetaPoint), platform_place_g_program_owner,
-                                PLATFORM_TIER_TEMPORARY));
-        for (size_t at = 0u; at < open_count; at += 1u)
+        embed_word *const ends = (embed_word *)gram_memory(platform_cell_taken(
+            (2u * open_count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        ZetaPoint *const points = (ZetaPoint *)gram_memory(platform_cell_taken(
+            (2u * open_count + 1u) * sizeof(ZetaPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        for (embed_word at = 0u; at < open_count; at += 1u)
         {
             points[2u * at].sigma = line;
             points[2u * at].t = open[at].low;
@@ -123,19 +121,19 @@ static size_t gram_settle(GramSearch *search, const GramBracket *brackets, size_
         platform_cell_released(points, platform_place_g_program_owner);
         PointList asked;
         point_list_taken(&asked, 2u * open_count, PLATFORM_TIER_TEMPORARY);
-        for (size_t at = 0u; at < (2u * open_count); at += 1u)
+        for (embed_word at = 0u; at < (2u * open_count); at += 1u)
         {
             point_list_push(&asked, ends[at]);
         }
         steering_sweep(zeta, &asked);
         point_list_free(&asked);
-        size_t next_count = 0u;
+        embed_word next_count = 0u;
         PointRecord record_a;
         PointRecord record_c;
-        for (size_t at = 0u; at < open_count; at += 1u)
+        for (embed_word at = 0u; at < open_count; at += 1u)
         {
-            const size_t a = ends[2u * at];
-            const size_t c = ends[(2u * at) + 1u];
+            const embed_word a = ends[2u * at];
+            const embed_word c = ends[(2u * at) + 1u];
             steering_record(zeta, a, &record_a);
             steering_record(zeta, c, &record_c);
             const embed_i64 sign_a = record_a.value[0].sign;
@@ -203,10 +201,10 @@ static void theta_gap(const DecimalPair *t, embed_i32 places, embed_i64 n_sum, i
  * @param[in] count  How many.
  * @param[in] out    The stream [BORROWS].
  */
-static void print_list(const OriorExactInteger *values, size_t count, PlatformFile *out)
+static void print_list(const OriorExactInteger *values, embed_word count, PlatformFile *out)
 {
     platform_file_text_put("[", out);
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         if (at > 0u)
         {
@@ -246,7 +244,7 @@ int program_main(int argument_count, char **arguments)
     GramSearch search;
     gram_search_begun(&search, theta_phase, &walk_start, &walk_step);
     GramBracket *found = NULL;
-    const size_t found_count = gram_walk(&search, &height, &found);
+    const embed_word found_count = gram_walk(&search, &height, &found);
     if (found_count == 0u)
     {
         zeta_stop("no Gram point below the height");
@@ -295,7 +293,7 @@ int program_main(int argument_count, char **arguments)
         mmgr_line_put(platform_file_line(out), "\n");
     }
     embed_i64 every = 1;
-    for (size_t at = 0u; (at < found_count) && (at < 16u); at += 1u)
+    for (embed_word at = 0u; (at < found_count) && (at < 16u); at += 1u)
     {
         const int held = pair_holds(&placed[at].low, &placed[at].high, ZETA_GRAM_PUBLISHED[at]);
         every *= held;
@@ -336,21 +334,19 @@ int program_main(int argument_count, char **arguments)
     Steering zeta;
     steering_begin(&zeta);
     // The indices run 0 to last_index, one bracket each, as the consecutive verdict checks.
-    embed_i64 *const signs = (embed_i64 *)gram_memory(
-        platform_cell_cleared((size_t)last_index + 1u, sizeof(embed_i64), platform_place_g_program_owner,
-                              PLATFORM_TIER_TEMPORARY));
-    GramBracket *const settled = (GramBracket *)gram_memory(
-        platform_cell_cleared((size_t)last_index + 1u, sizeof(GramBracket), platform_place_g_program_owner,
-                              PLATFORM_TIER_TEMPORARY));
-    const size_t cuts = gram_settle(&search, placed, found_count, &zeta, signs, settled);
+    embed_i64 *const signs = (embed_i64 *)gram_memory(platform_cell_cleared(
+        (embed_word)last_index + 1u, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    GramBracket *const settled = (GramBracket *)gram_memory(platform_cell_cleared(
+        (embed_word)last_index + 1u, sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    const embed_word cuts = gram_settle(&search, placed, found_count, &zeta, signs, settled);
     embed_i64 *const ordered = (embed_i64 *)gram_memory(
         platform_cell_taken(found_count * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < found_count; at += 1u)
+    for (embed_word at = 0u; at < found_count; at += 1u)
     {
         ordered[at] = signs[found[at].index];
     }
     platform_file_text_put("  the sign of (-1)^n Z(g_n), from Re zeta(1/2 + i g_n) on each settled bracket:\n", out);
-    for (size_t row = 0u; row < found_count; row += 32u)
+    for (embed_word row = 0u; row < found_count; row += 32u)
     {
         {
             mmgr_line_put(platform_file_line(out), "    ");
@@ -364,16 +360,16 @@ int program_main(int argument_count, char **arguments)
             }
             mmgr_line_put(platform_file_line(out), "  ");
         }
-        for (size_t at = row; (at < found_count) && (at < (row + 32u)); at += 1u)
+        for (embed_word at = row; (at < found_count) && (at < (row + 32u)); at += 1u)
         {
             platform_file_char_put((ordered[at] > 0) ? '+' : '-', out);
         }
         platform_file_text_put("\n", out);
     }
     platform_file_text_put("  Gram's law fails at n = ", out);
-    size_t bad_count = 0u;
+    embed_word bad_count = 0u;
     embed_i64 first_bad = -1;
-    for (size_t at = 0u; at < found_count; at += 1u)
+    for (embed_word at = 0u; at < found_count; at += 1u)
     {
         if (ordered[at] == -1)
         {
@@ -386,7 +382,7 @@ int program_main(int argument_count, char **arguments)
         }
     }
     platform_file_text_put((bad_count == 0u) ? "none\n" : "\n", out);
-    for (size_t at = 0u; at < found_count; at += 1u)
+    for (embed_word at = 0u; at < found_count; at += 1u)
     {
         if (ordered[at] == -1)
         {
@@ -426,25 +422,25 @@ int program_main(int argument_count, char **arguments)
 
     unsigned char *const seats = (unsigned char *)gram_memory(
         platform_cell_taken(found_count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t plus_count = 0u;
-    for (size_t at = 0u; at < found_count; at += 1u)
+    embed_word plus_count = 0u;
+    for (embed_word at = 0u; at < found_count; at += 1u)
     {
         const embed_i64 value = ordered[at] * (((found[at].index % 2) == 0) ? 1 : -1);
         // The value is -1 or 1, and (1 + value) / 2 is 0 or 1.
         seats[at] = (unsigned char)((1 + value) / 2);
         plus_count += seats[at];
     }
-    const size_t live_one = zeta_agreement(seats, found_count, 1u);
-    const size_t live_two = zeta_agreement(seats, found_count, 2u);
+    const embed_word live_one = zeta_agreement(seats, found_count, 1u);
+    const embed_word live_two = zeta_agreement(seats, found_count, 2u);
     unsigned char *const drawn = (unsigned char *)gram_memory(
         platform_cell_taken(found_count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t reach = 0u;
-    size_t most = 0u;
+    embed_word reach = 0u;
+    embed_word most = 0u;
     for (unsigned draw = 0u; draw < DRAWS; draw += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = drawn, .src = seats, .bytes = found_count);
         zeta_permuted(drawn, found_count, SHUFFLE_SEED + draw);
-        const size_t agreement = zeta_agreement(drawn, found_count, 2u);
+        const embed_word agreement = zeta_agreement(drawn, found_count, 2u);
         reach += (agreement >= live_two) ? 1u : 0u;
         most = (agreement > most) ? agreement : most;
     }
@@ -477,7 +473,7 @@ int program_main(int argument_count, char **arguments)
         mmgr_line_decimal(platform_file_line(out), (unsigned long long)most, 1u);
         mmgr_line_put(platform_file_line(out), "\n");
     }
-    const size_t fewer = (plus_count < (found_count - plus_count)) ? plus_count : (found_count - plus_count);
+    const embed_word fewer = (plus_count < (found_count - plus_count)) ? plus_count : (found_count - plus_count);
     const embed_i64 alternates = (live_two > most) && (fewer >= 32u);
     {
         mmgr_line_put(platform_file_line(out),

@@ -81,8 +81,8 @@ static int dropped(const char *text, const CheckDrop *drop, const char *const *i
     VerbaLinea made = mmgr_line_over(whole, sizeof(whole));
     (void)mmgr_line_put_n(&made, text, from);
     (void)mmgr_line_put_n(&made, change, out.at);
-    (void)mmgr_line_put_n(&made, text + to, (size_t)length - to);
-    const size_t bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = CHECK_TEXT);
+    (void)mmgr_line_put_n(&made, text + to, (embed_word)length - to);
+    const embed_word bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = CHECK_TEXT);
     const int same =
         (made.at == bytes) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = whole, .other = expected, .bytes = bytes) == 0);
     // the new text is under CHECK_TEXT

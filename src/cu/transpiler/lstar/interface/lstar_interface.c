@@ -16,8 +16,8 @@ void interface_output_appended(InterfaceAnswer *answer, unsigned long long *tota
     const unsigned long long copied = (room_left < read) ? room_left : read;
     if ((answer->output != NULL) && (copied != 0ULL))
     {
-        // a copy is at max one piece, which a size_t represents
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer->output + *total, .src = piece, .bytes = (size_t)copied);
+        // a copy is at max one piece, which an embed_word represents
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer->output + *total, .src = piece, .bytes = (embed_word)copied);
     }
     *total += read;
 }
@@ -30,7 +30,7 @@ void interface_output_ended(InterfaceAnswer *answer, unsigned long long total)
         const unsigned long long end =
             (total < (answer->output_capacity - 1ULL)) ? total : (answer->output_capacity - 1ULL);
         // the end is inside the capacity, which the caller's buffer allocates
-        answer->output[(size_t)end] = '\0';
+        answer->output[(embed_word)end] = '\0';
     }
     answer->output_bytes = total;
 }
@@ -196,7 +196,7 @@ static long interface_output_file_read(const InterfaceProbe *probe, InterfaceAns
     }
     char piece[INTERFACE_READ_BYTES];
     unsigned long long total = 0ULL;
-    size_t got = platform_file_read_items(piece, 1u, sizeof(piece), file);
+    embed_word got = platform_file_read_items(piece, 1u, sizeof(piece), file);
     while (got != 0u)
     {
         interface_output_appended(answer, &total, piece, got);

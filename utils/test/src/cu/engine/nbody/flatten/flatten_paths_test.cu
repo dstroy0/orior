@@ -4,10 +4,10 @@
 // two seeded samples as .npy sources, each frame with more blobs than the frame before it, and ingests them as a set.
 // The flatten packs the bodies of each frame on the device, and the read gives them back. The count of the bodies and
 // the signum of their magnitudes must equal those of the device path
-#include "../../../../../../../src/cu/engine/engine.h"
-#include "../../../../../../../src/cu/engine/nbody/flatten/flatten.h"
 #include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/engine.h"
+#include "../../../../../../../src/cu/engine/nbody/flatten/flatten.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -57,8 +57,10 @@ static unsigned int flatten_test_check(int held, const char *what)
 // `top`, then `name`, into `out`: 1, or 0 where the path passes the room
 static int flatten_test_path(char *out, const char *top, const char *name)
 {
-    const size_t top_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word top_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word name_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((top_length + name_length + 1u) > FLATTEN_TEST_PATH)
     {
         return 0;
@@ -128,7 +130,7 @@ static int flatten_test_npy_written(const char *path, const unsigned long long *
                .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = dictionary, .cap = PLATFORM_TEXT_TO_TERMINATOR));
     header[sizeof(header) - 1u] = '\n';
     const unsigned char magic[10] = {0x93u, 'N', 'U', 'M', 'P', 'Y', 1u, 0u, (unsigned char)sizeof(header), 0u};
-    const size_t values = (size_t)(extent[0] * extent[1] * extent[2] * extent[3]);
+    const embed_word values = (embed_word)(extent[0] * extent[1] * extent[2] * extent[3]);
     PlatformFile *const file = platform_file_open(path, "wb");
     if (file == NULL)
     {
@@ -182,9 +184,8 @@ int program_main(int argc, char **argv)
         return 1;
     }
     const unsigned int place = platform_place_g_program_owner;
-    unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken(FLATTEN_TEST_VALUES_MAX * sizeof(unsigned short), place,
-                                              PLATFORM_TIER_TEMPORARY);
+    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
+        FLATTEN_TEST_VALUES_MAX * sizeof(unsigned short), place, PLATFORM_TIER_TEMPORARY);
     if (lanes == NULL)
     {
         return 1;

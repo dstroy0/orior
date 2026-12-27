@@ -15,8 +15,8 @@
 // A filter with no primitive, or a region with no size, hides the layer. A url that names no filter applies nothing.
 //
 // The filter knows the last reader of each result before the first primitive works. The plane of a result serves again
-// after that reader. A last reader takes its input in other colors in place, and a blur works in the plane of its input.
-// The source is the pixels of the layer, with the rows of the region together at their start
+// after that reader. A last reader takes its input in other colors in place, and a blur works in the plane of its
+// input. The source is the pixels of the layer, with the rows of the region together at their start
 #include "../../base/arith/arith.h"
 #include "../../graphics/compositor/compositor.h"
 #include "../../platform/platform_pool.h"
@@ -69,8 +69,8 @@ embed_u32 *svg_filter_plane(SvgFilter *filter)
     }
     if (at == filter->planes_count)
     {
-        filter->planes[at] = g_platform_guard->temporary_buf_alloc(svg_filter_pixels(filter) * sizeof(embed_u32),
-                                                                   filter->paint->owner);
+        filter->planes[at] =
+            g_platform_guard->temporary_buf_alloc(svg_filter_pixels(filter) * sizeof(embed_u32), filter->paint->owner);
         if (filter->planes[at] == NULL)
         {
             return NULL;
@@ -88,7 +88,7 @@ embed_u32 *svg_filter_work(SvgFilter *filter)
         const CompositorBlurCfg size = {.width = filter->width, .height = filter->height};
         filter->work_bytes = compositor_blur_bytes(&size);
         // the work of a blur is smaller than the region and two lines, which a size holds
-        filter->work = g_platform_guard->temporary_buf_alloc((size_t)filter->work_bytes, filter->paint->owner);
+        filter->work = g_platform_guard->temporary_buf_alloc((embed_word)filter->work_bytes, filter->paint->owner);
     }
     return filter->work;
 }
@@ -165,17 +165,18 @@ static unsigned int filter_input_found(const SvgFilter *filter, unsigned int nod
 }
 
 // The pixels of the result at `at` in the colors of `linear`. A result in other colors takes them in place for its last
-// reader. For another reader they go through a spare plane into `spare`. SourceAlpha and the clear input take a plane at
-// their first use. The answer is NULL where the pool has none
+// reader. For another reader they go through a spare plane into `spare`. SourceAlpha and the clear input take a plane
+// at their first use. The answer is NULL where the pool has none
 static embed_u32 *filter_input(SvgFilter *filter, unsigned int at, unsigned int linear, embed_u32 **spare)
 {
     SvgFilterResult *const result = &filter->results[at];
-    const size_t count = svg_filter_pixels(filter);
+    const embed_word count = svg_filter_pixels(filter);
     if (result->pixels == NULL)
     {
         result->pixels = filter_plane_clear(filter);
         const embed_u32 *const source = filter->results[SVG_FILTER_SOURCE].pixels;
-        for (size_t place = 0u; (at == SVG_FILTER_ALPHA) && (result->pixels != NULL) && (place < count); place += 1u)
+        for (embed_word place = 0u; (at == SVG_FILTER_ALPHA) && (result->pixels != NULL) && (place < count);
+             place += 1u)
         {
             result->pixels[place] = source[place] & 0xff000000u;
         }
@@ -200,7 +201,7 @@ static embed_u32 *filter_input(SvgFilter *filter, unsigned int at, unsigned int 
 }
 
 // the place `place` of the paint in the pixels of the region that starts at `start`, inside 0 to `side`
-EMBED_INLINE size_t filter_place(int place, int start, unsigned int side)
+EMBED_INLINE embed_word filter_place(int place, int start, unsigned int side)
 {
     // a place after the first bound is not negative
     const unsigned int inside = (place > start) ? (unsigned int)(place - start) : 0u;
@@ -210,15 +211,15 @@ EMBED_INLINE size_t filter_place(int place, int start, unsigned int side)
 // each pixel of `pixels` outside the box of the pixels of the paint made clear
 static void filter_boxed(const SvgFilter *filter, embed_u32 *pixels, const int *box)
 {
-    const size_t left = filter_place(box[0], filter->region[0], filter->width);
-    const size_t right = filter_place(box[2], filter->region[0], filter->width);
-    const size_t top = filter_place(box[1], filter->region[1], filter->height);
-    const size_t bottom = filter_place(box[3], filter->region[1], filter->height);
-    for (size_t y = 0u; y < filter->height; y += 1u)
+    const embed_word left = filter_place(box[0], filter->region[0], filter->width);
+    const embed_word right = filter_place(box[2], filter->region[0], filter->width);
+    const embed_word top = filter_place(box[1], filter->region[1], filter->height);
+    const embed_word bottom = filter_place(box[3], filter->region[1], filter->height);
+    for (embed_word y = 0u; y < filter->height; y += 1u)
     {
         embed_u32 *const row = pixels + (y * filter->width);
-        const size_t kept = ((y >= top) && (y < bottom) && (left < right)) ? left : filter->width;
-        const size_t after = (kept < filter->width) ? right : filter->width;
+        const embed_word kept = ((y >= top) && (y < bottom) && (left < right)) ? left : filter->width;
+        const embed_word after = (kept < filter->width) ? right : filter->width;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .val = 0, .bytes = kept * sizeof(embed_u32));
         EMBED_CALL(memor.set, MemoriaCfg, .dst = row + after, .val = 0,
                    .bytes = (filter->width - after) * sizeof(embed_u32));
@@ -376,10 +377,9 @@ static unsigned int filter_primitive_from(const SvgFilter *filter, unsigned int 
     const Reddo2dXml *const xml = filter->paint->document->xml;
     const unsigned int end = xml->nodes[filter->resource->node].end;
     unsigned int at = child;
-    while ((at < end) &&
-           ((xml->nodes[at].kind != REDDO2D_XML_ELEMENT) || (xml->nodes[at].name.length <= 2u) ||
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = xml->text + xml->nodes[at].name.at, .other = "fe", .bytes = 2u) !=
-             0)))
+    while ((at < end) && ((xml->nodes[at].kind != REDDO2D_XML_ELEMENT) || (xml->nodes[at].name.length <= 2u) ||
+                          (EMBED_CALL(memor.cmp, MemoriaCfg, .src = xml->text + xml->nodes[at].name.at, .other = "fe",
+                                      .bytes = 2u) != 0)))
     {
         at = xml->nodes[at].end;
     }
@@ -456,25 +456,25 @@ static unsigned int filter_primitives_run(SvgFilter *filter)
 // can lie together at the start of the layer. No row goes down, and thus the last row goes first
 static void filter_layer_put(const SvgFilter *filter, const embed_u32 *from, embed_u32 *pixels)
 {
-    const size_t width = filter->paint->width;
+    const embed_word width = filter->paint->width;
     // the region lies inside the paint: its places are not negative
-    const size_t left = (unsigned int)filter->region[0];
-    const size_t top = (unsigned int)filter->region[1];
-    const size_t right = left + filter->width;
-    for (size_t row = filter->height; row > 0u; row -= 1u)
+    const embed_word left = (unsigned int)filter->region[0];
+    const embed_word top = (unsigned int)filter->region[1];
+    const embed_word right = left + filter->width;
+    for (embed_word row = filter->height; row > 0u; row -= 1u)
     {
         embed_u32 *const to = pixels + ((top + row - 1u) * width);
         EMBED_CALL(memor.move_up, MemoriaCfg, .dst = to + left, .src = from + ((row - 1u) * filter->width),
-                   .bytes = (size_t)filter->width * sizeof(embed_u32));
+                   .bytes = (embed_word)filter->width * sizeof(embed_u32));
         EMBED_CALL(memor.set, MemoriaCfg, .dst = to + right, .val = 0, .bytes = (width - right) * sizeof(embed_u32));
     }
     // the left of a row can hold rows that still move, and it goes clear after them
-    for (size_t row = 0u; row < filter->height; row += 1u)
+    for (embed_word row = 0u; row < filter->height; row += 1u)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels + ((top + row) * width), .val = 0,
                    .bytes = left * sizeof(embed_u32));
     }
-    const size_t bottom = top + filter->height;
+    const embed_word bottom = top + filter->height;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0, .bytes = top * width * sizeof(embed_u32));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels + (bottom * width), .val = 0,
                .bytes = (filter->paint->height - bottom) * width * sizeof(embed_u32));
@@ -506,9 +506,9 @@ unsigned int svg_filter_applied(SvgPaint *paint, const SvgTarget *target, Reddo2
     for (unsigned int y = 0u; (sourced == 1u) && (y < filter.height); y += 1u)
     {
         // The region lies inside the paint: its places are not negative. No row goes up, and thus the first goes first
-        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = pixels + ((size_t)y * filter.width),
-                   .src = pixels + (((size_t)filter.region[1] + y) * paint->width) + (unsigned int)filter.region[0],
-                   .bytes = (size_t)filter.width * sizeof(embed_u32));
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = pixels + ((embed_word)y * filter.width),
+                   .src = pixels + (((embed_word)filter.region[1] + y) * paint->width) + (unsigned int)filter.region[0],
+                   .bytes = (embed_word)filter.width * sizeof(embed_u32));
     }
     if (sourced == 1u)
     {
@@ -519,7 +519,7 @@ unsigned int svg_filter_applied(SvgPaint *paint, const SvgTarget *target, Reddo2
     if ((answer != REDDO2D_READ) || (sourced == 0u) || (filter.count == SVG_FILTER_NAMED))
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0,
-                   .bytes = (size_t)paint->width * paint->height * sizeof(embed_u32));
+                   .bytes = (embed_word)paint->width * paint->height * sizeof(embed_u32));
     }
     else
     {

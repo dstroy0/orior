@@ -59,7 +59,7 @@ const char *reddo2d_skeleton_line_passed(const Reddo2dSkeletonLineCfg *args)
     for (unsigned long long at = 0ULL; (at < args->lines) && (from != NULL); at += 1ULL)
     {
         const char *const next =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (size_t)(args->end - from));
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (embed_word)(args->end - from));
         from = (next != NULL) ? (next + 1) : NULL;
     }
     return from;
@@ -68,7 +68,7 @@ const char *reddo2d_skeleton_line_passed(const Reddo2dSkeletonLineCfg *args)
 const char *reddo2d_skeleton_line_stop(const Reddo2dSkeletonLineCfg *args)
 {
     const char *const next = (args->text != NULL) ? EMBED_CALL(memor.chr, MemoriaCfg, .src = args->text, .val = '\n',
-                                                               .bytes = (size_t)(args->end - args->text))
+                                                               .bytes = (embed_word)(args->end - args->text))
                                                   : NULL;
     return (next != NULL) ? next : args->end;
 }

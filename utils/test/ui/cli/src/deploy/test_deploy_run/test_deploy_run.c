@@ -233,9 +233,9 @@ static const MinimumSecurityGuard *pool_guard(void)
 // fills the pool before the take. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
+static embed_word s_refused_size;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
@@ -299,8 +299,8 @@ static const char *why_read(void)
 // whether what the run printed holds `part`
 static int printed_holds(const char *part)
 {
-    return cellul.find(&(CatenaFinitaCfg){.src = s_printed, .cap = sizeof(s_printed), .other = part,
-                                          .other_cap = POOL_BYTES}) != NULL;
+    return cellul.find(&(CatenaFinitaCfg){
+               .src = s_printed, .cap = sizeof(s_printed), .other = part, .other_cap = POOL_BYTES}) != NULL;
 }
 
 void setUp(void)

@@ -6,13 +6,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int stall_text_order(const char *left, const char *right, size_t cap)
+static inline int stall_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -101,9 +101,9 @@ static void stall_pair_split(const StallPair *key, VerbaLinea *writer, VerbaLine
     const char *const tab =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
     // the tab lies within the key
-    const size_t at = (tab != NULL)
-                          ? (size_t)(tab - text)
-                          : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word at =
+        (tab != NULL) ? (embed_word)(tab - text)
+                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     (void)mmgr_line_put_n(writer, text, at);
     mmgr_line_put(reader, (tab != NULL) ? (tab + 1) : "");
 }
@@ -278,12 +278,12 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
     mmgr_line_put(&chain_line, probe->number.text);
     mmgr_line_put(&chain_line, ".sass");
     (void)mmgr_line_finish(&chain_line);
-    size_t chain_size = 0u;
+    embed_word chain_size = 0u;
     char *const chain_bytes = run_file_read(chain_path, &chain_size);
     const CarrierPiece chain_text = {(chain_bytes != NULL) ? chain_bytes : "", chain_size};
     // the chain's lines, one cell taken at their count
     unsigned long long line_count = 0ULL;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece piece;
     while (carrier_piece_next(chain_text, '\n', &cut, &piece))
     {
@@ -331,7 +331,7 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = group, .bytes = sizeof(group), .val = 0);
     for (unsigned int at = 1u; at <= 5u; at += 1u)
     {
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *const bytes = table_group(&found, at, writer_piece.text, &length);
         (void)IDENTITY_SET(group[at], bytes, length);
     }
@@ -427,10 +427,10 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
         // the way's last line, and the operation its first word names
         const unsigned long long way_size = platform_text_size(&ways[way_at]);
         const char *const way_bytes = platform_text_bytes(&ways[way_at]);
-        const CarrierPiece way_text = {(way_bytes != NULL) ? way_bytes : "", (size_t)way_size};
+        const CarrierPiece way_text = {(way_bytes != NULL) ? way_bytes : "", (embed_word)way_size};
         CarrierPiece last_line = {way_text.text, 0u};
         int any_line = 0;
-        size_t way_cut = 0u;
+        embed_word way_cut = 0u;
         CarrierPiece way_line;
         while (carrier_piece_next(way_text, '\n', &way_cut, &way_line))
         {
@@ -444,7 +444,7 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
             identity_codes_ended(&ways_code);
             continue;
         }
-        size_t operation_length = 0u;
+        embed_word operation_length = 0u;
         const char *const operation = table_group(&last, 1u, last_line.text, &operation_length);
         IdentityName operation_text;
         (void)IDENTITY_SET(operation_text, operation, operation_length);
@@ -591,7 +591,8 @@ static unsigned long long stall_marks_written(const StallQuery *queries, unsigne
 
 // Every pair the .ksc answers that this round did not put, among the `count` keys at `answered` in their order, keeps
 // its answer: its row goes onto `rows`
-static void stall_rows_answered(const char *ksc, const StallPair *answered, unsigned long long count, PlatformArray *rows)
+static void stall_rows_answered(const char *ksc, const StallPair *answered, unsigned long long count,
+                                PlatformArray *rows)
 {
     KscFile entry = {};
     static KscRow s_row;
@@ -605,7 +606,7 @@ static void stall_rows_answered(const char *ksc, const StallPair *answered, unsi
             continue;
         }
         const CarrierPiece question = carrier_piece_of(s_row.question);
-        size_t word_at = 0u;
+        embed_word word_at = 0u;
         CarrierPiece type = {question.text, 0u};
         CarrierPiece writer = {question.text, 0u};
         CarrierPiece reader = {question.text, 0u};
@@ -806,7 +807,7 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
         }
         char kdm[PLATFORM_PATH_BYTES];
         VerbaLinea kdm_line = mmgr_line_over(kdm, sizeof(kdm));
-        const size_t machine_length =
+        const embed_word machine_length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = machine_path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         const int typed = (machine_length >= 4u) &&
                           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = &machine_path[machine_length - 4u],

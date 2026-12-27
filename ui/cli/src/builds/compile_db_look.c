@@ -39,7 +39,7 @@ EMBED_INLINE int cli_clangd_names(const CompileDbLookCtx *args)
         const char *to = (const char *)bytes + end;
         at = end + 1ULL;
         // the line's white space before it, the bytes that cli_compile_white holds
-        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
+        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(to - from), .other = TEXT_WHITE});
         if (((to - from) < 20) ||
             (memor.cmp(&(MemoriaCfg){.src = from, .other = "CompilationDatabase:", .bytes = 20u}) != 0))
         {

@@ -205,7 +205,7 @@ extern "C"
                                          EngineError *error);
 
     // symbolic_qubits' rat_str: the numerator's text, or "(numerator) / (denominator)"
-    long qasm_rational_function_text(const QasmRationalFunction *value, char *text, size_t capacity,
+    long qasm_rational_function_text(const QasmRationalFunction *value, char *text, embed_word capacity,
                                      EngineError *error);
 
 // The boundary lens on the reduced-round SHA-256 wedge field (boundary_lens.py). Two boundary strands are pinned at a

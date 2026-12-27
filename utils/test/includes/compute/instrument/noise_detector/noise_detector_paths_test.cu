@@ -6,10 +6,10 @@
 // flicker, the lines, the neighbors, the clips, the crosstalk, the structure and the halves, and reads the two volumes
 // as a bias and a dark through the charge. The signum of the answers of each path must equal the signum of its case,
 // the answer that the device path gives
-#include "../../../../../../includes/compute/instrument/noise_detector/noise_detector.h"
-#include "../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../includes/codecs/obsignatio/obsignatio.h"
+#include "../../../../../../includes/compute/instrument/noise_detector/noise_detector.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../src/cu/engine/engine.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -120,7 +120,7 @@ static void noise_test_put(NoiseTestAnswer *answer, long returned, const void *b
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &answer->bytes[answer->count], .src = &returned,
                    .bytes = sizeof(returned));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &answer->bytes[answer->count + sizeof(returned)], .src = bytes,
-                   .bytes = (size_t)count);
+                   .bytes = (embed_word)count);
         answer->count += sizeof(returned) + count;
     }
 }
@@ -170,15 +170,15 @@ static void noise_test_paths(const unsigned short *volume, const unsigned short 
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = readings, .bytes = sizeof(*readings), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    long returned =
-        noise_flicker_volume(volume, EXTENT, readings->flicker, &readings->flicker[NOISE_FLICKER_LAGS], platform_place_g_program_owner, &error);
+    long returned = noise_flicker_volume(volume, EXTENT, readings->flicker, &readings->flicker[NOISE_FLICKER_LAGS],
+                                         platform_place_g_program_owner, &error);
     noise_test_put(&answers[0], returned, readings->flicker, sizeof(readings->flicker));
     returned = noise_lines_volume(volume, EXTENT, readings->lines, platform_place_g_program_owner, &error);
     noise_test_put(&answers[1], returned, readings->lines, sizeof(readings->lines));
     returned = noise_neighbors_volume(volume, EXTENT, readings->neighbors, platform_place_g_program_owner, &error);
     noise_test_put(&answers[2], returned, readings->neighbors, sizeof(readings->neighbors));
-    returned =
-        noise_clips_volume(volume, EXTENT, readings->clips_counts, readings->clips_box, readings->clips_spikes, platform_place_g_program_owner, &error);
+    returned = noise_clips_volume(volume, EXTENT, readings->clips_counts, readings->clips_box, readings->clips_spikes,
+                                  platform_place_g_program_owner, &error);
     noise_test_put(&answers[3], returned, readings->clips_counts,
                    sizeof(readings->clips_counts) + sizeof(readings->clips_box) + sizeof(readings->clips_spikes));
     returned = noise_crosstalk_volume(volume, EXTENT, &readings->crosstalk, platform_place_g_program_owner, &error);

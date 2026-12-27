@@ -41,10 +41,10 @@ embed_u32 adversarial_next(embed_u64 *const state)
  *       a failing case reduces from its printed seed. bench_corpora exports no general generator to
  *       draw those from.
  */
-void adversarial_fill_field(embed_u8 *const corpus, const size_t corpus_len, const embed_u32 alphabet,
+void adversarial_fill_field(embed_u8 *const corpus, const embed_word corpus_len, const embed_u32 alphabet,
                             embed_u64 *const state)
 {
-    for (size_t at = 0u; at < corpus_len; at += 1u)
+    for (embed_word at = 0u; at < corpus_len; at += 1u)
     {
         corpus[at] = (embed_u8)(adversarial_next(state) % alphabet);
     }
@@ -62,13 +62,13 @@ void adversarial_fill_field(embed_u8 *const corpus, const size_t corpus_len, con
  * @note The reference is orior_naive and the comparison is EXACT. Counts are integers, and a
  *       tolerance here would be a defect.
  */
-static int adversarial_grade_against_reference(const embed_u8 *const corpus, const size_t corpus_len,
-                                               const embed_u8 *const needle, const size_t needle_len,
+static int adversarial_grade_against_reference(const embed_u8 *const corpus, const embed_word corpus_len,
+                                               const embed_u8 *const needle, const embed_word needle_len,
                                                const char *const label)
 {
-    const size_t expected = orior_naive(corpus, corpus_len, needle, needle_len);
-    const size_t unsteered = orior_steer_count(corpus, corpus_len, needle, needle_len, 0);
-    const size_t steered = orior_steer_count(corpus, corpus_len, needle, needle_len, 1);
+    const embed_word expected = orior_naive(corpus, corpus_len, needle, needle_len);
+    const embed_word unsteered = orior_steer_count(corpus, corpus_len, needle, needle_len, 0);
+    const embed_word steered = orior_steer_count(corpus, corpus_len, needle, needle_len, 1);
     int failed = 0;
 
     if (unsteered != expected)
@@ -134,19 +134,19 @@ int adversarial_case_differential_net(void)
     {
         embed_u64 state = 0x9E3779B97F4A7C15ULL ^ (embed_u64)seed;
         const embed_u32 alphabet = 1u + (adversarial_next(&state) % ADVERSARIAL_SYMBOLS);
-        const size_t needle_len = 1u + (size_t)(adversarial_next(&state) % ADVERSARIAL_NEEDLE);
+        const embed_word needle_len = 1u + (embed_word)(adversarial_next(&state) % ADVERSARIAL_NEEDLE);
 
         adversarial_fill_field(corpus, ADVERSARIAL_CORPUS, alphabet, &state);
 
         // Three rows in four take the needle from the corpus. Occurrences exist to be counted.
         if ((seed % 4u) != 0u)
         {
-            const size_t origin = (size_t)(adversarial_next(&state) % (ADVERSARIAL_CORPUS - needle_len));
+            const embed_word origin = (embed_word)(adversarial_next(&state) % (ADVERSARIAL_CORPUS - needle_len));
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + origin, .bytes = needle_len);
         }
         else
         {
-            for (size_t at = 0u; at < needle_len; at += 1u)
+            for (embed_word at = 0u; at < needle_len; at += 1u)
             {
                 needle[at] = (embed_u8)(adversarial_next(&state) % alphabet);
             }
@@ -193,23 +193,23 @@ int adversarial_case_overlapping(void)
     {
         const char *corpus;
         const char *needle;
-        size_t expected;
+        embed_word expected;
     } rows[] = {
         {"aaaaa", "aaa", 3u}, {"aaaa", "aa", 3u},          {"ababab", "abab", 2u},
         {"aaaa", "aaaa", 1u}, {"abcabcabc", "abcabc", 2u},
     };
     int failed = 0;
 
-    for (size_t row = 0u; row < (sizeof(rows) / sizeof(rows[0])); row += 1u)
+    for (embed_word row = 0u; row < (sizeof(rows) / sizeof(rows[0])); row += 1u)
     {
         const embed_u8 *const corpus = (const embed_u8 *)rows[row].corpus;
         const embed_u8 *const needle = (const embed_u8 *)rows[row].needle;
-        const size_t corpus_len =
+        const embed_word corpus_len =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rows[row].corpus, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-        const size_t needle_len =
+        const embed_word needle_len =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rows[row].needle, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-        const size_t reference = orior_naive(corpus, corpus_len, needle, needle_len);
-        const size_t steered = orior_steer_count(corpus, corpus_len, needle, needle_len, 1);
+        const embed_word reference = orior_naive(corpus, corpus_len, needle, needle_len);
+        const embed_word steered = orior_steer_count(corpus, corpus_len, needle, needle_len, 1);
 
         if ((reference != rows[row].expected) || (steered != rows[row].expected))
         {
@@ -252,12 +252,12 @@ int adversarial_case_overlapping(void)
 int adversarial_case_boundaries(void)
 {
     static const embed_u8 field[] = {'x', 'y', 'z', 'q', 'x', 'y'};
-    const size_t field_len = sizeof(field);
+    const embed_word field_len = sizeof(field);
     int failed = 0;
 
     // A match at alignment zero, and a match at the final alignment, in one field.
     static const embed_u8 leading[] = {'x', 'y'};
-    const size_t first_count = orior_steer_count(field, field_len, leading, sizeof(leading), 1);
+    const embed_word first_count = orior_steer_count(field, field_len, leading, sizeof(leading), 1);
     if (first_count != 2u)
     {
         {
@@ -272,7 +272,7 @@ int adversarial_case_boundaries(void)
     }
 
     // A needle occupying the whole field occurs exactly once, at the only alignment there is.
-    const size_t self_count = orior_steer_count(field, field_len, field, field_len, 1);
+    const embed_word self_count = orior_steer_count(field, field_len, field, field_len, 1);
     if (self_count != 1u)
     {
         {
@@ -288,7 +288,7 @@ int adversarial_case_boundaries(void)
 
     // A needle longer than the corpus has no alignment to sit at.
     static const embed_u8 overlong[] = {'x', 'y', 'z', 'q', 'x', 'y', 'z'};
-    const size_t none = orior_steer_count(field, field_len, overlong, sizeof(overlong), 1);
+    const embed_word none = orior_steer_count(field, field_len, overlong, sizeof(overlong), 1);
     if (none != 0u)
     {
         {
@@ -304,7 +304,7 @@ int adversarial_case_boundaries(void)
 
     // A single byte needle counts its symbol, the shortest probe the engine can place.
     static const embed_u8 single[] = {'x'};
-    const size_t singles = orior_steer_count(field, field_len, single, sizeof(single), 1);
+    const embed_word singles = orior_steer_count(field, field_len, single, sizeof(single), 1);
     if (singles != 2u)
     {
         {
@@ -369,19 +369,19 @@ int adversarial_case_absent_symbol(void)
 
     // Three symbols, all of them carried by the needle, and 0xFF is not one of them.
     embed_u64 state = 0xD1B54A32D192ED03ULL;
-    for (size_t at = 0u; at < ADVERSARIAL_CORPUS; at += 1u)
+    for (embed_word at = 0u; at < ADVERSARIAL_CORPUS; at += 1u)
     {
         corpus[at] = (embed_u8)('a' + (adversarial_next(&state) % 3u));
     }
 
-    const size_t alignments = ADVERSARIAL_CORPUS - sizeof(needle) + 1u;
+    const embed_word alignments = ADVERSARIAL_CORPUS - sizeof(needle) + 1u;
 
     orior_steer_probes_reset();
-    const size_t plain_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 0);
+    const embed_word plain_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 0);
     const embed_u64 plain_reads = orior_steer_probe_count();
 
     orior_steer_probes_reset();
-    const size_t steered_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 1);
+    const embed_word steered_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 1);
     const embed_u64 steered_reads = orior_steer_probe_count();
 
     if ((plain_count != 0u) || (steered_count != 0u))
@@ -473,11 +473,11 @@ int adversarial_case_all_survivors_false(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = needle, .bytes = sizeof(needle), .val = 'k');
     needle[5] = 'z';
 
-    const size_t alignments = ADVERSARIAL_CORPUS - sizeof(needle) + 1u;
-    const size_t reference = orior_naive(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle));
+    const embed_word alignments = ADVERSARIAL_CORPUS - sizeof(needle) + 1u;
+    const embed_word reference = orior_naive(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle));
 
     orior_steer_probes_reset();
-    const size_t plain = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 0);
+    const embed_word plain = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 0);
     const embed_u64 reads = orior_steer_probe_count();
     const embed_u64 every_probe = (embed_u64)alignments * (embed_u64)ORIOR_STEER_ANCHORS;
 

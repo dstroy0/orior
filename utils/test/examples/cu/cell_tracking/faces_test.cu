@@ -36,7 +36,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-
 #define FACES_TEST_WORDS 1024u
 
 #define FACES_TEST_FRAMES 4u
@@ -47,7 +46,8 @@
 
 // the test links no engine_*.cu: the engine's sample path, restated as cu/engine/engine_files.cu's engine_sample_path
 // writes it. A change to that format must be made here too
-extern "C" int engine_sample_path(char *out, size_t capacity, const char *set, const char *sample, const char *suffix)
+extern "C" int engine_sample_path(char *out, embed_word capacity, const char *set, const char *sample,
+                                  const char *suffix)
 {
     VerbaLinea formed_line_1 = mmgr_line_over(out, capacity);
     mmgr_line_put(&formed_line_1, set);
@@ -59,7 +59,7 @@ extern "C" int engine_sample_path(char *out, size_t capacity, const char *set, c
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
     // a non-negative length is compared whole against the capacity
-    return (written > 0) && ((size_t)written < capacity);
+    return (written > 0) && ((embed_word)written < capacity);
 }
 
 typedef struct
@@ -141,7 +141,7 @@ typedef struct
     unsigned int gate_count;
 } FacesTestSample;
 
-static int faces_test_join(char *path, size_t capacity, const char *one, const char *two)
+static int faces_test_join(char *path, embed_word capacity, const char *one, const char *two)
 {
     VerbaLinea formed_line_2 = mmgr_line_over(path, capacity);
     mmgr_line_put(&formed_line_2, one);
@@ -149,7 +149,7 @@ static int faces_test_join(char *path, size_t capacity, const char *one, const c
     mmgr_line_put(&formed_line_2, two);
     (void)mmgr_line_finish(&formed_line_2);
     const int written = (int)formed_line_2.at;
-    return (written > 0) && ((size_t)written < capacity);
+    return (written > 0) && ((embed_word)written < capacity);
 }
 
 static int faces_test_directory(const char *set, const char *sample)
@@ -528,8 +528,8 @@ static int faces_test_matches(const char *set, const char *sample, const FacesTe
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                 mmgr_line_hex(&linea_piece_line, (embed_u64)(read.words[at]), 8u);
-                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
-                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
+                for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                 {
                     if (linea_piece[linea_at] >= 'a')
                     {
@@ -543,8 +543,8 @@ static int faces_test_matches(const char *set, const char *sample, const FacesTe
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                 mmgr_line_hex(&linea_piece_line, (embed_u64)(want.words[at]), 8u);
-                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
-                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
+                for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                 {
                     if (linea_piece[linea_at] >= 'a')
                     {
@@ -594,10 +594,10 @@ static int faces_test_stale(const char *set, const char *sample)
 }
 
 // the whole report file into `text`; 0 when it does not read
-static int faces_test_text(const char *path, char *text, size_t capacity)
+static int faces_test_text(const char *path, char *text, embed_word capacity)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    const size_t read = (file != NULL) ? platform_file_read_items(text, 1u, capacity - 1u, file) : 0u;
+    const embed_word read = (file != NULL) ? platform_file_read_items(text, 1u, capacity - 1u, file) : 0u;
     text[read] = '\0';
     if (file != NULL)
     {
@@ -686,7 +686,7 @@ static void faces_test_ok(FacesTestResults *results, const char *root)
                                            {0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL}};
     for (unsigned int at = 0u; (length > 0) && (at < 3u); at += 1u)
     {
-        VerbaLinea formed_line_4 = mmgr_line_over(&want[length], sizeof(want) - (size_t)length);
+        VerbaLinea formed_line_4 = mmgr_line_over(&want[length], sizeof(want) - (embed_word)length);
         mmgr_line_put(&formed_line_4, "  ");
         mmgr_line_put_columns(&formed_line_4, samples[at], 24u);
         mmgr_line_put(&formed_line_4, " ");
@@ -714,7 +714,7 @@ static void faces_test_ok(FacesTestResults *results, const char *root)
     }
     if (length > 0)
     {
-        VerbaLinea buffer_line = mmgr_line_over(&want[length], sizeof(want) - (size_t)length);
+        VerbaLinea buffer_line = mmgr_line_over(&want[length], sizeof(want) - (embed_word)length);
         mmgr_line_put(&buffer_line, "  faces on 3 of 3 samples: 5 frames, 16 points; 10 starts, 8 of them entering the "
                                     "view; 10 ends, 7 of them leaving it; 4 points in the first frames, 4 in the last; "
                                     "1 back-predictions carried by a link's motion\n");

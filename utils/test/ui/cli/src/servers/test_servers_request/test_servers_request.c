@@ -155,7 +155,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -168,7 +168,7 @@ static const ServersPathErrMsgNs s_test_tree_path = {.tree_path = tree_path_give
 static const ServersPathSizeTypeInternalNs s_test_text = {.text_alloc = text_alloc_given};
 static const ServersPathSizeRootSinkNs s_test_own = {.own_reads = own_reads_given};
 static const CliBuildsPathNs s_test_builds = {.build_type_get = build_type_get_given,
-                                             .build_complete = build_complete_given};
+                                              .build_complete = build_complete_given};
 static const CliSchemaLineNs s_test_schema = {.complete = schema_complete_given};
 static const SymbolsPathTextSizeNs s_test_symbols = {.complete = symbols_complete_given};
 
@@ -216,8 +216,8 @@ static int hovered(void)
 // the completions at line 3, col 4 of `/tree/a.py`, a cell of the servers' owner or NULL
 static ServerItems *completed(void)
 {
-    ServerItems *const items = servers_items_alloc(&(ServersAskCfg){
-        .path = "/tree/a.py", .line = 3u, .col = 4u, .owner = g_servers_owner, .err_msg = &s_why});
+    ServerItems *const items = servers_items_alloc(
+        &(ServersAskCfg){.path = "/tree/a.py", .line = 3u, .col = 4u, .owner = g_servers_owner, .err_msg = &s_why});
     (void)mmgr_line_finish(&s_why);
     return items;
 }

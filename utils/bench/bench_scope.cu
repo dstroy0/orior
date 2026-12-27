@@ -158,12 +158,12 @@ __device__ __forceinline__ embed_u64 splitmix64(embed_u64 &state)
  *       cannot look like a line at DC. A spectrum analyzer that reads its own mean as a signal makes
  *       the oldest mistake of the instrument.
  */
-PLATFORM_DEVICE_KERNEL(fill_stream, float *samples, size_t length, int which, unsigned rounds, unsigned word,
+PLATFORM_DEVICE_KERNEL(fill_stream, float *samples, embed_word length, int which, unsigned rounds, unsigned word,
                        const embed_u32 *midstate, const embed_u32 *tail)
 #if defined(__CUDACC__)
 {
-    const size_t stride = (size_t)gridDim.x * blockDim.x;
-    for (size_t nonce = (size_t)blockIdx.x * blockDim.x + threadIdx.x; nonce < length; nonce += stride)
+    const embed_word stride = (embed_word)gridDim.x * blockDim.x;
+    for (embed_word nonce = (embed_word)blockIdx.x * blockDim.x + threadIdx.x; nonce < length; nonce += stride)
     {
         unsigned char value = 0u;
 
@@ -248,13 +248,13 @@ struct ScopeComplex
  * @param[in]  length   How many samples, 2^bits.
  * @param[in]  bits     The bits of an index.
  */
-PLATFORM_DEVICE_KERNEL(scope_scattered, const float *samples, ScopeComplex *spectrum, size_t length, unsigned bits)
+PLATFORM_DEVICE_KERNEL(scope_scattered, const float *samples, ScopeComplex *spectrum, embed_word length, unsigned bits)
 #if defined(__CUDACC__)
 {
-    const size_t stride = (size_t)gridDim.x * blockDim.x;
-    for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
+    const embed_word stride = (embed_word)gridDim.x * blockDim.x;
+    for (embed_word at = (embed_word)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
     {
-        const size_t reversed = (size_t)(__brevll((unsigned long long)at) >> (64u - bits));
+        const embed_word reversed = (embed_word)(__brevll((unsigned long long)at) >> (64u - bits));
         spectrum[reversed].x = samples[at];
         spectrum[reversed].y = 0.0f;
     }
@@ -269,13 +269,13 @@ PLATFORM_DEVICE_KERNEL(scope_scattered, const float *samples, ScopeComplex *spec
  * @param[in]     length   How many values, 2^bits.
  * @param[in]     bits     The bits of an index.
  */
-PLATFORM_DEVICE_KERNEL(scope_reversed, ScopeComplex *spectrum, size_t length, unsigned bits)
+PLATFORM_DEVICE_KERNEL(scope_reversed, ScopeComplex *spectrum, embed_word length, unsigned bits)
 #if defined(__CUDACC__)
 {
-    const size_t stride = (size_t)gridDim.x * blockDim.x;
-    for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
+    const embed_word stride = (embed_word)gridDim.x * blockDim.x;
+    for (embed_word at = (embed_word)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
     {
-        const size_t reversed = (size_t)(__brevll((unsigned long long)at) >> (64u - bits));
+        const embed_word reversed = (embed_word)(__brevll((unsigned long long)at) >> (64u - bits));
         if (reversed > at)
         {
             const ScopeComplex retained = spectrum[at];
@@ -295,15 +295,15 @@ PLATFORM_DEVICE_KERNEL(scope_reversed, ScopeComplex *spectrum, size_t length, un
  * @param[in]     half     The distance of the two values of a pair.
  * @param[in]     sign     -1 for the forward transform, and 1 for the inverse.
  */
-PLATFORM_DEVICE_KERNEL(scope_butterflies, ScopeComplex *spectrum, size_t length, size_t half, double sign)
+PLATFORM_DEVICE_KERNEL(scope_butterflies, ScopeComplex *spectrum, embed_word length, embed_word half, double sign)
 #if defined(__CUDACC__)
 {
-    const size_t stride = (size_t)gridDim.x * blockDim.x;
-    for (size_t pair = (size_t)blockIdx.x * blockDim.x + threadIdx.x; pair < (length / 2u); pair += stride)
+    const embed_word stride = (embed_word)gridDim.x * blockDim.x;
+    for (embed_word pair = (embed_word)blockIdx.x * blockDim.x + threadIdx.x; pair < (length / 2u); pair += stride)
     {
-        const size_t step = pair % half;
-        const size_t low = ((pair / half) * 2u * half) + step;
-        const size_t high = low + half;
+        const embed_word step = pair % half;
+        const embed_word low = ((pair / half) * 2u * half) + step;
+        const embed_word high = low + half;
         const double angle = sign * 3.14159265358979323846 * (double)step / (double)half;
         const float turn_x = (float)cos(angle);
         const float turn_y = (float)sin(angle);
@@ -326,11 +326,11 @@ PLATFORM_DEVICE_KERNEL(scope_butterflies, ScopeComplex *spectrum, size_t length,
  * @param[out] samples  The samples [BORROWS].
  * @param[in]  length   How many values.
  */
-PLATFORM_DEVICE_KERNEL(scope_real_parts, const ScopeComplex *spectrum, float *samples, size_t length)
+PLATFORM_DEVICE_KERNEL(scope_real_parts, const ScopeComplex *spectrum, float *samples, embed_word length)
 #if defined(__CUDACC__)
 {
-    const size_t stride = (size_t)gridDim.x * blockDim.x;
-    for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
+    const embed_word stride = (embed_word)gridDim.x * blockDim.x;
+    for (embed_word at = (embed_word)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
     {
         samples[at] = spectrum[at].x;
     }
@@ -345,20 +345,20 @@ PLATFORM_DEVICE_KERNEL(scope_real_parts, const ScopeComplex *spectrum, float *sa
  * @param[in]     length   How many values, 2^bits.
  * @param[in]     sign     -1 for the forward transform, and 1 for the inverse.
  */
-static void scope_transformed(ScopeComplex *spectrum, size_t length, double sign)
+static void scope_transformed(ScopeComplex *spectrum, embed_word length, double sign)
 {
-    for (size_t half = 1u; half < length; half *= 2u)
+    for (embed_word half = 1u; half < length; half *= 2u)
     {
         PLATFORM_DEVICE_LAUNCH(scope_butterflies, 1024, 256, 0u, spectrum, length, half, sign);
     }
 }
 
 /** @brief Turns the complex spectrum into power in place, for the inverse that follows. */
-PLATFORM_DEVICE_KERNEL(to_power, ScopeComplex *spectrum, size_t bins)
+PLATFORM_DEVICE_KERNEL(to_power, ScopeComplex *spectrum, embed_word bins)
 #if defined(__CUDACC__)
 {
-    const size_t stride = (size_t)gridDim.x * blockDim.x;
-    for (size_t bin = (size_t)blockIdx.x * blockDim.x + threadIdx.x; bin < bins; bin += stride)
+    const embed_word stride = (embed_word)gridDim.x * blockDim.x;
+    for (embed_word bin = (embed_word)blockIdx.x * blockDim.x + threadIdx.x; bin < bins; bin += stride)
     {
         const float real = spectrum[bin].x;
         const float imaginary = spectrum[bin].y;
@@ -383,11 +383,11 @@ PLATFORM_DEVICE_KERNEL(to_power, ScopeComplex *spectrum, size_t bins)
  * @note Nothing cancels here. The function sums cycles in phase. A coherent component reinforces,
  *       and an incoherent one averages toward zero, and does not subtract from anything.
  */
-PLATFORM_DEVICE_KERNEL(fold_at, const float *samples, size_t length, unsigned period, double *profile)
+PLATFORM_DEVICE_KERNEL(fold_at, const float *samples, embed_word length, unsigned period, double *profile)
 #if defined(__CUDACC__)
 {
-    const size_t stride = (size_t)gridDim.x * blockDim.x;
-    for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
+    const embed_word stride = (embed_word)gridDim.x * blockDim.x;
+    for (embed_word at = (embed_word)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
     {
         atomicAdd(&profile[at % period], (double)samples[at]);
     }
@@ -398,7 +398,7 @@ PLATFORM_DEVICE_KERNEL(fold_at, const float *samples, size_t length, unsigned pe
 struct Peak
 {
     double height;
-    size_t at;
+    embed_word at;
 };
 
 /** @brief Names a stream. */
@@ -424,8 +424,8 @@ int program_main(int argc, char **argv)
     const unsigned rounds =
         (argc > 2) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[2]) : 64u;
     const unsigned word = (argc > 3) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[3]) : 7u;
-    const size_t length = (size_t)1u << length_bits;
-    const size_t bins = (length / 2u) + 1u;
+    const embed_word length = (embed_word)1u << length_bits;
+    const embed_word bins = (length / 2u) + 1u;
     const double claimed_rate = 1000000.0;
 
     mmgr_line_put(platform_line_out(), "================================================================\n");
@@ -598,9 +598,8 @@ int program_main(int argc, char **argv)
         (void)platform_device_waited();
 
         // the spectrum and then the fold on the host, each in a cell of the temporary tier that the pass gives back
-        ScopeComplex *const read_back =
-            (ScopeComplex *)platform_cell_taken(bins * sizeof(ScopeComplex), platform_place_g_program_owner,
-                                                PLATFORM_TIER_TEMPORARY);
+        ScopeComplex *const read_back = (ScopeComplex *)platform_cell_taken(
+            bins * sizeof(ScopeComplex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         float *const fold = (float *)platform_cell_taken(length * sizeof(float), platform_place_g_program_owner,
                                                          PLATFORM_TIER_TEMPORARY);
         if ((read_back == nullptr) || (fold == nullptr))
@@ -614,7 +613,7 @@ int program_main(int argc, char **argv)
         // Bin zero is the mean, which the center step already removed. The code skips it, and does
         // not trust it. The floor is the mean power of every other bin.
         double total = 0.0;
-        for (size_t bin = 1u; bin < bins; bin += 1u)
+        for (embed_word bin = 1u; bin < bins; bin += 1u)
         {
             total += ((double)read_back[bin].x * (double)read_back[bin].x) +
                      ((double)read_back[bin].y * (double)read_back[bin].y);
@@ -622,7 +621,7 @@ int program_main(int argc, char **argv)
         const double floor_power = total / (double)(bins - 1u);
 
         Peak line = {0.0, 0u};
-        for (size_t bin = 1u; bin < bins; bin += 1u)
+        for (embed_word bin = 1u; bin < bins; bin += 1u)
         {
             const double power = (((double)read_back[bin].x * (double)read_back[bin].x) +
                                   ((double)read_back[bin].y * (double)read_back[bin].y)) /
@@ -648,7 +647,7 @@ int program_main(int argc, char **argv)
         // not a finding. Everything else reads against it.
         const double at_zero = (double)fold[0];
         Peak folded = {0.0, 0u};
-        for (size_t lag = 1u; lag < (length / 2u); lag += 1u)
+        for (embed_word lag = 1u; lag < (length / 2u); lag += 1u)
         {
             const double here = arith_abs((double)fold[lag] / at_zero);
             if (here > folded.height)
@@ -776,7 +775,7 @@ int program_main(int argc, char **argv)
                     // spurious attractor that survives a change of data comes from the instrument,
                     // and not from the data.
                     const double whole = arith_floor((double)length / (double)period);
-                    const unsigned longer = (unsigned)((size_t)length % (size_t)period);
+                    const unsigned longer = (unsigned)((embed_word)length % (embed_word)period);
                     const double spread_one = 255.0 * 255.0 / 12.0;
                     double chi = 0.0;
                     for (unsigned bin = 0u; bin < period; bin += 1u)

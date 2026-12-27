@@ -42,7 +42,7 @@ int r2d_refused(const R2dCfg *args)
 // whether the terminated `text` holds the terminated `part`
 static int text_has(const char *text, const char *part)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_SHOWN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_SHOWN_BYTES);
     return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = text, .cap = CHECK_SHOWN_BYTES, .other = part,
                       .other_len = length)
                ? 1
@@ -211,7 +211,7 @@ static void package_viewed(const char *name, const char *text)
 static void view_text_put(const EachTextLengthCfg *args)
 {
     // the texts of the check are short, and fit a size
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file, .src = args->text, .bytes = (size_t)args->length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file, .src = args->text, .bytes = (embed_word)args->length);
     s_file[args->length] = '\0';
 }
 
@@ -353,7 +353,8 @@ static void files_checked(void)
 }
 
 // the place of the `size` bytes at `part` in the archive `zip` of `length` bytes, and `length` where it has none
-static unsigned long long zip_place(const unsigned char *zip, unsigned long long length, const char *part, size_t size)
+static unsigned long long zip_place(const unsigned char *zip, unsigned long long length, const char *part,
+                                    embed_word size)
 {
     unsigned long long at = 0ULL;
     while (((at + size) <= length) &&
@@ -368,12 +369,12 @@ static unsigned long long zip_place(const unsigned char *zip, unsigned long long
 static int zip_has(const unsigned char *zip, unsigned long long length, const char *name)
 {
     static const char s_mark[4] = {'P', 'K', 1, 2};
-    const size_t named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PATH_MAX_LEN);
+    const embed_word named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PATH_MAX_LEN);
     unsigned long long at = zip_place(zip, length, s_mark, sizeof(s_mark));
     int found = 0;
     while (!found && ((at + 46u) < length))
     {
-        const size_t own = (size_t)zip[at + 28u] | ((size_t)zip[at + 29u] << 8u);
+        const embed_word own = (embed_word)zip[at + 28u] | ((embed_word)zip[at + 29u] << 8u);
         found = (own == named) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = zip + at + 46u, .other = name, .bytes = own) == 0);
         const unsigned long long next = at + 46u + own;

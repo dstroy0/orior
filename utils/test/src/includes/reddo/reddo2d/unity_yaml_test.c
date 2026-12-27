@@ -65,7 +65,7 @@ static unsigned int read_of(const char *text, unsigned int length)
         EMBED_CALL(unity_yaml.counted, UnityYamlCfg, .text = text, .length = length, .counts_out = &counts);
     const unsigned long long bytes =
         (answer == REDDO2D_READ) ? EMBED_CALL(unity_yaml.bytes, UnityYamlCfg, .counts = &counts) : 0ULL;
-    s_cell = (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)bytes, g_view_owner) : NULL;
+    s_cell = (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((embed_word)bytes, g_view_owner) : NULL;
     answer = ((answer == REDDO2D_READ) && (s_cell == NULL)) ? REDDO2D_NO_CELL : answer;
     if (answer == REDDO2D_READ)
     {
@@ -479,7 +479,7 @@ static unsigned int read_summed(const char *text, unsigned int length)
 
 static void cuts_checked(void)
 {
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     static const char *const s_after[] = {"}}}}}}}}",         "''''''''", "        ",
                                           "\n\n\n\n\n\n\n\n", ": : : : ", "\"\"\"\"\"\"\"\""};
     const unsigned int length = length_of(s_scene);
@@ -506,7 +506,7 @@ static void cuts_checked(void)
 static void bytes_checked(void)
 {
     static const char s_form[] = "-:{}[],'\"\\\n &x";
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     const unsigned int length = length_of(s_scene);
     unsigned int roomed = 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file, .src = s_scene, .bytes = length);
@@ -603,7 +603,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     scene_checked();
     meta_checked();
     scalars_checked();

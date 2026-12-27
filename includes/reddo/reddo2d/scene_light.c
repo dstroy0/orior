@@ -1323,7 +1323,7 @@ static int light_grown(const SceneView *view, const LightGather *gather)
                                             .lamps = lamps, .points = points, .edges = edges);
     unsigned char *const cell =
         (compositor->limits.lit != 0u)
-            ? (unsigned char *)g_platform_guard->persistent_buf_alloc((size_t)(tables + room_bytes), view->owner)
+            ? (unsigned char *)g_platform_guard->persistent_buf_alloc((embed_word)(tables + room_bytes), view->owner)
             : NULL;
     if (cell == NULL)
     {

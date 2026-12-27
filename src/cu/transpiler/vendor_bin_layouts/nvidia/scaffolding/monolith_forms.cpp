@@ -28,8 +28,8 @@
 // The tool compares each form that it reads with the ruleset's own form, and writes it whole to the record. With apply,
 // the tool writes into the ruleset in place each form whose questions all read whole and alike (read_adopted defines
 // what whole is).
-#include "../../../../../../utils/test/src/cu/engine/analysis/cycle/record_programs.h"
 #include "../../../../../../includes/base/error_frame/error_note.h"
+#include "../../../../../../utils/test/src/cu/engine/analysis/cycle/record_programs.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
@@ -99,7 +99,7 @@ struct FormsLine
 };
 
 // `why`, then the `length` bytes at `piece`, written to the engine's note, and the run ended
-PLATFORM_NORETURN static void forms_refused(const char *why, const char *piece, size_t length)
+PLATFORM_NORETURN static void forms_refused(const char *why, const char *piece, embed_word length)
 {
     EngineNote engine_note;
     engine_note_begun(&engine_note);
@@ -122,14 +122,15 @@ static void *forms_allocated(void *pointer)
 }
 
 // the bytes of the terminated `text`
-static size_t forms_length(const char *text)
+static embed_word forms_length(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
 }
 
 // The `length` bytes at `text` put into the `room` bytes at `into` after the `at` bytes it holds, terminated. A text
 // past the room ends the run, with `what` and the text as the reason
-static void forms_put_at(char *into, size_t room, size_t at, const char *text, size_t length, const char *what)
+static void forms_put_at(char *into, embed_word room, embed_word at, const char *text, embed_word length,
+                         const char *what)
 {
     if ((at + length) >= room)
     {
@@ -139,22 +140,22 @@ static void forms_put_at(char *into, size_t room, size_t at, const char *text, s
     into[at + length] = '\0';
 }
 
-static void forms_set_n(char *into, size_t room, const char *text, size_t length)
+static void forms_set_n(char *into, embed_word room, const char *text, embed_word length)
 {
     forms_put_at(into, room, 0u, text, length, "a text passes its room: ");
 }
 
-static void forms_add_n(char *into, size_t room, const char *text, size_t length)
+static void forms_add_n(char *into, embed_word room, const char *text, embed_word length)
 {
     forms_put_at(into, room, forms_length(into), text, length, "a text passes its room: ");
 }
 
-static void forms_add(char *into, size_t room, const char *text)
+static void forms_add(char *into, embed_word room, const char *text)
 {
     forms_add_n(into, room, text, forms_length(text));
 }
 
-static void forms_add_decimal(char *into, size_t room, unsigned long long value)
+static void forms_add_decimal(char *into, embed_word room, unsigned long long value)
 {
     char digits[24];
     VerbaLinea line = mmgr_line_over(digits, sizeof(digits));
@@ -163,7 +164,7 @@ static void forms_add_decimal(char *into, size_t room, unsigned long long value)
     forms_add(into, room, digits);
 }
 
-static void forms_add_signed(char *into, size_t room, long long value)
+static void forms_add_signed(char *into, embed_word room, long long value)
 {
     char digits[24];
     VerbaLinea line = mmgr_line_over(digits, sizeof(digits));
@@ -187,7 +188,7 @@ static int forms_same(const char *left, const char *right)
 }
 
 // 1 where the `length` bytes at `text` are the terminated `other`
-static int forms_same_n(const char *text, size_t length, const char *other)
+static int forms_same_n(const char *text, embed_word length, const char *other)
 {
     return (forms_length(other) == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = other, .bytes = length) == 0);
@@ -203,10 +204,10 @@ static int forms_begins(const char *text, const char *prefix)
 // the order of the terminated texts, as the bytes read unsigned order them: below 0, 0 or above 0
 static int forms_order(const char *left, const char *right)
 {
-    const size_t left_length = forms_length(left);
-    const size_t right_length = forms_length(right);
-    const size_t reach = ((left_length < right_length) ? left_length : right_length) + 1u;
-    const size_t differs =
+    const embed_word left_length = forms_length(left);
+    const embed_word right_length = forms_length(right);
+    const embed_word reach = ((left_length < right_length) ? left_length : right_length) + 1u;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -218,9 +219,9 @@ static int forms_order(const char *left, const char *right)
 
 // The place of the terminated `needle` in the `length` bytes at `text` from `from` on, or `length` where it is not
 // there. An empty needle is at `from`
-static size_t forms_find_n(const char *text, size_t length, const char *needle, size_t from)
+static embed_word forms_find_n(const char *text, embed_word length, const char *needle, embed_word from)
 {
-    const size_t size = forms_length(needle);
+    const embed_word size = forms_length(needle);
     if ((from > length) || (size > (length - from)))
     {
         return length;
@@ -232,11 +233,11 @@ static size_t forms_find_n(const char *text, size_t length, const char *needle, 
     const char *const found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &text[from], .cap = length - from,
                                          .other = needle, .other_cap = size, .ci = EMBED_FALSE);
     // a found needle lies within the text, at or past `from`
-    return (found != NULL) ? (size_t)(found - text) : length;
+    return (found != NULL) ? (embed_word)(found - text) : length;
 }
 
 // the place of the terminated `needle` in the terminated `text` from `from` on, or the text's length
-static size_t forms_find(const char *text, const char *needle, size_t from)
+static embed_word forms_find(const char *text, const char *needle, embed_word from)
 {
     return forms_find_n(text, forms_length(text), needle, from);
 }
@@ -244,29 +245,29 @@ static size_t forms_find(const char *text, const char *needle, size_t from)
 // 1 where the terminated `text` holds the terminated `needle`
 static int forms_has(const char *text, const char *needle)
 {
-    const size_t length = forms_length(text);
+    const embed_word length = forms_length(text);
     return forms_find_n(text, length, needle, 0u) < length;
 }
 
 // the place of the byte `byte` in the `length` bytes at `text` from `from` on, or `length`
-static size_t forms_chr_n(const char *text, size_t length, char byte, size_t from)
+static embed_word forms_chr_n(const char *text, embed_word length, char byte, embed_word from)
 {
     const char *const found = (from < length)
                                   ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[from],
                                                              .bytes = length - from, .val = (unsigned char)byte)
                                   : NULL;
     // a found byte lies within the text, at or past `from`
-    return (found != NULL) ? (size_t)(found - text) : length;
+    return (found != NULL) ? (embed_word)(found - text) : length;
 }
 
 // the place of the last byte `byte` in the first `length` bytes at `text`, or `length` where none is there
-static size_t forms_chr_last(const char *text, size_t length, char byte)
+static embed_word forms_chr_last(const char *text, embed_word length, char byte)
 {
     // Explicit cast reads the byte as its code point
     const char *const found =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = length, .byte = (embed_u8)byte);
     // a found byte lies within the text
-    return (found != NULL) ? (size_t)(found - text) : length;
+    return (found != NULL) ? (embed_word)(found - text) : length;
 }
 
 // 1 where `character` is a byte of an identifier: a character, a digit or `_`
@@ -279,17 +280,17 @@ static int forms_identifier(char character)
 
 // The end of the last run of bytes outside `set` in the `length` bytes at `text`, or 0 where every byte is in `set`.
 // The walk jumps from run to run
-static size_t forms_end_outside(const char *text, size_t length, const char *set)
+static embed_word forms_end_outside(const char *text, embed_word length, const char *set)
 {
-    size_t end = 0u;
-    size_t at = 0u;
+    embed_word end = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
-        const size_t run =
+        const embed_word run =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .other = set);
         at += run;
         end = (run != 0u) ? at : end;
-        const size_t inside =
+        const embed_word inside =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .other = set);
         at += inside;
         if ((run == 0u) && (inside == 0u))
@@ -302,17 +303,17 @@ static size_t forms_end_outside(const char *text, size_t length, const char *set
 
 // the `length` bytes at `text` with the bytes of `set` at either end cut, as a piece: its first byte into `first`, and
 // its bytes the answer
-static size_t forms_trimmed(const char *text, size_t length, const char *set, size_t *first)
+static embed_word forms_trimmed(const char *text, embed_word length, const char *set, embed_word *first)
 {
     *first = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = set);
     return forms_end_outside(&text[*first], length - *first, set);
 }
 
 // the `length` bytes at `text` with the spaces and tabs at either end cut, put into `trimmed`
-static FormsLine forms_trim_n(const char *text, size_t length)
+static FormsLine forms_trim_n(const char *text, embed_word length)
 {
-    size_t first = 0u;
-    const size_t size = forms_trimmed(text, length, " \t", &first);
+    embed_word first = 0u;
+    const embed_word size = forms_trimmed(text, length, " \t", &first);
     FormsLine trimmed;
     FORMS_SET_N(trimmed, &text[first], size);
     return trimmed;
@@ -325,12 +326,12 @@ static FormsLine forms_trim(const char *text)
 
 // The count of the places of the terminated `part` in the terminated `text`. The search for each goes on past the one
 // before it
-static size_t forms_count(const char *text, const char *part)
+static embed_word forms_count(const char *text, const char *part)
 {
-    const size_t length = forms_length(text);
-    const size_t size = forms_length(part);
-    size_t count = 0u;
-    for (size_t at = forms_find_n(text, length, part, 0u); (size != 0u) && (at < length);
+    const embed_word length = forms_length(text);
+    const embed_word size = forms_length(part);
+    embed_word count = 0u;
+    for (embed_word at = forms_find_n(text, length, part, 0u); (size != 0u) && (at < length);
          at = forms_find_n(text, length, part, at + size))
     {
         count += 1u;
@@ -341,9 +342,10 @@ static size_t forms_count(const char *text, const char *part)
 // 1 where `name` is in `text` as a whole identifier
 static int forms_names(const char *text, const char *name)
 {
-    const size_t length = forms_length(text);
-    const size_t size = forms_length(name);
-    for (size_t at = forms_find_n(text, length, name, 0u); at < length; at = forms_find_n(text, length, name, at + 1u))
+    const embed_word length = forms_length(text);
+    const embed_word size = forms_length(name);
+    for (embed_word at = forms_find_n(text, length, name, 0u); at < length;
+         at = forms_find_n(text, length, name, at + 1u))
     {
         const int before = (at == 0u) || !forms_identifier(text[at - 1u]);
         const int after = ((at + size) >= length) || !forms_identifier(text[at + size]);
@@ -371,22 +373,22 @@ static void forms_movable_begun(PlatformText *text)
 }
 
 // the bytes of `text`, terminated [BORROWS], and their count into `size`. A text past its max ends the run
-static const char *forms_text_bytes(PlatformText *text, size_t *size)
+static const char *forms_text_bytes(PlatformText *text, embed_word *size)
 {
     if (!mmgr_line_ok(&text->line))
     {
         forms_refused("a text passes its max", "", 0u);
     }
     const char *const bytes = (const char *)forms_allocated((void *)platform_text_bytes(text));
-    // a text at its max is far below what a size_t counts
-    *size = (size_t)platform_text_size(text);
+    // a text at its max is far below what an embed_word counts
+    *size = (embed_word)platform_text_size(text);
     return bytes;
 }
 
 // the bytes of `from` put after the bytes of `to`
 static void forms_text_put(PlatformText *to, PlatformText *from)
 {
-    size_t size = 0u;
+    embed_word size = 0u;
     const char *const bytes = forms_text_bytes(from, &size);
     (void)mmgr_line_put_n(&to->line, bytes, size);
 }
@@ -400,11 +402,11 @@ static void forms_text_fill(PlatformText *text, const char *name, const char *pu
     FORMS_ADD(brace, "}");
     PlatformText filled;
     forms_text_begun(&filled);
-    size_t size = 0u;
+    embed_word size = 0u;
     const char *const bytes = forms_text_bytes(text, &size);
-    const size_t brace_size = forms_length(brace.text);
-    size_t at = 0u;
-    for (size_t found = forms_find_n(bytes, size, brace.text, 0u); found < size;
+    const embed_word brace_size = forms_length(brace.text);
+    embed_word at = 0u;
+    for (embed_word found = forms_find_n(bytes, size, brace.text, 0u); found < size;
          found = forms_find_n(bytes, size, brace.text, at))
     {
         (void)mmgr_line_put_n(&filled.line, &bytes[at], found - at);
@@ -434,8 +436,8 @@ enum KrsType
 struct KrsEntry
 {
     char name[FORMS_WORD_BYTES];
-    size_t text;
-    size_t length;
+    embed_word text;
+    embed_word length;
     unsigned int parameter_first;
     unsigned int parameter_count;
 };
@@ -447,7 +449,7 @@ struct KrsEntry
 struct KrsText
 {
     char text[KRS_LINE_BYTES];
-    size_t length;
+    embed_word length;
 };
 
 // A ruleset as this reads it, each table one movable cell that its id names. A move of the pool can move each cell.
@@ -531,12 +533,12 @@ static int krs_entry_order(const void *left, const void *right)
 }
 
 // the `length` bytes at `text` with \t, \n and \\ read, put into `into` from `*at`, terminated, and `*at` past them
-static void krs_unescaped(const char *text, size_t length, char *into, size_t *at)
+static void krs_unescaped(const char *text, embed_word length, char *into, embed_word *at)
 {
-    size_t from = 0u;
+    embed_word from = 0u;
     while (from < length)
     {
-        const size_t slash = forms_chr_n(text, length, '\\', from);
+        const embed_word slash = forms_chr_n(text, length, '\\', from);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &into[*at], .src = &text[from], .bytes = slash - from);
         *at += slash - from;
         from = slash;
@@ -565,7 +567,7 @@ static void krs_unescaped(const char *text, size_t length, char *into, size_t *a
 // `form <name> <parameters> = <text>`, `bank <name> = <text>` or `fixed <name> = <text>`. The code leaves out every
 // carriage return of a line. `line` is room for one line, and `bytes_counted` counts the bytes of the texts
 static void krs_lines_made(const unsigned char *bytes, unsigned long long size, KrsBuilt *krs, int filling, char *line,
-                           size_t line_room, size_t *bytes_counted)
+                           embed_word line_room, embed_word *bytes_counted)
 {
     *bytes_counted = 0u;
     krs->parameter_count = 0u;
@@ -573,18 +575,18 @@ static void krs_lines_made(const unsigned char *bytes, unsigned long long size, 
     {
         krs->counts[type] = 0u;
     }
-    // a ruleset the run holds whole is at max what a size_t counts
+    // a ruleset the run holds whole is at max what an embed_word counts
     const char *const text = (const char *)bytes;
-    const size_t whole = (size_t)size;
-    size_t at = 0u;
+    const embed_word whole = (embed_word)size;
+    embed_word at = 0u;
     while (at < whole)
     {
-        const size_t end = forms_chr_n(text, whole, '\n', at);
+        const embed_word end = forms_chr_n(text, whole, '\n', at);
         // the line put together with its carriage returns left out
-        size_t length = 0u;
-        for (size_t from = at; from < end;)
+        embed_word length = 0u;
+        for (embed_word from = at; from < end;)
         {
-            const size_t carriage = forms_chr_n(text, end, '\r', from);
+            const embed_word carriage = forms_chr_n(text, end, '\r', from);
             if ((length + (carriage - from)) >= line_room)
             {
                 forms_refused("a line of a ruleset passes its room: ", &text[at], end - at);
@@ -595,7 +597,7 @@ static void krs_lines_made(const unsigned char *bytes, unsigned long long size, 
         }
         line[length] = '\0';
         at = end + 1u;
-        const size_t equals = forms_find_n(line, length, " = ", 0u);
+        const embed_word equals = forms_find_n(line, length, " = ", 0u);
         if (equals == length)
         {
             continue;
@@ -603,10 +605,10 @@ static void krs_lines_made(const unsigned char *bytes, unsigned long long size, 
         // the words of the head, apart by spaces
         FormsWord head[FORMS_PARAMETERS_MAX + 2u];
         unsigned int words = 0u;
-        for (size_t word = 0u; word < equals;)
+        for (embed_word word = 0u; word < equals;)
         {
             word += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &line[word], .cap = equals - word, .other = " ");
-            const size_t run =
+            const embed_word run =
                 EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &line[word], .cap = equals - word, .other = " ");
             if (run == 0u)
             {
@@ -629,7 +631,7 @@ static void krs_lines_made(const unsigned char *bytes, unsigned long long size, 
         }
         const unsigned int type = form ? KRS_FORM : (bank ? KRS_BANK : KRS_FIXED);
         const char *const body = &line[equals + 3u];
-        const size_t body_length = length - equals - 3u;
+        const embed_word body_length = length - equals - 3u;
         if (filling)
         {
             KrsEntry *const entry = &krs->entries[type][krs->counts[type]];
@@ -637,7 +639,7 @@ static void krs_lines_made(const unsigned char *bytes, unsigned long long size, 
             entry->text = *bytes_counted;
             entry->parameter_first = krs->parameter_count;
             entry->parameter_count = form ? (words - 2u) : 0u;
-            size_t written = *bytes_counted;
+            embed_word written = *bytes_counted;
             if (form)
             {
                 krs_unescaped(body, body_length, krs->text, &written);
@@ -694,7 +696,7 @@ static int krs_read(const char *path, Krs *krs)
     }
     static char s_line[KRS_LINE_BYTES];
     KrsBuilt built{};
-    size_t text_bytes = 0u;
+    embed_word text_bytes = 0u;
     krs_lines_made(bytes, size, &built, 0, s_line, sizeof(s_line), &text_bytes);
     built.text = (char *)forms_allocated(
         platform_cell_taken(text_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
@@ -860,14 +862,14 @@ static unsigned int c_declared_made(const Krs *c, FormsDeclared *declared)
         KrsText form_text;
         krs_text(c, &entry, &form_text);
         const char *const text = form_text.text;
-        const size_t size = entry.length;
-        for (size_t at = 0u; at < size;)
+        const embed_word size = entry.length;
+        for (embed_word at = 0u; at < size;)
         {
-            const size_t stop = forms_chr_n(text, size, '\n', at);
+            const embed_word stop = forms_chr_n(text, size, '\n', at);
             const char *const line = &text[at];
-            const size_t length = stop - at;
+            const embed_word length = stop - at;
             at = stop + 1u;
-            const size_t first = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line, .cap = length, .other = " ");
+            const embed_word first = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line, .cap = length, .other = " ");
             if ((first == length) || (forms_chr_n(line, length, '[', 0u) < length) ||
                 (forms_chr_n(line, length, '(', 0u) < length) || (forms_chr_n(line, length, '=', 0u) < length) ||
                 (line[length - 1u] != ';'))
@@ -876,19 +878,19 @@ static unsigned int c_declared_made(const Krs *c, FormsDeclared *declared)
             }
             // the declaration, its spaces before and its `;` cut
             const char *const retained = &line[first];
-            const size_t declaration_length = length - first - 1u;
-            const size_t space = forms_chr_n(retained, declaration_length, ' ', 0u);
+            const embed_word declaration_length = length - first - 1u;
+            const embed_word space = forms_chr_n(retained, declaration_length, ' ', 0u);
             if (space == declaration_length)
             {
                 continue;
             }
             const char *const names = &retained[space + 1u];
-            const size_t names_length = declaration_length - space - 1u;
-            for (size_t from = 0u; from < names_length;)
+            const embed_word names_length = declaration_length - space - 1u;
+            for (embed_word from = 0u; from < names_length;)
             {
-                const size_t until = forms_chr_n(names, names_length, ',', from);
-                size_t name_first = 0u;
-                const size_t name_length = forms_trimmed(&names[from], until - from, " ", &name_first);
+                const embed_word until = forms_chr_n(names, names_length, ',', from);
+                embed_word name_first = 0u;
+                const embed_word name_length = forms_trimmed(&names[from], until - from, " ", &name_first);
                 if ((name_length != 0u) && (declared != NULL))
                 {
                     forms_set_n(declared[count].name, sizeof(declared[count].name), &names[from + name_first],
@@ -939,17 +941,17 @@ static FormsWord c_bank_type(const Krs *c, const char *bank)
     KrsText bank_text;
     krs_text(c, &found, &bank_text);
     const char *const text = bank_text.text;
-    const size_t length = found.length;
+    const embed_word length = found.length;
     if (forms_begins(text, "(("))
     {
-        const size_t space = forms_chr_n(text, length, ' ', 2u);
+        const embed_word space = forms_chr_n(text, length, ' ', 2u);
         if (space < length)
         {
             FORMS_SET_N(type, &text[2], space - 2u);
         }
         return type;
     }
-    const size_t bracket = forms_chr_n(text, length, '[', 0u);
+    const embed_word bracket = forms_chr_n(text, length, '[', 0u);
     if (bracket == length)
     {
         return type;
@@ -964,16 +966,16 @@ static FormsWord c_bank_type(const Krs *c, const char *bank)
         KrsText read_text;
         krs_text(c, &entry, &read_text);
         const char *const form_text = read_text.text;
-        const size_t at = forms_find_n(form_text, entry.length, array.text, 0u);
+        const embed_word at = forms_find_n(form_text, entry.length, array.text, 0u);
         if (at == entry.length)
         {
             continue;
         }
         // the space before the type: the last at or before the place before `at`, or the last of the text where `at`
         // is 0
-        const size_t searched = (at == 0u) ? entry.length : at;
-        const size_t space = forms_chr_last(form_text, searched, ' ');
-        const size_t begin = (space == searched) ? 0u : (space + 1u);
+        const embed_word searched = (at == 0u) ? entry.length : at;
+        const embed_word space = forms_chr_last(form_text, searched, ' ');
+        const embed_word begin = (space == searched) ? 0u : (space + 1u);
         FORMS_SET_N(type, &form_text[begin], (begin <= at) ? (at - begin) : (entry.length - begin));
         return type;
     }
@@ -1053,8 +1055,8 @@ static int form_carries(const Krs *c, const char *name, int *reads)
     KrsText form_text;
     krs_text_of(c, KRS_FORM, name, &form_text);
     const char *const text = form_text.text;
-    const size_t named = forms_count(text, "carry");
-    const size_t written = forms_count(text, "&carry");
+    const embed_word named = forms_count(text, "carry");
+    const embed_word written = forms_count(text, "&carry");
     *reads = (named > written) ? 1 : 0;
     return (written != 0u) ? 1 : 0;
 }
@@ -1071,8 +1073,8 @@ static int form_is_question(const Krs *c, const char *name)
     KrsText form_text;
     krs_text(c, &found, &form_text);
     const char *const text = form_text.text;
-    const size_t length = found.length;
-    const size_t first = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = " \t\n");
+    const embed_word length = found.length;
+    const embed_word first = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = " \t\n");
     if ((first == length) || forms_begins(&text[first], "//") || forms_has(text, "goto") || forms_has(text, "return") ||
         forms_has(text, "__global__") || (text[length - 1u] != '\n') || forms_has(text, ":\n"))
     {
@@ -1276,12 +1278,12 @@ struct Instruction
 // The operands of the `length` bytes at `text` split at every comma outside brackets and braces, each with its spaces
 // and tabs cut, into `instruction`. The walk keeps a running depth, and jumps from one bracket, brace or comma to the
 // next. The last operand counts only where it is not empty
-static void operands_split(const char *text, size_t length, Instruction *instruction)
+static void operands_split(const char *text, embed_word length, Instruction *instruction)
 {
     instruction->operand_count = 0u;
     int depth = 0;
-    size_t from = 0u;
-    size_t at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = ",[]{}");
+    embed_word from = 0u;
+    embed_word at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = ",[]{}");
     while (at < length)
     {
         const char character = text[at];
@@ -1315,25 +1317,25 @@ static void operands_split(const char *text, size_t length, Instruction *instruc
 
 // The instruction of the `length` bytes at `text`. That is a guard after an `@` up to its space, then the operation up
 // to its space or tab, then the operands
-static Instruction instruction_read_n(const char *text, size_t length)
+static Instruction instruction_read_n(const char *text, embed_word length)
 {
     Instruction instruction;
     instruction.guard.text[0] = '\0';
     instruction.operation.text[0] = '\0';
     instruction.operand_count = 0u;
-    size_t first = 0u;
-    size_t size = forms_trimmed(text, length, " \t", &first);
+    embed_word first = 0u;
+    embed_word size = forms_trimmed(text, length, " \t", &first);
     const char *rest = &text[first];
     if ((size != 0u) && (rest[0] == '@'))
     {
-        const size_t space = forms_chr_n(rest, size, ' ', 0u);
+        const embed_word space = forms_chr_n(rest, size, ' ', 0u);
         FORMS_SET_N(instruction.guard, &rest[1], (space > 1u) ? (space - 1u) : 0u);
-        size_t after = 0u;
-        const size_t retained = (space < size) ? forms_trimmed(&rest[space], size - space, " \t", &after) : 0u;
+        embed_word after = 0u;
+        const embed_word retained = (space < size) ? forms_trimmed(&rest[space], size - space, " \t", &after) : 0u;
         rest = (space < size) ? &rest[space + after] : &rest[size];
         size = retained;
     }
-    const size_t space = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = rest, .cap = size, .other = " \t");
+    const embed_word space = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = rest, .cap = size, .other = " \t");
     FORMS_SET_N(instruction.operation, rest, space);
     if (space < size)
     {
@@ -1360,7 +1362,7 @@ struct Writer
     FormsTypes declared;
     FormsTypes ptx_types;
     KrsEntry helpers;
-    size_t helpers_length;
+    embed_word helpers_length;
     PlatformText body;
     PlatformText rows;
     unsigned int questions;
@@ -1584,7 +1586,7 @@ static void writer_question(Writer *writer, const LaneForm *question, unsigned i
         }
         PlatformText stores;
         forms_text_begun(&stores);
-        size_t size = 0u;
+        embed_word size = 0u;
         const int conditional = forms_has(forms_text_bytes(&text, &size), "if (");
         for (unsigned int at = 0u; at < form.parameter_count; at += 1u)
         {
@@ -1619,8 +1621,8 @@ static void writer_question(Writer *writer, const LaneForm *question, unsigned i
             FormsWord compared_text = braced;
             FORMS_ADD(compared_text, " ==");
             const char *const bytes = forms_text_bytes(&text, &size);
-            const size_t named = forms_count(bytes, braced.text);
-            const size_t assigned = forms_count(bytes, assigned_text.text) - forms_count(bytes, compared_text.text);
+            const embed_word named = forms_count(bytes, braced.text);
+            const embed_word assigned = forms_count(bytes, assigned_text.text) - forms_count(bytes, compared_text.text);
             const int output = (assigned != 0u);
             const int input = !output || conditional || (named > assigned);
             if (input)
@@ -1732,27 +1734,27 @@ static unsigned int ptx_declared_made(const Krs *ptx, FormsDeclared *declared)
         KrsText form_text;
         krs_text(ptx, &entry, &form_text);
         const char *const text = form_text.text;
-        const size_t length = entry.length;
-        for (size_t at = forms_find_n(text, length, ".reg .", 0u); at < length;)
+        const embed_word length = entry.length;
+        for (embed_word at = forms_find_n(text, length, ".reg .", 0u); at < length;)
         {
-            const size_t type_from = at + 6u;
-            const size_t type_end =
+            const embed_word type_from = at + 6u;
+            const embed_word type_end =
                 type_from + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[type_from],
                                        .cap = (type_from < length) ? (length - type_from) : 0u, .other = " \t");
-            const size_t end = forms_chr_n(text, length, ';', at);
+            const embed_word end = forms_chr_n(text, length, ';', at);
             if ((type_end >= length) || (end == length))
             {
                 break;
             }
             // the names between the type and the `;`, apart by commas, an empty one among them
             const char *const names = &text[type_end];
-            const size_t names_length = (end > type_end) ? (end - type_end) : 0u;
-            for (size_t from = 0u; from <= names_length;)
+            const embed_word names_length = (end > type_end) ? (end - type_end) : 0u;
+            for (embed_word from = 0u; from <= names_length;)
             {
-                const size_t until = forms_chr_n(names, names_length, ',', from);
-                size_t first = 0u;
-                const size_t size = forms_trimmed(&names[from], until - from, " \t", &first);
-                const size_t angle = forms_chr_n(&names[from + first], size, '<', 0u);
+                const embed_word until = forms_chr_n(names, names_length, ',', from);
+                embed_word first = 0u;
+                const embed_word size = forms_trimmed(&names[from], until - from, " \t", &first);
+                const embed_word angle = forms_chr_n(&names[from + first], size, '<', 0u);
                 if (declared != NULL)
                 {
                     forms_set_n(declared[count].name, sizeof(declared[count].name), &names[from + first], angle);
@@ -1800,12 +1802,12 @@ static FormsWord ptx_bank_type(const Writer *writer, const char *bank)
 
 // the `size` bytes at `text` written as a C string's contents onto `line`. The walk jumps from one byte to escape to
 // the next
-static void c_string(VerbaLinea *line, const char *text, size_t size)
+static void c_string(VerbaLinea *line, const char *text, embed_word size)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < size)
     {
-        const size_t run =
+        const embed_word run =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .cap = size - at, .other = "\n\t\"\\");
         (void)mmgr_line_put_n(line, &text[at], run);
         at += run;
@@ -1825,12 +1827,12 @@ static void c_string(VerbaLinea *line, const char *text, size_t size)
 // The place of each write of `name` in the text of a PTX form. 1 where it is the first operand of a line that writes
 // one. 2 where that line is also under a guard, and the line then reads the register as well. 0 where the text only
 // reads it
-static int ptx_written(const char *text, size_t size, const char *name)
+static int ptx_written(const char *text, embed_word size, const char *name)
 {
     int written = 0;
-    for (size_t at = 0u; at < size;)
+    for (embed_word at = 0u; at < size;)
     {
-        const size_t stop = forms_chr_n(text, size, '\n', at);
+        const embed_word stop = forms_chr_n(text, size, '\n', at);
         const Instruction instruction = instruction_read_n(&text[at], stop - at);
         at = stop + 1u;
         const int stores =
@@ -1956,9 +1958,9 @@ static FormsWord ptx_operand(PtxQuestion *question, const char *role, const char
 
 // the line of the `size` bytes at `text` that holds the place `at`, as a piece: its first byte into `first`, and its
 // bytes the answer
-static size_t forms_line_of(const char *text, size_t size, size_t at, size_t *first)
+static embed_word forms_line_of(const char *text, embed_word size, embed_word at, embed_word *first)
 {
-    const size_t newline = forms_chr_last(text, at, '\n');
+    const embed_word newline = forms_chr_last(text, at, '\n');
     *first = (newline == at) ? 0u : (newline + 1u);
     return forms_chr_n(text, size, '\n', at) - *first;
 }
@@ -1968,11 +1970,12 @@ static void forms_text_replaced(PlatformText *text, const char *mark, const char
 {
     PlatformText replaced;
     forms_text_begun(&replaced);
-    size_t size = 0u;
+    embed_word size = 0u;
     const char *const bytes = forms_text_bytes(text, &size);
-    const size_t mark_size = forms_length(mark);
-    size_t at = 0u;
-    for (size_t found = forms_find_n(bytes, size, mark, 0u); found < size; found = forms_find_n(bytes, size, mark, at))
+    const embed_word mark_size = forms_length(mark);
+    embed_word at = 0u;
+    for (embed_word found = forms_find_n(bytes, size, mark, 0u); found < size;
+         found = forms_find_n(bytes, size, mark, at))
     {
         (void)mmgr_line_put_n(&replaced.line, &bytes[at], found - at);
         mmgr_line_put(&replaced.line, put);
@@ -1992,13 +1995,13 @@ static void ptx_register_replaced(PlatformText *text, const char *register_name,
     FORMS_ADD(mark, register_name);
     PlatformText replaced;
     forms_text_begun(&replaced);
-    size_t size = 0u;
+    embed_word size = 0u;
     const char *const bytes = forms_text_bytes(text, &size);
-    const size_t mark_size = forms_length(mark.text);
-    size_t last = 0u;
-    for (size_t at = forms_find_n(bytes, size, mark.text, 0u); at < size;)
+    const embed_word mark_size = forms_length(mark.text);
+    embed_word last = 0u;
+    for (embed_word at = forms_find_n(bytes, size, mark.text, 0u); at < size;)
     {
-        const size_t end = at + mark_size;
+        const embed_word end = at + mark_size;
         if ((end >= size) || !forms_identifier(bytes[end]))
         {
             (void)mmgr_line_put_n(&replaced.line, &bytes[last], at - last);
@@ -2049,7 +2052,7 @@ static void writer_ptx_question(Writer *writer, const LaneForm *lane_form, int a
     KrsText read_text;
     krs_text(writer->ptx, &form, &read_text);
     const char *const form_text = read_text.text;
-    const size_t form_size = form.length;
+    const embed_word form_size = form.length;
     writer->ptx_tag += 1u;
     const unsigned int tag = MONOLITH_FORMS_PTX + writer->ptx_tag;
     static PtxQuestion s_question;
@@ -2072,9 +2075,9 @@ static void writer_ptx_question(Writer *writer, const LaneForm *lane_form, int a
     // every % of the text retained as one, and each register named in it then given its operand
     PlatformText text;
     forms_text_begun(&text);
-    for (size_t at = 0u; at < form_size;)
+    for (embed_word at = 0u; at < form_size;)
     {
-        const size_t percent = forms_chr_n(form_text, form_size, '%', at);
+        const embed_word percent = forms_chr_n(form_text, form_size, '%', at);
         (void)mmgr_line_put_n(&text.line, &form_text[at], percent - at);
         if (percent < form_size)
         {
@@ -2114,15 +2117,15 @@ static void writer_ptx_question(Writer *writer, const LaneForm *lane_form, int a
             // the line of the form's text that names the parameter first
             FormsLine line_of;
             line_of.text[0] = '\0';
-            const size_t named = forms_find_n(form_text, form_size, braced.text, 0u);
+            const embed_word named = forms_find_n(form_text, form_size, braced.text, 0u);
             if (named < form_size)
             {
-                size_t first = 0u;
-                const size_t length = forms_line_of(form_text, form_size, named, &first);
+                embed_word first = 0u;
+                const embed_word length = forms_line_of(form_text, form_size, named, &first);
                 FORMS_SET_N(line_of, &form_text[first], length);
             }
-            const size_t line_length = forms_length(line_of.text);
-            const size_t bracket = forms_chr_n(line_of.text, line_length, '[', 0u);
+            const embed_word line_length = forms_length(line_of.text);
+            const embed_word bracket = forms_chr_n(line_of.text, line_length, '[', 0u);
             const int addressed =
                 (bracket < line_length) && (forms_find_n(line_of.text, line_length, braced.text, 0u) > bracket);
             // a shift's count is a 32-bit word whatever the width it shifts
@@ -2189,7 +2192,7 @@ static void writer_ptx_question(Writer *writer, const LaneForm *lane_form, int a
         FormsWord mark;
         FORMS_SET(mark, "%");
         FORMS_ADD(mark, register_name);
-        size_t size = 0u;
+        embed_word size = 0u;
         if ((register_name[0] != '%') || !forms_names(forms_text_bytes(&text, &size), mark.text))
         {
             continue;
@@ -2213,9 +2216,9 @@ static void writer_ptx_question(Writer *writer, const LaneForm *lane_form, int a
     // the carry flag: set from a word before a form that reads it, read into a word after a form that writes it
     int carry_in = 0;
     int carry_out = 0;
-    for (size_t at = 0u; at < form_size;)
+    for (embed_word at = 0u; at < form_size;)
     {
-        const size_t stop = forms_chr_n(form_text, form_size, '\n', at);
+        const embed_word stop = forms_chr_n(form_text, form_size, '\n', at);
         const FormsWord operation = instruction_read_n(&form_text[at], stop - at).operation;
         at = stop + 1u;
         carry_in = carry_in || forms_begins(operation.text, "addc") || forms_begins(operation.text, "subc") ||
@@ -2289,7 +2292,7 @@ static void writer_ptx_question(Writer *writer, const LaneForm *lane_form, int a
     forms_text_put(&writer->body, &question->loads);
     writer_tag(writer, "        MONOLITH_TAG(", tag, ");\n");
     mmgr_line_put(&writer->body.line, "        asm volatile(\"");
-    size_t statement_size = 0u;
+    embed_word statement_size = 0u;
     const char *const statement_bytes = forms_text_bytes(&statement, &statement_size);
     c_string(&writer->body.line, statement_bytes, statement_size);
     mmgr_line_put(&writer->body.line, "\" : ");
@@ -2372,13 +2375,14 @@ static int forms_tool(const char *const *command)
                 return 1;
             }
             VerbaLinea *const output_line = platform_line_out();
-            (void)mmgr_line_put_n(output_line, s_tool_output, (size_t)s_tool_size);
+            (void)mmgr_line_put_n(output_line, s_tool_output, (embed_word)s_tool_size);
             platform_line_out_ended();
             forms_noted("the tool ", command[0], " did not end clean", "", "");
             return 0;
         }
-        // The output ran past its room, and its count is known now. The old cell goes back, and a new one is taken at
-        // that count, with the room of the terminator. The tool runs again and fills it, and so the old bytes need no copy
+        // The output ran past its room, and the code now knows its count. The old cell goes back, and the code takes a
+        // new one at that count, with the room of the terminator. The tool runs again and fills it, and so the old
+        // bytes need no copy
         const unsigned long long room = answer.output_bytes + 1ULL;
         platform_cell_released(s_tool_output, platform_place_g_program_owner);
         s_tool_output = (char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
@@ -2421,8 +2425,8 @@ static int forms_tool_filed(const char *path)
 static int forms_compiled(const char *monolith_path, const char *arch, unsigned int word_count,
                           const char *const *words)
 {
-    const size_t path_length = forms_length(monolith_path);
-    const size_t dot = forms_chr_last(monolith_path, path_length, '.');
+    const embed_word path_length = forms_length(monolith_path);
+    const embed_word dot = forms_chr_last(monolith_path, path_length, '.');
     FormsLine stem;
     FORMS_SET_N(stem, monolith_path, dot);
     FormsLine cubin;
@@ -2594,15 +2598,15 @@ static int forms_write(const char *c_path, const char *ptx_path, const char *mon
     }
     mmgr_line_put(line,
                   "\nextern \"C\" __global__ void monolith_forms(const u32 *in, u32 *out)\n{\n    u32 carry = 0u;\n");
-    size_t body_size = 0u;
+    embed_word body_size = 0u;
     const char *const body = forms_text_bytes(&writer->body, &body_size);
     (void)mmgr_line_put_n(line, body, body_size);
     mmgr_line_put(line, "\n    MONOLITH_TAG(");
     mmgr_line_decimal(line, writer->tag + 1u, 1u);
     mmgr_line_put(line, ");\n}\n");
-    size_t rows_size = 0u;
+    embed_word rows_size = 0u;
     const char *const rows_bytes = forms_text_bytes(&writer->rows, &rows_size);
-    size_t monolith_size = 0u;
+    embed_word monolith_size = 0u;
     const char *const monolith_bytes = forms_text_bytes(&monolith, &monolith_size);
     const int written = platform_file_written(monolith_path, monolith_bytes, monolith_size) &&
                         (qry_member_written(questions_path, rows_bytes, rows_size) != 0ULL);
@@ -2663,7 +2667,7 @@ struct Question
 // The file at `path` as the run stores it, or the disk's file where there is no run (qry_member_file_blob). The call
 // copies it whole into a cell of the temporary tier, terminated, and its bytes go into `size`. The caller gives the
 // cell back before its work ends. NULL where the file does not read
-static char *forms_file_read(const char *path, size_t *size)
+static char *forms_file_read(const char *path, embed_word *size)
 {
     const unsigned char *blob = NULL;
     unsigned long long bytes = 0ULL;
@@ -2676,18 +2680,18 @@ static char *forms_file_read(const char *path, size_t *size)
         *size = 0u;
         return NULL;
     }
-    // a file read whole is at max what a size_t counts
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = blob, .bytes = (size_t)bytes);
+    // a file read whole is at max what an embed_word counts
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = blob, .bytes = (embed_word)bytes);
     text[bytes] = '\0';
-    *size = (size_t)bytes;
+    *size = (embed_word)bytes;
     return text;
 }
 
 // the lines of the `size` bytes at `text`, the last counted where no newline ends it
-static unsigned int forms_lines_counted(const char *text, size_t size)
+static unsigned int forms_lines_counted(const char *text, embed_word size)
 {
     unsigned int lines = 0u;
-    for (size_t at = 0u; at < size; at = forms_chr_n(text, size, '\n', at) + 1u)
+    for (embed_word at = 0u; at < size; at = forms_chr_n(text, size, '\n', at) + 1u)
     {
         lines += 1u;
     }
@@ -2696,14 +2700,15 @@ static unsigned int forms_lines_counted(const char *text, size_t size)
 
 // The field `at` of the `length` bytes at `text` apart by `by`, as a piece. Its first byte goes into `first`, and its
 // bytes are the answer, or 0 bytes where the text has fewer fields. The count of the fields goes into `count`
-static size_t forms_field(const char *text, size_t length, char by, unsigned int at, size_t *first, unsigned int *count)
+static embed_word forms_field(const char *text, embed_word length, char by, unsigned int at, embed_word *first,
+                              unsigned int *count)
 {
     *count = 0u;
-    size_t found = 0u;
-    size_t found_first = 0u;
-    for (size_t from = 0u; from <= length;)
+    embed_word found = 0u;
+    embed_word found_first = 0u;
+    for (embed_word from = 0u; from <= length;)
     {
-        const size_t stop = forms_chr_n(text, length, by, from);
+        const embed_word stop = forms_chr_n(text, length, by, from);
         if (*count == at)
         {
             found_first = from;
@@ -2718,16 +2723,16 @@ static size_t forms_field(const char *text, size_t length, char by, unsigned int
 
 // One line of the questions, the `length` bytes at `line`, read into `question`: 1, or 0 where it has fewer than three
 // fields. Each field past the third is a role, `<name>=<place>:<word>:<type>`, a `!` before the name of a fixed one
-static int question_read(const char *line, size_t length, Question *question)
+static int question_read(const char *line, embed_word length, Question *question)
 {
     unsigned int fields = 0u;
-    size_t first = 0u;
+    embed_word first = 0u;
     (void)forms_field(line, length, '\t', 0u, &first, &fields);
     if (fields < 3u)
     {
         return 0;
     }
-    size_t size = forms_field(line, length, '\t', 0u, &first, &fields);
+    embed_word size = forms_field(line, length, '\t', 0u, &first, &fields);
     FormsWord tag;
     FORMS_SET_N(tag, &line[first], size);
     // a tag of a question is far below 2^32
@@ -2742,7 +2747,7 @@ static int question_read(const char *line, size_t length, Question *question)
     {
         size = forms_field(line, length, '\t', at, &first, &fields);
         const char *const part = &line[first];
-        const size_t equals = forms_chr_n(part, size, '=', 0u);
+        const embed_word equals = forms_chr_n(part, size, '=', 0u);
         if (equals == size)
         {
             continue;
@@ -2754,13 +2759,13 @@ static int question_read(const char *line, size_t length, Question *question)
         Role *const role = &question->roles[question->role_count];
         question->role_count += 1u;
         role->fixed = (part[0] == '!');
-        const size_t name_from = role->fixed ? 1u : 0u;
+        const embed_word name_from = role->fixed ? 1u : 0u;
         FORMS_SET_N(role->name, &part[name_from], (equals > name_from) ? (equals - name_from) : 0u);
         const char *const rest = &part[equals + 1u];
-        const size_t rest_length = size - equals - 1u;
+        const embed_word rest_length = size - equals - 1u;
         unsigned int parts = 0u;
-        size_t piece_first = 0u;
-        size_t piece = forms_field(rest, rest_length, ':', 0u, &piece_first, &parts);
+        embed_word piece_first = 0u;
+        embed_word piece = forms_field(rest, rest_length, ':', 0u, &piece_first, &parts);
         FORMS_SET_N(role->place, &rest[piece_first], piece);
         FormsWord second;
         second.text[0] = '\0';
@@ -2808,7 +2813,7 @@ static int question_read(const char *line, size_t length, Question *question)
 static const void *questions_read(const char *path, unsigned int *count)
 {
     *count = 0u;
-    size_t size = 0u;
+    embed_word size = 0u;
     char *const file = forms_file_read(path, &size);
     if (file == NULL)
     {
@@ -2817,10 +2822,10 @@ static const void *questions_read(const char *path, unsigned int *count)
     const unsigned int lines = forms_lines_counted(file, size);
     Question *const built = (Question *)forms_allocated(platform_cell_cleared(
         (lines != 0u) ? lines : 1u, sizeof(Question), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < size;)
+    for (embed_word at = 0u; at < size;)
     {
-        const size_t end = forms_chr_n(file, size, '\n', at);
-        const size_t length = forms_end_outside(&file[at], end - at, "\r\n");
+        const embed_word end = forms_chr_n(file, size, '\n', at);
+        const embed_word length = forms_end_outside(&file[at], end - at, "\r\n");
         *count += question_read(&file[at], length, &built[*count]) ? 1u : 0u;
         at = end + 1u;
     }
@@ -2925,9 +2930,9 @@ static void sass_reuse_dropped(FormsLine *text)
 {
     FormsLine retained;
     retained.text[0] = '\0';
-    const size_t length = forms_length(text->text);
-    size_t at = 0u;
-    for (size_t found = forms_find_n(text->text, length, ".reuse", 0u); found < length;
+    const embed_word length = forms_length(text->text);
+    embed_word at = 0u;
+    for (embed_word found = forms_find_n(text->text, length, ".reuse", 0u); found < length;
          found = forms_find_n(text->text, length, ".reuse", at))
     {
         FORMS_ADD_N(retained, &text->text[at], found - at);
@@ -2941,16 +2946,16 @@ static void sass_reuse_dropped(FormsLine *text)
 // line is no instruction. An instruction's line opens with its address inside a C comment, in hex with no space. A
 // line of encoding alone opens with a space and `0x` inside that comment. The instruction runs to its ` ;`. The code
 // leaves out each `.reuse`, and cuts the spaces and tabs at either end
-static int sass_line_read(const char *line, size_t length, FormsLine *instruction)
+static int sass_line_read(const char *line, embed_word length, FormsLine *instruction)
 {
-    const size_t open = forms_find_n(line, length, "/*", 0u);
-    const size_t address = forms_find_n(line, length, "*/", 0u);
+    const embed_word open = forms_find_n(line, length, "/*", 0u);
+    const embed_word address = forms_find_n(line, length, "*/", 0u);
     if ((open == length) || (address == length) || (open > address) ||
         !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = (unsigned char)line[open + 2u]))
     {
         return 0;
     }
-    const size_t end = forms_find_n(line, length, " ;", address);
+    const embed_word end = forms_find_n(line, length, " ;", address);
     if (end == length)
     {
         return 0;
@@ -2965,7 +2970,7 @@ static int sass_line_read(const char *line, size_t length, FormsLine *instructio
 static Blocks sass_blocks(const char *path)
 {
     const Blocks none = {NULL, 0u};
-    size_t size = 0u;
+    embed_word size = 0u;
     char *const file = forms_file_read(path, &size);
     if (file == NULL)
     {
@@ -2976,9 +2981,9 @@ static Blocks sass_blocks(const char *path)
         (lines != 0u) ? lines : 1u, sizeof(BlockLine), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned int count = 0u;
     unsigned int tag = 0u;
-    for (size_t at = 0u; at < size;)
+    for (embed_word at = 0u; at < size;)
     {
-        const size_t end = forms_chr_n(file, size, '\n', at);
+        const embed_word end = forms_chr_n(file, size, '\n', at);
         FormsLine instruction;
         const int read = sass_line_read(&file[at], end - at, &instruction);
         at = end + 1u;
@@ -3008,7 +3013,7 @@ static Blocks sass_blocks(const char *path)
 static Blocks ptx_blocks(const char *path)
 {
     const Blocks none = {NULL, 0u};
-    size_t size = 0u;
+    embed_word size = 0u;
     char *const file = forms_file_read(path, &size);
     if (file == NULL)
     {
@@ -3020,14 +3025,14 @@ static Blocks ptx_blocks(const char *path)
     unsigned int count = 0u;
     unsigned int tag = 0u;
     int inside = 0;
-    for (size_t at = 0u; at < size;)
+    for (embed_word at = 0u; at < size;)
     {
-        const size_t end = forms_chr_n(file, size, '\n', at);
-        size_t first = 0u;
-        size_t length = forms_trimmed(&file[at], end - at, " \t", &first);
+        const embed_word end = forms_chr_n(file, size, '\n', at);
+        embed_word first = 0u;
+        embed_word length = forms_trimmed(&file[at], end - at, " \t", &first);
         const char *line = &file[at + first];
         length = forms_end_outside(line, length, "\r\n");
-        size_t again = 0u;
+        embed_word again = 0u;
         length = forms_trimmed(line, length, " \t", &again);
         line = &line[again];
         at = end + 1u;
@@ -3059,12 +3064,12 @@ static Blocks ptx_blocks(const char *path)
 // A register token of a SASS operand, the first at or past `from`: its start, and its length into `length`. The start
 // is the operand's length where no token is there. A token is R or P and digits, with no byte of an identifier on
 // either side. The walk jumps from one R or P to the next
-static size_t sass_register(const char *operand, size_t from, size_t *length)
+static embed_word sass_register(const char *operand, embed_word from, embed_word *length)
 {
-    const size_t size = forms_length(operand);
-    for (size_t at = from + ((from < size) ? EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &operand[from],
-                                                        .cap = size - from, .other = "RP")
-                                           : 0u);
+    const embed_word size = forms_length(operand);
+    for (embed_word at = from + ((from < size) ? EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &operand[from],
+                                                            .cap = size - from, .other = "RP")
+                                               : 0u);
          at < size; at += 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &operand[at + 1u],
                                           .cap = size - at - 1u, .other = "RP"))
     {
@@ -3073,8 +3078,8 @@ static size_t sass_register(const char *operand, size_t from, size_t *length)
         {
             continue;
         }
-        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &operand[at + 1u], .cap = size - at - 1u,
-                                         .other = "0123456789");
+        const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &operand[at + 1u],
+                                             .cap = size - at - 1u, .other = "0123456789");
         const int ends = ((at + 1u + digits) >= size) || !forms_identifier(operand[at + 1u + digits]);
         if ((digits != 0u) && ends)
         {
@@ -3167,12 +3172,12 @@ static FormsWord number_negative(const char *number, unsigned long long word)
 }
 
 // the places of `literal` in `text` as a whole token, into `places`, at max `room` of them: their count
-static unsigned int literal_places(const char *text, const char *literal, size_t *places, unsigned int room)
+static unsigned int literal_places(const char *text, const char *literal, embed_word *places, unsigned int room)
 {
-    const size_t length = forms_length(text);
-    const size_t size = forms_length(literal);
+    const embed_word length = forms_length(text);
+    const embed_word size = forms_length(literal);
     unsigned int count = 0u;
-    for (size_t at = forms_find_n(text, length, literal, 0u); at < length;
+    for (embed_word at = forms_find_n(text, length, literal, 0u); at < length;
          at = forms_find_n(text, length, literal, at + 1u))
     {
         const int before = (at == 0u) || !forms_identifier(text[at - 1u]);
@@ -3191,7 +3196,8 @@ static unsigned int literal_places(const char *text, const char *literal, size_t
 
 // `named` with the number `number` named `name` where it is a whole token exactly once. The number can be in hex or
 // decimal. A word past the sign bit can also be the negative that it reads as when signed. 1 where the name applies
-static int number_named(char *named, size_t room, const char *number, const char *name, char *why, size_t why_room)
+static int number_named(char *named, embed_word room, const char *number, const char *name, char *why,
+                        embed_word why_room)
 {
     const unsigned long long word =
         EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = number, .end = NULL, .base = 10);
@@ -3201,14 +3207,14 @@ static int number_named(char *named, size_t room, const char *number, const char
     const char *const order[4] = {hex.text, number, hex_negative.text, negative.text};
     for (unsigned int one = 0u; one < 4u; one += 1u)
     {
-        size_t places[2];
+        embed_word places[2];
         const unsigned int count = literal_places(named, order[one], places, 2u);
         if (count == 1u)
         {
             // the name put in the place of the one number
             static char s_rest[FORMS_READ_BYTES];
-            const size_t length = forms_length(named);
-            const size_t size = forms_length(order[one]);
+            const embed_word length = forms_length(named);
+            const embed_word size = forms_length(order[one]);
             forms_set_n(s_rest, sizeof(s_rest), &named[places[0] + size], length - places[0] - size);
             named[places[0]] = '\0';
             forms_add(named, room, name);
@@ -3238,7 +3244,7 @@ static unsigned long long role_word(const Role *role)
 
 // `text` with each number argument named where its number is a whole token exactly once. A number past 32 bits that
 // does not occur whole occurs as its two words. The low word gets the name of the number, and the high word its .hi
-static void numbers_named(char *text, size_t room, const Question *question, char *why, size_t why_room)
+static void numbers_named(char *text, embed_word room, const Question *question, char *why, embed_word why_room)
 {
     for (unsigned int at = 0u; at < question->role_count; at += 1u)
     {
@@ -3280,9 +3286,9 @@ static int number_carried(const char *text, const Role *role)
     FORMS_SET(named, "{");
     FORMS_ADD(named, role->name.text);
     FORMS_ADD(named, "}");
-    const size_t length = forms_length(text);
-    const size_t size = forms_length(named.text);
-    for (size_t low = forms_find_n(text, length, named.text, 0u); low < length;
+    const embed_word length = forms_length(text);
+    const embed_word size = forms_length(named.text);
+    for (embed_word low = forms_find_n(text, length, named.text, 0u); low < length;
          low = forms_find_n(text, length, named.text, low + 1u))
     {
         if (!forms_begins(&text[low + size], ".hi"))
@@ -3297,7 +3303,7 @@ static int number_carried(const char *text, const Role *role)
     const char *const order[4] = {hex.text, role->number.text, hex_negative.text, negative.text};
     for (unsigned int one = 0u; one < 4u; one += 1u)
     {
-        size_t place = 0u;
+        embed_word place = 0u;
         if (literal_places(text, order[one], &place, 1u) != 0u)
         {
             return 1;
@@ -3313,11 +3319,11 @@ static FormsLine as_unsigned(const char *token)
 {
     FormsLine unsigned_token;
     FORMS_SET(unsigned_token, token);
-    const size_t length = forms_length(unsigned_token.text);
-    for (size_t at = forms_find_n(unsigned_token.text, length, ".s", 0u); at < length;
+    const embed_word length = forms_length(unsigned_token.text);
+    for (embed_word at = forms_find_n(unsigned_token.text, length, ".s", 0u); at < length;
          at = forms_find_n(unsigned_token.text, length, ".s", at + 1u))
     {
-        const size_t marker = at + 1u;
+        const embed_word marker = at + 1u;
         // a byte of a text read as the unsigned byte the class takes
         if (((marker + 1u) < length) && (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM,
                                                     .byte = (unsigned char)unsigned_token.text[marker + 1u]) != 0))
@@ -3350,10 +3356,10 @@ struct FormsAlike
 static int signedness_only(const char *now, const char *read, FormsAlike *alike, unsigned int *alike_count)
 {
     static const char s_space_class[] = " \t\n\r\v\f";
-    const size_t now_size = forms_length(now);
-    const size_t read_size = forms_length(read);
-    size_t here = 0u;
-    size_t there = 0u;
+    const embed_word now_size = forms_length(now);
+    const embed_word read_size = forms_length(read);
+    embed_word here = 0u;
+    embed_word there = 0u;
     int any = 0;
     *alike_count = 0u;
     for (;;)
@@ -3366,10 +3372,10 @@ static int signedness_only(const char *now, const char *read, FormsAlike *alike,
         {
             return any && (here >= now_size) && (there >= read_size);
         }
-        const size_t now_end = here + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &now[here],
-                                                 .cap = now_size - here, .other = " \t\n");
-        const size_t read_end = there + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &read[there],
-                                                   .cap = read_size - there, .other = " \t\n");
+        const embed_word now_end = here + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &now[here],
+                                                     .cap = now_size - here, .other = " \t\n");
+        const embed_word read_end = there + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &read[there],
+                                                       .cap = read_size - there, .other = " \t\n");
         FormsLine now_word;
         FORMS_SET_N(now_word, &now[here], now_end - here);
         FormsLine read_word;
@@ -3534,8 +3540,8 @@ static const Role *int_role(const Question *question, const char *value)
 // the offset of an address `[R<n>+0x<offset>]`, or 0 where it names none
 static unsigned int offset_of(const char *address)
 {
-    const size_t length = forms_length(address);
-    const size_t plus = forms_chr_n(address, length, '+', 0u);
+    const embed_word length = forms_length(address);
+    const embed_word plus = forms_chr_n(address, length, '+', 0u);
     // an offset into a question's words is far below 2^32
     return (plus == length) ? 0u
                             : (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = &address[plus + 1u],
@@ -3546,10 +3552,10 @@ static unsigned int offset_of(const char *address)
 static void read_names(const char *operand, FormsOperand *renamed)
 {
     renamed->text[0] = '\0';
-    const size_t size = forms_length(operand);
-    size_t from = 0u;
-    size_t length = 0u;
-    for (size_t found = sass_register(operand, 0u, &length); found < size;
+    const embed_word size = forms_length(operand);
+    embed_word from = 0u;
+    embed_word length = 0u;
+    for (embed_word found = sass_register(operand, 0u, &length); found < size;
          found = sass_register(operand, from, &length))
     {
         FormsWord token;
@@ -3580,11 +3586,12 @@ static FormsOperand values_of(const char *name, FormsWord *values, unsigned int 
     FormsOperand rest;
     rest.text[0] = '\0';
     *count = 0u;
-    const size_t size = forms_length(name);
-    size_t from = 0u;
-    for (size_t open = forms_chr_n(name, size, '\x02', 0u); open < size; open = forms_chr_n(name, size, '\x02', from))
+    const embed_word size = forms_length(name);
+    embed_word from = 0u;
+    for (embed_word open = forms_chr_n(name, size, '\x02', 0u); open < size;
+         open = forms_chr_n(name, size, '\x02', from))
     {
-        const size_t close = forms_chr_n(name, size, '\x02', open + 1u);
+        const embed_word close = forms_chr_n(name, size, '\x02', open + 1u);
         FORMS_ADD_N(rest, &name[from], open - from);
         if (*count == FORMS_NAME_VALUES_MAX)
         {
@@ -3610,8 +3617,8 @@ static int constant(const char *rest)
 // 1 where a value that an instruction wrote is a predicate's
 static int predicate_value(const char *value)
 {
-    const size_t size = forms_length(value);
-    const size_t colon = forms_chr_n(value, size, ':', 0u);
+    const embed_word size = forms_length(value);
+    const embed_word colon = forms_chr_n(value, size, ':', 0u);
     return (colon < size) && (value[colon + 1u] == 'P');
 }
 
@@ -3645,11 +3652,12 @@ struct Resolution
 static void resolved(Resolution *resolution, const char *with, FormsLine *out)
 {
     const Question *const question = resolution->question;
-    const size_t size = forms_length(with);
-    size_t from = 0u;
-    for (size_t open = forms_chr_n(with, size, '\x02', 0u); open < size; open = forms_chr_n(with, size, '\x02', from))
+    const embed_word size = forms_length(with);
+    embed_word from = 0u;
+    for (embed_word open = forms_chr_n(with, size, '\x02', 0u); open < size;
+         open = forms_chr_n(with, size, '\x02', from))
     {
-        const size_t close = forms_chr_n(with, size, '\x02', open + 1u);
+        const embed_word close = forms_chr_n(with, size, '\x02', open + 1u);
         FORMS_ADD_N(*out, &with[from], open - from);
         FormsWord value;
         FORMS_SET_N(value, &with[open + 1u], (close > open) ? (close - open - 1u) : 0u);
@@ -3678,8 +3686,8 @@ static void resolved(Resolution *resolution, const char *with, FormsLine *out)
         else
         {
             // the compiler's own register, past the `:` of the value's name, or the whole name where it has none
-            const size_t value_size = forms_length(value.text);
-            const size_t colon = forms_chr_n(value.text, value_size, ':', 0u);
+            const embed_word value_size = forms_length(value.text);
+            const embed_word colon = forms_chr_n(value.text, value_size, ':', 0u);
             const char *const physical = (colon < value_size) ? &value.text[colon + 1u] : value.text;
             unsigned int found = resolution->scratch_count;
             for (unsigned int at = 0u; at < resolution->scratch_count; at += 1u)
@@ -3716,13 +3724,13 @@ static void resolved(Resolution *resolution, const char *with, FormsLine *out)
 // `why` with the first place of `note` left out, in place
 static void why_dropped(char *why, const char *note)
 {
-    const size_t length = forms_length(why);
-    const size_t found = forms_find_n(why, length, note, 0u);
+    const embed_word length = forms_length(why);
+    const embed_word found = forms_find_n(why, length, note, 0u);
     if (found == length)
     {
         return;
     }
-    const size_t size = forms_length(note);
+    const embed_word size = forms_length(note);
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &why[found], .src = &why[found + size],
                .bytes = length - found - size + 1u);
 }
@@ -3866,9 +3874,9 @@ static void sass_read(const Question *question, const char *const *lines, unsign
         FORMS_ADD(id, ":");
         for (unsigned int at = 0u; at < written; at += 1u)
         {
-            size_t length = 0u;
-            const size_t size = forms_length(operands[at].text);
-            const size_t found = sass_register(operands[at].text, 0u, &length);
+            embed_word length = 0u;
+            const embed_word size = forms_length(operands[at].text);
+            const embed_word found = sass_register(operands[at].text, 0u, &length);
             if (found == size)
             {
                 one->names[at] = operands[at];
@@ -4032,9 +4040,9 @@ static void sass_read(const Question *question, const char *const *lines, unsign
     for (unsigned int at = 0u; at < s_retained_count; at += 1u)
     {
         const Instruction *const instruction = &s_retained[at].instruction;
-        size_t length = 0u;
-        const size_t size = (instruction->operand_count != 0u) ? forms_length(instruction->operands[0].text) : 0u;
-        const size_t found =
+        embed_word length = 0u;
+        const embed_word size = (instruction->operand_count != 0u) ? forms_length(instruction->operands[0].text) : 0u;
+        const embed_word found =
             (instruction->operand_count != 0u) ? sass_register(instruction->operands[0].text, 0u, &length) : 0u;
         if ((instruction->operand_count == 0u) || (found == size) || (sass_written(instruction) == 0u) ||
             !sass_wide_write(instruction) || (instruction->operands[0].text[found] != 'R'))
@@ -4162,9 +4170,9 @@ static void ptx_parameter_put(PtxBases *bases, const char *name, const char *par
 // the base of an address `[<base>+<offset>]` into `base`, and its offset in decimal, or 0 where it names none
 static unsigned int ptx_address(const char *operand, FormsLine *base)
 {
-    const size_t size = forms_length(operand);
-    const size_t plus = forms_chr_n(operand, size, '+', 0u);
-    const size_t end = (plus == size) ? (size - 1u) : plus;
+    const embed_word size = forms_length(operand);
+    const embed_word plus = forms_chr_n(operand, size, '+', 0u);
+    const embed_word end = (plus == size) ? (size - 1u) : plus;
     FORMS_SET_N(*base, &operand[1], (end > 1u) ? (end - 1u) : 0u);
     // an offset into a question's words is far below 2^32
     return (plus == size) ? 0u
@@ -4173,7 +4181,7 @@ static unsigned int ptx_address(const char *operand, FormsLine *base)
 }
 
 // 1 where a PTX register starts at `at` of `text`: a `%` and a byte of an identifier
-static int ptx_register_start(const char *text, size_t size, size_t at)
+static int ptx_register_start(const char *text, embed_word size, embed_word at)
 {
     return (text[at] == '%') && ((at + 1u) < size) && forms_identifier(text[at + 1u]);
 }
@@ -4199,11 +4207,11 @@ static const Role *role_of_argument(const Question *question, const char *argume
 static void ptx_renamed(const Question *question, const char *operand, FormsLine *out, FormsWord *temporaries,
                         unsigned int *temporary_count)
 {
-    const size_t size = forms_length(operand);
-    size_t at = 0u;
+    const embed_word size = forms_length(operand);
+    embed_word at = 0u;
     while (at < size)
     {
-        const size_t percent = forms_chr_n(operand, size, '%', at);
+        const embed_word percent = forms_chr_n(operand, size, '%', at);
         FORMS_ADD_N(*out, &operand[at], percent - at);
         at = percent;
         if (at >= size)
@@ -4216,7 +4224,7 @@ static void ptx_renamed(const Question *question, const char *operand, FormsLine
             at += 1u;
             continue;
         }
-        size_t end = at + 1u;
+        embed_word end = at + 1u;
         end += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &operand[end], .cap = size - end,
                           .other = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_");
         FormsWord token;
@@ -4425,23 +4433,23 @@ static void ptx_read(const Question *question, const char *const *lines, unsigne
 static void text_flat(const char *text, PlatformText *flat)
 {
     static const char s_white[] = "\t \n";
-    const size_t size = forms_length(text);
+    const embed_word size = forms_length(text);
     platform_text_reset(flat);
     int space = 0;
-    size_t written = 0u;
+    embed_word written = 0u;
     char last = '\0';
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < size)
     {
-        const size_t white =
+        const embed_word white =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[at], .cap = size - at, .other = s_white);
         if (white != 0u)
         {
             // a byte of the run read while the line is not empty marks a space; the first newline makes it not empty
-            const size_t newline = forms_chr_n(&text[at], white, '\n', 0u);
+            const embed_word newline = forms_chr_n(&text[at], white, '\n', 0u);
             const int had = (written != 0u);
             space = space || had || ((newline < white) && ((newline + 1u) < white));
-            for (size_t one = newline; one < white; one = forms_chr_n(&text[at], white, '\n', one + 1u))
+            for (embed_word one = newline; one < white; one = forms_chr_n(&text[at], white, '\n', one + 1u))
             {
                 mmgr_line_put(&flat->line, " |");
                 written += 2u;
@@ -4450,7 +4458,7 @@ static void text_flat(const char *text, PlatformText *flat)
             at += white;
             continue;
         }
-        const size_t run =
+        const embed_word run =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .cap = size - at, .other = s_white);
         if (space && (written != 0u) && (last != ' '))
         {
@@ -4463,18 +4471,18 @@ static void text_flat(const char *text, PlatformText *flat)
         last = text[at + run - 1u];
         at += run;
     }
-    size_t flat_size = 0u;
+    embed_word flat_size = 0u;
     const char *const bytes = forms_text_bytes(flat, &flat_size);
     platform_text_cut(flat, forms_end_outside(bytes, flat_size, "| "));
 }
 
 // `text` with every `|` written `\|`, onto `line`. The walk jumps from one `|` to the next
-static void cell_put(VerbaLinea *line, const char *text, size_t size)
+static void cell_put(VerbaLinea *line, const char *text, embed_word size)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < size)
     {
-        const size_t run =
+        const embed_word run =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .cap = size - at, .other = "|");
         (void)mmgr_line_put_n(line, &text[at], run);
         at += run;
@@ -4490,7 +4498,7 @@ static void cell_put(VerbaLinea *line, const char *text, size_t size)
 static void flat_cell_put(VerbaLinea *line, const char *text, PlatformText *flat)
 {
     text_flat(text, flat);
-    size_t size = 0u;
+    embed_word size = 0u;
     const char *const bytes = forms_text_bytes(flat, &size);
     cell_put(line, bytes, size);
 }
@@ -4521,7 +4529,7 @@ static unsigned int regions_joined(const Blocks *blocks, unsigned int tag, const
 }
 
 // the instructions a form's text contains, a line each
-static size_t text_instructions(const char *text)
+static embed_word text_instructions(const char *text)
 {
     return forms_count(text, "\n");
 }
@@ -4597,17 +4605,17 @@ static int sass_assembles(const char *text, const Question *question)
         pair += 2u;
     }
     static unsigned char code[256];
-    size_t size = 0u;
+    embed_word size = 0u;
     const char *const bytes = forms_text_bytes(&filled, &size);
     int assembles = 1;
-    for (size_t from = 0u; assembles && (from < size);)
+    for (embed_word from = 0u; assembles && (from < size);)
     {
-        const size_t stop = forms_chr_n(bytes, size, '\n', from);
+        const embed_word stop = forms_chr_n(bytes, size, '\n', from);
         FormsLine line;
         FORMS_SET_N(line, &bytes[from], stop - from);
         FORMS_ADD(line, "\n");
         from = stop + 1u;
-        size_t first = 0u;
+        embed_word first = 0u;
         if (forms_trimmed(line.text, forms_length(line.text), " \t", &first) <= 1u)
         {
             continue;
@@ -4625,7 +4633,7 @@ static int text_spaced(const char *text, int sass)
 }
 
 // the reason that the tool adopts no reading, `head` then `middle`, put into `why` in place of what it had
-static void why_set(char *why, size_t room, const char *head, const char *middle)
+static void why_set(char *why, embed_word room, const char *head, const char *middle)
 {
     why[0] = '\0';
     forms_add(why, room, head);
@@ -4644,7 +4652,7 @@ static void why_set(char *why, size_t room, const char *head, const char *middle
 // does not write a reading longer than the form of the ruleset. The text to write goes into `text`, or empty with the
 // reason through `why`
 static void read_adopted(const Read *read, const Krs *rules, const Question *question, int sass, char *text,
-                         size_t room, char *why, size_t why_room)
+                         embed_word room, char *why, embed_word why_room)
 {
     text[0] = '\0';
     why[0] = '\0';
@@ -4690,7 +4698,7 @@ static void read_adopted(const Read *read, const Krs *rules, const Question *que
         why_set(why, why_room, "the ruleset contains no form of the name", "");
         return;
     }
-    const size_t read_size = forms_length(read->text);
+    const embed_word read_size = forms_length(read->text);
     for (unsigned int at = 0u; at < found.parameter_count; at += 1u)
     {
         const FormsWord parameter_word = krs_parameter(rules, &found, at);
@@ -4700,8 +4708,8 @@ static void read_adopted(const Read *read, const Krs *rules, const Question *que
         FORMS_SET(low, "{");
         FORMS_ADD(low, parameter);
         FORMS_ADD(low, "}");
-        const size_t low_size = forms_length(low.text);
-        size_t place = forms_find_n(read->text, read_size, low.text, 0u);
+        const embed_word low_size = forms_length(low.text);
+        embed_word place = forms_find_n(read->text, read_size, low.text, 0u);
         while ((place < read_size) && forms_begins(&read->text[place + low_size], ".hi"))
         {
             place = forms_find_n(read->text, read_size, low.text, place + 1u);
@@ -4721,11 +4729,11 @@ static void read_adopted(const Read *read, const Krs *rules, const Question *que
         }
     }
     forms_set_n(text, room, read->text, read_size);
-    for (size_t open = forms_chr_n(text, forms_length(text), '<', 0u); open < forms_length(text);
+    for (embed_word open = forms_chr_n(text, forms_length(text), '<', 0u); open < forms_length(text);
          open = forms_chr_n(text, forms_length(text), '<', open))
     {
-        const size_t length = forms_length(text);
-        const size_t close = forms_chr_n(text, length, '>', open);
+        const embed_word length = forms_length(text);
+        const embed_word close = forms_chr_n(text, length, '>', open);
         FormsWord fixed;
         FORMS_SET_N(fixed, &text[open + 1u], (close > open) ? (close - open - 1u) : 0u);
         KrsEntry named{};
@@ -4745,8 +4753,8 @@ static void read_adopted(const Read *read, const Krs *rules, const Question *que
     }
     // a register of the compiler's own left in the text: one the reading did not name. The walk jumps from one R or P
     // to the next
-    const size_t length = forms_length(text);
-    for (size_t at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = "RP");
+    const embed_word length = forms_length(text);
+    for (embed_word at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = "RP");
          sass && (at < length); at += 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at + 1u],
                                                       .cap = length - at - 1u, .other = "RP"))
     {
@@ -4788,11 +4796,11 @@ static void read_adopted(const Read *read, const Krs *rules, const Question *que
 // one byte to escape to the next
 static void krs_escaped(VerbaLinea *line, const char *text)
 {
-    const size_t size = forms_length(text);
-    size_t at = 0u;
+    const embed_word size = forms_length(text);
+    embed_word at = 0u;
     while (at < size)
     {
-        const size_t run =
+        const embed_word run =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .cap = size - at, .other = "\t\n\\");
         (void)mmgr_line_put_n(line, &text[at], run);
         at += run;
@@ -4924,31 +4932,31 @@ static int krs_apply(const char *path, int sass)
     {
         return -1;
     }
-    // a ruleset read whole is at max what a size_t counts
+    // a ruleset read whole is at max what an embed_word counts
     const char *const whole = (const char *)bytes;
-    const size_t length = (size_t)size;
+    const embed_word length = (embed_word)size;
     int written = 0;
     PlatformText out;
     forms_text_begun(&out);
     PlatformText replaced;
     forms_text_begun(&replaced);
-    for (size_t at = 0u; at < length;)
+    for (embed_word at = 0u; at < length;)
     {
-        const size_t end = forms_chr_n(whole, length, '\n', at);
+        const embed_word end = forms_chr_n(whole, length, '\n', at);
         const char *const line = &whole[at];
-        const size_t line_length = end - at;
-        const size_t equals = forms_find_n(line, line_length, " = ", 0u);
+        const embed_word line_length = end - at;
+        const embed_word equals = forms_find_n(line, line_length, " = ", 0u);
         const FormState *adopted = NULL;
         if ((line_length >= 5u) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = "form ", .bytes = 5u) == 0) &&
             (equals < line_length))
         {
             // the form's name, the second word of the head
-            size_t word = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line, .cap = equals, .other = " ");
+            embed_word word = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line, .cap = equals, .other = " ");
             word +=
                 EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &line[word], .cap = equals - word, .other = " ");
             word += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &line[word], .cap = equals - word, .other = " ");
-            const size_t name =
+            const embed_word name =
                 EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &line[word], .cap = equals - word, .other = " ");
             for (unsigned int one = 0u; (name != 0u) && (one < s_form_count); one += 1u)
             {
@@ -4964,7 +4972,7 @@ static int krs_apply(const char *path, int sass)
             platform_text_reset(&replaced);
             (void)mmgr_line_put_n(&replaced.line, line, equals + 3u);
             krs_escaped(&replaced.line, sass ? adopted->sass.text : adopted->ptx.text);
-            size_t replaced_size = 0u;
+            embed_word replaced_size = 0u;
             const char *const replaced_bytes = forms_text_bytes(&replaced, &replaced_size);
             written += ((replaced_size != line_length) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = replaced_bytes,
                                                                       .other = line, .bytes = line_length) != 0))
@@ -4979,7 +4987,7 @@ static int krs_apply(const char *path, int sass)
         mmgr_line_put(&out.line, (end < length) ? "\n" : "");
         at = end + 1u;
     }
-    size_t out_size = 0u;
+    embed_word out_size = 0u;
     const char *const out_bytes = forms_text_bytes(&out, &out_size);
     const int failed = (qry_member_written(path, out_bytes, out_size) == 0ULL);
     platform_text_ended(&replaced);
@@ -5187,8 +5195,8 @@ static int forms_read(const char *questions_path, const char *listing, const cha
         {
             settle(&state->loaded, s_text, s_why);
         }
-        const size_t key_size = forms_length(question->key.text);
-        const size_t space = forms_chr_n(question->key.text, key_size, ' ', 0u);
+        const embed_word key_size = forms_length(question->key.text);
+        const embed_word space = forms_chr_n(question->key.text, key_size, ' ', 0u);
         VerbaLinea *const line = &out->line;
         mmgr_line_put(line, "| ");
         mmgr_line_decimal(line, question->tag, 1u);
@@ -5428,7 +5436,7 @@ static int forms_read(const char *questions_path, const char *listing, const cha
     mmgr_line_put(summary, " as read and ");
     mmgr_line_decimal(summary, ptx_adopted, 1u);
     mmgr_line_put(summary, " are read otherwise.\n");
-    size_t record_size = 0u;
+    embed_word record_size = 0u;
     const char *const record_bytes = forms_text_bytes(out, &record_size);
     const int record_written = (qry_member_written(record, record_bytes, record_size) != 0ULL);
     platform_text_ended(out);
@@ -5458,12 +5466,12 @@ static int forms_read(const char *questions_path, const char *listing, const cha
     // the .ksc beside sass.krs that the code generator reads with it. Read it, and drop what it contains of each number
     // and register that this pass put for a role of a form that it tested. Add the compile-channel folds of this pass
     // in place, and write it back. Every other fold stays
-    const size_t path_length = forms_length(sass_krs);
-    const size_t slash = forms_chr_last(sass_krs, path_length, '/');
+    const embed_word path_length = forms_length(sass_krs);
+    const embed_word slash = forms_chr_last(sass_krs, path_length, '/');
     FormsLine rulesets;
     FORMS_SET_N(rulesets, (slash == path_length) ? "." : sass_krs, (slash == path_length) ? 1u : slash);
     const char *const file = (slash == path_length) ? sass_krs : &sass_krs[slash + 1u];
-    const size_t file_length = forms_length(file);
+    const embed_word file_length = forms_length(file);
     FormsLine stem;
     FORMS_SET_N(stem, file, forms_chr_last(file, file_length, '.'));
     sass_class_read(rulesets.text, stem.text);

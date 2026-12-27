@@ -22,11 +22,11 @@
  *       compares with every other rank that it made, and with none made in another call. The
  *       function orior_field_pair_project passes it a corpus and a needle together for that reason.
  */
-static size_t field_number_classes(OriorSameAt same_in_field, const void *field, size_t length,
-                                   embed_u32 *class_of_position, embed_u32 *members_in_class,
-                                   embed_u32 *rarity_place_of_class)
+static embed_word field_number_classes(OriorSameAt same_in_field, const void *field, embed_word length,
+                                       embed_u32 *class_of_position, embed_u32 *members_in_class,
+                                       embed_u32 *rarity_place_of_class)
 {
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         class_of_position[at] = (embed_u32)at;
         members_in_class[at] = 0u;
@@ -44,12 +44,12 @@ static size_t field_number_classes(OriorSameAt same_in_field, const void *field,
     // zero opens a second class while 2 and 3 agree. Two positions that agree in different classes
     // break the necessary condition. The closure of a graph that only a pairwise probe can reach
     // needs the pairs.
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
-        for (size_t before = 0u; before < at; before += 1u)
+        for (embed_word before = 0u; before < at; before += 1u)
         {
-            size_t mine = at;
-            size_t theirs = before;
+            embed_word mine = at;
+            embed_word theirs = before;
 
             while (class_of_position[mine] != mine)
             {
@@ -75,9 +75,9 @@ static size_t field_number_classes(OriorSameAt same_in_field, const void *field,
     }
 
     // Resolve every position onto its class, then count the members of each.
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
-        size_t root = at;
+        embed_word root = at;
 
         while (class_of_position[root] != root)
         {
@@ -87,8 +87,8 @@ static size_t field_number_classes(OriorSameAt same_in_field, const void *field,
         members_in_class[root] += 1u;
     }
 
-    size_t classes = 0u;
-    for (size_t which = 0u; which < length; which += 1u)
+    embed_word classes = 0u;
+    for (embed_word which = 0u; which < length; which += 1u)
     {
         if (members_in_class[which] != 0u)
         {
@@ -108,15 +108,15 @@ static size_t field_number_classes(OriorSameAt same_in_field, const void *field,
     // POPULATIONS CANNOT SHARE AN ORDER. Two singletons tie, and the index decides. The indices
     // come from where the positions sat in the field that the call numbered. Number the two
     // together, and there is one index space and one answer.
-    for (size_t which = 0u; which < length; which += 1u)
+    for (embed_word which = 0u; which < length; which += 1u)
     {
         if (members_in_class[which] == 0u)
         {
             continue;
         }
 
-        size_t rarer = 0u;
-        for (size_t other = 0u; other < length; other += 1u)
+        embed_word rarer = 0u;
+        for (embed_word other = 0u; other < length; other += 1u)
         {
             if (members_in_class[other] == 0u)
             {
@@ -166,8 +166,8 @@ int orior_field_project(const OriorFieldProjection *args)
 
     // The class labels are uint32_t positions. A field wider than that would alias two positions
     // onto one label, and merge classes that the oracle never joined. It gives an error. The cast
-    // widens a 32 bit constant into size_t, which holds it on every target that this builds for.
-    if (args->length > (size_t)0xFFFFFFFFu)
+    // widens a 32 bit constant into embed_word, which holds it on every target that this builds for.
+    if (args->length > (embed_word)0xFFFFFFFFu)
     {
         return 0;
     }
@@ -183,11 +183,11 @@ int orior_field_project(const OriorFieldProjection *args)
         return 0;
     }
 
-    const size_t length = args->length;
-    const size_t classes = field_number_classes(args->same_in_field, args->field, length, args->class_of_position,
-                                                args->members_in_class, args->rarity_place_of_class);
+    const embed_word length = args->length;
+    const embed_word classes = field_number_classes(args->same_in_field, args->field, length, args->class_of_position,
+                                                    args->members_in_class, args->rarity_place_of_class);
 
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         args->ranks[at] = field_rank_from_place(args->rarity_place_of_class[args->class_of_position[at]]);
     }
@@ -221,17 +221,17 @@ int orior_field_pair_project(const OriorFieldPairProjection *args)
     // THE JOINT LENGTH IS A SUM. THE CALL CHECKS IT BEFORE IT ADDS. Past this point, the addition
     // would wrap to a small length and pass the buffer check below. It would then project a field
     // far shorter than the one that the caller described.
-    if (args->corpus_length > ((~(size_t)0) - args->needle_length))
+    if (args->corpus_length > ((~(embed_word)0) - args->needle_length))
     {
         return 0;
     }
-    const size_t length = args->corpus_length + args->needle_length;
+    const embed_word length = args->corpus_length + args->needle_length;
 
     // The class labels are uint32_t positions. A joint field wider than that would alias two
     // positions onto one label, and merge classes that the oracle never joined. It gives an error.
-    // The cast widens a 32 bit constant into size_t, which holds it on every target that this
+    // The cast widens a 32 bit constant into embed_word, which holds it on every target that this
     // builds for.
-    if (length > (size_t)0xFFFFFFFFu)
+    if (length > (embed_word)0xFFFFFFFFu)
     {
         return 0;
     }
@@ -240,20 +240,20 @@ int orior_field_pair_project(const OriorFieldPairProjection *args)
         return 0;
     }
 
-    const size_t classes = field_number_classes(args->same_in_field, args->field, length, args->class_of_position,
-                                                args->members_in_class, args->rarity_place_of_class);
+    const embed_word classes = field_number_classes(args->same_in_field, args->field, length, args->class_of_position,
+                                                    args->members_in_class, args->rarity_place_of_class);
 
     // ONE POPULATION READ TWO WAYS. Both loops look up the same rarity order. A class on both sides
     // takes one rank on both. A rank that differs between a corpus position and a needle position
     // proves that the two fell in different classes. Two separate projections cannot give that
     // necessary condition.
-    for (size_t at = 0u; at < args->corpus_length; at += 1u)
+    for (embed_word at = 0u; at < args->corpus_length; at += 1u)
     {
         args->corpus_ranks[at] = field_rank_from_place(args->rarity_place_of_class[args->class_of_position[at]]);
     }
-    for (size_t at = 0u; at < args->needle_length; at += 1u)
+    for (embed_word at = 0u; at < args->needle_length; at += 1u)
     {
-        const size_t joint = args->corpus_length + at;
+        const embed_word joint = args->corpus_length + at;
 
         args->needle_ranks[at] = field_rank_from_place(args->rarity_place_of_class[args->class_of_position[joint]]);
     }

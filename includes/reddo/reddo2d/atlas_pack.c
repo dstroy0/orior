@@ -136,7 +136,7 @@ static int atlas_pack_recorded(AtlasPack *pack, unsigned int page, const Raster 
     mmgr_line_put(&line, name);
     if (page > 0u)
     {
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
         // the cast keeps the bits of the byte
         const int digit = (length != 0u) &&
                           (EMBED_CALL(cellul.digit, CatenaFinitaCfg, .byte = (unsigned char)name[length - 1u]) != 0);
@@ -171,7 +171,7 @@ static unsigned int atlas_pack_page(void *context, unsigned int own, const Raste
         return REDDO2D_RANGE;
     }
     // the bound of a page is inside the bytes of a size, as the side of a page is
-    unsigned char *const file = g_platform_guard->temporary_buf_alloc((size_t)bound, args->owner);
+    unsigned char *const file = g_platform_guard->temporary_buf_alloc((embed_word)bound, args->owner);
     if (file == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -462,10 +462,10 @@ unsigned int reddo2d_atlas_packed(const Reddo2dAtlasPackCfg *args)
         const unsigned int own = args->groups_read[at].settings_read->scales_count;
         scales = (own > scales) ? own : scales;
     }
-    const size_t most = (size_t)args->count * scales;
-    const size_t regions = most * sizeof(Reddo2dAtlasRegion);
-    const size_t pages = most * sizeof(Reddo2dAtlasPage);
-    const size_t jobs = (size_t)args->groups * REDDO2D_PACK_SCALES * sizeof(AtlasJob);
+    const embed_word most = (embed_word)args->count * scales;
+    const embed_word regions = most * sizeof(Reddo2dAtlasRegion);
+    const embed_word pages = most * sizeof(Reddo2dAtlasPage);
+    const embed_word jobs = (embed_word)args->groups * REDDO2D_PACK_SCALES * sizeof(AtlasJob);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
         regions + pages + jobs + (args->count * sizeof(Reddo2dTextureImage)), args->owner);
     if (cell == NULL)

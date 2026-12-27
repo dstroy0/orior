@@ -31,7 +31,7 @@ EMBED_INLINE unsigned long long json_character_bytes(const JsonQuotingCtx *args)
 // `size` bytes of a piece escaped into the quoting's line. The call makes the character that the last piece ended
 // inside of whole from this one's first bytes. It carries over the character that this one ends inside of. 1, or 0
 // where the line is full
-static int json_quoting_append(void *context, const char *bytes, size_t size)
+static int json_quoting_append(void *context, const char *bytes, embed_word size)
 {
     JsonQuoting *const quoting = (JsonQuoting *)context;
     const unsigned char *at = (const unsigned char *)bytes;

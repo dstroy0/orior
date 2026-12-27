@@ -150,7 +150,7 @@ typedef struct
 {
     unsigned long long key;
     const unsigned char *words_at;
-    size_t words;
+    embed_word words;
 } KdecodeRow;
 
 // An oracle that the run holds, the latest blob of its name. It holds its name and its bytes where they are in the
@@ -178,15 +178,15 @@ typedef struct
     unsigned long long to;
     unsigned long long max;
     KdecodeBlob *blob;
-    size_t blobs;
+    embed_word blobs;
     KdecodeText *text;
-    size_t texts;
+    embed_word texts;
     KdecodeFile *file;
-    size_t files;
+    embed_word files;
     KdecodeRow *row;
-    size_t rows;
+    embed_word rows;
     KdecodeContent *contents;
-    size_t content_count;
+    embed_word content_count;
     int failed;
 } KdecodeRun;
 
@@ -549,7 +549,7 @@ static int kdecode_number(const char *word, unsigned long long *value)
 
 // `field` of the line `line`, its fields apart by tabs, copied into `word`, which has room for `room`, cut to it: 1, or
 // 0 where the line has no such field
-static int kdecode_field(const char *line, unsigned int field, char *word, size_t room)
+static int kdecode_field(const char *line, unsigned int field, char *word, embed_word room)
 {
     const char *at = line;
     for (unsigned int passed = 0u; passed < field; passed += 1u)
@@ -561,7 +561,7 @@ static int kdecode_field(const char *line, unsigned int field, char *word, size_
         }
         at += 1;
     }
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\t\r\n");
     VerbaLinea copied = mmgr_line_over(word, room);
     mmgr_line_put_max(&copied, at, (length < room) ? length : (room - 1u));
@@ -741,7 +741,7 @@ static int kdecode_name_is(const char *name, unsigned int name_length, const cha
 static void kdecode_content_stored(KdecodeRun *run, const char *name, unsigned int name_length,
                                    const unsigned char *bytes, unsigned long long size)
 {
-    size_t place = 0u;
+    embed_word place = 0u;
     while ((place < run->content_count) && ((run->contents[place].name_length != name_length) ||
                                             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = run->contents[place].name,
                                                         .other = name, .bytes = name_length) != 0)))
@@ -823,8 +823,8 @@ static void kdecode_blob(void *context, const char *name, unsigned int name_leng
         run->failed = 1;
         return;
     }
-    // a row's words are its blob's, which the mapped run contains and a size_t counts
-    run->row[run->rows] = (KdecodeRow){sequence, bytes, (size_t)words};
+    // a row's words are its blob's, which the mapped run contains and an embed_word counts
+    run->row[run->rows] = (KdecodeRow){sequence, bytes, (embed_word)words};
     run->rows += 1u;
 }
 
@@ -833,7 +833,7 @@ static void kdecode_blob(void *context, const char *name, unsigned int name_leng
 // from the top of the tree where orior_kdecode is. The return is 1, or 0 where the call could read neither
 static int kdecode_oracle_read(const KdecodeRun *run, const char *path, KdecodeOracle *oracle, int codes_only)
 {
-    for (size_t at = 0u; at < run->content_count; at += 1u)
+    for (embed_word at = 0u; at < run->content_count; at += 1u)
     {
         if (kdecode_name_is(run->contents[at].name, run->contents[at].name_length, path))
         {
@@ -972,7 +972,7 @@ static int kdecode_blobs(const char *path, const char *name, int latest)
 // column. Also the columns of a table, the format oracle, a change, and the table.
 
 // the word at `place` of the retained row `row`
-static unsigned long long kdecode_row_word(const KdecodeRow *row, size_t place)
+static unsigned long long kdecode_row_word(const KdecodeRow *row, embed_word place)
 {
     unsigned long long word = 0ULL;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &word, .src = row->words_at + (place * 8u), .bytes = 8u);
@@ -983,11 +983,11 @@ static unsigned long long kdecode_row_word(const KdecodeRow *row, size_t place)
 // and a search halves them
 static const KdecodeBlob *kdecode_key_named(const KdecodeRun *run, unsigned long long key)
 {
-    size_t low = 0u;
-    size_t high = run->blobs;
+    embed_word low = 0u;
+    embed_word high = run->blobs;
     while (low < high)
     {
-        const size_t middle = low + ((high - low) / 2u);
+        const embed_word middle = low + ((high - low) / 2u);
         if (run->blob[middle].sequence < key)
         {
             low = middle + 1u;
@@ -1004,7 +1004,7 @@ static const KdecodeBlob *kdecode_key_named(const KdecodeRun *run, unsigned long
 static const char *kdecode_text(const KdecodeRun *run, unsigned long long file, unsigned long long number,
                                 unsigned long long *length)
 {
-    for (size_t at = 0u; at < run->texts; at += 1u)
+    for (embed_word at = 0u; at < run->texts; at += 1u)
     {
         if ((run->text[at].file == file) && (run->text[at].number == number))
         {
@@ -1149,16 +1149,16 @@ static void kdecode_column_printed(const KdecodeRun *run, const KdecodeOracle *o
 static void kdecode_columns_printed(const KdecodeRun *run, const KdecodeOracle *oracle, const KdecodeRow *row)
 {
     unsigned long long who[2] = {0ULL, 0ULL};
-    for (size_t at = 0u; (at < 2u) && (at < row->words); at += 1u)
+    for (embed_word at = 0u; (at < 2u) && (at < row->words); at += 1u)
     {
         who[at] = kdecode_row_word(row, at);
     }
     mmgr_line_decimal(&s_displayed, row->key, 0u);
     mmgr_line_ch(&s_displayed, ' ');
     mmgr_line_put(&s_displayed, oracle->type);
-    for (size_t at = 2u; at < row->words; at += 1u)
+    for (embed_word at = 2u; at < row->words; at += 1u)
     {
-        const size_t place = at - 2u;
+        const embed_word place = at - 2u;
         const unsigned long long value = kdecode_row_word(row, at);
         if ((place < oracle->columns) && (oracle->column[place].form[0] != '\0'))
         {
@@ -1184,14 +1184,14 @@ static const KdecodeOracle *kdecode_format_oracle(const KdecodeRun *run, unsigne
     }
     kdecode_oracle_free(oracle);
     *read_for = key;
-    for (size_t at = 0u; at < run->files; at += 1u)
+    for (embed_word at = 0u; at < run->files; at += 1u)
     {
         if (run->file[at].key != key)
         {
             continue;
         }
         char stem[5];
-        size_t length = 0u;
+        embed_word length = 0u;
         while ((length < 4u) && (run->file[at].type[length] != '\0'))
         {
             stem[length] = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (unsigned char)run->file[at].type[length]);
@@ -1224,7 +1224,7 @@ static void kdecode_change_printed(const KdecodeRun *run, const KdecodeOracle *r
     if (row->words < 4u)
     {
         mmgr_line_decimal(&s_displayed, row->key, 0u);
-        for (size_t at = 0u; at < row->words; at += 1u)
+        for (embed_word at = 0u; at < row->words; at += 1u)
         {
             kdecode_hex_displayed(kdecode_row_word(row, at));
         }
@@ -1272,8 +1272,8 @@ static void kdecode_change_printed(const KdecodeRun *run, const KdecodeOracle *r
     {
         kdecode_decimal_displayed(file);
         // a put gives its place, its code and its count; a set its place and its count; a drop its place
-        const size_t opening = (change == KREP_ROW_PUT) ? 7u : ((change == KREP_ROW_SET) ? 6u : 5u);
-        for (size_t at = 4u; (at < opening) && (at < row->words); at += 1u)
+        const embed_word opening = (change == KREP_ROW_PUT) ? 7u : ((change == KREP_ROW_SET) ? 6u : 5u);
+        for (embed_word at = 4u; (at < opening) && (at < row->words); at += 1u)
         {
             const unsigned long long value = kdecode_row_word(row, at);
             const KdecodeOracle *const type =
@@ -1289,11 +1289,11 @@ static void kdecode_change_printed(const KdecodeRun *run, const KdecodeOracle *r
                 kdecode_hex_displayed(value);
             }
         }
-        for (size_t at = opening; at < row->words; at += 1u)
+        for (embed_word at = opening; at < row->words; at += 1u)
         {
             kdecode_hex_displayed(kdecode_row_word(row, at));
         }
-        for (size_t at = opening; at < row->words; at += 1u)
+        for (embed_word at = opening; at < row->words; at += 1u)
         {
             unsigned long long length = 0ULL;
             const unsigned long long number = kdecode_row_word(row, at);
@@ -1370,13 +1370,13 @@ static int kdecode_table(const char *path, const char *table, int raw, unsigned 
         kdecode_oracle_read(&run, TABLE_KFILE_ROWS, &s_oracle, 1);
     }
     const int bare = raw || (!texts && !columned && !changed);
-    for (size_t at = 0u; read && !run.failed && (at < run.rows); at += 1u)
+    for (embed_word at = 0u; read && !run.failed && (at < run.rows); at += 1u)
     {
         const KdecodeRow *const row = &run.row[at];
         if (bare || (texts && (row->words < 4u)))
         {
             mmgr_line_hex(&s_displayed, row->key, 0u);
-            for (size_t place = 0u; place < row->words; place += 1u)
+            for (embed_word place = 0u; place < row->words; place += 1u)
             {
                 kdecode_hex_displayed(kdecode_row_word(row, place));
             }

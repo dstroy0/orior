@@ -124,7 +124,7 @@ static int steps_room(UndoSteps *steps)
         const unsigned int capacity = (doubled < UNDO_STEPS_MOST) ? doubled : UNDO_STEPS_MOST;
         const unsigned long long bytes = steps->record;
         const CarcerMovableEntry *const grown =
-            g_platform_guard->movable_buf_alloc((size_t)(capacity * bytes), steps->owner);
+            g_platform_guard->movable_buf_alloc((embed_word)(capacity * bytes), steps->owner);
         if (grown == NULL)
         {
             return 0;
@@ -164,7 +164,7 @@ static const CarcerMovableEntry *edit_published(const UndoStepsCfg *args, const 
     const unsigned long long put_at = sizeof(edit);
     const unsigned long long taken_at = put_at + args->put_length + 1ULL;
     const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc((size_t)(taken_at + args->taken_length + 1ULL), args->steps->owner);
+        g_platform_guard->movable_buf_alloc((embed_word)(taken_at + args->taken_length + 1ULL), args->steps->owner);
     if (cell == NULL)
     {
         return NULL;
@@ -287,7 +287,7 @@ static char *edit_text_copy(const UndoCtx *args)
 {
     const unsigned long long length = args->put ? args->edit->put_length : args->edit->taken_length;
     const unsigned long long offset = sizeof(*args->edit) + (args->put ? 0ULL : (args->edit->put_length + 1ULL));
-    char *const copy = g_platform_guard->temporary_buf_alloc((size_t)length + 1u, args->steps->owner);
+    char *const copy = g_platform_guard->temporary_buf_alloc((embed_word)length + 1u, args->steps->owner);
     if (copy != NULL)
     {
         (void)g_platform_guard->movable_buf_read(

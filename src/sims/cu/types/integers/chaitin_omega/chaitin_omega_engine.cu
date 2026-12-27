@@ -17,7 +17,7 @@
 // The widths of the rounds take few values, and a search of the table finds a program again
 static OmegaProgram s_programs[OMEGA_PROGRAMS_MAX];
 static unsigned long long s_program_keys[OMEGA_PROGRAMS_MAX];
-static size_t s_program_count = 0u;
+static embed_word s_program_count = 0u;
 
 // The cells of the live terms of a round at `extent`, the first cells of the round's list. 1, or 0 where the pool
 // cannot meet a cell. The list then gives back the cells that it took, and is empty
@@ -25,7 +25,7 @@ static int omega_round_live_room(OmegaBuffer *buffers, TesseraJobCells *round, c
 {
     static const OmegaBufferName s_parts[OMEGA_LIVE_PARTS] = {OMEGA_BUFFER_TERMS, OMEGA_BUFFER_TOKENS,
                                                               OMEGA_BUFFER_STORED, OMEGA_BUFFER_ENDS};
-    size_t bytes[OMEGA_LIVE_PARTS];
+    embed_word bytes[OMEGA_LIVE_PARTS];
     omega_extent_bytes(extent, bytes);
     for (unsigned int part = 0u; part < OMEGA_LIVE_PARTS; part += 1u)
     {
@@ -45,17 +45,17 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
     EMBED_CALL(memor.set, MemoriaCfg, .dst = report, .bytes = sizeof(*report), .val = 0);
     // The plan: each length in rank order, cut every OMEGA_ENGINE_JOB terms. The call counts the jobs first, then takes
     // one cell of the temporary tier at that count, and gives it back before it returns
-    size_t job_room = 0u;
+    embed_word job_room = 0u;
     for (unsigned int length = 2u; length <= counts->length; length += 1u)
     {
         const unsigned long long total = omega_count(counts, length, 0u);
-        job_room += (size_t)((total + OMEGA_ENGINE_JOB - 1ULL) / OMEGA_ENGINE_JOB);
+        job_room += (embed_word)((total + OMEGA_ENGINE_JOB - 1ULL) / OMEGA_ENGINE_JOB);
     }
     OmegaEngineJob *const jobs = (OmegaEngineJob *)omega_taken(job_room, sizeof(OmegaEngineJob), 1);
     // the jobs of the ledger, on the temporary tier after the plan, given back before the cells after them
     OmegaEngineJob *retained = NULL;
-    const size_t retained_count = (ledger != NULL) ? omega_engine_ledger_read(ledger, &retained) : 0u;
-    size_t job_count = 0u;
+    const embed_word retained_count = (ledger != NULL) ? omega_engine_ledger_read(ledger, &retained) : 0u;
+    embed_word job_count = 0u;
     for (unsigned int length = 2u; length <= counts->length; length += 1u)
     {
         const unsigned long long total = omega_count(counts, length, 0u);
@@ -68,7 +68,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
             job.settled = 0ULL;
             omega_results_open(&job.results);
             const OmegaEngineJob *found = NULL;
-            for (size_t at = 0u; at < retained_count; at += 1u)
+            for (embed_word at = 0u; at < retained_count; at += 1u)
             {
                 if ((retained[at].length == length) && (retained[at].from == from) && (retained[at].count == job.count))
                 {
@@ -89,8 +89,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
     }
     omega_given(retained);
     // the tokens of each job, which a round counts before it takes the cells that its admitted jobs fill
-    unsigned long long *const job_tokens =
-        (unsigned long long *)omega_taken(job_room, sizeof(unsigned long long), 1);
+    unsigned long long *const job_tokens = (unsigned long long *)omega_taken(job_room, sizeof(unsigned long long), 1);
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     OmegaBuffer buffers[OMEGA_BUFFERS];
@@ -109,7 +108,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
     // the tables of the settle's type check, for a program of OMEGA_LENGTH_MAX bits at max
     OmegaRewrite rewrite;
     omega_rewrite_taken(&rewrite, OMEGA_LENGTH_MAX, 1);
-    const size_t word = sizeof(unsigned long long);
+    const embed_word word = sizeof(unsigned long long);
     // the counts and the round's totals, which last as long as the engine runs
     int ok = omega_buffer_room(buffers, &engine_cells, OMEGA_BUFFER_COUNTS, sizeof(counts->count)) &&
              omega_buffer_room(buffers, &engine_cells, OMEGA_BUFFER_TOTALS, sizeof(OmegaRoundTotals));
@@ -122,7 +121,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
                                                               sizeof(counts->count)),
                                 "engine: counts");
     OmegaRoundTotals *const totals = OMEGA_BUFFER(buffers, OMEGA_BUFFER_TOTALS, OmegaRoundTotals);
-    size_t next_job = 0u;
+    embed_word next_job = 0u;
     const unsigned long long start = platform_clock_ns();
     unsigned long long report_at = 1ULL;
     while ((ok != 0) && ((next_job < job_count) || (extent.live > 0ULL)))
@@ -130,7 +129,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         // Jobs join while fewer than OMEGA_ENGINE_REFILL terms are live. The round counts their tokens first, then
         // takes the cells of the live terms with them. A job that the pool cannot meet waits for the pool to drain
         OmegaPoolExtent planned = extent;
-        size_t admit_end = next_job;
+        embed_word admit_end = next_job;
         while ((ok != 0) && (admit_end < job_count) && (planned.live < OMEGA_ENGINE_REFILL))
         {
             const int counted = omega_pool_job_tokens(results, buffers, &jobs[admit_end], &job_tokens[admit_end]);
@@ -177,11 +176,11 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
             sim_check(results, 0, "engine: the device stores a job's terms");
             ok = 0;
         }
-        const size_t live_bytes = (size_t)extent.live * word;
+        const embed_word live_bytes = (embed_word)extent.live * word;
         if (ok != 0)
         {
-            ok = omega_buffer_room(buffers, &round_cells, OMEGA_BUFFER_FRAMES, (size_t)extent.tokens) &&
-                 omega_buffer_room(buffers, &round_cells, OMEGA_BUFFER_INNER_FRAMES, (size_t)extent.tokens) &&
+            ok = omega_buffer_room(buffers, &round_cells, OMEGA_BUFFER_FRAMES, (embed_word)extent.tokens) &&
+                 omega_buffer_room(buffers, &round_cells, OMEGA_BUFFER_INNER_FRAMES, (embed_word)extent.tokens) &&
                  omega_buffer_room(buffers, &round_cells, OMEGA_BUFFER_OUT_SIZES, live_bytes) &&
                  omega_buffer_room(buffers, &round_cells, OMEGA_BUFFER_OUT_BASES, live_bytes);
             if (ok == 0)
@@ -223,8 +222,8 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         // the record program for this round's widths
         const unsigned long long key = ((unsigned long long)widths.token_bits << 40u) |
                                        ((unsigned long long)widths.depth_bits << 20u) | widths.bound_bits;
-        size_t found_program = s_program_count;
-        for (size_t at = 0u; at < s_program_count; at += 1u)
+        embed_word found_program = s_program_count;
+        for (embed_word at = 0u; at < s_program_count; at += 1u)
         {
             found_program = (s_program_keys[at] == key) ? at : found_program;
         }
@@ -266,32 +265,32 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         while ((ok != 0) && (reserved == 0))
         {
             const unsigned long long lanes = (out_total < OMEGA_ENGINE_SWEEP) ? out_total : OMEGA_ENGINE_SWEEP;
-            const size_t limb = sizeof(unsigned int);
-            const size_t bytes[19] = {(size_t)extent.tokens * widths.token_limbs * limb,
-                                      (size_t)out_total * widths.plan_limbs * limb,
-                                      (size_t)out_total * 2u * limb,
-                                      (size_t)lanes * out_limbs * limb,
-                                      (size_t)out_total * sizeof(OmegaToken),
-                                      (size_t)(out_total + extent.live) * word,
-                                      (size_t)extent.live * sizeof(OmegaTerm),
-                                      (size_t)out_total * sizeof(OmegaToken),
-                                      (size_t)(extent.stored + out_total) * sizeof(OmegaToken),
-                                      (size_t)(extent.ends + out_total + extent.live) * word,
-                                      (size_t)extent.live * sizeof(OmegaSettled),
-                                      live_bytes,
-                                      live_bytes,
-                                      live_bytes,
-                                      live_bytes,
-                                      live_bytes,
-                                      live_bytes,
-                                      live_bytes,
-                                      live_bytes};
+            const embed_word limb = sizeof(unsigned int);
+            const embed_word bytes[19] = {(embed_word)extent.tokens * widths.token_limbs * limb,
+                                          (embed_word)out_total * widths.plan_limbs * limb,
+                                          (embed_word)out_total * 2u * limb,
+                                          (embed_word)lanes * out_limbs * limb,
+                                          (embed_word)out_total * sizeof(OmegaToken),
+                                          (embed_word)(out_total + extent.live) * word,
+                                          (embed_word)extent.live * sizeof(OmegaTerm),
+                                          (embed_word)out_total * sizeof(OmegaToken),
+                                          (embed_word)(extent.stored + out_total) * sizeof(OmegaToken),
+                                          (embed_word)(extent.ends + out_total + extent.live) * word,
+                                          (embed_word)extent.live * sizeof(OmegaSettled),
+                                          live_bytes,
+                                          live_bytes,
+                                          live_bytes,
+                                          live_bytes,
+                                          live_bytes,
+                                          live_bytes,
+                                          live_bytes,
+                                          live_bytes};
             reserved = 1;
             for (unsigned int buffer = 0u; (reserved != 0) && (buffer < 19u); buffer += 1u)
             {
                 reserved = omega_buffer_room(buffers, &attempt_cells, round_buffers[buffer], bytes[buffer]);
             }
-            const size_t retained_bytes[OMEGA_LIVE_PARTS] = {bytes[6], bytes[7], bytes[8], bytes[9]};
+            const embed_word retained_bytes[OMEGA_LIVE_PARTS] = {bytes[6], bytes[7], bytes[8], bytes[9]};
             reserved = reserved && omega_live_room(&live, retained_bytes);
             if (reserved != 0)
             {
@@ -303,8 +302,8 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
                 (unsigned long long *)omega_taken(extent.live, sizeof(unsigned long long), 1);
             ok = sim_status_check(results, !platform_device_crossed_out(out_sizes, device_out_sizes, live_bytes),
                                   "engine: reduct sizes");
-            size_t largest = 0u;
-            for (size_t at = 1u; at < (size_t)extent.live; at += 1u)
+            embed_word largest = 0u;
+            for (embed_word at = 1u; at < (embed_word)extent.live; at += 1u)
             {
                 largest = (out_sizes[at] > out_sizes[largest]) ? at : largest;
             }
@@ -406,9 +405,9 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         ok = ok && ((settled_count == 0ULL) ||
                     sim_status_check(results,
                                      !platform_device_crossed_out(settled, buffers[OMEGA_BUFFER_SETTLED].data,
-                                                                  (size_t)settled_count * sizeof(OmegaSettled)),
+                                                                  (embed_word)settled_count * sizeof(OmegaSettled)),
                                      "engine: settled read"));
-        for (size_t at = 0u; (ok != 0) && (at < (size_t)settled_count); at += 1u)
+        for (embed_word at = 0u; (ok != 0) && (at < (embed_word)settled_count); at += 1u)
         {
             const OmegaSettled *const one = &settled[at];
             report->max_steps = (one->steps > report->max_steps) ? one->steps : report->max_steps;
@@ -486,7 +485,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
             report_at *= 2ULL;
         }
     }
-    for (size_t at = s_program_count; at > 0u; at -= 1u)
+    for (embed_word at = s_program_count; at > 0u; at -= 1u)
     {
         omega_program_free(&s_programs[at - 1u]);
     }

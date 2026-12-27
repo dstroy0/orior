@@ -124,14 +124,14 @@ struct Candidate
 };
 
 /** @brief The candidates of the population at max. */
-const size_t POPULATION_MAX = 200000u;
+const embed_word POPULATION_MAX = 200000u;
 
 /** @brief The candidates alive in a round and the survivors of it. Each round turns the two around. */
 Candidate g_living[POPULATION_MAX];
 Candidate g_next[POPULATION_MAX];
 
 /** @brief The trials of the run of the delta at max. */
-const size_t TRIALS_MAX = 4000000u;
+const embed_word TRIALS_MAX = 4000000u;
 
 /** @brief The output deltas of the trials, and the room that their sort takes. */
 embed_u32 g_deltas[TRIALS_MAX];
@@ -186,7 +186,7 @@ void measure_conditional_survival()
 
     Candidate *living = g_living;
     Candidate *next = g_next;
-    size_t living_count = 0u;
+    embed_word living_count = 0u;
     for (unsigned trial = 0u; trial < population; trial += 1u)
     {
         Candidate candidate;
@@ -222,10 +222,10 @@ void measure_conditional_survival()
 
     for (unsigned round = 1u; round <= 12u; round += 1u)
     {
-        size_t next_count = 0u;
-        const size_t before = living_count;
+        embed_word next_count = 0u;
+        const embed_word before = living_count;
 
-        for (size_t at = 0u; at < living_count; at += 1u)
+        for (embed_word at = 0u; at < living_count; at += 1u)
         {
             const Candidate &candidate = living[at];
             embed_u32 plain[8];
@@ -281,7 +281,7 @@ void measure_conditional_survival()
         // population dies by round three, and the recursion question has no data.
         if (living_count < population)
         {
-            const size_t seed_count = living_count;
+            const embed_word seed_count = living_count;
             while (living_count < population)
             {
                 Candidate copy = living[table_draw_next(&generator) % seed_count];
@@ -711,8 +711,8 @@ void measure_rotational_xor()
 
     embed_u32 best_delta = 0u;
     embed_u32 best_count = 0u;
-    size_t distinct = 0u;
-    for (size_t at = 0u; at < trials;)
+    embed_word distinct = 0u;
+    for (embed_word at = 0u; at < trials;)
     {
         const BenchTallyRun entry = bench_tally_run(g_deltas, trials, &at);
         distinct += 1u;

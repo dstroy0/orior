@@ -115,7 +115,7 @@ unsigned int reddo2d_spine_boxed(const Reddo2dSpineCfg *args)
     // The counts are inside their bounds, as the count checks, and the bytes of the cell fit a size. Each vertex of a
     // mesh has two numbers of the table at least. Thus the places of one mesh fit the count of the numbers
     char *const cell = g_platform_guard->temporary_buf_alloc(
-        (size_t)tables + sizeof(Reddo2dPose) + ((size_t)counts.numbers * sizeof(float)), args->owner);
+        (embed_word)tables + sizeof(Reddo2dPose) + ((embed_word)counts.numbers * sizeof(float)), args->owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;

@@ -63,15 +63,15 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
         {
             continue;
         }
-        unsigned char *const signa = (unsigned char *)platform_cell_taken(
-            (size_t)((flips + 1ULL) * OBSIGNATIO_SIGNUM_BYTES), platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
+        unsigned char *const signa =
+            (unsigned char *)platform_cell_taken((embed_word)((flips + 1ULL) * OBSIGNATIO_SIGNUM_BYTES),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned char *device_flipped = NULL;
         unsigned char *device_signa = NULL;
         int ready = (signa != NULL) &&
-                    (platform_device_room_taken((size_t)(TEST_FLIP_BATCH * one->length), platform_place_g_program_owner,
-                                                1, (void **)&device_flipped)) &&
-                    (platform_device_room_taken((size_t)(TEST_FLIP_BATCH * OBSIGNATIO_SIGNUM_BYTES),
+                    (platform_device_room_taken((embed_word)(TEST_FLIP_BATCH * one->length),
+                                                platform_place_g_program_owner, 1, (void **)&device_flipped)) &&
+                    (platform_device_room_taken((embed_word)(TEST_FLIP_BATCH * OBSIGNATIO_SIGNUM_BYTES),
                                                 platform_place_g_program_owner, 1, (void **)&device_signa));
         for (unsigned long long first = 0ULL; ready && (first < flips); first += TEST_FLIP_BATCH)
         {
@@ -82,7 +82,7 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
                     (test_many(device_flipped, batch, one->length, one->length, NULL, OBSIGNATIO_MODE_HASH,
                                device_signa) == 0L) &&
                     (platform_device_crossed_out(&signa[first * OBSIGNATIO_SIGNUM_BYTES], device_signa,
-                                                 (size_t)(batch * OBSIGNATIO_SIGNUM_BYTES)));
+                                                 (embed_word)(batch * OBSIGNATIO_SIGNUM_BYTES)));
         }
         for (unsigned long long flip = 0ULL; flip < flips; flip += 1ULL)
         {
@@ -98,7 +98,7 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
             {
                 // the sort of MMgr, a merge through a temporary cell of every element
                 void *const sort_scratch =
-                    platform_cell_taken((unsigned long long)((size_t)(flips + 1ULL)) * (OBSIGNATIO_SIGNUM_BYTES),
+                    platform_cell_taken((unsigned long long)((embed_word)(flips + 1ULL)) * (OBSIGNATIO_SIGNUM_BYTES),
                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 if (sort_scratch == NULL)
                 {
@@ -106,7 +106,8 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
                     platform_process_ended(1);
                 }
                 (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = signa, .bytes = OBSIGNATIO_SIGNUM_BYTES,
-                                 .scratch = sort_scratch, .count = (size_t)(flips + 1ULL), .order = test_signum_order);
+                                 .scratch = sort_scratch, .count = (embed_word)(flips + 1ULL),
+                                 .order = test_signum_order);
                 platform_cell_released(sort_scratch, platform_place_g_program_owner);
             }
             for (unsigned long long at = 1ULL; at <= flips; at += 1ULL)
@@ -127,7 +128,7 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
 void test_determinism(const TestVectors *vectors, const unsigned char *device_pattern, TestResults *results)
 {
     const unsigned long long length = vectors->longest - TEST_PATTERN_PERIOD;
-    const size_t bytes = (size_t)(TEST_PATTERN_PERIOD * OBSIGNATIO_SIGNUM_BYTES);
+    const embed_word bytes = (embed_word)(TEST_PATTERN_PERIOD * OBSIGNATIO_SIGNUM_BYTES);
     unsigned char *const first =
         (unsigned char *)platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const second =

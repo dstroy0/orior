@@ -43,7 +43,7 @@ static const char *krep_walked(KrepFile *file, const unsigned char *bytes, unsig
             }
             if (noted)
             {
-                // a text is at max the bytes read, which a size_t counts
+                // a text is at max the bytes read, which an embed_word counts
                 file->base_text[texts] = // NOSONAR
                     (KrepTextSpan){at, count, krep_hash((const char *)(bytes + at), count)};
                 file->text_order[texts] = (KrepTextPlace){file->base_text[texts].hash, texts + 1u};
@@ -167,7 +167,7 @@ int krep_based(KrepFile *file, const unsigned char *bytes, unsigned long long si
     return 1;
 }
 
-int krep_read(KrepFile *file, const char *path, const char *type, char *error, size_t room)
+int krep_read(KrepFile *file, const char *path, const char *type, char *error, embed_word room)
 {
     krep_open(file, type);
     const unsigned char *bytes = NULL;
@@ -213,8 +213,8 @@ static unsigned long long krep_bytes_put(const KrepFile *file, unsigned long lon
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head, .src = KREP_MAGIC, .bytes = 8u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head + 8u, .src = file->type, .bytes = 4u);
     (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = head + 12u, .val = KREP_VERSION, .width = MMGR_ENDIAN_32);
-    // the bytes of the file, at max what one cell of the pool holds, which a size_t counts
-    const size_t cap = (size_t)room;
+    // the bytes of the file, at max what one cell of the pool holds, which an embed_word counts
+    const embed_word cap = (embed_word)room;
     unsigned long long at = sizeof(head);
     if (out != NULL)
     {
@@ -232,7 +232,7 @@ static unsigned long long krep_bytes_put(const KrepFile *file, unsigned long lon
         at += krep_number_bytes(KREP_RECORD_TEXT) + krep_number_bytes(span.length);
         if (out != NULL)
         {
-            size_t put = krep_number_added(out, cap, (size_t)numbers_at, KREP_RECORD_TEXT);
+            embed_word put = krep_number_added(out, cap, (embed_word)numbers_at, KREP_RECORD_TEXT);
             put = krep_number_added(out, cap, put, span.length);
             int copied = 1;
             if (written && (span.length != 0ULL))
@@ -242,9 +242,9 @@ static unsigned long long krep_bytes_put(const KrepFile *file, unsigned long lon
             else if (span.length != 0ULL)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at, .src = file->base + span.at,
-                           .bytes = (size_t)span.length);
+                           .bytes = (embed_word)span.length);
             }
-            if ((put != (size_t)at) || !copied)
+            if ((put != (embed_word)at) || !copied)
             {
                 return 0ULL;
             }
@@ -267,13 +267,13 @@ static unsigned long long krep_bytes_put(const KrepFile *file, unsigned long lon
         }
         if (out != NULL)
         {
-            size_t put = krep_number_added(out, cap, (size_t)at, record.code);
+            embed_word put = krep_number_added(out, cap, (embed_word)at, record.code);
             put = krep_number_added(out, cap, put, record.count);
             for (unsigned int place = 0u; place < record.count; place += 1u)
             {
                 put = krep_number_added(out, cap, put, words[place]);
             }
-            if (put != (size_t)(at + numbered))
+            if (put != (embed_word)(at + numbered))
             {
                 return 0ULL;
             }

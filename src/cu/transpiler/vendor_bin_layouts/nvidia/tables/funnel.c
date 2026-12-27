@@ -12,7 +12,7 @@
 // the max an archive unpacks to: a table is a few million bytes, and a header past this is no header
 #define TABLES_MAX (256u * 1024u * 1024u)
 
-int tables_text_taken(TablesText *text, size_t room)
+int tables_text_taken(TablesText *text, embed_word room)
 {
     if (text->bytes != NULL)
     {
@@ -28,7 +28,7 @@ int tables_text_taken(TablesText *text, size_t room)
     return text->bytes != NULL;
 }
 
-int tables_text_added(TablesText *text, const void *bytes, size_t count)
+int tables_text_added(TablesText *text, const void *bytes, embed_word count)
 {
     if (count > (text->room - text->length))
     {
@@ -50,21 +50,21 @@ void tables_text_freed(TablesText *text)
     text->room = 0u;
 }
 
-int tables_record_read(const unsigned char *bytes, size_t size, size_t *at, TablesRecord *record)
+int tables_record_read(const unsigned char *bytes, embed_word size, embed_word *at, TablesRecord *record)
 {
     // the line is short: two addresses and a count, past which nothing of it is
     char line[96];
-    size_t place = *at;
+    embed_word place = *at;
     if ((place + 2u > size) || (bytes[place] != '\n') || (bytes[place + 1u] != '<'))
     {
         return 0;
     }
     // the line up to its end, or up to the room of the copy
-    const size_t left = size - (place + 1u);
-    const size_t reach = (left < (sizeof(line) - 1u)) ? left : (sizeof(line) - 1u);
-    const unsigned char *const newline =
-        (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + place + 1u, .bytes = reach, .val = '\n');
-    const size_t length = (newline != NULL) ? (size_t)(newline - (bytes + place + 1u)) : reach;
+    const embed_word left = size - (place + 1u);
+    const embed_word reach = (left < (sizeof(line) - 1u)) ? left : (sizeof(line) - 1u);
+    const unsigned char *const newline = (const unsigned char *)EMBED_CALL(
+        memor.chr, MemoriaCfg, .src = bytes + place + 1u, .bytes = reach, .val = '\n');
+    const embed_word length = (newline != NULL) ? (embed_word)(newline - (bytes + place + 1u)) : reach;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = bytes + place + 1u, .bytes = length);
     line[length] = '\0';
     unsigned long long to = 0ULL;
@@ -84,13 +84,13 @@ int tables_record_read(const unsigned char *bytes, size_t size, size_t *at, Tabl
     record->to = to;
     record->from = from;
     record->bytes = bytes + place;
-    // the count is within the capture, which a size_t spans
-    record->size = (size_t)count;
+    // the count is within the capture, which an embed_word spans
+    record->size = (embed_word)count;
     *at = place + record->size;
     return 1;
 }
 
-int tables_archive(const unsigned char *bytes, size_t size)
+int tables_archive(const unsigned char *bytes, embed_word size)
 {
     if (size < 16u)
     {
@@ -108,7 +108,7 @@ int tables_archive(const unsigned char *bytes, size_t size)
 }
 
 // a length of an LZ4 sequence past its nibble: each byte added, until one below 255
-static int tables_length_read(const unsigned char *bytes, size_t size, size_t *at, size_t *length)
+static int tables_length_read(const unsigned char *bytes, embed_word size, embed_word *at, embed_word *length)
 {
     for (;;)
     {
@@ -128,15 +128,15 @@ static int tables_length_read(const unsigned char *bytes, size_t size, size_t *a
 
 // one LZ4 block `bytes`, `size` long, unpacked onto the end of `text`, with its matches that reach back into all of
 // the text. The return is the count unpacked, or 0 where the block has a bad form or there was no memory
-static size_t tables_block_unpacked(const unsigned char *bytes, size_t size, TablesText *text)
+static embed_word tables_block_unpacked(const unsigned char *bytes, embed_word size, TablesText *text)
 {
-    const size_t before = text->length;
-    size_t at = 0u;
+    const embed_word before = text->length;
+    embed_word at = 0u;
     while (at < size)
     {
         const unsigned char token = bytes[at];
         at += 1u;
-        size_t literals = (size_t)(token >> 4u);
+        embed_word literals = (embed_word)(token >> 4u);
         if ((literals == 15u) && !tables_length_read(bytes, size, &at, &literals))
         {
             return 0u;
@@ -154,9 +154,9 @@ static size_t tables_block_unpacked(const unsigned char *bytes, size_t size, Tab
         {
             return 0u;
         }
-        const size_t offset = (size_t)bytes[at] | ((size_t)bytes[at + 1u] << 8u);
+        const embed_word offset = (embed_word)bytes[at] | ((embed_word)bytes[at + 1u] << 8u);
         at += 2u;
-        size_t match = (size_t)(token & 15u) + 4u;
+        embed_word match = (embed_word)(token & 15u) + 4u;
         if (((token & 15u) == 15u) && !tables_length_read(bytes, size, &at, &match))
         {
             return 0u;
@@ -167,7 +167,7 @@ static size_t tables_block_unpacked(const unsigned char *bytes, size_t size, Tab
         }
         // a match that reaches past the end of the text repeats what it copies, one byte at a time where it
         // overlaps
-        for (size_t copied = 0u; copied < match; copied += 1u)
+        for (embed_word copied = 0u; copied < match; copied += 1u)
         {
             const unsigned char byte = text->bytes[text->length - offset];
             if (!tables_text_added(text, &byte, 1u))
@@ -179,15 +179,15 @@ static size_t tables_block_unpacked(const unsigned char *bytes, size_t size, Tab
     return text->length - before;
 }
 
-int tables_unpacked(const unsigned char *bytes, size_t size, TablesText *text)
+int tables_unpacked(const unsigned char *bytes, embed_word size, TablesText *text)
 {
     if (!tables_archive(bytes, size))
     {
         return 0;
     }
     // the unpacked counts of the blocks summed first, then the text taken once at that sum
-    size_t total = 0u;
-    for (size_t head = 8u; head + 8u <= size;)
+    embed_word total = 0u;
+    for (embed_word head = 8u; head + 8u <= size;)
     {
         const unsigned long long unpacked =
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + head, .width = MMGR_ENDIAN_32);
@@ -195,19 +195,19 @@ int tables_unpacked(const unsigned char *bytes, size_t size, TablesText *text)
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + head + 4u, .width = MMGR_ENDIAN_32);
         head += 8u;
         if ((packed == 0ULL) || (packed > (unsigned long long)(size - head)) || (unpacked > TABLES_MAX) ||
-            (total > (TABLES_MAX - (size_t)unpacked)))
+            (total > (TABLES_MAX - (embed_word)unpacked)))
         {
             return 0;
         }
-        // the counts are within the archive and TABLES_MAX, which a size_t spans
-        total += (size_t)unpacked;
-        head += (size_t)packed;
+        // the counts are within the archive and TABLES_MAX, which an embed_word spans
+        total += (embed_word)unpacked;
+        head += (embed_word)packed;
     }
     if (!tables_text_taken(text, total))
     {
         return 0;
     }
-    size_t at = 8u;
+    embed_word at = 8u;
     while (at + 8u <= size)
     {
         const unsigned long long unpacked =
@@ -219,12 +219,12 @@ int tables_unpacked(const unsigned char *bytes, size_t size, TablesText *text)
         {
             return 0;
         }
-        // the counts are within the archive, which a size_t spans
-        if (tables_block_unpacked(bytes + at, (size_t)packed, text) != (size_t)unpacked)
+        // the counts are within the archive, which an embed_word spans
+        if (tables_block_unpacked(bytes + at, (embed_word)packed, text) != (embed_word)unpacked)
         {
             return 0;
         }
-        at += (size_t)packed;
+        at += (embed_word)packed;
     }
     return 1;
 }
@@ -235,20 +235,20 @@ static const char s_latencies_head[] = "OPERATION SETS";
 static int tables_latencies_head(const TablesRecord *record)
 {
     // Explicit cast reads the copied bytes as text
-    const size_t lead = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)record->bytes,
-                                   .cap = record->size, .other = "\n ");
+    const embed_word lead = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)record->bytes,
+                                       .cap = record->size, .other = "\n ");
     return (record->from != record->to) && (record->size - lead >= sizeof(s_latencies_head) - 1u) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record->bytes + lead, .other = s_latencies_head,
                        .bytes = sizeof(s_latencies_head) - 1u) == 0);
 }
 
 // the bytes of the copies out of the latencies' buffer in the capture, from the first that begins with its head
-static size_t tables_latencies_counted(const unsigned char *bytes, size_t size)
+static embed_word tables_latencies_counted(const unsigned char *bytes, embed_word size)
 {
-    size_t total = 0u;
+    embed_word total = 0u;
     int buffer_found = 0;
     unsigned long long buffer = 0ULL;
-    size_t at = 0u;
+    embed_word at = 0u;
     TablesRecord record;
     while (tables_record_read(bytes, size, &at, &record))
     {
@@ -263,7 +263,8 @@ static size_t tables_latencies_counted(const unsigned char *bytes, size_t size)
     return total;
 }
 
-unsigned int tables_funnelled(const unsigned char *bytes, size_t size, TablesText *instructions, TablesText *latencies)
+unsigned int tables_funnelled(const unsigned char *bytes, embed_word size, TablesText *instructions,
+                              TablesText *latencies)
 {
     // the copies of the latencies counted first, then their text taken once at that count
     if (!tables_text_taken(latencies, tables_latencies_counted(bytes, size)))
@@ -274,7 +275,7 @@ unsigned int tables_funnelled(const unsigned char *bytes, size_t size, TablesTex
     int archive_read = 0;
     unsigned long long buffer = 0ULL;
     int buffer_found = 0;
-    size_t at = 0u;
+    embed_word at = 0u;
     TablesRecord record;
     while (tables_record_read(bytes, size, &at, &record))
     {

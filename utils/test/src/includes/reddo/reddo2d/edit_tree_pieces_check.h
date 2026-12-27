@@ -24,15 +24,15 @@
 #define PIECES_STAGE 64u
 
 // the bytes of the text of the line on show after its stage
-static size_t s_out_left;
+static embed_word s_out_left;
 
 // The flush of the line at `context`, which goes on in the next bytes of its text. 1, or 0 where the text is full
-static int pieces_out_passed(void *context, const char *bytes, size_t size)
+static int pieces_out_passed(void *context, const char *bytes, embed_word size)
 {
     (void)bytes;
     VerbaLinea *const line = (VerbaLinea *)context;
-    const size_t freed = line->capacity - size;
-    const size_t more = (s_out_left < size) ? s_out_left : size;
+    const embed_word freed = line->capacity - size;
+    const embed_word more = (s_out_left < size) ? s_out_left : size;
     line->out += size;
     line->capacity = freed + more;
     s_out_left -= more;
@@ -41,9 +41,9 @@ static int pieces_out_passed(void *context, const char *bytes, size_t size)
 
 // The line `out` over the `room` bytes at `text`, which passes its bytes on as the line of a text that grows does. An
 // edit that takes `at` of its line for a place in the text gives other pieces here. One line goes on at a time
-static inline void pieces_out_begun(VerbaLinea *out, char *text, size_t room)
+static inline void pieces_out_begun(VerbaLinea *out, char *text, embed_word room)
 {
-    const size_t stage = (room < PIECES_STAGE) ? room : PIECES_STAGE;
+    const embed_word stage = (room < PIECES_STAGE) ? room : PIECES_STAGE;
     *out = mmgr_line_over(text, stage);
     out->flush = pieces_out_passed;
     out->context = out;
@@ -61,25 +61,25 @@ static PlatformArray *pieces_begun(void)
 }
 
 // The place after `lines` more lines of the `length` bytes at `text`, from the place `at` on
-static size_t pieces_passed(const char *text, size_t length, size_t at, unsigned int lines)
+static embed_word pieces_passed(const char *text, embed_word length, embed_word at, unsigned int lines)
 {
-    size_t next = at;
+    embed_word next = at;
     for (unsigned int each = 0u; (each < lines) && (next < length); each += 1u)
     {
         const char *const end =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = text + next, .val = '\n', .bytes = length - next);
         // the line end lies inside the text
-        next = (end != NULL) ? ((size_t)(end - text) + 1u) : length;
+        next = (end != NULL) ? ((embed_word)(end - text) + 1u) : length;
     }
     return next;
 }
 
 // The pieces `pieces` of the text `change` put into the `length` bytes at `text`, into `out`. They lie in the order of
 // the text, and no two of them take the same line. 1, or 0 where they do not, or for no piece
-static int pieces_applied(const PlatformArray *pieces, const char *text, size_t length, const char *change,
+static int pieces_applied(const PlatformArray *pieces, const char *text, embed_word length, const char *change,
                           VerbaLinea *out)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     unsigned int line = 1u;
     int fits = pieces->count != 0ULL;
     for (unsigned long long each = 0ULL; fits && (each < pieces->count); each += 1ULL)
@@ -88,7 +88,7 @@ static int pieces_applied(const PlatformArray *pieces, const char *text, size_t 
         fits = platform_array_read(pieces, each, &piece) && (piece.line >= line);
         if (fits)
         {
-            const size_t from = pieces_passed(text, length, at, piece.line - line);
+            const embed_word from = pieces_passed(text, length, at, piece.line - line);
             (void)mmgr_line_put_n(out, text + at, from - at);
             (void)mmgr_line_put_n(out, change + piece.from, piece.bytes);
             at = pieces_passed(text, length, from, piece.out);
@@ -100,7 +100,7 @@ static int pieces_applied(const PlatformArray *pieces, const char *text, size_t 
 }
 
 // whether those pieces give the text `made`
-static int pieces_give(const PlatformArray *pieces, const char *text, size_t length, const char *change,
+static int pieces_give(const PlatformArray *pieces, const char *text, embed_word length, const char *change,
                        const char *made)
 {
     static char s_put[PIECES_TEXT];
@@ -178,7 +178,7 @@ static int pieces_follow(const PlatformArray *pieces, const char *text, unsigned
 typedef struct
 {
     const char *text;
-    size_t length;
+    embed_word length;
     unsigned int *given;
 } PiecesLines;
 
@@ -186,13 +186,13 @@ typedef struct
 static int pieces_line_read(const Reddo2dSkeletonLinesCfg *args)
 {
     const PiecesLines *const lines = (const PiecesLines *)args->context;
-    const size_t from = pieces_passed(lines->text, lines->length, 0u, args->first - 1u);
-    const size_t to = pieces_passed(lines->text, lines->length, from, args->last - args->first + 1u);
+    const embed_word from = pieces_passed(lines->text, lines->length, 0u, args->first - 1u);
+    const embed_word to = pieces_passed(lines->text, lines->length, from, args->last - args->first + 1u);
     if ((args->first == 0u) || (args->last < args->first) || (to == from))
     {
         return 0;
     }
-    const size_t end = (lines->text[to - 1u] == '\n') ? 1u : 0u;
+    const embed_word end = (lines->text[to - 1u] == '\n') ? 1u : 0u;
     (void)mmgr_line_put_n(args->out, lines->text + from, to - from - end);
     *lines->given += args->last - args->first + 1u;
     return 1;

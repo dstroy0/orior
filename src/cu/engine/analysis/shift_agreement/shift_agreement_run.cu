@@ -102,7 +102,7 @@ static VolumesResident s_volumes_resident;
 
 // The bytes of the cells for `total` padded elements and `words` bit words: the before and after words, then the four
 // volumes. Each is a cell with its header and its owner word
-static unsigned long long volumes_bytes(size_t total, size_t words)
+static unsigned long long volumes_bytes(embed_word total, embed_word words)
 {
     const unsigned long long bytes[SHIFT_AGREEMENT_SLICES] = {
         (unsigned long long)words * sizeof(unsigned long long), (unsigned long long)words * sizeof(unsigned long long),
@@ -130,7 +130,7 @@ static void release_volumes(VolumesResident *resident)
     resident->cached = SHIFT_AGREEMENT_NONE_CACHED;
 }
 
-static int reserve_volumes(size_t total, size_t words)
+static int reserve_volumes(embed_word total, embed_word words)
 {
     VolumesResident *const resident = &s_volumes_resident;
     if ((resident->total == total) && (resident->words == words) && (total != 0u))
@@ -176,10 +176,10 @@ static int reserve_negation(const AgreementLayout *layout)
     s_volumes_resident.cached = SHIFT_AGREEMENT_NONE_CACHED;
     agreement_cell_given((void **)&resident->negation);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
-    size_t entries = 0u;
+    embed_word entries = 0u;
     for (unsigned int axis = 0u; axis < layout->axes; axis += 1u)
     {
-        entries += (size_t)layout->padded[axis];
+        entries += (embed_word)layout->padded[axis];
     }
     unsigned int *const host = (unsigned int *)platform_cell_taken(
         (entries + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -196,7 +196,7 @@ static int reserve_negation(const AgreementLayout *layout)
         if (ok != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &host[layout->table_offsets[axis]], .src = tables->negation,
-                       .bytes = (size_t)layout->padded[axis] * sizeof(unsigned int));
+                       .bytes = (embed_word)layout->padded[axis] * sizeof(unsigned int));
         }
     }
     ok = ok &&
@@ -224,7 +224,7 @@ extern "C" unsigned long long shift_agreement_reserve_bytes(unsigned int axes, c
     {
         return 0ULL;
     }
-    const unsigned long long volumes = volumes_bytes((size_t)layout.total, ((size_t)layout.voxels + 63u) / 64u);
+    const unsigned long long volumes = volumes_bytes((embed_word)layout.total, ((embed_word)layout.voxels + 63u) / 64u);
     // The tables are cells beside the volumes. They are the two root tables of each distinct length, and the negation
     // table, one entry past every padded coordinate
     unsigned long long tables = 0ULL;
@@ -267,8 +267,8 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
         return SHIFT_AGREEMENT_ERROR;
     }
 
-    const size_t total = (size_t)layout.total;
-    const size_t words = ((size_t)layout.voxels + 63u) / 64u;
+    const embed_word total = (embed_word)layout.total;
+    const embed_word words = ((embed_word)layout.voxels + 63u) / 64u;
     unsigned int *const host_counts =
         (args->counts != NULL)
             ? (unsigned int *)platform_cell_taken(total * sizeof(unsigned int), platform_place_g_program_owner,
@@ -363,8 +363,8 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
     long answer = SHIFT_AGREEMENT_ERROR;
     if (ok != 0)
     {
-        const size_t best = (size_t)winner;
-        size_t rest = best;
+        const embed_word best = (embed_word)winner;
+        embed_word rest = best;
         for (unsigned int axis = layout.axes; axis > 0u; axis -= 1u)
         {
             const long long coordinate = (long long)(rest % layout.padded[axis - 1u]);

@@ -32,19 +32,19 @@ void survey_on(void)
     s_survey = 1u;
 }
 
-void survey_residual(const unsigned int *residual, size_t voxels)
+void survey_residual(const unsigned int *residual, embed_word voxels)
 {
     if (s_survey == 0u)
     {
         return;
     }
     unsigned int reached = 0u;
-    size_t positive = 0u;
-    for (size_t voxel = 0u; voxel < voxels; voxel += 1u)
+    embed_word positive = 0u;
+    for (embed_word voxel = 0u; voxel < voxels; voxel += 1u)
     {
         const unsigned int *const limbs = &residual[voxel * ENGINE_RESIDUAL_LIMBS];
         const unsigned int negative = (unsigned int)((limbs[ENGINE_RESIDUAL_LIMBS - 1u] >> 31u) != 0u);
-        positive += (size_t)(negative == 0u);
+        positive += (embed_word)(negative == 0u);
         for (unsigned int limb = 0u; (negative == 0u) && (limb < ENGINE_RESIDUAL_LIMBS); limb += 1u)
         {
             reached = ((limbs[limb] != 0u) && ((limb + 1u) > reached)) ? (limb + 1u) : reached;
@@ -65,8 +65,8 @@ void survey_residual(const unsigned int *residual, size_t voxels)
     {
         return;
     }
-    size_t key_count = 0u;
-    for (size_t voxel = 0u; voxel < voxels; voxel += 1u)
+    embed_word key_count = 0u;
+    for (embed_word voxel = 0u; voxel < voxels; voxel += 1u)
     {
         const unsigned int *const limbs = &residual[voxel * ENGINE_RESIDUAL_LIMBS];
         if ((limbs[ENGINE_RESIDUAL_LIMBS - 1u] >> 31u) != 0u)
@@ -80,14 +80,14 @@ void survey_residual(const unsigned int *residual, size_t voxels)
     }
     radix_sort_keys(keys, key_count);
     unsigned long long distinct = (key_count != 0u) ? 1ULL : 0ULL;
-    for (size_t at = 1u; at < key_count; at += 1u)
+    for (embed_word at = 1u; at < key_count; at += 1u)
     {
         distinct += (unsigned long long)(keys[at] != keys[at - 1u]);
     }
     s_survey_distinct_sum += distinct;
     s_survey_distinct_least = (distinct < s_survey_distinct_least) ? distinct : s_survey_distinct_least;
     s_survey_distinct_max = (distinct > s_survey_distinct_max) ? distinct : s_survey_distinct_max;
-    for (size_t at = 0u; at < key_count; at += 1u)
+    for (embed_word at = 0u; at < key_count; at += 1u)
     {
         s_survey_rungs[band_of(keys[at])] += 1ULL;
     }

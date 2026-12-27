@@ -29,7 +29,7 @@ static const char s_leaving[] = "./\\:";
 // A dot begins no part of the path, ends none, and follows no other dot. Thus no part is `.` or `..`, and Windows drops
 // no dot from the end of a part. A slash goes between two parts that have a byte each. A `\` and a `:` have an escape,
 // as Windows takes them for a folder and for a drive
-static const char *spine_byte_named(const char *name, size_t length, size_t at, const char *one)
+static const char *spine_byte_named(const char *name, embed_word length, embed_word at, const char *one)
 {
     const char byte = name[at];
     // the byte 0 stands for each end of the name
@@ -51,17 +51,17 @@ static const char *spine_byte_named(const char *name, size_t length, size_t at, 
 unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args)
 {
     const char *const name = args->name;
-    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
     if (whole >= REDDO2D_CHAIN_BYTES)
     {
         return REDDO2D_TEXT_LONG;
     }
     char *const file = args->file_out;
     VerbaLinea line = mmgr_line_over(file, REDDO2D_CHAIN_BYTES);
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < whole)
     {
-        const size_t run =
+        const embed_word run =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name + at, .cap = whole - at, .other = s_leaving);
         mmgr_line_put_n(&line, name + at, run);
         at += run;
@@ -72,15 +72,15 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args)
             at += 1u;
         }
     }
-    const size_t length = (size_t)mmgr_line_finish(&line);
+    const embed_word length = (embed_word)mmgr_line_finish(&line);
     if (!mmgr_line_ok(&line))
     {
         return REDDO2D_TEXT_LONG;
     }
     const char *const mark = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = length, .byte = '_');
     // the mark lies inside the name
-    const size_t mark_at = (mark != NULL) ? (size_t)(mark - file) : length;
-    const size_t digits = (mark != NULL) ? (length - mark_at - 1u) : 0u;
+    const embed_word mark_at = (mark != NULL) ? (embed_word)(mark - file) : length;
+    const embed_word digits = (mark != NULL) ? (length - mark_at - 1u) : 0u;
     if ((digits != 0u) && (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = file + mark_at + 1u, .cap = digits,
                                       .other = s_decimal) == digits))
     {
@@ -104,7 +104,7 @@ unsigned int spine_file_part(const char *file, Reddo2dPngPart *part_out)
 int spine_cut_joined(char *path, const char *folder, const char *name, const char *end)
 {
     VerbaLinea line = {path, REDDO2D_ART_PATH, 0ULL};
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = folder, .cap = REDDO2D_ART_PATH);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = folder, .cap = REDDO2D_ART_PATH);
     const embed_bool slashed = (length == 0u) || (folder[length - 1u] == '/') || (folder[length - 1u] == '\\');
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, slashed ? "" : "/");
@@ -113,13 +113,13 @@ int spine_cut_joined(char *path, const char *folder, const char *name, const cha
     return mmgr_line_finish(&line) ? 1 : 0;
 }
 
-size_t spine_cut_slash(const char *path, size_t length)
+embed_word spine_cut_slash(const char *path, embed_word length)
 {
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
     const char *const last = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
     // the slash lies inside the path
-    return (last != NULL) ? (size_t)(last - path) : length;
+    return (last != NULL) ? (embed_word)(last - path) : length;
 }
 
 void spine_cut_refused(SpineCut *cut, unsigned int answer, const char *path, unsigned int line)
@@ -313,8 +313,8 @@ static unsigned int spine_cut_bytes_put(SpineCut *cut, const unsigned char *byte
         }
         return answer;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = cut->target, .cap = REDDO2D_ART_PATH);
-    const size_t slash = spine_cut_slash(cut->target, length);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = cut->target, .cap = REDDO2D_ART_PATH);
+    const embed_word slash = spine_cut_slash(cut->target, length);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = cut->target, .bytes = slash);
     path[slash] = '\0';
     if (((slash != length) && !platform_folders_made(path, SPINE_CUT_FOLDER_MODE)) ||
@@ -332,7 +332,8 @@ unsigned int spine_cut_file_put(SpineCut *cut, const Raster *frame)
     const unsigned long long bound =
         EMBED_CALL(reddo2d_png.bound, Reddo2dPngCfg, .width = frame->width, .height = frame->height);
     // the bound of a frame of REDDO2D_PNG_PIXELS at most fits a size
-    unsigned char *const file = (bound != 0ULL) ? g_platform_guard->temporary_buf_alloc((size_t)bound, owner) : NULL;
+    unsigned char *const file =
+        (bound != 0ULL) ? g_platform_guard->temporary_buf_alloc((embed_word)bound, owner) : NULL;
     if (file == NULL)
     {
         return REDDO2D_NO_CELL;

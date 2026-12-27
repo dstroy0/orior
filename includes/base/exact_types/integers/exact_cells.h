@@ -34,7 +34,7 @@ extern const CellOwner *const g_exact_record_owner;
  * @return           The work [RETURNS OWNERSHIP], or NULL where the pool cannot meet it.
  * @note A call gives the work back with exact_work_released before it returns.
  */
-static inline embed_u32 *exact_work_taken(size_t count, int zeroed)
+static inline embed_u32 *exact_work_taken(embed_word count, int zeroed)
 {
     // Explicit cast takes the cell of the pool as the limbs that it holds
     embed_u32 *const work = (embed_u32 *)g_exact_guard->temporary_buf_alloc(count * sizeof(embed_u32), g_exact_owner);
@@ -66,7 +66,7 @@ static inline void exact_work_released(embed_u32 *work)
  * @return           The cell [RETURNS OWNERSHIP], or NULL where the pool cannot meet it.
  * @note The build gives every cell back at exact_record_close or before.
  */
-static inline void *exact_record_cell_taken(size_t bytes, int zeroed)
+static inline void *exact_record_cell_taken(embed_word bytes, int zeroed)
 {
     void *const cell = g_exact_guard->temporary_buf_alloc(bytes, g_exact_record_owner);
     if ((cell != NULL) && (zeroed != 0))

@@ -51,7 +51,7 @@ static unsigned int texture_drawn(const TexturePack *pack, unsigned int at, Rast
     const Reddo2dTextureImage *const image = &args->images[at];
     *canvas = (Raster){.width = image->width, .height = image->height, .pixels = pack->canvas};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = canvas->pixels, .val = 0u,
-               .bytes = (size_t)image->width * image->height * sizeof(Color));
+               .bytes = (embed_word)image->width * image->height * sizeof(Color));
     *args->refused_out = at;
     const unsigned int answer = args->draw(args->context, at, canvas);
     *args->refused_out = (answer == REDDO2D_READ) ? REDDO2D_NONE : at;
@@ -73,7 +73,7 @@ static int texture_covered(const Raster *canvas, unsigned int threshold, unsigne
     box[3] = 0u;
     for (unsigned int line = covered[1]; line < (covered[1] + covered[3]); line += 1u)
     {
-        const Color *const row = canvas->pixels + ((size_t)line * canvas->width);
+        const Color *const row = canvas->pixels + ((embed_word)line * canvas->width);
         unsigned int first = canvas->width;
         unsigned int end = 0u;
         for (unsigned int at = covered[0]; at < (covered[0] + covered[2]); at += 1u)
@@ -198,8 +198,8 @@ static unsigned int texture_measured(TexturePack *pack)
         for (unsigned int line = 0u; line < image->trim_height; line += 1u)
         {
             // a row of the canvas widens to a size
-            blake3_taken(&digest, canvas.pixels + ((size_t)(image->top + line) * canvas.width) + image->left,
-                         (size_t)image->trim_width * sizeof(Color));
+            blake3_taken(&digest, canvas.pixels + ((embed_word)(image->top + line) * canvas.width) + image->left,
+                         (embed_word)image->trim_width * sizeof(Color));
         }
         texture_masked(pack, at);
         const embed_u64 *const mask = (pack->masks != NULL) ? pack->masks[at] : NULL;
@@ -271,7 +271,7 @@ static unsigned int texture_placed(TexturePack *pack)
         if ((image->trim_width != 0u) && (image->same == at))
         {
             const embed_u64 *const mask = (pack->masks != NULL) ? pack->masks[at] : NULL;
-            const size_t words = texture_mask_words(image->trim_width, image->trim_height);
+            const embed_word words = texture_mask_words(image->trim_width, image->trim_height);
             pack->rects[pack->rects_count] = (Reddo2dPackRect){.width = image->trim_width,
                                                                .height = image->trim_height,
                                                                .upright = image->patch,
@@ -315,7 +315,7 @@ static unsigned int texture_page_put(const TexturePack *pack, unsigned int page)
     const Reddo2dTexturePackCfg *const args = pack->args;
     Raster raster = {.width = pack->pages[page].width, .height = pack->pages[page].height};
     // a side of a page is REDDO2D_PNG_SIDE at most, and its bytes fit a size
-    const size_t bytes = (size_t)raster.width * raster.height * sizeof(Color);
+    const embed_word bytes = (embed_word)raster.width * raster.height * sizeof(Color);
     raster.pixels = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
     if (raster.pixels == NULL)
     {
@@ -347,7 +347,7 @@ static unsigned int texture_page_put(const TexturePack *pack, unsigned int page)
 static unsigned int texture_begun(TexturePack *pack)
 {
     const Reddo2dTexturePackCfg *const args = pack->args;
-    size_t pixels = 0u;
+    embed_word pixels = 0u;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         Reddo2dTextureImage *const image = &args->images[at];
@@ -359,14 +359,14 @@ static unsigned int texture_begun(TexturePack *pack)
         }
         image->trim_width = 0u;
         image->trim_height = 0u;
-        const size_t own = (size_t)image->width * image->height;
+        const embed_word own = (embed_word)image->width * image->height;
         pixels = (own > pixels) ? own : pixels;
     }
     // the count widens before the products, and the images of a pack are far below 2^28
-    const size_t count = args->count;
-    const size_t orders = ((count * sizeof(TextureOrder)) + 7u) & ~(size_t)7u;
-    const size_t rects = count * sizeof(Reddo2dPackRect);
-    const size_t pages = count * sizeof(Reddo2dPackPage);
+    const embed_word count = args->count;
+    const embed_word orders = ((count * sizeof(TextureOrder)) + 7u) & ~(embed_word)7u;
+    const embed_word rects = count * sizeof(Reddo2dPackRect);
+    const embed_word pages = count * sizeof(Reddo2dPackPage);
     pack->canvas = g_platform_guard->temporary_buf_alloc(pixels * sizeof(Color), args->owner);
     unsigned char *const cell = (pack->canvas != NULL)
                                     ? g_platform_guard->temporary_buf_alloc(
@@ -390,11 +390,11 @@ static unsigned int texture_begun(TexturePack *pack)
 static unsigned int texture_masks_begun(TexturePack *pack)
 {
     const Reddo2dTexturePackCfg *const args = pack->args;
-    size_t words = 0u;
+    embed_word words = 0u;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const Reddo2dTextureImage *const image = &args->images[at];
-        const size_t both =
+        const embed_word both =
             texture_mask_words(image->width, image->height) + texture_mask_words(image->height, image->width);
         words += (image->masked != 0u) ? both : 0u;
     }
@@ -403,7 +403,7 @@ static unsigned int texture_masks_begun(TexturePack *pack)
         return REDDO2D_READ;
     }
     // a word and a pointer both fit 8 bytes, and the count widens before the product
-    const size_t table = (size_t)args->count * sizeof(embed_u64);
+    const embed_word table = (embed_word)args->count * sizeof(embed_u64);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(table + (words * sizeof(embed_u64)), args->owner);
     if (cell == NULL)
     {

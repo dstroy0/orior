@@ -7,7 +7,7 @@
 static unsigned long long s_tower_test_state = 0x243F6A8885A308D3ULL;
 
 // The count pass. While it is set, the kernels, the loads and the runs take no cell of the device. They add what the
-// device would take to the most bytes. The pass reads no answer, so the kernels and the runs give none.
+// device would take to the most bytes. The pass reads no answer, and the kernels and the runs give none.
 // s_tower_test_volume is the bytes of the room of the kernels' volume, and s_tower_test_lanes the lanes that the test
 // reserves the tower's cells for, once, before the blocks
 static int s_tower_test_counting = 0;
@@ -70,7 +70,7 @@ unsigned short tower_test_sample(unsigned int volume, unsigned int position)
     {
         value = (position * 977u) & 0xFFFFu;
     }
-    // the value is masked to 16 bits, which an unsigned short represents exactly
+    // the mask leaves 16 bits, which an unsigned short represents exactly
     return (unsigned short)value;
 }
 
@@ -109,11 +109,11 @@ static long long tower_test_floor(long long value, unsigned int shift)
     return ((value % divisor) != 0LL) && (value < 0LL) ? (quotient - 1LL) : quotient;
 }
 
-// the most levels of a block: each halves every extent, and so an extent below 2^64 reaches 1 in 64
+// The most levels of a block. Each halves every extent, and an extent below 2^64 thus reaches 1 in 64
 #define TOWER_TEST_LEVELS 65u
 
-// The oracle: a ruleset run on the host over a block of long long values, level by level and axis by axis as the tower
-// walks them, each line split into its evens and odds, or back
+// The oracle runs a ruleset on the host over a block of long long values. It goes level by level and axis by axis, as
+// the tower walks them. It splits each line into its evens and odds, or joins them
 void tower_test_oracle(const unsigned long long extent[4], const TowerLiftingStep *rules, unsigned int rule_count,
                        long long *values, int inverse)
 {
@@ -288,24 +288,24 @@ int tower_test_run(TowerTestLoaded *loaded, const unsigned int *atoms, unsigned 
     const int host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
-    int ok = (platform_device_room_taken((size_t)volumes * in_limbs * sizeof(unsigned int),
+    int ok = (platform_device_room_taken((embed_word)volumes * in_limbs * sizeof(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
-             (platform_device_room_taken((size_t)volumes * out_limbs * sizeof(unsigned int),
+             (platform_device_room_taken((embed_word)volumes * out_limbs * sizeof(unsigned int),
                                          platform_place_g_program_owner, 1, (void **)&device_record)) &&
-             (platform_device_crossed_into(device_atoms, atoms, (size_t)volumes * in_limbs * sizeof(unsigned int)));
+             (platform_device_crossed_into(device_atoms, atoms, (embed_word)volumes * in_limbs * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
             loaded->record, {device_atoms, NULL, NULL}, {volumes, 0ULL, 0ULL}, NULL, volumes, device_record,
             &loaded->error};
         ok = (cycle_record_run(&run) != CYCLE_ERROR) &&
-             (platform_device_crossed_out(out, device_record, (size_t)volumes * out_limbs * sizeof(unsigned int)));
+             (platform_device_crossed_out(out, device_record, (embed_word)volumes * out_limbs * sizeof(unsigned int)));
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
     platform_device_given(device_record, platform_place_g_program_owner);
     const int same = (host_ran != 0) && (ok != 0) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = out,
-                                 .bytes = (size_t)volumes * out_limbs * sizeof(unsigned int)) == 0);
+                                 .bytes = (embed_word)volumes * out_limbs * sizeof(unsigned int)) == 0);
     platform_cell_released(host_out, platform_place_g_program_owner);
     return same;
 }
@@ -333,9 +333,9 @@ int tower_test_kernels(const unsigned long long extent[4], const unsigned short 
     lift.scratch = &scratch;
     lift.floors = &floors;
     lift.error = &error;
-    int ok = (platform_device_crossed_into(device_volume, source, (size_t)lanes * sizeof(unsigned short))) &&
+    int ok = (platform_device_crossed_into(device_volume, source, (embed_word)lanes * sizeof(unsigned short))) &&
              (tower_lift(&lift) == 0L) &&
-             (platform_device_crossed_out(crystal, coefficients, (size_t)lanes * sizeof(int)));
+             (platform_device_crossed_out(crystal, coefficients, (embed_word)lanes * sizeof(int)));
     unsigned long long mismatches = 1ULL;
     const unsigned short *device_rebuilt = NULL;
     TowerLowerRequest lower;

@@ -155,8 +155,8 @@ static void pdf_literal(VerbaLinea *out, const char *text, unsigned int length)
     unsigned int at = 0u;
     while (at < length)
     {
-        const size_t plain =
-            cellul.span_not(&(CatenaFinitaCfg){.src = text + at, .cap = (size_t)(length - at), .other = "()\\"});
+        const embed_word plain =
+            cellul.span_not(&(CatenaFinitaCfg){.src = text + at, .cap = (embed_word)(length - at), .other = "()\\"});
         (void)mmgr_line_put_n(out, text + at, plain);
         // a span is no longer than the bytes left, which an unsigned int counts
         at += (unsigned int)plain;

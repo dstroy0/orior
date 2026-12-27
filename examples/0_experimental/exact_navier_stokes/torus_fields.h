@@ -37,9 +37,9 @@ typedef struct
 /** @brief A Laurent polynomial in pi. The terms are in ascending order of power, and none is zero. */
 typedef struct
 {
-    PiTerm *terms;   /**< The terms [OWNS]. */
-    size_t count;    /**< How many terms. */
-    size_t capacity; /**< How many terms the array holds. */
+    PiTerm *terms;       /**< The terms [OWNS]. */
+    embed_word count;    /**< How many terms. */
+    embed_word capacity; /**< How many terms the array holds. */
 } PiPoly;
 
 /** @brief A Laurent polynomial in pi over one positive integer, normalized. */
@@ -60,8 +60,8 @@ typedef struct
 typedef struct
 {
     ModeEntry *entries;            /**< The modes [OWNS]. */
-    size_t count;                  /**< How many modes. */
-    size_t capacity;               /**< How many modes the array holds. */
+    embed_word count;              /**< How many modes. */
+    embed_word capacity;           /**< How many modes the array holds. */
     OriorExactInteger denominator; /**< The denominator, positive. */
 } TorusScalar;
 
@@ -82,7 +82,7 @@ typedef struct
 typedef struct
 {
     embed_i32 (*modes)[TORUS_AXES]; /**< The modes [OWNS]. */
-    size_t count;                   /**< How many modes. */
+    embed_word count;               /**< How many modes. */
 } ModeList;
 
 /* ---------------------------------------------------------------- exact integers */
@@ -111,7 +111,7 @@ void big_set(OriorExactInteger *value, embed_i64 number);
  * @param[in]  capacity Bytes of the buffer.
  * @return              The length of the text.
  */
-size_t big_text(const OriorExactInteger *value, char *text, size_t capacity);
+embed_word big_text(const OriorExactInteger *value, char *text, embed_word capacity);
 
 /* ---------------------------------------------------------------- polynomials and ratios */
 
@@ -698,7 +698,7 @@ embed_i64 vec_mode_radius(const TorusVector *vector);
  * @param[in] radius The radius.
  * @return           The count.
  */
-size_t vec_modes_outside(const TorusVector *vector, embed_i64 radius);
+embed_word vec_modes_outside(const TorusVector *vector, embed_i64 radius);
 
 /**
  * @brief The field v(factor x) times factor: every mode index times the factor, and the amplitude too.

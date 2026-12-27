@@ -98,7 +98,7 @@ struct QueryTablesOutputCtx
     const unsigned char *output;
     unsigned long long size;
     char *version;
-    size_t capacity;
+    embed_word capacity;
 };
 
 struct QueryTablesCtx
@@ -110,7 +110,7 @@ struct QueryTablesCtx
 
 struct QueryTablesCapacityCtx
 {
-    size_t capacity;
+    embed_word capacity;
     const char *version_read;
     char *archive;
 };

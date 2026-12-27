@@ -2,22 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cycle_compile_cache.cu: the compile and the link, and the PTX header. The images that they build go in the cache of
 // the device (platform_device.h)
+#include "../../../../../includes/base/error_frame/error_note.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../../../../includes/base/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int cycle_compile_cache_text_order(const char *left, const char *right, size_t cap)
+static inline int cycle_compile_cache_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -64,7 +64,7 @@ int cycle_program_compile(const char *source, const char *name, int major, int m
     }
     const char *const options[] = {architecture, "--std=c++17", "--relocatable-device-code=true", "-dlto"};
     const int compiled = compiler->compile(program, (lto != 0) ? 4 : 3, options);
-    size_t size = 0u;
+    embed_word size = 0u;
     const int sized = (lto != 0) ? compiler->ltoir_size(program, &size) : compiler->cubin_size(program, &size);
     if ((compiled == PLATFORM_DEVICE_COMPILER_DONE) && (sized == PLATFORM_DEVICE_COMPILER_DONE) && (size != 0u))
     {
@@ -80,7 +80,7 @@ int cycle_program_compile(const char *source, const char *name, int major, int m
             cycle_image_ended(image);
         }
     }
-    size_t log_size = 0u;
+    embed_word log_size = 0u;
     if ((compiled != PLATFORM_DEVICE_COMPILER_DONE) && (report != 0) &&
         (compiler->log_size(program, &log_size) == PLATFORM_DEVICE_COMPILER_DONE) && (log_size > 1u))
     {
@@ -130,11 +130,11 @@ int cycle_program_link(const CycleTarget *lane_target, const void *object, unsig
     }
     const int type = (lto != 0) ? PLATFORM_DEVICE_LINKER_LTOIR : PLATFORM_DEVICE_LINKER_CUBIN;
     const int program_type = (ptx != 0) ? PLATFORM_DEVICE_LINKER_PTX : type;
-    size_t size = 0u;
-    const int linked =
-        (linker->add(handle, program_type, object, (size_t)count, "cycle_program") == PLATFORM_DEVICE_LINKER_DONE) &&
-        (linker->complete(handle) == PLATFORM_DEVICE_LINKER_DONE) &&
-        (linker->cubin_size(handle, &size) == PLATFORM_DEVICE_LINKER_DONE) && (size != 0u);
+    embed_word size = 0u;
+    const int linked = (linker->add(handle, program_type, object, (embed_word)count, "cycle_program") ==
+                        PLATFORM_DEVICE_LINKER_DONE) &&
+                       (linker->complete(handle) == PLATFORM_DEVICE_LINKER_DONE) &&
+                       (linker->cubin_size(handle, &size) == PLATFORM_DEVICE_LINKER_DONE) && (size != 0u);
     if (linked)
     {
         cubin->bytes =
@@ -145,7 +145,7 @@ int cycle_program_link(const CycleTarget *lane_target, const void *object, unsig
             cycle_image_ended(cubin);
         }
     }
-    size_t log_size = 0u;
+    embed_word log_size = 0u;
     if (!linked && (report != 0) && (linker->log_size(handle, &log_size) == PLATFORM_DEVICE_LINKER_DONE) &&
         (log_size > 1u))
     {
@@ -208,7 +208,7 @@ const CycleTarget *cycle_target(int major, int minor, int lto, int report)
 // opens so
 static int cycle_ptx_header_line(const char *ptx, const char *opening, VerbaLinea *lines)
 {
-    const size_t opening_length =
+    const embed_word opening_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = opening, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *line = ptx;
     while (*line != '\0')
@@ -216,8 +216,8 @@ static int cycle_ptx_header_line(const char *ptx, const char *opening, VerbaLine
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
         // a line ends past its start, and its length is never negative
-        const size_t length =
-            (end != NULL) ? (size_t)(end - line)
+        const embed_word length =
+            (end != NULL) ? (embed_word)(end - line)
                           : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if ((length >= opening_length) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = opening, .bytes = opening_length) == 0))
@@ -233,7 +233,7 @@ static int cycle_ptx_header_line(const char *ptx, const char *opening, VerbaLine
 
 // The .version, .target and .address_size lines of a PTX text, the first of each, in that order, into `lines`, `bytes`
 // of it. Empty where one is not there or the address size is not 64, the size the lane's pointers take
-static void cycle_ptx_header_lines(const char *ptx, char *lines, size_t bytes)
+static void cycle_ptx_header_lines(const char *ptx, char *lines, embed_word bytes)
 {
     VerbaLinea written = mmgr_line_over(lines, bytes);
     char address[32];
@@ -294,7 +294,7 @@ const char *cycle_ptx_header(int major, int minor, int report)
     if (found != 0)
     {
         VerbaLinea answer_line = mmgr_line_over(header->lines, sizeof(header->lines));
-        (void)mmgr_line_put_n(&answer_line, (const char *)answer.bytes, (size_t)answer.count);
+        (void)mmgr_line_put_n(&answer_line, (const char *)answer.bytes, (embed_word)answer.count);
         (void)mmgr_line_finish(&answer_line);
         if (mmgr_line_ok(&answer_line) == 0)
         {
@@ -315,7 +315,7 @@ const char *cycle_ptx_header(int major, int minor, int report)
             (void)mmgr_line_finish(&buffer_line);
         }
         const char *const options[] = {architecture};
-        size_t size = 0u;
+        embed_word size = 0u;
         if ((compiler->compile(program, 1, options) == PLATFORM_DEVICE_COMPILER_DONE) &&
             (compiler->ptx_size(program, &size) == PLATFORM_DEVICE_COMPILER_DONE) && (size > 1u))
         {

@@ -8,10 +8,10 @@
 #include "texture_pack.h"
 
 // the words of a mask of `width` by `height` pixels
-EMBED_INLINE size_t texture_mask_words(unsigned int width, unsigned int height)
+EMBED_INLINE embed_word texture_mask_words(unsigned int width, unsigned int height)
 {
     // a side is REDDO2D_PNG_SIDE at most, and the product fits a size
-    return (size_t)PACK_GROUND_WORDS(width) * height;
+    return (embed_word)PACK_GROUND_WORDS(width) * height;
 }
 
 // The place in the table `triangles`, sorted by the image, of the first triangle of the image `image` or of an image

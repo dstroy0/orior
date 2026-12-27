@@ -143,7 +143,7 @@ static void tree_checked(void)
         const Reddo2dTreeRow *const row = &rows[at];
         const char *const name =
             EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .row = row);
-        const size_t bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_required[at].name, .cap = 32u);
+        const embed_word bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_required[at].name, .cap = 32u);
         same = (row->kind == s_required[at].kind) && (row->depth == s_required[at].depth) &&
                EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name, .other = s_required[at].name, .cap = 32u) &&
                ((row->kind != REDDO2D_TREE_FOLDER) || ((row->path == bytes) && (row->line == 0u)));

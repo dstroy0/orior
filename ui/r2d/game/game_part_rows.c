@@ -75,13 +75,13 @@ void game_part_tree_read(const GamePart *part, const R2dGameTreeCfg *args)
     // the tables of a game come from a text of REDDO2D_FILE_BYTES at most, and their counts are far inside a size
     part->owns->tree->layers = (args->room < play->game.count.maps) ? play->maps[args->room].layers_count : 0u;
     part->owns->tree->lights = play->game.count.lights;
-    const size_t count = 1u + (size_t)part->owns->tree->layers + part->owns->tree->lights +
-                         ((size_t)play->game.count.placements * GAME_TREE_INSTANCE_ROWS);
+    const embed_word count = 1u + (embed_word)part->owns->tree->layers + part->owns->tree->lights +
+                             ((embed_word)play->game.count.placements * GAME_TREE_INSTANCE_ROWS);
     // The rows last until the next read of the tree, past this call: the persistent tier
     void *const cell = g_platform_guard->persistent_buf_alloc(game_tree_bytes(part, count), g_game_editor_owner);
     // a game with no instance and no object still takes one number, as a cell of no byte is no cell
-    const size_t numbers =
-        ((2u * (size_t)play->game.count.placements) + play->game.count.objects + 1u) * sizeof(unsigned int);
+    const embed_word numbers =
+        ((2u * (embed_word)play->game.count.placements) + play->game.count.objects + 1u) * sizeof(unsigned int);
     unsigned int *const links =
         (cell != NULL) ? g_platform_guard->temporary_buf_alloc(numbers, g_game_editor_owner) : NULL;
     if (links != NULL)

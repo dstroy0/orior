@@ -47,7 +47,7 @@ extern "C"
      * @param[in]  capacity  How many bytes `text` contains.
      * @return           1 where the call wrote a description, 0 where no device answered.
      */
-    int orior_exact_cuda_describe(char *text, size_t capacity);
+    int orior_exact_cuda_describe(char *text, embed_word capacity);
 
     /**
      * @brief Counts the places that agree over a sorted run, one position per thread.
@@ -57,13 +57,13 @@ extern "C"
      * @param[in] count     How many positions.
      * @param[in] lag       The offset to test [BORROWS].
      * @return              How many positions agree with the place one lag above them. The call gives
-     *                      SIZE_MAX where the device errored on the work, or where the count passes 256
+     *                      MMGR_WORD_MAX where the device errored on the work, or where the count passes 256
      *                      times 2^31 - 1.
      * @note Returns the same count the portable arm returns. Where it does not, one of the two has a
      *       defect and the difference is never a tradeoff.
      */
-    size_t orior_exact_agreement_cuda(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                                      const OriorExactInteger *lag);
+    embed_word orior_exact_agreement_cuda(const OriorExactInteger *positions, const embed_u64 *values, embed_word count,
+                                          const OriorExactInteger *lag);
 
 #ifdef __cplusplus
 }

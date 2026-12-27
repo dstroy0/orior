@@ -40,7 +40,7 @@ static int msq_piece_read(MsqReader *reader, MsqPool *pool, const MsqPiece *piec
         return 0;
     }
     MsqListing listing;
-    if (!msq_listing_read(reader->output, (size_t)reader->output_size, &listing))
+    if (!msq_listing_read(reader->output, (embed_word)reader->output_size, &listing))
     {
         return 0;
     }
@@ -50,7 +50,7 @@ static int msq_piece_read(MsqReader *reader, MsqPool *pool, const MsqPiece *piec
         pool->readings[piece->index] =
             (status == 0) ? msq_listing_at(&listing, 0ULL) : (MsqReading){MSQ_NONE, "", NULL};
         pool->readings[piece->index].type =
-            ((status != 0) && msq_illegal_found(reader->output, (size_t)reader->output_size))
+            ((status != 0) && msq_illegal_found(reader->output, (embed_word)reader->output_size))
                 ? MSQ_ILLEGAL
                 : pool->readings[piece->index].type;
         listing.text = (status == 0) ? NULL : listing.text;
@@ -72,8 +72,8 @@ void msq_pool_worker(void *argument)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &reader, .bytes = sizeof(reader), .val = 0);
     reader.output_room = pool->output_room;
     // the output goes back before the worker returns: a cell of the temporary tier
-    reader.output =
-        (char *)platform_cell_taken((size_t)reader.output_room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    reader.output = (char *)platform_cell_taken((embed_word)reader.output_room, platform_place_g_program_owner,
+                                                PLATFORM_TIER_TEMPORARY);
     if (reader.output == NULL)
     {
         msq_failed(pool, "no memory for a reader's output");
@@ -84,8 +84,8 @@ void msq_pool_worker(void *argument)
     reader.vendor = pool->vendor;
     while (!EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &pool->failed))
     {
-        const size_t taken =
-            EMBED_CALL(embed_atomic_usize_fetch_add, EmbedAtomicUsizeFetchAddCfg, &pool->next, (size_t)1u);
+        const embed_word taken =
+            EMBED_CALL(embed_atomic_usize_fetch_add, EmbedAtomicUsizeFetchAddCfg, &pool->next, (embed_word)1u);
         if (taken >= pool->aside_count)
         {
             break;
@@ -114,7 +114,7 @@ int msq_pool_ran(MsqPool *pool)
     const unsigned int threads = (pool->aside_count < processors) ? (unsigned int)pool->aside_count : processors;
     // Explicit cast reads the cleared cell as the workers of the readers
     PlatformWorker *const started = (PlatformWorker *)platform_cell_cleared(
-        (size_t)threads + 1u, sizeof(PlatformWorker), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)threads + 1u, sizeof(PlatformWorker), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (started == NULL)
     {
         msq_failed(pool, "no memory for the reader threads");
@@ -144,11 +144,10 @@ int msq_pool_ran(MsqPool *pool)
 int msq_frame_read(MsqReader *reader, const MsqBytes *frame, MsqFrame *read)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = read, .bytes = sizeof(*read), .val = 0);
-    const size_t instructions = (size_t)(frame->size / 16ULL);
+    const embed_word instructions = (embed_word)(frame->size / 16ULL);
     // the copy ends with this call, and the query gives the read back before its call returns: the temporary tier
-    unsigned char *const copy = (unsigned char *)platform_cell_taken((size_t)frame->size + 1u,
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned char *const copy = (unsigned char *)platform_cell_taken(
+        (embed_word)frame->size + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     read->illegal = (unsigned long long *)platform_cell_taken((instructions + 1u) * sizeof(unsigned long long),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((copy == NULL) || (read->illegal == NULL))
@@ -156,7 +155,7 @@ int msq_frame_read(MsqReader *reader, const MsqBytes *frame, MsqFrame *read)
         platform_cell_released(copy, platform_place_g_program_owner);
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = frame->bytes, .bytes = (size_t)frame->size);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = frame->bytes, .bytes = (embed_word)frame->size);
     const MsqBytes run = {copy, frame->size};
     while (1)
     {
@@ -168,14 +167,14 @@ int msq_frame_read(MsqReader *reader, const MsqBytes *frame, MsqFrame *read)
         }
         if (status == 0)
         {
-            read->readable = msq_listing_read(reader->output, (size_t)reader->output_size, &read->listing);
+            read->readable = msq_listing_read(reader->output, (embed_word)reader->output_size, &read->listing);
             platform_cell_released(copy, platform_place_g_program_owner);
             return read->readable;
         }
         unsigned long long address = 0ULL;
-        int stepped = msq_stopped_at(reader->output, (size_t)reader->output_size, &address) &&
+        int stepped = msq_stopped_at(reader->output, (embed_word)reader->output_size, &address) &&
                       ((address % 16ULL) == 0ULL) && ((address + 16ULL) <= frame->size);
-        for (size_t at = 0u; stepped && (at < read->illegal_count); at += 1u)
+        for (embed_word at = 0u; stepped && (at < read->illegal_count); at += 1u)
         {
             stepped = (read->illegal[at] != address);
         }
@@ -197,26 +196,26 @@ void msq_frame_free(MsqFrame *read)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = read, .bytes = sizeof(*read), .val = 0);
 }
 
-// 1 where the instruction `body` is a control transfer or a wait (s_control) other than the EXIT that a kernel ends in.
-// the bytes of the `word` bytes at `text` before its first `.`, all of them where it has none
-static size_t msq_word_stem(const char *text, size_t word)
+// The bytes of the `word` bytes at `text` before its first `.`, and all of them where it has none
+static embed_word msq_word_stem(const char *text, embed_word word)
 {
     const char *const dot = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .bytes = word, .val = '.');
     // a dot that the search finds lies within the word
-    return (dot != NULL) ? (size_t)(dot - text) : word;
+    return (dot != NULL) ? (embed_word)(dot - text) : word;
 }
 
+// 1 where the instruction `body` is a control transfer or a wait (s_control) other than the EXIT that a kernel ends in.
 // The call tells by its first word, short of its modifiers
 int msq_control_read(const char *body)
 {
-    size_t start = 0u;
-    const size_t word = msq_first_word(body, &start);
-    const size_t length = msq_word_stem(body + start, word);
+    embed_word start = 0u;
+    const embed_word word = msq_first_word(body, &start);
+    const embed_word length = msq_word_stem(body + start, word);
     if ((length == 4u) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = body + start, .other = "EXIT", .bytes = 4u) == 0))
     {
         return 0;
     }
-    for (size_t at = 0u; at < (sizeof(s_control) / sizeof(s_control[0])); at += 1u)
+    for (embed_word at = 0u; at < (sizeof(s_control) / sizeof(s_control[0])); at += 1u)
     {
         if ((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_control[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) ==
              length) &&
@@ -234,9 +233,9 @@ int msq_control_read(const char *body)
 void msq_clear_reported(MsqVerdicts *verdicts, const MsqQuestion *question, const char *body,
                         const unsigned char *encoding)
 {
-    size_t start = 0u;
-    const size_t word = msq_first_word(body, &start);
-    const size_t length = msq_word_stem(body + start, word);
+    embed_word start = 0u;
+    const embed_word word = msq_first_word(body, &start);
+    const embed_word length = msq_word_stem(body + start, word);
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = encoding, .bytes = 8u);
@@ -245,7 +244,7 @@ void msq_clear_reported(MsqVerdicts *verdicts, const MsqQuestion *question, cons
     VerbaLinea formed_line_1 = mmgr_line_over(clear, sizeof(clear));
     mmgr_line_put(&formed_line_1, question->stem);
     mmgr_line_put(&formed_line_1, " ");
-    mmgr_line_put_max(&formed_line_1, body + start, (size_t)((int)length));
+    mmgr_line_put_max(&formed_line_1, body + start, (embed_word)((int)length));
     mmgr_line_put(&formed_line_1, " ");
     mmgr_line_hex(&formed_line_1, low, 16u);
     mmgr_line_put(&formed_line_1, " ");
@@ -254,7 +253,7 @@ void msq_clear_reported(MsqVerdicts *verdicts, const MsqQuestion *question, cons
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
     // a write past the text's max fills it, and the run refuses to file a full text
-    (void)mmgr_line_put_n(&verdicts->read.line, clear, (size_t)written);
+    (void)mmgr_line_put_n(&verdicts->read.line, clear, (embed_word)written);
 }
 
 // the count of registers that clears a refusal of a register past the count, with `reached` the highest register that
@@ -287,7 +286,7 @@ void msq_gate_reported(MsqVerdicts *verdicts, const MsqQuestion *question, const
         (void)mmgr_line_finish(&formed_line_2);
         const int length = (int)formed_line_2.at;
         // a write past the text's max fills it, and the run refuses to file a full text
-        (void)mmgr_line_put_n(&verdicts->gated.line, line, (size_t)length);
+        (void)mmgr_line_put_n(&verdicts->gated.line, line, (embed_word)length);
         {
             VerbaLinea buffer_line = mmgr_line_over(where, sizeof(where));
             mmgr_line_hex(&buffer_line, low, 16u);
@@ -308,7 +307,7 @@ void msq_gate_reported(MsqVerdicts *verdicts, const MsqQuestion *question, const
     (void)mmgr_line_finish(&formed_line_3);
     int length = (int)formed_line_3.at;
     // a write past a text's max fills it, and the run refuses to file a full text
-    (void)mmgr_line_put_n(&verdicts->report.line, report_line, (size_t)length);
+    (void)mmgr_line_put_n(&verdicts->report.line, report_line, (embed_word)length);
     VerbaLinea formed_line_4 = mmgr_line_over(report_line, sizeof(report_line));
     mmgr_line_put(&formed_line_4, "    ");
     mmgr_line_put(&formed_line_4, question->stem);
@@ -317,7 +316,7 @@ void msq_gate_reported(MsqVerdicts *verdicts, const MsqQuestion *question, const
     mmgr_line_put(&formed_line_4, "\n");
     (void)mmgr_line_finish(&formed_line_4);
     length = (int)formed_line_4.at;
-    (void)mmgr_line_put_n(&verdicts->report.line, report_line, (size_t)length);
+    (void)mmgr_line_put_n(&verdicts->report.line, report_line, (embed_word)length);
     VerbaLinea formed_line_5 = mmgr_line_over(report_line, sizeof(report_line));
     mmgr_line_put(&formed_line_5, question->stem);
     mmgr_line_put(&formed_line_5, " ");
@@ -327,11 +326,11 @@ void msq_gate_reported(MsqVerdicts *verdicts, const MsqQuestion *question, const
     mmgr_line_put(&formed_line_5, "\n");
     (void)mmgr_line_finish(&formed_line_5);
     length = (int)formed_line_5.at;
-    (void)mmgr_line_put_n(&verdicts->listed.line, report_line, (size_t)length);
+    (void)mmgr_line_put_n(&verdicts->listed.line, report_line, (embed_word)length);
 }
 
 // the stem of `name`: past its last `/` or `\`, short of its last `.`
-void msq_stem(const char *name, char *stem, size_t room)
+void msq_stem(const char *name, char *stem, embed_word room)
 {
     const char *const forward =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
@@ -341,18 +340,18 @@ void msq_stem(const char *name, char *stem, size_t room)
     const char *const base = (slash != NULL) ? (slash + 1) : name;
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
-    const size_t length =
-        (dot != NULL) ? (size_t)(dot - base)
+    const embed_word length =
+        (dot != NULL) ? (embed_word)(dot - base)
                       : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     {
         VerbaLinea buffer_line = mmgr_line_over(stem, room);
-        mmgr_line_put_max(&buffer_line, base, (size_t)((int)length));
+        mmgr_line_put_max(&buffer_line, base, (embed_word)((int)length));
         (void)mmgr_line_finish(&buffer_line);
     }
 }
 
 // `name` short of its last `.`, the extension past it put in its place
-void msq_extension_put(const char *name, const char *extension, char *put, size_t room)
+void msq_extension_put(const char *name, const char *extension, char *put, embed_word room)
 {
     const char *const forward =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
@@ -361,13 +360,13 @@ void msq_extension_put(const char *name, const char *extension, char *put, size_
     const char *const slash = ((forward != NULL) && ((back == NULL) || (forward > back))) ? forward : back;
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
-    const size_t length =
+    const embed_word length =
         ((dot != NULL) && ((slash == NULL) || (dot > slash)))
-            ? (size_t)(dot - name)
+            ? (embed_word)(dot - name)
             : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     {
         VerbaLinea buffer_line = mmgr_line_over(put, room);
-        mmgr_line_put_max(&buffer_line, name, (size_t)((int)length));
+        mmgr_line_put_max(&buffer_line, name, (embed_word)((int)length));
         mmgr_line_put(&buffer_line, extension);
         (void)mmgr_line_finish(&buffer_line);
     }

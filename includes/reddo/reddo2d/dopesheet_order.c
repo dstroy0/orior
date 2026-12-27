@@ -286,7 +286,7 @@ int reddo2d_edit_slots_ordered(const Reddo2dEditCfg *args)
         count += (skeleton->keys[at].timeline == REDDO2D_TIMELINE_DRAWORDER) ? 1u : 0u;
     }
     Reddo2dSkeletonPiece *const pieces =
-        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(Reddo2dSkeletonPiece), args->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(Reddo2dSkeletonPiece), args->owner);
     if (pieces == NULL)
     {
         return 0;

@@ -108,7 +108,7 @@ void knf_camera(SimCamera *camera, unsigned long long key, unsigned long long pa
 void knf_boxes(const SimScene *scene, KnfBox *box, unsigned short *boxes)
 {
     const unsigned long long side = scene->extent[0];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = boxes, .bytes = (size_t)(side * side * side) * sizeof(unsigned short),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = boxes, .bytes = (embed_word)(side * side * side) * sizeof(unsigned short),
                .val = 0);
     for (unsigned int index = 0u; index < scene->bodies; index += 1u)
     {

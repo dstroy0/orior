@@ -20,7 +20,7 @@ void orior_exact_zero(OriorExactInteger *value)
  */
 int magnitude_compare(const embed_u32 *left, const embed_u32 *right)
 {
-    size_t at = (size_t)ORIOR_EXACT_LIMBS;
+    embed_word at = (embed_word)ORIOR_EXACT_LIMBS;
     while (at > 0u)
     {
         at--;
@@ -40,7 +40,7 @@ int magnitude_compare(const embed_u32 *left, const embed_u32 *right)
  */
 int magnitude_is_zero(const embed_u32 *value)
 {
-    for (size_t at = 0u; at < (size_t)ORIOR_EXACT_LIMBS; at++)
+    for (embed_word at = 0u; at < (embed_word)ORIOR_EXACT_LIMBS; at++)
     {
         if (value[at] != 0u)
         {
@@ -56,9 +56,9 @@ int magnitude_is_zero(const embed_u32 *value)
  * @param[in] value Magnitude [BORROWS].
  * @return          One past the index of the highest nonzero limb, and 0 for zero.
  */
-size_t magnitude_used(const embed_u32 *value)
+embed_word magnitude_used(const embed_u32 *value)
 {
-    size_t used = (size_t)ORIOR_EXACT_LIMBS;
+    embed_word used = (embed_word)ORIOR_EXACT_LIMBS;
     while ((used > 0u) && (value[used - 1u] == 0u))
     {
         used--;
@@ -80,7 +80,7 @@ size_t magnitude_used(const embed_u32 *value)
  */
 static int magnitude_add_overflows(const embed_u32 *left, const embed_u32 *right)
 {
-    size_t at = (size_t)ORIOR_EXACT_LIMBS;
+    embed_word at = (embed_word)ORIOR_EXACT_LIMBS;
     while (at > 0u)
     {
         at--;
@@ -104,7 +104,7 @@ static int magnitude_add_overflows(const embed_u32 *left, const embed_u32 *right
 static void magnitude_add(const embed_u32 *left, const embed_u32 *right, embed_u32 *result)
 {
     embed_u64 carry = 0u;
-    for (size_t at = 0u; at < (size_t)ORIOR_EXACT_LIMBS; at++)
+    for (embed_word at = 0u; at < (embed_word)ORIOR_EXACT_LIMBS; at++)
     {
         const embed_u64 total = (embed_u64)left[at] + (embed_u64)right[at] + carry;
         // Explicit narrowing to a limb. The high half is the carry, and the code keeps it.
@@ -124,7 +124,7 @@ static void magnitude_add(const embed_u32 *left, const embed_u32 *right, embed_u
 static void magnitude_subtract(const embed_u32 *left, const embed_u32 *right, embed_u32 *result)
 {
     embed_u64 borrow = 0u;
-    for (size_t at = 0u; at < (size_t)ORIOR_EXACT_LIMBS; at++)
+    for (embed_word at = 0u; at < (embed_word)ORIOR_EXACT_LIMBS; at++)
     {
         // LIMB_BASE keeps the arithmetic non negative before the narrowing below. No unsigned wrap can
         // occur at the point where the code stores the limb.
@@ -261,32 +261,32 @@ void orior_exact_from_i64(embed_i64 number, OriorExactInteger *value)
 
 OriorExactStatus orior_exact_shift_left(OriorExactInteger *value, embed_u32 bits)
 {
-    const size_t used = magnitude_used(value->limb);
+    const embed_word used = magnitude_used(value->limb);
     if (used == 0u)
     {
         return ORIOR_EXACT_OK;
     }
-    const size_t length = (used * LIMB_BITS) - limb_leading_zeros(value->limb[used - 1u]);
-    if ((length + bits) > (size_t)ORIOR_EXACT_BITS)
+    const embed_word length = (used * LIMB_BITS) - limb_leading_zeros(value->limb[used - 1u]);
+    if ((length + bits) > (embed_word)ORIOR_EXACT_BITS)
     {
         return ORIOR_EXACT_WILL_NOT_FIT;
     }
-    const size_t whole = bits / LIMB_BITS;
+    const embed_word whole = bits / LIMB_BITS;
     const embed_u32 part = bits % LIMB_BITS;
-    const size_t top = ((used + whole) < EXACT_LIMBS) ? (used + whole) : (EXACT_LIMBS - 1u);
+    const embed_word top = ((used + whole) < EXACT_LIMBS) ? (used + whole) : (EXACT_LIMBS - 1u);
     // The walk goes from the top limb down. Each limb reads its two sources at its own index or below, before the walk
     // writes them
-    size_t at = top + 1u;
+    embed_word at = top + 1u;
     while (at > whole)
     {
         at--;
-        const size_t from = at - whole;
+        const embed_word from = at - whole;
         const embed_u32 high = (from < used) ? value->limb[from] : 0u;
         const embed_u32 low =
             ((part != 0u) && (from > 0u) && ((from - 1u) < used)) ? (value->limb[from - 1u] >> (LIMB_BITS - part)) : 0u;
         value->limb[at] = (part != 0u) ? ((high << part) | low) : high;
     }
-    for (size_t below = 0u; below < whole; below++)
+    for (embed_word below = 0u; below < whole; below++)
     {
         value->limb[below] = 0u;
     }

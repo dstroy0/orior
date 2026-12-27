@@ -39,14 +39,14 @@ double tension_theta_pi(double s)
     return (s * arith_log(s)) - s - 0.125 + (1.0 / (96.0 * 3.141592653589793 * 3.141592653589793 * s));
 }
 
-size_t tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2])
+embed_word tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2])
 {
     unsigned char *const sieve = (unsigned char *)tension_memory(
-        platform_cell_taken((size_t)limit + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sieve, .bytes = (size_t)limit + 1u, .val = 1);
+        platform_cell_taken((embed_word)limit + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sieve, .bytes = (embed_word)limit + 1u, .val = 1);
     // The first pass sieves and counts the powers. The table then takes one cell at that count, and the second pass
     // fills it
-    size_t total = 0u;
+    embed_word total = 0u;
     for (embed_i64 p = 2; p <= limit; p += 1)
     {
         if (!sieve[p])
@@ -68,10 +68,9 @@ size_t tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2])
     }
     // The powers last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
-    *powers = (embed_i64(*)[2])tension_memory(platform_cell_taken((total + 1u) * sizeof(embed_i64[2]),
-                                                                  platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_PERSISTENT));
-    size_t count = 0u;
+    *powers = (embed_i64(*)[2])tension_memory(platform_cell_taken(
+        (total + 1u) * sizeof(embed_i64[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    embed_word count = 0u;
     for (embed_i64 p = 2; p <= limit; p += 1)
     {
         if (!sieve[p])
@@ -104,8 +103,8 @@ typedef struct
 /** @brief A dip: the size of Z and its point. */
 typedef struct
 {
-    double size; /**< |Z|. */
-    size_t at;   /**< The point. */
+    double size;   /**< |Z|. */
+    embed_word at; /**< The point. */
 } Dip;
 
 /**
@@ -152,8 +151,8 @@ static int double_order(const void *left, const void *right)
  * @param[out] points    The points [BORROWS]. Allocated.
  * @return               How many points.
  */
-static size_t listed_points(const char *binary, const TuringConstants *constants, embed_i64 first, embed_i64 last,
-                            embed_i64 extra, TuringCell *cells, ListedPoint **points)
+static embed_word listed_points(const char *binary, const TuringConstants *constants, embed_i64 first, embed_i64 last,
+                                embed_i64 extra, TuringCell *cells, ListedPoint **points)
 {
     // The points grow across the cells, and their count comes only after the last cell: the movable tier
     PlatformArray gathered;
@@ -165,11 +164,11 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
         const embed_i64 p = turing_lattice(nu, 4) + extra;
         OriorExactInteger bound;
         turing_run_cell(binary, constants, nu, p, TURING_TRANSFORM, 0, 1, &cells[nu], &bound);
-        size_t size = 0u;
-        size_t listed = 0u;
+        embed_word size = 0u;
+        embed_word listed = 0u;
         char *const text = turing_listing_read(cells[nu].path, &size, &listed);
         embed_i64 lane_index = 0;
-        size_t at = 0u;
+        embed_word at = 0u;
         for (char *line = turing_listing_line(text, size, &at); line != NULL;
              line = turing_listing_line(text, size, &at))
         {
@@ -179,7 +178,7 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
                 continue;
             }
             char *words[16];
-            size_t found = 0u;
+            embed_word found = 0u;
             // each word of the line after its tag, a terminator written past each as the walk reaches it
             char *cursor = line + 5;
             while (found < 16u)
@@ -228,11 +227,10 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
     }
     // The points fit the memory of the machine. They last past this call until the caller gives them back. No call
     // below the caller holds that life: the persistent tier
-    const size_t count = (size_t)gathered.count;
-    *points = (ListedPoint *)tension_memory(platform_cell_taken((count + 1u) * sizeof(ListedPoint),
-                                                                platform_place_g_program_owner,
-                                                                PLATFORM_TIER_PERSISTENT));
-    for (size_t at = 0u; at < count; at += 1u)
+    const embed_word count = (embed_word)gathered.count;
+    *points = (ListedPoint *)tension_memory(platform_cell_taken(
+        (count + 1u) * sizeof(ListedPoint), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         if (platform_array_read(&gathered, at, &(*points)[at]) == 0)
         {
@@ -259,18 +257,18 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
  * @param[out] zeros     The zeros, ascending [BORROWS]. Allocated.
  * @return               How many.
  */
-static size_t place_zeros(const char *binary, const TuringConstants *constants, const ListedPoint *points, size_t start,
-                          size_t end, embed_i64 wanted, embed_i64 extra, double **zeros)
+static embed_word place_zeros(const char *binary, const TuringConstants *constants, const ListedPoint *points,
+                              embed_word start, embed_word end, embed_i64 wanted, embed_i64 extra, double **zeros)
 {
     // A change of sign gives one zero between two points, and a dip listed again gives one at most between two of its
     // finer points. At most DIPS dips go again.
-    const size_t capacity = (end - start) + ((size_t)DIPS * ((size_t)2 << FINER));
+    const embed_word capacity = (end - start) + ((embed_word)DIPS * ((embed_word)2 << FINER));
     // The zeros last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
     *zeros = (double *)tension_memory(
         platform_cell_taken(capacity * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    size_t count = 0u;
-    for (size_t i = start; i < end; i += 1u)
+    embed_word count = 0u;
+    for (embed_word i = start; i < end; i += 1u)
     {
         const double s0 = points[i].s;
         const double z0 = points[i].z;
@@ -282,11 +280,11 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
             count += 1u;
         }
     }
-    const size_t crossings = count;
+    const embed_word crossings = count;
     Dip *const dips = (Dip *)tension_memory(platform_cell_taken(
         ((end - start) + 1u) * sizeof(Dip), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t dip_count = 0u;
-    for (size_t i = start + 1u; i < end; i += 1u)
+    embed_word dip_count = 0u;
+    for (embed_word i = start + 1u; i < end; i += 1u)
     {
         const int before = points[i - 1u].z > 0.0;
         const int here = points[i].z > 0.0;
@@ -313,9 +311,9 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
                          .count = dip_count, .order = dip_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
-    size_t added = 0u;
+    embed_word added = 0u;
     embed_i64 listed = 0;
-    for (size_t at = 0u; (at < dip_count) && (at < DIPS); at += 1u)
+    for (embed_word at = 0u; (at < dip_count) && (at < DIPS); at += 1u)
     {
         // The counts of zeros fit a machine integer.
         if ((embed_i64)(count) >= wanted)
@@ -328,10 +326,10 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
         {
             continue;
         }
-        const size_t total = (size_t)2 << FINER;
+        const embed_word total = (embed_word)2 << FINER;
         embed_i64 *const js = (embed_i64 *)tension_memory(
             platform_cell_taken(total * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        for (size_t k = 0u; k < total; k += 1u)
+        for (embed_word k = 0u; k < total; k += 1u)
         {
             // k is below 128.
             js[k] = ((point->lane_index - 1) << FINER) + (embed_i64)k;
@@ -354,7 +352,7 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
         embed_i64 previous_sign = 0;
         embed_i64 previous_s = 0;
         int have = 0;
-        for (size_t k = 0u; k < total; k += 1u)
+        for (embed_word k = 0u; k < total; k += 1u)
         {
             const embed_i64 sign = z_small(&rows[k].sign);
             if (sign == 0)
@@ -412,11 +410,10 @@ void tension_certified_zeros(const char *binary, embed_i64 first, embed_i64 last
 {
     TuringConstants constants;
     turing_constants(&constants);
-    TuringCell *const cells = (TuringCell *)tension_memory(
-        platform_cell_cleared((size_t)last + 2u, sizeof(TuringCell), platform_place_g_program_owner,
-                              PLATFORM_TIER_TEMPORARY));
+    TuringCell *const cells = (TuringCell *)tension_memory(platform_cell_cleared(
+        (embed_word)last + 2u, sizeof(TuringCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     ListedPoint *points = NULL;
-    const size_t count = listed_points(binary, &constants, first, last, extra, cells, &points);
+    const embed_word count = listed_points(binary, &constants, first, last, extra, cells, &points);
     embed_i64 start_nu = first;
     embed_i64 end_nu = last;
     embed_i64 n_start = 0;
@@ -441,7 +438,7 @@ void tension_certified_zeros(const char *binary, embed_i64 first, embed_i64 last
     else
     {
         embed_i64 tight[4096];
-        size_t tight_count = 0u;
+        embed_word tight_count = 0u;
         embed_i64 lows[4096];
         for (embed_i64 nu = first + 1; nu < last; nu += 1)
         {
@@ -495,9 +492,9 @@ void tension_certified_zeros(const char *binary, embed_i64 first, embed_i64 last
             platform_line_out_ended();
         }
     }
-    size_t start = 0u;
-    size_t end = 0u;
-    for (size_t at = 0u; at < count; at += 1u)
+    embed_word start = 0u;
+    embed_word end = 0u;
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         if ((points[at].nu == start_nu) && (points[at].lane_index == cells[start_nu].first))
         {
@@ -505,7 +502,7 @@ void tension_certified_zeros(const char *binary, embed_i64 first, embed_i64 last
             break;
         }
     }
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         if ((points[at].nu == end_nu) && (points[at].lane_index == cells[end_nu].first))
         {

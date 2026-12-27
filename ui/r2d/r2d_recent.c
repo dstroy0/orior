@@ -46,7 +46,7 @@ static char *recent_read(const char *path, unsigned long long *size_out)
     {
         return NULL;
     }
-    char *const text = g_platform_guard->temporary_buf_alloc((size_t)size, g_r2d_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc((embed_word)size, g_r2d_owner);
     if ((text != NULL) && (!platform_file_read(path, text, size, size_out) || (*size_out != size)))
     {
         *size_out = 0ULL;
@@ -55,11 +55,11 @@ static char *recent_read(const char *path, unsigned long long *size_out)
 }
 
 // The line from the byte `at` of the text of `size` bytes: its bytes with no end
-static size_t recent_line(const char *text, size_t size, size_t at)
+static embed_word recent_line(const char *text, embed_word size, embed_word at)
 {
     const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = size - at, .byte = '\n');
     // the end lies inside the text, at or after the start of the line
-    return (end != NULL) ? (size_t)(end - (text + at)) : (size - at);
+    return (end != NULL) ? (embed_word)(end - (text + at)) : (size - at);
 }
 
 void r2d_recent_put(const char *path)
@@ -72,7 +72,7 @@ void r2d_recent_put(const char *path)
     {
         return;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = full, .cap = sizeof(full));
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = full, .cap = sizeof(full));
     // a path with an end of a line in it has no line of its own
     if (recent_line(full, length, 0u) != length)
     {
@@ -87,11 +87,11 @@ void r2d_recent_put(const char *path)
         mmgr_line_put(&line, full);
         mmgr_line_ch(&line, '\n');
         // the file is under RECENT_BYTES, and a size counts it
-        const size_t size = (size_t)read;
+        const embed_word size = (embed_word)read;
         unsigned int count = 1u;
-        for (size_t at = 0u; (at < size) && (count < RECENT_MOST);)
+        for (embed_word at = 0u; (at < size) && (count < RECENT_MOST);)
         {
-            const size_t bytes = recent_line(text, size, at);
+            const embed_word bytes = recent_line(text, size, at);
             const int same = (bytes == length) &&
                              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + at, .other = full, .bytes = bytes) == 0);
             if (!same && (bytes != 0u))
@@ -125,11 +125,11 @@ void r2d_recent_filled(const char *name)
     }
     char *const text = recent_read(file, &read);
     // the file is under RECENT_BYTES, and a size counts it
-    const size_t size = (size_t)read;
-    for (size_t at = 0u; at < size;)
+    const embed_word size = (embed_word)read;
+    for (embed_word at = 0u; at < size;)
     {
         char path[PATH_MAX_LEN];
-        const size_t bytes = recent_line(text, size, at);
+        const embed_word bytes = recent_line(text, size, at);
         VerbaLinea line = mmgr_line_over(path, sizeof(path));
         (void)mmgr_line_put_n(&line, text + at, bytes);
         const int fits = mmgr_line_ok(&line);
@@ -139,7 +139,7 @@ void r2d_recent_filled(const char *name)
         if (fits && platform_file_size(path, &there))
         {
             // a long path shows its end, which has the name
-            const size_t cut = (bytes >= LABEL_MAX_LEN) ? (bytes - (LABEL_MAX_LEN - 1u)) : 0u;
+            const embed_word cut = (bytes >= LABEL_MAX_LEN) ? (bytes - (LABEL_MAX_LEN - 1u)) : 0u;
             menus_own_row(&(MenusCfg){.item = &(CommandLineItem){.label = path + cut,
                                                                  .command = RECENT_COMMAND,
                                                                  .keys = "",

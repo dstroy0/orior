@@ -72,7 +72,7 @@ void texture_mask_drawn(const Reddo2dTextureImage *image, const Reddo2dTextureTr
 {
     const unsigned int words = PACK_GROUND_WORDS(image->trim_width);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bits, .val = 0u,
-               .bytes = (size_t)words * image->trim_height * sizeof(embed_u64));
+               .bytes = (embed_word)words * image->trim_height * sizeof(embed_u64));
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         float points[6];
@@ -98,7 +98,7 @@ void texture_mask_drawn(const Reddo2dTextureImage *image, const Reddo2dTextureTr
             const unsigned int to = mask_pixel(arith_ceil_f32(run[1] + 0.5f), image->trim_width);
             if (from < to)
             {
-                EMBED_CALL(reddo2d_pack_ground.filled, PackGroundCfg, .bits = bits + ((size_t)row * words),
+                EMBED_CALL(reddo2d_pack_ground.filled, PackGroundCfg, .bits = bits + ((embed_word)row * words),
                            .from = from, .to = to);
             }
         }
@@ -109,17 +109,18 @@ void texture_mask_turned(const PackMask *mask, embed_u64 *bits)
 {
     const unsigned int from_words = PACK_GROUND_WORDS(mask->width);
     const unsigned int words = PACK_GROUND_WORDS(mask->height);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bits, .val = 0u, .bytes = (size_t)words * mask->width * sizeof(embed_u64));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bits, .val = 0u,
+               .bytes = (embed_word)words * mask->width * sizeof(embed_u64));
     for (unsigned int row = 0u; row < mask->height; row += 1u)
     {
         for (unsigned int word = 0u; word < from_words; word += 1u)
         {
-            embed_u64 left = mask->bits[((size_t)row * from_words) + word];
+            embed_u64 left = mask->bits[((embed_word)row * from_words) + word];
             while (left != 0ULL)
             {
                 // the place of the lowest bit is below 64
                 const unsigned int at = (word * PACK_GROUND_BITS) + (unsigned int)__builtin_ctzll(left);
-                const size_t down = mask->width - 1u - at;
+                const embed_word down = mask->width - 1u - at;
                 bits[(down * words) + (row / PACK_GROUND_BITS)] |= 1ULL << (row % PACK_GROUND_BITS);
                 left &= left - 1ULL;
             }

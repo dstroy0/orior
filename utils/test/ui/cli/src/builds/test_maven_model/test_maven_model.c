@@ -21,7 +21,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -186,8 +186,8 @@ void test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int found = EMBED_CALL(cli_maven_out_internal.user_settings, CliMavenOutCtx, .out_capacity = path);
-    const int made = found && EMBED_CALL(path_text_err_msg_internal.home_file_ensure, PathTextErrMsgCtx,
-                                         .path = path, .text = CLI_MAVEN_SETTINGS_EMPTY, .err_msg = &err_msg);
+    const int made = found && EMBED_CALL(path_text_err_msg_internal.home_file_ensure, PathTextErrMsgCtx, .path = path,
+                                         .text = CLI_MAVEN_SETTINGS_EMPTY, .err_msg = &err_msg);
     const int empty_document =
         made && file_reads(path, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                                  "<settings xmlns=\"http://maven.apache.org/SETTINGS/1.2.0\"\n"
@@ -197,8 +197,8 @@ void test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are
                                  "</settings>\n");
     const int under_m2 =
         cellul.has(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .other = ".m2", .other_cap = sizeof(".m2")});
-    TEST_ASSERT_TRUE(EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path,
-                                .bytes = "<settings/>\n", .size = 12u, .fresh = 1));
+    TEST_ASSERT_TRUE(EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = "<settings/>\n",
+                                .size = 12u, .fresh = 1));
     const int again = EMBED_CALL(path_text_err_msg_internal.home_file_ensure, PathTextErrMsgCtx, .path = path,
                                  .text = CLI_MAVEN_SETTINGS_EMPTY, .err_msg = &err_msg);
     const int retained = again && file_reads(path, "<settings/>\n");
@@ -243,8 +243,7 @@ static void pom_written(const char *root, const char *relative, const char *text
 {
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = path);
     char folder[PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
+    TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     cli_unity_file(root, relative, text);
 }

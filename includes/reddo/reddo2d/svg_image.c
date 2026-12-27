@@ -25,7 +25,7 @@ static unsigned int image_begins(const char *text, Reddo2dXmlPiece piece, const 
 // The bytes of the base64 of `piece` into a cell of the temporary tier in `bytes`, with their count in `count`. The
 // answer is REDDO2D_READ, REDDO2D_NUMBER for a byte that base64 does not hold, or REDDO2D_NO_CELL
 static unsigned int image_decoded(const SvgPaint *paint, const char *text, Reddo2dXmlPiece piece, unsigned char **bytes,
-                                  size_t *count)
+                                  embed_word *count)
 {
     const unsigned long long room = base64_decode_bound(piece.length);
     *bytes = g_platform_guard->temporary_buf_alloc(room, paint->owner);
@@ -37,7 +37,7 @@ static unsigned int image_decoded(const SvgPaint *paint, const char *text, Reddo
     const long long made = base64_decode(&(EngineBytesRequest){
         .in = (const unsigned char *)(text + piece.at), .in_bytes = piece.length, .out = *bytes, .out_capacity = room});
     // a count that is not an error is not negative
-    *count = (made == ENGINE_BYTES_ERROR) ? 0u : (size_t)made;
+    *count = (made == ENGINE_BYTES_ERROR) ? 0u : (embed_word)made;
     return (made == ENGINE_BYTES_ERROR) ? REDDO2D_NUMBER : REDDO2D_READ;
 }
 
@@ -62,7 +62,7 @@ static unsigned int image_raster(const SvgPaint *paint, const Reddo2dSvgShape *s
         return (data == 1u) ? REDDO2D_UNKNOWN : REDDO2D_NAME_UNKNOWN;
     }
     unsigned char *bytes = NULL;
-    size_t count = 0u;
+    embed_word count = 0u;
     unsigned int answer =
         image_decoded(paint, text, (Reddo2dXmlPiece){.at = shape->data.at + head, .length = shape->data.length - head},
                       &bytes, &count);
@@ -88,8 +88,9 @@ unsigned int svg_image_made(const SvgPaint *paint, const Reddo2dSvgShape *shape,
     const unsigned int answer = image_raster(paint, shape, &raster, &taken);
     const embed_u64 pixels = (answer == REDDO2D_READ) ? ((embed_u64)raster.width * raster.height) : 0u;
     // the pixels of an image are far inside the range of a size
-    pattern->tile =
-        (pixels != 0u) ? g_platform_guard->temporary_buf_alloc((size_t)pixels * sizeof(embed_u32), paint->owner) : NULL;
+    pattern->tile = (pixels != 0u)
+                        ? g_platform_guard->temporary_buf_alloc((embed_word)pixels * sizeof(embed_u32), paint->owner)
+                        : NULL;
     for (embed_u64 at = 0u; (pattern->tile != NULL) && (at < pixels); at += 1u)
     {
         pattern->tile[at] = svg_premultiplied(raster.pixels[at]);

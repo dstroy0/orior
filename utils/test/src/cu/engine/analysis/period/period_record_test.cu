@@ -11,10 +11,10 @@
 // - a lattice of more than 2^31 voxels is refused before a lane is read.
 // On a lattice of 30 x 640 x 640 it prints the microseconds of the reading and of one draw on each route. The test is
 // one job on the device's tessera daemon.
+#include "../../../../../../../includes/compute/period/period_internal.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/analysis/period/period_record.h"
-#include "../../../../../../../includes/compute/period/period_internal.h"
 #include "sim.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -165,12 +165,12 @@ static int ref_null(const unsigned short *lanes, const PeriodLattice *lattice, c
     const unsigned long long stride = lattice->stride[axis];
     const unsigned long long lines = voxels / extent;
     unsigned short *const shuffled = (unsigned short *)platform_cell_taken(
-        (size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    RefKeyed *const keyed = (RefKeyed *)platform_cell_taken((size_t)extent * sizeof(RefKeyed),
+        (embed_word)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    RefKeyed *const keyed = (RefKeyed *)platform_cell_taken((embed_word)extent * sizeof(RefKeyed),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const same = (unsigned long long *)platform_cell_cleared(
-        (size_t)(extent / 2ULL) + 1u, sizeof(unsigned long long), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const same =
+        (unsigned long long *)platform_cell_cleared((embed_word)(extent / 2ULL) + 1u, sizeof(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((shuffled == NULL) || (keyed == NULL) || (same == NULL))
     {
         platform_cell_released(shuffled, platform_place_g_program_owner);
@@ -192,15 +192,16 @@ static int ref_null(const unsigned short *lanes, const PeriodLattice *lattice, c
         }
         {
             // the sort of MMgr, a merge through a temporary cell of every element
-            void *const sort_scratch = platform_cell_taken((unsigned long long)((size_t)extent) * (sizeof(RefKeyed)),
-                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            void *const sort_scratch =
+                platform_cell_taken((unsigned long long)((embed_word)extent) * (sizeof(RefKeyed)),
+                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             if (sort_scratch == NULL)
             {
                 platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
                 platform_process_ended(1);
             }
             (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keyed, .bytes = sizeof(RefKeyed), .scratch = sort_scratch,
-                             .count = (size_t)extent, .order = ref_keyed_order);
+                             .count = (embed_word)extent, .order = ref_keyed_order);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
         for (unsigned long long at = 0ULL; at < extent; at += 1ULL)
@@ -263,7 +264,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
 {
     const unsigned long long voxels = shape->extent[0] * shape->extent[1] * shape->extent[2];
     unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        (size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     int ok = (lanes != NULL) &&
              sim_status_check(results,
@@ -280,9 +281,9 @@ static void record_shape(SimResults *results, const RecordShape *shape)
     const EngineSignum content = sim_content(lanes, voxels, RECORD_TEST_KEY);
     const unsigned long long entries = period_agreement_entries(3u, shape->extent);
     unsigned long long *const kernel_agreement = (unsigned long long *)platform_cell_cleared(
-        (size_t)entries + 1u, 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)entries + 1u, 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const record_agreement = (unsigned long long *)platform_cell_cleared(
-        (size_t)entries + 1u, 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)entries + 1u, 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMargin record_band[RECORD_TEST_DRAWS * 3ULL];
     ok = ok && (kernel_agreement != NULL) && (record_agreement != NULL);
     char what[256];
@@ -332,7 +333,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         sim_check(results,
                   kernel_read && record_read &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = kernel_agreement, .other = record_agreement,
-                                  .bytes = (size_t)entries * sizeof(unsigned long long)) == 0),
+                                  .bytes = (embed_word)entries * sizeof(unsigned long long)) == 0),
                   what);
         {
             VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
@@ -426,7 +427,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
             {
                 // the sort of MMgr, a merge through a temporary cell of every element
                 void *const sort_scratch =
-                    platform_cell_taken((unsigned long long)((size_t)drawn_counts[axis]) * (sizeof(PeriodMargin)),
+                    platform_cell_taken((unsigned long long)((embed_word)drawn_counts[axis]) * (sizeof(PeriodMargin)),
                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 if (sort_scratch == NULL)
                 {
@@ -434,14 +435,14 @@ static void record_shape(SimResults *results, const RecordShape *shape)
                     platform_process_ended(1);
                 }
                 (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = drawn_axis, .bytes = sizeof(PeriodMargin),
-                                 .scratch = sort_scratch, .count = (size_t)drawn_counts[axis],
+                                 .scratch = sort_scratch, .count = (embed_word)drawn_counts[axis],
                                  .order = period_margin_compare);
                 platform_cell_released(sort_scratch, platform_place_g_program_owner);
             }
             band_same =
                 (measurement.axis[axis].band_count == drawn_counts[axis]) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = drawn_axis, .other = &record_band[axis * RECORD_TEST_DRAWS],
-                            .bytes = (size_t)drawn_counts[axis] * sizeof(PeriodMargin)) == 0);
+                            .bytes = (embed_word)drawn_counts[axis] * sizeof(PeriodMargin)) == 0);
         }
         {
             VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
@@ -478,7 +479,7 @@ static void record_timed(SimResults *results)
     const RecordShape shape = s_record_timed;
     const unsigned long long voxels = shape.extent[0] * shape.extent[1] * shape.extent[2];
     unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        (size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     int ok = (lanes != NULL) &&
              sim_status_check(results,

@@ -1019,8 +1019,8 @@ static void wide_frame_fields_checked(void)
     // the load: the destination, the offset, and a modifier that answers one word with both settings
     const unsigned long long load_answered[3][2] = {
         {load_expected, turn[0]}, {load_expected, 0ULL}, {load_expected, load_expected}};
-    khw_wide_frame_registers_read(&form,
-                                  &s_pool[wide_frame_stage_answered(&stage, 3u, load_answered, address)], &stage);
+    khw_wide_frame_registers_read(&form, &s_pool[wide_frame_stage_answered(&stage, 3u, load_answered, address)],
+                                  &stage);
     check_that((form.phase == KHW_PHASE_CLASSIFIED) && (form.runs == 3u) &&
                    (form.place[0] == wide_frame_place_destination(WIDE_LOAD)) && (form.type[0] == KHW_TYPE_REGISTER) &&
                    (form.place[1] == wide_frame_place_address(WIDE_LOAD)) &&
@@ -1037,9 +1037,8 @@ static void wide_frame_fields_checked(void)
                                 (store_form.first[0] == 24u) &&
                                 (store_form.place[0] == wide_frame_place_address(WIDE_STORE));
     const unsigned long long store_answered[2][2] = {{store_expected, turn[0]}, {store_expected, turn[0]}};
-    khw_wide_frame_registers_read(&store_form,
-                                  &s_pool[wide_frame_stage_answered(&store_stage, 2u, store_answered, address)],
-                                  &store_stage);
+    khw_wide_frame_registers_read(
+        &store_form, &s_pool[wide_frame_stage_answered(&store_stage, 2u, store_answered, address)], &store_stage);
     check_that(store_addressed && (store_form.phase == KHW_PHASE_CLASSIFIED) && (store_form.runs == 3u) &&
                    (store_form.place[1] == wide_frame_place_register(WIDE_STORE)) &&
                    (store_form.place[2] == wide_frame_place_offset(WIDE_STORE)),
@@ -1060,9 +1059,8 @@ static void wide_frame_fields_checked(void)
                    (khw_run_settings(&store_form, 1u, 5u, settings) == 0u) &&
                    (khw_run_settings(&store_form, 1u, 3u, settings) == 2u),
                "wide fields: the guard, the bit that negates it and the byte field take no setting");
-    khw_wide_frame_registers_read(&store_form,
-                                  &s_pool[wide_frame_stage_answered(&store_stage, 2u, store_answered, address)],
-                                  &store_stage);
+    khw_wide_frame_registers_read(
+        &store_form, &s_pool[wide_frame_stage_answered(&store_stage, 2u, store_answered, address)], &store_stage);
     check_that((store_form.phase == KHW_PHASE_CLASSIFIED) && (store_form.runs == 4u) && (store_form.first[0] == 12u) &&
                    (store_form.type[0] == KHW_TYPE_PREDICATE) && (store_form.place[0] == KHW_PLACE_NONE) &&
                    (store_form.first[1] == 24u) && (store_form.first[2] == 32u) &&
@@ -1100,8 +1098,8 @@ static void wide_frame_fields_checked(void)
                            4u);
     (void)khw_wide_address_read(&form);
     const unsigned long long void_answered[3][2] = {{1ULL, 2ULL}, {load_expected, 0ULL}, {3ULL, 3ULL}};
-    khw_wide_frame_registers_read(&form,
-                                  &s_pool[wide_frame_stage_answered(&stage, 3u, void_answered, address)], &stage);
+    khw_wide_frame_registers_read(&form, &s_pool[wide_frame_stage_answered(&stage, 3u, void_answered, address)],
+                                  &stage);
     check_that(form.phase == KHW_PHASE_VOID, "wide fields: a wide load with no destination reads void");
 
     // the cases of a question of a wide frame form, and of a product
@@ -1291,12 +1289,10 @@ static void arranged_checked(void)
 // and writes R6, and its text names no R6
 static void free_checked(void)
 {
-    static const unsigned long long s_text[6][2] = {{0x0000000402007981ULL, 0x000ea8000c1e9900ULL},
-                                                    {0x0000000402077981ULL, 0x000ea8000c1e9900ULL},
-                                                    {0x0000000700077210ULL, 0x004fca0007ffe0ffULL},
-                                                    {0x0000040704007986ULL, 0x000fe8000c101904ULL},
-                                                    {0x000000000000794dULL, 0x000fea0003800000ULL},
-                                                    {0x0000000000007918ULL, 0x000fc00000000000ULL}};
+    static const unsigned long long s_text[6][2] = {
+        {0x0000000402007981ULL, 0x000ea8000c1e9900ULL}, {0x0000000402077981ULL, 0x000ea8000c1e9900ULL},
+        {0x0000000700077210ULL, 0x004fca0007ffe0ffULL}, {0x0000040704007986ULL, 0x000fe8000c101904ULL},
+        {0x000000000000794dULL, 0x000fea0003800000ULL}, {0x0000000000007918ULL, 0x000fc00000000000ULL}};
     static unsigned char s_arranged[KHW_PLACES * KHW_INSTRUCTION];
     static unsigned int s_free_word[GATE_CASES][RUN_IN_WORDS];
     static unsigned long long s_free_answered[GATE_CASES];
@@ -1320,13 +1316,13 @@ static void free_checked(void)
     check_that((khw_run_read(free_low, 0ULL, 16u, 23u) == KHW_FREE_REGISTER) &&
                    ((free_low & ~(0xffULL << 16u)) == (s_text[0][0] & ~(0xffULL << 16u))),
                "free: the second place loads the first word into the free register, no bit else");
-    check_that((EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_arranged, .other = s_kernel_text,
-                           .bytes = KHW_INSTRUCTION) == 0) &&
-                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_arranged[2u * KHW_INSTRUCTION],
-                               .other = &s_kernel_text[KHW_INSTRUCTION], .bytes = KHW_INSTRUCTION) == 0) &&
-                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_arranged[4u * KHW_INSTRUCTION],
-                               .other = &s_kernel_text[3u * KHW_INSTRUCTION], .bytes = 2u * KHW_INSTRUCTION) == 0),
-               "free: the loads, the store and the exit stay in their order, and the last place goes out");
+    check_that(
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_arranged, .other = s_kernel_text, .bytes = KHW_INSTRUCTION) == 0) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_arranged[2u * KHW_INSTRUCTION],
+                        .other = &s_kernel_text[KHW_INSTRUCTION], .bytes = KHW_INSTRUCTION) == 0) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_arranged[4u * KHW_INSTRUCTION],
+                        .other = &s_kernel_text[3u * KHW_INSTRUCTION], .bytes = 2u * KHW_INSTRUCTION) == 0),
+        "free: the loads, the store and the exit stay in their order, and the last place goes out");
     check_that(khw_free_loaded(0) && (khw_free_placed(2u) == 2u), "free: with no free load, the probe stays");
 
     s_free.word = s_free_word;
@@ -1508,7 +1504,8 @@ int program_main(int argc, char **argv)
             static const unsigned long long s_number_high = 0x000fe20000000f00ULL;
             s_names = 0u;
             const unsigned int every = khw_kept_forms_named();
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (size_t)s_names * sizeof(s_named[0]), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (embed_word)s_names * sizeof(s_named[0]),
+                       .val = 0);
             s_named[0].low = s_number_low;
             s_named[0].high = s_number_high;
             s_named[0].phase = KHW_PHASE_VOID;
@@ -1517,7 +1514,8 @@ int program_main(int argc, char **argv)
             check_that((khw_kept_forms_named() == every) &&
                            (khw_classified_form_at(s_named, s_names, s_number_low, s_number_high) != NULL),
                        "kept: a void form of the working set leaves the kept form at its encoding in the gate's file");
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (size_t)s_names * sizeof(s_named[0]), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (embed_word)s_names * sizeof(s_named[0]),
+                       .val = 0);
             s_named[0].low = s_number_low;
             s_named[0].high = s_number_high;
             s_named[0].phase = KHW_PHASE_CLASSIFIED;
@@ -1525,7 +1523,8 @@ int program_main(int argc, char **argv)
             s_names = 1u;
             check_that(khw_kept_forms_named() == (every - 1u),
                        "kept: a classified form of the working set takes the place of the kept form at its encoding");
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (size_t)s_names * sizeof(s_named[0]), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = (embed_word)s_names * sizeof(s_named[0]),
+                       .val = 0);
             s_names = 0u;
         }
         // A copy of key 0x20c leaves the working set. A copy of a key of no form and a zero of key 0x20c stay
@@ -1546,7 +1545,8 @@ int program_main(int argc, char **argv)
                 "kept: a copy of a key that writes a predicate leaves the working set, and the rest stay in order");
         }
         // the fields of the instruction word from the part's .ksc beside its .khw
-        const size_t stem = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = argv[1], .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word stem =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = argv[1], .cap = PLATFORM_TEXT_TO_TERMINATOR);
         {
             char ksc_path[1024];
             VerbaLinea buffer_line = mmgr_line_over(ksc_path, sizeof(ksc_path));

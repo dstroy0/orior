@@ -33,20 +33,20 @@ static unsigned int agreement_power_of_two(unsigned long long value)
     return (unsigned int)power;
 }
 
-static void agreement_transform_axis(unsigned int *values, size_t total, unsigned int length, size_t stride,
+static void agreement_transform_axis(unsigned int *values, embed_word total, unsigned int length, embed_word stride,
                                      int inverse)
 {
     if (length < 2u)
     {
         return;
     }
-    size_t logarithm = 0u;
+    embed_word logarithm = 0u;
     while ((1u << logarithm) < length)
     {
         logarithm += 1u;
     }
-    const size_t span = (size_t)length * stride;
-    for (size_t line = 0u; line < total; line += 1u)
+    const embed_word span = (embed_word)length * stride;
+    for (embed_word line = 0u; line < total; line += 1u)
     {
         if ((line % span) >= stride)
         {
@@ -55,15 +55,15 @@ static void agreement_transform_axis(unsigned int *values, size_t total, unsigne
         for (unsigned int position = 0u; position < length; position += 1u)
         {
             unsigned int reversed = 0u;
-            for (size_t bit = 0u; bit < logarithm; bit += 1u)
+            for (embed_word bit = 0u; bit < logarithm; bit += 1u)
             {
                 reversed |= ((position >> bit) & 1u) << (logarithm - 1u - bit);
             }
             if (position < reversed)
             {
-                const unsigned int temporary = values[line + ((size_t)position * stride)];
-                values[line + ((size_t)position * stride)] = values[line + ((size_t)reversed * stride)];
-                values[line + ((size_t)reversed * stride)] = temporary;
+                const unsigned int temporary = values[line + ((embed_word)position * stride)];
+                values[line + ((embed_word)position * stride)] = values[line + ((embed_word)reversed * stride)];
+                values[line + ((embed_word)reversed * stride)] = temporary;
             }
         }
         for (unsigned int size = 2u; size <= length; size <<= 1u)
@@ -79,8 +79,8 @@ static void agreement_transform_axis(unsigned int *values, size_t total, unsigne
                 unsigned long long factor = 1ULL;
                 for (unsigned int offset = 0u; offset < half; offset += 1u)
                 {
-                    const size_t near = line + ((size_t)(start + offset) * stride);
-                    const size_t far = line + ((size_t)(start + offset + half) * stride);
+                    const embed_word near = line + ((embed_word)(start + offset) * stride);
+                    const embed_word far = line + ((embed_word)(start + offset + half) * stride);
                     const unsigned long long upper = (unsigned long long)values[near];
                     const unsigned long long lower = ((unsigned long long)values[far] * factor) % SHIFT_AGREEMENT_PRIME;
                     values[near] = (unsigned int)((upper + lower) % SHIFT_AGREEMENT_PRIME);
@@ -94,7 +94,7 @@ static void agreement_transform_axis(unsigned int *values, size_t total, unsigne
             const unsigned long long scale = (unsigned long long)agreement_power(length, SHIFT_AGREEMENT_PRIME - 2u);
             for (unsigned int position = 0u; position < length; position += 1u)
             {
-                const size_t at = line + ((size_t)position * stride);
+                const embed_word at = line + ((embed_word)position * stride);
                 values[at] = (unsigned int)(((unsigned long long)values[at] * scale) % SHIFT_AGREEMENT_PRIME);
             }
         }
@@ -125,8 +125,8 @@ long shift_agreement_host(ShiftAgreementRequest *args)
             return SHIFT_AGREEMENT_ERROR;
         }
     }
-    const size_t total = (size_t)padded_total;
-    const size_t count = (size_t)voxels;
+    const embed_word total = (embed_word)padded_total;
+    const embed_word count = (embed_word)voxels;
     unsigned int *const reflected =
         (unsigned int *)platform_cell_cleared((unsigned long long)(total), (unsigned long long)(sizeof(unsigned int)),
                                               (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
@@ -140,7 +140,7 @@ long shift_agreement_host(ShiftAgreementRequest *args)
         return SHIFT_AGREEMENT_ERROR;
     }
 
-    for (size_t position = 0u; position < count; position += 1u)
+    for (embed_word position = 0u; position < count; position += 1u)
     {
         const unsigned long long bit = 1ULL << (position % 64u);
         const int in_before = (args->before[position / 64u] & bit) != 0ULL;
@@ -149,14 +149,14 @@ long shift_agreement_host(ShiftAgreementRequest *args)
         {
             continue;
         }
-        size_t rest = position;
-        size_t direct = 0u;
-        size_t negated = 0u;
+        embed_word rest = position;
+        embed_word direct = 0u;
+        embed_word negated = 0u;
         for (unsigned int axis = args->axes; axis > 0u; axis -= 1u)
         {
-            const size_t coordinate = rest % args->extents[axis - 1u];
+            const embed_word coordinate = rest % args->extents[axis - 1u];
             rest /= args->extents[axis - 1u];
-            size_t stride = 1u;
+            embed_word stride = 1u;
             for (unsigned int later = axis; later < args->axes; later += 1u)
             {
                 stride *= padded[later];
@@ -174,14 +174,14 @@ long shift_agreement_host(ShiftAgreementRequest *args)
         }
     }
 
-    size_t stride = total;
+    embed_word stride = total;
     for (unsigned int axis = 0u; axis < args->axes; axis += 1u)
     {
         stride /= padded[axis];
         agreement_transform_axis(reflected, total, padded[axis], stride, 0);
         agreement_transform_axis(moved, total, padded[axis], stride, 0);
     }
-    for (size_t at = 0u; at < total; at += 1u)
+    for (embed_word at = 0u; at < total; at += 1u)
     {
         reflected[at] =
             (unsigned int)(((unsigned long long)reflected[at] * (unsigned long long)moved[at]) % SHIFT_AGREEMENT_PRIME);
@@ -193,15 +193,15 @@ long shift_agreement_host(ShiftAgreementRequest *args)
         agreement_transform_axis(reflected, total, padded[axis], stride, 1);
     }
 
-    size_t best = 0u;
+    embed_word best = 0u;
     unsigned long long best_length = 0xFFFFFFFFFFFFFFFFULL;
-    for (size_t at = 0u; at < total; at += 1u)
+    for (embed_word at = 0u; at < total; at += 1u)
     {
         if (reflected[at] < reflected[best])
         {
             continue;
         }
-        size_t rest = at;
+        embed_word rest = at;
         unsigned long long length = 0ULL;
         for (unsigned int axis = args->axes; axis > 0u; axis -= 1u)
         {
@@ -219,7 +219,7 @@ long shift_agreement_host(ShiftAgreementRequest *args)
         }
     }
 
-    size_t rest = best;
+    embed_word rest = best;
     for (unsigned int axis = args->axes; axis > 0u; axis -= 1u)
     {
         const long long coordinate = (long long)(rest % padded[axis - 1u]);

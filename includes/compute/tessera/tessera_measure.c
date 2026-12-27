@@ -271,7 +271,7 @@ int tessera_measure_process(TesseraMeasure *measure, unsigned long long pid, uns
         return 0;
     }
     TesseraNvmlProcess *const list = (TesseraNvmlProcess *)platform_cell_cleared(
-        (unsigned long long)((size_t)count + 1u), (unsigned long long)(sizeof(TesseraNvmlProcess)),
+        (unsigned long long)((embed_word)count + 1u), (unsigned long long)(sizeof(TesseraNvmlProcess)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (list == NULL)
     {

@@ -42,8 +42,8 @@ extern "C" int climb_machine_extents(ClimbMachine *machine, const ClimbMachineEx
     const unsigned int leaves = machine->resident_leaves[resident];
     const unsigned int runs = machine->resident_runs[resident];
     const unsigned int axes = CLIMB_MACHINE_EXTENT_FIELDS / 2u;
-    // leaves widens from unsigned int to size_t before the multiply. Leaves * 6 cannot wrap in 32 bits
-    const size_t fields = (size_t)leaves * CLIMB_MACHINE_EXTENT_FIELDS;
+    // leaves widens from unsigned int to embed_word before the multiply. Leaves * 6 cannot wrap in 32 bits
+    const embed_word fields = (embed_word)leaves * CLIMB_MACHINE_EXTENT_FIELDS;
     unsigned int *const initial_extents = (unsigned int *)platform_cell_taken(
         (fields + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned int leaf = 0u; (initial_extents != NULL) && (leaf < leaves); leaf += 1u)
@@ -64,7 +64,7 @@ extern "C" int climb_machine_extents(ClimbMachine *machine, const ClimbMachineEx
     unsigned int *const device_extents = (unsigned int *)cell;
     if (steps_succeeded && (runs != 0u))
     {
-        const size_t base = resident * machine->run_capacity;
+        const embed_word base = resident * machine->run_capacity;
         PLATFORM_DEVICE_LAUNCH(machine_extent_kernel, (runs + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK,
                                CLIMB_MACHINE_BLOCK, 0u, &machine->run_start[base], &machine->run_length[base],
                                &machine->run_leaf[base], runs, machine->geometry, device_extents);

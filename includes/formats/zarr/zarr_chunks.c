@@ -42,8 +42,8 @@ int zarr_reserve(unsigned char **buffer, unsigned long long *capacity, unsigned 
         return 1;
     }
     // The caller reads a chunk whole into the buffer after each reserve, and so the old bytes need no copy. The old
-    // cell goes back, and the call takes a new one at the count. The walk gives it back before its call returns: a cell of
-    // the temporary tier
+    // cell goes back, and the call takes a new one at the count. The walk gives it back before its call returns: a cell
+    // of the temporary tier
     platform_cell_released(*buffer, platform_place_g_program_owner);
     *buffer = (unsigned char *)platform_cell_taken(wanted, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     *capacity = (*buffer != NULL) ? wanted : 0ULL;
@@ -62,7 +62,7 @@ int zarr_key(const ZarrLayout *layout, const char *root, const unsigned long lon
     {
         return 0;
     }
-    size_t at = (size_t)written;
+    embed_word at = (embed_word)written;
     const char separator = (layout->format == ZARR_FORMAT_N5) ? '/' : layout->separator;
     if (layout->prefixed != 0u)
     {
@@ -70,7 +70,7 @@ int zarr_key(const ZarrLayout *layout, const char *root, const unsigned long lon
         mmgr_line_put(&formed_line_2, "c");
         (void)mmgr_line_finish(&formed_line_2);
         written = (int)formed_line_2.at;
-        at += (written > 0) ? (size_t)written : 0u;
+        at += (written > 0) ? (embed_word)written : 0u;
     }
     for (unsigned int axis = 0u; axis < rank; axis += 1u)
     {
@@ -85,11 +85,11 @@ int zarr_key(const ZarrLayout *layout, const char *root, const unsigned long lon
         (void)mmgr_line_finish(&formed_line_14);
         // a path component is far shorter than an int holds
         written = (int)formed_line_14.at;
-        if ((written < 0) || ((size_t)written >= (ZARR_PATH_CAPACITY - at)))
+        if ((written < 0) || ((embed_word)written >= (ZARR_PATH_CAPACITY - at)))
         {
             return 0;
         }
-        at += (size_t)written;
+        at += (embed_word)written;
     }
     if ((rank == 0u) && (layout->prefixed == 0u))
     {
@@ -97,7 +97,7 @@ int zarr_key(const ZarrLayout *layout, const char *root, const unsigned long lon
         mmgr_line_put(&formed_line_3, "0");
         (void)mmgr_line_finish(&formed_line_3);
         written = (int)formed_line_3.at;
-        at += (written > 0) ? (size_t)written : 0u;
+        at += (written > 0) ? (embed_word)written : 0u;
     }
     return at < ZARR_PATH_CAPACITY;
 }
@@ -136,7 +136,7 @@ long long zarr_unchain(const ZarrWalk *walk, const ZarrChain *chain, const unsig
         {
             return ZARR_ERROR;
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = raw, .bytes = (size_t)expected);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = raw, .bytes = (embed_word)expected);
         return (long long)expected;
     }
     if (chain->count != 1u)
@@ -210,21 +210,22 @@ void zarr_place(const ZarrWalk *walk, const unsigned long long *position, const 
             if ((identity != 0u) && (axis == (rank - 1u)))
             {
                 const unsigned long long begin = (global > walk->low[axis]) ? global : walk->low[axis];
-                const unsigned long long row_end = ((global + step) < walk->high[axis]) ? (global + step)
-                                                                                       : walk->high[axis];
+                const unsigned long long row_end =
+                    ((global + step) < walk->high[axis]) ? (global + step) : walk->high[axis];
                 inside &= (unsigned int)(begin < row_end);
                 skip = (begin < row_end) ? (begin - global) : 0ULL;
                 run = (begin < row_end) ? (row_end - begin) : 0ULL;
                 global = begin;
             }
             inside &= (unsigned int)((global >= walk->low[axis]) && (global < walk->high[axis]));
-            target = (target * (walk->high[axis] - walk->low[axis])) +
-                     ((inside != 0u) ? (global - walk->low[axis]) : 0ULL);
+            target =
+                (target * (walk->high[axis] - walk->low[axis])) + ((inside != 0u) ? (global - walk->low[axis]) : 0ULL);
         }
         if (inside != 0u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &request->out[target * element_bytes],
-                       .src = &walk->chunk[(source + skip) * element_bytes], .bytes = (size_t)(run * element_bytes));
+                       .src = &walk->chunk[(source + skip) * element_bytes],
+                       .bytes = (embed_word)(run * element_bytes));
         }
         source += step;
         for (unsigned int axis = rank; axis > 0u; axis -= 1u)

@@ -30,13 +30,13 @@ static int check_projection_closes(void)
     }
 
     int failed = 0;
-    const size_t length = 5u;
+    const embed_word length = 5u;
     const embed_u32 chain[5] = {0u, 1u, 2u, 3u, 4u};
     embed_u8 ranks[5];
     embed_u32 class_of[5];
     embed_u32 members[5];
     embed_u32 place[5];
-    size_t classes = 0u;
+    embed_word classes = 0u;
 
     const OriorFieldProjection loose = {
         near_same_in_field, chain, length, ranks, class_of, members, place, length, &classes};
@@ -64,8 +64,8 @@ static int check_projection_closes(void)
         failed += 1;
     }
 
-    size_t differing = 0u;
-    for (size_t at = 1u; at < length; at += 1u)
+    embed_word differing = 0u;
+    for (embed_word at = 1u; at < length; at += 1u)
     {
         if (ranks[at] != ranks[0])
         {
@@ -109,7 +109,7 @@ static int check_projection_closes(void)
     // late the overflow ate the rarest classes. Two fields with identical histograms merged sets
     // whose mean occupancies differed by a factor of 8.5. Erroring is checked here because a silent
     // degradation is indistinguishable from a good projection at the call site.
-    const size_t wide_len = 400u;
+    const embed_word wide_len = 400u;
     embed_u32 *const wide = (embed_u32 *)platform_cell_taken(wide_len * sizeof(embed_u32),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const wide_ranks =
@@ -134,12 +134,12 @@ static int check_projection_closes(void)
     }
     else
     {
-        for (size_t at = 0u; at < wide_len; at += 1u)
+        for (embed_word at = 0u; at < wide_len; at += 1u)
         {
             wide[at] = (embed_u32)at;
         }
 
-        size_t wide_classes = 0u;
+        embed_word wide_classes = 0u;
         const OriorFieldProjection wide_args = {sample_same_in_field, wide,       wide_len, wide_ranks,   wide_class_of,
                                                 wide_members,         wide_place, wide_len, &wide_classes};
         const int elapsed = orior_field_project(&wide_args);
@@ -163,13 +163,13 @@ static int check_projection_closes(void)
         // member. Ties break by class index and the first 255 positions take ranks 0 to 254 while
         // the rest share 255. The form this replaced capped during discovery and merged by ARRIVAL,
         // which on a natural field eats the rarest classes instead of the commonest.
-        size_t distinct_ranks = 0u;
+        embed_word distinct_ranks = 0u;
         int seen[256];
-        for (size_t index = 0u; index < 256u; index += 1u)
+        for (embed_word index = 0u; index < 256u; index += 1u)
         {
             seen[index] = 0;
         }
-        for (size_t at = 0u; at < wide_len; at += 1u)
+        for (embed_word at = 0u; at < wide_len; at += 1u)
         {
             if (seen[wide_ranks[at]] == 0)
             {
@@ -206,8 +206,8 @@ static int check_projection_closes(void)
     // measured zero. The realistic caller error sizes the buffers by an expected class count
     // and not by `length`, which passes over buffers correct for the field they had in mind.
     {
-        const size_t sentinel_count = 43981u;
-        size_t planted = sentinel_count;
+        const embed_word sentinel_count = 43981u;
+        embed_word planted = sentinel_count;
         const OriorFieldProjection undersize = {near_same_in_field, chain,   length, ranks, class_of, members, place,
                                                 length - 1u,        &planted};
 
@@ -253,7 +253,7 @@ static int check_projection_closes(void)
 
     // The exact predicate on the same field must NOT collapse, or the check above would pass for
     // the wrong reason: a projection that always returned one class would satisfy it.
-    size_t exact_classes = 0u;
+    embed_word exact_classes = 0u;
     const OriorFieldProjection strict = {sample_same_in_field, chain, length, ranks, class_of, members, place, length,
                                          &exact_classes};
 
@@ -319,7 +319,7 @@ static int check_any_type_agrees(void)
     }
 
     int failed = 0;
-    const size_t length = 16384u;
+    const embed_word length = 16384u;
     embed_u8 *const corpus =
         (embed_u8 *)platform_cell_taken(length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (corpus == NULL)
@@ -337,7 +337,7 @@ static int check_any_type_agrees(void)
     embed_u8 needle[24];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 2048u, .bytes = sizeof(needle));
 
-    const size_t alignments = (length - sizeof(needle)) + 1u;
+    const embed_word alignments = (length - sizeof(needle)) + 1u;
     embed_u8 *const survivors =
         (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survivors == NULL)
@@ -352,8 +352,8 @@ static int check_any_type_agrees(void)
         return 1;
     }
 
-    size_t by_bytes[ORIOR_STEER_ANCHORS];
-    const size_t placed_bytes = ORIOR_STEER_CALL(
+    embed_word by_bytes[ORIOR_STEER_ANCHORS];
+    const embed_word placed_bytes = ORIOR_STEER_CALL(
         orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = by_bytes,
         .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = length, .needle = needle,
         .needle_len = sizeof(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
@@ -361,8 +361,8 @@ static int check_any_type_agrees(void)
     const ByteField byte_field = {corpus, needle};
     const OriorField as_any = {byte_same_at, &byte_field, alignments, sizeof(needle)};
 
-    size_t by_oracle[ORIOR_STEER_ANCHORS];
-    const size_t placed_oracle =
+    embed_word by_oracle[ORIOR_STEER_ANCHORS];
+    const embed_word placed_oracle =
         ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
                          .offsets = by_oracle, .count = ORIOR_STEER_ANCHORS, .survivors = survivors,
                          .survivors_length = alignments, .sample_stride = 1u, .any = &as_any);
@@ -383,8 +383,8 @@ static int check_any_type_agrees(void)
     }
     else
     {
-        size_t differing = 0u;
-        for (size_t index = 0u; index < placed_bytes; index += 1u)
+        embed_word differing = 0u;
+        for (embed_word index = 0u; index < placed_bytes; index += 1u)
         {
             if (by_bytes[index] != by_oracle[index])
             {
@@ -408,7 +408,7 @@ static int check_any_type_agrees(void)
     }
 
     // A field no byte engine can read. Projected to ranks it becomes one that every byte engine can.
-    const size_t sample_len = 4096u;
+    const embed_word sample_len = 4096u;
     embed_u32 *const samples = (embed_u32 *)platform_cell_taken(
         sample_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (samples == NULL)
@@ -425,7 +425,7 @@ static int check_any_type_agrees(void)
     }
 
     embed_u64 state = 0x5EEDu;
-    for (size_t at = 0u; at < sample_len; at += 1u)
+    for (embed_word at = 0u; at < sample_len; at += 1u)
     {
         state = (state * 6364136223846793005ULL) + 1442695040888963407ULL;
 
@@ -461,18 +461,18 @@ static int check_any_type_agrees(void)
     embed_u32 sample_needle[8];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sample_needle, .src = samples + 1024u, .bytes = sizeof(sample_needle));
 
-    const size_t sample_needle_len = sizeof(sample_needle) / sizeof(sample_needle[0]);
-    const size_t sample_alignments = (sample_len - sample_needle_len) + 1u;
+    const embed_word sample_needle_len = sizeof(sample_needle) / sizeof(sample_needle[0]);
+    const embed_word sample_alignments = (sample_len - sample_needle_len) + 1u;
 
     const SampleField sample_field = {samples, sample_needle};
     const OriorField sample_any = {sample_same_at, &sample_field, sample_alignments, sample_needle_len};
 
     // The true count, taken through the oracle alone with no projection and no probes. This is what
     // the projected engine is graded against.
-    size_t truth = 0u;
-    for (size_t at = 0u; at < sample_alignments; at += 1u)
+    embed_word truth = 0u;
+    for (embed_word at = 0u; at < sample_alignments; at += 1u)
     {
-        size_t agreed = 0u;
+        embed_word agreed = 0u;
         while (agreed < sample_needle_len)
         {
             if (sample_same_at(&sample_field, at + agreed, agreed) == 0)
@@ -495,7 +495,7 @@ static int check_any_type_agrees(void)
         sample_len * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u32 *const place = (embed_u32 *)platform_cell_taken(sample_len * sizeof(embed_u32),
                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    size_t classes = 0u;
+    embed_word classes = 0u;
     if ((ranks == NULL) || (class_of == NULL) || (members == NULL) || (place == NULL))
     {
         {
@@ -530,14 +530,14 @@ static int check_any_type_agrees(void)
     else
     {
         embed_u8 rank_needle[8];
-        for (size_t at = 0u; at < sample_needle_len; at += 1u)
+        for (embed_word at = 0u; at < sample_needle_len; at += 1u)
         {
             rank_needle[at] = ranks[1024u + at];
         }
 
         // The projected field run on the ordinary byte engine, the whole point: a 32 bit
         // alphabet reaching the same loop bytes use, AVX2 scan included.
-        const size_t projected = orior_naive(ranks, sample_len, rank_needle, sample_needle_len);
+        const embed_word projected = orior_naive(ranks, sample_len, rank_needle, sample_needle_len);
 
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -668,7 +668,7 @@ int program_main(int argc, char **argv)
      * period, and its correlations between positions are real and not planted. The license
      * text is tracked in this repository. The grader needs no network and no dataset fetch and
      * runs from a fresh clone. */
-    size_t natural_len = 0u;
+    embed_word natural_len = 0u;
     embed_u8 *natural = read_whole_file(ORIOR_SOURCE_ROOT "/LICENSES/AGPL-3.0-or-later.txt", &natural_len);
     if (natural != NULL)
     {

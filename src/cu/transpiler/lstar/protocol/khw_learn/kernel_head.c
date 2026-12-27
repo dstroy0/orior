@@ -34,13 +34,13 @@ void khw_place_read(const unsigned char *text, unsigned int place, unsigned long
     *high = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = at + 8u, .width = MMGR_ENDIAN_64);
 }
 
-void khw_path_beside(const char *machine_path, const char *extension, char *path, size_t room)
+void khw_path_beside(const char *machine_path, const char *extension, char *path, embed_word room)
 {
-    const size_t whole =
+    const embed_word whole =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = machine_path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const int named = (whole > 4u) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = machine_path + whole - 4u,
-                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".khw",
-                                                  .ci = EMBED_FALSE));
+    const int named =
+        (whole > 4u) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = machine_path + whole - 4u,
+                                    .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".khw", .ci = EMBED_FALSE));
     VerbaLinea buffer_line = mmgr_line_over(path, room);
     mmgr_line_put_max(&buffer_line, machine_path, whole - (named ? 4u : 0u));
     mmgr_line_put(&buffer_line, extension);

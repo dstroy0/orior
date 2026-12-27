@@ -47,9 +47,9 @@ typedef struct
     int open;
     int fresh;
     unsigned int version;
-    size_t file_bytes;
-    size_t at;
-    size_t end;
+    embed_word file_bytes;
+    embed_word at;
+    embed_word end;
     unsigned char bytes[LINUX_GCOV_FILE_BYTES];
 } LinuxGcovCtx;
 
@@ -58,12 +58,12 @@ static LinuxGcovCtx s_gcov = {.descriptor = -1};
 // `text` written to the error stream whole, then the file's path and a line end
 static void linux_gcov_said(const char *text)
 {
-    size_t length = 0u;
+    embed_word length = 0u;
     while (text[length] != '\0')
     {
         length += 1u;
     }
-    size_t path_length = 0u;
+    embed_word path_length = 0u;
     while (s_gcov.path[path_length] != '\0')
     {
         path_length += 1u;
@@ -75,7 +75,7 @@ static void linux_gcov_said(const char *text)
 }
 
 // `count` bytes put at the place of the file's bytes, which grows the file's end past them. 0 where they do not fit
-static int linux_gcov_put(const void *bytes, size_t count)
+static int linux_gcov_put(const void *bytes, embed_word count)
 {
     if (count > (LINUX_GCOV_FILE_BYTES - s_gcov.at))
     {
@@ -83,7 +83,7 @@ static int linux_gcov_put(const void *bytes, size_t count)
     }
     // Explicit cast reads the bytes to put as bytes
     const unsigned char *const from = (const unsigned char *)bytes;
-    for (size_t step = 0u; step < count; step += 1u)
+    for (embed_word step = 0u; step < count; step += 1u)
     {
         s_gcov.bytes[s_gcov.at + step] = from[step];
     }
@@ -124,7 +124,7 @@ static uint32_t linux_gcov_got_32(void)
     uint32_t value = 0u;
     // Explicit cast writes the word as the bytes that the file holds
     unsigned char *const to = (unsigned char *)&value;
-    for (size_t step = 0u; step < sizeof(value); step += 1u)
+    for (embed_word step = 0u; step < sizeof(value); step += 1u)
     {
         to[step] = s_gcov.bytes[s_gcov.at + step];
     }
@@ -143,7 +143,7 @@ static uint64_t linux_gcov_got_64(void)
 // there already is no fault
 static void linux_gcov_folders_made(void)
 {
-    for (size_t at = 1u; s_gcov.path[at] != '\0'; at += 1u)
+    for (embed_word at = 1u; s_gcov.path[at] != '\0'; at += 1u)
     {
         if (s_gcov.path[at] == '/')
         {
@@ -184,8 +184,8 @@ static int linux_gcov_read(void)
         return 0;
     }
     // Explicit cast takes the size of the file, which the room bounds
-    s_gcov.file_bytes = (size_t)size;
-    size_t got = 0u;
+    s_gcov.file_bytes = (embed_word)size;
+    embed_word got = 0u;
     while (got < s_gcov.file_bytes)
     {
         const kernel_ssize read =
@@ -195,7 +195,7 @@ static int linux_gcov_read(void)
             return 0;
         }
         // Explicit cast takes the count of a read that gave bytes
-        got += (size_t)read;
+        got += (embed_word)read;
     }
     return 1;
 }
@@ -213,7 +213,7 @@ void llvm_gcda_start_file(const char *orig_filename, uint32_t version, uint32_t 
     s_gcov.at = 0u;
     s_gcov.end = 0u;
     s_gcov.file_bytes = 0u;
-    size_t length = 0u;
+    embed_word length = 0u;
     while ((orig_filename[length] != '\0') && (length + 1u < sizeof(s_gcov.path)))
     {
         s_gcov.path[length] = orig_filename[length];
@@ -279,7 +279,7 @@ void llvm_gcda_emit_arcs(uint32_t num_counters, uint64_t *counters)
     {
         return;
     }
-    const size_t before = s_gcov.at;
+    const embed_word before = s_gcov.at;
     uint32_t tag = linux_gcov_got_32();
     // the counts of the file at this place add to the counts of this process, where the file holds them in this shape
     int merged = 0;
@@ -313,7 +313,7 @@ void llvm_gcda_summary_info(void)
     {
         return;
     }
-    const size_t before = s_gcov.at;
+    const embed_word before = s_gcov.at;
     const uint32_t summary = (s_gcov.version >= 90u) ? LINUX_GCOV_TAG_OBJECT_SUMMARY : LINUX_GCOV_TAG_PROGRAM_SUMMARY;
     // A process writes each file once, at its end, and so it adds one run to the runs of the file
     uint32_t runs = 1u;
@@ -372,7 +372,7 @@ void llvm_gcda_end_file(void)
         linux_gcov_put_32(0u);
         linux_gcov_put_32(0u);
     }
-    size_t written = 0u;
+    embed_word written = 0u;
     while (s_gcov.open && (written < s_gcov.at))
     {
         const kernel_ssize wrote =
@@ -385,7 +385,7 @@ void llvm_gcda_end_file(void)
         else
         {
             // Explicit cast takes the count of a write that put bytes
-            written += (size_t)wrote;
+            written += (embed_word)wrote;
         }
     }
     if (s_gcov.open)

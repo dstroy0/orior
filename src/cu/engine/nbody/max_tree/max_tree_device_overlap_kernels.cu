@@ -29,9 +29,9 @@ PLATFORM_DEVICE_KERNEL(max_tree_overlap_threshold_kernel, const unsigned int *va
         return;
     }
     const unsigned int code = place + 1u;
-    const unsigned int ranges = max_tree_row_below(&values[(size_t)code * ENGINE_RESIDUAL_LIMBS], value) ^ 1u;
-    const unsigned int under =
-        (unsigned int)(code == 1u) | max_tree_row_below(&values[(size_t)(code - 1u) * ENGINE_RESIDUAL_LIMBS], value);
+    const unsigned int ranges = max_tree_row_below(&values[(embed_word)code * ENGINE_RESIDUAL_LIMBS], value) ^ 1u;
+    const unsigned int under = (unsigned int)(code == 1u) |
+                               max_tree_row_below(&values[(embed_word)(code - 1u) * ENGINE_RESIDUAL_LIMBS], value);
     if ((ranges & under) != 0u)
     {
         atomicMin(threshold, code);
@@ -198,8 +198,8 @@ PLATFORM_DEVICE_KERNEL(max_tree_overlap_link_kernel, const unsigned int *probe_l
     {
         return;
     }
-    const unsigned int one = earlier[probe_links[(size_t)link * 2u]].root;
-    const unsigned int other = later[probe_links[((size_t)link * 2u) + 1u]].root;
+    const unsigned int one = earlier[probe_links[(embed_word)link * 2u]].root;
+    const unsigned int other = later[probe_links[((embed_word)link * 2u) + 1u]].root;
     const unsigned int both = (unsigned int)((one != MAX_TREE_ABSENT) && (other != MAX_TREE_ABSENT));
     links_present[link] =
         (unsigned char)(both & max_tree_overlap_valid(sorted, count, ((unsigned long long)one << 32u) | other));

@@ -205,18 +205,18 @@ void digest_for_nonce(const Job &job, Source source, embed_u32 nonce, unsigned c
  *       rewritten. It includes the spread over the range that the signal actually uses. Without the
  *       spread, a quiet signal falls into a few levels, and meets a loud one that does not.
  */
-size_t envelope(const unsigned char *samples, size_t count, size_t block, unsigned char *out)
+embed_word envelope(const unsigned char *samples, embed_word count, embed_word block, unsigned char *out)
 {
-    size_t made = 0u;
+    embed_word made = 0u;
     if (count < block)
     {
         return made;
     }
 
-    for (size_t start = 0u; (start + block) <= count; start += block)
+    for (embed_word start = 0u; (start + block) <= count; start += block)
     {
         double total = 0.0;
-        for (size_t at = start; at < (start + block); at += 1u)
+        for (embed_word at = start; at < (start + block); at += 1u)
         {
             const double offset = (double)samples[at] - (double)MIDPOINT;
             total += offset * offset;
@@ -227,7 +227,7 @@ size_t envelope(const unsigned char *samples, size_t count, size_t block, unsign
 
     unsigned char low = 255u;
     unsigned char high = 0u;
-    for (size_t at = 0u; at < made; at += 1u)
+    for (embed_word at = 0u; at < made; at += 1u)
     {
         low = (out[at] < low) ? out[at] : low;
         high = (out[at] > high) ? out[at] : high;
@@ -236,7 +236,7 @@ size_t envelope(const unsigned char *samples, size_t count, size_t block, unsign
     {
         return made;
     }
-    for (size_t at = 0u; at < made; at += 1u)
+    for (embed_word at = 0u; at < made; at += 1u)
     {
         out[at] = (unsigned char)(1 + (int)(254.0 * ((double)out[at] - (double)low) / ((double)high - (double)low)));
     }
@@ -253,11 +253,11 @@ size_t envelope(const unsigned char *samples, size_t count, size_t block, unsign
  *       dependency into a tree that has none, and the transform is forty lines. The bench checks it
  *       against a signal with a known answer, and does not trust it.
  */
-void fourier_transform(double *real, double *imaginary, size_t length)
+void fourier_transform(double *real, double *imaginary, embed_word length)
 {
-    for (size_t index = 1u, position = 0u; index < length; index += 1u)
+    for (embed_word index = 1u, position = 0u; index < length; index += 1u)
     {
-        size_t bit = length >> 1;
+        embed_word bit = length >> 1;
         for (; (position & bit) != 0u; bit >>= 1)
         {
             position ^= bit;
@@ -274,18 +274,18 @@ void fourier_transform(double *real, double *imaginary, size_t length)
         }
     }
 
-    for (size_t span = 2u; span <= length; span <<= 1)
+    for (embed_word span = 2u; span <= length; span <<= 1)
     {
         const double angle = -2.0 * 3.14159265358979323846 / (double)span;
         const double step_real = arith_cos(angle);
         const double step_imaginary = arith_sin(angle);
 
-        for (size_t base = 0u; base < length; base += span)
+        for (embed_word base = 0u; base < length; base += span)
         {
             double turn_real = 1.0;
             double turn_imaginary = 0.0;
 
-            for (size_t at = 0u; at < (span / 2u); at += 1u)
+            for (embed_word at = 0u; at < (span / 2u); at += 1u)
             {
                 const double upper_real =
                     real[base + at + (span / 2u)] * turn_real - imaginary[base + at + (span / 2u)] * turn_imaginary;
@@ -307,10 +307,10 @@ void fourier_transform(double *real, double *imaginary, size_t length)
 /** @brief What a spectrum reading reports back. */
 struct Peak
 {
-    double height;  /**< Largest bin, in multiples of the mean power. */
-    size_t bin;     /**< Which bin it sat in. */
-    double period;  /**< The period that bin matches, in samples. */
-    size_t counted; /**< How many bins the search examined. */
+    double height;      /**< Largest bin, in multiples of the mean power. */
+    embed_word bin;     /**< Which bin it sat in. */
+    double period;      /**< The period that bin matches, in samples. */
+    embed_word counted; /**< How many bins the search examined. */
 };
 
 /**
@@ -326,9 +326,9 @@ struct Peak
  *       power. Thus the largest of n of them sits near ln(n) times the mean. The height reads against
  *       that reference, and not against a threshold that anybody picked.
  */
-Peak spectrum_peak(const unsigned char *samples, size_t count, double *real, double *imaginary)
+Peak spectrum_peak(const unsigned char *samples, embed_word count, double *real, double *imaginary)
 {
-    size_t length = 1u;
+    embed_word length = 1u;
     while ((length * 2u) <= count)
     {
         length *= 2u;
@@ -337,13 +337,13 @@ Peak spectrum_peak(const unsigned char *samples, size_t count, double *real, dou
     EMBED_CALL(memor.set, MemoriaCfg, .dst = imaginary, .bytes = length * sizeof(double), .val = 0);
 
     double mean = 0.0;
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         mean += (double)samples[at];
     }
     mean /= (double)length;
 
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         real[at] = (double)samples[at] - mean;
     }
@@ -351,16 +351,16 @@ Peak spectrum_peak(const unsigned char *samples, size_t count, double *real, dou
     fourier_transform(real, imaginary, length);
 
     // Only the first half is independent, and bin zero is zero by construction after the center step.
-    const size_t usable = length / 2u;
+    const embed_word usable = length / 2u;
     double total = 0.0;
-    for (size_t bin = 1u; bin < usable; bin += 1u)
+    for (embed_word bin = 1u; bin < usable; bin += 1u)
     {
         total += (real[bin] * real[bin]) + (imaginary[bin] * imaginary[bin]);
     }
     const double average = total / (double)(usable - 1u);
 
     Peak peak = {0.0, 0u, 0.0, usable - 1u};
-    for (size_t bin = 1u; bin < usable; bin += 1u)
+    for (embed_word bin = 1u; bin < usable; bin += 1u)
     {
         const double power = ((real[bin] * real[bin]) + (imaginary[bin] * imaginary[bin])) / average;
         if (power > peak.height)
@@ -385,7 +385,7 @@ Peak spectrum_peak(const unsigned char *samples, size_t count, double *real, dou
  * @param[in] rate    Samples per second to claim.
  * @return            Nonzero on success.
  */
-int write_wav(const char *path, const unsigned char *samples, size_t count, embed_u32 rate)
+int write_wav(const char *path, const unsigned char *samples, embed_word count, embed_u32 rate)
 {
     const embed_u32 data_bytes = (embed_u32)count;
     const embed_u32 riff_bytes = 36u + data_bytes;
@@ -406,7 +406,7 @@ int write_wav(const char *path, const unsigned char *samples, size_t count, embe
         return 0;
     }
     // each field in the order of the format, its bytes in the order of this machine, little end first
-    VerbaLinea wave = mmgr_line_over(file, (size_t)(bytes + 1ULL));
+    VerbaLinea wave = mmgr_line_over(file, (embed_word)(bytes + 1ULL));
     (void)mmgr_line_put_n(&wave, "RIFF", 4u);
     (void)mmgr_line_put_n(&wave, (const char *)&riff_bytes, 4u);
     (void)mmgr_line_put_n(&wave, "WAVEfmt ", 8u);
@@ -450,7 +450,7 @@ int program_main(int argc, char **argv)
 
     const unsigned length_bits =
         (argc > 1) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1]) : 22u;
-    const size_t length = (size_t)1u << length_bits;
+    const embed_word length = (embed_word)1u << length_bits;
 
     mmgr_line_put(platform_line_out(), "================================================================\n");
     mmgr_line_put(platform_line_out(), "  The digest heard against its own nonce\n");
@@ -500,7 +500,7 @@ int program_main(int argc, char **argv)
     // fall straight between its rungs. The comb reads 63,427 times the mean power at sample scale,
     // and 12.3 against an expected 12.5 at envelope 80: the same signal, reported as absent. Scale
     // and unit stay free until the answer is final.
-    const size_t ladder[12] = {1u, 2u, 4u, 8u, 16u, 32u, 64u, 128u, 256u, 1024u, 4096u, 16384u};
+    const embed_word ladder[12] = {1u, 2u, 4u, 8u, 16u, 32u, 64u, 128u, 256u, 1024u, 4096u, 16384u};
 
     mmgr_line_put(platform_line_out(),
                   "\n  Sweeping the unit over all 32 digest bytes and the scale over 12 blocks,\n");
@@ -540,10 +540,10 @@ int program_main(int argc, char **argv)
         (unsigned char *)platform_cell_taken(32ULL * length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const shaped_room =
         (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    double *const real = (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner,
-                                                       PLATFORM_TIER_TEMPORARY);
-    double *const imaginary = (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner,
-                                                            PLATFORM_TIER_TEMPORARY);
+    double *const real =
+        (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    double *const imaginary =
+        (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((tracks == nullptr) || (shaped_room == nullptr) || (real == nullptr) || (imaginary == nullptr))
     {
         {
@@ -562,7 +562,7 @@ int program_main(int argc, char **argv)
         const Source source = sources[which];
 
         // All thirty-two bytes come from one hash. Thus a sweep of the unit costs memory, and not work.
-        for (size_t at = 0u; at < length; at += 1u)
+        for (embed_word at = 0u; at < length; at += 1u)
         {
             unsigned char digest[32];
             digest_for_nonce(job, source, (embed_u32)at, digest);
@@ -574,7 +574,7 @@ int program_main(int argc, char **argv)
 
         double best_height = 0.0;
         unsigned best_byte = 0u;
-        size_t best_block = 0u;
+        embed_word best_block = 0u;
         double best_period = 0.0;
         double bins_examined = 0.0;
 
@@ -584,7 +584,7 @@ int program_main(int argc, char **argv)
             {
                 const unsigned char *const track = &tracks[byte * length];
                 const unsigned char *const shaped = (ladder[rung] == 1u) ? track : shaped_room;
-                const size_t shaped_count =
+                const embed_word shaped_count =
                     (ladder[rung] == 1u) ? length : envelope(track, length, ladder[rung], shaped_room);
                 if (shaped_count < 256u)
                 {
@@ -617,7 +617,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "\n");
 
         // Five seconds of the byte that the sweep settles on. Thus anyone can listen to the report.
-        const size_t heard = (size_t)SAMPLE_RATE * 5u;
+        const embed_word heard = (embed_word)SAMPLE_RATE * 5u;
         if (length >= heard)
         {
             // The bench runs from the root of the tree. Thus the wav files go to build/bench, and not to

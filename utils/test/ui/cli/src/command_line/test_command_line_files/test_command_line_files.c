@@ -235,7 +235,7 @@ static const MinimumSecurityGuard *pool_guard(void)
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static void *temporary_counted(size_t size, const CellOwner *owner)
+static void *temporary_counted(embed_word size, const CellOwner *owner)
 {
     if ((owner == g_command_line_owner) && (s_grants != ~0u))
     {
@@ -263,8 +263,8 @@ static void json_write_given(const JsonTreeNodeOutCfg *args)
 }
 
 static const JsonTreeNodeOutNs s_test_json_out = {.json_write = json_write_given,
-                                                     .json_write_capacity = json_tree_json_write_capacity,
-                                                     .json_pretty_capacity = json_tree_json_pretty_capacity};
+                                                  .json_write_capacity = json_tree_json_write_capacity,
+                                                  .json_pretty_capacity = json_tree_json_pretty_capacity};
 
 // a path made full as the tree makes it, refused for a word that starts with !
 static int path_full_given(const QueryCapacityPathCtx *args)
@@ -280,8 +280,7 @@ static const CommandLineTextSizeNs s_test_text_size = {
 static const CommandLineNamedNs s_test_named = {.tree = tree_given};
 static const CliFormatNs s_test_format = {.language_get = language_given};
 static const CliRunFileNs s_test_run_file = {.quote = cli_run_file_quote, .line = run_line_given};
-static const RunnerNameNs s_test_runner_name = {
-    .bash = bash_given, .python = runner_python, .build = runner_build};
+static const RunnerNameNs s_test_runner_name = {.bash = bash_given, .python = runner_python, .build = runner_build};
 static const WordsErrMsgSettingsNs s_test_spawn = {.spawn_share = spawn_given};
 static const CliValidateNs s_test_validate = {.tool_for = tool_for_given};
 static const CliValidatePathNs s_test_validate_path = {.validate = validate_given};

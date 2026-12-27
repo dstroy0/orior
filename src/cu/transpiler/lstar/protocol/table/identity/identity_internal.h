@@ -94,9 +94,9 @@ struct IdentityLine
 
 // The `length` bytes of `from`, cut at a NUL where one comes earlier, as the whole of `to` of `room` bytes,
 // terminated. 1, or 0 where they do not fit, and `to` is then empty
-static inline int identity_name_set(char *to, size_t room, const char *from, size_t length)
+static inline int identity_name_set(char *to, embed_word room, const char *from, embed_word length)
 {
-    const size_t bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = from, .cap = length);
+    const embed_word bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = from, .cap = length);
     if (bytes >= room)
     {
         to[0] = '\0';
@@ -117,8 +117,9 @@ static inline int identity_name_set(char *to, size_t room, const char *from, siz
 // above 0 where `right` does. A text that the other begins with comes first
 static inline int identity_order_text(const char *left, const char *right)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t right_length =
+    const embed_word left_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word right_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int bytes = EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right,
                                  .bytes = (left_length < right_length) ? left_length : right_length);
@@ -182,8 +183,8 @@ static inline int identity_sorted(T *elements, unsigned long long count, const B
     }
     if (from != elements)
     {
-        // the elements are at max the pool's bytes, which a size_t counts
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = elements, .src = from, .bytes = (size_t)(count * sizeof(T)));
+        // the elements are at max the pool's bytes, which an embed_word counts
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = elements, .src = from, .bytes = (embed_word)(count * sizeof(T)));
     }
     platform_cell_released(spare, platform_place_g_program_owner);
     return 1;
@@ -311,18 +312,18 @@ static inline void identity_text_put(PlatformText *to, PlatformText *from)
     const char *const bytes = platform_text_bytes(from);
     if (bytes != NULL)
     {
-        (void)mmgr_line_put_n(&to->line, bytes, (size_t)size);
+        (void)mmgr_line_put_n(&to->line, bytes, (embed_word)size);
     }
 }
 
 // The bytes of `text` as the whole of `to` of `room` bytes, terminated, and the text given back. 1, or 0 where they
 // do not fit or the pool cannot meet the read, and `to` is then empty
-static inline int identity_text_copy_out(PlatformText *text, char *to, size_t room)
+static inline int identity_text_copy_out(PlatformText *text, char *to, embed_word room)
 {
     const unsigned long long size = platform_text_size(text);
     const char *const bytes = platform_text_bytes(text);
-    // a text that fits a record's name is far below what a size_t counts
-    const int retained = (bytes != NULL) && identity_name_set(to, room, bytes, (size_t)size);
+    // a text that fits a record's name is far below what an embed_word counts
+    const int retained = (bytes != NULL) && identity_name_set(to, room, bytes, (embed_word)size);
     to[0] = retained ? to[0] : '\0';
     platform_text_ended(text);
     return retained;
@@ -337,7 +338,7 @@ static inline void identity_replaced(PlatformText *text, const TablePattern *pat
     identity_text_begun(&replaced);
     const unsigned long long size = platform_text_size(text);
     const char *const bytes = platform_text_bytes(text);
-    table_replaced(pattern, (bytes != NULL) ? bytes : "", (size_t)size, replacement, &replaced);
+    table_replaced(pattern, (bytes != NULL) ? bytes : "", (embed_word)size, replacement, &replaced);
     platform_text_reset(text);
     identity_text_put(text, &replaced);
     platform_text_ended(&replaced);
@@ -346,7 +347,7 @@ static inline void identity_replaced(PlatformText *text, const TablePattern *pat
 // 1 where the bytes of `piece` are the terminated `text`
 static inline int identity_piece_is(CarrierPiece piece, const char *text)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (piece.length == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = piece.text, .other = text, .bytes = length) == 0);
 }
@@ -354,7 +355,7 @@ static inline int identity_piece_is(CarrierPiece piece, const char *text)
 // the order of two pieces as their bytes order, as identity_order_text orders two texts
 static inline int identity_piece_order(CarrierPiece left, CarrierPiece right)
 {
-    const size_t shorter = (left.length < right.length) ? left.length : right.length;
+    const embed_word shorter = (left.length < right.length) ? left.length : right.length;
     const int bytes = EMBED_CALL(memor.cmp, MemoriaCfg, .src = left.text, .other = right.text, .bytes = shorter);
     return (bytes != 0) ? bytes : ((left.length < right.length) ? -1 : ((left.length > right.length) ? 1 : 0));
 }
@@ -377,7 +378,7 @@ static inline int identity_has(const char *text, const char *needle)
 // no line past `*at`. A line
 // reads as std::getline reads it from a stream of text mode. On Windows that stream reads a carriage return before a
 // line feed as part of the line end
-static inline int identity_line_next(CarrierPiece text, size_t *at, CarrierPiece *line)
+static inline int identity_line_next(CarrierPiece text, embed_word *at, CarrierPiece *line)
 {
     if (!carrier_piece_next(text, '\n', at, line))
     {
@@ -396,11 +397,11 @@ static inline int identity_line_next(CarrierPiece text, size_t *at, CarrierPiece
 
 // The bytes of a file read whole as a stream of text mode reads them, in place, with the count into `size`. On
 // Windows that stream reads a carriage return before a line feed as the line feed alone
-static inline void identity_text_mode(char *text, size_t *size)
+static inline void identity_text_mode(char *text, embed_word *size)
 {
 #if defined(_WIN32)
-    size_t retained = 0u;
-    for (size_t at = 0u; at < *size; at += 1u)
+    embed_word retained = 0u;
+    for (embed_word at = 0u; at < *size; at += 1u)
     {
         const int dropped = (text[at] == '\r') && ((at + 1u) < *size) && (text[at + 1u] == '\n');
         if (!dropped)
@@ -429,7 +430,7 @@ static inline int identity_space(char character)
 
 // The next word of `text` from `*at` into `word`, and `*at` past it, as a stream's extraction reads a word: 0
 // where the text holds no word past `*at`
-static inline int identity_word_next(CarrierPiece text, size_t *at, CarrierPiece *word)
+static inline int identity_word_next(CarrierPiece text, embed_word *at, CarrierPiece *word)
 {
     *at += (*at < text.length) ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text.text[*at],
                                             .cap = text.length - *at, .other = IDENTITY_SPACES)
@@ -438,7 +439,7 @@ static inline int identity_word_next(CarrierPiece text, size_t *at, CarrierPiece
     {
         return 0;
     }
-    const size_t first = *at;
+    const embed_word first = *at;
     *at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text.text[*at], .cap = text.length - *at,
                       .other = IDENTITY_SPACES);
     word->text = &text.text[first];
@@ -511,8 +512,8 @@ static inline const Ruleset *identity_ruleset(void)
     {
         return NULL;
     }
-    // a path below IDENTITY_PATH_MAX_LEN bytes, which a size_t counts
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_path, .src = named, .bytes = (size_t)size);
+    // a path below IDENTITY_PATH_MAX_LEN bytes, which an embed_word counts
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_path, .src = named, .bytes = (embed_word)size);
     s_path[size] = '\0';
     CodeGenerator *const generator = code_generator(s_path);
     return (generator != NULL) ? generator->ruleset(1) : NULL;
@@ -695,8 +696,8 @@ static inline int identity_code_copied(IdentityCode *to, const IdentityCode *fro
     }
     if (count != 0ULL)
     {
-        // a code is at max the pool's bytes, which a size_t counts
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->cell, .src = from->cell, .bytes = (size_t)count);
+        // a code is at max the pool's bytes, which an embed_word counts
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->cell, .src = from->cell, .bytes = (embed_word)count);
     }
     return 1;
 }
@@ -733,12 +734,12 @@ static inline void host_answers_ended(HostAnswers *host)
 }
 
 // the answers of the chain whose number is the `length` bytes of `number`, or NULL where the host gives none
-static inline const HostCases *host_cases_of_bytes(const HostAnswers *host, const char *number, size_t length)
+static inline const HostCases *host_cases_of_bytes(const HostAnswers *host, const char *number, embed_word length)
 {
     const unsigned long long at = identity_lower(host->chain, host->count, [number, length](const HostCases &one) {
-        const size_t own =
+        const embed_word own =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one.number.text, .cap = sizeof(one.number.text));
-        const size_t shorter = (own < length) ? own : length;
+        const embed_word shorter = (own < length) ? own : length;
         const int bytes = EMBED_CALL(memor.cmp, MemoriaCfg, .src = one.number.text, .other = number, .bytes = shorter);
         return (bytes < 0) || ((bytes == 0) && (own < length));
     });
@@ -800,13 +801,13 @@ struct QueryRecords
 
 // The query whose key is the terminated `key` of `length` bytes, read into `into`, with its place into `place`. A place
 // from `sorted` on is a place in `stored`. 1, or 0 where the record holds none
-static inline int query_recorded(const QueryRecords *record, const char *key, size_t length, QueryRecorded *into,
+static inline int query_recorded(const QueryRecords *record, const char *key, embed_word length, QueryRecorded *into,
                                  unsigned long long *place)
 {
     const QueryRecorded *const records = record->records;
     const unsigned long long at = identity_lower(records, record->sorted, [key, length](const QueryRecorded &one) {
-        const size_t own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one.key, .cap = sizeof(one.key));
-        const size_t shorter = (own < length) ? own : length;
+        const embed_word own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one.key, .cap = sizeof(one.key));
+        const embed_word shorter = (own < length) ? own : length;
         const int bytes = EMBED_CALL(memor.cmp, MemoriaCfg, .src = one.key, .other = key, .bytes = shorter);
         return (bytes < 0) || ((bytes == 0) && (own < length));
     });
@@ -889,10 +890,10 @@ static inline int identity_order(const KqrIdentity &one, const KqrIdentity &othe
 // The latest blob of `name` in the run (qry_member.h), copied into a cell of the temporary tier, terminated, with its
 // bytes into `size`. NULL where no run's writer runs or the run contains none. The caller gives the cell back
 // [RETURNS OWNERSHIP]
-char *run_blob_read(const char *name, size_t *size);
+char *run_blob_read(const char *name, embed_word *size);
 // The file at `path` as the run stores it (qry_member_file): its latest blob, or the file where the run stores none,
 // copied as run_blob_read copies it. NULL where neither is there [RETURNS OWNERSHIP]
-char *run_file_read(const char *path, size_t *size);
+char *run_file_read(const char *path, embed_word *size);
 // `written` passed to the run's writer whole: as the current file at its path, or as a blob named by the path's
 // own name. 1, or 0 where no run's writer runs or the pass failed
 int run_closed(RunWritten *written);
@@ -1470,7 +1471,7 @@ struct CarrierChain
 {
     IdentityName number;
     char *text;
-    size_t length;
+    embed_word length;
     CarrierLinks links;
     long cases_defined;
     unsigned int registers;
@@ -1528,7 +1529,7 @@ struct FoundLink
 static inline CarrierPiece found_group(const FoundLink *link, unsigned int group, const char *text)
 {
     const RegexpSpan span = link->group[group];
-    const CarrierPiece piece = {&text[span.from], (span.set != 0) ? (size_t)(span.to - span.from) : 0u};
+    const CarrierPiece piece = {&text[span.from], (span.set != 0) ? (embed_word)(span.to - span.from) : 0u};
     return piece;
 }
 

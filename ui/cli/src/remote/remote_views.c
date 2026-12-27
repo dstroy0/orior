@@ -159,7 +159,7 @@ static int views_given(unsigned int kind, const char *path, const void *field, u
 // the path of the file whose view is under `key`, NULL where the key is no file's
 static const char *views_path_of(const char *key)
 {
-    const size_t head = sizeof(VIEW_KEY_HEAD) - 1u;
+    const embed_word head = sizeof(VIEW_KEY_HEAD) - 1u;
     return EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = key, .cap = PATH_MAX_LEN + head, .other = VIEW_KEY_HEAD,
                       .other_cap = head)
                ? key + head

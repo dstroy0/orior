@@ -125,7 +125,7 @@ int program_main(int argc, char **argv)
         } while (grundy_next(chosen, size, largest));
     }
     unsigned int *const masks = (unsigned int *)platform_cell_taken(
-        ((size_t)sets + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ((embed_word)sets + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (masks == NULL)
     {
         return sim_close(&results, "grundy period");
@@ -181,12 +181,12 @@ int program_main(int argc, char **argv)
              &results, !platform_device_filled(device.values, (unsigned char)(0), ((series_max * whole) + 1ULL) * 4ULL),
              "values cleared");
     unsigned int *const host_index = (unsigned int *)platform_cell_taken(
-        (size_t)(lag_lanes * 2ULL * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)(lag_lanes * 2ULL * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const period = (unsigned int *)platform_cell_cleared(
         games + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const sums = (unsigned int *)platform_cell_taken(
-        (size_t)((series_max + 1ULL) * (GRUNDY_LAGS + 1ULL) * 2ULL * 4ULL), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const sums =
+        (unsigned int *)platform_cell_taken((embed_word)((series_max + 1ULL) * (GRUNDY_LAGS + 1ULL) * 2ULL * 4ULL),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // the Grundy sequence of every game and its exact period, on the record machine
     SubtractionGames heaps;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &heaps, .bytes = sizeof(heaps), .val = 0);
@@ -246,8 +246,9 @@ int program_main(int argc, char **argv)
     {
         seeds[draw] = draw;
     }
-    unsigned int *const orders = (unsigned int *)platform_cell_taken(
-        (size_t)(GRUNDY_DRAWS * whole * sizeof(unsigned int)), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const orders =
+        (unsigned int *)platform_cell_taken((embed_word)(GRUNDY_DRAWS * whole * sizeof(unsigned int)),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     TwisterSet twister;
     ok = ok && (orders != NULL) && twister_open(&results, &twister, seeds, GRUNDY_DRAWS) &&
          twister_shuffle(&results, &twister, GRUNDY_POSITIONS, orders);
@@ -307,18 +308,18 @@ int program_main(int argc, char **argv)
     }
     sim_check(&results, ok, "the gather writes every series and shuffle");
     // the lag sums of every series at lags 0 to 64
-    DetectorLagSums *const lag_sums = (DetectorLagSums *)platform_cell_cleared(
-        (size_t)(series * (GRUNDY_LAGS + 1ULL)), sizeof(DetectorLagSums), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    DetectorLagSums *const lag_sums =
+        (DetectorLagSums *)platform_cell_cleared((embed_word)(series * (GRUNDY_LAGS + 1ULL)), sizeof(DetectorLagSums),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (lag_sums != NULL);
     const DetectorSweep sweep = {&lag,        lag_steps,  device.values, series,     whole,
                                  GRUNDY_LAGS, host_index, device.index,  device.out, sums};
     ok = ok && detector_sweep(&results, &sweep, lag_sums);
     sim_check(&results, ok, "the lag program sweeps and sums every series on the device");
     // the detector at every window on every row in range, and its floor from the shuffles at the widest
-    DetectorReading *const readings = (DetectorReading *)platform_cell_cleared(
-        (size_t)games * GRUNDY_WINDOW_COUNT, sizeof(DetectorReading), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    DetectorReading *const readings =
+        (DetectorReading *)platform_cell_cleared((embed_word)games * GRUNDY_WINDOW_COUNT, sizeof(DetectorReading),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (readings != NULL);
     unsigned long long undecided = 0ULL;
     if (ok)

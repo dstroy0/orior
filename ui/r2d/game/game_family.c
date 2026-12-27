@@ -41,7 +41,7 @@ typedef struct
     unsigned int last;
     unsigned int lines;
     char *put;
-    size_t room;
+    embed_word room;
     GameReplace replace;
 } GameFamilyEntry;
 
@@ -95,8 +95,8 @@ static void family_measured(const EachTextLengthCfg *args)
         const Reddo2dPlacement *const placements = entry->args->game->placements;
         const unsigned int from = placements[entry->first].at;
         const unsigned int lines = placements[entry->last].line - placements[entry->first].line;
-        entry->room = (size_t)(family_end(args, family_start(args, from, lines)) - from) +
-                      ((size_t)entry->lines * (size_t)GAME_NEST_LINE_ADDED) + 1u;
+        entry->room = (embed_word)(family_end(args, family_start(args, from, lines)) - from) +
+                      ((embed_word)entry->lines * (embed_word)GAME_NEST_LINE_ADDED) + 1u;
     }
 }
 

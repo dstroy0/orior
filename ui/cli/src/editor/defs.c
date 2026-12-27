@@ -86,7 +86,7 @@ EMBED_INLINE int cli_skip(const DefsCtx *args)
         return 1;
     }
     // the line lies at or before its end
-    const size_t length = (size_t)(args->to - from);
+    const embed_word length = (embed_word)(args->to - from);
     return cellul.span(&(CatenaFinitaCfg){.src = from, .cap = length, .other = TEXT_WHITE}) == length;
 }
 

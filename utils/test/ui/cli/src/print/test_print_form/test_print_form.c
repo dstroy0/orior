@@ -33,8 +33,8 @@ static embed_atomic_u32 s_wakes;
 
 static void text_kept(char *out, unsigned long long capacity, const char *text, unsigned long long length)
 {
-    VerbaLinea line = {out, (size_t)capacity, 0ULL};
-    mmgr_line_put_n(&line, text, (size_t)length);
+    VerbaLinea line = {out, (embed_word)capacity, 0ULL};
+    mmgr_line_put_n(&line, text, (embed_word)length);
     (void)mmgr_line_finish(&line);
 }
 

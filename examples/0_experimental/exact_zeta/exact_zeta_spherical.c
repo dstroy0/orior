@@ -91,7 +91,7 @@ static void put(PlatformFile *handle, const OriorExactInteger *value)
     const embed_i64 count = (bits > 0) ? ((bits + 31) / 32) : 1;
     platform_file_write_items(&count, sizeof(embed_i64), 1u, handle);
     // The limb count is at least one, and within the width.
-    platform_file_write_items(value->limb, sizeof(embed_u32), (size_t)count, handle);
+    platform_file_write_items(value->limb, sizeof(embed_u32), (embed_word)count, handle);
     const embed_i64 sign = value->sign;
     platform_file_write_items(&sign, sizeof(embed_i64), 1u, handle);
 }
@@ -386,7 +386,7 @@ typedef struct
 {
     OriorExactInteger (
         *values)[3];    /**< Route one, route two, and the imaginary part of route two, at each lane [OWNS]. */
-    size_t lanes;       /**< How many lanes. */
+    embed_word lanes;   /**< How many lanes. */
     int host;           /**< Whether the host records equal those of the device. */
     char steps[64];     /**< The steps of the device. */
     embed_i64 r_count;  /**< How many values of r. */
@@ -407,7 +407,7 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
     run->r_count = (embed_i64)R_HIGH << r_bits;
     run->u_count = (embed_i64)1 << (u_bits - 1);
     const embed_i64 lanes = run->r_count * run->u_count;
-    run->lanes = (size_t)lanes;
+    run->lanes = (embed_word)lanes;
     ZetaRational u_high;
     ZetaRational r_high;
     rational_small(run->u_count - 1, (embed_i64)1 << u_bits, &u_high);
@@ -459,7 +459,7 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
         if (log != NULL)
         {
             static char text[4096];
-            const size_t length = platform_file_read_items(text, 1u, sizeof(text) - 1u, log);
+            const embed_word length = platform_file_read_items(text, 1u, sizeof(text) - 1u, log);
             platform_file_close(log);
             text[length] = '\0';
             {
@@ -479,12 +479,12 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
     }
     embed_i64 offsets[3];
     embed_i64 widths[3];
-    size_t place_count = 0u;
+    embed_word place_count = 0u;
     // The values last past this call until program_main gives them back. No call below the caller holds that life:
     // the persistent tier
     run->values = (OriorExactInteger(*)[3])spherical_memory(platform_cell_cleared(
         run->lanes + 1u, sizeof(OriorExactInteger[3]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    size_t row = 0u;
+    embed_word row = 0u;
     run->host = 0;
     run->steps[0] = '\0';
     static char line[65536];
@@ -543,7 +543,7 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
         // The row is the record of the lane: 32-bit words, least significant first.
         OriorExactInteger word;
         orior_exact_zero(&word);
-        size_t words = 0u;
+        embed_word words = 0u;
         char *cursor = line;
         while ((*cursor != '\0') && (words < ORIOR_EXACT_LIMBS))
         {
@@ -559,7 +559,7 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
             cursor = end;
         }
         word.sign = 0;
-        for (size_t at = 0u; at < words; at += 1u)
+        for (embed_word at = 0u; at < words; at += 1u)
         {
             if (word.limb[at] != 0u)
             {
@@ -567,7 +567,7 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
                 break;
             }
         }
-        for (size_t place = 0u; place < place_count; place += 1u)
+        for (embed_word place = 0u; place < place_count; place += 1u)
         {
             OriorExactInteger shifted;
             OriorExactInteger power;
@@ -663,7 +663,7 @@ int program_main(int argument_count, char **arguments)
     OriorExactInteger imaginary;
     orior_exact_zero(&apart);
     orior_exact_zero(&imaginary);
-    for (size_t lane_index = 0u; lane_index < run.lanes; lane_index += 1u)
+    for (embed_word lane_index = 0u; lane_index < run.lanes; lane_index += 1u)
     {
         OriorExactInteger gap;
         z_sub(&run.values[lane_index][0], &run.values[lane_index][1], &gap);

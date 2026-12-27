@@ -106,12 +106,13 @@ static const char s_structured[] = "static void walk_rows(const uint8_t *bytes, 
                                    "    return high | low;\n"
                                    "}\n";
 
-static size_t fill_from_text(embed_u8 *into, const char *text, size_t length)
+static embed_word fill_from_text(embed_u8 *into, const char *text, embed_word length)
 {
-    const size_t text_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t usable = (text_bytes < length) ? text_bytes : length;
+    const embed_word text_bytes =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word usable = (text_bytes < length) ? text_bytes : length;
 
-    for (size_t index = 0u; index < usable; index++)
+    for (embed_word index = 0u; index < usable; index++)
     {
         into[index] = (embed_u8)text[index];
     }
@@ -120,15 +121,15 @@ static size_t fill_from_text(embed_u8 *into, const char *text, size_t length)
 
 #define RECORD_BYTES 16u
 
-static size_t fill_periodic(embed_u8 *into, size_t length)
+static embed_word fill_periodic(embed_u8 *into, embed_word length)
 {
     static const char hex[] = "0123456789abcdef";
-    const size_t records = length / RECORD_BYTES;
+    const embed_word records = length / RECORD_BYTES;
 
-    for (size_t record = 0u; record < records; record++)
+    for (embed_word record = 0u; record < records; record++)
     {
         embed_u8 *const at = &into[record * RECORD_BYTES];
-        const size_t counter = record * 2654435761u;
+        const embed_word counter = record * 2654435761u;
 
         at[0] = (embed_u8)hex[(counter >> 12) & 0xFu];
         at[1] = (embed_u8)hex[(counter >> 8) & 0xFu];
@@ -148,11 +149,11 @@ static size_t fill_periodic(embed_u8 *into, size_t length)
     return records * RECORD_BYTES;
 }
 
-static void fill_uniform(embed_u8 *into, size_t length)
+static void fill_uniform(embed_u8 *into, embed_word length)
 {
     embed_u8 counter[8];
     embed_u8 digest[SHA256_BYTES];
-    size_t written = 0u;
+    embed_word written = 0u;
     embed_u64 block = 0u;
 
     while (written < length)
@@ -172,13 +173,13 @@ static void fill_uniform(embed_u8 *into, size_t length)
     }
 }
 
-static void histogram(const embed_u8 *corpus, size_t length, embed_u32 *counts)
+static void histogram(const embed_u8 *corpus, embed_word length, embed_u32 *counts)
 {
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
         counts[byte] = 0u;
     }
-    for (size_t index = 0u; index < length; index++)
+    for (embed_word index = 0u; index < length; index++)
     {
         counts[corpus[index]]++;
     }
@@ -265,12 +266,12 @@ static const char *policy_name(AnchorPolicy policy)
     }
 }
 
-static size_t cheapest_offset(const embed_u8 *needle, size_t length, size_t skip, AnchorPolicy policy)
+static embed_word cheapest_offset(const embed_u8 *needle, embed_word length, embed_word skip, AnchorPolicy policy)
 {
-    size_t best = length;
+    embed_word best = length;
     unsigned best_cost = 0xFFFFFFFFu;
 
-    for (size_t index = 0u; index < length; index++)
+    for (embed_word index = 0u; index < length; index++)
     {
         if (index == skip)
         {
@@ -288,18 +289,18 @@ static size_t cheapest_offset(const embed_u8 *needle, size_t length, size_t skip
     return best;
 }
 
-static embed_u32 candidates(const embed_u8 *corpus, size_t length, embed_u8 first, size_t first_at, embed_u8 second,
-                            size_t second_at, size_t needle_len)
+static embed_u32 candidates(const embed_u8 *corpus, embed_word length, embed_u8 first, embed_word first_at,
+                            embed_u8 second, embed_word second_at, embed_word needle_len)
 {
     embed_u32 surviving = 0u;
 
-    for (size_t start = 0u; (start + needle_len) <= length; start++)
+    for (embed_word start = 0u; (start + needle_len) <= length; start++)
     {
         if (corpus[start + first_at] != first)
         {
             continue;
         }
-        if ((second_at != (size_t)-1) && (corpus[start + second_at] != second))
+        if ((second_at != (embed_word)-1) && (corpus[start + second_at] != second))
         {
             continue;
         }
@@ -310,17 +311,17 @@ static embed_u32 candidates(const embed_u8 *corpus, size_t length, embed_u8 firs
 
 #define CASCADE_MAX 6u
 
-static unsigned pick_anchors(const embed_u8 *needle, size_t needle_len, AnchorPolicy policy, size_t *offsets,
+static unsigned pick_anchors(const embed_u8 *needle, embed_word needle_len, AnchorPolicy policy, embed_word *offsets,
                              unsigned count)
 {
     unsigned taken = 0u;
 
     while (taken < count)
     {
-        size_t best = needle_len;
+        embed_word best = needle_len;
         unsigned best_cost = 0xFFFFFFFFu;
 
-        for (size_t index = 0u; index < needle_len; index++)
+        for (embed_word index = 0u; index < needle_len; index++)
         {
             unsigned already = 0u;
 
@@ -354,12 +355,12 @@ static unsigned pick_anchors(const embed_u8 *needle, size_t needle_len, AnchorPo
     return taken;
 }
 
-static embed_u32 candidates_n(const embed_u8 *corpus, size_t length, const embed_u8 *needle, const size_t *offsets,
-                              unsigned count, size_t needle_len)
+static embed_u32 candidates_n(const embed_u8 *corpus, embed_word length, const embed_u8 *needle,
+                              const embed_word *offsets, unsigned count, embed_word needle_len)
 {
     embed_u32 surviving = 0u;
 
-    for (size_t start = 0u; (start + needle_len) <= length; start++)
+    for (embed_word start = 0u; (start + needle_len) <= length; start++)
     {
         unsigned matched = 0u;
 
@@ -375,7 +376,7 @@ static embed_u32 candidates_n(const embed_u8 *corpus, size_t length, const embed
     return surviving;
 }
 
-static void report_cascade(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len,
+static void report_cascade(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len,
                            AnchorPolicy policy)
 {
     if (needle_len >= (corpus_len / 4u))
@@ -387,7 +388,7 @@ static void report_cascade(const char *name, const embed_u8 *corpus, size_t corp
     histogram(corpus, corpus_len, counts);
     orior_field_census(corpus, corpus_len, &s_census);
 
-    const size_t step = (corpus_len - needle_len) / NEEDLE_SAMPLES;
+    const embed_word step = (corpus_len - needle_len) / NEEDLE_SAMPLES;
 
     for (unsigned count = 1u; count <= CASCADE_MAX; count++)
     {
@@ -396,10 +397,10 @@ static void report_cascade(const char *name, const embed_u8 *corpus, size_t corp
         double squares = 0.0;
         unsigned samples = 0u;
 
-        for (size_t sample = 0u; sample < NEEDLE_SAMPLES; sample++)
+        for (embed_word sample = 0u; sample < NEEDLE_SAMPLES; sample++)
         {
             const embed_u8 *const needle = &corpus[sample * step];
-            size_t offsets[CASCADE_MAX];
+            embed_word offsets[CASCADE_MAX];
             const unsigned taken = pick_anchors(needle, needle_len, policy, offsets, count);
 
             if (taken < count)
@@ -462,13 +463,13 @@ static void report_cascade(const char *name, const embed_u8 *corpus, size_t corp
     }
 }
 
-static embed_u32 error_occurrences(const embed_u8 *corpus, size_t length, const embed_u8 *needle, size_t needle_len,
-                                   const size_t *offsets, unsigned count, embed_u32 *found)
+static embed_u32 error_occurrences(const embed_u8 *corpus, embed_word length, const embed_u8 *needle,
+                                   embed_word needle_len, const embed_word *offsets, unsigned count, embed_u32 *found)
 {
     embed_u32 error = 0u;
     embed_u32 occurrences = 0u;
 
-    for (size_t start = 0u; (start + needle_len) <= length; start++)
+    for (embed_word start = 0u; (start + needle_len) <= length; start++)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &corpus[start], .other = needle, .bytes = needle_len) != 0)
         {
@@ -489,7 +490,7 @@ static embed_u32 error_occurrences(const embed_u8 *corpus, size_t length, const 
     return error;
 }
 
-static void report_invariant(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len,
+static void report_invariant(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len,
                              AnchorPolicy policy)
 {
     if ((needle_len == 0u) || (needle_len > corpus_len))
@@ -498,10 +499,10 @@ static void report_invariant(const char *name, const embed_u8 *corpus, size_t co
     }
     orior_field_census(corpus, corpus_len, &s_census);
 
-    const size_t positions = (corpus_len - needle_len) + 1u;
+    const embed_word positions = (corpus_len - needle_len) + 1u;
 
-    const size_t wanted = (needle_len > 128u) ? 8u : NEEDLE_SAMPLES;
-    const size_t step = (positions > wanted) ? (positions / wanted) : 1u;
+    const embed_word wanted = (needle_len > 128u) ? 8u : NEEDLE_SAMPLES;
+    const embed_word step = (positions > wanted) ? (positions / wanted) : 1u;
 
     for (unsigned count = 1u; count <= CASCADE_MAX; count++)
     {
@@ -509,10 +510,10 @@ static void report_invariant(const char *name, const embed_u8 *corpus, size_t co
         embed_u32 error = 0u;
         unsigned samples = 0u;
 
-        for (size_t at = 0u; at < positions; at += step)
+        for (embed_word at = 0u; at < positions; at += step)
         {
             const embed_u8 *const needle = &corpus[at];
-            size_t offsets[CASCADE_MAX];
+            embed_word offsets[CASCADE_MAX];
             const unsigned taken = pick_anchors(needle, needle_len, policy, offsets, count);
 
             if (taken < count)
@@ -553,8 +554,8 @@ static void report_invariant(const char *name, const embed_u8 *corpus, size_t co
     }
 }
 
-static void report(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len, size_t anchor_stride,
-                   AnchorPolicy policy)
+static void report(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len,
+                   embed_word anchor_stride, AnchorPolicy policy)
 {
     if (needle_len >= (corpus_len / 4u))
     {
@@ -571,16 +572,16 @@ static void report(const char *name, const embed_u8 *corpus, size_t corpus_len, 
     double predicted_total = 0.0;
     unsigned samples = 0u;
 
-    const size_t step = (corpus_len - needle_len) / NEEDLE_SAMPLES;
+    const embed_word step = (corpus_len - needle_len) / NEEDLE_SAMPLES;
 
-    for (size_t sample = 0u; sample < NEEDLE_SAMPLES; sample++)
+    for (embed_word sample = 0u; sample < NEEDLE_SAMPLES; sample++)
     {
-        const size_t at = sample * step;
+        const embed_word at = sample * step;
         const embed_u8 *const needle = &corpus[at];
 
-        const size_t first_at = cheapest_offset(needle, needle_len, needle_len, policy);
+        const embed_word first_at = cheapest_offset(needle, needle_len, needle_len, policy);
 
-        size_t second_at;
+        embed_word second_at;
 
         if (anchor_stride == 0u)
         {
@@ -600,7 +601,8 @@ static void report(const char *name, const embed_u8 *corpus, size_t corpus_len, 
             continue;
         }
 
-        const embed_u32 one = candidates(corpus, corpus_len, needle[first_at], first_at, 0u, (size_t)-1, needle_len);
+        const embed_u32 one =
+            candidates(corpus, corpus_len, needle[first_at], first_at, 0u, (embed_word)-1, needle_len);
         const embed_u32 two =
             candidates(corpus, corpus_len, needle[first_at], first_at, needle[second_at], second_at, needle_len);
 
@@ -667,7 +669,7 @@ static void report(const char *name, const embed_u8 *corpus, size_t corpus_len, 
     }
 }
 
-static void report_domain(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len)
+static void report_domain(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len)
 {
     embed_u32 counts[256];
     unsigned distinct = 0u;
@@ -757,7 +759,7 @@ static void report_domain(const char *name, const embed_u8 *corpus, size_t corpu
     }
 }
 
-static void report_refutation(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len,
+static void report_refutation(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len,
                               AnchorPolicy policy)
 {
     if (needle_len >= (corpus_len / 4u))
@@ -778,15 +780,15 @@ static void report_refutation(const char *name, const embed_u8 *corpus, size_t c
         collision += share * share;
     }
 
-    const size_t step = (corpus_len - needle_len) / NEEDLE_SAMPLES;
+    const embed_word step = (corpus_len - needle_len) / NEEDLE_SAMPLES;
     double refuted = 0.0;
     double observations = 0.0;
     unsigned samples = 0u;
 
-    for (size_t sample = 0u; sample < NEEDLE_SAMPLES; sample++)
+    for (embed_word sample = 0u; sample < NEEDLE_SAMPLES; sample++)
     {
         const embed_u8 *const needle = &corpus[sample * step];
-        const size_t anchor = cheapest_offset(needle, needle_len, needle_len, policy);
+        const embed_word anchor = cheapest_offset(needle, needle_len, needle_len, policy);
 
         if (anchor == needle_len)
         {
@@ -799,12 +801,12 @@ static void report_refutation(const char *name, const embed_u8 *corpus, size_t c
         {
             inside[byte] = 0u;
         }
-        for (size_t index = 0u; index < needle_len; index++)
+        for (embed_word index = 0u; index < needle_len; index++)
         {
             inside[needle[index]]++;
         }
 
-        for (size_t start = 0u; (start + needle_len) <= corpus_len; start++)
+        for (embed_word start = 0u; (start + needle_len) <= corpus_len; start++)
         {
             const embed_u8 seen = corpus[start + anchor];
 
@@ -849,9 +851,9 @@ static void report_refutation(const char *name, const embed_u8 *corpus, size_t c
 
 static embed_u32 s_width_counts[1u << WIDEST_SYMBOL];
 
-static void report_widths(const char *name, const embed_u8 *corpus, size_t corpus_len)
+static void report_widths(const char *name, const embed_u8 *corpus, embed_word corpus_len)
 {
-    const size_t total_bits = corpus_len * 8u;
+    const embed_word total_bits = corpus_len * 8u;
 
     for (unsigned width = 1u; width <= WIDEST_SYMBOL; width++)
     {
@@ -868,15 +870,15 @@ static void report_widths(const char *name, const embed_u8 *corpus, size_t corpu
             s_width_counts[value] = 0u;
         }
 
-        size_t drawn = 0u;
+        embed_word drawn = 0u;
 
-        for (size_t bit = 0u; (bit + width) <= total_bits; bit++)
+        for (embed_word bit = 0u; (bit + width) <= total_bits; bit++)
         {
             embed_u32 symbol = 0u;
 
             for (unsigned step = 0u; step < width; step++)
             {
-                const size_t at = bit + step;
+                const embed_word at = bit + step;
                 const unsigned corpus_bit = (corpus[at / 8u] >> (7u - (at % 8u))) & 1u;
 
                 symbol = (symbol << 1) | corpus_bit;
@@ -929,14 +931,14 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    const size_t english_len = fill_from_text(s_english_corpus, s_english, CORPUS_BYTES);
-    const size_t structured_len = fill_from_text(s_structured_corpus, s_structured, CORPUS_BYTES);
-    const size_t periodic_len = fill_periodic(s_periodic_corpus, CORPUS_BYTES);
+    const embed_word english_len = fill_from_text(s_english_corpus, s_english, CORPUS_BYTES);
+    const embed_word structured_len = fill_from_text(s_structured_corpus, s_structured, CORPUS_BYTES);
+    const embed_word periodic_len = fill_periodic(s_periodic_corpus, CORPUS_BYTES);
 
     fill_uniform(s_uniform_corpus, CORPUS_BYTES);
     fill_random_costs();
 
-    for (size_t index = 0u; index < CORPUS_BYTES; index++)
+    for (embed_word index = 0u; index < CORPUS_BYTES; index++)
     {
         s_flat_corpus[index] = (embed_u8)'A';
     }
@@ -991,19 +993,19 @@ int program_main(int argc, char **argv)
     report_widths("uniform", s_uniform_corpus, CORPUS_BYTES);
     report_widths("flat", s_flat_corpus, CORPUS_BYTES);
 
-    static const size_t lengths[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
+    static const embed_word lengths[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
 
-    static const size_t strides[] = {0u, 1u, 2u, 3u, 4u, 5u, 7u, 8u, 11u, 13u, 16u, 17u};
+    static const embed_word strides[] = {0u, 1u, 2u, 3u, 4u, 5u, 7u, 8u, 11u, 13u, 16u, 17u};
 
-    static const size_t limits[] = {1u, 2u, 3u, 4u, 16u, 64u, 256u, 1024u, CORPUS_BYTES};
+    static const embed_word limits[] = {1u, 2u, 3u, 4u, 16u, 64u, 256u, 1024u, CORPUS_BYTES};
 
-    for (size_t which_policy = 0u; which_policy < (sizeof policies / sizeof policies[0]); which_policy++)
+    for (embed_word which_policy = 0u; which_policy < (sizeof policies / sizeof policies[0]); which_policy++)
     {
         const AnchorPolicy policy = policies[which_policy];
 
-        for (size_t index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+        for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
         {
-            for (size_t which = 0u; which < (sizeof strides / sizeof strides[0]); which++)
+            for (embed_word which = 0u; which < (sizeof strides / sizeof strides[0]); which++)
             {
                 report("english", s_english_corpus, english_len, lengths[index], strides[which], policy);
                 report("structured", s_structured_corpus, structured_len, lengths[index], strides[which], policy);
@@ -1025,7 +1027,7 @@ int program_main(int argc, char **argv)
             report_refutation("flat", s_flat_corpus, CORPUS_BYTES, lengths[index], policy);
         }
 
-        for (size_t index = 0u; index < (sizeof limits / sizeof limits[0]); index++)
+        for (embed_word index = 0u; index < (sizeof limits / sizeof limits[0]); index++)
         {
             report_invariant("english", s_english_corpus, english_len, limits[index], policy);
             report_invariant("structured", s_structured_corpus, structured_len, limits[index], policy);

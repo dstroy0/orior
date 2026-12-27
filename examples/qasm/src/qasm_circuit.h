@@ -108,9 +108,9 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
     {
         const char *path; // named in every error, and read when text is NULL
         const char *text; // the program itself, or NULL to read path
-        size_t length;
+        embed_word length;
         char *reason; // path:line:column: why, on an error
-        size_t reason_capacity;
+        embed_word reason_capacity;
         EngineError *error;
     } QasmReadRequest;
 
@@ -151,11 +151,11 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
     unsigned long long qasm_device_bytes(const QasmCircuit *circuit);
 
     // the bitstring over the clbits in Qiskit's order, c[clbits - 1] first; capacity has room for clbits + 1
-    void qasm_bitstring(const QasmCircuit *circuit, unsigned long long outcome, char *text, size_t capacity);
+    void qasm_bitstring(const QasmCircuit *circuit, unsigned long long outcome, char *text, embed_word capacity);
 
     // units of 2^-(2 QASM_FRACTION_BITS) as a decimal with `places` digits after the point, truncated
     void qasm_units_decimal(const unsigned int units[QASM_WIDE_LIMBS], unsigned int places, char *text,
-                            size_t capacity);
+                            embed_word capacity);
 
     // the run as one tessera job on the current device; the request's bytes name it
     typedef struct QasmJob QasmJob;

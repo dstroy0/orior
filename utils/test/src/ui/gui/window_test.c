@@ -605,7 +605,7 @@ static void failed_save_checked(void)
 static unsigned long long cells_in_use(unsigned long long *owners)
 {
     unsigned long long in_use = 0ULL;
-    for (size_t at = 0u; (at < mmgr_owner_table_count) && (at < MMGR_CARCER_OWNERS); at += 1u)
+    for (embed_word at = 0u; (at < mmgr_owner_table_count) && (at < MMGR_CARCER_OWNERS); at += 1u)
     {
         const int logs_asks =
             cellul.eq(&(CatenaFinitaCfg){.src = mmgr_owner_table[at].name, .other = "comms", .cap = POOL_BYTES});
@@ -714,7 +714,7 @@ static void tiers_read(RoundTiers *tiers)
 {
     const SeriesCellularum *const series = platform_pool_series();
     tiers->persistent_end = mmgr_series_cellularum_persistent_end(series);
-    for (size_t region = 0u; region < MMGR_CARCER_REGION_COUNT; region += 1u)
+    for (embed_word region = 0u; region < MMGR_CARCER_REGION_COUNT; region += 1u)
     {
         tiers->depth[region] = mmgr_series_cellularum_region_depth(series, region);
     }
@@ -748,7 +748,7 @@ static void tiers_moved(const RoundTiers *rounds)
             engine_note_written(&engine_note);
         }
     }
-    for (size_t region = 0u; region < MMGR_CARCER_REGION_COUNT; region += 1u)
+    for (embed_word region = 0u; region < MMGR_CARCER_REGION_COUNT; region += 1u)
     {
         if (rounds[1].depth[region] != rounds[5].depth[region])
         {
@@ -843,7 +843,7 @@ static void cells_rounds_checked(void)
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
-        for (size_t at = 0u; (at < mmgr_owner_table_count) && (at < MMGR_CARCER_OWNERS); at += 1u)
+        for (embed_word at = 0u; (at < mmgr_owner_table_count) && (at < MMGR_CARCER_OWNERS); at += 1u)
         {
             if (s_round_owners[5][at] > s_round_owners[1][at])
             {
@@ -876,7 +876,7 @@ static void cells_rounds_checked(void)
     // An owner grew where it holds a whole cell more. The pool can move a cell into a run too short to split, and the
     // cell then keeps the rest of the run. That rest is less than a header and one step of the alignment
     unsigned long long grown = 0ULL;
-    for (size_t at = 0u; (at < mmgr_owner_table_count) && (at < MMGR_CARCER_OWNERS); at += 1u)
+    for (embed_word at = 0u; (at < mmgr_owner_table_count) && (at < MMGR_CARCER_OWNERS); at += 1u)
     {
         const unsigned long long second = s_round_owners[1][at];
         const unsigned long long sixth = s_round_owners[5][at];
@@ -1029,7 +1029,7 @@ static void edits_cells_checked(void)
         }
         last = cells_settled(owners_last);
     }
-    for (size_t at = 0u; (at < mmgr_owner_table_count) && (at < MMGR_CARCER_OWNERS); at += 1u)
+    for (embed_word at = 0u; (at < mmgr_owner_table_count) && (at < MMGR_CARCER_OWNERS); at += 1u)
     {
         if (owners_last[at] != owners_first[at])
         {
@@ -4061,7 +4061,7 @@ static void added_checked(void)
 // the line of its place among them, from its column 0 to its column 4, with the message `x`
 static void problems_reported(const char *path, unsigned int count)
 {
-    const size_t path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u;
+    const embed_word path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u;
     const unsigned long long path_at = SERVER_REPORT_ITEM_AT(count);
     const unsigned long long message_at = path_at + path_bytes;
     const CarcerMovableEntry *const report = g_platform_guard->movable_buf_alloc(message_at + 2u, g_servers_owner);

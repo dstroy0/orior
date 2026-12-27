@@ -46,7 +46,7 @@ PLATFORM_DEVICE_KERNEL(noise_neighbors_kernel, const unsigned short *lanes, unsi
          voxel += jump)
     {
         const unsigned long long place[NOISE_DETECTOR_AXES] = {voxel / (height * width), (voxel / width) % height,
-                                                       voxel % width};
+                                                               voxel % width};
         const unsigned long long extent[NOISE_DETECTOR_AXES] = {depth, height, width};
         const unsigned long long stride[NOISE_DETECTOR_AXES] = {height * width, width, 1ULL};
         for (unsigned int radius = 0u; radius < NOISE_NEIGHBOR_RADII; radius += 1u)
@@ -313,7 +313,7 @@ extern "C" long noise_neighbors_set(const NoiseSetRequest *request)
         platform_line_out_ended();
     }
     unsigned long long *const sums = (unsigned long long *)platform_cell_taken(
-        (size_t)NOISE_NEIGHBORS_CELLS * sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+        (embed_word)NOISE_NEIGHBORS_CELLS * sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
     ok = ok && NOISE_DETECTOR_CHECK(sums != NULL, &sums, error, ENGINE_ERROR_RESOURCE);
     const unsigned long long began = platform_epoch_microseconds();
     for (unsigned int sample = 0u; ok && (sample < request->count); sample += 1u)

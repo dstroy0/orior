@@ -484,7 +484,7 @@ static unsigned int diffview_note_rows(const DiffviewNote *note)
     while (at < length)
     {
         const char *const found =
-            (const char *)memor.chr(&(MemoriaCfg){.src = &body[at], .bytes = (size_t)(length - at), .val = '\n'});
+            (const char *)memor.chr(&(MemoriaCfg){.src = &body[at], .bytes = (embed_word)(length - at), .val = '\n'});
         if (found == NULL)
         {
             break;

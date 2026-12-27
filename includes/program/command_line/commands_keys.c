@@ -170,7 +170,7 @@ int commands_stroke_is(const CommandsCtx *args)
 // the bytes of the first stroke of `left` bytes at `text`, up to its space, all of them where no space comes
 unsigned long long commands_stroke_bytes(const char *text, unsigned long long left)
 {
-    const char *const space = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = (size_t)left, .byte = ' '});
+    const char *const space = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = (embed_word)left, .byte = ' '});
     // a space found lies inside the text
     return (space != NULL) ? (unsigned long long)(space - text) : left;
 }

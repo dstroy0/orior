@@ -76,15 +76,15 @@ int program_main(int argc, char **argv)
         most = (bytes > most) ? bytes : most;
     }
     int ok = sim_job_submit(&results, "noise_terms", 0, NULL, platform_cell_bytes(lane_bytes) + most);
-    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        (unsigned long long)((size_t)lane_bytes), (unsigned int)platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned short *const lanes =
+        (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lane_bytes),
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     ok = ok && (lanes != NULL) &&
-         sim_status_check(
-             &results,
-             !platform_device_room_taken((size_t)lane_bytes, platform_place_g_program_owner, 1, (void **)&device_lanes),
-             "lanes");
+         sim_status_check(&results,
+                          !platform_device_room_taken((embed_word)lane_bytes, platform_place_g_program_owner, 1,
+                                                      (void **)&device_lanes),
+                          "lanes");
     sim_check(&results, ok, "the scene's buffers");
     SimCamera camera;
 
@@ -176,7 +176,7 @@ int program_main(int argc, char **argv)
         const unsigned long long spent = engine_clock_microseconds() - began;
         const int copied =
             rendered &&
-            sim_status_check(&results, !platform_device_crossed_out(lanes, device_lanes, (size_t)lane_bytes),
+            sim_status_check(&results, !platform_device_crossed_out(lanes, device_lanes, (embed_word)lane_bytes),
                              "lanes read");
         if (copied)
         {
@@ -211,7 +211,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(&results.line, "  crosstalk read in the null\n");
         terms_camera(&camera);
         unsigned short *const drawn = (unsigned short *)platform_cell_taken(
-            (unsigned long long)((size_t)lane_bytes), (unsigned int)platform_place_g_program_owner,
+            (unsigned long long)((embed_word)lane_bytes), (unsigned int)platform_place_g_program_owner,
             PLATFORM_TIER_TEMPORARY);
         sim_check(&results, drawn != NULL, "the crosstalk copy");
         if ((drawn != NULL) && terms_render(&results, &scene, &camera, device_lanes, lanes, count))
@@ -221,7 +221,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(&results.line,
                           "  the null with each voxel taking 1/8 of each x neighbor's value after the draw"
                           "\n");
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = drawn, .src = lanes, .bytes = (size_t)lane_bytes);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = drawn, .src = lanes, .bytes = (embed_word)lane_bytes);
             terms_crosstalk_mix(lanes, drawn);
             terms_crosstalk(&results, lanes, TERMS_CROSSTALK_EIGHTHS);
         }
@@ -240,9 +240,9 @@ int program_main(int argc, char **argv)
         camera.pattern_range = 0ULL;
         camera.reset_square = TERMS_RESET_SQUARE;
         scene.background = 0ULL;
-        unsigned short *const bias = (unsigned short *)platform_cell_taken(
-            (unsigned long long)((size_t)lane_bytes), (unsigned int)platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
+        unsigned short *const bias = (unsigned short *)platform_cell_taken((unsigned long long)((embed_word)lane_bytes),
+                                                                           (unsigned int)platform_place_g_program_owner,
+                                                                           PLATFORM_TIER_TEMPORARY);
         sim_check(&results, bias != NULL, "the bias series");
         if ((bias != NULL) && terms_render(&results, &scene, &camera, device_lanes, bias, count))
         {

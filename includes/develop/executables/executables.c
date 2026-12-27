@@ -173,8 +173,8 @@ int executables_output(const ExecutablesNameCtx *args)
         const char *from = started ? args->run_result->err : why;
         const char *to = started ? (args->run_result->err + args->run_result->err_size) : (why + unstarted.at);
         // the message's white space at either end left off
-        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
-        to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
+        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(to - from), .other = TEXT_WHITE});
+        to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(to - from), .other = TEXT_WHITE});
         mmgr_line_put_n(err_msg, from, (unsigned long long)(to - from));
         return 0;
     }
@@ -220,8 +220,8 @@ EMBED_INLINE int cargo_target(const ExecutablesCtx *args)
         const char *from = started ? run_result->err : why;
         const char *to = started ? (run_result->err + run_result->err_size) : (why + unstarted.at);
         // the message's white space at either end left off
-        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
-        to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
+        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(to - from), .other = TEXT_WHITE});
+        to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(to - from), .other = TEXT_WHITE});
         mmgr_line_put(err_msg, command_line_message("executables.cargo-metadata"));
         mmgr_line_put_n(err_msg, from, (unsigned long long)(to - from));
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);

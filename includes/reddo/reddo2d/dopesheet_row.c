@@ -165,7 +165,7 @@ static void row_folder_put(const Reddo2dSkeleton *skeleton, unsigned int target,
     if (path != 0u)
     {
         (void)mmgr_line_put(out, ": ");
-        (void)mmgr_line_put_n(out, first, (size_t)path - 1u);
+        (void)mmgr_line_put_n(out, first, (embed_word)path - 1u);
     }
 }
 

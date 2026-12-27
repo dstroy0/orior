@@ -19,7 +19,7 @@
 #include "embed_types.h"
 
 // the bytes a text call reads at max where the text's own terminator ends it
-#define REGEXP_TEXT_CAP (~(size_t)0)
+#define REGEXP_TEXT_CAP (~(embed_word)0)
 
 EMBED_BEGIN_DECLS
 

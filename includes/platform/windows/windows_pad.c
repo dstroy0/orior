@@ -264,7 +264,7 @@ static void windows_pad_reports(const RAWHID *hid, unsigned int available, unsig
     }
     for (DWORD report = 0u; report < hid->dwCount; report += 1u)
     {
-        const PCHAR bytes = (PCHAR)hid->bRawData + ((size_t)report * hid->dwSizeHid);
+        const PCHAR bytes = (PCHAR)hid->bRawData + ((embed_word)report * hid->dwSizeHid);
         USAGE_AND_PAGE down[GAMEPAD_RAW_BUTTONS];
         ULONG down_count = GAMEPAD_RAW_BUTTONS;
         raw->buttons = 0u;

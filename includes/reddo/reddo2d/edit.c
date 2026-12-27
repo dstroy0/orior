@@ -347,12 +347,12 @@ int reddo2d_edit_written(const Reddo2dEditCfg *args)
         const char *const from = quoted ? value.text - 1 : value.text;
         const char *const to = value.text + value.length + (quoted ? 1u : 0u);
         // the text before the value is inside the statement, after the last place put
-        (void)mmgr_line_put_n(args->out, put, (size_t)(from - put));
+        (void)mmgr_line_put_n(args->out, put, (embed_word)(from - put));
         edit_key_put(args->out, args->values_read, key);
         put = to;
         left &= ~REDDO2D_EDIT_BIT(key);
     }
-    (void)mmgr_line_put_n(args->out, put, (size_t)(end - put));
+    (void)mmgr_line_put_n(args->out, put, (embed_word)(end - put));
     for (unsigned int key = 0u; key < EDIT_KEYS; key += 1u)
     {
         if ((left & REDDO2D_EDIT_BIT(key)) != 0u)

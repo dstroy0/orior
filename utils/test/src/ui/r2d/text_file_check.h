@@ -11,7 +11,7 @@
 // the most bytes of a text of a check
 #define TEXT_FILE_BYTES 4096u
 
-static size_t text_file_length(const char *text)
+static embed_word text_file_length(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = TEXT_FILE_BYTES);
 }

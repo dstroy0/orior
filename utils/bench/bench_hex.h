@@ -27,7 +27,7 @@
 typedef struct
 {
     embed_u8 at[BENCH_HEX_BYTES_MAX];
-    size_t count;
+    embed_word count;
 } BenchHexBytes;
 
 /**
@@ -67,7 +67,7 @@ static inline embed_u8 bench_hex_digit(const char *hex, char digit)
 static inline BenchHexBytes bench_hex_bytes(const char *hex)
 {
     BenchHexBytes bytes;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hex, .cap = ~(size_t)0);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hex, .cap = ~(embed_word)0);
     if ((length / 2u) > BENCH_HEX_BYTES_MAX)
     {
         {
@@ -83,7 +83,7 @@ static inline BenchHexBytes bench_hex_bytes(const char *hex)
         platform_process_ended(1);
     }
     bytes.count = length / 2u;
-    for (size_t at = 0u; at < bytes.count; at += 1u)
+    for (embed_word at = 0u; at < bytes.count; at += 1u)
     {
         // Explicit cast joins two digits, each below 16, to one byte
         bytes.at[at] = (embed_u8)((bench_hex_digit(hex, hex[2u * at]) << 4u) | bench_hex_digit(hex, hex[2u * at + 1u]));

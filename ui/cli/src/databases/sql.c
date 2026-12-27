@@ -272,7 +272,7 @@ int cli_sql_statement_at(const CliSqlTextCfg *args)
     const char *const to = args->text + ((at < args->length) ? at : args->length);
     from += ((from < to) && (from[0] == ';')) ? 1 : 0;
     // the place lies at or past the statement's end
-    const size_t between = (from < to) ? (size_t)(to - from) : 0u;
+    const embed_word between = (from < to) ? (embed_word)(to - from) : 0u;
     if (memor.chr(&(MemoriaCfg){.src = from, .bytes = between, .val = '\n'}) != NULL)
     {
         return 0;

@@ -54,7 +54,7 @@ static char s_text_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 // `file`'s lines joined, each ended by a newline, into s_text_bytes: s_text_bytes, or NULL where they did not fit
 static const char *joined(KrfFile *file)
 {
-    size_t written = 0u;
+    embed_word written = 0u;
     for (unsigned int at = 0u; at < file->lines; at += 1u)
     {
         written = verba_textus.put(&(VerbaTextusCfg){

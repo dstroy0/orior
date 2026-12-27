@@ -50,9 +50,9 @@ static int frame_matches(unsigned long long dropped, void *context)
     const unsigned long long retained = (from < query->kernel->count) ? (query->kernel->count - from) : 0ULL;
     if (platform_array_counted(&variant, retained) && (retained != 0ULL))
     {
-        // a kernel is at max the pool's bytes, which a size_t counts
+        // a kernel is at max the pool's bytes, which an embed_word counts
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = variant.cell, .src = (const unsigned char *)query->kernel->cell + from,
-                   .bytes = (size_t)retained);
+                   .bytes = (embed_word)retained);
     }
     const int alike = question_alike(&variant, query->reference, query->places, query->question, query->queries);
     platform_array_ended(&variant);
@@ -108,7 +108,7 @@ int identity_frame(const char *engine, const char *answers, const char *ksc, con
     identity_code_begun(&kernel, PLATFORM_TIER_TEMPORARY);
     if (platform_array_counted(&kernel, 16ULL * places) && (places != 0u))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kernel.cell, .src = code, .bytes = 16u * (size_t)places);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kernel.cell, .src = code, .bytes = 16u * (embed_word)places);
     }
     if (!run_channel_open(carrier, 60000000ULL))
     {

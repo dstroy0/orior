@@ -164,7 +164,7 @@ struct StickExpr
 static int s_stick_cut = 0;
 
 // a line over the terminated text in `text` of `room` bytes, which goes on after what the text holds
-static VerbaLinea stick_after(char *text, size_t room)
+static VerbaLinea stick_after(char *text, embed_word room)
 {
     VerbaLinea line = mmgr_line_over(text, room);
     line.at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = room);
@@ -179,34 +179,34 @@ static void stick_finished(VerbaLinea *line)
 }
 
 // `length` bytes of `from` put after what the `room` bytes at `to` hold
-static void stick_add_n(char *to, size_t room, const char *from, size_t length)
+static void stick_add_n(char *to, embed_word room, const char *from, embed_word length)
 {
     VerbaLinea line = stick_after(to, room);
     (void)mmgr_line_put_n(&line, from, length);
     stick_finished(&line);
 }
 
-static void stick_add(char *to, size_t room, const char *from)
+static void stick_add(char *to, embed_word room, const char *from)
 {
     stick_add_n(to, room, from,
                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = from, .cap = PLATFORM_TEXT_TO_TERMINATOR));
 }
 
 // `from` as the whole of `to`
-static void stick_set_n(char *to, size_t room, const char *from, size_t length)
+static void stick_set_n(char *to, embed_word room, const char *from, embed_word length)
 {
     to[0] = '\0';
     stick_add_n(to, room, from, length);
 }
 
-static void stick_set(char *to, size_t room, const char *from)
+static void stick_set(char *to, embed_word room, const char *from)
 {
     to[0] = '\0';
     stick_add(to, room, from);
 }
 
 // `number` in decimal put after what `to` holds
-static void stick_add_decimal(char *to, size_t room, unsigned long long number)
+static void stick_add_decimal(char *to, embed_word room, unsigned long long number)
 {
     VerbaLinea line = stick_after(to, room);
     mmgr_line_decimal(&line, number, 1u);
@@ -220,7 +220,7 @@ static void stick_add_decimal(char *to, size_t room, unsigned long long number)
 #define STICK_ADD_DECIMAL(to_, number_) stick_add_decimal((to_).text, sizeof((to_).text), number_)
 
 // the bytes the terminated `text` holds
-static size_t stick_length(const char *text)
+static embed_word stick_length(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
 }
@@ -233,7 +233,7 @@ static int stick_same(const char *left, const char *right)
 }
 
 // 1 where the `length` bytes at `text` are the terminated `other`
-static int stick_same_n(const char *text, size_t length, const char *other)
+static int stick_same_n(const char *text, embed_word length, const char *other)
 {
     return (stick_length(other) == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = other, .bytes = length) == 0);
@@ -250,36 +250,36 @@ static int stick_begins(const char *text, const char *prefix)
 // 1 where the terminated `text` ends with the terminated `suffix`
 static int stick_ends(const char *text, const char *suffix)
 {
-    const size_t length = stick_length(text);
-    const size_t size = stick_length(suffix);
+    const embed_word length = stick_length(text);
+    const embed_word size = stick_length(suffix);
     return (length >= size) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &text[length - size], .other = suffix, .bytes = size) == 0);
 }
 
 // the place of the terminated `needle` in the terminated `text` from `from`, or `none` where it is not there
-static size_t stick_place(const char *text, const char *needle, size_t from, size_t none)
+static embed_word stick_place(const char *text, const char *needle, embed_word from, embed_word none)
 {
     const char *const found =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &text[from], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = needle, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
     // a found needle lies at or past its search's start
-    return (found != NULL) ? (size_t)(found - text) : none;
+    return (found != NULL) ? (embed_word)(found - text) : none;
 }
 
 // 1 where the terminated `text` holds the terminated `needle`
 static int stick_has(const char *text, const char *needle)
 {
-    return stick_place(text, needle, 0u, (size_t)-1) != (size_t)-1;
+    return stick_place(text, needle, 0u, (embed_word)-1) != (embed_word)-1;
 }
 
 // the place of `character` in the terminated `text` from `from`, or `none` where it is not there
-static size_t stick_place_of(const char *text, char character, size_t from, size_t none)
+static embed_word stick_place_of(const char *text, char character, embed_word from, embed_word none)
 {
     // a byte of the text read as the unsigned byte the search takes
     const char *const found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[from],
                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (embed_u8)character);
     // a found byte lies at or past its search's start
-    return (found != NULL) ? (size_t)(found - text) : none;
+    return (found != NULL) ? (embed_word)(found - text) : none;
 }
 
 // the bytes of white space, and the bytes a name holds past its first: a character, a digit, `_` or `.`
@@ -287,13 +287,13 @@ static const char s_spaces[] = " \t\r\n";
 static const char s_name_bytes[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.";
 
 // the bytes at the start of the `cap` bytes at `text` that white space holds
-static size_t stick_spaces(const char *text, size_t cap)
+static embed_word stick_spaces(const char *text, embed_word cap)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = cap, .other = s_spaces);
 }
 
 // the bytes at the start of the `cap` bytes at `text` that hold no white space
-static size_t stick_unspaced(const char *text, size_t cap)
+static embed_word stick_unspaced(const char *text, embed_word cap)
 {
     return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = cap, .other = s_spaces);
 }
@@ -315,13 +315,13 @@ static int stick_opens_name(char character)
 }
 
 // the `length` bytes at `text` with every space, tab and line's end taken out, into `bare`
-static void stick_bare_n(const char *text, size_t length, StickExpr *bare)
+static void stick_bare_n(const char *text, embed_word length, StickExpr *bare)
 {
     VerbaLinea line = mmgr_line_over(bare->text, sizeof(bare->text));
-    size_t at = stick_spaces(text, length);
+    embed_word at = stick_spaces(text, length);
     while (at < length)
     {
-        const size_t run = stick_unspaced(&text[at], length - at);
+        const embed_word run = stick_unspaced(&text[at], length - at);
         (void)mmgr_line_put_n(&line, &text[at], run);
         at += run;
         at += stick_spaces(&text[at], length - at);
@@ -338,13 +338,13 @@ static StickExpr stick_bare(const char *text)
 
 // the `length` bytes at `text` with every run of white space cut to one space and none at either end, into `squeezed`
 // of `room` bytes. 1, or 0 where it passes the room
-static int stick_squeezed(const char *text, size_t length, char *squeezed, size_t room)
+static int stick_squeezed(const char *text, embed_word length, char *squeezed, embed_word room)
 {
     VerbaLinea line = mmgr_line_over(squeezed, room);
-    size_t at = stick_spaces(text, length);
+    embed_word at = stick_spaces(text, length);
     while (at < length)
     {
-        const size_t run = stick_unspaced(&text[at], length - at);
+        const embed_word run = stick_unspaced(&text[at], length - at);
         mmgr_line_put(&line, (line.at != 0u) ? " " : "");
         (void)mmgr_line_put_n(&line, &text[at], run);
         at += run;
@@ -364,9 +364,9 @@ static StickExpr stick_squeeze(const char *text)
 
 // The depth of parentheses and brackets over the `length` bytes at `text`, from `*depth` on, into `*depth`. The walk
 // jumps from bracket to bracket. 1, or 0 where the depth goes under 0
-static int stick_depth_walked(const char *text, size_t length, int *depth)
+static int stick_depth_walked(const char *text, embed_word length, int *depth)
 {
-    size_t at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = "()[]");
+    embed_word at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = "()[]");
     while (at < length)
     {
         *depth += ((text[at] == '(') || (text[at] == '[')) ? 1 : -1;
@@ -381,7 +381,7 @@ static int stick_depth_walked(const char *text, size_t length, int *depth)
 }
 
 // 1 where the `length` bytes at `text` are not empty and their parentheses and brackets close in order
-static int stick_balanced_n(const char *text, size_t length)
+static int stick_balanced_n(const char *text, embed_word length)
 {
     int depth = 0;
     return (length != 0u) && stick_depth_walked(text, length, &depth) && (depth == 0);
@@ -390,7 +390,7 @@ static int stick_balanced_n(const char *text, size_t length)
 // 1 where the terminated `text` is one parenthesis around a balanced inside, which the reader takes off
 static int stick_wrapped(const char *text)
 {
-    const size_t length = stick_length(text);
+    const embed_word length = stick_length(text);
     return (length > 2u) && (text[0] == '(') && (text[length - 1u] == ')') && stick_balanced_n(&text[1], length - 2u);
 }
 
@@ -502,8 +502,8 @@ static int stick_tokens(const char *expression, StickTokens *tokens)
 {
     static const char *const s_pairs[] = {"<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "++", "--"};
     tokens->count = 0u;
-    const size_t length = stick_length(expression);
-    size_t at = stick_spaces(expression, length);
+    const embed_word length = stick_length(expression);
+    embed_word at = stick_spaces(expression, length);
     while (at < length)
     {
         const char character = expression[at];
@@ -513,7 +513,7 @@ static int stick_tokens(const char *expression, StickTokens *tokens)
         }
         StickToken *const token = &tokens->token[tokens->count];
         tokens->count += 1u;
-        size_t end = at + 1u;
+        embed_word end = at + 1u;
         // a byte of the text read as the unsigned byte the class takes
         if ((EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (unsigned char)character) != 0) ||
             stick_opens_name(character))
@@ -617,20 +617,20 @@ static void stick_parameter_names_read(const Ruleset *rules)
     VerbaLinea error = mmgr_line_over(why, sizeof(why));
     (void)ruleset_text(rules->schema, rules->path, &read, &error);
     const char *const bytes = platform_text_bytes(&read);
-    // the text is at max what a size_t counts
-    const size_t size = (bytes != NULL) ? (size_t)platform_text_size(&read) : 0u;
-    size_t at = 0u;
+    // the text is at max what an embed_word counts
+    const embed_word size = (bytes != NULL) ? (embed_word)platform_text_size(&read) : 0u;
+    embed_word at = 0u;
     while (at < size)
     {
         // a line ends at its line's end, which lies past its start, or at the text's end
         const char *const ends =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[at], .cap = size - at, .byte = (embed_u8)'\n');
-        const size_t end = (ends != NULL) ? (size_t)(ends - bytes) : size;
+        const embed_word end = (ends != NULL) ? (embed_word)(ends - bytes) : size;
         // the words of the line, each at its first byte and its length
         const char *word[STICK_PLACEHOLDERS_MAX + 3u];
-        size_t length[STICK_PLACEHOLDERS_MAX + 3u];
+        embed_word length[STICK_PLACEHOLDERS_MAX + 3u];
         unsigned int words = 0u;
-        size_t cut = at + stick_spaces(&bytes[at], end - at);
+        embed_word cut = at + stick_spaces(&bytes[at], end - at);
         while ((cut < end) && (words < (STICK_PLACEHOLDERS_MAX + 3u)))
         {
             word[words] = &bytes[cut];
@@ -692,7 +692,7 @@ static int stick_scratch_none(void *context, const char *bank, VerbaLinea *name)
 static int stick_written(const Ruleset *rules, const char *name, const char *const *arguments, unsigned int count,
                          const RulesetNamedScratch *scratch, VerbaLinea *text)
 {
-    const size_t before = text->at;
+    const embed_word before = text->at;
     const int written = ruleset_form_written(rules, name, arguments, count, scratch, text) && (mmgr_line_ok(text) != 0);
     if (!written)
     {
@@ -704,7 +704,8 @@ static int stick_written(const Ruleset *rules, const char *name, const char *con
 // Form `name` of `rules` written into the `room` bytes at `text`, terminated, its scratch from `taken`. 1, or 0, and
 // the text empty, where the ruleset writes no such form or the text passes the room
 static int stick_written_into(const Ruleset *rules, const char *name, const char *const *arguments, unsigned int count,
-                              int (*taken)(void *context, const char *bank, VerbaLinea *name), char *text, size_t room)
+                              int (*taken)(void *context, const char *bank, VerbaLinea *name), char *text,
+                              embed_word room)
 {
     const RulesetNamedScratch scratch = {taken, NULL};
     VerbaLinea line = mmgr_line_over(text, room);
@@ -775,8 +776,8 @@ static void stick_parameter_bits(const Ruleset *sass, unsigned int form, unsigne
 static unsigned int stick_shift_of(unsigned int form)
 {
     const char *const name = s_form_names[form];
-    const size_t at = stick_place(name, "mul", 0u, (size_t)-1);
-    if (at == (size_t)-1)
+    const embed_word at = stick_place(name, "mul", 0u, (embed_word)-1);
+    if (at == (embed_word)-1)
     {
         return OPCODE_COUNT;
     }
@@ -911,13 +912,13 @@ static int stick_pattern_text_read(const Ruleset *rules)
              stick_form_patterned(rules, form) && (piece <= rules->forms[form].placeholder_count); piece += 1u)
         {
             const char *const text = rules->forms[form].pieces[piece];
-            const size_t length = stick_length(text);
+            const embed_word length = stick_length(text);
             StickPiece *const bare = &s_form_pieces[form][piece];
             bare->at = size;
-            size_t at = stick_spaces(text, length);
+            embed_word at = stick_spaces(text, length);
             while (at < length)
             {
-                const size_t run = stick_unspaced(&text[at], length - at);
+                const embed_word run = stick_unspaced(&text[at], length - at);
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_pattern_text[size], .src = &text[at], .bytes = run);
                 // the bytes of the pieces are far below 2^32
                 size += (unsigned int)run;
@@ -938,7 +939,7 @@ static unsigned int stick_own_cast(StickPiece piece)
     static const char *const s_own[] = {"(unsignedint)", "(unsignedlonglong)"};
     for (unsigned int own = 0u; own < 2u; own += 1u)
     {
-        const size_t size = stick_length(s_own[own]);
+        const embed_word size = stick_length(s_own[own]);
         if ((piece.length >= size) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &stick_piece_text(piece)[piece.length - size],
                         .other = s_own[own], .bytes = size) == 0))
@@ -1210,8 +1211,8 @@ static int s_spans_full = 0;
 // Each way the pieces of `pattern` from `piece` on match the `length` bytes of `text` from `at` on, each parameter
 // with a balanced span. Each match's spans, `bound` and the last, go onto s_spans. The answer is the count of the
 // matches, and a pattern of no parameters puts no spans for its match
-static unsigned int stick_match(const StickPattern *pattern, unsigned int piece, const char *text, size_t length,
-                                size_t at, StickSpan *bound)
+static unsigned int stick_match(const StickPattern *pattern, unsigned int piece, const char *text, embed_word length,
+                                embed_word at, StickSpan *bound)
 {
     const StickPiece own = s_pattern_pieces[pattern->piece_first + piece];
     if (((at + own.length) > length) ||
@@ -1242,7 +1243,7 @@ static unsigned int stick_match(const StickPattern *pattern, unsigned int piece,
     // Each end of a balanced span from `at`. The depth of brackets runs on with the span. Where it is 0 each byte ends
     // a span of its own, and where it is past 0 the walk jumps to the next bracket. A depth under 0 ends every span
     int depth = 0;
-    size_t end = at;
+    embed_word end = at;
     while (end < length)
     {
         if (depth != 0)
@@ -1546,11 +1547,12 @@ static int stick_reads_name(const char *text, const char *name)
     {
         return 0;
     }
-    const size_t length = stick_length(text);
-    const size_t size = stick_length(name);
-    for (size_t at = stick_place(text, name, 0u, length); at < length; at = stick_place(text, name, at + 1u, length))
+    const embed_word length = stick_length(text);
+    const embed_word size = stick_length(name);
+    for (embed_word at = stick_place(text, name, 0u, length); at < length;
+         at = stick_place(text, name, at + 1u, length))
     {
-        const size_t end = at + size;
+        const embed_word end = at + size;
         if (((at == 0u) || !stick_joins(text[at - 1u])) && ((end == length) || !stick_joins(text[end])))
         {
             return 1;
@@ -1584,7 +1586,7 @@ static StickWord stick_hex(unsigned long long number)
 // the group `group` of `match` over the terminated `text`, as a text of its own
 static StickExpr stick_group(const TableMatch *match, unsigned int group, const char *text)
 {
-    size_t length = 0u;
+    embed_word length = 0u;
     const char *const bytes = table_group(match, group, text, &length);
     StickExpr grouped;
     STICK_SET_N(grouped, bytes, length);
@@ -1614,10 +1616,10 @@ static StickWord stick_constant(const char *text)
     const StickExpr bank = stick_group(&found, 1u, bare.text);
     const StickExpr terms = stick_group(&found, 2u, bare.text);
     unsigned long long offset = 0ULL;
-    const size_t length = stick_length(terms.text);
-    for (size_t at = 0u; at < length;)
+    const embed_word length = stick_length(terms.text);
+    for (embed_word at = 0u; at < length;)
     {
-        const size_t plus = stick_place_of(terms.text, '+', at, length);
+        const embed_word plus = stick_place_of(terms.text, '+', at, length);
         StickExpr term;
         STICK_SET_N(term, &terms.text[at], plus - at);
         offset += EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = term.text, .end = NULL, .base = 0);
@@ -1778,12 +1780,12 @@ static int stick_line_pattern(const char *squeezed, TablePattern *pattern)
 {
     static char s_source[4u * STICK_EXPR_BYTES];
     VerbaLinea line = mmgr_line_over(s_source, sizeof(s_source));
-    const size_t length = stick_length(squeezed);
-    size_t at = 0u;
+    const embed_word length = stick_length(squeezed);
+    embed_word at = 0u;
     while (at < length)
     {
-        const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &squeezed[at], .cap = length - at,
-                                      .other = "\x01\x02\x03\x04\x05\x06\x07\x08\x09.^$|()[]{}*+?\\");
+        const embed_word run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &squeezed[at], .cap = length - at,
+                                          .other = "\x01\x02\x03\x04\x05\x06\x07\x08\x09.^$|()[]{}*+?\\");
         (void)mmgr_line_put_n(&line, &squeezed[at], run);
         at += run;
         if (at >= length)
@@ -1808,12 +1810,12 @@ static int stick_line_pattern(const char *squeezed, TablePattern *pattern)
 
 // The place of the one && or || that joins two flags outside every parenthesis of `bare`, into `joined`. 1, or 0 where
 // `bare` joins no two flags so, or more than two. The walk jumps from mark to mark
-static int stick_flags_joined(const char *bare, size_t *joined)
+static int stick_flags_joined(const char *bare, embed_word *joined)
 {
-    const size_t length = stick_length(bare);
+    const embed_word length = stick_length(bare);
     int depth = 0;
     int found = 0;
-    size_t at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = bare, .cap = length, .other = "()[]&|");
+    embed_word at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = bare, .cap = length, .other = "()[]&|");
     while ((at + 1u) < length)
     {
         const char character = bare[at];
@@ -1842,7 +1844,7 @@ static StickExpr stick_flags_exchanged(const char *bare)
 {
     StickExpr exchanged;
     exchanged.text[0] = '\0';
-    size_t joined = 0u;
+    embed_word joined = 0u;
     if (!stick_flags_joined(bare, &joined))
     {
         return exchanged;
@@ -1869,9 +1871,9 @@ static StickExpr stick_complement(const char *bare)
     }
     static const char *const s_pairs[][2] = {{"==", "!="}, {"!=", "=="}, {"<=", ">"},
                                              {">=", "<"},  {"<", ">="},  {">", "<="}};
-    const size_t length = stick_length(inner.text);
+    const embed_word length = stick_length(inner.text);
     int depth = 0;
-    size_t at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = inner.text, .cap = length, .other = "()[]<>=!");
+    embed_word at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = inner.text, .cap = length, .other = "()[]<>=!");
     while (at < length)
     {
         const char character = inner.text[at];
@@ -1904,12 +1906,13 @@ static StickExpr stick_complement(const char *bare)
 // that joins a name goes before it, and where `high` is 1 no `.hi` goes after it
 static unsigned int stick_named_count(const char *text, const char *name, int before, int high)
 {
-    const size_t length = stick_length(text);
-    const size_t size = stick_length(name);
+    const embed_word length = stick_length(text);
+    const embed_word size = stick_length(name);
     unsigned int count = 0u;
-    for (size_t at = stick_place(text, name, 0u, length); at < length; at = stick_place(text, name, at + 1u, length))
+    for (embed_word at = stick_place(text, name, 0u, length); at < length;
+         at = stick_place(text, name, at + 1u, length))
     {
-        const size_t end = at + size;
+        const embed_word end = at + size;
         // a byte of the text read as the unsigned byte the class takes
         const int digit_after = (end < length) && (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM,
                                                               .byte = (unsigned char)text[end]) != 0);
@@ -1995,10 +1998,10 @@ struct StickPin
 // the order of two terminated texts, as strcmp orders them: below 0, 0 or above 0
 static int stick_order_text(const char *left, const char *right)
 {
-    const size_t left_length = stick_length(left);
-    const size_t right_length = stick_length(right);
-    const size_t shorter = ((left_length < right_length) ? left_length : right_length) + 1u;
-    const size_t at = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = shorter, .other = right);
+    const embed_word left_length = stick_length(left);
+    const embed_word right_length = stick_length(right);
+    const embed_word shorter = ((left_length < right_length) ? left_length : right_length) + 1u;
+    const embed_word at = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = shorter, .other = right);
     if (at >= shorter)
     {
         return 0;
@@ -2061,22 +2064,22 @@ static int stick_sorted(void *elements, unsigned long long count, unsigned long 
     {
         return 0;
     }
-    // the elements of one cell are far below what a size_t counts
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = elements, .bytes = (size_t)size, .scratch = spare,
-                     .count = (size_t)count, .order = order);
+    // the elements of one cell are far below what an embed_word counts
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = elements, .bytes = (embed_word)size, .scratch = spare,
+                     .count = (embed_word)count, .order = order);
     platform_cell_released(spare, platform_place_g_program_owner);
     return 1;
 }
 
 // 1 where the `length` bytes at `text` at `at` are a name of the kernel, `%r` or `%w` and its number. The number goes
 // into `number`, and the end of the name into `end` where it is not NULL
-static int stick_name_at(const char *text, size_t length, size_t at, unsigned int *number, size_t *end)
+static int stick_name_at(const char *text, embed_word length, embed_word at, unsigned int *number, embed_word *end)
 {
     if (((at + 2u) >= length) || (text[at] != '%') || ((text[at + 1u] != 'r') && (text[at + 1u] != 'w')))
     {
         return 0;
     }
-    const size_t digits =
+    const embed_word digits =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[at + 2u], .cap = length - at - 2u, .other = "0123456789");
     if (digits == 0u)
     {
@@ -2172,10 +2175,10 @@ static unsigned int stick_released_at(const unsigned int *retained_at, unsigned 
 
 // 1 where the `length` bytes at `line` name the fixed register `binding`: no character, digit or `_` before it, and no
 // digit after it
-static int stick_fixed_named(const char *line, size_t length, const char *binding)
+static int stick_fixed_named(const char *line, embed_word length, const char *binding)
 {
-    const size_t size = stick_length(binding);
-    for (size_t at = 0u; (at + size) <= length;)
+    const embed_word size = stick_length(binding);
+    for (embed_word at = 0u; (at + size) <= length;)
     {
         const char *const found =
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &line[at], .cap = length - at, .other = binding,
@@ -2185,8 +2188,8 @@ static int stick_fixed_named(const char *line, size_t length, const char *bindin
             return 0;
         }
         // a found needle lies at or past its search's start
-        const size_t place = (size_t)(found - line);
-        const size_t end = place + size;
+        const embed_word place = (embed_word)(found - line);
+        const embed_word end = place + size;
         // each byte read as the unsigned byte the class takes
         const int before =
             (place != 0u) &&
@@ -2226,8 +2229,8 @@ static StickWord stick_line_operation(const char *line)
     StickWord operation = first;
     if (stick_begins(first.text, "@"))
     {
-        const size_t length = stick_length(line);
-        const size_t space = stick_place_of(line, ' ', 0u, length);
+        const embed_word length = stick_length(line);
+        const embed_word space = stick_place_of(line, ' ', 0u, length);
         const StickWord second = stick_listed_operation((space < length) ? &line[space + 1u] : "");
         STICK_ADD(operation, " ");
         STICK_ADD(operation, second.text);
@@ -2249,11 +2252,11 @@ static int stick_line_read_back(const char *written, const char *back)
 static int stick_lines_read_back(const SassMachine *machine, const char *lines, const unsigned char *code,
                                  unsigned int count)
 {
-    const size_t length = stick_length(lines);
+    const embed_word length = stick_length(lines);
     unsigned int instruction = 0u;
-    for (size_t at = 0u; at < length;)
+    for (embed_word at = 0u; at < length;)
     {
-        const size_t end = stick_place_of(lines, '\n', at, length);
+        const embed_word end = stick_place_of(lines, '\n', at, length);
         StickExpr line;
         const int fits = stick_squeezed(&lines[at], end - at, line.text, sizeof(line.text));
         at = end + 1u;
@@ -2333,7 +2336,7 @@ struct StickKernel // NOSONAR
     // the value stored by `key` [BORROWS], NULL where the kernel stores none
     StickBound *bound_of(const char *key)
     {
-        const size_t length = stick_length(key);
+        const embed_word length = stick_length(key);
         for (unsigned int at = 0u; at < bound_count; at += 1u)
         {
             if (stick_same_n(bound[at].key.text, stick_length(bound[at].key.text), key) &&
@@ -2526,9 +2529,9 @@ struct StickKernel // NOSONAR
         const InstrTemplate &bank = cu->banks[REGCLASS_IMMEDIATE];
         const StickExpr before = stick_bare(bank.pieces[0]);
         const StickExpr after = stick_bare(bank.pieces[bank.placeholder_count]);
-        const size_t length = stick_length(bare);
-        const size_t before_length = stick_length(before.text);
-        const size_t after_length = stick_length(after.text);
+        const embed_word length = stick_length(bare);
+        const embed_word before_length = stick_length(before.text);
+        const embed_word after_length = stick_length(after.text);
         if ((length <= (before_length + after_length)) || !stick_begins(bare, before.text) ||
             !stick_ends(bare, after.text))
         {
@@ -3295,10 +3298,10 @@ struct StickKernel // NOSONAR
         {
             return first;
         }
-        const size_t length = stick_length(lines.text);
-        for (size_t at = 0u; at < length;)
+        const embed_word length = stick_length(lines.text);
+        for (embed_word at = 0u; at < length;)
         {
-            const size_t end = stick_place_of(lines.text, '\n', at, length);
+            const embed_word end = stick_place_of(lines.text, '\n', at, length);
             StickExpr line;
             STICK_SET_N(line, &lines.text[at], end - at);
             TableMatch found;
@@ -3403,8 +3406,8 @@ struct StickKernel // NOSONAR
             return 0;
         }
         unsigned int line_count = 0u;
-        const size_t length = stick_length(lines.text);
-        for (size_t at = stick_place_of(lines.text, '\n', 0u, length); at < length;
+        const embed_word length = stick_length(lines.text);
+        for (embed_word at = stick_place_of(lines.text, '\n', 0u, length); at < length;
              at = stick_place_of(lines.text, '\n', at + 1u, length))
         {
             line_count += 1u;
@@ -4010,11 +4013,11 @@ struct StickKernel // NOSONAR
     // ---- the text written ----
 
     // the bytes of the kernel's text, a copy the text holds until its next read [BORROWS], and their count
-    const char *text_bytes(size_t *size)
+    const char *text_bytes(embed_word *size)
     {
         const char *const bytes = platform_text_bytes(&text);
-        // a kernel's text is at max what a size_t counts
-        *size = (bytes != NULL) ? (size_t)platform_text_size(&text) : 0u;
+        // a kernel's text is at max what an embed_word counts
+        *size = (bytes != NULL) ? (embed_word)platform_text_size(&text) : 0u;
         return (bytes != NULL) ? bytes : "";
     }
 
@@ -4024,8 +4027,8 @@ struct StickKernel // NOSONAR
         const char *const bytes = platform_text_bytes(from);
         const unsigned long long size = platform_text_size(from);
         platform_text_reset(&text);
-        // a kernel's text is at max what a size_t counts
-        (void)mmgr_line_put_n(&text.line, (bytes != NULL) ? bytes : "", (size_t)size);
+        // a kernel's text is at max what an embed_word counts
+        (void)mmgr_line_put_n(&text.line, (bytes != NULL) ? bytes : "", (embed_word)size);
     }
 
     // each place of the kernel's text that names `name` with no digit after it written `by` in its place
@@ -4033,14 +4036,14 @@ struct StickKernel // NOSONAR
     {
         PlatformText out;
         platform_text_begun(&out, STICK_KERNEL_TEXT_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *const bytes = text_bytes(&length);
-        const size_t size = stick_length(name);
-        size_t from = 0u;
-        for (size_t at = stick_place(bytes, name, 0u, length); at < length;
+        const embed_word size = stick_length(name);
+        embed_word from = 0u;
+        for (embed_word at = stick_place(bytes, name, 0u, length); at < length;
              at = stick_place(bytes, name, at + 1u, length))
         {
-            const size_t end = at + size;
+            const embed_word end = at + size;
             // a byte of the text read as the unsigned byte the class takes
             if ((end < length) &&
                 (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (unsigned char)bytes[end]) != 0))
@@ -4096,7 +4099,7 @@ struct StickKernel // NOSONAR
             mmgr_line_ch(&register_lines.line, '\n');
         }
         platform_cell_released(claims, platform_place_g_program_owner);
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *const bytes = text_bytes(&length);
         for (unsigned int fixed = 0u; fixed < sass->schema->fixed_count; fixed += 1u)
         {
@@ -4108,9 +4111,9 @@ struct StickKernel // NOSONAR
             unsigned int first = 0u;
             unsigned int last = 0u;
             unsigned int number = 0u;
-            for (size_t at = 0u; at < length;)
+            for (embed_word at = 0u; at < length;)
             {
-                const size_t end = stick_place_of(bytes, '\n', at, length);
+                const embed_word end = stick_place_of(bytes, '\n', at, length);
                 number += 1u;
                 if (stick_fixed_named(&bytes[at], end - at, binding))
                 {
@@ -4147,7 +4150,7 @@ struct StickKernel // NOSONAR
         for (unsigned int at = 0u; at < copy_count; at += 1u)
         {
             const StickCopy copy = copies[at];
-            size_t length = 0u;
+            embed_word length = 0u;
             if (stick_named_count(text_bytes(&length), copy.moved.text, 0, 0) != 2u)
             {
                 continue;
@@ -4188,16 +4191,16 @@ struct StickKernel // NOSONAR
             }
         }
         // the names of each line, a name tied into another's pair counted as that other's, in the order of the text
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *bytes = text_bytes(&length);
         unsigned int named_count = 0u;
         unsigned int line_count = 0u;
-        for (size_t at = stick_place_of(bytes, '%', 0u, length); at < length;
+        for (embed_word at = stick_place_of(bytes, '%', 0u, length); at < length;
              at = stick_place_of(bytes, '%', at + 1u, length))
         {
             named_count += 1u;
         }
-        for (size_t at = stick_place_of(bytes, '\n', 0u, length); at < length;
+        for (embed_word at = stick_place_of(bytes, '\n', 0u, length); at < length;
              at = stick_place_of(bytes, '\n', at + 1u, length))
         {
             line_count += 1u;
@@ -4214,8 +4217,8 @@ struct StickKernel // NOSONAR
         }
         unsigned int occurrences = 0u;
         unsigned int line = 0u;
-        size_t line_end = stick_place_of(bytes, '\n', 0u, length);
-        for (size_t at = stick_place_of(bytes, '%', 0u, length); at < length;
+        embed_word line_end = stick_place_of(bytes, '\n', 0u, length);
+        for (embed_word at = stick_place_of(bytes, '%', 0u, length); at < length;
              at = stick_place_of(bytes, '%', at + 1u, length))
         {
             while (at > line_end)
@@ -4335,10 +4338,10 @@ struct StickKernel // NOSONAR
     {
         static TablePatternOnce s_pinned;
         const TablePattern *const pattern = table_once(&s_pinned, "\\bR([0-9]+)(\\.hi)?\\b", 0);
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *bytes = text_bytes(&length);
         unsigned int count = 0u;
-        for (size_t at = stick_place_of(bytes, 'R', 0u, length); at < length;
+        for (embed_word at = stick_place_of(bytes, 'R', 0u, length); at < length;
              at = stick_place_of(bytes, 'R', at + 1u, length))
         {
             count += 1u;
@@ -4389,7 +4392,7 @@ struct StickKernel // NOSONAR
         PlatformText out;
         platform_text_begun(&out, STICK_KERNEL_TEXT_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         bytes = text_bytes(&length);
-        size_t last = 0u;
+        embed_word last = 0u;
         table_walk_begun(&walk, pattern, bytes, length);
         while (table_walk_next(&walk))
         {
@@ -4399,8 +4402,8 @@ struct StickKernel // NOSONAR
             const unsigned int number = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits.text,
                                                                  .end = NULL, .base = 10);
             const StickPin *const pin = stick_pin_of(pins, stored, number);
-            // a match lies within the text, whose bytes a size_t counts
-            (void)mmgr_line_put_n(&out.line, &bytes[last], (size_t)whole.from - last);
+            // a match lies within the text, whose bytes an embed_word counts
+            (void)mmgr_line_put_n(&out.line, &bytes[last], (embed_word)whole.from - last);
             if (pin != NULL)
             {
                 mmgr_line_put(&out.line, "R");
@@ -4409,9 +4412,9 @@ struct StickKernel // NOSONAR
             }
             else
             {
-                (void)mmgr_line_put_n(&out.line, &bytes[whole.from], (size_t)(whole.to - whole.from));
+                (void)mmgr_line_put_n(&out.line, &bytes[whole.from], (embed_word)(whole.to - whole.from));
             }
-            last = (size_t)whole.to;
+            last = (embed_word)whole.to;
         }
         table_walk_ended(&walk);
         (void)mmgr_line_put_n(&out.line, &bytes[last], length - last);
@@ -4425,14 +4428,14 @@ struct StickKernel // NOSONAR
     {
         PlatformText out;
         platform_text_begun(&out, STICK_KERNEL_TEXT_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *const bytes = text_bytes(&length);
-        size_t last = 0u;
-        for (size_t at = stick_place_of(bytes, '%', 0u, length); at < length;
+        embed_word last = 0u;
+        for (embed_word at = stick_place_of(bytes, '%', 0u, length); at < length;
              at = stick_place_of(bytes, '%', at + 1u, length))
         {
             unsigned int number = 0u;
-            size_t end = at;
+            embed_word end = at;
             if (!stick_name_at(bytes, length, at, &number, &end))
             {
                 continue;
@@ -4455,13 +4458,13 @@ struct StickKernel // NOSONAR
         static TablePatternOnce s_itself;
         PlatformText out;
         platform_text_begun(&out, STICK_KERNEL_TEXT_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *const bytes = text_bytes(&length);
         unsigned int stored = 0u;
         unsigned int line = 0u;
-        for (size_t at = 0u; at < length;)
+        for (embed_word at = 0u; at < length;)
         {
-            const size_t end = stick_place_of(bytes, '\n', at, length);
+            const embed_word end = stick_place_of(bytes, '\n', at, length);
             StickExpr text_line;
             STICK_SET_N(text_line, &bytes[at], end - at);
             TableMatch move;
@@ -4502,7 +4505,7 @@ struct StickKernel // NOSONAR
         {
             return;
         }
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *const bytes = text_bytes(&length);
         // the text the call holds while the lines change, and each line: a piece of it, or a line written in its place
         PlatformText held;
@@ -4510,7 +4513,7 @@ struct StickKernel // NOSONAR
         (void)mmgr_line_put_n(&held.line, bytes, length);
         const char *const whole = platform_text_bytes(&held);
         unsigned int line_count = 0u;
-        for (size_t at = 0u; at < length; at = stick_place_of(whole, '\n', at, length) + 1u)
+        for (embed_word at = 0u; at < length; at = stick_place_of(whole, '\n', at, length) + 1u)
         {
             line_count += 1u;
         }
@@ -4525,9 +4528,9 @@ struct StickKernel // NOSONAR
             return;
         }
         unsigned int filled = 0u;
-        for (size_t at = 0u; at < length;)
+        for (embed_word at = 0u; at < length;)
         {
-            const size_t end = stick_place_of(whole, '\n', at, length);
+            const embed_word end = stick_place_of(whole, '\n', at, length);
             STICK_SET_N(lines[filled], &whole[at], end - at);
             filled += 1u;
             at = end + 1u;
@@ -4603,14 +4606,14 @@ struct StickKernel // NOSONAR
     // part records the lane that it moves in, and the text of the kernel is such a lane
     void balance(void)
     {
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *const bytes = text_bytes(&length);
         PlatformText held;
         platform_text_begun(&held, STICK_KERNEL_TEXT_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)mmgr_line_put_n(&held.line, bytes, length);
         const char *const whole = platform_text_bytes(&held);
         unsigned int line_count = 0u;
-        for (size_t at = 0u; at < length; at = stick_place_of(whole, '\n', at, length) + 1u)
+        for (embed_word at = 0u; at < length; at = stick_place_of(whole, '\n', at, length) + 1u)
         {
             line_count += 1u;
         }
@@ -4624,9 +4627,9 @@ struct StickKernel // NOSONAR
             return;
         }
         unsigned int filled = 0u;
-        for (size_t at = 0u; at < length;)
+        for (embed_word at = 0u; at < length;)
         {
-            const size_t end = stick_place_of(whole, '\n', at, length);
+            const embed_word end = stick_place_of(whole, '\n', at, length);
             s_stick_cut |=
                 stick_squeezed(&whole[at], end - at, squeezed[filled].text, sizeof(squeezed[filled].text)) ? 0 : 1;
             filled += 1u;
@@ -4635,15 +4638,15 @@ struct StickKernel // NOSONAR
         const StickLane stick_lane = stick_pipe_lane(squeezed, filled);
         platform_text_reset(&text);
         unsigned int line = 0u;
-        for (size_t at = 0u; at < length;)
+        for (embed_word at = 0u; at < length;)
         {
-            const size_t end = stick_place_of(whole, '\n', at, length);
+            const embed_word end = stick_place_of(whole, '\n', at, length);
             StickExpr writing;
             char binding[SASS_TEXT];
             unsigned int least = 0u;
             unsigned int over = 0u;
             const StickWord operation = stick_pipe_choice(squeezed[line].text, &writing);
-            const size_t space = stick_place_of(writing.text, ' ', 0u, stick_length(writing.text));
+            const embed_word space = stick_place_of(writing.text, ' ', 0u, stick_length(writing.text));
             const int moves_here = (operation.text[0] != '\0') &&
                                    (sass_pipe_found(operation.text, binding, &least, &over) != 0) &&
                                    stick_same_n(writing.text, space, binding) && (stick_lane.integer >= least) &&
@@ -4734,8 +4737,8 @@ static void stick_kernel_ended(StickKernel *kernel)
 // a piece of a text the engine reads once: its first byte and its bytes
 struct StickRange
 {
-    size_t at;
-    size_t length;
+    embed_word at;
+    embed_word length;
 };
 
 // A kernel of the stick: its number, and its parameters' text as a piece of the stick. Then its body's statements from
@@ -4751,7 +4754,7 @@ struct StickSource
 // The stick read once: its text, its kernels and their statements, each in one cell of the persistent tier taken
 // once at its count
 static char *s_stick_text = NULL;
-static size_t s_stick_size = 0u;
+static embed_word s_stick_size = 0u;
 static StickSource *s_sources = NULL;
 static unsigned int s_source_count = 0u;
 static StickRange *s_statements = NULL;
@@ -4761,7 +4764,7 @@ static char *s_statement_text = NULL;
 // The file at `path` read whole into a cell of `tier`, terminated, its bytes into `size`. NULL where it does not read.
 // The persistent tier holds a text the engine keeps, and the temporary tier a text the call gives back before it
 // returns
-static char *stick_file_read(const char *path, size_t *size, int tier)
+static char *stick_file_read(const char *path, embed_word *size, int tier)
 {
     unsigned long long bytes = 0ULL;
     char *const text = (platform_file_size(path, &bytes) != 0)
@@ -4775,8 +4778,8 @@ static char *stick_file_read(const char *path, size_t *size, int tier)
         return NULL;
     }
     text[read] = '\0';
-    // a file read whole is at max what a size_t counts
-    *size = (size_t)read;
+    // a file read whole is at max what an embed_word counts
+    *size = (embed_word)read;
     return text;
 }
 
@@ -4785,23 +4788,24 @@ static const char s_opening[] = "extern \"C\" __global__ void measuring_stick_";
 
 // The kernels of the stick and their statements, counted where `filling` is 0 and written where it is 1. A body runs
 // from the line after the opening's to the line `}`. Its statements end at each `;` or `}` outside every bracket
-static void stick_sources_made(int filling, unsigned int *sources, unsigned int *statements, size_t *statement_bytes)
+static void stick_sources_made(int filling, unsigned int *sources, unsigned int *statements,
+                               embed_word *statement_bytes)
 {
     *sources = 0u;
     *statements = 0u;
     *statement_bytes = 0u;
     const char *const text = s_stick_text;
-    const size_t size = s_stick_size;
-    const size_t opening = stick_length(s_opening);
-    size_t at = 0u;
+    const embed_word size = s_stick_size;
+    const embed_word opening = stick_length(s_opening);
+    embed_word at = 0u;
     while (at < size)
     {
-        const size_t end = stick_place_of(text, '\n', at, size);
+        const embed_word end = stick_place_of(text, '\n', at, size);
         const int opens = ((end - at) > opening) && stick_begins(&text[at], s_opening) && (text[end - 1u] == ')');
-        const size_t digits = opens ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[at + opening],
-                                                 .cap = end - at - opening, .other = "0123456789")
-                                    : 0u;
-        const size_t open = at + opening + digits;
+        const embed_word digits = opens ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[at + opening],
+                                                     .cap = end - at - opening, .other = "0123456789")
+                                        : 0u;
+        const embed_word open = at + opening + digits;
         if (!opens || (digits == 0u) || (text[open] != '('))
         {
             at = end + 1u;
@@ -4819,10 +4823,10 @@ static void stick_sources_made(int filling, unsigned int *sources, unsigned int 
         *sources += 1u;
         // the line after the opening is the body's `{`, and the body runs to the line `}`
         at = stick_place_of(text, '\n', end + 1u, size) + 1u;
-        size_t body_end = at;
+        embed_word body_end = at;
         while (body_end < size)
         {
-            const size_t line_end = stick_place_of(text, '\n', body_end, size);
+            const embed_word line_end = stick_place_of(text, '\n', body_end, size);
             if (((line_end - body_end) == 1u) && (text[body_end] == '}'))
             {
                 break;
@@ -4830,11 +4834,11 @@ static void stick_sources_made(int filling, unsigned int *sources, unsigned int 
             body_end = line_end + 1u;
         }
         // a body ends with its last line's end, which the statements read as white space
-        const size_t body_last = (body_end > size) ? size : body_end;
+        const embed_word body_last = (body_end > size) ? size : body_end;
         int depth = 0;
-        size_t statement = at;
-        size_t walk = at + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at],
-                                      .cap = (body_last > at) ? (body_last - at) : 0u, .other = "({[)}];");
+        embed_word statement = at;
+        embed_word walk = at + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at],
+                                          .cap = (body_last > at) ? (body_last - at) : 0u, .other = "({[)}];");
         while (walk < body_last)
         {
             const char character = text[walk];
@@ -4876,7 +4880,7 @@ static int stick_sources_read(const char *path)
     }
     unsigned int sources = 0u;
     unsigned int statements = 0u;
-    size_t bytes = 0u;
+    embed_word bytes = 0u;
     stick_sources_made(0, &sources, &statements, &bytes);
     // The process reads the stick once and keeps its cells to the end of the run: the persistent tier
     s_sources = (StickSource *)platform_cell_cleared((sources != 0u) ? sources : 1u, sizeof(StickSource),
@@ -4926,19 +4930,19 @@ static const char s_white[] = " \t\r\n\v\f";
 // reads it: its first byte into `first` and its bytes into `bytes`. 1, or 0 where the line is no instruction. The
 // instruction runs from past the white space to the first `;`, with the white space before that `;` cut. A `.` reads
 // no carriage return. A carriage return in the instruction or after the `;` then makes the line no instruction
-static int stick_listed_instruction(const char *line, size_t length, size_t *first, size_t *bytes)
+static int stick_listed_instruction(const char *line, embed_word length, embed_word *first, embed_word *bytes)
 {
-    const size_t digits = (length > 2u) ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &line[2], .cap = length - 2u,
-                                                     .other = "0123456789abcdef")
-                                        : 0u;
-    const size_t close = 2u + digits;
+    const embed_word digits = (length > 2u) ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &line[2],
+                                                         .cap = length - 2u, .other = "0123456789abcdef")
+                                            : 0u;
+    const embed_word close = 2u + digits;
     if ((digits < 4u) || ((close + 2u) > length) || (line[close] != '*') || (line[close + 1u] != '/'))
     {
         return 0;
     }
-    const size_t white = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &line[close + 2u], .cap = length - close - 2u,
-                                    .other = s_white);
-    const size_t from = close + 2u + white;
+    const embed_word white = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &line[close + 2u],
+                                        .cap = length - close - 2u, .other = s_white);
+    const embed_word from = close + 2u + white;
     const char *const semicolon =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &line[from], .cap = length - from, .byte = (embed_u8)';');
     if ((white == 0u) || (semicolon == NULL))
@@ -4946,17 +4950,17 @@ static int stick_listed_instruction(const char *line, size_t length, size_t *fir
         return 0;
     }
     // the `;` lies within the line, at or past `from`. The instruction ends with its last run of no white space
-    const size_t stop = (size_t)(semicolon - line);
-    size_t end = from;
-    for (size_t walk = from; walk < stop;)
+    const embed_word stop = (embed_word)(semicolon - line);
+    embed_word end = from;
+    for (embed_word walk = from; walk < stop;)
     {
-        const size_t run =
+        const embed_word run =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &line[walk], .cap = stop - walk, .other = s_white);
         walk += run;
         end = (run != 0u) ? walk : end;
         walk += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &line[walk], .cap = stop - walk, .other = s_white);
     }
-    const size_t past = stop + 1u;
+    const embed_word past = stop + 1u;
     if ((EMBED_CALL(memor.chr, MemoriaCfg, .src = &line[from], .bytes = end - from, .val = '\r') != NULL) ||
         (EMBED_CALL(memor.chr, MemoriaCfg, .src = &line[past], .bytes = length - past, .val = '\r') != NULL))
     {
@@ -4968,13 +4972,13 @@ static int stick_listed_instruction(const char *line, size_t length, size_t *fir
 }
 
 // the bytes of the guard that begins the terminated `instruction`, as `^@!?U?P[T0-9]+\s+` reads it, or 0
-static size_t stick_listed_guard(const char *instruction)
+static embed_word stick_listed_guard(const char *instruction)
 {
     if (instruction[0] != '@')
     {
         return 0u;
     }
-    size_t at = 1u;
+    embed_word at = 1u;
     at += (instruction[at] == '!') ? 1u : 0u;
     at += (instruction[at] == 'U') ? 1u : 0u;
     if (instruction[at] != 'P')
@@ -4982,27 +4986,27 @@ static size_t stick_listed_guard(const char *instruction)
         return 0u;
     }
     at += 1u;
-    const size_t predicate = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &instruction[at],
-                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "T0123456789");
-    const size_t white = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &instruction[at + predicate],
-                                    .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_white);
+    const embed_word predicate = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &instruction[at],
+                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "T0123456789");
+    const embed_word white = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &instruction[at + predicate],
+                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_white);
     return ((predicate != 0u) && (white != 0u)) ? (at + predicate + white) : 0u;
 }
 
 // The kernels and instructions of nvcc's listing in `text`, counted where `filling` is 0 and written where it is 1. The
 // code leaves out NOP and takes a guard off each instruction
-static void stick_listing_made(const char *text, size_t size, int filling, unsigned int *kernels,
+static void stick_listing_made(const char *text, embed_word size, int filling, unsigned int *kernels,
                                unsigned int *instructions)
 {
     static TablePatternOnce s_function;
     *kernels = 0u;
     *instructions = 0u;
-    for (size_t at = 0u; at < size;)
+    for (embed_word at = 0u; at < size;)
     {
-        const size_t end = stick_place_of(text, '\n', at, size);
-        const size_t indent = stick_spaces(&text[at], end - at);
+        const embed_word end = stick_place_of(text, '\n', at, size);
+        const embed_word indent = stick_spaces(&text[at], end - at);
         const char *const line = &text[at + indent];
-        const size_t length = end - at - indent;
+        const embed_word length = end - at - indent;
         at = end + 1u;
         if ((length > 10u) && stick_begins(line, "Function :"))
         {
@@ -5025,8 +5029,8 @@ static void stick_listing_made(const char *text, size_t size, int filling, unsig
         {
             continue;
         }
-        size_t first = 0u;
-        size_t bytes = 0u;
+        embed_word first = 0u;
+        embed_word bytes = 0u;
         if (!stick_listed_instruction(line, length, &first, &bytes) || stick_same_n(&line[first], bytes, "NOP"))
         {
             continue;
@@ -5046,7 +5050,7 @@ static void stick_listing_made(const char *text, size_t size, int filling, unsig
 // is 0 also where a line passes the room of the engine
 static int stick_listing_read(const char *path)
 {
-    size_t size = 0u;
+    embed_word size = 0u;
     char *const text = stick_file_read(path, &size, PLATFORM_TIER_TEMPORARY);
     if (text == NULL)
     {
@@ -5093,13 +5097,13 @@ static const StickListed *stick_listed_of(const char *number)
 // the operands of an instruction of nvcc's listing, its operation cut, each bare, into `operands`: their count
 static unsigned int stick_operands(const char *instruction, StickExpr *operands, unsigned int room)
 {
-    const size_t length = stick_length(instruction);
-    size_t at = stick_place_of(instruction, ' ', 0u, length);
+    const embed_word length = stick_length(instruction);
+    embed_word at = stick_place_of(instruction, ' ', 0u, length);
     at = (at < length) ? (at + 1u) : length;
     unsigned int count = 0u;
     while ((at < length) && (count < room))
     {
-        const size_t comma = stick_place_of(instruction, ',', at, length);
+        const embed_word comma = stick_place_of(instruction, ',', at, length);
         stick_bare_n(&instruction[at], comma - at, &operands[count]);
         count += 1u;
         at = (comma < length) ? (comma + 1u) : length;
@@ -5161,16 +5165,16 @@ static int stick_narrowed(const StickSource *source, unsigned int from, const ch
 {
     static TablePatternOnce s_cast;
     const TablePattern *const cast = table_once(&s_cast, "\\(\\s*([A-Za-z ]+?)\\s*\\)\\s*$", 0);
-    const size_t size = stick_length(name);
+    const embed_word size = stick_length(name);
     unsigned int reads = 0u;
     for (unsigned int at = from; at < source->statement_count; at += 1u)
     {
         const char *const statement = stick_statement(source->statement_first + at);
-        const size_t length = stick_length(statement);
-        for (size_t place = stick_place(statement, name, 0u, length); place < length;
+        const embed_word length = stick_length(statement);
+        for (embed_word place = stick_place(statement, name, 0u, length); place < length;
              place = stick_place(statement, name, place + 1u, length))
         {
-            const size_t end = place + size;
+            const embed_word end = place + size;
             const int before = (place != 0u) && ((EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM,
                                                              .byte = (unsigned char)statement[place - 1u]) != 0) ||
                                                  (statement[place - 1u] == '_'));
@@ -5235,14 +5239,14 @@ static int stick_parameters_read(const StickSource *source, StickKernel *kernel)
     static TablePatternOnce s_parameter;
     unsigned int offset = 0u;
     const char *const text = &s_stick_text[source->parameters.at];
-    const size_t length = source->parameters.length;
-    size_t at = 0u;
+    const embed_word length = source->parameters.length;
+    embed_word at = 0u;
     while (at <= length)
     {
         const char *const comma =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .byte = (embed_u8)',');
         // a found comma lies within the parameters
-        const size_t end = (comma != NULL) ? (size_t)(comma - text) : length;
+        const embed_word end = (comma != NULL) ? (embed_word)(comma - text) : length;
         StickExpr one;
         STICK_SET_N(one, &text[at], end - at);
         TableMatch found;
@@ -5751,11 +5755,11 @@ static void stick_round(const Ruleset *cu, const Ruleset *sass, const SassMachin
 // the order of its text. And the pipes the part's .kdm records taken, for the rounds after to write by
 static void stick_folds_write(const Ruleset *sass)
 {
-    const size_t length = stick_length(sass->path);
+    const embed_word length = stick_length(sass->path);
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = sass->path, .cap = length, .byte = (embed_u8)'/');
     // the path's last slash lies within it
-    const size_t folder_length = (slash != NULL) ? (size_t)(slash - sass->path) : 0u;
+    const embed_word folder_length = (slash != NULL) ? (embed_word)(slash - sass->path) : 0u;
     StickExpr folder;
     STICK_SET_N(folder, sass->path, folder_length);
     StickExpr stem;
@@ -5763,7 +5767,7 @@ static void stick_folds_write(const Ruleset *sass)
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = stick_length(file), .byte = (embed_u8)'.');
     // the stem's dot lies within the file's name
-    STICK_SET_N(stem, file, (dot != NULL) ? (size_t)(dot - file) : stick_length(file));
+    STICK_SET_N(stem, file, (dot != NULL) ? (embed_word)(dot - file) : stick_length(file));
     sass_class_read(folder.text, stem.text);
     sass_pipe_read(s_machines, s_part);
     stick_fold_lines_settled(&s_openings);
@@ -6022,16 +6026,16 @@ static unsigned int stick_kernel_filed(const StickSource *source, const Ruleset 
     STICK_ADD(chain, "/");
     STICK_ADD(chain, name.text);
     unsigned int unfiled = 0u;
-    size_t length = 0u;
+    embed_word length = 0u;
     const char *const bytes = kernel->text_bytes(&length);
     StickExpr path;
     STICK_SET(path, chain.text);
     STICK_ADD(path, ".sass");
     unfiled += !qry_member_filed(path.text, bytes, length) ? 1u : 0u;
     unsigned int count = 0u;
-    for (size_t at = 0u; at < length;)
+    for (embed_word at = 0u; at < length;)
     {
-        const size_t end = stick_place_of(bytes, '\n', at, length);
+        const embed_word end = stick_place_of(bytes, '\n', at, length);
         StickExpr line;
         s_stick_cut |= stick_squeezed(&bytes[at], end - at, line.text, sizeof(line.text)) ? 0 : 1;
         count += ((line.text[0] != '\0') && !stick_ends(line.text, ":")) ? 1u : 0u;
@@ -6062,9 +6066,9 @@ static unsigned int stick_kernel_filed(const StickSource *source, const Ruleset 
     mmgr_line_decimal(&registers.line, kernel->register_count, 1u);
     mmgr_line_ch(&registers.line, '\n');
     const char *const register_bytes = platform_text_bytes(&kernel->register_lines);
-    // the register lines are at max what a size_t counts
+    // the register lines are at max what an embed_word counts
     (void)mmgr_line_put_n(&registers.line, (register_bytes != NULL) ? register_bytes : "",
-                          (size_t)platform_text_size(&kernel->register_lines));
+                          (embed_word)platform_text_size(&kernel->register_lines));
     STICK_SET(path, chain.text);
     STICK_ADD(path, ".registers");
     const char *const registers_bytes = platform_text_bytes(&registers);
@@ -6117,7 +6121,7 @@ int program_main(int argc, char **argv)
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = sass->path,
                                          .cap = stick_length(sass->path), .byte = (embed_u8)'/');
     // the path's last slash lies within it
-    stick_set_n(s_machines, sizeof(s_machines), sass->path, (slash != NULL) ? (size_t)(slash - sass->path) : 0u);
+    stick_set_n(s_machines, sizeof(s_machines), sass->path, (slash != NULL) ? (embed_word)(slash - sass->path) : 0u);
     StickExpr machine_path;
     STICK_SET(machine_path, s_machines);
     STICK_ADD(machine_path, "/");

@@ -33,7 +33,7 @@ typedef const QryRecord *(*KrepBaseFound)(const void *context, unsigned long lon
 int krep_number_read(const unsigned char *bytes, unsigned long long size, unsigned long long *at,
                      unsigned long long *value);
 unsigned int krep_number_bytes(unsigned long long value);
-size_t krep_number_added(char *out, size_t cap, size_t at, unsigned long long value);
+embed_word krep_number_added(char *out, embed_word cap, embed_word at, unsigned long long value);
 unsigned long long krep_hash(const char *bytes, unsigned long long length);
 unsigned long long krep_row_passed(KrepFile *file, unsigned long long key, const unsigned long long *who,
                                    unsigned int change, const unsigned long long *numbers, unsigned int count,

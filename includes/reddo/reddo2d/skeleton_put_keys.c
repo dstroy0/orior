@@ -193,14 +193,14 @@ static void keys_replaced(Reddo2dSkeleton *skeleton, const KeysRun *run, const R
         const unsigned int first = run->places[at] + 1u;
         const unsigned int end = ((at + 1u) < run->gone) ? run->places[at + 1u] : animation->keys;
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &keys[first - (at + 1u)], .src = &keys[first],
-                   .bytes = (size_t)(end - first) * sizeof(Reddo2dKey));
+                   .bytes = (embed_word)(end - first) * sizeof(Reddo2dKey));
     }
     const unsigned int stay = animation->keys - run->gone;
     // the keys of the later animations
     const MemoriaCfg later = {.dst = &keys[stay + come],
                               .src = &keys[animation->keys],
-                              .bytes =
-                                  (size_t)(skeleton->count.keys - run->first - animation->keys) * sizeof(Reddo2dKey)};
+                              .bytes = (embed_word)(skeleton->count.keys - run->first - animation->keys) *
+                                       sizeof(Reddo2dKey)};
     if (come > run->gone)
     {
         memor.move_up(&later);
@@ -215,7 +215,7 @@ static void keys_replaced(Reddo2dSkeleton *skeleton, const KeysRun *run, const R
         const Reddo2dKey *const key = &made->keys[left - 1u];
         const unsigned int place = keys_place(keys, end, key);
         EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &keys[place + left], .src = &keys[place],
-                   .bytes = (size_t)(end - place) * sizeof(Reddo2dKey));
+                   .bytes = (embed_word)(end - place) * sizeof(Reddo2dKey));
         keys[place + left - 1u] = *key;
         end = place;
     }
@@ -273,7 +273,7 @@ static int keys_gone_found(const Reddo2dSkeleton *skeleton, KeysRun *run, const 
     const unsigned int count = skeleton->animations[run->animation].keys;
     // each key has a line of its own
     const unsigned int most = run->end - run->line;
-    run->places = g_platform_guard->temporary_buf_alloc(((size_t)most + 1u) * sizeof(unsigned int), owner);
+    run->places = g_platform_guard->temporary_buf_alloc(((embed_word)most + 1u) * sizeof(unsigned int), owner);
     if (run->places == NULL)
     {
         return 0;
@@ -321,9 +321,9 @@ unsigned int reddo2d_skeleton_keys_put(const Reddo2dSkeletonCfg *args)
     if (answer == REDDO2D_READ)
     {
         counts.animations = 1u;
-        // the room of a few lines is far inside a size_t
+        // the room of a few lines is far inside an embed_word
         void *const cell = g_platform_guard->temporary_buf_alloc(
-            (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), args->owner);
+            (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), args->owner);
         Reddo2dSkeleton made;
         answer =
             ((cell != NULL) && keys_gone_found(args->skeleton, &run, args->owner)) ? REDDO2D_READ : REDDO2D_NO_CELL;

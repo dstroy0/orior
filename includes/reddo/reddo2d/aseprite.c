@@ -791,10 +791,10 @@ unsigned int reddo2d_aseprite_imported(const Reddo2dAsepriteCfg *args)
     unsigned int answer = aseprite_read(&ase, args);
     answer = (answer == REDDO2D_READ) ? aseprite_draw_begun(&import.draw, &ase, args->owner) : answer;
     // a table of no image has a byte, and the frames are 65535 at the most
-    Reddo2dArtImage *const images = (answer == REDDO2D_READ)
-                                        ? (Reddo2dArtImage *)g_platform_guard->temporary_buf_alloc(
-                                              ((size_t)ase.count.frames * sizeof(Reddo2dArtImage)) + 1u, args->owner)
-                                        : NULL;
+    Reddo2dArtImage *const images =
+        (answer == REDDO2D_READ) ? (Reddo2dArtImage *)g_platform_guard->temporary_buf_alloc(
+                                       ((embed_word)ase.count.frames * sizeof(Reddo2dArtImage)) + 1u, args->owner)
+                                 : NULL;
     answer = ((answer == REDDO2D_READ) && (images == NULL)) ? REDDO2D_NO_CELL : answer;
     unsigned int pages = 0u;
     answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_art_pack.packed, Reddo2dArtPackCfg, .width = ase.width,

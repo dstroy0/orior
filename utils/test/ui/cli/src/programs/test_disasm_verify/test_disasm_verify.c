@@ -198,10 +198,10 @@ static const MinimumSecurityGuard *pool_guard(void)
 // `s_refused_after` others of its size, as another thread fills the pool between two takes. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
+static embed_word s_refused_size;
 static unsigned int s_refused_after;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     if ((s_refused_size != 0u) && (size == s_refused_size))
     {
@@ -462,8 +462,7 @@ void test_a_top_too_long_for_its_names_path_is_no_project(void)
     TEST_ASSERT_EQUAL_INT(NO_CODE, verified_alone());
     TEST_ASSERT_TRUE(
         cellul.find(&(CatenaFinitaCfg){
-            .src = s_errors, .cap = sizeof(s_errors), .other = "No orior project", .other_cap = POOL_BYTES}) !=
-        NULL);
+            .src = s_errors, .cap = sizeof(s_errors), .other = "No orior project", .other_cap = POOL_BYTES}) != NULL);
 }
 
 void test_each_program_not_found_says_why(void)
@@ -483,9 +482,9 @@ void test_each_program_not_found_says_why(void)
         s_beside_missing = beside[at];
         s_errors[0] = '\0';
         TEST_ASSERT_EQUAL_INT(NO_CODE, verified_alone());
-        TEST_ASSERT_TRUE(
-            cellul.find(&(CatenaFinitaCfg){
-                .src = s_errors, .cap = sizeof(s_errors), .other = beside[at], .other_cap = POOL_BYTES}) != NULL);
+        TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
+                             .src = s_errors, .cap = sizeof(s_errors), .other = beside[at], .other_cap = POOL_BYTES}) !=
+                         NULL);
     }
 }
 

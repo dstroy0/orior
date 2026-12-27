@@ -51,7 +51,7 @@ void match_floor_host(const unsigned short *lanes, long long *work, long long *b
         for (unsigned int axis = 0u; axis < SIM_AXES; axis += 1u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = before, .src = work,
-                       .bytes = (size_t)MATCH_SAMPLES * sizeof(long long));
+                       .bytes = (embed_word)MATCH_SAMPLES * sizeof(long long));
             for (unsigned long long z = 0ULL; z < active; z += 1ULL)
             {
                 for (unsigned long long y = 0ULL; y < active; y += 1ULL)
@@ -103,9 +103,10 @@ int match_floor_engine(SimResults *results, const unsigned short *device_lanes, 
     lift.error = &error;
     int ok = (tower_lift(&lift) == 0L) && (error.type == ENGINE_ERROR_NONE);
     sim_check(results, ok, "the engine's tower lifts the frame");
-    ok = ok && sim_status_check(
-                   results, !platform_device_crossed_out(crystal, coefficients, (size_t)MATCH_SAMPLES * sizeof(int)),
-                   "crystal read");
+    ok = ok &&
+         sim_status_check(results,
+                          !platform_device_crossed_out(crystal, coefficients, (embed_word)MATCH_SAMPLES * sizeof(int)),
+                          "crystal read");
     for (unsigned long long z = 0ULL; ok && (z < MATCH_FLOOR_SIDE); z += 1ULL)
     {
         for (unsigned long long y = 0ULL; y < MATCH_FLOOR_SIDE; y += 1ULL)
@@ -119,10 +120,11 @@ int match_floor_engine(SimResults *results, const unsigned short *device_lanes, 
     }
     const unsigned long long floor_extent[4] = {1ULL, MATCH_FLOOR_SIDE, MATCH_FLOOR_SIDE, MATCH_FLOOR_SIDE};
     int *device_buffer = NULL;
-    ok = ok && (tower_capacity(floor_extent, &device_buffer, &error) == 0L) &&
-         sim_status_check(
-             results, !platform_device_crossed_into(device_buffer, corner, (size_t)MATCH_FLOOR_VALUES * sizeof(int)),
-             "corner write");
+    ok =
+        ok && (tower_capacity(floor_extent, &device_buffer, &error) == 0L) &&
+        sim_status_check(
+            results, !platform_device_crossed_into(device_buffer, corner, (embed_word)MATCH_FLOOR_VALUES * sizeof(int)),
+            "corner write");
     unsigned long long mismatches = 0ULL;
     const unsigned short *device_rebuilt = NULL;
     TowerLowerRequest lower;

@@ -16,24 +16,24 @@ static int sass_is_space(char character)
 
 // `length` characters of `text` copied into `token`, with the spaces at either end cut and the whole limited below
 // SASS_MACHINE_TOKEN characters
-static void sass_token_take(char *token, const char *text, size_t length)
+static void sass_token_take(char *token, const char *text, embed_word length)
 {
-    const size_t lead = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = SASS_SPACES);
+    const embed_word lead = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = SASS_SPACES);
     text += lead;
     length -= lead;
     while ((length != 0u) && sass_is_space(text[length - 1u]))
     {
         length -= 1u;
     }
-    const size_t copied = (length < (SASS_MACHINE_TOKEN - 1u)) ? length : (SASS_MACHINE_TOKEN - 1u);
+    const embed_word copied = (length < (SASS_MACHINE_TOKEN - 1u)) ? length : (SASS_MACHINE_TOKEN - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = token, .src = text, .bytes = copied);
     token[copied] = '\0';
 }
 
 // 1 where every character of `text` from `at` is a digit, and there is one
-static int sass_all_digits(const char *text, size_t at)
+static int sass_all_digits(const char *text, embed_word at)
 {
-    const size_t first = at;
+    const embed_word first = at;
     // Explicit cast reads the byte as its code point
     while (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]))
     {
@@ -46,7 +46,7 @@ static int sass_all_digits(const char *text, size_t at)
 // register by its number alone, and the pair that starts at R14 has no other way to name R15 (sass.krs)
 int sass_high_half(const char *text)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (length > 3u) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text + length - 3u,
                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".hi", .ci = EMBED_FALSE));
 }
@@ -62,9 +62,9 @@ static unsigned int sass_operand_type(const char *text)
     if (sass_high_half(text))
     {
         char stem[SASS_MACHINE_TOKEN];
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) - 3u;
-        const size_t copied = (length < (SASS_MACHINE_TOKEN - 1u)) ? length : (SASS_MACHINE_TOKEN - 1u);
+        const embed_word copied = (length < (SASS_MACHINE_TOKEN - 1u)) ? length : (SASS_MACHINE_TOKEN - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stem, .src = text, .bytes = copied);
         stem[copied] = '\0';
         return sass_operand_type(stem);
@@ -130,11 +130,11 @@ static unsigned int sass_operand_type(const char *text)
 
 // the operand at `place` of `parts` taken from `text`: its mark cut off the front, .reuse off the end, and its type
 // read. A minus before a number is the number's sign and no mark
-static void sass_operand_take(SassInstructionParts *parts, unsigned int place, const char *text, size_t length)
+static void sass_operand_take(SassInstructionParts *parts, unsigned int place, const char *text, embed_word length)
 {
     char token[SASS_MACHINE_TOKEN];
     sass_token_take(token, text, length);
-    const size_t token_length =
+    const embed_word token_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = token, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((token_length > 6u) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = token + token_length - 6u,
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".reuse", .ci = EMBED_FALSE)))
@@ -163,15 +163,15 @@ void sass_instruction_read(const char *text, SassInstructionParts *parts)
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = SASS_SPACES);
     if (*text == '@')
     {
-        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = SASS_SPACES);
+        const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = SASS_SPACES);
         sass_token_take(parts->guard, text, length);
         text += length;
         text += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = SASS_SPACES);
     }
-    const size_t operation_length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text,
-                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = SASS_SPACES);
+    const embed_word operation_length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text,
+                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = SASS_SPACES);
     sass_token_take(parts->operation, text, operation_length);
     text += operation_length;
     // the operands, split at each comma outside brackets
@@ -184,7 +184,7 @@ void sass_instruction_read(const char *text, SassInstructionParts *parts)
         depth -= ((character == ']') || (character == ')')) ? 1 : 0;
         if ((character == '\0') || ((character == ',') && (depth == 0)))
         {
-            const size_t length = (size_t)(walk - start);
+            const embed_word length = (embed_word)(walk - start);
             if ((parts->operands < SASS_MACHINE_OPERANDS) &&
                 (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = start, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = SASS_SPACES) < length))

@@ -26,7 +26,8 @@ static int platform_entry_named(const PlatformStart *start, const char *entry)
     for (unsigned int at = 0u; at < start->setting_count; at += 1u)
     {
         const char *const name = start->settings[at].name;
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if ((entry[length] == '=') &&
             EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = entry, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = name,
                        .other_cap = length))
@@ -61,7 +62,7 @@ static char **platform_settings_made(const PlatformStart *start)
         {
             continue;
         }
-        const size_t begun = pairs.at;
+        const embed_word begun = pairs.at;
         mmgr_line_put(&pairs, start->settings[at].name);
         mmgr_line_ch(&pairs, '=');
         mmgr_line_put(&pairs, start->settings[at].value);
@@ -479,7 +480,7 @@ int platform_program_written(unsigned long long handle, const void *bytes, unsig
     const unsigned char *at = (const unsigned char *)bytes;
     while ((size > 0ULL) && (handle != 0ULL))
     {
-        const kernel_ssize written = kernel_write(platform_end_of(handle), at, (size_t)size);
+        const kernel_ssize written = kernel_write(platform_end_of(handle), at, (embed_word)size);
         if (written <= 0)
         {
             return 0;
@@ -506,7 +507,7 @@ unsigned long long platform_program_read(unsigned long long handle, void *piece,
     {
         return 0ULL;
     }
-    const kernel_ssize read_count = kernel_read(platform_end_of(handle), piece, (size_t)capacity);
+    const kernel_ssize read_count = kernel_read(platform_end_of(handle), piece, (embed_word)capacity);
     // a count read is not negative here
     return (read_count > 0) ? (unsigned long long)read_count : 0ULL;
 }
@@ -737,7 +738,7 @@ unsigned long long platform_program_read_ready(unsigned long long handle, void *
     {
         return 0ULL;
     }
-    const kernel_ssize got = kernel_read(ready.fd, piece, (size_t)capacity);
+    const kernel_ssize got = kernel_read(ready.fd, piece, (embed_word)capacity);
     if (got > 0)
     {
         // a count read is positive here

@@ -583,9 +583,11 @@ static const StageOrder *s_stage_order;
 // the order of two strings by their bytes, and the shorter first where one begins the other
 static int stage_text_order(const char *one, const char *two)
 {
-    const size_t one_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t two_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = two, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t shared = ((one_length < two_length) ? one_length : two_length) + 1u;
+    const embed_word one_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word two_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = two, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word shared = ((one_length < two_length) ? one_length : two_length) + 1u;
     const embed_iword compared = EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = two, .bytes = shared);
     return (compared < 0) ? -1 : ((compared > 0) ? 1 : 0);
 }
@@ -739,7 +741,7 @@ static int stage_lines(const char *path, StageLines *lines)
     lines->size = ok ? (unsigned long long)size : 0ULL;
     lines->bytes = ok ? (char *)stage_cell(lines->size + 1ULL, 1u) : NULL;
     ok = ok && (lines->bytes != NULL) &&
-         (platform_file_read_items(lines->bytes, 1u, (size_t)lines->size, in) == (size_t)lines->size);
+         (platform_file_read_items(lines->bytes, 1u, (embed_word)lines->size, in) == (embed_word)lines->size);
     platform_file_close(in);
     // the lines counted, then their cell taken, then each break made a terminator
     for (int pass = 0; ok && (pass < 2); pass += 1)
@@ -749,7 +751,7 @@ static int stage_lines(const char *path, StageLines *lines)
         while (start < lines->size)
         {
             const char *const found = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = lines->bytes + start,
-                                                               .bytes = (size_t)(lines->size - start), .val = '\n');
+                                                               .bytes = (embed_word)(lines->size - start), .val = '\n');
             const unsigned long long end = (found != NULL) ? (unsigned long long)(found - lines->bytes) : lines->size;
             if (pass == 1)
             {

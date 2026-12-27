@@ -138,9 +138,9 @@ static const MinimumSecurityGuard *pool_guard(void)
 // The test's guard: the pool's, which refuses each temporary cell of `s_refused_size` bytes. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
+static embed_word s_refused_size;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
@@ -767,10 +767,10 @@ static const char *message_of(const char *id, const char *name, const char *valu
     static char text[1024];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
-                                     .out = &line,
-                                     .names = (const char *const[]){name},
-                                     .values = (const char *const[]){value},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){name},
+                                           .values = (const char *const[]){value},
+                                           .count = 1u});
     (void)mmgr_line_finish(&line);
     return text;
 }
@@ -1896,10 +1896,9 @@ static void link_over_ssh(const char *user, const char *host, const char *comman
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = key_path,
                                 .known_hosts_path_out = known_path));
-    const int begun =
-        EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .host = host, .port = 22u, .user = user,
-                   .command = command, .rekey_bytes = rekey_bytes, .key_path = key_path, .known_hosts_path = known_path,
-                   .now_ms = clock_milliseconds(), .err_msg = &err_msg);
+    const int begun = EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .host = host, .port = 22u,
+                                 .user = user, .command = command, .rekey_bytes = rekey_bytes, .key_path = key_path,
+                                 .known_hosts_path = known_path, .now_ms = clock_milliseconds(), .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_TRUE_MESSAGE(begun, why);
     CliRemoteTransport transport;

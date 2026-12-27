@@ -197,7 +197,7 @@ static unsigned int spine_slot_apart(SpineImport *import, SpineRecord *slot, con
     }
     import->node = slot->node;
     // a name is below REDDO2D_CHAIN_BYTES bytes, and the link takes the suffix after it where both fit
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = slot->name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = slot->name, .cap = REDDO2D_CHAIN_BYTES);
     if ((length + sizeof(s_slot)) > REDDO2D_CHAIN_BYTES)
     {
         return REDDO2D_TEXT_LONG;
@@ -261,14 +261,14 @@ static unsigned int spine_tables_laid(SpineImport *import, unsigned int root, co
                  spine_table_bytes(counts[table], sizeof(unsigned int));
     }
     // the counts are inside their bounds, as spine_counted checks, and their bytes fit a size
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc((size_t)total + 8u, import->owner);
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc((embed_word)total + 8u, import->owner);
     cells->tables = cell;
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
     }
     // the bytes of the cell fit a size, as the take above holds
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (size_t)total + 8u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (embed_word)total + 8u);
     unsigned long long at = 0ULL;
     for (unsigned int table = 0u; table < SPINE_TABLES; table += 1u)
     {
@@ -322,7 +322,7 @@ static unsigned int spine_keys_laid(SpineImport *import, SpineCells *cells)
         return answer;
     }
     // each key comes from a node of the JSON, and thus the keys are fewer than the tokens, whose cell fits a size
-    cells->keys = g_platform_guard->temporary_buf_alloc((size_t)spine_table_bytes(most_keys, sizeof(SpineKey)) + 8u,
+    cells->keys = g_platform_guard->temporary_buf_alloc((embed_word)spine_table_bytes(most_keys, sizeof(SpineKey)) + 8u,
                                                         import->owner);
     import->keys = (SpineKey *)cells->keys;
     return (cells->keys == NULL) ? REDDO2D_NO_CELL : REDDO2D_READ;
@@ -366,8 +366,8 @@ static unsigned int spine_json_imported(const Reddo2dSpineCfg *args, embed_bool 
     SpineCells cells = {NULL, NULL, NULL, NULL};
     const unsigned int bound = cfg_json_tokens_counted(args->text, args->length);
     // the tokens are no more than the bytes of the text, and so their bytes fit a size
-    cells.tokens =
-        g_platform_guard->temporary_buf_alloc((size_t)spine_table_bytes(bound, sizeof(CfgJsonToken)) + 8u, args->owner);
+    cells.tokens = g_platform_guard->temporary_buf_alloc(
+        (embed_word)spine_table_bytes(bound, sizeof(CfgJsonToken)) + 8u, args->owner);
     if (cells.tokens == NULL)
     {
         return REDDO2D_NO_CELL;

@@ -142,7 +142,7 @@ int game_copy_block_named(const GameCopyBlockCfg *args)
     const Reddo2dGame *const game = args->game;
     const GameCopyBlock *const block = args->block;
     // one more for the name that the write takes
-    const size_t room = (size_t)game->count.placements + block->count + 1u;
+    const embed_word room = (embed_word)game->count.placements + block->count + 1u;
     BlockName *const names = g_platform_guard->temporary_buf_alloc(room * sizeof(*names), g_game_editor_owner);
     if (names == NULL)
     {

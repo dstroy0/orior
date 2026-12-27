@@ -90,10 +90,10 @@ static int avx512_present(void)
  */
 static int avx512_magnitude_equal(const embed_u32 *left, const embed_u32 *right)
 {
-    size_t at = (size_t)ORIOR_EXACT_LIMBS;
-    while (at >= (size_t)ORIOR_AVX512_LANES)
+    embed_word at = (embed_word)ORIOR_EXACT_LIMBS;
+    while (at >= (embed_word)ORIOR_AVX512_LANES)
     {
-        at -= (size_t)ORIOR_AVX512_LANES;
+        at -= (embed_word)ORIOR_AVX512_LANES;
         const __m512i one = _mm512_loadu_si512((const void *)(left + at));
         const __m512i two = _mm512_loadu_si512((const void *)(right + at));
         if (_mm512_cmpeq_epi32_mask(one, two) != ORIOR_AVX512_ALL)
@@ -128,15 +128,15 @@ static int avx512_magnitude_equal(const embed_u32 *left, const embed_u32 *right)
  */
 static int avx512_magnitude_compare(const embed_u32 *left, const embed_u32 *right)
 {
-    size_t at = (size_t)ORIOR_EXACT_LIMBS;
-    while (at >= (size_t)ORIOR_AVX512_LANES)
+    embed_word at = (embed_word)ORIOR_EXACT_LIMBS;
+    while (at >= (embed_word)ORIOR_AVX512_LANES)
     {
-        at -= (size_t)ORIOR_AVX512_LANES;
+        at -= (embed_word)ORIOR_AVX512_LANES;
         const __m512i one = _mm512_loadu_si512((const void *)(left + at));
         const __m512i two = _mm512_loadu_si512((const void *)(right + at));
         if (_mm512_cmpeq_epi32_mask(one, two) != ORIOR_AVX512_ALL)
         {
-            size_t back = at + (size_t)ORIOR_AVX512_LANES;
+            embed_word back = at + (embed_word)ORIOR_AVX512_LANES;
             while (back > at)
             {
                 back--;
@@ -205,8 +205,8 @@ static int arm_compare(const OriorExactInteger *left, const OriorExactInteger *r
  * @param[in] lag       The offset to test [BORROWS].
  * @return              How many positions agree with the place one lag above them.
  */
-static size_t arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                            const OriorExactInteger *lag)
+static embed_word arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, embed_word count,
+                                const OriorExactInteger *lag)
 {
     // The shared search, with only the equality test swapped. A time of it then measures the instruction
     // set, and not a second algorithm.

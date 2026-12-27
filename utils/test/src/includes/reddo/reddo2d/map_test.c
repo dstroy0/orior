@@ -121,7 +121,7 @@ static unsigned int read_of(Reddo2dMap *map, const char *text, unsigned int *lin
 }
 
 // whether `count` bytes at `left` and `right` are the same
-static int same(const void *left, const void *right, size_t count)
+static int same(const void *left, const void *right, embed_word count)
 {
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = count) == 0;
 }
@@ -645,7 +645,7 @@ static void groups_checked(void)
         mmgr_line_put(&line, "], \"visible\": true}");
     }
     mmgr_line_put(&line, "]}");
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     unsigned int refusal = 0u;
     cli_check((mmgr_line_finish(&line) != 0u) && (read_of(&s_map, text, &refusal) == REDDO2D_READ) &&
                   (s_map.layers_count == 1u) && (s_map.layers[0].offset_x == REDDO2D_FIXED(100)) &&
@@ -689,7 +689,7 @@ static void marks_checked(void)
 static void cuts_checked(void)
 {
     static const char *const texts[2] = {s_tmx, s_tmj};
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         const unsigned int length = length_of(texts[at]);

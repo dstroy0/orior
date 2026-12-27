@@ -128,13 +128,13 @@ struct KrsForm
 
 // the next word of the `length` bytes at `line` from `*at`, with its start into `word` and `*at` after it. The return
 // is its length, or 0 where no word remains
-static size_t krs_word(const char *line, size_t length, size_t *at, const char **word)
+static embed_word krs_word(const char *line, embed_word length, embed_word *at, const char **word)
 {
     while ((*at < length) && ((line[*at] == ' ') || (line[*at] == '\t') || (line[*at] == '\r')))
     {
         *at += 1u;
     }
-    const size_t start = *at;
+    const embed_word start = *at;
     while ((*at < length) && (line[*at] != ' ') && (line[*at] != '\t') && (line[*at] != '\r'))
     {
         *at += 1u;
@@ -144,7 +144,7 @@ static size_t krs_word(const char *line, size_t length, size_t *at, const char *
 }
 
 // 1 where the `length` bytes at `word` are the terminated `text`
-static int krs_word_is(const char *word, size_t length, const char *text)
+static int krs_word_is(const char *word, embed_word length, const char *text)
 {
     return (length == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = word, .other = text, .bytes = length) == 0);
@@ -152,11 +152,11 @@ static int krs_word_is(const char *word, size_t length, const char *text)
 
 // One line of the ruleset read as a form into `form`: `form <name> <parameter>... = <text>` and the head of a
 // construct, `construct <name> <parameter>...`. 0 where the line is neither
-static int krs_form_read(const char *line, size_t length, KrsForm *form)
+static int krs_form_read(const char *line, embed_word length, KrsForm *form)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     const char *word = NULL;
-    size_t size = krs_word(line, length, &at, &word);
+    embed_word size = krs_word(line, length, &at, &word);
     if (!krs_word_is(word, size, "form") && !krs_word_is(word, size, "construct"))
     {
         return 0;
@@ -190,10 +190,10 @@ static KrsForm *krs_forms(const Ruleset *rules, const char *path, unsigned int *
     char why[RULESET_ERROR_BYTES];
     VerbaLinea error = mmgr_line_over(why, sizeof(why));
     (void)ruleset_text(rules->schema, path, &text, &error);
-    const size_t size = (size_t)platform_text_size(&text);
+    const embed_word size = (embed_word)platform_text_size(&text);
     const char *const bytes = platform_text_bytes(&text);
     unsigned long long lines = 1ULL;
-    for (size_t at = 0u; (bytes != NULL) && (at < size); at += 1u)
+    for (embed_word at = 0u; (bytes != NULL) && (at < size); at += 1u)
     {
         lines += (bytes[at] == '\n') ? 1ULL : 0ULL;
     }
@@ -201,12 +201,12 @@ static KrsForm *krs_forms(const Ruleset *rules, const char *path, unsigned int *
         (bytes != NULL) ? (KrsForm *)platform_cell_cleared(lines, sizeof(KrsForm), platform_place_g_program_owner,
                                                            PLATFORM_TIER_TEMPORARY)
                         : NULL;
-    for (size_t at = 0u; (forms != NULL) && (at < size);)
+    for (embed_word at = 0u; (forms != NULL) && (at < size);)
     {
         // the end of the line, or of the file where no line feed follows. Explicit cast reads the found byte as a byte
         // of the file
         const void *const ended = EMBED_CALL(memor.chr, MemoriaCfg, .src = &bytes[at], .bytes = size - at, .val = '\n');
-        const size_t end = (ended != NULL) ? (size_t)((const char *)ended - bytes) : size;
+        const embed_word end = (ended != NULL) ? (embed_word)((const char *)ended - bytes) : size;
         *count += krs_form_read(&bytes[at], end - at, &forms[*count]) ? 1u : 0u;
         at = end + 1u;
     }
@@ -215,17 +215,17 @@ static KrsForm *krs_forms(const Ruleset *rules, const char *path, unsigned int *
 }
 
 // 1 where the `length` bytes of `text` contain a line the part runs: a label, a note and a blank line are none
-static int krs_has_instruction(const char *text, size_t length)
+static int krs_has_instruction(const char *text, embed_word length)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
         // the end of the line, or of the text where no line feed follows, and the first byte past its blanks.
         // Explicit cast reads the found byte as a byte of the text
         const void *const ended =
             EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[at], .bytes = length - at, .val = '\n');
-        const size_t stop = (ended != NULL) ? (size_t)((const char *)ended - text) : length;
-        const size_t first =
+        const embed_word stop = (ended != NULL) ? (embed_word)((const char *)ended - text) : length;
+        const embed_word first =
             at + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[at], .cap = stop - at, .other = " \t");
         if ((first < stop) && (text[first] != '.') && (text[first] != '/') && (text[first] != '#') &&
             (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[first], .cap = stop - first, .byte = ':') == NULL))
@@ -271,7 +271,7 @@ static void krs_labels(const Ruleset *rules, const KrsForm *forms, unsigned int 
             }
             if (krs_written(rules, form->name, given, parameters, text) != 0)
             {
-                const size_t length = (size_t)platform_text_size(text);
+                const embed_word length = (embed_word)platform_text_size(text);
                 const char *const bytes = platform_text_bytes(text);
                 if ((bytes != NULL) && !krs_has_instruction(bytes, length) &&
                     (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = bytes, .cap = length, .byte = ':') != NULL))
@@ -316,7 +316,8 @@ static unsigned int krs_form_assembles(const Ruleset *rules, const SassMachine *
         unsigned int walk = assignment;
         for (unsigned int place = 0u; place < parameters; place += 1u)
         {
-            const unsigned int type = (place < KRS_PARAMETERS_SEARCHED) ? (walk % KRS_TYPES) : (unsigned int)KRS_REGISTER;
+            const unsigned int type =
+                (place < KRS_PARAMETERS_SEARCHED) ? (walk % KRS_TYPES) : (unsigned int)KRS_REGISTER;
             walk = (place < KRS_PARAMETERS_SEARCHED) ? (walk / KRS_TYPES) : walk;
             given[place] = krs_argument(type, place, wide, values[place]);
         }
@@ -324,7 +325,7 @@ static unsigned int krs_form_assembles(const Ruleset *rules, const SassMachine *
         {
             return KRS_NOT_WRITTEN;
         }
-        const size_t length = (size_t)platform_text_size(wrote);
+        const embed_word length = (embed_word)platform_text_size(wrote);
         const char *const bytes = platform_text_bytes(wrote);
         if (bytes == NULL)
         {
@@ -338,7 +339,7 @@ static unsigned int krs_form_assembles(const Ruleset *rules, const SassMachine *
         static unsigned char code[4096];
         // the labels are in front, each at the address the instructions begin at: a branch to one resolves
         platform_text_reset(whole);
-        (void)mmgr_line_put_n(&whole->line, platform_text_bytes(labels), (size_t)platform_text_size(labels));
+        (void)mmgr_line_put_n(&whole->line, platform_text_bytes(labels), (embed_word)platform_text_size(labels));
         (void)mmgr_line_put_n(&whole->line, bytes, length);
         if (sass_assemble_lines(machine, platform_text_bytes(whole), SASS_CONTROL_SAFE, code, sizeof(code)) != 0u)
         {
@@ -422,7 +423,7 @@ int program_main(int count, char **arguments)
         }
         platform_text_reset(&wrote);
         const unsigned int outcome = krs_form_assembles(rules, &machine, form, &labels, &wrote, &whole);
-        const size_t length = (size_t)platform_text_size(&wrote);
+        const embed_word length = (embed_word)platform_text_size(&wrote);
         const char *const bytes = platform_text_bytes(&wrote);
         if (outcome == KRS_ASSEMBLED)
         {

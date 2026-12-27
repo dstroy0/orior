@@ -272,7 +272,7 @@ long long tiff_read(const EngineArrayRead *request)
     {
         if (writing && (total > 0ULL))
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (size_t)total, .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (embed_word)total, .val = 0);
         }
         tiff_report(&file);
         return -1LL;

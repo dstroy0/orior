@@ -43,7 +43,7 @@ int query_identity_run(const QueryPairsContextErrMsgRunCtx *args)
     static const char *s_words[QUERY_WORDS_MAX + 2u];
     s_words[0] = args->identity;
     const unsigned int word_count = (args->count < QUERY_WORDS_MAX) ? args->count : QUERY_WORDS_MAX;
-    memor.cpy(&(MemoriaCfg){.dst = &s_words[1], .src = words, .bytes = (size_t)word_count * sizeof(words[0])});
+    memor.cpy(&(MemoriaCfg){.dst = &s_words[1], .src = words, .bytes = (embed_word)word_count * sizeof(words[0])});
     s_words[word_count + 1u] = NULL;
     return EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                       .context = context, .run = run, .name = "orior_klq_identity", .words = s_words, .code = code,

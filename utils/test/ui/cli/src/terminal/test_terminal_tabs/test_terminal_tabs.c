@@ -48,8 +48,7 @@ static void called(const char *word)
 // whether `text` is `other`
 static int same(const char *text, const char *other)
 {
-    return cellul.eq(
-        &(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = other, .other_cap = POOL_BYTES});
+    return cellul.eq(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = other, .other_cap = POOL_BYTES});
 }
 
 // the clock of the case, which moves only where the case or a wait moves it
@@ -133,8 +132,8 @@ static void shell_end_given(const TerminalShellCfg *args)
         terminal_shell.end(args);
         return;
     }
-    args->shell->state = (s_end_runs && (args->shell->state == TERMINAL_SHELL_RUNNING)) ? TERMINAL_SHELL_RUNNING
-                                                                                            : TERMINAL_SHELL_EXITED;
+    args->shell->state =
+        (s_end_runs && (args->shell->state == TERMINAL_SHELL_RUNNING)) ? TERMINAL_SHELL_RUNNING : TERMINAL_SHELL_EXITED;
 }
 
 static int shell_drain_given(const TerminalShellCfg *args)
@@ -342,29 +341,29 @@ static const MinimumSecurityGuard *pool_guard(void)
 // each movable cell where the case says
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
+static embed_word s_refused_size;
 static int s_movable_refused;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
-static const CarcerMovableEntry *movable_refused(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *movable_refused(embed_word size, const CellOwner *owner)
 {
     return s_movable_refused ? NULL : pool_guard()->movable_buf_alloc(size, owner);
 }
 
 static const TerminalShellNs s_test_shell = {.start = shell_start_given,
-                                                .write = shell_write_given,
-                                                .resize = shell_resize_given,
-                                                .end = shell_end_given,
-                                                .drain = shell_drain_given,
-                                                .next_ms = shell_next_given};
+                                             .write = shell_write_given,
+                                             .resize = shell_resize_given,
+                                             .end = shell_end_given,
+                                             .drain = shell_drain_given,
+                                             .next_ms = shell_next_given};
 static const WakeNs s_test_wake = {.wake_all = wake_all_given,
-                                      .wake_read = wake_read_given,
-                                      .wake_wait_seen = wake_wait_seen_given,
-                                      .wake_wait_for = wake_wait_for_given};
+                                   .wake_read = wake_read_given,
+                                   .wake_wait_seen = wake_wait_seen_given,
+                                   .wake_wait_for = wake_wait_for_given};
 static const ClipboardTextNs s_test_internal = {.clipboard_text_read = clipboard_read_given};
 static const FolderNs s_test_folder = {.home_folder = home_given};
 static const CliPagesPathNs s_test_pages_path = {.open = open_given, .save = save_given};
@@ -585,9 +584,8 @@ static unsigned long long line_raw(const char *key_text, unsigned long long line
     unsigned long long count = 0ULL;
     char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = key_text, .from = line,
                                   .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
-    const unsigned long long size = ((cell != NULL) && (count != 0ULL))
-                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES})
-                                        : 0ULL;
+    const unsigned long long size =
+        ((cell != NULL) && (count != 0ULL)) ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES}) : 0ULL;
     const unsigned long long fits = (size < (sizeof(s_text) - 1u)) ? size : (sizeof(s_text) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = s_text, .src = start, .bytes = fits});
     s_text[fits] = '\0';
@@ -613,8 +611,8 @@ static unsigned long long line_bytes(const char *key_text, unsigned long long li
 static const char *line_characters(const char *key_text, unsigned long long line)
 {
     // the bytes read as unsigned are the same bytes
-    unsigned long long size = EMBED_CALL(terminal_xterm_plain, TerminalXtermPlainCfg,
-                                         .bytes = (unsigned char *)s_text, .size = line_bytes(key_text, line));
+    unsigned long long size = EMBED_CALL(terminal_xterm_plain, TerminalXtermPlainCfg, .bytes = (unsigned char *)s_text,
+                                         .size = line_bytes(key_text, line));
     while ((size > 0ULL) && (s_text[size - 1ULL] == ' '))
     {
         size -= 1ULL;
@@ -655,8 +653,8 @@ static void setting_saved(const char *key_text, const char *value)
 {
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(state_value_save(
-        &(StateValueCfg){.folder = s_home, .key = key_text, .value = value, .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(
+        state_value_save(&(StateValueCfg){.folder = s_home, .key = key_text, .value = value, .err_msg = &err_msg}));
 }
 
 // the history of the tab of the number 1, `size` bytes of `bytes`, in the folder that the tabs' files go to at first
@@ -677,8 +675,7 @@ static unsigned long long history_size(void)
     char path[PATH_MAX_LEN];
     home_path("terminals/1.log", path);
     unsigned long long size = ~0ULL;
-    return EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &size) ? size
-                                                                                                             : ~0ULL;
+    return EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &size) ? size : ~0ULL;
 }
 
 // the place `text` stored, then read back as the window starts
@@ -913,8 +910,8 @@ void test_a_tab_killed_removes_its_file_and_one_closed_as_the_window_ends_keeps_
 {
     opened(80u, 24u);
     TEST_ASSERT_TRUE(command("kill", NULL, 0u));
-    TEST_ASSERT_TRUE(cellul.has(
-        &(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " remove", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_TRUE(
+        cellul.has(&(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " remove", .other_cap = POOL_BYTES}));
     // the last tab gone, the panel closes on a fresh one
     TEST_ASSERT_FALSE(terminal_tabs_panel().open);
     TEST_ASSERT_EQUAL_UINT(1u, terminal_tabs_panel().tabs);
@@ -1001,8 +998,8 @@ void test_a_copy_with_no_chosen_text_or_no_lines_or_no_clipboard_copies_nothing(
     s_take_refused = 1;
     TEST_ASSERT_TRUE(command("terminal-copy", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("", s_copied);
-    TEST_ASSERT_FALSE(cellul.has(
-        &(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " put", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_FALSE(
+        cellul.has(&(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " put", .other_cap = POOL_BYTES}));
 }
 
 // ---- the panes ----
@@ -1095,25 +1092,25 @@ void test_closed_tabs_whose_shells_run_hold_their_places_until_the_shells_end(vo
     // a close past the closed tabs' room waits for the shell, which ends at the second drain
     s_drains_left = 1u;
     TEST_ASSERT_TRUE(command("kill", NULL, 0u));
-    TEST_ASSERT_TRUE(cellul.has(
-        &(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " pause", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_TRUE(
+        cellul.has(&(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " pause", .other_cap = POOL_BYTES}));
     // a shell with a process that never ends: the wait is the system's, until the window's end waits no longer
     s_drains_left = ~0u;
     s_process = 1;
     TEST_ASSERT_TRUE(command("new", NULL, 0u));
     s_calls[0] = '\0';
     TEST_ASSERT_TRUE(command("kill", NULL, 0u));
-    TEST_ASSERT_TRUE(cellul.has(&(CatenaFinitaCfg){
-        .src = s_calls, .cap = POOL_BYTES, .other = " ended-within", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_TRUE(cellul.has(
+        &(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " ended-within", .other_cap = POOL_BYTES}));
     // a shell whose process ended while its pipe still reads: the wait is a pause
     s_marks_ended = 1;
     TEST_ASSERT_TRUE(command("new", NULL, 0u));
     s_calls[0] = '\0';
     TEST_ASSERT_TRUE(command("kill", NULL, 0u));
-    TEST_ASSERT_TRUE(cellul.has(
-        &(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " pause", .other_cap = POOL_BYTES}));
-    TEST_ASSERT_FALSE(cellul.has(&(CatenaFinitaCfg){
-        .src = s_calls, .cap = POOL_BYTES, .other = " ended-within", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_TRUE(
+        cellul.has(&(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " pause", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_FALSE(cellul.has(
+        &(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " ended-within", .other_cap = POOL_BYTES}));
     // the shells end at their next drain, and their places go free
     s_drains_left = 0u;
     (void)drained(NULL);
@@ -1327,8 +1324,8 @@ void test_the_keys_read_their_modifiers_and_the_cursor_keys_mode(void)
     s_sent_size = 0ULL;
     s_clipboard = "pasted";
     TEST_ASSERT_TRUE(key("Ctrl+Alt+Shift+V"));
-    TEST_ASSERT_FALSE(cellul.has(
-        &(CatenaFinitaCfg){.src = s_sent, .cap = POOL_BYTES, .other = "pasted", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_FALSE(
+        cellul.has(&(CatenaFinitaCfg){.src = s_sent, .cap = POOL_BYTES, .other = "pasted", .other_cap = POOL_BYTES}));
     // Control with Alt and a letter has no bytes, and Alt keeps the key from the window
     s_sent_size = 0ULL;
     s_sent[0] = '\0';
@@ -1389,8 +1386,8 @@ void test_a_run_starts_its_program_with_its_words_on_a_tab_of_its_own(void)
 // a print of `text` to the tab of `number`
 static void printed_text(unsigned int number, const char *text)
 {
-    terminal_tabs_print(&(TerminalTabsCfg){
-        .number = number, .ended = 0, .code = 0LL, .bytes = text, .length = CLI_UNITY_LENGTH(text)});
+    terminal_tabs_print(
+        &(TerminalTabsCfg){.number = number, .ended = 0, .code = 0LL, .bytes = text, .length = CLI_UNITY_LENGTH(text)});
 }
 
 // the end of the command of the tab of `number`, with its code
@@ -1477,8 +1474,8 @@ void test_a_print_to_a_full_ring_waits_for_room(void)
         s_calls[0] = '\0';
         printed_text(number, "x");
     }
-    TEST_ASSERT_TRUE(cellul.has(
-        &(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " room", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_TRUE(
+        cellul.has(&(CatenaFinitaCfg){.src = s_calls, .cap = POOL_BYTES, .other = " room", .other_cap = POOL_BYTES}));
     TEST_ASSERT_TRUE(terminal_tabs_step());
 }
 
@@ -1536,11 +1533,9 @@ void test_a_press_on_a_pane_gives_it_the_keys_and_a_press_elsewhere_takes_them(v
     opened(80u, 24u);
     TEST_ASSERT_TRUE(command("split", NULL, 0u));
     // the pane that has the keys keeps them
-    TEST_ASSERT_FALSE(
-        terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 1u}));
+    TEST_ASSERT_FALSE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 1u}));
     // the other pane takes them
-    TEST_ASSERT_TRUE(
-        terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 0u}));
+    TEST_ASSERT_TRUE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 0u}));
     TerminalView pane;
     TEST_ASSERT_TRUE(pane_of(0u, &pane));
     TEST_ASSERT_TRUE(pane.focused);
@@ -1549,8 +1544,7 @@ void test_a_press_on_a_pane_gives_it_the_keys_and_a_press_elsewhere_takes_them(v
     TEST_ASSERT_FALSE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANEL}));
     // the second pane with nothing beside the one displayed
     TEST_ASSERT_TRUE(command("split", NULL, 0u));
-    TEST_ASSERT_FALSE(
-        terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 1u}));
+    TEST_ASSERT_FALSE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 1u}));
     terminal_tabs_press(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 1u});
     // the new tab's press adds a tab
     terminal_tabs_press(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_NEW});
@@ -1563,12 +1557,10 @@ void test_a_press_on_a_pane_takes_the_keys_back_where_the_panel_is_closed_or_los
     // a size while the panel stays shut starts no shell
     terminal_tabs_size(&(TerminalTabsCfg){.view = 0u, .columns = 80u, .rows = 24u});
     TEST_ASSERT_EQUAL_STRING("", s_started);
-    TEST_ASSERT_TRUE(
-        terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 0u}));
+    TEST_ASSERT_TRUE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 0u}));
     TEST_ASSERT_TRUE(command("toggle", NULL, 0u));
     terminal_tabs_press(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANEL});
-    TEST_ASSERT_TRUE(
-        terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 0u}));
+    TEST_ASSERT_TRUE(terminal_tabs_keys_follow(&(TerminalTabsPressCfg){.hit = TERMINAL_HIT_PANE, .index = 0u}));
     TEST_ASSERT_TRUE(terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"}));
     // a wheel on the second view, which shows no tab
     terminal_tabs_wheel(&(TerminalTabsCfg){.view = 1u, .notches = 2});
@@ -1742,8 +1734,7 @@ static int tabs_until(const char *text)
         {
             return 1;
         }
-        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_pause,
-                         .milliseconds_u64 = TERMINAL_LOOK_MS);
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_pause, .milliseconds_u64 = TERMINAL_LOOK_MS);
     }
     return 0;
 }
@@ -1798,8 +1789,7 @@ static void menus_answered(void)
 // the row of the first menu open whose label is `label`, a C string, into `item`, asserted found
 static void menu_row(const char *label, CommandLineItem *item)
 {
-    for (unsigned int at = 0u; (menus_levels() != 0u) && (at < menus_level_rows(&(MenusCfg){.level = 0}));
-         at += 1u)
+    for (unsigned int at = 0u; (menus_levels() != 0u) && (at < menus_level_rows(&(MenusCfg){.level = 0})); at += 1u)
     {
         if (menus_row(&(MenusCfg){.level = 0u, .at = at, .item = item}) && same(item->label, label))
         {
@@ -1814,8 +1804,7 @@ static void terminal_menu_opened(void)
 {
     unsigned int title = 0u;
     while ((title < menu_titles()) &&
-           !same(menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = title})}),
-                 "Terminal"))
+           !same(menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = title})}), "Terminal"))
     {
         title += 1u;
     }
@@ -1827,11 +1816,8 @@ static void terminal_menu_opened(void)
 // the panel's menu opened at x, y, as the window opens it where the user asks for it on the panel
 static void terminal_menu_asked(int x, int y)
 {
-    menus_own_open(&(MenusCfg){.rows = terminal_tabs_menu(),
-                                      .count = TERMINAL_MENU_ROWS,
-                                      .place = MENU_PLACE_POINT,
-                                      .x = x,
-                                      .y = y});
+    menus_own_open(&(MenusCfg){
+        .rows = terminal_tabs_menu(), .count = TERMINAL_MENU_ROWS, .place = MENU_PLACE_POINT, .x = x, .y = y});
 }
 
 // the key `name` taken by the menus, a row chosen run as the window runs the terminal's commands
@@ -2032,8 +2018,7 @@ void test_a_menu_asked_for_on_the_terminal_opens_its_items_where_it_was_asked_th
     }
     CommandLineItem split;
     TEST_ASSERT_TRUE(menus_row(&(MenusCfg){.level = 0u, .at = 5u, .item = &split}));
-    TEST_ASSERT_FALSE_MESSAGE(menus_checked(&(MenusCfg){.rows = &split}),
-                              "Split Terminal is off with one shell");
+    TEST_ASSERT_FALSE_MESSAGE(menus_checked(&(MenusCfg){.rows = &split}), "Split Terminal is off with one shell");
     TEST_ASSERT_FALSE_MESSAGE(menus_selectable(&(MenusCfg){.level = 0u, .at = 0u}),
                               "Copy cannot be chosen while nothing is chosen");
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, menus_level_pointed(&(MenusCfg){.level = 0}),
@@ -2086,8 +2071,8 @@ void test_the_panels_next_timer_is_its_running_shells_look_and_the_wheel_stays_o
     TEST_ASSERT_NOT_EQUAL(0ULL, next_ms);
     TEST_ASSERT_TRUE_MESSAGE(next_ms <= now_ms + TERMINAL_LOOK_MS + 100ULL,
                              "a running shell is drained within its look");
-    TEST_ASSERT_EQUAL_UINT64(
-        0ULL, EMBED_CALL(terminal_shell.next_ms, TerminalShellCfg, .shell = &s_idle, .now_ms = now_ms));
+    TEST_ASSERT_EQUAL_UINT64(0ULL,
+                             EMBED_CALL(terminal_shell.next_ms, TerminalShellCfg, .shell = &s_idle, .now_ms = now_ms));
     terminal_tabs_wheel(&(TerminalTabsCfg){.view = 0u, .notches = 3});
     TerminalView pane;
     TEST_ASSERT_TRUE(pane_of(0u, &pane));

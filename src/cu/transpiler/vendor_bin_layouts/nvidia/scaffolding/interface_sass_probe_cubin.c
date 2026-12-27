@@ -42,7 +42,7 @@ static unsigned long long sass_file_read(const char *path, unsigned char *bytes,
         }
         return 0ULL;
     }
-    const unsigned long long read = (unsigned long long)platform_file_read_items(bytes, 1u, (size_t)room, file);
+    const unsigned long long read = (unsigned long long)platform_file_read_items(bytes, 1u, (embed_word)room, file);
     platform_file_close(file);
     return read;
 }

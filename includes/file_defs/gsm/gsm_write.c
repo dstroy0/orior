@@ -30,13 +30,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int gsm_write_text_order(const char *left, const char *right, size_t cap)
+static inline int gsm_write_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -80,12 +80,12 @@ static unsigned int gsm_relations_read(const unsigned char *bytes, unsigned long
     unsigned long long next = 0ULL;
     while (next < size)
     {
-        const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + next,
-                                                                           .bytes = (size_t)(size - next), .val = '\n');
-        const size_t length = (end != NULL) ? (size_t)(end - (bytes + next)) : (size_t)(size - next);
+        const unsigned char *const end = (const unsigned char *)EMBED_CALL(
+            memor.chr, MemoriaCfg, .src = bytes + next, .bytes = (embed_word)(size - next), .val = '\n');
+        const embed_word length = (end != NULL) ? (embed_word)(end - (bytes + next)) : (embed_word)(size - next);
         {
             VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-            mmgr_line_put_max(&buffer_line, (const char *)(bytes + next), (size_t)((int)length));
+            mmgr_line_put_max(&buffer_line, (const char *)(bytes + next), (embed_word)((int)length));
             (void)mmgr_line_finish(&buffer_line);
         }
         next += (unsigned long long)length + 1ULL;
@@ -96,10 +96,11 @@ static unsigned int gsm_relations_read(const unsigned char *bytes, unsigned long
         {
             continue;
         }
-        const size_t prefix =
+        const embed_word prefix =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = GSM_READS_LADDER, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-        const char *const name =
-            (gsm_write_text_order(relation, GSM_READS_LADDER, (size_t)(prefix)) == 0) ? (relation + prefix) : relation;
+        const char *const name = (gsm_write_text_order(relation, GSM_READS_LADDER, (embed_word)(prefix)) == 0)
+                                     ? (relation + prefix)
+                                     : relation;
         for (unsigned int anchor = 0u; anchor < (unsigned int)LADDER_ANCHOR_COUNT; anchor += 1u)
         {
             if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_anchor_text[anchor], .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -114,7 +115,7 @@ static unsigned int gsm_relations_read(const unsigned char *bytes, unsigned long
 }
 
 // the folder `path` lies in, into `folder`, which has room for `room`: "." where it names none
-static void gsm_folder_of(const char *path, char *folder, size_t room)
+static void gsm_folder_of(const char *path, char *folder, embed_word room)
 {
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
@@ -132,7 +133,7 @@ static void gsm_folder_of(const char *path, char *folder, size_t room)
     }
     {
         VerbaLinea buffer_line = mmgr_line_over(folder, room);
-        mmgr_line_put_max(&buffer_line, path, (size_t)((int)(last - path)));
+        mmgr_line_put_max(&buffer_line, path, (embed_word)((int)(last - path)));
         (void)mmgr_line_finish(&buffer_line);
     }
 }
@@ -201,8 +202,8 @@ int program_main(int count, char **word)
         (void)mmgr_line_finish(&buffer_line);
     }
     static char s_out_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    const size_t room = sizeof(s_out_bytes);
-    size_t out = 0u;
+    const embed_word room = sizeof(s_out_bytes);
+    embed_word out = 0u;
     unsigned int relations = 0u;
     unsigned int cases = 0u;
     for (unsigned int anchor = 0u; anchor < (unsigned int)LADDER_ANCHOR_COUNT; anchor += 1u)

@@ -1261,7 +1261,7 @@ static int within_frame(const SinkBytesSizeCfg *args)
         {
             const unsigned long long required = s_coming_size - s_coming_got;
             const unsigned long long reserved = (left < required) ? left : required;
-            // a piece of a message, which a embed_word counts
+            // a piece of a message, which an embed_word counts
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = s_coming, .offset = CLI_DAP_BYTES_AT + s_coming_got, .src = at, .bytes = (embed_word)reserved});
             s_coming_got += reserved;
@@ -1310,7 +1310,7 @@ static unsigned long long within_unframed(const SourcePieceCapacityCfg *args)
     const unsigned long long count = (args->capacity < left) ? args->capacity : left;
     if (in_head)
     {
-        // a piece of the head, which a embed_word counts
+        // a piece of the head, which an embed_word counts
         memor.cpy(&(MemoriaCfg){.dst = args->piece, .src = s_pending_head + s_pending_at, .bytes = (embed_word)count});
     }
     else

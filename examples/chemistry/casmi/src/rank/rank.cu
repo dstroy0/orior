@@ -112,12 +112,12 @@ static int rank_hex_read(const char *text, OriorExactInteger *value)
         return 0;
     }
     at += 2;
-    const size_t digits = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word digits = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((digits == 0u) || (digits > (RANK_ENVELOPE_LIMBS * 8u)))
     {
         return 0;
     }
-    for (size_t digit = 0u; digit < digits; digit += 1u)
+    for (embed_word digit = 0u; digit < digits; digit += 1u)
     {
         // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
         const embed_u8 digit_char = (embed_u8)at[digits - 1u - digit];
@@ -328,7 +328,7 @@ int rank_group_sum(SimResults *results, const char *name, RankField value, unsig
         first[group] = entry_total;
         count[group] = groups->count[group];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &entry[entry_total], .src = &groups->entry[groups->first[group]],
-                   .bytes = (size_t)(count[group] * sizeof(unsigned int)));
+                   .bytes = (embed_word)(count[group] * sizeof(unsigned int)));
         entry_total += count[group];
         widest = (count[group] > widest) ? count[group] : widest;
     }
@@ -410,7 +410,7 @@ int rank_group_sum(SimResults *results, const char *name, RankField value, unsig
     }
     const unsigned long long summed_bytes = summed_records * limbs * sizeof(unsigned int);
     // Explicit cast reads the records as the bytes of the text
-    const int put = mmgr_line_put_n(&summed->line, (const char *)current, (size_t)summed_bytes) == summed_bytes;
+    const int put = mmgr_line_put_n(&summed->line, (const char *)current, (embed_word)summed_bytes) == summed_bytes;
     rank_cell_released(current);
     rank_cells_given(work, 3u);
     if (!put)
@@ -461,7 +461,7 @@ static int rank_group_best(SimResults *results, const char *name, const RankMach
         first[group] = entry_total;
         count[group] = groups->count[group];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &entry[entry_total], .src = &groups->entry[groups->first[group]],
-                   .bytes = (size_t)(count[group] * sizeof(unsigned int)));
+                   .bytes = (embed_word)(count[group] * sizeof(unsigned int)));
         entry_total += count[group];
     }
     for (;;)
@@ -699,7 +699,7 @@ int rank_run(SimResults *results, int count, char **arguments)
     // the cfg: the envelope and the query library
     PlatformFile *const cfg_file = platform_file_open(cfg_path, "rb");
     static char cfg_text[1u << 16u];
-    const size_t cfg_length =
+    const embed_word cfg_length =
         (cfg_file != NULL) ? platform_file_read_items(cfg_text, 1u, sizeof(cfg_text) - 1u, cfg_file) : 0u;
     if (cfg_file != NULL)
     {
@@ -964,8 +964,8 @@ int rank_run(SimResults *results, int count, char **arguments)
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = molecule_of_name, .bytes = (size_t)((names + 1ULL) * sizeof(unsigned int)),
-               .val = 0xFF);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = molecule_of_name,
+               .bytes = (embed_word)((names + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     unsigned long long query_count = 0ULL;
     unsigned long long molecule_count = 0ULL;
     for (unsigned long long spectrum = 0ULL; spectrum < spectra; spectrum += 1ULL)
@@ -1044,7 +1044,7 @@ int rank_run(SimResults *results, int count, char **arguments)
             CasmiAdduct read;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
             const CasmiAdductRead request = {rank_string(&set, RANK_ADDUCT, name),
-                                             (size_t)rank_string_length(&set, RANK_ADDUCT, name), &read};
+                                             (embed_word)rank_string_length(&set, RANK_ADDUCT, name), &read};
             if (casmi_adduct_read(&request) == ENGINE_BYTES_ERROR)
             {
                 read.charge = 0LL;
@@ -1074,11 +1074,11 @@ int rank_run(SimResults *results, int count, char **arguments)
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = formula_of_structure,
-               .bytes = (size_t)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
+               .bytes = (embed_word)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = formula_text_of_structure,
-               .bytes = (size_t)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
+               .bytes = (embed_word)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = window_of_text,
-               .bytes = (size_t)((formula_texts + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
+               .bytes = (embed_word)((formula_texts + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     unsigned long long formula_count = 0ULL;
     for (unsigned long long spectrum = 0ULL; spectrum < spectra; spectrum += 1ULL)
     {
@@ -1104,7 +1104,7 @@ int rank_run(SimResults *results, int count, char **arguments)
             CasmiFormula read;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
             const unsigned long long formula_length = rank_string_length(&set, RANK_FORMULA, text);
-            const CasmiFormulaRead request = {rank_string(&set, RANK_FORMULA, text), (size_t)formula_length, &read};
+            const CasmiFormulaRead request = {rank_string(&set, RANK_FORMULA, text), (embed_word)formula_length, &read};
             int good = (formula_length != 0ULL) && (casmi_formula_read(&request) >= 0LL) && (read.element_count > 0u);
             for (unsigned int element = 0u; good && (element < read.element_count); element += 1u)
             {
@@ -1319,7 +1319,7 @@ int rank_run(SimResults *results, int count, char **arguments)
         {
             continue;
         }
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = ion_atoms, .bytes = (size_t)(ion_words * sizeof(unsigned int)),
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = ion_atoms, .bytes = (embed_word)(ion_words * sizeof(unsigned int)),
                    .val = 0);
         for (unsigned long long each = 0ULL; each < formula_count; each += 1ULL)
         {
@@ -1740,9 +1740,9 @@ int rank_run(SimResults *results, int count, char **arguments)
             continue;
         }
         EMBED_CALL(memor.set, MemoriaCfg, .dst = query_atoms,
-                   .bytes = (size_t)(query_peaks * peak_layout.limbs * sizeof(unsigned int)), .val = 0);
+                   .bytes = (embed_word)(query_peaks * peak_layout.limbs * sizeof(unsigned int)), .val = 0);
         peak_put(spectrum_q, query_atoms);
-        ok = rank_match_query(&match_device, query_atoms, (size_t)(query_peaks * peak_layout.limbs));
+        ok = rank_match_query(&match_device, query_atoms, (embed_word)(query_peaks * peak_layout.limbs));
         unsigned long long reference_used = 0ULL;
         for (unsigned long long position = 0ULL; ok && (position < inside_count[each]); position += 1ULL)
         {
@@ -1825,7 +1825,7 @@ int rank_run(SimResults *results, int count, char **arguments)
                 }
                 lane_first[chunk_used] = lane_at;
                 const RankMatchChunk run = {&match,      match_field, reference_atoms, reference_peaks,
-                                            lane_first,  atom_first,  chunk_peaks,     (size_t)chunk_used,
+                                            lane_first,  atom_first,  chunk_peaks,     (embed_word)chunk_used,
                                             query_first, slice,       RANK_MODES,      query_mode,
                                             lane_at};
                 unsigned long long retained = 0ULL;
@@ -1869,7 +1869,7 @@ int rank_run(SimResults *results, int count, char **arguments)
                         group_used += 1ULL;
                         open_peak = query_peak;
                     }
-                    const size_t record_bytes = match_limbs * sizeof(unsigned int);
+                    const embed_word record_bytes = match_limbs * sizeof(unsigned int);
                     // Explicit cast reads the record as the bytes of the text
                     ok = ok &&
                          (mmgr_line_put_n(&matched_text.line, (const char *)&matched_records[matched_at * match_limbs],
@@ -1992,9 +1992,9 @@ int rank_run(SimResults *results, int count, char **arguments)
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = norm_of_reference,
-               .bytes = (size_t)((spectra + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
+               .bytes = (embed_word)((spectra + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = norm_of_query,
-               .bytes = (size_t)((query_count + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
+               .bytes = (embed_word)((query_count + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     unsigned long long norm_used = 0ULL;
     for (unsigned long long pair = 0ULL; pair < pair_count; pair += 1ULL)
     {
@@ -2150,7 +2150,7 @@ int rank_run(SimResults *results, int count, char **arguments)
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = structure_group,
-               .bytes = (size_t)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
+               .bytes = (embed_word)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     unsigned long long structure_groups_used = 0ULL;
     unsigned long long entry_used = 0ULL;
     for (unsigned long long molecule = 0ULL; molecule < molecule_count; molecule += 1ULL)
@@ -2303,7 +2303,7 @@ int rank_run(SimResults *results, int count, char **arguments)
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = structure_smiles,
-               .bytes = (size_t)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
+               .bytes = (embed_word)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     for (unsigned long long spectrum = 0ULL; spectrum < spectra; spectrum += 1ULL)
     {
         const unsigned int structure = set.text[RANK_KEY][spectrum];
@@ -2533,13 +2533,14 @@ int rank_run(SimResults *results, int count, char **arguments)
                     mmgr_line_put(&results->line, "; first ");
                     mmgr_line_put(&results->line, rank_string(&set, RANK_KEY, first));
                     rank_line_decimal(results, " cos2 ",
-                                      rank_score_ppm(&scores[(size_t)structure_winner[first_group] * score_limbs],
+                                      rank_score_ppm(&scores[(embed_word)structure_winner[first_group] * score_limbs],
                                                      score_numerator, score_denominator));
                     if (truth_group != RANK_ABSENT)
                     {
-                        rank_line_decimal(results, ", answer cos2 ",
-                                          rank_score_ppm(&scores[(size_t)structure_winner[truth_group] * score_limbs],
-                                                         score_numerator, score_denominator));
+                        rank_line_decimal(
+                            results, ", answer cos2 ",
+                            rank_score_ppm(&scores[(embed_word)structure_winner[truth_group] * score_limbs],
+                                           score_numerator, score_denominator));
                     }
                     mmgr_line_put(&results->line, same_formula ? ", same formula" : ", another formula");
                     truth_isomer += (is_scored && same_formula) ? 1ULL : 0ULL;

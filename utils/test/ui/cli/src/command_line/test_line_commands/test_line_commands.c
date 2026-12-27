@@ -30,8 +30,7 @@ static void notice_given(const NoticesCfg *args)
 // whether `text` holds `part`
 static int holds(const char *text, const char *part)
 {
-    return cellul.has(
-        &(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES});
+    return cellul.has(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES});
 }
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
@@ -45,7 +44,7 @@ static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 static int s_refused;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return s_refused ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
@@ -173,8 +172,8 @@ void test_a_file_of_breakpoints_that_cannot_be_written_or_read_says_why(void)
     TEST_ASSERT_EQUAL_INT(0, breakpoint_ran("export-breakpoints", outside, 1u));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
     int answer = -1;
-    TEST_ASSERT_EQUAL_INT(1, cli_line_commands_command(
-                                 &(CliViewCommandsCfg){.name = "import-breakpoints", .ran_out = &answer}));
+    TEST_ASSERT_EQUAL_INT(
+        1, cli_line_commands_command(&(CliViewCommandsCfg){.name = "import-breakpoints", .ran_out = &answer}));
     TEST_ASSERT_EQUAL_INT(0, answer);
     TEST_ASSERT_EQUAL_STRING(command_line_message("root.no-folder-open"), s_notice);
     // a folder where the file goes, and a write with no cell

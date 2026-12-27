@@ -181,7 +181,7 @@ void noise_flicker_pooled(const unsigned long long sums[NOISE_FLICKER_CELLS],
                           unsigned long long pooled[NOISE_FLICKER_LAGS][NOISE_FLICKER_SUMS])
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pooled,
-               .bytes = (size_t)NOISE_FLICKER_LAGS * NOISE_FLICKER_SUMS * sizeof(unsigned long long), .val = 0);
+               .bytes = (embed_word)NOISE_FLICKER_LAGS * NOISE_FLICKER_SUMS * sizeof(unsigned long long), .val = 0);
     for (unsigned int lag = 0u; lag < NOISE_FLICKER_LAGS; lag += 1u)
     {
         for (unsigned int level_bin = NOISE_SUMMARY_FIRST_BIN; level_bin <= NOISE_SUMMARY_LAST_BIN; level_bin += 1u)
@@ -338,7 +338,7 @@ extern "C" long noise_flicker_set(const NoiseSetRequest *request)
         platform_line_out_ended();
     }
     unsigned long long *const sums = (unsigned long long *)platform_cell_taken(
-        (size_t)NOISE_FLICKER_CELLS * sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
+        (embed_word)NOISE_FLICKER_CELLS * sizeof(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
     ok = ok && NOISE_DETECTOR_CHECK(sums != NULL, &sums, error, ENGINE_ERROR_RESOURCE);
     const unsigned long long began = platform_epoch_microseconds();
     for (unsigned int sample = 0u; ok && (sample < request->count); sample += 1u)

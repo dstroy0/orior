@@ -58,7 +58,7 @@ int query_decode_run(const QueryLoopCfg *args)
         {
             const char *const line = displayed + at;
             const char *const end = (const char *)memor.chr(
-                &(MemoriaCfg){.src = line, .val = '\n', .bytes = (size_t)(displayed_size - at)});
+                &(MemoriaCfg){.src = line, .val = '\n', .bytes = (embed_word)(displayed_size - at)});
             const unsigned long long length = (end != NULL) ? (unsigned long long)(end - line) : (displayed_size - at);
             char text[QUERY_LINE_MAX_LEN];
             VerbaLinea text_line = {text, sizeof(text), 0ULL};

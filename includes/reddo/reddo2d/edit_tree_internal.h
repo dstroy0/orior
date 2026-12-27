@@ -91,11 +91,11 @@ TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args);
 // 1 where the names `one` and `other` are the same
 int tree_names_same(const char *one, const char *other);
 // the bytes of the name `name`
-size_t tree_names_length(const char *name);
+embed_word tree_names_length(const char *name);
 // The place of the longest front of `name` that names a thing of a kind of `kinds`, a bit for each kind. `whole` is 1
 // where the front can be the name itself. The length of the front goes into `length_out`. REDDO2D_NONE for none
 unsigned int tree_names_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kinds, int whole,
-                              size_t *length_out);
+                              embed_word *length_out);
 // The name of the node `node` of the tree. That of a bone, a `slot` or a constraint is the part of its chain after the
 // bone that it is under. NULL where the node is not in its table (edit_tree_offers.c). The next five are there too
 const char *tree_names_own(const Reddo2dSkeleton *skeleton, unsigned int node);

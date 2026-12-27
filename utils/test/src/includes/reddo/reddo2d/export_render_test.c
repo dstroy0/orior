@@ -102,16 +102,16 @@ static int png_is(const char *relative, unsigned int width, unsigned int height)
 
 static Color pixel(unsigned int x, unsigned int y)
 {
-    return s_pixels[((size_t)y * s_raster.width) + x];
+    return s_pixels[((embed_word)y * s_raster.width) + x];
 }
 
 // how many times the last file has the `bytes` bytes at `part`
-static unsigned int counted(const char *part, size_t bytes)
+static unsigned int counted(const char *part, embed_word bytes)
 {
     unsigned int count = 0u;
     const unsigned char *from = s_file;
     // the file of the check fits a size
-    size_t left = (size_t)s_size;
+    embed_word left = (embed_word)s_size;
     while (left >= bytes)
     {
         // a file holds bytes of 0, and so the find goes from one first byte to the next
@@ -122,7 +122,7 @@ static unsigned int counted(const char *part, size_t bytes)
             break;
         }
         count += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = found, .other = part, .bytes = bytes) == 0) ? 1u : 0u;
-        left -= (size_t)(found - from) + 1u;
+        left -= (embed_word)(found - from) + 1u;
         from = found + 1;
     }
     return count;
@@ -175,7 +175,8 @@ static void partly_checked(void)
 // 1 where the last file read has the text `part`
 static int file_has(const char *part)
 {
-    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = (const char *)s_file, .cap = (size_t)s_size, .other = part,
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = (const char *)s_file, .cap = (embed_word)s_size,
+                      .other = part,
                       .other_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_FILE)) != 0;
 }
 

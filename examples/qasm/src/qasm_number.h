@@ -102,7 +102,7 @@ extern "C"
     int qasm_rational_is_zero(const QasmRational *value);
 
     // the text Python's str(Fraction) gives: "numerator" where the denominator is 1, "numerator/denominator" otherwise
-    long qasm_rational_text(const QasmRational *value, char *text, size_t capacity, EngineError *error);
+    long qasm_rational_text(const QasmRational *value, char *text, embed_word capacity, EngineError *error);
 
     long qasm_number_add(const QasmNumber *left, const QasmNumber *right, QasmNumber *sum, EngineError *error);
 
@@ -135,13 +135,13 @@ extern "C"
     // The bytes of a number for a seal, little-endian. Each rational gives its numerator, then its denominator. Each of
     // these gives its sign (4 bytes), then its used limbs (a 4-byte count, then 4 bytes a limb). Two equal numbers give
     // the same bytes at any width. With bytes NULL it only counts. It returns the count either way.
-    size_t qasm_number_bytes(const QasmNumber *value, unsigned char *bytes);
+    embed_word qasm_number_bytes(const QasmNumber *value, unsigned char *bytes);
 
     // mps_qubits' f_str without its float: "a + b i", each part "p", "q*sqrt2" or "(p + q*sqrt2)"
-    long qasm_number_text(const QasmNumber *value, char *text, size_t capacity, EngineError *error);
+    long qasm_number_text(const QasmNumber *value, char *text, embed_word capacity, EngineError *error);
 
     // symbolic_qubits' k_short: "p", "q i" or "p + q i", each part "p", "qsqrt2", "sqrt2" or "(p+qsqrt2)"
-    long qasm_number_short_text(const QasmNumber *value, char *text, size_t capacity, EngineError *error);
+    long qasm_number_short_text(const QasmNumber *value, char *text, embed_word capacity, EngineError *error);
 
     // A field the chain runs over, unchanged: Q(sqrt2)[i] or its rational functions. An element's storage is either
     // filled with zero bytes or contains a live element. Copy and each operation write storage of either type,
@@ -149,7 +149,7 @@ extern "C"
     // may alias an operand.
     typedef struct
     {
-        size_t element_bytes;
+        embed_word element_bytes;
         const void *zero;
         const void *one;
         long (*copy)(const void *from, void *to, EngineError *error);

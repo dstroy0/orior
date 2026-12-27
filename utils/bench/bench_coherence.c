@@ -28,15 +28,15 @@ static double independent_anchors(const BenchPeriod *found, double placed)
     return (found->period != 0u) ? 1.0 : placed;
 }
 
-static size_t spacing_for(const BenchPeriod *found, size_t needle_len, size_t placed)
+static embed_word spacing_for(const BenchPeriod *found, embed_word needle_len, embed_word placed)
 {
-    const size_t even = (placed != 0u) ? (needle_len / placed) : needle_len;
+    const embed_word even = (placed != 0u) ? (needle_len / placed) : needle_len;
 
     if ((found->period == 0u) || (even == 0u))
     {
         return even;
     }
-    size_t stride = even;
+    embed_word stride = even;
 
     while ((stride < needle_len) && ((stride % found->period) == 0u))
     {
@@ -68,7 +68,7 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    const size_t type_count = sizeof TYPES / sizeof TYPES[0];
+    const embed_word type_count = sizeof TYPES / sizeof TYPES[0];
     embed_u8 *const corpus =
         (embed_u8 *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const absent = (embed_u8 *)platform_cell_taken(NEEDLE_BYTES * NEEDLES_PER_ROW,
@@ -125,11 +125,11 @@ int program_main(int argc, char **argv)
     double independent[3];
     BenchPeriod periods[3];
 
-    for (size_t which = 0u; which < type_count; which += 1u)
+    for (embed_word which = 0u; which < type_count; which += 1u)
     {
         bench_build_bytes(corpus, CORPUS_BYTES, TYPES[which], CORPUS_SEED);
 
-        size_t distinct = 0u;
+        embed_word distinct = 0u;
         const double entropy = bench_collision_entropy(corpus, CORPUS_BYTES, &distinct);
         const BenchPeriod found = bench_recover_period(corpus, CORPUS_BYTES);
         const double placed = (double)ORIOR_ANCHORS;
@@ -219,17 +219,17 @@ int program_main(int argc, char **argv)
 
     int disagreed = 0;
 
-    for (size_t which = 0u; which < type_count; which += 1u)
+    for (embed_word which = 0u; which < type_count; which += 1u)
     {
         bench_build_bytes(corpus, CORPUS_BYTES, TYPES[which], CORPUS_SEED);
         bench_build_bytes(absent, NEEDLE_BYTES * NEEDLES_PER_ROW, TYPES[which], ABSENT_SEED);
 
         orior_counters_reset();
 
-        size_t found_total = 0u;
-        size_t reference = 0u;
+        embed_word found_total = 0u;
+        embed_word reference = 0u;
 
-        for (size_t draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
+        for (embed_word draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
         {
             const embed_u8 *const needle = absent + (draw * NEEDLE_BYTES);
 
@@ -238,7 +238,7 @@ int program_main(int argc, char **argv)
 
         const embed_u64 survivors = orior_verification_count();
 
-        for (size_t draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
+        for (embed_word draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
         {
             const embed_u8 *const needle = absent + (draw * NEEDLE_BYTES);
 
@@ -366,7 +366,7 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    for (size_t which = 0u; which < type_count; which += 1u)
+    for (embed_word which = 0u; which < type_count; which += 1u)
     {
         bench_build_bytes(corpus, CORPUS_BYTES, TYPES[which], CORPUS_SEED);
         bench_build_bytes(absent, NEEDLE_BYTES * NEEDLES_PER_ROW, TYPES[which], ABSENT_SEED);
@@ -378,7 +378,7 @@ int program_main(int argc, char **argv)
         const double alignments = (double)(CORPUS_BYTES - NEEDLE_BYTES + 1u) * (double)NEEDLES_PER_ROW;
 
         orior_counters_reset();
-        for (size_t draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
+        for (embed_word draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
         {
             (void)orior_run(&flat_plan, corpus, CORPUS_BYTES, absent + (draw * NEEDLE_BYTES), NEEDLE_BYTES);
         }
@@ -386,7 +386,7 @@ int program_main(int argc, char **argv)
         const double survivors_four = (double)orior_verification_count() / alignments;
 
         orior_counters_reset();
-        for (size_t draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
+        for (embed_word draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
         {
             (void)orior_run(&plan, corpus, CORPUS_BYTES, absent + (draw * NEEDLE_BYTES), NEEDLE_BYTES);
         }

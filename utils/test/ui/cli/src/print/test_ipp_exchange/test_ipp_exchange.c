@@ -110,9 +110,9 @@ static const MinimumSecurityGuard *pool_guard(void)
 
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
+static embed_word s_refused_size;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
@@ -234,10 +234,10 @@ static void assert_refused(const char *uri, const char *id)
     char expected[PATH_MAX_LEN * 2u];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
-                                     .out = &line,
-                                     .names = (const char *const[]){"uri"},
-                                     .values = (const char *const[]){uri},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"uri"},
+                                           .values = (const char *const[]){uri},
+                                           .count = 1u});
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING_MESSAGE(expected, s_error, uri);
 }
@@ -276,8 +276,8 @@ static int exchanged(const char *uri, const char *document, unsigned long long s
 // whether `text` holds `needle`
 static int holds(const char *text, const char *needle)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = POOL_BYTES, .other = needle, .other_cap = POOL_BYTES}) != NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = needle, .other_cap = POOL_BYTES}) !=
+           NULL;
 }
 
 // ---- an address ----
@@ -474,10 +474,10 @@ void test_a_chunk_it_cannot_read_or_one_past_the_answer_ends_the_exchange(void)
         char expected[256];
         VerbaLinea line = {expected, sizeof(expected), 0ULL};
         command_line_message_put(&(MessageCfg){.id = s_kinds[at].id,
-                                         .out = &line,
-                                         .names = (const char *const[]){"host"},
-                                         .values = (const char *const[]){"printer.local"},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"host"},
+                                               .values = (const char *const[]){"printer.local"},
+                                               .count = 1u});
         (void)mmgr_line_finish(&line);
         TEST_ASSERT_EQUAL_STRING_MESSAGE(expected, s_error, s_kinds[at].reply);
     }

@@ -41,7 +41,7 @@ QryShared *qry_writer_shared_made(const char *path, unsigned long long bytes)
         return NULL;
     }
     void *const view =
-        kernel_mmap(NULL, (size_t)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, memory, 0);
+        kernel_mmap(NULL, (embed_word)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, memory, 0);
     kernel_close(memory);
     s_bytes = bytes;
     return (view == KERNEL_MAP_FAILED) ? NULL : (QryShared *)view;
@@ -49,7 +49,7 @@ QryShared *qry_writer_shared_made(const char *path, unsigned long long bytes)
 
 void qry_writer_shared_released(QryShared *shared)
 {
-    kernel_munmap(shared, (size_t)s_bytes);
+    kernel_munmap(shared, (embed_word)s_bytes);
     kernel_shm_unlink(s_name);
 }
 
@@ -91,9 +91,9 @@ QryShared *qry_member_shared(const char *path)
         kernel_close(memory);
         return NULL;
     }
-    // the region's bytes a size_t counts
+    // the region's bytes an embed_word counts
     void *const view =
-        kernel_mmap(NULL, (size_t)st.st_size, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, memory, 0);
+        kernel_mmap(NULL, (embed_word)st.st_size, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, memory, 0);
     kernel_close(memory);
     if (view == KERNEL_MAP_FAILED)
     {
@@ -104,7 +104,7 @@ QryShared *qry_member_shared(const char *path)
     const unsigned long long whole = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->whole);
     if ((whole == 0ULL) || (whole > (unsigned long long)st.st_size))
     {
-        kernel_munmap(view, (size_t)st.st_size);
+        kernel_munmap(view, (embed_word)st.st_size);
         return NULL;
     }
     return shared;
@@ -116,7 +116,7 @@ int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_l
     // POSIX gives a file no named streams. The stream is a file beside the .qry, and its name is `<qry>:<name>`, the
     // path of the stream on Windows. A colon is a legal byte of a POSIX file name
     char path[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((length >= QRY_WRITER_TOP_MAX_LEN) || (name_length > QRY_NAME_MAX_LEN))
     {
         return 0;
@@ -144,8 +144,8 @@ int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_l
 
 void qry_member_unshared(QryShared *run)
 {
-    // the region's bytes, which its head records, a size_t counts
-    kernel_munmap(run, (size_t)EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->whole));
+    // the region's bytes, which its head records, an embed_word counts
+    kernel_munmap(run, (embed_word)EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->whole));
 }
 
 unsigned long long qry_writer_input_read(unsigned char *bytes, unsigned long long room)
@@ -153,8 +153,8 @@ unsigned long long qry_writer_input_read(unsigned char *bytes, unsigned long lon
     unsigned long long size = 0ULL;
     for (;;)
     {
-        // the rest of the room, which a size_t counts as it is in memory
-        const kernel_ssize got = kernel_read(0, bytes + size, (size_t)(room - size));
+        // the rest of the room, which an embed_word counts as it is in memory
+        const kernel_ssize got = kernel_read(0, bytes + size, (embed_word)(room - size));
         if (got < 0)
         {
             return QRY_MEMBER_UNREAD;
@@ -171,15 +171,15 @@ unsigned long long qry_writer_input_read(unsigned char *bytes, unsigned long lon
     }
 }
 
-int qry_member_program(char *path, size_t room)
+int qry_member_program(char *path, embed_word room)
 {
     const kernel_ssize length = kernel_readlink("/proc/self/exe", path, room);
-    if ((length <= 0) || ((size_t)length >= room))
+    if ((length <= 0) || ((embed_word)length >= room))
     {
         return 0;
     }
     // a length that readlink gives is the count that it read, below the room that it got
-    path[(size_t)length] = '\0';
+    path[(embed_word)length] = '\0';
     return 1;
 }
 #endif

@@ -14,8 +14,8 @@
 #include "../../../../../../../includes/file_defs/krs/ruleset_reader.h"
 #include "../../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/text/parsers/who.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../includes/text/parsers/who.h"
 #include "../../../interface/interface.h"
 #include "../../gate/descent_placed.h"
 #include "../../overseer/overseer.h"
@@ -99,7 +99,7 @@ static inline const IdentityName *pair_given_of(const PairGiven *given, const ch
 }
 
 // the `length` bytes of `value` given to the terminated `name`, in place of what it gave the name before
-static inline void pair_given_set(PairGiven *given, const char *name, const char *value, size_t length)
+static inline void pair_given_set(PairGiven *given, const char *name, const char *value, embed_word length)
 {
     unsigned int at = 0u;
     while ((at < given->count) && !identity_same(given->name[at].text, name))
@@ -196,7 +196,7 @@ struct PairWork
 };
 
 // the address of a link: its chain and sixteen times its line in hex, four digits at the fewest, into `address`
-static inline void link_address_written(const char *chain, long link_at, char *address, size_t capacity)
+static inline void link_address_written(const char *chain, long link_at, char *address, embed_word capacity)
 {
     VerbaLinea line = mmgr_line_over(address, capacity);
     mmgr_line_put(&line, chain);
@@ -228,13 +228,14 @@ static inline int register_named_after(CarrierPiece after, CarrierPiece written)
 }
 
 // 1 where the shapes a put read so far, each terminated in `shapes`, hold the `length` bytes of `shape`
-static inline int shape_held(PlatformText *shapes, const char *shape, size_t length)
+static inline int shape_held(PlatformText *shapes, const char *shape, embed_word length)
 {
     const unsigned long long size = platform_text_size(shapes);
     const char *const bytes = platform_text_bytes(shapes);
     for (unsigned long long at = 0ULL; (bytes != NULL) && (at < size);)
     {
-        const size_t own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = &bytes[at], .cap = (size_t)(size - at));
+        const embed_word own =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = &bytes[at], .cap = (embed_word)(size - at));
         if ((own == length) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &bytes[at], .other = shape, .bytes = length) == 0))
         {
@@ -251,7 +252,7 @@ static inline int shape_added(PlatformText *shapes, PlatformText *shape)
 {
     const unsigned long long size = platform_text_size(shape);
     const char *const bytes = platform_text_bytes(shape);
-    if (shape_held(shapes, (bytes != NULL) ? bytes : "", (size_t)size))
+    if (shape_held(shapes, (bytes != NULL) ? bytes : "", (embed_word)size))
     {
         return 0;
     }
@@ -266,7 +267,7 @@ static inline CarrierPiece register_of(CarrierPiece written)
     const char *const dot =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = written.text, .cap = written.length, .byte = '.');
     // the dot lies within the text
-    const CarrierPiece base = {written.text, (dot != NULL) ? (size_t)(dot - written.text) : written.length};
+    const CarrierPiece base = {written.text, (dot != NULL) ? (embed_word)(dot - written.text) : written.length};
     return base;
 }
 
@@ -329,7 +330,7 @@ static inline void identity_turn_awaited(int turn)
 static unsigned int whole_cases(RunQuestion *question, const unsigned long long *qualifiers, unsigned long long count,
                                 unsigned int run);
 // a 64-bit FNV-1a hash of `size` bytes at `bytes`, carried on from `hash`
-static unsigned long long record_hash(const void *bytes, size_t size, unsigned long long hash);
+static unsigned long long record_hash(const void *bytes, embed_word size, unsigned long long hash);
 // The .ksc rewritten by `who`, with `rows` in place of every row of the run channel it recorded for a question.
 // Each such question begins with the words `queried`, whatever came back. The rows go after its last row of the
 // run channel, with its counts of the run channel taken again (ksc_rows_replaced_traced_by). Every row let go
@@ -401,7 +402,7 @@ static void query_log_passed(QueryLog *log);
 static void query_logs_opened(void);
 static void query_log_flushed(QueryLog *log);
 // a question's identity written as the query record's text form writes it, for a person to read, into `text`
-static void question_identity(const RunQuestion *question, char *text, size_t capacity);
+static void question_identity(const RunQuestion *question, char *text, embed_word capacity);
 static void queries_answered(const CarriedQueries *carried);
 static void queries_carried(RunQuestion *const *questions, const int *dangerous, unsigned int count);
 
@@ -503,7 +504,7 @@ void stall_bits_write(IdentityCode *code, unsigned long long index, StallField f
 }
 
 // the `length` bytes of `name` put into `registers` in the order of their names, where it does not hold them yet
-static void stall_register_added(StallRegisters *registers, const char *name, size_t length)
+static void stall_register_added(StallRegisters *registers, const char *name, embed_word length)
 {
     LinkRegister added;
     if (!IDENTITY_SET(added, name, length) || stall_register_held(registers, added.text) ||
@@ -532,14 +533,14 @@ static void stall_registers(CarrierPiece operand, int wide, StallRegisters *name
     table_walk_begun(&walk, table_once(&s_named, "\\b(R|P|UR)([0-9]+)\\b", 0), operand.text, operand.length);
     while (table_walk_next(&walk))
     {
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *const whole = table_walk_group(&walk, 0u, &length);
         stall_register_added(named, whole, length);
         if (pair)
         {
-            size_t type_length = 0u;
+            embed_word type_length = 0u;
             const char *const type = table_walk_group(&walk, 1u, &type_length);
-            size_t digits_length = 0u;
+            embed_word digits_length = 0u;
             const char *const digits = table_walk_group(&walk, 2u, &digits_length);
             char number[32] = {0};
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = digits,
@@ -550,7 +551,7 @@ static void stall_registers(CarrierPiece operand, int wide, StallRegisters *name
             mmgr_line_decimal(
                 &next_line,
                 EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = number, .end = NULL, .base = 10) + 1ULL, 1u);
-            const size_t next_length = mmgr_line_finish(&next_line);
+            const embed_word next_length = mmgr_line_finish(&next_line);
             stall_register_added(named, next, next_length);
         }
     }
@@ -564,11 +565,11 @@ void stall_operation(const Link *link, StallOperands *operands)
     {
         text = trimmed(carrier_after(text, carrier_space_at(text)));
     }
-    const size_t space = carrier_space_at(text);
+    const embed_word space = carrier_space_at(text);
     operands->count = 0u;
     if (space != text.length)
     {
-        size_t cut = 0u;
+        embed_word cut = 0u;
         CarrierPiece piece;
         const CarrierPiece rest = carrier_after(text, space);
         while (carrier_piece_next(rest, ',', &cut, &piece) && (operands->count < STALL_OPERANDS_MAX))
@@ -751,10 +752,10 @@ void stall_cases(RunQuestion *question, unsigned int *places)
     }
 }
 
-static unsigned long long record_hash(const void *bytes, size_t size, unsigned long long hash)
+static unsigned long long record_hash(const void *bytes, embed_word size, unsigned long long hash)
 {
     const unsigned char *const at = (const unsigned char *)bytes;
-    for (size_t place = 0u; place < size; place += 1u)
+    for (embed_word place = 0u; place < size; place += 1u)
     {
         hash = (hash ^ at[place]) * 0x100000001b3ULL;
     }
@@ -821,9 +822,9 @@ void record_close(void)
                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((records != NULL) && (sorted != 0ULL))
     {
-        // the rows are at max the pool's bytes, which a size_t counts
+        // the rows are at max the pool's bytes, which an embed_word counts
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = records, .src = s_identity_record.records,
-                   .bytes = (size_t)(sorted * sizeof(QueryRecorded)));
+                   .bytes = (embed_word)(sorted * sizeof(QueryRecorded)));
     }
     const int settled = (records != NULL) &&
                         ((stored == 0ULL) || platform_movable_read(s_identity_record.stored.movable, 0ULL,
@@ -885,7 +886,7 @@ void record_close(void)
 #define RECORD_SPACES " \t\n\r\v\f"
 
 // a place past the spaces of `text` from `at`, as the extraction of a stream skips them
-static size_t record_spaces_past(const char *text, size_t at)
+static embed_word record_spaces_past(const char *text, embed_word at)
 {
     return at + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = RECORD_SPACES);
@@ -929,7 +930,7 @@ static void records_read(const char *ksc)
         QueryRecorded *const retained = &records[count];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = retained, .bytes = sizeof(*retained), .val = 0);
         VerbaLinea key_line = mmgr_line_over(retained->key, sizeof(retained->key));
-        size_t place = 0u;
+        embed_word place = 0u;
         unsigned int read = 0u;
         for (; read < 6u; read += 1u)
         {
@@ -938,7 +939,7 @@ static void records_read(const char *ksc)
             {
                 break;
             }
-            const size_t word_first = place;
+            const embed_word word_first = place;
             place += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &words[place],
                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = RECORD_SPACES);
             if (read != 0u)
@@ -953,9 +954,10 @@ static void records_read(const char *ksc)
         // the refusal ends at a line's end, as std::getline ends it
         const char *const refusal_end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = refusal, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
-        const size_t refusal_length = (refusal_end != NULL) ? (size_t)(refusal_end - refusal)
-                                                            : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = refusal,
-                                                                         .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word refusal_length =
+            (refusal_end != NULL)
+                ? (embed_word)(refusal_end - refusal)
+                : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = refusal, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         (void)identity_name_set(retained->answer, sizeof(retained->answer), s_row.answer, PLATFORM_TEXT_TO_TERMINATOR);
         // the word is the host's place of the first case apart, at max eight hex digits
         retained->word = (unsigned int)s_row.value;
@@ -1000,7 +1002,7 @@ void record_open(const char *ksc, const char *mode)
                       : (ksc + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ksc, .cap = PLATFORM_TEXT_TO_TERMINATOR));
     VerbaLinea path_line = mmgr_line_over(s_query_record_path, sizeof(s_query_record_path));
     // the dot lies at or past the path's start
-    (void)mmgr_line_put_n(&path_line, ksc, (size_t)(end - ksc));
+    (void)mmgr_line_put_n(&path_line, ksc, (embed_word)(end - ksc));
     mmgr_line_put(&path_line, ".kqr");
     (void)mmgr_line_finish(&path_line);
     char classified[PLATFORM_PATH_BYTES];
@@ -1009,7 +1011,7 @@ void record_open(const char *ksc, const char *mode)
     const char *const stem_end =
         (end >= stem) ? end
                       : (ksc + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ksc, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-    (void)mmgr_line_put_n(&classified_line, stem, (size_t)(stem_end - stem));
+    (void)mmgr_line_put_n(&classified_line, stem, (embed_word)(stem_end - stem));
     (void)mmgr_line_finish(&classified_line);
     char error[1280];
     if (!kqr_read(&s_query_record, s_query_record_path, classified, error, sizeof(error)))
@@ -1040,7 +1042,7 @@ void record_open(const char *ksc, const char *mode)
 // goes through.
 
 // the next line of a file read in binary from `*at` into `line`, a carriage return at its end taken off
-static int queue_line_next(CarrierPiece text, size_t *at, CarrierPiece *line)
+static int queue_line_next(CarrierPiece text, embed_word *at, CarrierPiece *line)
 {
     if (!carrier_piece_next(text, '\n', at, line))
     {
@@ -1056,7 +1058,7 @@ static int queue_line_next(CarrierPiece text, size_t *at, CarrierPiece *line)
 // 1 where the piece begins with the terminated `head`
 static int piece_starts(CarrierPiece piece, const char *head)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = head, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = head, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (piece.length >= length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = piece.text, .other = head, .bytes = length) == 0);
 }
@@ -1137,7 +1139,7 @@ static const PieceEntry *piece_entry_of(const PieceEntry *entries, unsigned long
 static unsigned long long text_line_count(CarrierPiece text)
 {
     unsigned long long lines = 1ULL;
-    for (size_t at = 0u; at < text.length; at += 1u)
+    for (embed_word at = 0u; at < text.length; at += 1u)
     {
         lines += (text.text[at] == '\n') ? 1ULL : 0ULL;
     }
@@ -1149,13 +1151,13 @@ static unsigned long long text_line_count(CarrierPiece text)
 static unsigned long long queue_notes_read(CarrierPiece text, PieceEntry *notes)
 {
     unsigned long long count = 0ULL;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece line;
     while (queue_line_next(text, &cut, &line))
     {
         CarrierPiece cells[5];
         unsigned int cell_count = 0u;
-        size_t cell_cut = 0u;
+        embed_word cell_cut = 0u;
         CarrierPiece cell;
         while (carrier_piece_next(line, '\t', &cell_cut, &cell))
         {
@@ -1181,7 +1183,7 @@ static int manifest_cells(CarrierPiece line, CarrierPiece *number, CarrierPiece 
     const char *const first_tab =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = '\t');
     // each tab lies within the line
-    const size_t first_at = (first_tab != NULL) ? (size_t)(first_tab - line.text) : line.length;
+    const embed_word first_at = (first_tab != NULL) ? (embed_word)(first_tab - line.text) : line.length;
     const char *const second_tab = (first_tab != NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = first_tab + 1,
                                                                     .cap = line.length - first_at - 1u, .byte = '\t')
                                                        : NULL;
@@ -1189,7 +1191,7 @@ static int manifest_cells(CarrierPiece line, CarrierPiece *number, CarrierPiece 
     {
         return 0;
     }
-    const size_t second_at = (size_t)(second_tab - line.text);
+    const embed_word second_at = (embed_word)(second_tab - line.text);
     number->text = line.text;
     number->length = first_at;
     category->text = first_tab + 1;
@@ -1251,10 +1253,10 @@ int identity_queue(const char *engine, const char *answers, const char *ksc, con
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &held, .bytes = sizeof(held), .val = 0);
     // the engine's answer to each question and its note where it writes no chain
     const IdentityPath notes_path = identity_path_joined(engine, "/engine.tsv");
-    size_t notes_size = 0u;
+    embed_word notes_size = 0u;
     held.notes_text = run_file_read(notes_path.text, &notes_size);
     const CarrierPiece notes_text = {(held.notes_text != NULL) ? held.notes_text : "", notes_size};
-    size_t manifest_size = 0u;
+    embed_word manifest_size = 0u;
     held.manifest_text = run_file_read(manifest, &manifest_size);
     const CarrierPiece entries = {(held.manifest_text != NULL) ? held.manifest_text : "", manifest_size};
     const unsigned long long entry_lines = text_line_count(entries);
@@ -1272,7 +1274,7 @@ int identity_queue(const char *engine, const char *answers, const char *ksc, con
     const unsigned long long note_count = queue_notes_read(notes_text, held.notes);
     unsigned long long entry_count = 0ULL;
     {
-        size_t cut = 0u;
+        embed_word cut = 0u;
         CarrierPiece line;
         while (queue_line_next(entries, &cut, &line))
         {
@@ -1318,7 +1320,7 @@ int identity_queue(const char *engine, const char *answers, const char *ksc, con
     identity_code_begun(&code, PLATFORM_TIER_TEMPORARY);
     PlatformArray links;
     platform_array_begun(&links, sizeof(Link), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece line;
     while (queue_line_next(entries, &cut, &line))
     {
@@ -1574,14 +1576,14 @@ int identity_text(const char *engine, const char *answers, const char *ksc, cons
         return 1;
     }
     // each side's text by its number, pieces of the manifest's text, a side given twice at its last number
-    size_t manifest_size = 0u;
+    embed_word manifest_size = 0u;
     char *const listed = run_file_read(manifest, &manifest_size);
     const CarrierPiece listed_text = {(listed != NULL) ? listed : "", manifest_size};
     PieceEntry *const numbered = (PieceEntry *)platform_cell_taken(
         text_line_count(listed_text) * sizeof(PieceEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long numbered_count = 0ULL;
     {
-        size_t cut = 0u;
+        embed_word cut = 0u;
         CarrierPiece line;
         while ((numbered != NULL) && queue_line_next(listed_text, &cut, &line))
         {
@@ -1597,7 +1599,7 @@ int identity_text(const char *engine, const char *answers, const char *ksc, cons
         }
         numbered_count = piece_entries_settled(numbered, numbered_count);
     }
-    size_t bridge_size = 0u;
+    embed_word bridge_size = 0u;
     char *const bridge_text = run_file_read(klq, &bridge_size);
     const CarrierPiece bridge = {(bridge_text != NULL) ? bridge_text : "", bridge_size};
     if ((numbered == NULL) || !run_channel_open(carrier, 60000000ULL))
@@ -1631,7 +1633,7 @@ int identity_text(const char *engine, const char *answers, const char *ksc, cons
     // every verdict line the bridge recorded beneath an identity between texts, however many, gives way to the one
     // written
     int beneath = 0;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece entry;
     while (queue_line_next(bridge, &cut, &entry))
     {
@@ -1652,7 +1654,7 @@ int identity_text(const char *engine, const char *answers, const char *ksc, cons
         const char *const equals = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = sides.text, .cap = sides.length,
                                               .other = " = ", .other_cap = sides.length, .ci = EMBED_FALSE);
         // the equals lies within the sides
-        const size_t equals_at = (equals != NULL) ? (size_t)(equals - sides.text) : sides.length;
+        const embed_word equals_at = (equals != NULL) ? (embed_word)(equals - sides.text) : sides.length;
         const CarrierPiece one = {sides.text, equals_at};
         const CarrierPiece other =
             (equals != NULL) ? carrier_after(sides, equals_at + 3u) : carrier_after(sides, sides.length);
@@ -1819,15 +1821,15 @@ static KqrIdentity question_numbered(const RunQuestion *question)
         identity.code = (identity.code ^ question->code[at]) * 0x100000001b3ULL;
     }
     const unsigned char *const words = (const unsigned char *)question->word;
-    const size_t bytes = (size_t)question->cases * sizeof(question->word[0]);
-    for (size_t at = 0u; at < bytes; at += 1u)
+    const embed_word bytes = (embed_word)question->cases * sizeof(question->word[0]);
+    for (embed_word at = 0u; at < bytes; at += 1u)
     {
         identity.cases_hash = (identity.cases_hash ^ words[at]) * 0x100000001b3ULL;
     }
     return identity;
 }
 
-static void question_identity(const RunQuestion *question, char *text, size_t capacity)
+static void question_identity(const RunQuestion *question, char *text, embed_word capacity)
 {
     const KqrIdentity identity = question_numbered(question);
     kqr_identity_text(&identity, text, capacity);
@@ -2210,7 +2212,7 @@ static void queries_answered(const CarriedQueries *carried)
         mmgr_line_put(&buffer_line, copy.first->refused);
         (void)mmgr_line_finish(&buffer_line);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy.copy->answered, .src = copy.first->answered,
-                   .bytes = (size_t)copy.copy->cases * sizeof(copy.copy->answered[0]));
+                   .bytes = (embed_word)copy.copy->cases * sizeof(copy.copy->answered[0]));
     }
     query_round_ended(&round);
 }
@@ -2263,8 +2265,8 @@ int bracket_contains(const char *host, unsigned long long answered)
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = host, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ':');
     char down_text[64] = {0};
     // the colon lies at or past the host's start
-    const size_t down_length =
-        (colon != NULL) ? (size_t)(colon - host) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = 63u);
+    const embed_word down_length =
+        (colon != NULL) ? (embed_word)(colon - host) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = 63u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = down_text, .src = host, .bytes = (down_length < 63u) ? down_length : 63u);
     const unsigned long long down =
         EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = down_text, .end = NULL, .base = 16);
@@ -2536,10 +2538,10 @@ static void writings_filled(const WritingsBlobRow *row, unsigned int value, unsi
         row->text + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->text, .cap = sizeof(row->text));
     while (walk < end)
     {
-        const char *const brace = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = walk, .cap = (size_t)(end - walk),
+        const char *const brace = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = walk, .cap = (embed_word)(end - walk),
                                              .byte = (unsigned char)'{');
         const char *const cut = (brace != NULL) ? brace : end;
-        (void)mmgr_line_put_n(line, walk, (size_t)(cut - walk));
+        (void)mmgr_line_put_n(line, walk, (embed_word)(cut - walk));
         walk = cut;
         if (brace == NULL)
         {
@@ -2612,9 +2614,9 @@ static int writings_puts_taken(const char *name, WritingsHeld *held)
     {
         return 0;
     }
-    // the blob's rows are its bytes, which a size_t counts
+    // the blob's rows are its bytes, which an embed_word counts
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = held->row, .src = blob,
-               .bytes = (size_t)(row_count * sizeof(WritingsBlobRow)));
+               .bytes = (embed_word)(row_count * sizeof(WritingsBlobRow)));
     held->row_count = row_count;
     unsigned long long count = 0ULL;
     for (unsigned long long at = 0ULL; at < row_count; at += 1ULL)
@@ -2896,7 +2898,7 @@ static void writings_at_found(const WritingsHeld *held, const Ruleset *sass, con
     {
         return;
     }
-    (void)mmgr_line_put_n(&at->before.line, at->chain->text, (size_t)at->link.link.group[0].from);
+    (void)mmgr_line_put_n(&at->before.line, at->chain->text, (embed_word)at->link.link.group[0].from);
     at->ones_name = ruleset_register_name(sass, "file", at->link.base);
     PreceptTree ones_tree;
     ones_tree.count = 1u;
@@ -3441,7 +3443,7 @@ int identity_writings(const char *engine, const char *answers, const char *ksc, 
     identity_code_begun(&kernel, PLATFORM_TIER_TEMPORARY);
     if (platform_array_counted(&kernel, 16ULL * places))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kernel.cell, .src = code, .bytes = 16u * (size_t)places);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kernel.cell, .src = code, .bytes = 16u * (embed_word)places);
     }
     // each case's first word goes where the kernel loads the case word 0, and its second where it loads case word 1
     static RunQuestion s_question;
@@ -3560,7 +3562,7 @@ static void query_log_said(unsigned long long queries, const char *word)
 // the answer the record stores of the terminated `key`, in place of what it stored before
 static void record_stored(const char *key, const char *answer, unsigned int word, const char *refusal)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     QueryRecorded held;
     unsigned long long place = 0ULL;
     const int recorded = query_recorded(&s_identity_record, key, length, &held, &place);
@@ -3619,7 +3621,7 @@ int question_alike(const IdentityCode *code, const HostCases *host, const unsign
                   record_hash(question->word, sizeof(question->word[0]) * question->cases, 0xcbf29ce484222325ULL), 16u);
     mmgr_line_put(&key_line, " ");
     mmgr_line_hex(&key_line, hosted, 16u);
-    const size_t key_length = mmgr_line_finish(&key_line);
+    const embed_word key_length = mmgr_line_finish(&key_line);
     // R stores a query's verdict and its first case apart, and the query record and the log what came back of every
     // case. Where the run keeps the log, the query record answers a query or the run puts it to the part. The run
     // writes R as ever
@@ -3801,7 +3803,7 @@ int stall_alike(const IdentityCode *code, const HostCases *host, const unsigned 
 // The answers of one line of the host's blob from `at`, each a piece of the line, into `chain`, after the `count` it
 // holds already, at max IDENTITY_CASES. Each answer's end is kept in `ends`, for the terminator the caller writes after
 // the walk. The answer is the count of words the line holds from `at`
-static unsigned long long host_line_read(CarrierPiece line, size_t at, HostCases *chain, char **ends)
+static unsigned long long host_line_read(CarrierPiece line, embed_word at, HostCases *chain, char **ends)
 {
     unsigned long long words = 0ULL;
     CarrierPiece answer;
@@ -3830,8 +3832,8 @@ int host_answers_read(const char *answers, int whole, HostAnswers *host)
     }
     // the blob kept whole on the persistent tier, each answer terminated in place
     host->text = (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    // a blob is at max the buffer's bytes, which a size_t counts
-    const CarrierPiece blob = {(const char *)bytes, (size_t)size};
+    // a blob is at max the buffer's bytes, which an embed_word counts
+    const CarrierPiece blob = {(const char *)bytes, (embed_word)size};
     const unsigned long long lines = 1ULL + carrier_separators_counted(blob, '\n');
     host->chain = (host->text != NULL)
                       ? (HostCases *)platform_cell_cleared(lines, sizeof(HostCases), platform_place_g_program_owner,
@@ -3845,15 +3847,15 @@ int host_answers_read(const char *answers, int whole, HostAnswers *host)
         host_answers_ended(host);
         return 0;
     }
-    // a blob is at max the buffer's bytes, which a size_t counts
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = host->text, .src = bytes, .bytes = (size_t)size);
+    // a blob is at max the buffer's bytes, which an embed_word counts
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = host->text, .src = bytes, .bytes = (embed_word)size);
     host->text[size] = '\0';
-    const CarrierPiece text = {host->text, (size_t)size};
-    size_t cut = 0u;
+    const CarrierPiece text = {host->text, (embed_word)size};
+    embed_word cut = 0u;
     CarrierPiece line;
     while (carrier_piece_next(text, '\n', &cut, &line))
     {
-        size_t at = 0u;
+        embed_word at = 0u;
         CarrierPiece number;
         HostCases *const chain = &host->chain[host->count];
         if (!identity_word_next(line, &at, &number) || !IDENTITY_SET(chain->number, number.text, number.length))
@@ -3927,7 +3929,7 @@ int chain_code_read(const char *engine, const char *number, IdentityCode *code, 
     chain_path(engine, number, ".bin", binary_path);
     const unsigned char *binary = NULL;
     unsigned long long binary_size = 0ULL;
-    size_t listing_size = 0u;
+    embed_word listing_size = 0u;
     char *const listing = run_file_read(listing_path, &listing_size);
     if ((listing == NULL) || !qry_member_file_blob(binary_path, &binary, &binary_size))
     {
@@ -3937,8 +3939,8 @@ int chain_code_read(const char *engine, const char *number, IdentityCode *code, 
     const unsigned long long read = platform_array_counted(code, binary_size) ? binary_size : 0ULL;
     if (read != 0ULL)
     {
-        // the run's blob of a file is at max the buffer's bytes, which a size_t counts
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code->cell, .src = binary, .bytes = (size_t)read);
+        // the run's blob of a file is at max the buffer's bytes, which an embed_word counts
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code->cell, .src = binary, .bytes = (embed_word)read);
     }
     (void)platform_array_counted(code, read);
     // the links' cell taken once at the listing's lines, a link a line at max
@@ -3947,7 +3949,7 @@ int chain_code_read(const char *engine, const char *number, IdentityCode *code, 
     unsigned long long count = 0ULL;
     if (platform_array_counted(links, 0ULL) && platform_array_counted(links, lines))
     {
-        size_t cut = 0u;
+        embed_word cut = 0u;
         CarrierPiece line;
         while (identity_line_next(text, &cut, &line))
         {
@@ -3970,13 +3972,13 @@ unsigned int chain_registers(const char *engine, const char *number)
 {
     char path[PLATFORM_PATH_BYTES];
     chain_path(engine, number, ".registers", path);
-    size_t size = 0u;
+    embed_word size = 0u;
     char *const file = run_file_read(path, &size);
     if (file == NULL)
     {
         return 0u;
     }
-    const size_t at = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = file, .cap = size, .other = " \t\n\r\v\f");
+    const embed_word at = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = file, .cap = size, .other = " \t\n\r\v\f");
     const char *end = NULL;
     const unsigned long long registers =
         EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = &file[at], .end = &end, .base = 10);
@@ -4035,17 +4037,17 @@ static CarrierPiece kernel_text(CarrierPiece stick, const char *number)
         return none;
     }
     // the kernel's first byte lies within the stick
-    const size_t from = (size_t)(first - stick.text);
+    const embed_word from = (embed_word)(first - stick.text);
     const char *const last = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = first, .cap = stick.length - from,
                                         .other = "\n}\n", .other_cap = stick.length - from, .ci = EMBED_FALSE);
-    const size_t length = (last != NULL) ? ((size_t)(last - first) + 3u) : (stick.length - from);
+    const embed_word length = (last != NULL) ? ((embed_word)(last - first) + 3u) : (stick.length - from);
     const CarrierPiece kernel = {first, length};
     return kernel;
 }
 
 // the type a kernel's first operand is cast to, as its text declares it, const or not, into `type`: a compound
 // assignment writes it
-static void first_type(CarrierPiece kernel, char *type, size_t capacity)
+static void first_type(CarrierPiece kernel, char *type, embed_word capacity)
 {
     static TablePatternOnce s_first;
     TableMatch found;
@@ -4053,7 +4055,7 @@ static void first_type(CarrierPiece kernel, char *type, size_t capacity)
     if (table_search(table_once(&s_first, "\\b(?:const )?([a-z][a-z ]*) a = \\(", 0), kernel.text, kernel.length,
                      &found))
     {
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *const group = table_group(&found, 1u, kernel.text, &length);
         (void)mmgr_line_put_n(&type_line, group, length);
     }
@@ -4252,7 +4254,7 @@ static int carriers_read(const char *engine, const HostAnswers *host, Carriers *
         mmgr_line_put(&path_line, number);
         mmgr_line_put(&path_line, ".sass");
         (void)mmgr_line_finish(&path_line);
-        size_t size = 0u;
+        embed_word size = 0u;
         char *const text = run_file_read(path, &size);
         if (text == NULL)
         {
@@ -4309,7 +4311,7 @@ static int scratch_past_taken(void *context, const char *bank, VerbaLinea *name)
                             : 1u;
         named = ruleset_register_written(past->sass, bank, first, &line);
     }
-    const size_t length = mmgr_line_finish(&line);
+    const embed_word length = mmgr_line_finish(&line);
     if (!named || (length == 0u))
     {
         return 0;
@@ -4335,12 +4337,12 @@ static void ruleset_parameter_names(const Ruleset *rules, const char *form, Form
     (void)mmgr_line_finish(&error);
     const unsigned long long size = platform_text_size(&read);
     const char *const bytes = platform_text_bytes(&read);
-    const CarrierPiece text = {(bytes != NULL) ? bytes : "", (size_t)size};
-    size_t cut = 0u;
+    const CarrierPiece text = {(bytes != NULL) ? bytes : "", (embed_word)size};
+    embed_word cut = 0u;
     CarrierPiece line;
     while (carrier_piece_next(text, '\n', &cut, &line))
     {
-        size_t at = 0u;
+        embed_word at = 0u;
         CarrierPiece head;
         CarrierPiece name;
         if (!identity_word_next(line, &at, &head) || !identity_word_next(line, &at, &name) ||
@@ -4424,8 +4426,8 @@ static void links_of(const Carriers *carriers, unsigned long seed, const char *t
     // the pattern of the form's lines, each marker an operand, the same marker the same operand
     PlatformText pattern;
     identity_text_begun(&pattern);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    for (size_t at = 0u; at < length; at += 1u)
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         if ((text[at] == '\x01') && ((at + 2u) < length) && (text[at + 2u] == '\x01'))
         {
@@ -4474,7 +4476,7 @@ static void links_of(const Carriers *carriers, unsigned long seed, const char *t
             {
                 link_at += (chain_bytes[counted_to] == '\n') ? 1 : 0;
             }
-            const CarrierPiece found = {&chain_bytes[whole.from], (size_t)(whole.to - whole.from)};
+            const CarrierPiece found = {&chain_bytes[whole.from], (embed_word)(whole.to - whole.from)};
             const long delta = carrier_form_delta(&chain->links, chain->cases_defined, found, link_at);
             FoundLink link;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &link, .bytes = sizeof(link), .val = 0);
@@ -4607,7 +4609,7 @@ static CarrierPiece first_stem(const PlatformArray *tokens)
     const char *const dot =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = token.text, .cap = token.length, .byte = '.');
     // the dot lies within the token
-    const CarrierPiece stem = {token.text, (dot != NULL) ? (size_t)(dot - token.text) : token.length};
+    const CarrierPiece stem = {token.text, (dot != NULL) ? (embed_word)(dot - token.text) : token.length};
     return stem;
 }
 
@@ -4801,9 +4803,9 @@ static void pair_row_passed(const char *first, const char *second, int read, uns
                                   .other = "closed ", .ci = EMBED_FALSE);
     const int open = EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = verdict, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                 .other = "open ", .ci = EMBED_FALSE);
-    const size_t verdict_length =
+    const embed_word verdict_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = verdict, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t closing_length = closed ? (verdict_length - 7u) : 0u;
+    const embed_word closing_length = closed ? (verdict_length - 7u) : 0u;
     unsigned long long row[2u + 8] = {
         0ULL,
         0ULL,
@@ -4952,7 +4954,7 @@ static int operator_link(const Ruleset *sass, const Carriers *carriers, unsigned
         }
         const CarrierPiece found = found_group(&found_link, 0u, chain_text);
         const CarrierPiece after = {found.text + found.length,
-                                    chain->length - (size_t)(found.text + found.length - chain_text)};
+                                    chain->length - (embed_word)(found.text + found.length - chain_text)};
         if (!named_register(given[0].text) || !named_register(given[1].text) || !named_register(given[2].text) ||
             !named_again(after, given[0].text) ||
             !carrier_form_carries(&chain->links, chain->cases_defined, found, found_link.link_at) ||
@@ -4983,8 +4985,9 @@ static int operator_link(const Ruleset *sass, const Carriers *carriers, unsigned
 static void placed_filled(const char *placed, const char *to, const char *left, const char *right, VerbaLinea *line)
 {
     const char *const filled[3] = {left, right, to};
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = placed, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    for (size_t at = 0u; at < length; at += 1u)
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = placed, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         const int place = ((at + 2u) < length) && (placed[at] == '{') && (placed[at + 1u] >= '0') &&
                           (placed[at + 1u] <= '2') && (placed[at + 2u] == '}');
@@ -5218,7 +5221,7 @@ static void operator_planned(const Ruleset *sass, const char *machine_path, Oper
         }
         PlatformText whole_text;
         identity_text_begun(&whole_text);
-        (void)mmgr_line_put_n(&whole_text.line, chain->text, (size_t)whole.from);
+        (void)mmgr_line_put_n(&whole_text.line, chain->text, (embed_word)whole.from);
         mmgr_line_put(&whole_text.line, ones_text);
         identity_text_put(&whole_text, &located);
         mmgr_line_put(&whole_text.line, chain->text + whole.to);
@@ -5453,8 +5456,8 @@ static unsigned int rows_costed(CostRows *rows, const CostHeld *held, RunWritten
                                      .other = "alike", .ci = EMBED_FALSE);
         if (!alike || (row->least == 0xFFFFFFFFFFFFFFFFULL) || (clock == 0xFFFFFFFFFFFFFFFFULL))
         {
-            const size_t reason_length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = verdict,
-                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ,");
+            const embed_word reason_length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = verdict,
+                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ,");
             (void)IDENTITY_SET(reasons[*left], alike ? "untimed" : verdict, alike ? 7u : reason_length);
             *left += 1ULL;
             mmgr_line_put(&table->text.line, "  ");
@@ -5823,7 +5826,7 @@ int identity_cost(const char *engine, const char *answers, const char *ksc, cons
     mmgr_line_put(&plan_line, "cost ");
     mmgr_line_decimal(&plan_line, held.planned_count, 1u);
     mmgr_line_put(&plan_line, "\n");
-    const size_t plan_length = mmgr_line_finish(&plan_line);
+    const embed_word plan_length = mmgr_line_finish(&plan_line);
     if ((plan_length > 0u) && (qry_member_run() != NULL))
     {
         qry_member_append("plan.txt", plan, (unsigned long long)plan_length, QRY_ORDINARY);
@@ -5907,7 +5910,7 @@ int identity_cost(const char *engine, const char *answers, const char *ksc, cons
 }
 
 // the first word of the line `line`, into `word`: 1, or 0 where it holds none
-static int line_first_word(CarrierPiece line, char *word, size_t capacity)
+static int line_first_word(CarrierPiece line, char *word, embed_word capacity)
 {
     static TablePatternOnce s_first_word;
     TableMatch found;
@@ -5915,7 +5918,7 @@ static int line_first_word(CarrierPiece line, char *word, size_t capacity)
     {
         return 0;
     }
-    size_t length = 0u;
+    embed_word length = 0u;
     const char *const bytes = table_group(&found, 1u, line.text, &length);
     VerbaLinea word_line = mmgr_line_over(word, capacity);
     (void)mmgr_line_put_n(&word_line, bytes, length);
@@ -5965,7 +5968,7 @@ static void arrangement_pairs_probed(const char *machine_path, const OperatorLin
     // the arrangement's lines, one a node, each a piece of its text
     PlatformArray node_lines;
     identity_pieces_begun(&node_lines);
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece piece;
     while (carrier_piece_next(located, '\n', &cut, &piece))
     {
@@ -6080,7 +6083,7 @@ void arrangement_probes(const char *engine, const HostAnswers *host, const char 
         const RegexpSpan whole = at_link.link.group[0];
         PlatformText before;
         identity_text_begun(&before);
-        (void)mmgr_line_put_n(&before.line, chain->text, (size_t)whole.from);
+        (void)mmgr_line_put_n(&before.line, chain->text, (embed_word)whole.from);
         const char *const past = chain->text + whole.to;
         const IdentityName ones = ruleset_register_name(sass, "file", at_link.base);
         PlatformText ones_written;
@@ -6116,7 +6119,7 @@ void arrangement_probes(const char *engine, const HostAnswers *host, const char 
             }
             const unsigned long long located_size = platform_text_size(&located);
             const char *const located_bytes = platform_text_bytes(&located);
-            const CarrierPiece located_piece = {(located_bytes != NULL) ? located_bytes : "", (size_t)located_size};
+            const CarrierPiece located_piece = {(located_bytes != NULL) ? located_bytes : "", (embed_word)located_size};
             arrangement_pairs_probed(machine_path, &at_link, row, before_text, ones_text, located_piece, past, ahead,
                                      stall, longest, excluded, excluded_count, max, &probed, queries, codes);
             platform_text_ended(&located);
@@ -6378,7 +6381,7 @@ static void pair_thread_run(void *context)
 }
 
 // the number `value` in decimal as a terminated text in `text`
-static void decimal_text(unsigned long long value, char *text, size_t capacity)
+static void decimal_text(unsigned long long value, char *text, embed_word capacity)
 {
     VerbaLinea line = mmgr_line_over(text, capacity);
     mmgr_line_decimal(&line, value, 1u);
@@ -6396,11 +6399,11 @@ static int text_starts(const char *text, const char *head)
 // which the work keeps read. 1, or 0 where the pool cannot meet a cell
 static int bridge_read(const char *klq, PairWork *work)
 {
-    size_t size = 0u;
+    embed_word size = 0u;
     work->bridge_text = run_file_read(klq, &size);
     const CarrierPiece text = {(work->bridge_text != NULL) ? work->bridge_text : "", size};
     unsigned long long lines = 1ULL;
-    for (size_t at = 0u; at < size; at += 1u)
+    for (embed_word at = 0u; at < size; at += 1u)
     {
         lines += (text.text[at] == '\n') ? 1ULL : 0ULL;
     }
@@ -6412,7 +6415,7 @@ static int bridge_read(const char *klq, PairWork *work)
     {
         return 0;
     }
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece line;
     while (carrier_piece_next(text, '\n', &cut, &line))
     {
@@ -6544,7 +6547,7 @@ static unsigned long long pairs_read(PairWork *work, unsigned long long engine_r
         {
             continue;
         }
-        size_t word_at = 0u;
+        embed_word word_at = 0u;
         CarrierPiece type = {words.text, 0u};
         CarrierPiece first = {words.text, 0u};
         CarrierPiece second = {words.text, 0u};
@@ -7000,7 +7003,7 @@ int identity_pair(const char *engine, const char *answers, const char *ksc, cons
 // the piece written onto `line` with each line's end a space
 static void line_ends_spaced(VerbaLinea *line, CarrierPiece piece)
 {
-    for (size_t at = 0u; at < piece.length; at += 1u)
+    for (embed_word at = 0u; at < piece.length; at += 1u)
     {
         mmgr_line_ch(line, (piece.text[at] == '\n') ? ' ' : piece.text[at]);
     }
@@ -7273,7 +7276,7 @@ static void product_put(const ProductRound *round, ConceptReads *put_reads, Prod
             mmgr_line_ch(&name_line, '[');
             mmgr_line_decimal(&name_line, operand, 1u);
             mmgr_line_ch(&name_line, ']');
-            const size_t name_length = mmgr_line_finish(&name_line);
+            const embed_word name_length = mmgr_line_finish(&name_line);
             carrier_named(&concept_read->name, name, name_length);
             concept_read->values = read_values(question->cases);
             for (unsigned int place = 0u; (concept_read->values != NULL) && (place < question->cases); place += 1u)
@@ -7403,7 +7406,7 @@ static void form_reads_named(const PutLink *link, const Ruleset *sass, const Car
         VerbaLinea named_line = mmgr_line_over(named, sizeof(named));
         mmgr_line_put(&named_line, value);
         (void)mmgr_line_put_n(&named_line, part.text, part.length);
-        const size_t named_length = mmgr_line_finish(&named_line);
+        const embed_word named_length = mmgr_line_finish(&named_line);
         CarrierName read;
         read.text[0] = '\0';
         const int flag = value_is(value, "PT") || value_is(value, "!PT");
@@ -7419,7 +7422,7 @@ static void form_reads_named(const PutLink *link, const Ruleset *sass, const Car
             mmgr_line_put(&literal_line, flag ? "P=" : "=");
             mmgr_line_put(&literal_line, link->from_names->name[parameter].text);
             (void)mmgr_line_put_n(&literal_line, part.text, part.length);
-            const size_t literal_length = mmgr_line_finish(&literal_line);
+            const embed_word literal_length = mmgr_line_finish(&literal_line);
             carrier_named(&read, literal_name, literal_length);
             const unsigned long long literal = value_is(value, "PT") ? 1ULL
                                                : (value_is(value, zero.text) || value_is(value, "!PT"))
@@ -7517,7 +7520,7 @@ int PutLink::logged(PairWork *work) const
     // what the form's product holds. Each register it reads that a case reaches, and its value on every case as the
     // part stores it at the form. The carrier cut there stores the value in its place
     long form_lines = 0;
-    for (size_t at = 0u; at < found_text.length; at += 1u)
+    for (embed_word at = 0u; at < found_text.length; at += 1u)
     {
         form_lines += (found_text.text[at] == '\n') ? 1 : 0;
     }
@@ -7775,7 +7778,7 @@ int PairWork::put(const char *from, const char *to, PairVerdict *verdict)
         const FoundLink *const found_link = (const FoundLink *)platform_array_at(&found_links, found_at);
         const CarrierChain *const flow = carrier_chain_of(&carriers, found_link->chain.text);
         const char *const chain_text = (flow != NULL) ? flow->text : "";
-        const size_t chain_size = (flow != NULL) ? flow->length : 0u;
+        const embed_word chain_size = (flow != NULL) ? flow->length : 0u;
         const CarrierPiece found = found_group(found_link, 0u, chain_text);
         const long link_at = found_link->link_at;
         char link_address[CARRIER_TEXT_MAX];
@@ -7790,7 +7793,7 @@ int PairWork::put(const char *from, const char *to, PairVerdict *verdict)
                                          : CarrierPiece{chain_text, 0u};
         const CarrierPiece written_register = register_of(written);
         const CarrierPiece after = {found.text + found.length,
-                                    chain_size - (size_t)(found.text + found.length - chain_text)};
+                                    chain_size - (embed_word)(found.text + found.length - chain_text)};
         if ((flow == NULL) || (written_register.length == 0u) || !register_named_after(after, written_register))
         {
             chose("unread", link_address);
@@ -7846,8 +7849,8 @@ int PairWork::put(const char *from, const char *to, PairVerdict *verdict)
         PlatformText changed;
         identity_text_begun(&changed);
         // the link's first byte lies within the chain
-        (void)mmgr_line_put_n(&changed.line, chain_text, (size_t)(found.text - chain_text));
-        (void)mmgr_line_put_n(&changed.line, located, (size_t)located_size);
+        (void)mmgr_line_put_n(&changed.line, chain_text, (embed_word)(found.text - chain_text));
+        (void)mmgr_line_put_n(&changed.line, located, (embed_word)located_size);
         (void)mmgr_line_put_n(&changed.line, after.text, after.length);
         IdentityCode code;
         identity_code_begun(&code, PLATFORM_TIER_TEMPORARY);
@@ -8179,7 +8182,7 @@ static const char *witness_written(const PairWork *work, const WitnessForms *for
     // two stand-ins of one text, the pair's binding writing each as the other, query the part for nothing
     if ((first_size == second_size) &&
         ((first_size == 0ULL) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first_text, .other = second_text,
-                                             .bytes = (size_t)first_size) == 0)))
+                                             .bytes = (embed_word)first_size) == 0)))
     {
         return "unchanged";
     }
@@ -8189,9 +8192,9 @@ static const char *witness_written(const PairWork *work, const WitnessForms *for
     {
         identity_text_begun(&standing[side]);
         // the link's first byte lies within the chain
-        (void)mmgr_line_put_n(&standing[side].line, flow->text, (size_t)(found.text - flow->text));
+        (void)mmgr_line_put_n(&standing[side].line, flow->text, (embed_word)(found.text - flow->text));
         (void)mmgr_line_put_n(&standing[side].line, platform_text_bytes(&sides->located[side]),
-                              (size_t)platform_text_size(&sides->located[side]));
+                              (embed_word)platform_text_size(&sides->located[side]));
         (void)mmgr_line_put_n(&standing[side].line, after.text, after.length);
         standing_texts[side] = platform_text_bytes(&standing[side]);
     }
@@ -8301,7 +8304,7 @@ int PairWork::witness_lower(const char *first, const char *second, PairVerdict *
                 continue;
             }
             const char *const chain_text = flow->text;
-            const size_t chain_size = flow->length;
+            const embed_word chain_size = flow->length;
             const CarrierPiece found = found_group(found_link, 0u, chain_text);
             const long link_at = found_link->link_at;
             char link_address[CARRIER_TEXT_MAX];
@@ -8324,7 +8327,7 @@ int PairWork::witness_lower(const char *first, const char *second, PairVerdict *
                                              : CarrierPiece{chain_text, 0u};
             const CarrierPiece written_register = register_of(written);
             const CarrierPiece after = {found.text + found.length,
-                                        chain_size - (size_t)(found.text + found.length - chain_text)};
+                                        chain_size - (embed_word)(found.text + found.length - chain_text)};
             const char *verdict_choice = NULL;
             if ((written_register.length == 0u) || !register_named_after(after, written_register))
             {
@@ -8380,8 +8383,8 @@ int PairWork::witness_lower(const char *first, const char *second, PairVerdict *
             // both put over the pair's cases at the carrier's registers. Where the part refuses one, it goes again and
             // declares every register. Both read the cases of the pair's question. One cell holds the two records and
             // then the answers of each, as many as the cases
-            const size_t sides_bytes =
-                (2u * sizeof(RunQuestion)) + (2u * (size_t)t_question->cases * sizeof(t_question->answered[0]));
+            const embed_word sides_bytes =
+                (2u * sizeof(RunQuestion)) + (2u * (embed_word)t_question->cases * sizeof(t_question->answered[0]));
             RunQuestion *const put_sides =
                 (refusal == NULL) ? (RunQuestion *)platform_cell_cleared(
                                         1ULL, sides_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)

@@ -16,13 +16,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int fixed_text_order(const char *left, const char *right, size_t cap)
+static inline int fixed_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -175,7 +175,8 @@ static void fixed_answers_read(const char *ksc_path, int *answered, unsigned lon
 }
 
 // Write the fixed line of the answered register `name` into `line`. The register is RZ at the top value.
-static void fixed_line_of(unsigned int name, unsigned long long value, unsigned long long top, char *line, size_t room)
+static void fixed_line_of(unsigned int name, unsigned long long value, unsigned long long top, char *line,
+                          embed_word room)
 {
     if ((top != 0ULL) && (value == top))
     {
@@ -262,8 +263,8 @@ static int fixed_numeric(const char *text)
         return 0;
     }
     // every byte after the R a digit
-    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                     .other = "0123456789");
+    const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[1],
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "0123456789");
     return (text[1u + digits] == '\0') ? 1 : 0;
 }
 
@@ -275,20 +276,20 @@ static int fixed_word_character(char ch)
     return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (embed_u8)ch) || (ch == '_');
 }
 
-int krs_fixed_placed(char *text, size_t room)
+int krs_fixed_placed(char *text, embed_word room)
 {
     char placed[KRS_FIXED_LINE * 2u];
-    size_t at = 0u;
+    embed_word at = 0u;
     for (const char *walk = text; *walk != '\0';)
     {
         const char before = (walk == text) ? ' ' : walk[-1];
         const KrsFixedRegister *found = NULL;
         for (unsigned int each = 0u; (found == NULL) && (each < s_registers); each += 1u)
         {
-            const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_register[each].text,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR);
+            const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_register[each].text,
+                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR);
             const int whole = !fixed_word_character(before) && (before != '{') &&
-                              (fixed_text_order(walk, s_register[each].text, (size_t)(length)) == 0) &&
+                              (fixed_text_order(walk, s_register[each].text, (embed_word)(length)) == 0) &&
                               !fixed_word_character(walk[length]);
             found = (whole && fixed_numeric(s_register[each].text)) ? &s_register[each] : NULL;
         }
@@ -309,11 +310,11 @@ int krs_fixed_placed(char *text, size_t room)
         mmgr_line_put(&formed_line_1, "}");
         (void)mmgr_line_finish(&formed_line_1);
         const int added = (int)formed_line_1.at;
-        if ((added < 0) || ((at + (size_t)added) >= sizeof(placed)))
+        if ((added < 0) || ((at + (embed_word)added) >= sizeof(placed)))
         {
             return 0;
         }
-        at += (size_t)added;
+        at += (embed_word)added;
         walk += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = found->text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     }
     placed[at] = '\0';
@@ -325,8 +326,8 @@ int krs_fixed_placed(char *text, size_t room)
     return 1;
 }
 
-unsigned int krs_fixed_written(char *out, size_t cap, size_t *at, const char *ksc_path, const char *krs_path,
-                               char *missing, size_t room)
+unsigned int krs_fixed_written(char *out, embed_word cap, embed_word *at, const char *ksc_path, const char *krs_path,
+                               char *missing, embed_word room)
 {
     static KrsFixedGiven s_given[KRS_FIXED_GIVEN_MAX];
     int answered[KRS_FIXED_NAMES] = {0};
@@ -335,7 +336,7 @@ unsigned int krs_fixed_written(char *out, size_t cap, size_t *at, const char *ks
     fixed_answers_read(ksc_path, answered, number, &top);
     const unsigned int givens = fixed_given_read(krs_path, s_given);
     unsigned int written = 0u;
-    size_t used = 0u;
+    embed_word used = 0u;
     missing[0] = '\0';
     // The given lines a row replaces with another text go into the .krf beside the .ksc.
     const char *removed[KRS_FIXED_NAMES];
@@ -372,7 +373,7 @@ unsigned int krs_fixed_written(char *out, size_t cap, size_t *at, const char *ks
         (void)mmgr_line_finish(&formed_line_2);
         const int added = (int)formed_line_2.at;
         // snprintf counts what it would write. The count is no wider than the room, and what fits is what it wrote.
-        used += (added > 0) ? (size_t)added : 0u;
+        used += (added > 0) ? (embed_word)added : 0u;
         used = (used < room) ? used : (room - 1u);
     }
     for (unsigned int given = 0u; given < givens; given += 1u)

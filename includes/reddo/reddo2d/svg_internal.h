@@ -38,7 +38,8 @@ EMBED_INLINE int svg_same(const char *text, Reddo2dXmlPiece one, Reddo2dXmlPiece
 // whether the piece of `text` holds the bytes of the terminated `word`
 EMBED_INLINE int svg_is(const char *text, Reddo2dXmlPiece piece, const char *word)
 {
-    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = (size_t)piece.length + 1u) == piece.length) &&
+    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = (embed_word)piece.length + 1u) ==
+            piece.length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + piece.at, .other = word, .bytes = piece.length) == 0);
 }
 

@@ -26,7 +26,7 @@ static inline void engine_note_begun(EngineNote *note)
 // the note written whole to the error stream
 static inline void engine_note_written(EngineNote *note)
 {
-    const size_t length = mmgr_line_finish(&note->line);
+    const embed_word length = mmgr_line_finish(&note->line);
     platform_terminal_write(1, note->text, (unsigned long long)((length != 0u) ? length : (sizeof(note->text) - 1u)));
 }
 

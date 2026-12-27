@@ -27,8 +27,8 @@
 #include "embed_types.h"
 #include "orior.h"
 
-size_t orior_steer_truthy_after_portable(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                         embed_u8 wanted, size_t offset, unsigned int place)
+embed_word orior_steer_truthy_after_portable(const embed_u8 *corpus, embed_word alignments, const embed_u8 *alive,
+                                             embed_u8 wanted, embed_word offset, unsigned int place)
 {
     // a host arm takes no cell, and leaves the owner unread
     (void)place;
@@ -39,8 +39,8 @@ size_t orior_steer_truthy_after_portable(const embed_u8 *corpus, size_t alignmen
         return 0u;
     }
 
-    size_t located = 0u;
-    for (size_t at = 0u; at < alignments; at += 1u)
+    embed_word located = 0u;
+    for (embed_word at = 0u; at < alignments; at += 1u)
     {
         if (alive[at] == 0u)
         {

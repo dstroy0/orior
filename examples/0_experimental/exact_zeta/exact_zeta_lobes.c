@@ -130,10 +130,10 @@ static void curve_coefficients(ZetaRow gammas[CURVES + 1])
     {
         ZetaRow raw;
         rs_curve_gamma(&curve, n, TERMS_MAX, &raw, PLATFORM_TIER_TEMPORARY);
-        size_t last = 0u;
+        embed_word last = 0u;
         OriorExactInteger *const binary = (OriorExactInteger *)lobes_memory(
             platform_cell_taken(raw.count * sizeof(*binary), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-        for (size_t j = 0u; j < raw.count; j += 1u)
+        for (embed_word j = 0u; j < raw.count; j += 1u)
         {
             OriorExactInteger shifted;
             z_mul(&raw.values[j], &power, &shifted);
@@ -143,7 +143,7 @@ static void curve_coefficients(ZetaRow gammas[CURVES + 1])
         // The coefficients last past this call until main gives them back. No call below main holds that life: the
         // persistent tier
         row_taken(&gammas[n], last + 1u, PLATFORM_TIER_PERSISTENT);
-        for (size_t j = 0u; j <= last; j += 1u)
+        for (embed_word j = 0u; j <= last; j += 1u)
         {
             row_push(&gammas[n], &binary[j]);
         }
@@ -194,7 +194,7 @@ static void put_mantissa(PlatformFile *handle, const OriorExactInteger *value)
     if (count > 0)
     {
         // The limb count is within the width.
-        platform_file_write_items(value->limb, sizeof(embed_u32), (size_t)count, handle);
+        platform_file_write_items(value->limb, sizeof(embed_u32), (embed_word)count, handle);
     }
     const embed_i64 sign = value->sign;
     platform_file_write_items(&sign, sizeof(embed_i64), 1u, handle);
@@ -214,8 +214,8 @@ typedef struct
 static void binary_heard(void *context, const char *name, int folder)
 {
     BinarySearch *const search = (BinarySearch *)context;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t tail_length =
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word tail_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = search->tail, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if (!folder || (length < tail_length) ||
         !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name + length - tail_length, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -315,7 +315,7 @@ typedef struct
 typedef struct
 {
     StageOutput outputs[16]; /**< The outputs. */
-    size_t output_count;     /**< How many. */
+    embed_word output_count; /**< How many. */
     OriorExactInteger *rows; /**< The word of each lane [OWNS]. */
     int host;                /**< 1 where the host equals the device. */
 } Stage;
@@ -422,7 +422,7 @@ static void parse(const char *path, Stage *curves, Stage *logs)
  */
 static void lane_field(const Stage *stage, int lane_index, const char *name, OriorExactInteger *result)
 {
-    for (size_t at = 0u; at < stage->output_count; at += 1u)
+    for (embed_word at = 0u; at < stage->output_count; at += 1u)
     {
         const StageOutput *const output = &stage->outputs[at];
         if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = output->name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -629,7 +629,7 @@ int program_main(int argument_count, char **arguments)
     }
     for (int n = 0; n <= CURVES; n += 1)
     {
-        for (size_t at = 0u; at < gammas[n].count; at += 1u)
+        for (embed_word at = 0u; at < gammas[n].count; at += 1u)
         {
             put_mantissa(handle, &gammas[n].values[at]);
         }
@@ -648,7 +648,7 @@ int program_main(int argument_count, char **arguments)
         if (log != NULL)
         {
             static char text[4096];
-            const size_t length = platform_file_read_items(text, 1u, sizeof(text) - 1u, log);
+            const embed_word length = platform_file_read_items(text, 1u, sizeof(text) - 1u, log);
             platform_file_close(log);
             text[length] = '\0';
             {

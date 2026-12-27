@@ -44,7 +44,7 @@ static void *sanitize_thread_began(void *record)
     return NULL;
 }
 
-int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, size_t stack_bytes,
+int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, embed_word stack_bytes,
                           int detached)
 {
     void *const area = kernel_mmap(NULL, sizeof(KernelThread), KERNEL_PROT_READ | KERNEL_PROT_WRITE,

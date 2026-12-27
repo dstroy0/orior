@@ -27,7 +27,7 @@ static unsigned int sound_text_read(const Reddo2dSoundFileCfg *args, const unsig
     AudioCfg read = {.text = text, .length = length, .pcm = pcm, .rate = args->rate, .frames_out = &frames};
     unsigned int answer = sound_answer((pcm != NULL) ? audio.pcm_counted(&read) : audio.wave_counted(&read));
     // each frame holds AUDIO_CHANNELS samples of 16 bits, and a sound with no frame takes a cell of one
-    const size_t bytes = ((size_t)frames + ((frames == 0u) ? 1u : 0u)) * AUDIO_CHANNELS * sizeof(embed_i16);
+    const embed_word bytes = ((embed_word)frames + ((frames == 0u) ? 1u : 0u)) * AUDIO_CHANNELS * sizeof(embed_i16);
     void *const cell = (answer == REDDO2D_READ) ? g_platform_guard->persistent_buf_alloc(bytes, args->owner) : NULL;
     answer = ((answer == REDDO2D_READ) && (cell == NULL)) ? REDDO2D_NO_CELL : answer;
     if (answer == REDDO2D_READ)
@@ -86,7 +86,7 @@ static unsigned int sound_coded_read(const Reddo2dSoundFileCfg *args, const unsi
         return answer;
     }
     // a sound with no frame takes a cell of one
-    const size_t bytes = ((size_t)pcm.count + ((pcm.count == 0u) ? 1u : 0u)) * pcm.channels * sizeof(embed_i16);
+    const embed_word bytes = ((embed_word)pcm.count + ((pcm.count == 0u) ? 1u : 0u)) * pcm.channels * sizeof(embed_i16);
     embed_i16 *const samples = (embed_i16 *)g_platform_guard->temporary_buf_alloc(bytes, args->owner);
     void *const work = (samples != NULL) ? g_platform_guard->temporary_buf_alloc(cell, args->owner) : NULL;
     answer = (work == NULL) ? REDDO2D_NO_CELL : answer;
@@ -134,7 +134,8 @@ unsigned int reddo2d_sound_file_read(const Reddo2dSoundFileCfg *args)
         return REDDO2D_TOO_LARGE;
     }
     // the bytes are at most the bound above, which a size holds. The byte past them keeps an empty file from no cell
-    unsigned char *const text = (unsigned char *)g_platform_guard->temporary_buf_alloc((size_t)size + 1u, args->owner);
+    unsigned char *const text =
+        (unsigned char *)g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, args->owner);
     if (text == NULL)
     {
         return REDDO2D_NO_CELL;

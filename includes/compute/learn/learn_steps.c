@@ -196,7 +196,7 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
         s_teacher[0] = args->teacher;
         memor.cpy(&(MemoriaCfg){.dst = &s_teacher[1],
                                 .src = s_words.word_text,
-                                .bytes = (size_t)(s_words.count + 1u) * sizeof(s_words.word_text[0])});
+                                .bytes = (embed_word)(s_words.count + 1u) * sizeof(s_words.word_text[0])});
         whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                            .context = context, .run = &s_run, .name = "orior_khw_learn", .words = s_teacher,
                            .code = &code, .err_msg = err_msg);
@@ -471,7 +471,7 @@ EMBED_INLINE int query_learn_offline(const LearnStepsCtx *args)
     s_teacher[0] = args->teacher;
     memor.cpy(&(MemoriaCfg){.dst = &s_teacher[1],
                             .src = s_words.word_text,
-                            .bytes = (size_t)(s_words.count + 1u) * sizeof(s_words.word_text[0])});
+                            .bytes = (embed_word)(s_words.count + 1u) * sizeof(s_words.word_text[0])});
     long long code = -1LL;
     whole = whole && EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                                 .context = context, .run = &s_run, .name = "orior_khw_learn", .words = s_teacher,

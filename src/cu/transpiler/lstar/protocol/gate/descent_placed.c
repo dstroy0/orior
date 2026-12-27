@@ -28,7 +28,7 @@ typedef struct
 static DescentField s_field;
 
 // 1 where arrangement (corpus_at - needle_at) gives case needle_at the word that the relation gives it
-static int descent_same_at(const void *field, size_t corpus_at, size_t needle_at)
+static int descent_same_at(const void *field, embed_word corpus_at, embed_word needle_at)
 {
     const DescentField *const read = (const DescentField *)field;
     const Chain *const chain = &read->arrangements->chain[corpus_at - needle_at];
@@ -95,18 +95,18 @@ unsigned int descent_placed(unsigned int anchor, DescentPlaced *descent)
         return 0u;
     }
     const OriorField field = {descent_same_at, &s_field, alignments, s_field.cases};
-    size_t offsets[ORIOR_STEER_ANCHORS];
+    embed_word offsets[ORIOR_STEER_ANCHORS];
     int resume = 0;
     for (unsigned int run = 0u; run < DESCENT_RUNS_MAX; run += 1u)
     {
         // the protocol runs as a program, and any cell of the scan counts to its owner
-        const size_t depth =
+        const embed_word depth =
             ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
                              .offsets = offsets, .count = ORIOR_STEER_ANCHORS, .survivors = descent->located,
                              .survivors_length = alignments, .sample_stride = 1u, .any = &field, .resume = resume);
-        for (size_t index = 0u; index < depth; index += 1u)
+        for (embed_word index = 0u; index < depth; index += 1u)
         {
-            const size_t at = offsets[index];
+            const embed_word at = offsets[index];
             unsigned int *const word = descent->word[descent->placed];
             word[0] = s_field.given[at].operand[0];
             word[1] = s_field.given[at].operand[1];

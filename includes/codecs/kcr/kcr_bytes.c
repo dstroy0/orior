@@ -129,22 +129,18 @@ typedef struct
 // The price of a decision at each chance of the coded bit, in 256 steps of KCR_PROB_ONE. Each entry is -log2 of the
 // chance at the middle of its step, in sixteenths of a bit
 static const unsigned char kcr_bytes_prices[256] = {
-    144u, 119u, 107u, 99u, 93u, 89u, 85u, 81u, 79u, 76u, 74u, 72u, 70u, 68u, 66u, 65u,
-    63u, 62u, 61u, 59u, 58u, 57u, 56u, 55u, 54u, 53u, 52u, 51u, 51u, 50u, 49u, 48u,
-    48u, 47u, 46u, 46u, 45u, 44u, 44u, 43u, 43u, 42u, 41u, 41u, 40u, 40u, 39u, 39u,
-    38u, 38u, 37u, 37u, 37u, 36u, 36u, 35u, 35u, 34u, 34u, 34u, 33u, 33u, 33u, 32u,
-    32u, 31u, 31u, 31u, 30u, 30u, 30u, 29u, 29u, 29u, 28u, 28u, 28u, 28u, 27u, 27u,
-    27u, 26u, 26u, 26u, 26u, 25u, 25u, 25u, 25u, 24u, 24u, 24u, 23u, 23u, 23u, 23u,
-    23u, 22u, 22u, 22u, 22u, 21u, 21u, 21u, 21u, 20u, 20u, 20u, 20u, 20u, 19u, 19u,
-    19u, 19u, 19u, 18u, 18u, 18u, 18u, 18u, 17u, 17u, 17u, 17u, 17u, 16u, 16u, 16u,
-    16u, 16u, 16u, 15u, 15u, 15u, 15u, 15u, 15u, 14u, 14u, 14u, 14u, 14u, 14u, 13u,
-    13u, 13u, 13u, 13u, 13u, 12u, 12u, 12u, 12u, 12u, 12u, 12u, 11u, 11u, 11u, 11u,
-    11u, 11u, 10u, 10u, 10u, 10u, 10u, 10u, 10u, 10u, 9u, 9u, 9u, 9u, 9u, 9u,
-    9u, 8u, 8u, 8u, 8u, 8u, 8u, 8u, 8u, 7u, 7u, 7u, 7u, 7u, 7u, 7u,
-    7u, 6u, 6u, 6u, 6u, 6u, 6u, 6u, 6u, 6u, 5u, 5u, 5u, 5u, 5u, 5u,
-    5u, 5u, 5u, 4u, 4u, 4u, 4u, 4u, 4u, 4u, 4u, 4u, 3u, 3u, 3u, 3u,
-    3u, 3u, 3u, 3u, 3u, 3u, 2u, 2u, 2u, 2u, 2u, 2u, 2u, 2u, 2u, 2u,
-    1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 0u, 0u, 0u, 0u, 0u};
+    144u, 119u, 107u, 99u, 93u, 89u, 85u, 81u, 79u, 76u, 74u, 72u, 70u, 68u, 66u, 65u, 63u, 62u, 61u, 59u, 58u, 57u,
+    56u,  55u,  54u,  53u, 52u, 51u, 51u, 50u, 49u, 48u, 48u, 47u, 46u, 46u, 45u, 44u, 44u, 43u, 43u, 42u, 41u, 41u,
+    40u,  40u,  39u,  39u, 38u, 38u, 37u, 37u, 37u, 36u, 36u, 35u, 35u, 34u, 34u, 34u, 33u, 33u, 33u, 32u, 32u, 31u,
+    31u,  31u,  30u,  30u, 30u, 29u, 29u, 29u, 28u, 28u, 28u, 28u, 27u, 27u, 27u, 26u, 26u, 26u, 26u, 25u, 25u, 25u,
+    25u,  24u,  24u,  24u, 23u, 23u, 23u, 23u, 23u, 22u, 22u, 22u, 22u, 21u, 21u, 21u, 21u, 20u, 20u, 20u, 20u, 20u,
+    19u,  19u,  19u,  19u, 19u, 18u, 18u, 18u, 18u, 18u, 17u, 17u, 17u, 17u, 17u, 16u, 16u, 16u, 16u, 16u, 16u, 15u,
+    15u,  15u,  15u,  15u, 15u, 14u, 14u, 14u, 14u, 14u, 14u, 13u, 13u, 13u, 13u, 13u, 13u, 12u, 12u, 12u, 12u, 12u,
+    12u,  12u,  11u,  11u, 11u, 11u, 11u, 11u, 10u, 10u, 10u, 10u, 10u, 10u, 10u, 10u, 9u,  9u,  9u,  9u,  9u,  9u,
+    9u,   8u,   8u,   8u,  8u,  8u,  8u,  8u,  8u,  7u,  7u,  7u,  7u,  7u,  7u,  7u,  7u,  6u,  6u,  6u,  6u,  6u,
+    6u,   6u,   6u,   6u,  5u,  5u,  5u,  5u,  5u,  5u,  5u,  5u,  5u,  4u,  4u,  4u,  4u,  4u,  4u,  4u,  4u,  4u,
+    3u,   3u,   3u,   3u,  3u,  3u,  3u,  3u,  3u,  3u,  2u,  2u,  2u,  2u,  2u,  2u,  2u,  2u,  2u,  2u,  1u,  1u,
+    1u,   1u,   1u,   1u,  1u,  1u,  1u,  1u,  1u,  0u,  0u,  0u,  0u,  0u};
 
 static void kcr_bytes_model_reset(KcrBytesModel *model)
 {
@@ -256,7 +252,8 @@ static unsigned int kcr_bytes_literal_price(const KcrBytesModel *model, unsigned
 
 // The index of a repeat distance: first whether it is the first, then the second, then the third or the fourth. An
 // encode codes `index`, and a decode ignores it. The answer is the index
-static unsigned int kcr_bytes_repeat_index(KcrRange *range, KcrBytesModel *model, unsigned int kinds, unsigned int index)
+static unsigned int kcr_bytes_repeat_index(KcrRange *range, KcrBytesModel *model, unsigned int kinds,
+                                           unsigned int index)
 {
     if (kcr_range_bit(range, &model->repeat_first[kinds], (index != 0u) ? 1u : 0u) == 0u)
     {
@@ -486,7 +483,7 @@ static void kcr_bytes_matched(const unsigned char *in, unsigned long long count,
     unsigned char *const node_part =
         tree + KCR_BYTES_ROUNDED(2ULL * KCR_BYTES_TREE_SLOTS(count) * sizeof(unsigned int));
     unsigned char *const token_part = node_part + KCR_BYTES_ROUNDED(KCR_BYTES_NODES * sizeof(KcrBytesNode));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = heads, .bytes = (size_t)(slots * sizeof(unsigned int)), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = heads, .bytes = (embed_word)(slots * sizeof(unsigned int)), .val = 0);
     matcher->in = in;
     matcher->in_bytes = count;
     // Explicit cast reads each part of the work, at a boundary of 16, as the array that it holds
@@ -539,8 +536,8 @@ static unsigned long long kcr_bytes_longest(const KcrBytesMatcher *matcher, unsi
 {
     const unsigned long long left = matcher->in_bytes - at;
     const unsigned long long limit = (left < KCR_BYTES_CEILING) ? left : KCR_BYTES_CEILING;
-    return KCR_BYTES_NICE + kcr_bytes_agree(matcher, at - distance + KCR_BYTES_NICE, at + KCR_BYTES_NICE,
-                                            limit - KCR_BYTES_NICE);
+    return KCR_BYTES_NICE +
+           kcr_bytes_agree(matcher, at - distance + KCR_BYTES_NICE, at + KCR_BYTES_NICE, limit - KCR_BYTES_NICE);
 }
 
 // The paths from the node `step` of a part at `at`: a literal, a repeat of each distance of its state, and each new
@@ -607,9 +604,9 @@ static void kcr_bytes_paths(KcrBytesParse *parse, unsigned long long at, unsigne
         const unsigned int last = KCR_BYTES_DISTANCE_CONTEXTS - 1u;
         for (; (reach <= length) && (kcr_bytes_distance_context(reach) != last); reach += 1ULL)
         {
-            const unsigned int price = new_price + kcr_bytes_number_price(
-                                                       model->distance_unary[kcr_bytes_distance_context(reach)],
-                                                       model->distance_low, distance);
+            const unsigned int price =
+                new_price + kcr_bytes_number_price(model->distance_unary[kcr_bytes_distance_context(reach)],
+                                                   model->distance_low, distance);
             kcr_bytes_relaxed(parse, step + reach, price + parse->length_prices[reach], reach, KCR_BYTES_NEW, distance);
         }
         const unsigned int long_price =
@@ -693,7 +690,7 @@ static unsigned long long kcr_bytes_part_parsed(KcrBytesParse *parse, unsigned l
 unsigned long long kcr_bytes_encode(const unsigned char *in, unsigned long long count, unsigned char *out,
                                     unsigned long long capacity)
 {
-    unsigned char *const work = (unsigned char *)platform_cell_taken((size_t)kcr_bytes_work_bytes(count),
+    unsigned char *const work = (unsigned char *)platform_cell_taken((embed_word)kcr_bytes_work_bytes(count),
                                                                      KCR_BYTES_PLACE, PLATFORM_TIER_TEMPORARY);
     const unsigned long long length = (work != NULL) ? kcr_bytes_encode_in(in, count, out, capacity, work) : ~0ULL;
     platform_cell_released(work, KCR_BYTES_PLACE);
@@ -773,7 +770,8 @@ int kcr_bytes_decode_in(const unsigned char *code, unsigned long long length, un
             continue;
         }
         const unsigned int repeat = kcr_range_bit(&range, &model->repeat[state.kinds], 0u);
-        const unsigned int kind = (repeat != 0u) ? kcr_bytes_repeat_index(&range, model, state.kinds, 0u) : KCR_BYTES_NEW;
+        const unsigned int kind =
+            (repeat != 0u) ? kcr_bytes_repeat_index(&range, model, state.kinds, 0u) : KCR_BYTES_NEW;
         const unsigned long long reach = kcr_bytes_number(&range, model->length_unary, model->length_low, 0ULL) + 1ULL;
         ok = (repeat != 0u) || (reach >= KCR_BYTES_KEY_FLOOR);
         const unsigned long long distance =
@@ -784,7 +782,7 @@ int kcr_bytes_decode_in(const unsigned char *code, unsigned long long length, un
         ok = ok && (distance != 0ULL) && (distance <= at) && (distance <= KCR_BYTES_WINDOW) && (reach <= (count - at));
         if (ok && (distance >= reach))
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[at], .src = &out[at - distance], .bytes = (size_t)reach);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[at], .src = &out[at - distance], .bytes = (embed_word)reach);
         }
         else if (ok)
         {

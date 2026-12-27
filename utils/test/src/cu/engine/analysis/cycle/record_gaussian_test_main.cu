@@ -114,17 +114,17 @@ int program_main(int count, char **arguments)
 
     const unsigned int out_limbs = layout.out_limbs;
     unsigned int *const atoms =
-        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * 2u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)GAUSSIAN_TEST_LANES * 2u, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    long long *const real = (long long *)platform_cell_taken(
-        (size_t)GAUSSIAN_TEST_LANES * sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    long long *const real = (long long *)platform_cell_taken((embed_word)GAUSSIAN_TEST_LANES * sizeof(long long),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long long *const imaginary = (long long *)platform_cell_taken(
-        (size_t)GAUSSIAN_TEST_LANES * sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)GAUSSIAN_TEST_LANES * sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out =
-        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * out_limbs + 1u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)GAUSSIAN_TEST_LANES * out_limbs + 1u, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out =
-        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * out_limbs + 1u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)GAUSSIAN_TEST_LANES * out_limbs + 1u, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (atoms != NULL) && (real != NULL) && (imaginary != NULL) && (host_out != NULL) && (device_out != NULL);
     for (unsigned int lane = 0u; (ok != 0) && (lane < GAUSSIAN_TEST_LANES); lane += 1u)
@@ -139,11 +139,12 @@ int program_main(int count, char **arguments)
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
     ok = ok &&
-         (platform_device_room_taken((size_t)GAUSSIAN_TEST_LANES * 2u * sizeof(unsigned int),
+         (platform_device_room_taken((embed_word)GAUSSIAN_TEST_LANES * 2u * sizeof(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
-         (platform_device_room_taken((size_t)GAUSSIAN_TEST_LANES * out_limbs * sizeof(unsigned int),
+         (platform_device_room_taken((embed_word)GAUSSIAN_TEST_LANES * out_limbs * sizeof(unsigned int),
                                      platform_place_g_program_owner, 1, (void **)&device_record)) &&
-         (platform_device_crossed_into(device_atoms, atoms, (size_t)GAUSSIAN_TEST_LANES * 2u * sizeof(unsigned int)));
+         (platform_device_crossed_into(device_atoms, atoms,
+                                       (embed_word)GAUSSIAN_TEST_LANES * 2u * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {record, {device_atoms, NULL, NULL}, {GAUSSIAN_TEST_LANES, 0ULL, 0ULL},
@@ -151,14 +152,15 @@ int program_main(int count, char **arguments)
                                            &error};
         ok = (cycle_record_run(&run) == (long)GAUSSIAN_TEST_LANES) &&
              (platform_device_crossed_out(device_out, device_record,
-                                          (size_t)GAUSSIAN_TEST_LANES * out_limbs * sizeof(unsigned int)));
+                                          (embed_word)GAUSSIAN_TEST_LANES * out_limbs * sizeof(unsigned int)));
     }
     const CycleRecordHostRequest host = {
         &layout, {atoms, NULL, NULL}, {GAUSSIAN_TEST_LANES, 0ULL, 0ULL}, NULL, GAUSSIAN_TEST_LANES, host_out, &error};
     const int host_ran = (ok != 0) && (cycle_record_run_host(&host) == (long)GAUSSIAN_TEST_LANES);
     sim_check(&results,
-              host_ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                      .bytes = (size_t)GAUSSIAN_TEST_LANES * out_limbs * sizeof(unsigned int)) == 0),
+              host_ran &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
+                              .bytes = (embed_word)GAUSSIAN_TEST_LANES * out_limbs * sizeof(unsigned int)) == 0),
               "the device's records equal the host's word for word");
 
     int product = host_ran;
@@ -172,7 +174,7 @@ int program_main(int count, char **arguments)
     int filled[GAUSSIAN_TEST_FLOORS + 1u] = {0};
     for (unsigned int lane = 0u; (host_ran != 0) && (lane < GAUSSIAN_TEST_LANES); lane += 1u)
     {
-        const unsigned int *const lane_record = &device_out[(size_t)lane * out_limbs];
+        const unsigned int *const lane_record = &device_out[(embed_word)lane * out_limbs];
         for (unsigned int level = 1u; level <= GAUSSIAN_TEST_FLOORS; level += 1u)
         {
             const DeviceRecordStep *const real_step = &layout.step_table[2u * level];
@@ -229,20 +231,20 @@ int program_main(int count, char **arguments)
     // eight inverse floors take floor 8's 16 z back through z (1 + i)^(8 - k) to z, on every lane
     const unsigned int inverse_limbs = (ok != 0) ? inverse[GAUSSIAN_TEST_FLOORS].layout.out_limbs : 0u;
     unsigned int *const eight =
-        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * 2u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)GAUSSIAN_TEST_LANES * 2u, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const inverse_host =
-        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * inverse_limbs + 1u, sizeof(unsigned int),
-                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const inverse_device =
-        (unsigned int *)platform_cell_cleared((size_t)GAUSSIAN_TEST_LANES * inverse_limbs + 1u, sizeof(unsigned int),
-                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const inverse_host = (unsigned int *)platform_cell_cleared(
+        (embed_word)GAUSSIAN_TEST_LANES * inverse_limbs + 1u, sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const inverse_device = (unsigned int *)platform_cell_cleared(
+        (embed_word)GAUSSIAN_TEST_LANES * inverse_limbs + 1u, sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     int returned = (host_ran != 0) && (eight != NULL) && (inverse_host != NULL) && (inverse_device != NULL);
     const DeviceRecordStep *const eighth_real = &layout.step_table[2u * GAUSSIAN_TEST_FLOORS];
     const DeviceRecordStep *const eighth_imaginary = &layout.step_table[(2u * GAUSSIAN_TEST_FLOORS) + 1u];
     for (unsigned int lane = 0u; (returned != 0) && (lane < GAUSSIAN_TEST_LANES); lane += 1u)
     {
-        const unsigned int *const lane_record = &device_out[(size_t)lane * out_limbs];
+        const unsigned int *const lane_record = &device_out[(embed_word)lane * out_limbs];
         // floor 8's values lie in [-2^27, 2^27). Their low 32 bits of two's complement represent the whole value
         eight[2u * lane] = (unsigned int)(unsigned long long)gaussian_take(lane_record, eighth_real->out_offset,
                                                                            eighth_real->out_bits);
@@ -253,7 +255,7 @@ int program_main(int count, char **arguments)
                                                  inverse_host, inverse_device, &error) == 1);
     for (unsigned int lane = 0u; (returned != 0) && (lane < GAUSSIAN_TEST_LANES); lane += 1u)
     {
-        const unsigned int *const lane_record = &inverse_device[(size_t)lane * inverse_limbs];
+        const unsigned int *const lane_record = &inverse_device[(embed_word)lane * inverse_limbs];
         for (unsigned int level = 1u; level <= GAUSSIAN_TEST_FLOORS; level += 1u)
         {
             const unsigned int at = 3u + (GAUSSIAN_TEST_INVERSE_STEPS_PER_FLOOR * (level - 1u));

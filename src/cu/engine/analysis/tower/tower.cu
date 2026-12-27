@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tower.cu: the tower's kernels and plan. The lifting step itself is tower_lifting.h's, which the host's lift shares
 #include "../../../../../includes/codecs/tower/tower_lifting.h"
+#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "../../engine_config.h"
 #include "tower.h"
 #include "tower_internal.h"
@@ -17,7 +17,7 @@ static int tower_edge_reserve(unsigned int entries, EngineError *error);
 
 // The bytes of the cells for `lanes`, in the order that the reserve takes them: the coefficients, the scratch, the flag
 // and the mismatch count
-static void tower_slices(size_t lanes, unsigned long long bytes[TOWER_SLICES]);
+static void tower_slices(embed_word lanes, unsigned long long bytes[TOWER_SLICES]);
 
 static TowerResident s_tower_resident;
 
@@ -193,12 +193,12 @@ extern "C" void tower_resident_release(void)
     resident->edge_entries = 0u;
 }
 
-// The edge table, a persistent cell of the pool of the device, which the first call takes for `entries`. A table that contains
-// less refuses the call, and no call takes a second table
+// The edge table, a persistent cell of the pool of the device, which the first call takes for `entries`. A table that
+// contains less refuses the call, and no call takes a second table
 static int tower_edge_reserve(unsigned int entries, EngineError *error)
 {
     TowerResident *const resident = &s_tower_resident;
-    if ((size_t)entries > resident->edge_entries)
+    if ((embed_word)entries > resident->edge_entries)
     {
         if (!TOWER_CHECK(resident->edge_entries == 0u, &resident->edge_entries, error, ENGINE_ERROR_RESOURCE))
         {
@@ -218,7 +218,7 @@ static int tower_edge_reserve(unsigned int entries, EngineError *error)
     return 1;
 }
 
-static void tower_slices(size_t lanes, unsigned long long bytes[TOWER_SLICES])
+static void tower_slices(embed_word lanes, unsigned long long bytes[TOWER_SLICES])
 {
     bytes[0] = (unsigned long long)lanes * sizeof(int);
     bytes[1] = (unsigned long long)lanes * sizeof(int);
@@ -257,11 +257,12 @@ EMBED_HOST_DEVICE void tower_edge_region(const TowerFloors *floors, const unsign
 
 // Allocation, edges, lifting and lowering
 
-static_assert(sizeof(size_t) == sizeof(unsigned long long), "tower_reserve_bytes gives a count of lanes to a size_t");
+static_assert(sizeof(embed_word) == sizeof(unsigned long long),
+              "tower_reserve_bytes gives a count of lanes to an embed_word");
 
 // The cells taken once to contain `lanes`. Cells that already contain them stay as they are. Cells that contain less
 // refuse the call, and the call takes nothing again
-static int tower_lanes_reserve(size_t lanes, EngineError *error)
+static int tower_lanes_reserve(embed_word lanes, EngineError *error)
 {
     TowerResident *const resident = &s_tower_resident;
     if (lanes <= resident->lanes)
@@ -294,8 +295,8 @@ extern "C" unsigned long long tower_reserve_bytes(unsigned long long lanes)
         return 0ULL;
     }
     unsigned long long bytes[TOWER_SLICES];
-    // a size_t holds 64 bits, as the assert at the top of this file proves. The lane count converts exactly
-    tower_slices((size_t)lanes, bytes);
+    // an embed_word holds 64 bits, as the assert at the top of this file proves. The lane count converts exactly
+    tower_slices((embed_word)lanes, bytes);
     // each slice is a cell with its header and its owner word
     unsigned long long sum = 0ULL;
     for (unsigned int at = 0u; at < TOWER_SLICES; at += 1u)
@@ -307,8 +308,8 @@ extern "C" unsigned long long tower_reserve_bytes(unsigned long long lanes)
 
 extern "C" int tower_reserve(unsigned long long lanes, unsigned int edge_entries, EngineError *error)
 {
-    // a size_t holds 64 bits, as the assert at the top of this file proves. The lane count converts exactly
-    return tower_lanes_reserve((size_t)lanes, error) &&
+    // an embed_word holds 64 bits, as the assert at the top of this file proves. The lane count converts exactly
+    return tower_lanes_reserve((embed_word)lanes, error) &&
            ((edge_entries == 0u) || tower_edge_reserve(edge_entries, error));
 }
 
@@ -339,7 +340,7 @@ int tower_edge_check(const TowerEdge *edges, unsigned int edge_count, unsigned i
         }
         const unsigned long long entries = 1ULL << edge->index_bits;
         unsigned char *const seen = (unsigned char *)platform_cell_cleared(
-            (unsigned long long)((size_t)entries), (unsigned long long)(sizeof(unsigned char)),
+            (unsigned long long)((embed_word)entries), (unsigned long long)(sizeof(unsigned char)),
             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
         if (!TOWER_CHECK(seen != NULL, edge, error, ENGINE_ERROR_RESOURCE))
         {
@@ -392,9 +393,9 @@ static int tower_edge_run(const TowerEdge *edges, unsigned int edge_count, const
         unsigned int *inverted = NULL;
         if (inverse != 0)
         {
-            inverted = (unsigned int *)platform_cell_taken((unsigned long long)((size_t)entries * sizeof(unsigned int)),
-                                                           (unsigned int)platform_place_g_engine_owner,
-                                                           PLATFORM_TIER_TEMPORARY);
+            inverted = (unsigned int *)platform_cell_taken(
+                (unsigned long long)((embed_word)entries * sizeof(unsigned int)),
+                (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
             if (!TOWER_CHECK(inverted != NULL, edge, error, ENGINE_ERROR_RESOURCE))
             {
                 return 0;
@@ -435,7 +436,7 @@ extern "C" long tower_lift(const TowerLiftRequest *request)
     const unsigned long long lanes = tower_lanes(request->extent);
     TowerResident *const resident = &s_tower_resident;
     if (!TOWER_CHECK(lanes != 0ULL, request->extent, error, ENGINE_ERROR_REQUEST) ||
-        (tower_lanes_reserve((size_t)lanes, error) == 0))
+        (tower_lanes_reserve((embed_word)lanes, error) == 0))
     {
         return TOWER_ERROR;
     }
@@ -461,7 +462,7 @@ extern "C" long tower_lift(const TowerLiftRequest *request)
     }
     // floor 0 is before the first lifting level
     ok = ok && tower_edge_run(request->edges, request->edge_count, floors, request->extent, 0u, 0, error);
-    for (size_t level = 0u; (ok != 0) && (level < floors.count); level += 1u)
+    for (embed_word level = 0u; (ok != 0) && (level < floors.count); level += 1u)
     {
         for (unsigned int axis = 0u; (ok != 0) && (axis < 4u); axis += 1u)
         {
@@ -508,7 +509,7 @@ extern "C" long tower_capacity(const unsigned long long extent[4], int **coeffic
     }
     const unsigned long long lanes = tower_lanes(extent);
     if (!TOWER_CHECK(lanes != 0ULL, extent, error, ENGINE_ERROR_REQUEST) ||
-        (tower_lanes_reserve((size_t)lanes, error) == 0))
+        (tower_lanes_reserve((embed_word)lanes, error) == 0))
     {
         return TOWER_ERROR;
     }
@@ -543,7 +544,7 @@ extern "C" long tower_lower(const TowerLowerRequest *request)
     // the collapsed floor's edge is undone first, then each level and the edge that preceded it, in reverse
     int ok = tower_edge_run(request->edges, request->edge_count, floors, request->extent, (unsigned int)floors.count, 1,
                             error);
-    for (size_t level = floors.count; (ok != 0) && (level > 0u); level -= 1u)
+    for (embed_word level = floors.count; (ok != 0) && (level > 0u); level -= 1u)
     {
         for (unsigned int axis = 4u; (ok != 0) && (axis > 0u); axis -= 1u)
         {

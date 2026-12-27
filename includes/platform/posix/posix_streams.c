@@ -31,7 +31,7 @@ static int platform_local_address(const char *path, KernelAddressLocal *address)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = address, .val = 0, .bytes = sizeof(*address));
     address->sun_family = KERNEL_AF_UNIX;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = sizeof(address->sun_path));
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = sizeof(address->sun_path));
     if (length >= sizeof(address->sun_path))
     {
         return 0;
@@ -121,7 +121,7 @@ long long platform_stream_read(unsigned long long stream, void *bytes, unsigned 
     do
     {
         // the stream was a descriptor when the call stored it
-        got = kernel_read((int)stream, bytes, (size_t)capacity);
+        got = kernel_read((int)stream, bytes, (embed_word)capacity);
     } while ((got < 0) && (kernel_error_last() == KERNEL_EINTR));
     if (got > 0)
     {
@@ -149,7 +149,7 @@ long long platform_stream_written(unsigned long long stream, const void *bytes, 
     kernel_ssize wrote = -1;
     do
     {
-        wrote = socketed ? kernel_send(fd, bytes, (size_t)size, flags) : kernel_write(fd, bytes, (size_t)size);
+        wrote = socketed ? kernel_send(fd, bytes, (embed_word)size, flags) : kernel_write(fd, bytes, (embed_word)size);
     } while ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR));
     if (wrote >= 0)
     {
@@ -254,7 +254,7 @@ long long platform_pipe_offered(unsigned long long write_end, const void *bytes,
     kernel_ssize wrote = -1;
     do
     {
-        wrote = kernel_write(platform_end_descriptor(write_end), bytes, (size_t)size);
+        wrote = kernel_write(platform_end_descriptor(write_end), bytes, (embed_word)size);
     } while ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR));
     if (wrote >= 0)
     {

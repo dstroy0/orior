@@ -167,8 +167,8 @@ static int arm_compare(const OriorExactInteger *left, const OriorExactInteger *r
  * @param[in] lag       The offset to test [BORROWS].
  * @return              How many positions agree with the place one lag above them.
  */
-static size_t arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                            const OriorExactInteger *lag)
+static embed_word arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, embed_word count,
+                                const OriorExactInteger *lag)
 {
     // The shared search, with only the equality test swapped. A time of it then measures the instruction
     // set, and not a second algorithm.

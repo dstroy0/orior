@@ -67,7 +67,7 @@ static void export_chain_put(VerbaLinea *line, const char *chain)
         mmgr_line_put_n(line, from, (unsigned long long)(dot - from));
         mmgr_line_ch(line, '/');
         from = dot + 1;
-        const size_t left = REDDO2D_CHAIN_BYTES - (size_t)(from - chain);
+        const embed_word left = REDDO2D_CHAIN_BYTES - (embed_word)(from - chain);
         dot = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = from, .cap = left, .byte = '.');
     }
     mmgr_line_put(line, from);
@@ -310,7 +310,7 @@ static unsigned int export_images_measured(const Reddo2dExportCfg *args, const E
         // the size of the art is far inside what an unsigned int counts, and a side of 0 takes 1
         canvas.width = (unsigned int)arith_max_f32(arith_ceil_f32(art->svg.document.width), 1.0f);
         canvas.height = (unsigned int)arith_max_f32(arith_ceil_f32(art->svg.document.height), 1.0f);
-        const size_t bytes = (size_t)canvas.width * canvas.height * sizeof(Color);
+        const embed_word bytes = (embed_word)canvas.width * canvas.height * sizeof(Color);
         canvas.pixels = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
         if (canvas.pixels == NULL)
         {
@@ -432,7 +432,7 @@ unsigned int export_images_found(const Reddo2dExportCfg *args, ExportImages *fou
     {
         return REDDO2D_READ;
     }
-    found->images = g_platform_guard->temporary_buf_alloc((size_t)images * sizeof(ExportImage), args->owner);
+    found->images = g_platform_guard->temporary_buf_alloc((embed_word)images * sizeof(ExportImage), args->owner);
     if (found->images == NULL)
     {
         return REDDO2D_NO_CELL;

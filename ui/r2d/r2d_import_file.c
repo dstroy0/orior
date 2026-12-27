@@ -89,7 +89,7 @@ typedef struct
 } R2dImport;
 
 // the terminated line `line` of `length` bytes put on the standard output and into the Console as a log
-static void r2d_import_log_put(const char *line, size_t length)
+static void r2d_import_log_put(const char *line, embed_word length)
 {
     EMBED_CALL(r2d_said, R2dCfg, .text = line);
     EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = line, .length = length, .type = R2D_CONSOLE_LOG);
@@ -104,7 +104,7 @@ static void r2d_import_message_put(const MessageCfg *message)
     put.out = &line;
     command_line_message_put(&put);
     mmgr_line_ch(&line, '\n');
-    const size_t length = mmgr_line_finish(&line);
+    const embed_word length = mmgr_line_finish(&line);
     r2d_import_log_put(shown, length);
 }
 
@@ -152,7 +152,8 @@ static int r2d_import_refused(R2d *r2d, const char *path, unsigned int line, uns
 
 // The note `text` of `length` bytes on the file `path` at the line of the `line_length` digits at `line` shown, and put
 // into the Console as a log. A line of 0 names no line. A note past R2D_NOTE_BYTES ends with three dots
-static void r2d_import_note_put(const char *path, const char *line, size_t line_length, const char *text, size_t length)
+static void r2d_import_note_put(const char *path, const char *line, embed_word line_length, const char *text,
+                                embed_word length)
 {
     char shown[ERR_MSG_MAX_LEN];
     VerbaLinea out = mmgr_line_over(shown, sizeof(shown));
@@ -164,16 +165,16 @@ static void r2d_import_note_put(const char *path, const char *line, size_t line_
     mmgr_line_put(&out, ": note: ");
     (void)mmgr_line_put_n(&out, text, whole ? length : R2D_NOTE_BYTES);
     mmgr_line_put(&out, whole ? "\n" : "...\n");
-    const size_t shown_length = mmgr_line_finish(&out);
+    const embed_word shown_length = mmgr_line_finish(&out);
     r2d_import_log_put(shown, shown_length);
 }
 
 // The line of `size` bytes at `text` that begins at `at`: its length with no line end
-static size_t r2d_import_line_length(const char *text, size_t size, size_t at)
+static embed_word r2d_import_line_length(const char *text, embed_word size, embed_word at)
 {
     const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = size - at, .byte = '\n');
     // the end lies inside the text, at or after the start of the line
-    return (end != NULL) ? (size_t)(end - (text + at)) : (size - at);
+    return (end != NULL) ? (embed_word)(end - (text + at)) : (size - at);
 }
 
 // Each note of the import on the text `notes` shown for the file `path`, and the text emptied. A note is a line
@@ -191,16 +192,16 @@ static void r2d_import_notes_put(const char *path, PlatformText *notes)
         return;
     }
     // the notes are below REDDO2D_FILE_BYTES, which a size holds
-    const size_t size = (size_t)platform_text_size(notes);
-    size_t at = 0u;
+    const embed_word size = (embed_word)platform_text_size(notes);
+    embed_word at = 0u;
     while (at < size)
     {
         const char *const note = bytes + at;
-        const size_t length = r2d_import_line_length(bytes, size, at);
-        const size_t digits =
+        const embed_word length = r2d_import_line_length(bytes, size, at);
+        const embed_word digits =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = note, .cap = length, .other = "0123456789");
         // each note has a colon and a blank after its line
-        const size_t start = ((digits + 2u) < length) ? (digits + 2u) : length;
+        const embed_word start = ((digits + 2u) < length) ? (digits + 2u) : length;
         r2d_import_note_put(path, note, digits, note + start, length - start);
         at += length + 1u;
     }
@@ -213,17 +214,17 @@ static void r2d_import_errors_put(R2d *r2d, R2dImport *import, const char *path,
 {
     const char *const bytes = platform_text_bytes(&import->errors);
     // the refusals are below REDDO2D_FILE_BYTES, which a size holds
-    const size_t size = (bytes != NULL) ? (size_t)platform_text_size(&import->errors) : 0u;
+    const embed_word size = (bytes != NULL) ? (embed_word)platform_text_size(&import->errors) : 0u;
     if (size == 0u)
     {
         (void)r2d_import_refused(r2d, (path[0] != '\0') ? path : import->source, line, 0u, answer);
     }
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < size)
     {
         char shown[ERR_MSG_MAX_LEN];
         VerbaLinea out = mmgr_line_over(shown, sizeof(shown));
-        const size_t length = r2d_import_line_length(bytes, size, at);
+        const embed_word length = r2d_import_line_length(bytes, size, at);
         // a path, a line and a reason are far below ERR_MSG_MAX_LEN bytes
         (void)mmgr_line_put_n(&out, bytes + at, length);
         (void)mmgr_line_finish(&out);
@@ -246,9 +247,10 @@ static unsigned int r2d_import_read(R2dImport *import)
     unsigned int answer = !platform_file_size(import->whole, &size) ? REDDO2D_UNREAD
                           : (size >= most)                          ? REDDO2D_TOO_LARGE
                                                                     : REDDO2D_READ;
-    // a file below its bound has a size that a size_t holds
-    import->bytes =
-        (answer == REDDO2D_READ) ? (char *)g_platform_guard->temporary_buf_alloc((size_t)size + 1u, g_r2d_owner) : NULL;
+    // a file below its bound has a size that an embed_word holds
+    import->bytes = (answer == REDDO2D_READ)
+                        ? (char *)g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, g_r2d_owner)
+                        : NULL;
     if (import->bytes == NULL)
     {
         return (answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer;
@@ -278,8 +280,8 @@ static unsigned int r2d_import_read(R2dImport *import)
 static unsigned int r2d_import_found(R2dImport *import)
 {
     unsigned int answer = r2d_import_read(import);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = import->source, .cap = PATH_MAX_LEN);
-    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = import->whole, .cap = PATH_MAX_LEN);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = import->source, .cap = PATH_MAX_LEN);
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = import->whole, .cap = PATH_MAX_LEN);
     if ((answer != REDDO2D_READ) && (import->late != 0u) && (length > R2D_SPINE_END_BYTES) &&
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = import->source + length - R2D_SPINE_END_BYTES,
                    .other = s_binary_end, .cap = sizeof(s_binary_end)))
@@ -317,13 +319,13 @@ static unsigned int r2d_import_found(R2dImport *import)
 // dot, and a name with no dot has none. 1, or 0 where one of them does not fit
 static int r2d_import_paths_laid(const R2d *r2d, const char *path, R2dImport *import)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN);
-    const size_t start =
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN);
+    const embed_word start =
         length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = path, .cap = length, .other = "/\\");
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path + start, .cap = length - start, .byte = '.');
     // the dot lies inside the name
-    const size_t end = ((dot != NULL) && (dot > (path + start))) ? (size_t)(dot - path) : length;
+    const embed_word end = ((dot != NULL) && (dot > (path + start))) ? (embed_word)(dot - path) : length;
     VerbaLinea source = mmgr_line_over(import->source, sizeof(import->source));
     VerbaLinea beside = mmgr_line_over(import->beside, sizeof(import->beside));
     VerbaLinea name = mmgr_line_over(import->name, sizeof(import->name));
@@ -336,11 +338,11 @@ static int r2d_import_paths_laid(const R2d *r2d, const char *path, R2dImport *im
         return 0;
     }
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = path, .joined = import->whole);
-    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = import->whole, .cap = PATH_MAX_LEN);
-    const size_t named =
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = import->whole, .cap = PATH_MAX_LEN);
+    const embed_word named =
         EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = import->whole, .cap = whole, .other = "/\\");
     // the whole path has the slash of the top of the tree before its name
-    const size_t folder = ((named + 1u) < whole) ? (whole - named - 1u) : 0u;
+    const embed_word folder = ((named + 1u) < whole) ? (whole - named - 1u) : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = import->folder, .src = import->whole, .bytes = folder);
     import->folder[folder] = '\0';
     return folder != 0u;
@@ -501,7 +503,7 @@ static int r2d_import_source_named(R2d *r2d, R2dImport *import, const char *fold
     r2d_path_slashed(whole);
     r2d_path_slashed(from);
     EMBED_CALL(r2d_path_related, R2dPathCfg, .path = whole, .folder = from, .name_out = named);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = sizeof(named));
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = sizeof(named));
     if (length >= sizeof(import->named))
     {
         return r2d_import_refused(r2d, import->source, 0u, 0u, REDDO2D_TEXT_LONG);
@@ -542,7 +544,7 @@ static int r2d_import_images_placed(R2d *r2d, R2dImport *import)
     {
         return 0;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = sizeof(named));
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = sizeof(named));
     const int slashed = (length != 0u) && (named[length - 1u] == '/');
     const int outside =
         EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = named) ||
@@ -744,7 +746,7 @@ static unsigned int r2d_import_option(const char *word, const char *value, Reddo
     }
     char act = '=';
     float number = 0.0f;
-    const size_t length =
+    const embed_word length =
         (value != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = LABEL_MAX_LEN) : 0u;
     const float most = (option == 0u) ? REDDO2D_PSD_SCALE_MOST : REDDO2D_PSD_PAD_MOST;
     const float least = (option == 0u) ? REDDO2D_PSD_SCALE_LEAST : 0.0f;

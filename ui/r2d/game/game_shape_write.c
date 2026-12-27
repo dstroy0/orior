@@ -49,9 +49,9 @@ typedef struct
 // the bytes that part the words of a line
 static const char s_shape_gaps[] = " \t\r";
 
-static size_t shape_gap(const char *text, size_t bytes);
-static size_t shape_word(const char *text, size_t bytes);
-static size_t shape_line_bytes(const char *text, size_t bytes);
+static embed_word shape_gap(const char *text, embed_word bytes);
+static embed_word shape_word(const char *text, embed_word bytes);
+static embed_word shape_line_bytes(const char *text, embed_word bytes);
 static GameShapeEntry shape_entry(const GameShapeCfg *args);
 static int shape_sent(const char *key, GameShapeEntry *entry, void (*each)(const EachTextLengthCfg *args),
                       unsigned int drag);
@@ -60,25 +60,25 @@ static void shape_add_read(const EachTextLengthCfg *args);
 static void shape_cut_read(const EachTextLengthCfg *args);
 
 // the bytes of the run of gaps at the start of the `bytes` bytes at `text`
-static size_t shape_gap(const char *text, size_t bytes)
+static embed_word shape_gap(const char *text, embed_word bytes)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = bytes, .other = s_shape_gaps,
                       .other_cap = sizeof(s_shape_gaps) - 1u);
 }
 
 // the bytes of the word at the start of the `bytes` bytes at `text`
-static size_t shape_word(const char *text, size_t bytes)
+static embed_word shape_word(const char *text, embed_word bytes)
 {
     return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = bytes, .other = s_shape_gaps,
                       .other_cap = sizeof(s_shape_gaps) - 1u);
 }
 
 // the bytes of the line at the start of the `bytes` bytes at `text`, without its end
-static size_t shape_line_bytes(const char *text, size_t bytes)
+static embed_word shape_line_bytes(const char *text, embed_word bytes)
 {
     const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = bytes, .byte = '\n');
     // the end of a line is inside the text, after its start
-    return (end != NULL) ? (size_t)(end - text) : bytes;
+    return (end != NULL) ? (embed_word)(end - text) : bytes;
 }
 
 // The change of `args` laid against its line: the place of the line in the text, and its new place in whole pixels
@@ -111,12 +111,12 @@ static void shape_place_read(const EachTextLengthCfg *args)
         return;
     }
     const char *const line = args->text + entry->at;
-    const size_t bytes = shape_line_bytes(line, (size_t)(args->length - entry->at));
-    size_t at = shape_word(line, bytes);
+    const embed_word bytes = shape_line_bytes(line, (embed_word)(args->length - entry->at));
+    embed_word at = shape_word(line, bytes);
     at += shape_gap(line + at, bytes - at);
     at += shape_word(line + at, bytes - at);
     at += shape_gap(line + at, bytes - at);
-    const size_t from = at;
+    const embed_word from = at;
     at += shape_word(line + at, bytes - at);
     at += shape_gap(line + at, bytes - at);
     at += shape_word(line + at, bytes - at);
@@ -143,8 +143,8 @@ static void shape_add_read(const EachTextLengthCfg *args)
         return;
     }
     const char *const line = args->text + entry->at;
-    const size_t bytes = shape_line_bytes(line, (size_t)(args->length - entry->at));
-    size_t names = shape_word(line, bytes);
+    const embed_word bytes = shape_line_bytes(line, (embed_word)(args->length - entry->at));
+    embed_word names = shape_word(line, bytes);
     names += shape_gap(line + names, bytes - names);
     names += shape_word(line + names, bytes - names);
     VerbaLinea put = mmgr_line_over(entry->put, GAME_SHAPE_LINE_BYTES);
@@ -171,8 +171,8 @@ static void shape_cut_read(const EachTextLengthCfg *args)
         return;
     }
     const char *const line = args->text + entry->at;
-    const size_t rest = (size_t)(args->length - entry->at);
-    const size_t bytes = shape_line_bytes(line, rest);
+    const embed_word rest = (embed_word)(args->length - entry->at);
+    const embed_word bytes = shape_line_bytes(line, rest);
     entry->replace.length = 0ULL;
     entry->replace.from_column = 0ULL;
     entry->replace.to_column = 0ULL;
@@ -185,7 +185,7 @@ static void shape_cut_read(const EachTextLengthCfg *args)
     const char *const before =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->text, .cap = entry->at - 1u, .byte = '\n');
     // the end of the line before lies inside the text, before the line
-    const size_t start = (before != NULL) ? ((size_t)(before - args->text) + 1u) : 0u;
+    const embed_word start = (before != NULL) ? ((embed_word)(before - args->text) + 1u) : 0u;
     entry->replace.from_line -= 1ULL;
     entry->replace.from_column = game_inspector_units(args->text + start, (entry->at - 1u) - start);
     entry->replace.to_column = game_inspector_units(line, bytes);

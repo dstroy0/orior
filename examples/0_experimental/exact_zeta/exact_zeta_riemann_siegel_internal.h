@@ -46,13 +46,13 @@ const char *truth(embed_i64 value);
 void *siegel_memory(void *block);
 embed_i64 now_ms(void);
 int holds(const DecimalPair *low, const DecimalPair *high, const char *published);
-size_t sign_changes(const int *row, size_t count, embed_i64 *changes);
+embed_word sign_changes(const int *row, embed_word count, embed_i64 *changes);
 int main_report(const char *height_text, int bits);
 void times_over(const OriorExactInteger *left, const OriorExactInteger *right, const OriorExactInteger *divisor,
                 OriorExactInteger *result);
 void floor_bits(const OriorExactInteger *value, embed_i64 bits, OriorExactInteger *result);
 int cell_sign_of(embed_i64 nu);
-void signed_text(const OriorExactInteger *value, embed_i32 places, char *text, size_t capacity);
+void signed_text(const OriorExactInteger *value, embed_i32 places, char *text, embed_word capacity);
 void corner(const OriorExactInteger *x, const OriorExactInteger *y, OriorExactInteger *result);
 void curve_term(embed_i64 k, const OriorExactInteger *num, const OriorExactInteger *den, embed_i32 digits,
                 const OriorExactInteger *inv_root, const OriorExactInteger *unit, const OriorExactInteger *big_x,
@@ -60,7 +60,7 @@ void curve_term(embed_i64 k, const OriorExactInteger *num, const OriorExactInteg
 void inverse_root(const OriorExactInteger *scale, const OriorExactInteger *unit, const OriorExactInteger *big_x,
                   OriorExactInteger *result);
 void point_of(embed_i64 nu, const DecimalPair *p, OriorExactInteger *unit, OriorExactInteger *big_x);
-size_t factored(embed_i64 n, embed_i64 primes[64], embed_i64 powers[64]);
+embed_word factored(embed_i64 n, embed_i64 primes[64], embed_i64 powers[64]);
 int is_prime(embed_i64 n);
 void turned(const OriorExactInteger left[2], const OriorExactInteger right[2], const OriorExactInteger *scale,
             OriorExactInteger result[2]);

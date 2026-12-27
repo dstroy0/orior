@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../includes/platform/platform.h"
 #include "../../../../includes/base/error_frame/error_note.h"
+#include "../../../../includes/platform/platform.h"
 #include "crc.h"
 #include "divide.h"
 #include "embed_types.h"
@@ -44,8 +44,8 @@ typedef struct
     unsigned int view[ENGINE_AXES];
     unsigned long long points;
     unsigned long long *first;
-    size_t first_capacity;
-    size_t capacity;
+    embed_word first_capacity;
+    embed_word capacity;
     unsigned int *voxels;
     unsigned int *forward;
     unsigned int *second;
@@ -130,7 +130,7 @@ static int output_loaded(const char *path, int tier, OutputFile *file)
 }
 
 // the next `bytes` of the file into `words`; 0 where the file holds fewer
-static int output_read(OutputFile *file, void *words, size_t bytes)
+static int output_read(OutputFile *file, void *words, embed_word bytes)
 {
     if ((file->size - file->at) < bytes)
     {
@@ -195,29 +195,29 @@ static unsigned long long output_view_voxels(const unsigned int view[ENGINE_AXES
 static int output_graph_taken(OutputGraph *graph, unsigned int frames, unsigned long long points)
 {
     const unsigned long long wanted = points + 1ULL;
-    // a capacity whose widest array passes what a size_t counts errors here
-    if (wanted > ((~(size_t)0) / sizeof(unsigned long long)))
+    // a capacity whose widest array passes what an embed_word counts errors here
+    if (wanted > ((~(embed_word)0) / sizeof(unsigned long long)))
     {
         return 0;
     }
-    const size_t capacity = (size_t)wanted;
-    const size_t first_capacity = (size_t)frames + 1u;
+    const embed_word capacity = (embed_word)wanted;
+    const embed_word first_capacity = (embed_word)frames + 1u;
     graph->first = (unsigned long long *)platform_cell_taken(first_capacity * sizeof(unsigned long long),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    graph->voxels = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
-                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph->voxels = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY);
     graph->forward = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    graph->second = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
-                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph->second = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY);
     graph->backward = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     graph->departure = (unsigned long long *)platform_cell_taken(
         capacity * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     graph->outside =
         (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    graph->faces = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
-                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph->faces = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
     const int ok = (graph->first != NULL) && (graph->voxels != NULL) && (graph->forward != NULL) &&
                    (graph->second != NULL) && (graph->backward != NULL) && (graph->departure != NULL) &&
                    (graph->outside != NULL) && (graph->faces != NULL);
@@ -229,7 +229,8 @@ static int output_graph_taken(OutputGraph *graph, unsigned int frames, unsigned 
 // 1 where the graph's arrays hold a sample of `frames` frames and `points` points
 static int output_graph_fits(const OutputGraph *graph, unsigned int frames, unsigned long long points)
 {
-    return (((size_t)frames + 1u) <= graph->first_capacity) && ((points + 1ULL) <= (unsigned long long)graph->capacity);
+    return (((embed_word)frames + 1u) <= graph->first_capacity) &&
+           ((points + 1ULL) <= (unsigned long long)graph->capacity);
 }
 
 // the graph's arrays given back, the last taken first
@@ -254,9 +255,8 @@ static int output_frame_read(OutputFile *points, const unsigned int head[OUTPUT_
     const unsigned long long voxels = output_view_voxels(graph->view);
     const unsigned long long at = graph->points;
     unsigned int count = 0u;
-    int ok = output_read(points, &count, sizeof(count)) && (count <= voxels) &&
-             ((at + count) <= graph->capacity) &&
-             output_read(points, &graph->voxels[at], (size_t)count * sizeof(unsigned int)) &&
+    int ok = output_read(points, &count, sizeof(count)) && (count <= voxels) && ((at + count) <= graph->capacity) &&
+             output_read(points, &graph->voxels[at], (embed_word)count * sizeof(unsigned int)) &&
              output_skip(points, output_frame_bytes(count, head[4]));
     for (unsigned int point = 0u; ok && (point < count); point += 1u)
     {
@@ -343,7 +343,7 @@ static int output_pair_read(const char *sample, OutputFile *links, unsigned int 
     }
     for (unsigned int at = 0u; at < record[0]; at += 1u)
     {
-        const unsigned int flags = sources_words[((size_t)SORT_SOURCE_WORDS * at) + ENGINE_AXES];
+        const unsigned int flags = sources_words[((embed_word)SORT_SOURCE_WORDS * at) + ENGINE_AXES];
         graph->outside[now + at] = ((flags & SORT_SOURCE_OUTSIDE) != 0u) ? 1u : 0u;
     }
     unsigned int chosen = 0u;
@@ -367,7 +367,7 @@ static int output_pair_read(const char *sample, OutputFile *links, unsigned int 
     }
     for (unsigned int at = 0u; at < record[2]; at += 1u)
     {
-        const unsigned int *const pair = &gates_words[(size_t)SORT_GATE_WORDS * at];
+        const unsigned int *const pair = &gates_words[(embed_word)SORT_GATE_WORDS * at];
         if ((pair[6] & SORT_GATE_CHOSEN) == 0u)
         {
             continue;
@@ -763,8 +763,8 @@ static int output_faces_read(const char *sample, const char *set, const OutputFi
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                 mmgr_line_hex(&linea_piece_line,
                               (embed_u64)((unsigned long long)head[4] | ((unsigned long long)head[5] << 32u)), 16u);
-                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
-                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
+                for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                 {
                     if (linea_piece[linea_at] >= 'a')
                     {
@@ -778,8 +778,8 @@ static int output_faces_read(const char *sample, const char *set, const OutputFi
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                 mmgr_line_hex(&linea_piece_line, (embed_u64)(crc->value), 16u);
-                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
-                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
+                for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                 {
                     if (linea_piece[linea_at] >= 'a')
                     {
@@ -832,7 +832,7 @@ static int output_faces_read(const char *sample, const char *set, const OutputFi
         }
         for (unsigned int at = 0u; ok && (at < count); at += 1u)
         {
-            const unsigned int *const point_words = &frame_words[(size_t)FACES_POINT_WORDS * at];
+            const unsigned int *const point_words = &frame_words[(embed_word)FACES_POINT_WORDS * at];
             const char *const fault = output_faces_fault(graph, frame, now + at, point_words);
             if (fault != NULL)
             {
@@ -1080,8 +1080,8 @@ static int output_divide_read(const char *sample, const char *set, const OutputF
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                 mmgr_line_hex(&linea_piece_line,
                               (embed_u64)((unsigned long long)head[4] | ((unsigned long long)head[5] << 32u)), 16u);
-                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
-                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
+                for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                 {
                     if (linea_piece[linea_at] >= 'a')
                     {
@@ -1095,8 +1095,8 @@ static int output_divide_read(const char *sample, const char *set, const OutputF
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                 mmgr_line_hex(&linea_piece_line, (embed_u64)(crc->value), 16u);
-                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
-                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                const embed_word linea_length = mmgr_line_finish(&linea_piece_line);
+                for (embed_word linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                 {
                     if (linea_piece[linea_at] >= 'a')
                     {
@@ -1312,11 +1312,10 @@ static int output_sample_read(const OutputRequest *request, const char *sample, 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &points, .bytes = sizeof(points), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &links, .bytes = sizeof(links), .val = 0);
     // Each file lasts for this call alone: the temporary tier
-    const int loaded =
-        engine_sample_path(points_path, sizeof(points_path), request->set, sample, ".points") &&
-        output_loaded(points_path, PLATFORM_TIER_TEMPORARY, &points) &&
-        engine_sample_path(links_path, sizeof(links_path), request->set, sample, ".links") &&
-        output_loaded(links_path, PLATFORM_TIER_TEMPORARY, &links);
+    const int loaded = engine_sample_path(points_path, sizeof(points_path), request->set, sample, ".points") &&
+                       output_loaded(points_path, PLATFORM_TIER_TEMPORARY, &points) &&
+                       engine_sample_path(links_path, sizeof(links_path), request->set, sample, ".links") &&
+                       output_loaded(links_path, PLATFORM_TIER_TEMPORARY, &links);
     if (loaded == 0)
     {
         EngineNote engine_note;

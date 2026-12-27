@@ -46,7 +46,7 @@ typedef struct
     unsigned int named;
     unsigned int first;
     char *put;
-    size_t room;
+    embed_word room;
     GameReplace replace;
     GameFrames frames;
     const unsigned int *places;

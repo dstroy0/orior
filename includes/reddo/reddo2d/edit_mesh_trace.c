@@ -401,7 +401,7 @@ static unsigned int trace_tried(const Reddo2dEditCfg *args, const Trace *whole, 
 
 int reddo2d_edit_mesh_traced(const Reddo2dEditCfg *args)
 {
-    const size_t outlined = 2u * (size_t)TRACE_CORNERS * sizeof(unsigned int);
+    const embed_word outlined = 2u * (embed_word)TRACE_CORNERS * sizeof(unsigned int);
     unsigned char *const cell = (unsigned char *)g_platform_guard->temporary_buf_alloc(
         ((unsigned long long)(TRACE_CORNERS + TRACE_TRIES_FROM) * sizeof(TraceCorner)) + outlined, args->owner);
     if (cell == NULL)

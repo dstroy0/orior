@@ -84,7 +84,7 @@ typedef struct
 typedef struct
 {
     const Color *pixels;
-    size_t pitch;
+    embed_word pitch;
     int x;
     int y;
     unsigned int width;
@@ -119,7 +119,7 @@ int r2d_skeleton_ghost_checked(const R2dSkeletonGhostCfg *args);
 unsigned int r2d_skeleton_ghost_listed(const R2dSkeletonGhostCfg *args);
 // The rectangle that holds the images of each of the `count` ghosts, into `layer_out`. The frame has the height
 // `height`. The answer is the most pixels of one ghost, 0 where no ghost shows pixels
-size_t r2d_skeleton_ghost_laid(const R2dSkeletonGhostCfg *args);
+embed_word r2d_skeleton_ghost_laid(const R2dSkeletonGhostCfg *args);
 // The images of `ghost` from `pixels` put over the layer: its colors by the tint, or one color, and then its edge.
 // `rows` has two rows of `room` pixels, the second one clear
 void r2d_skeleton_ghost_put(const R2dSkeletonGhostCfg *args);
@@ -174,7 +174,7 @@ typedef struct
 {
     int (*checked)(const R2dSkeletonGhostCfg *args);
     unsigned int (*listed)(const R2dSkeletonGhostCfg *args);
-    size_t (*laid)(const R2dSkeletonGhostCfg *args);
+    embed_word (*laid)(const R2dSkeletonGhostCfg *args);
     void (*put)(const R2dSkeletonGhostCfg *args);
     unsigned int (*rayed)(const R2dSkeletonGhostCfg *args);
     float (*side)(const R2dSkeletonGhostCfg *args);

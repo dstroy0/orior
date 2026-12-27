@@ -27,7 +27,7 @@ typedef struct
 EMBED_INLINE int keys_name_is(const KeysCtx *args)
 {
     // `other` as long as the name, read no further than one byte past it, and its bytes the name's
-    return (cellul.len(&(CatenaFinitaCfg){.src = args->other, .cap = (size_t)args->name_size + 1u}) ==
+    return (cellul.len(&(CatenaFinitaCfg){.src = args->other, .cap = (embed_word)args->name_size + 1u}) ==
             args->name_size) &&
            (memor.cmp(&(MemoriaCfg){.src = args->name, .other = args->other, .bytes = args->name_size}) == 0);
 }

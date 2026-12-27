@@ -38,7 +38,7 @@ static int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, Pi
 
 static unsigned int pi_tower_bbp_certified(const PiTowerBbp *bbp, const PiWide &sum);
 
-static void pi_tower_bbp_hex(const PiTowerBbp *bbp, const PiWide &sum, unsigned int digits, char *hex, size_t room);
+static void pi_tower_bbp_hex(const PiTowerBbp *bbp, const PiWide &sum, unsigned int digits, char *hex, embed_word room);
 
 static void pi_tower_bbp_print(SimResults *results, const PiTowerBbp *bbp, const PiTowerBbpRun *run,
                                unsigned int certified);
@@ -1002,11 +1002,11 @@ static void pi_tower_engine(SimResults *results, int count, char **arguments, co
     // a plan for each published position and one for the tower's, each its own run
     static PiTowerBbp s_plans[PI_TOWER_PUBLISHED_COUNT + 1u];
     PiTowerBbp *const plans = s_plans;
-    const size_t plans_count = PI_TOWER_PUBLISHED_COUNT + 1u;
+    const embed_word plans_count = PI_TOWER_PUBLISHED_COUNT + 1u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_plans, .bytes = sizeof(s_plans), .val = 0);
     int planned = lanes != 0ULL;
     unsigned long long declared = 0ULL;
-    for (size_t at = 0u; (planned != 0) && (at < plans_count); at += 1u)
+    for (embed_word at = 0u; (planned != 0) && (at < plans_count); at += 1u)
     {
         const PiWide position = (at < PI_TOWER_PUBLISHED_COUNT)
                                     ? pi_tower_unsigned(s_pi_tower_published[at].position - 1ULL)
@@ -1018,7 +1018,7 @@ static void pi_tower_engine(SimResults *results, int count, char **arguments, co
     sim_check(results, planned, "engine: keymath encodes and the scheduler arranges the term, tail and pair programs");
     if ((planned == 0) || !sim_job_submit(results, "pi_tower", count, arguments, declared))
     {
-        for (size_t at = 0u; at < plans_count; at += 1u)
+        for (embed_word at = 0u; at < plans_count; at += 1u)
         {
             pi_tower_bbp_free(&plans[at]);
         }
@@ -1028,7 +1028,7 @@ static void pi_tower_engine(SimResults *results, int count, char **arguments, co
     sim_flush(results);
     int published = 1;
     int finished = 1;
-    for (size_t at = 0u; at < PI_TOWER_PUBLISHED_COUNT; at += 1u)
+    for (embed_word at = 0u; at < PI_TOWER_PUBLISHED_COUNT; at += 1u)
     {
         PiTowerBbpRun run;
         const int ran = pi_tower_bbp_sum(results, &plans[at], 0, &run);
@@ -1069,7 +1069,7 @@ static void pi_tower_engine(SimResults *results, int count, char **arguments, co
     mmgr_line_ch(&results->line, '\n');
     sim_check(results, ran && run.finished && (certified >= window) && (engine_cell == exact_cell),
               "the engine's cell at the deepest resolution requested, its low 64 bits, is the exact turn's");
-    for (size_t at = 0u; at < plans_count; at += 1u)
+    for (embed_word at = 0u; at < plans_count; at += 1u)
     {
         pi_tower_bbp_free(&plans[at]);
     }
@@ -1157,10 +1157,10 @@ static int pi_tower_digits(const char **text, PiWide *value)
     const PiWide ten = pi_tower_unsigned(10ULL);
     *value = pi_tower_unsigned(0ULL);
     const char *const digits = *text;
-    const size_t length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                     .other = "0123456789");
+    const embed_word length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "0123456789");
     // each digit is a step of the value: the value times 10, and the digit added
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         // one decimal digit, 0 to 9
         *value = pi_tower_sum(pi_tower_product(*value, ten), pi_tower_unsigned((unsigned long long)(digits[at] - '0')));
@@ -1235,7 +1235,7 @@ static int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, Pi
     unsigned int *buffers[2] = {NULL, NULL};
     unsigned int *index = NULL;
     unsigned int *total = NULL;
-    const size_t sum_bytes = bbp->out_limbs * sizeof(unsigned int);
+    const embed_word sum_bytes = bbp->out_limbs * sizeof(unsigned int);
     const unsigned long long capacity_bytes = (bbp->lanes + 1ULL) * sum_bytes;
     int ok = (cycle_record_load(&bbp->term.layout, &bbp->term.record, &error) != CYCLE_ERROR) &&
              (cycle_record_load(&bbp->tail.layout, &bbp->tail.record, &error) != CYCLE_ERROR) &&
@@ -1350,9 +1350,9 @@ static unsigned int pi_tower_bbp_certified(const PiTowerBbp *bbp, const PiWide &
 
 // The first `digits` hex digits of the sum's fraction, terminated, into the `room` bytes at `hex`. The run ends where
 // the digits and their terminator pass the room
-static void pi_tower_bbp_hex(const PiTowerBbp *bbp, const PiWide &sum, unsigned int digits, char *hex, size_t room)
+static void pi_tower_bbp_hex(const PiTowerBbp *bbp, const PiWide &sum, unsigned int digits, char *hex, embed_word room)
 {
-    if ((size_t)digits >= room)
+    if ((embed_word)digits >= room)
     {
         pi_tower_refused("a sum's hex digits pass their room");
     }
@@ -1571,13 +1571,13 @@ static void pi_tower_segment_request(SimResults *results, int count, char **argu
     sim_check(results, result.overlapped, "every window's digits past the 20 it gives are the next window's first");
     int matched = 1;
     unsigned int compared = 0u;
-    for (size_t at = 0u; at < PI_TOWER_PUBLISHED_COUNT; at += 1u)
+    for (embed_word at = 0u; at < PI_TOWER_PUBLISHED_COUNT; at += 1u)
     {
         const char *const expected = s_pi_tower_published[at].digits;
-        const size_t expected_length =
+        const embed_word expected_length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if ((pi_tower_compare(pi_tower_unsigned(s_pi_tower_published[at].position - 1ULL), position) == 0) &&
-            ((size_t)length >= expected_length))
+            ((embed_word)length >= expected_length))
         {
             mmgr_line_put(&results->line, "    Bailey's at position ");
             mmgr_line_decimal(&results->line, s_pi_tower_published[at].position, 1u);
@@ -1693,9 +1693,9 @@ static void pi_tower_golden(SimResults *results, const PiTowerTurn &turn, const 
     pi_tower_given(high);
     pi_tower_given(low);
     // the mean growth a floor, q_J^(1 / J), to 6 places: the largest r with r^J <= q_J 10^(6 J)
-    const size_t last = retained - 1u;
+    const embed_word last = retained - 1u;
     PiWide scaled = denominators[last];
-    for (size_t place = 0u; place < (6u * last); place += 1u)
+    for (embed_word place = 0u; place < (6u * last); place += 1u)
     {
         scaled = pi_tower_product(scaled, pi_tower_unsigned(10ULL));
     }
@@ -1705,7 +1705,7 @@ static void pi_tower_golden(SimResults *results, const PiTowerTurn &turn, const 
     {
         const unsigned long long middle = root_low + ((root_high - root_low) / 2ULL);
         PiWide power = pi_tower_unsigned(1ULL);
-        for (size_t times = 0u; times < last; times += 1u)
+        for (embed_word times = 0u; times < last; times += 1u)
         {
             power = pi_tower_product(power, pi_tower_unsigned(middle));
         }

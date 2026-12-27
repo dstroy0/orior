@@ -128,7 +128,7 @@ int symbols_hints_name_order(const void *one, const void *other)
     {
         return (left->length < right->length) ? -1 : 1;
     }
-    // a name's bytes fit a embed_word
+    // a name's bytes fit an embed_word
     return (int)memor.cmp(&(MemoriaCfg){.src = left->name, .other = right->name, .bytes = (embed_word)left->length});
 }
 

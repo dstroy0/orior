@@ -12,9 +12,8 @@ void coherence_broken(CoherenceResults *results)
     CoherenceProgram *const program = (CoherenceProgram *)platform_cell_cleared(
         1u, sizeof(CoherenceProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int lanes = COHERENCE_TEST_LANES;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(lanes, sizeof(unsigned int),
-                                                                      platform_place_g_program_owner,
-                                                                      PLATFORM_TIER_TEMPORARY);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
+        lanes, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((program == NULL) || (atoms == NULL))
     {
         coherence_check(results, 0, "the broken lanes are allocated");
@@ -48,9 +47,9 @@ void coherence_broken(CoherenceResults *results)
     }
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int host_ran = 0;
     int device_ran = 0;
     if ((host_out != NULL) && (device_out != NULL))
@@ -61,7 +60,7 @@ void coherence_broken(CoherenceResults *results)
     unsigned int compare_breaks = 0u;
     for (unsigned int lane = 0u; host_ran && (lane < lanes); lane += 1u)
     {
-        const unsigned int *const record = &device_out[(size_t)lane * out_limbs];
+        const unsigned int *const record = &device_out[(embed_word)lane * out_limbs];
         const DeviceRecordStep *const table = loaded.layout.step_table;
         quotient_breaks +=
             (coherence_take(record, &table[program->outputs[0]]) != coherence_take(record, &table[program->outputs[1]]))
@@ -82,7 +81,7 @@ void coherence_broken(CoherenceResults *results)
     coherence_check(results,
                     host_ran && device_ran &&
                         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                    .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0),
+                                    .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0),
                     "the quotient and comparison program's device records equal the host's word for word");
     coherence_check(results, quotient_breaks != 0u, "a quotient does not commute with the wrap");
     coherence_check(results, compare_breaks != 0u, "a comparison does not commute with the wrap");
@@ -112,9 +111,8 @@ void coherence_odd_divisors(CoherenceResults *results)
 {
     static const unsigned int divisors[3] = {3u, 7u, 12345u};
     const unsigned int lanes = COHERENCE_TEST_LANES;
-    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(lanes, sizeof(unsigned int),
-                                                                      platform_place_g_program_owner,
-                                                                      PLATFORM_TIER_TEMPORARY);
+    unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
+        lanes, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     CoherenceProgram *const program = (CoherenceProgram *)platform_cell_cleared(
         1u, sizeof(CoherenceProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (program == NULL))
@@ -159,10 +157,12 @@ void coherence_odd_divisors(CoherenceResults *results)
             atoms[lane] = coherence_input(coherence_random());
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
-        unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const host_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const device_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         int host_ran = 0;
         int device_ran = 0;
         if ((host_out != NULL) && (device_out != NULL))
@@ -171,10 +171,10 @@ void coherence_odd_divisors(CoherenceResults *results)
         }
         words_all = words_all && host_ran && device_ran &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0);
+                                .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0);
         for (unsigned int lane = 0u; host_ran && (lane < lanes); lane += 1u)
         {
-            const unsigned int *const record = &device_out[(size_t)lane * out_limbs];
+            const unsigned int *const record = &device_out[(embed_word)lane * out_limbs];
             const long long factor_value = coherence_signed_input(atoms[lane]);
             for (unsigned int width = 0u; width < COHERENCE_TEST_WIDTHS; width += 1u)
             {
@@ -231,7 +231,7 @@ void coherence_orthogonal(CoherenceResults *results)
     const unsigned int lanes = COHERENCE_TEST_LANES;
     const long long join = 1LL << COHERENCE_TEST_JOIN_BITS;
     unsigned int *const atoms =
-        (unsigned int *)platform_cell_cleared((size_t)lanes * COHERENCE_TEST_INPUTS, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * COHERENCE_TEST_INPUTS, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     CoherenceProgram *const program = (CoherenceProgram *)platform_cell_cleared(
         1u, sizeof(CoherenceProgram), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -312,10 +312,12 @@ void coherence_orthogonal(CoherenceResults *results)
             atoms[at] = coherence_input(coherence_random());
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
-        unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const host_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const device_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         int host_ran = 0;
         int device_ran = 0;
         if ((host_out != NULL) && (device_out != NULL))
@@ -324,10 +326,10 @@ void coherence_orthogonal(CoherenceResults *results)
         }
         words_all = words_all && host_ran && device_ran &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0);
+                                .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0);
         for (unsigned int lane = 0u; host_ran && (lane < lanes); lane += 1u)
         {
-            const unsigned int *const record = &device_out[(size_t)lane * out_limbs];
+            const unsigned int *const record = &device_out[(embed_word)lane * out_limbs];
             const DeviceRecordStep *const table = loaded.layout.step_table;
             for (unsigned int pick = 0u; pick < COHERENCE_TEST_MODULI; pick += 1u)
             {
@@ -390,10 +392,12 @@ void coherence_orthogonal(CoherenceResults *results)
             atoms[at] = coherence_input(coherence_random());
         }
         const unsigned int out_limbs = loaded.layout.out_limbs;
-        unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-            (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const host_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        unsigned int *const device_out =
+            (unsigned int *)platform_cell_cleared((embed_word)lanes * out_limbs, sizeof(unsigned int),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         int host_ran = 0;
         int device_ran = 0;
         if ((host_out != NULL) && (device_out != NULL))
@@ -402,10 +406,10 @@ void coherence_orthogonal(CoherenceResults *results)
         }
         words_all = words_all && host_ran && device_ran &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0);
+                                .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0);
         for (unsigned int lane = 0u; host_ran && (lane < lanes); lane += 1u)
         {
-            const unsigned int *const record = &device_out[(size_t)lane * out_limbs];
+            const unsigned int *const record = &device_out[(embed_word)lane * out_limbs];
             const long long integer_part = coherence_take(record, &loaded.layout.step_table[program->outputs[0]]);
             const long long parts = coherence_take(record, &loaded.layout.step_table[program->outputs[1]]);
             xor_breaks += (coherence_residue(integer_part, 3LL) != coherence_residue(parts, 3LL)) ? 1u : 0u;

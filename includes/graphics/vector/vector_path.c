@@ -279,8 +279,8 @@ EMBED_INLINE void path_arc(const PathCtx *args)
 EMBED_INLINE char path_next(const PathCtx *args)
 {
     PathRead *const read = args->read;
-    // the bytes left are far fewer than a size_t counts, and the span stays inside them
-    read->at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = read->at, .cap = (size_t)(read->end - read->at),
+    // the bytes left are far fewer than an embed_word counts, and the span stays inside them
+    read->at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = read->at, .cap = (embed_word)(read->end - read->at),
                            .other = s_between);
     return (read->at < read->end) ? *read->at : '\0';
 }

@@ -324,7 +324,7 @@ static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
     if (s_movable_refused)
     {

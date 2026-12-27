@@ -37,7 +37,7 @@ static unsigned long long map_table_bytes(unsigned long long count, unsigned lon
 // A cell of `bytes` from the tier of `map` into its cell `step`. A cell of no bytes takes 8
 static void *map_cell(Reddo2dMap *map, unsigned int step, unsigned long long bytes, const CellOwner *owner)
 {
-    const size_t size = (size_t)((bytes == 0ULL) ? 8ULL : bytes);
+    const embed_word size = (embed_word)((bytes == 0ULL) ? 8ULL : bytes);
     map->cells[step] = (map->persistent != 0u) ? g_platform_guard->persistent_buf_alloc(size, owner)
                                                : g_platform_guard->temporary_buf_alloc(size, owner);
     return map->cells[step];
@@ -163,7 +163,7 @@ static unsigned int map_laid(Reddo2dMap *map, const MapCounts *counts, const Cel
     {
         return REDDO2D_NO_CELL;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0, .bytes = (size_t)total);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0, .bytes = (embed_word)total);
     map->layers = (Reddo2dMapLayer *)(void *)cell;
     map->tilesets = (Reddo2dMapTileset *)(void *)(cell + bytes[0]);
     map->objects = (Reddo2dMapObject *)(void *)(cell + bytes[0] + bytes[1]);
@@ -335,7 +335,7 @@ static unsigned int map_names_sorted(Reddo2dMap *map, const CellOwner *owner)
 static void map_gid_bits(Reddo2dMap *map)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = map->gid_bits, .val = 0,
-               .bytes = (size_t)map->gid_end * sizeof(embed_u32));
+               .bytes = (embed_word)map->gid_end * sizeof(embed_u32));
     for (unsigned int at = 0u; at < map->tilesets_count; at += 1u)
     {
         const Reddo2dMapTileset *const tileset = &map->tilesets[at];
@@ -351,7 +351,7 @@ static void map_gid_bits(Reddo2dMap *map)
 static void map_gid_animations(Reddo2dMap *map)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = map->gid_animation, .val = 0,
-               .bytes = (size_t)map->gid_end * sizeof(embed_u32));
+               .bytes = (embed_word)map->gid_end * sizeof(embed_u32));
     for (unsigned int at = 0u; at < map->tilesets_count; at += 1u)
     {
         const Reddo2dMapTileset *const tileset = &map->tilesets[at];
@@ -371,7 +371,7 @@ static unsigned int map_places(Reddo2dMap *map, unsigned int *line_out)
     const unsigned int bit = map_name_bit(map, s_solid);
     const embed_u32 solid = (bit == REDDO2D_NONE) ? 0u : (1u << bit);
     const embed_u32 refused = (map->orientation == REDDO2D_MAP_ORTHOGONAL) ? 0u : solid;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = map->bits, .val = 0, .bytes = (size_t)places * sizeof(embed_u32));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = map->bits, .val = 0, .bytes = (embed_word)places * sizeof(embed_u32));
     map->flips = 0u;
     for (unsigned int at = 0u; at < map->layers_count; at += 1u)
     {
@@ -461,7 +461,7 @@ unsigned int reddo2d_map_finished(const Reddo2dMapCfg *args)
 unsigned int reddo2d_map_flag(const Reddo2dMapCfg *args)
 {
     char name[REDDO2D_CHAIN_BYTES];
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
     if (length >= REDDO2D_CHAIN_BYTES)
     {
         return REDDO2D_NONE;

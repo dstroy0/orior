@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cycle_compile_route.cu: caching programs, the route and the device's code generator
+#include "../../../../../includes/base/error_frame/error_note.h"
 #include "../../../../../includes/file_defs/krs/ruleset_reader.h"
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../../../../includes/base/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -221,9 +221,9 @@ void cycle_program_release(void *kernel)
                 const unsigned long long after = s_cycle_program_count - at - 1ULL;
                 (((const unsigned char *)(program) <= (const unsigned char *)(program + 1))
                      ? EMBED_CALL(memor.move_down, MemoriaCfg, .dst = program, .src = program + 1,
-                                  .bytes = (size_t)(after * sizeof(CycleCompiledProgram)))
+                                  .bytes = (embed_word)(after * sizeof(CycleCompiledProgram)))
                      : EMBED_CALL(memor.move_up, MemoriaCfg, .dst = program, .src = program + 1,
-                                  .bytes = (size_t)(after * sizeof(CycleCompiledProgram))));
+                                  .bytes = (embed_word)(after * sizeof(CycleCompiledProgram))));
                 s_cycle_program_count -= 1ULL;
             }
             break;
@@ -256,7 +256,7 @@ static void cycle_record_route(const EngineRecordLayout *layout, CycleRecord *re
 {
     PlatformDeviceKernelFacts attributes;
     // the stack of each thread, the stack of the platform
-    const size_t limit = PLATFORM_DEVICE_STACK_BYTES;
+    const embed_word limit = PLATFORM_DEVICE_STACK_BYTES;
     if (!platform_device_kernel_facts_read(record->kernel, &attributes) || (attributes.local_bytes <= limit))
     {
         // an error the runtime still retains is the attempt's own, dropped before a run reads it as its own
@@ -265,7 +265,7 @@ static void cycle_record_route(const EngineRecordLayout *layout, CycleRecord *re
     }
     void *const ptx = record->kernel;
     const unsigned int ptx_places = record->places;
-    const size_t ptx_frame = attributes.local_bytes;
+    const embed_word ptx_frame = attributes.local_bytes;
     CodeGenerator *const generator = code_generator("c.krs");
     const Ruleset *const rules = (generator != NULL) ? generator->ruleset(report) : NULL;
     const unsigned long long began = platform_clock_ns();
@@ -282,7 +282,7 @@ static void cycle_record_route(const EngineRecordLayout *layout, CycleRecord *re
                                                   platform_text_size(&source), 0, lto, written, report);
     platform_text_ended(&source);
     const int read = built && platform_device_kernel_facts_read(record->kernel, &attributes);
-    const size_t source_frame = (read != 0) ? attributes.local_bytes : 0u;
+    const embed_word source_frame = (read != 0) ? attributes.local_bytes : 0u;
     const int source_runs = (read != 0) && (source_frame < ptx_frame);
     if (source_runs != 0)
     {
@@ -524,13 +524,13 @@ static int cycle_codegen_on_device(const CodeGenerator &generator, const Ruleset
     const char *const device_text = platform_text_bytes(&written);
     const unsigned long long device_length = platform_text_size(&written);
     // the first byte where the two texts differ, read over the shorter text. Explicit casts take the count of bytes in
-    // memory, which a size_t counts, and give the offset back in the width of the lengths
+    // memory, which an embed_word counts, and give the offset back in the width of the lengths
     const unsigned long long shorter = (device_length < host_length) ? device_length : host_length;
     const unsigned long long differs =
         (shorter == 0ULL)
             ? 0ULL
-            : (unsigned long long)EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = device_text, .cap = (size_t)shorter,
-                                             .other = host_text, .ci = EMBED_FALSE);
+            : (unsigned long long)EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = device_text,
+                                             .cap = (embed_word)shorter, .other = host_text, .ci = EMBED_FALSE);
     const int same = (ran != 0) && (device_length == host_length) && (differs == host_length);
     if ((same != 0) && (report != 0))
     {
@@ -791,9 +791,8 @@ static unsigned long long cycle_codegen_bytes(const char *file, const TargetInfo
     platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const ScheduleModel *const model = generator->program_schedule_model();
     ScheduleReport schedule_report{};
-    const int decided = (model != NULL)
-                            ? generator->decided(layout, *model, &schedule_report, &places, &items)
-                            : generator->decided(layout, &places, &items);
+    const int decided = (model != NULL) ? generator->decided(layout, *model, &schedule_report, &places, &items)
+                                        : generator->decided(layout, &places, &items);
     const CodegenCounts counts = generator->lane_counts();
     // the assembly printer as the host builds it, and the records of the forms
     AsmPrinterRuleset text_rules;
@@ -802,8 +801,8 @@ static unsigned long long cycle_codegen_bytes(const char *file, const TargetInfo
     const int built = (decided != 0) && asm_printer_ruleset_build(rules, target, header, &text_rules, &error);
     unsigned long long records = 0ULL;
     unsigned long long lanes = 0ULL;
-    const int counted = (built != 0) && asm_printer_counted(&text_rules, (const MachineInstr *)items.cell,
-                                                            items.count, &records, &lanes, &error);
+    const int counted = (built != 0) && asm_printer_counted(&text_rules, (const MachineInstr *)items.cell, items.count,
+                                                            &records, &lanes, &error);
     (void)mmgr_line_finish(&error);
     platform_array_ended(&items);
     // the read of the ruleset, the build of the assembly printer and the lane, each in arenas of their own
@@ -820,13 +819,11 @@ static unsigned long long cycle_codegen_bytes(const char *file, const TargetInfo
         const EngineRecordLayout *const printer = &text_rules.program.layout;
         s_cycle_codegen_depth += 1;
         const unsigned long long printer_load = cycle_record_load_bytes(printer);
-        const unsigned long long printer_run = (s_cycle_codegen_depth < CYCLE_CODEGEN_OWN_LANE)
-                                                   ? cycle_record_run_bytes(printer->out_limbs, lanes)
-                                                   : 0ULL;
+        const unsigned long long printer_run =
+            (s_cycle_codegen_depth < CYCLE_CODEGEN_OWN_LANE) ? cycle_record_run_bytes(printer->out_limbs, lanes) : 0ULL;
         s_cycle_codegen_depth -= 1;
-        const unsigned long long lane = codegen_device_lane_bytes(layout, &text_rules, &counts,
-                                                                  (model != NULL) ? 1 : 0, records, lanes,
-                                                                  printer_load, printer_run);
+        const unsigned long long lane = codegen_device_lane_bytes(layout, &text_rules, &counts, (model != NULL) ? 1 : 0,
+                                                                  records, lanes, printer_load, printer_run);
         bytes = (lane > bytes) ? lane : bytes;
     }
     if (built != 0)

@@ -44,10 +44,10 @@ static const unsigned char s_to_srgb[256] = {
 // up is over by less than one alpha in 2^24. Thus the product and the shift give the exact quotient
 #define COLOR_RECIPROCAL_BITS 24u
 
-void svg_filter_colors_moved(const embed_u32 *from, embed_u32 *to, size_t count, unsigned int linear)
+void svg_filter_colors_moved(const embed_u32 *from, embed_u32 *to, embed_word count, unsigned int linear)
 {
     const unsigned char *const table = (linear == 1u) ? s_to_linear : s_to_srgb;
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const embed_u32 pixel = from[at];
         const embed_u32 alpha = pixel >> 24u;

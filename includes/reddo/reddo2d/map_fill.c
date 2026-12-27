@@ -97,7 +97,7 @@ unsigned int map_line(const MapSource *source, unsigned int node)
     while (at < end)
     {
         const char *const next =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (size_t)(end - at), .val = (uint8_t)'\n');
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (embed_word)(end - at), .val = (uint8_t)'\n');
         if (next == NULL)
         {
             break;
@@ -520,7 +520,7 @@ static unsigned int map_base64_read(StatementWord data, unsigned int compression
     for (unsigned int place = 0u; place < places; place += 1u)
     {
         // the 4 bytes of a gid read as one value of 32 bits
-        gids[place] = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = out + ((size_t)place * 4u),
+        gids[place] = (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = out + ((embed_word)place * 4u),
                                             .width = MMGR_ENDIAN_32);
     }
     return REDDO2D_READ;
@@ -560,7 +560,7 @@ unsigned int map_gids_read(StatementWord data, unsigned int encoding, unsigned i
     {
         return map_plain_read(data, encoding, compression, gids, places, owner);
     }
-    const size_t room = (size_t)data.length + 1u;
+    const embed_word room = (embed_word)data.length + 1u;
     char *const cell = g_platform_guard->temporary_buf_alloc(room, owner);
     if (cell == NULL)
     {

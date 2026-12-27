@@ -22,8 +22,8 @@
 // A given line a row replaces with another text goes into the part's .krf beside the .ksc (krf.h). `krs_path` may be
 // NULL or name no file, and then the ruleset gives nothing. The four with neither go into `missing`, `room` bytes,
 // apart by ", ", and `missing` is empty if none is. Return the count written.
-unsigned int krs_fixed_written(char *out, size_t cap, size_t *at, const char *ksc_path, const char *krs_path,
-                               char *missing, size_t room);
+unsigned int krs_fixed_written(char *out, embed_word cap, embed_word *at, const char *ksc_path, const char *krs_path,
+                               char *missing, embed_word room);
 
 // Read the fixed registers the head names, by the same rules, and keep each name with its register text. Return the
 // count kept.
@@ -33,6 +33,6 @@ unsigned int krs_fixed_read(const char *ksc_path, const char *krs_path);
 // register, as `R0`. A numeric name is a whole word of the text, not a part of a longer name and not inside a
 // placeholder. The first register kept with that name wins. Return 1, or 0 if the text with the placeholders does not
 // fit, and then the text stays as it was.
-int krs_fixed_placed(char *text, size_t room);
+int krs_fixed_placed(char *text, embed_word room);
 
 #endif

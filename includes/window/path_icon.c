@@ -29,7 +29,7 @@ int path_icon_drawn(const PathIconCfg *args)
     {
         return 0;
     }
-    const size_t pixels = (size_t)side * side;
+    const embed_word pixels = (embed_word)side * side;
     // the covers of the pixels, then the counts of a row
     float *const cover = (float *)g_platform_guard->temporary_buf_alloc((pixels * sizeof(float)) + side, args->owner);
     if (cover == NULL)
@@ -53,7 +53,7 @@ int path_icon_drawn(const PathIconCfg *args)
     EMBED_CALL(vector_cover.fill, VectorCfg, .outline_read = &outline, .rule = VECTOR_EVENODD, .cover = cover,
                .width = side, .height = side, .counts = (unsigned char *)(cover + pixels), .work = work,
                .scratch = scratch);
-    for (size_t at = 0u; at < pixels; at += 1u)
+    for (embed_word at = 0u; at < pixels; at += 1u)
     {
         // a cover from 0 to 1 by 255, rounded, is a byte
         const unsigned int share = (unsigned int)((cover[at] * 255.0f) + 0.5f);
@@ -66,8 +66,8 @@ int path_icon_drawn(const PathIconCfg *args)
 
 int path_icon_window(const PathIconCfg *args)
 {
-    const size_t title = (size_t)THREAD_ICON_SMALL * THREAD_ICON_SMALL;
-    const size_t taskbar = (size_t)ICON_LARGE * ICON_LARGE;
+    const embed_word title = (embed_word)THREAD_ICON_SMALL * THREAD_ICON_SMALL;
+    const embed_word taskbar = (embed_word)ICON_LARGE * ICON_LARGE;
     Color *const pixels =
         (Color *)g_platform_guard->temporary_buf_alloc((title + taskbar) * sizeof(Color), args->owner);
     if (pixels == NULL)

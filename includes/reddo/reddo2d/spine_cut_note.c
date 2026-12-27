@@ -42,10 +42,10 @@ static int spine_pair_line_order(const void *left, const void *right)
 // The note `text` for the line `line` of the atlas of the cut, with the `length` bytes at `name` after it. A note of
 // the import begins with a line of the export, and 0 is none (spine.h)
 static void spine_cut_note_put(const SpineCut *cut, unsigned int line, const char *text, const char *name,
-                               size_t length)
+                               embed_word length)
 {
-    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = cut->file, .cap = REDDO2D_ART_PATH);
-    const size_t slash = spine_cut_slash(cut->file, whole);
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = cut->file, .cap = REDDO2D_ART_PATH);
+    const embed_word slash = spine_cut_slash(cut->file, whole);
     VerbaLinea *const out = &cut->args->notes_out->line;
     mmgr_line_put(out, "0: ");
     mmgr_line_put(out, (slash == whole) ? cut->file : (cut->file + slash + 1u));
@@ -69,7 +69,7 @@ static unsigned int spine_cut_pairs_noted(const SpineCut *cut, const char *text)
     }
     // each pair is a line of a text below REDDO2D_FILE_BYTES, and so the bytes of the table fit a size
     SpineCutPair *const pairs =
-        (SpineCutPair *)g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(SpineCutPair), owner);
+        (SpineCutPair *)g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(SpineCutPair), owner);
     if (pairs == NULL)
     {
         return REDDO2D_NO_CELL;

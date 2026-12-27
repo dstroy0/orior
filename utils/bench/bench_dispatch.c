@@ -31,11 +31,11 @@
 
 #define ABSENT_SEED 0x9E3779B97F4A7C15ULL
 
-static const size_t NEEDLE_LENGTHS[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
+static const embed_word NEEDLE_LENGTHS[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
 
 static const CorpusType TYPES[] = {CORPUS_UNIFORM, CORPUS_SKEWED, CORPUS_PERIODIC};
 
-static const size_t CEILINGS[] = {0u, 4u, 8u, 16u, 32u, 64u, 128u, 256u, (~(size_t)0)};
+static const embed_word CEILINGS[] = {0u, 4u, 8u, 16u, 32u, 64u, 128u, 256u, (~(embed_word)0)};
 
 #define SHARE_STEPS 101u
 #define SHARE_STEP 0.01
@@ -82,18 +82,18 @@ typedef struct
 {
     CorpusType type;
     double entropy;
-    size_t distinct;
+    embed_word distinct;
     OriorFieldCensus census;
-    size_t needle_len;
+    embed_word needle_len;
     unsigned present;
     embed_u64 inorder;
     embed_u64 freed;
 } Row;
 
-static void name_ceiling(char *text, size_t room, size_t ceiling)
+static void name_ceiling(char *text, embed_word room, embed_word ceiling)
 {
-    const size_t needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
-    const size_t widest = NEEDLE_LENGTHS[needle_count - 1u];
+    const embed_word needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
+    const embed_word widest = NEEDLE_LENGTHS[needle_count - 1u];
 
     if (ceiling >= widest)
     {
@@ -131,12 +131,13 @@ static embed_u64 quickest(const Row *row)
     return (row->inorder < row->freed) ? row->inorder : row->freed;
 }
 
-static double cycles_given_up(const Row *rows, size_t count, double flat_share, size_t ceiling, size_t *agreed)
+static double cycles_given_up(const Row *rows, embed_word count, double flat_share, embed_word ceiling,
+                              embed_word *agreed)
 {
     double lost = 0.0;
-    size_t right = 0u;
+    embed_word right = 0u;
 
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const int flat = flatness(&rows[at]) >= flat_share;
         const int take_free = (flat == 0) && (rows[at].needle_len <= ceiling);
@@ -152,17 +153,17 @@ static double cycles_given_up(const Row *rows, size_t count, double flat_share, 
     return lost;
 }
 
-static embed_u64 time_arm(OriorEngine arm, const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needles,
-                          size_t needle_len, unsigned present, size_t *found)
+static embed_u64 time_arm(OriorEngine arm, const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needles,
+                          embed_word needle_len, unsigned present, embed_word *found)
 {
     embed_u64 best = 0xFFFFFFFFFFFFFFFFULL;
 
-    for (size_t trial = 0u; trial < TIMED_TRIALS; trial += 1u)
+    for (embed_word trial = 0u; trial < TIMED_TRIALS; trial += 1u)
     {
         const embed_u64 opened = cycles_now();
-        size_t seen = 0u;
+        embed_word seen = 0u;
 
-        for (size_t draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
+        for (embed_word draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
         {
             const embed_u8 *const needle = (present != 0u) ? (corpus + ((draw * 977u) % (corpus_len - needle_len)))
                                                            : (needles + (draw * needle_len));
@@ -181,28 +182,28 @@ static embed_u64 time_arm(OriorEngine arm, const embed_u8 *corpus, size_t corpus
     return best;
 }
 
-static size_t measure_rows(Row *rows, embed_u8 *corpus, embed_u8 *absent)
+static embed_word measure_rows(Row *rows, embed_u8 *corpus, embed_u8 *absent)
 {
-    const size_t type_count = sizeof TYPES / sizeof TYPES[0];
-    const size_t needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
-    const size_t widest = NEEDLE_LENGTHS[needle_count - 1u];
-    size_t written = 0u;
+    const embed_word type_count = sizeof TYPES / sizeof TYPES[0];
+    const embed_word needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
+    const embed_word widest = NEEDLE_LENGTHS[needle_count - 1u];
+    embed_word written = 0u;
 
     for (unsigned present = 0u; present <= 1u; present += 1u)
     {
-        for (size_t which = 0u; which < type_count; which += 1u)
+        for (embed_word which = 0u; which < type_count; which += 1u)
         {
             bench_build_bytes(corpus, CORPUS_BYTES, TYPES[which], CORPUS_SEED);
             bench_build_bytes(absent, widest * NEEDLES_PER_ROW, TYPES[which], ABSENT_SEED);
 
-            size_t distinct = 0u;
+            embed_word distinct = 0u;
             const double entropy = bench_collision_entropy(corpus, CORPUS_BYTES, &distinct);
 
-            for (size_t pick = 0u; pick < needle_count; pick += 1u)
+            for (embed_word pick = 0u; pick < needle_count; pick += 1u)
             {
-                const size_t needle_len = NEEDLE_LENGTHS[pick];
-                size_t found_inorder = 0u;
-                size_t found_free = 0u;
+                const embed_word needle_len = NEEDLE_LENGTHS[pick];
+                embed_word found_inorder = 0u;
+                embed_word found_free = 0u;
 
                 const embed_u64 inorder =
                     time_arm(orior_inorder, corpus, CORPUS_BYTES, absent, needle_len, present, &found_inorder);
@@ -243,7 +244,7 @@ static size_t measure_rows(Row *rows, embed_u8 *corpus, embed_u8 *absent)
     return written;
 }
 
-static void print_rows(const Row *rows, size_t count)
+static void print_rows(const Row *rows, embed_word count)
 {
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -270,7 +271,7 @@ static void print_rows(const Row *rows, size_t count)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const int inorder_wins = rows[at].inorder < rows[at].freed;
         const embed_u64 slower = inorder_wins ? rows[at].freed : rows[at].inorder;
@@ -340,19 +341,19 @@ static void print_rows(const Row *rows, size_t count)
     }
 }
 
-static void recommend_constants(const Row *rows, size_t count)
+static void recommend_constants(const Row *rows, embed_word count)
 {
-    const size_t ceiling_count = sizeof CEILINGS / sizeof CEILINGS[0];
+    const embed_word ceiling_count = sizeof CEILINGS / sizeof CEILINGS[0];
     double best_lost = -1.0;
-    size_t best_ceiling = 0u;
-    size_t best_agreed = 0u;
+    embed_word best_ceiling = 0u;
+    embed_word best_agreed = 0u;
 
-    for (size_t rung = 0u; rung < ceiling_count; rung += 1u)
+    for (embed_word rung = 0u; rung < ceiling_count; rung += 1u)
     {
-        for (size_t step = 0u; step < SHARE_STEPS; step += 1u)
+        for (embed_word step = 0u; step < SHARE_STEPS; step += 1u)
         {
             const double share = (double)step * SHARE_STEP;
-            size_t agreed = 0u;
+            embed_word agreed = 0u;
             const double lost = cycles_given_up(rows, count, share, CEILINGS[rung], &agreed);
 
             if ((best_lost < 0.0) || (lost < best_lost))
@@ -367,10 +368,10 @@ static void recommend_constants(const Row *rows, size_t count)
     double lowest = -1.0;
     double highest = -1.0;
 
-    for (size_t step = 0u; step < SHARE_STEPS; step += 1u)
+    for (embed_word step = 0u; step < SHARE_STEPS; step += 1u)
     {
         const double share = (double)step * SHARE_STEP;
-        size_t agreed = 0u;
+        embed_word agreed = 0u;
 
         if (cycles_given_up(rows, count, share, best_ceiling, &agreed) == best_lost)
         {
@@ -447,9 +448,9 @@ static void recommend_constants(const Row *rows, size_t count)
     }
 }
 
-static void recommend_per_corpus(const Row *rows, size_t count)
+static void recommend_per_corpus(const Row *rows, embed_word count)
 {
-    const size_t type_count = sizeof TYPES / sizeof TYPES[0];
+    const embed_word type_count = sizeof TYPES / sizeof TYPES[0];
 
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -468,16 +469,16 @@ static void recommend_per_corpus(const Row *rows, size_t count)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    for (size_t which = 0u; which < type_count; which += 1u)
+    for (embed_word which = 0u; which < type_count; which += 1u)
     {
-        const size_t ceiling_count = sizeof CEILINGS / sizeof CEILINGS[0];
+        const embed_word ceiling_count = sizeof CEILINGS / sizeof CEILINGS[0];
         double inorder_total = 0.0;
         double free_total = 0.0;
         double widest = 1.0;
         double best_flatness = 0.0;
-        size_t here = 0u;
+        embed_word here = 0u;
 
-        for (size_t at = 0u; at < count; at += 1u)
+        for (embed_word at = 0u; at < count; at += 1u)
         {
             if (rows[at].type != TYPES[which])
             {
@@ -501,13 +502,13 @@ static void recommend_per_corpus(const Row *rows, size_t count)
         }
 
         double best_lost = -1.0;
-        size_t best_ceiling = 0u;
+        embed_word best_ceiling = 0u;
 
-        for (size_t rung = 0u; rung < ceiling_count; rung += 1u)
+        for (embed_word rung = 0u; rung < ceiling_count; rung += 1u)
         {
             double lost = 0.0;
 
-            for (size_t at = 0u; at < count; at += 1u)
+            for (embed_word at = 0u; at < count; at += 1u)
             {
                 if (rows[at].type != TYPES[which])
                 {
@@ -586,24 +587,24 @@ typedef struct
 {
     const char *name;
     double flat_share;
-    size_t ceiling;
+    embed_word ceiling;
 } Named;
 
-static void score_named(const Row *rows, size_t count)
+static void score_named(const Row *rows, embed_word count)
 {
     static const Named NAMED[] = {
-        {"always inorder", 0.0, (~(size_t)0)},
-        {"always free", 2.0, (~(size_t)0)},
+        {"always inorder", 0.0, (~(embed_word)0)},
+        {"always free", 2.0, (~(embed_word)0)},
         {"needle length alone, as shipped", 2.0, SHIPPED_FREE_CEILING},
         {"flatness then length, as documented", SHIPPED_FLAT_SHARE, SHIPPED_FREE_CEILING},
-        {"flatness alone", SHIPPED_FLAT_SHARE, (~(size_t)0)},
+        {"flatness alone", SHIPPED_FLAT_SHARE, (~(embed_word)0)},
     };
-    const size_t named_count = sizeof NAMED / sizeof NAMED[0];
+    const embed_word named_count = sizeof NAMED / sizeof NAMED[0];
     double worst = 0.0;
 
-    for (size_t at = 0u; at < named_count; at += 1u)
+    for (embed_word at = 0u; at < named_count; at += 1u)
     {
-        size_t agreed = 0u;
+        embed_word agreed = 0u;
         const double lost = cycles_given_up(rows, count, NAMED[at].flat_share, NAMED[at].ceiling, &agreed);
 
         if (lost > worst)
@@ -625,9 +626,9 @@ static void score_named(const Row *rows, size_t count)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    for (size_t at = 0u; at < named_count; at += 1u)
+    for (embed_word at = 0u; at < named_count; at += 1u)
     {
-        size_t agreed = 0u;
+        embed_word agreed = 0u;
         const double lost = cycles_given_up(rows, count, NAMED[at].flat_share, NAMED[at].ceiling, &agreed);
         char counted[32];
 
@@ -660,9 +661,9 @@ static void score_named(const Row *rows, size_t count)
     }
 
     double kernel_lost = 0.0;
-    size_t kernel_agreed = 0u;
+    embed_word kernel_agreed = 0u;
 
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         const OriorPlan plan = {&rows[at].census, rows[at].needle_len, 0u};
         const OriorEngine chosen = orior_choose(&plan);
@@ -709,8 +710,8 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    const size_t needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
-    const size_t absent_bytes = NEEDLE_LENGTHS[needle_count - 1u] * NEEDLES_PER_ROW;
+    const embed_word needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
+    const embed_word absent_bytes = NEEDLE_LENGTHS[needle_count - 1u] * NEEDLES_PER_ROW;
 
     embed_u8 *const corpus =
         (embed_u8 *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -754,7 +755,7 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    const size_t count = measure_rows(rows, corpus, absent);
+    const embed_word count = measure_rows(rows, corpus, absent);
 
     print_rows(rows, count);
     score_named(rows, count);

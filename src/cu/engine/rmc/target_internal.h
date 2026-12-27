@@ -11,12 +11,12 @@
 #include "embed_types.h"
 
 // the folder of the rulesets into `folder`, `bytes` of it: 1 where the whole folder fit
-int ruleset_folder(char *folder, size_t bytes);
+int ruleset_folder(char *folder, embed_word bytes);
 
 // the place of `word` among `count` names, or `count` where it is none of them
 unsigned int ruleset_find(const RulesetName *names, unsigned int count, const char *word);
 
 // the place of the `length` characters at `word` among `count` names, or `count` where they are none of them
-unsigned int ruleset_find_span(const RulesetName *names, unsigned int count, const char *word, size_t length);
+unsigned int ruleset_find_span(const RulesetName *names, unsigned int count, const char *word, embed_word length);
 
 #endif

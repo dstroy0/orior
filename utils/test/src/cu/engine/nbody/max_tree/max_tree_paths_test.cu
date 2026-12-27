@@ -5,11 +5,11 @@
 // the pack, and after the second the overlap of the two frames. On the first residual it runs the bind, the proof of
 // the contraction and the check of the order. The signum of the answers of each path must equal the signum of its
 // case, the answer that the device path gives
+#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
+#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/max_tree/max_tree.h"
 #include "../../../../../../../src/cu/engine/nbody/max_tree/max_tree_device.cu"
-#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../../../../includes/platform/platform.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
@@ -130,7 +130,7 @@ static unsigned long long paths_test_signum(const void *bytes, unsigned long lon
 // The objects of a residual on the device, its bodies in `bodies`. The count of the bodies, or -1 where the run errors
 static long paths_test_objects(const unsigned int *residual, EngineBody *bodies)
 {
-    const size_t bytes = (size_t)PATHS_TEST_VOXELS * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int);
+    const embed_word bytes = (embed_word)PATHS_TEST_VOXELS * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int);
     void *device = NULL;
     long found = -1L;
     if ((platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device)) &&
@@ -197,7 +197,7 @@ static long paths_test_pack(long bodies, PathsTestAnswers *answers)
     MaxTreeLayout layout;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &layout, .bytes = sizeof(layout), .val = 0);
     max_tree_layout(PATHS_TEST_DEPTH, PATHS_TEST_HEIGHT, PATHS_TEST_WIDTH, 2u, 1u, &layout);
-    const size_t bytes = (size_t)bodies * layout.limbs * sizeof(unsigned int);
+    const embed_word bytes = (embed_word)bodies * layout.limbs * sizeof(unsigned int);
     if ((layout.limbs > PATHS_TEST_LIMBS_MAX) || (bytes == 0u))
     {
         return -1L;
@@ -296,7 +296,7 @@ static int paths_test_frame(const unsigned int *residual)
                 (platform_device_crossed_out(frame_codes, resident->frame_code[place],
                                              PATHS_TEST_VOXELS * sizeof(unsigned int))) &&
                 (platform_device_crossed_out(values, resident->frame_values[place],
-                                             (size_t)value_words * sizeof(unsigned int))) &&
+                                             (embed_word)value_words * sizeof(unsigned int))) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = codes, .other = frame_codes,
                             .bytes = PATHS_TEST_VOXELS * sizeof(unsigned int)) == 0);
     for (unsigned int voxel = 0u; (agree != 0) && (voxel < PATHS_TEST_VOXELS); voxel++)
@@ -307,7 +307,7 @@ static int paths_test_frame(const unsigned int *residual)
             continue;
         }
         agree = (codes[voxel] <= top) &&
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &values[(size_t)codes[voxel] * ENGINE_RESIDUAL_LIMBS],
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &values[(embed_word)codes[voxel] * ENGINE_RESIDUAL_LIMBS],
                             .other = lane, .bytes = ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int)) == 0);
     }
     platform_cell_released(values, platform_place_g_program_owner);
@@ -341,8 +341,8 @@ int program_main(int argc, char **argv)
         (unsigned long long)PATHS_TEST_VOXELS * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int);
     unsigned int *const first = (unsigned int *)platform_cell_taken(residual_bytes, place, PLATFORM_TIER_TEMPORARY);
     unsigned int *const second = (unsigned int *)platform_cell_taken(residual_bytes, place, PLATFORM_TIER_TEMPORARY);
-    EngineBody *const bodies = (EngineBody *)platform_cell_taken(PATHS_TEST_BODIES_MAX * sizeof(EngineBody), place,
-                                                                 PLATFORM_TIER_TEMPORARY);
+    EngineBody *const bodies =
+        (EngineBody *)platform_cell_taken(PATHS_TEST_BODIES_MAX * sizeof(EngineBody), place, PLATFORM_TIER_TEMPORARY);
     PathsTestAnswers *const answers =
         (PathsTestAnswers *)platform_cell_taken(sizeof(PathsTestAnswers), place, PLATFORM_TIER_TEMPORARY);
     if ((first == NULL) || (second == NULL) || (bodies == NULL) || (answers == NULL))

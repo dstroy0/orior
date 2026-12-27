@@ -100,14 +100,14 @@ typedef struct
     unsigned long long *value;
 } OmegaUnder;
 
-static size_t omega_under_at(unsigned int length, unsigned int depth)
+static embed_word omega_under_at(unsigned int length, unsigned int depth)
 {
-    return (((size_t)length * ((size_t)length + 1u)) / 2u) + depth;
+    return (((embed_word)length * ((embed_word)length + 1u)) / 2u) + depth;
 }
 
 static void omega_under_taken(OmegaUnder *under)
 {
-    const size_t count = omega_under_at(OMEGA_COUNTED + 1u, 0u);
+    const embed_word count = omega_under_at(OMEGA_COUNTED + 1u, 0u);
     under->value = (unsigned long long *)omega_taken(count, sizeof(unsigned long long), 1);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = under->value, .bytes = count * sizeof(unsigned long long), .val = 0u);
 }
@@ -188,7 +188,7 @@ void omega_normal_mass(OmegaMass *normal_closed)
                 pairs += omega_mass_product(omega_under_read(&neutral, neutral_all, left, depth),
                                             omega_under_read(&normal, normal_all, length - 2u - left, depth), 0);
             }
-            const size_t at = omega_under_at(length, depth);
+            const embed_word at = omega_under_at(length, depth);
             neutral.value[at] = pairs / 4ULL;
             normal.value[at] =
                 neutral.value[at] + (omega_under_read(&normal, normal_all, length - 2u, depth + 1u) / 4ULL);
@@ -271,7 +271,8 @@ static int omega_type_unify(OmegaTypes *types, unsigned int one, unsigned int ot
 }
 
 // the type of the subterm at `at` into `type`, and one past it into `end`; 0 where no simple type exists
-static int omega_type_infer(OmegaTypes *types, const OmegaTokens *term, size_t at, unsigned int *type, size_t *end)
+static int omega_type_infer(OmegaTypes *types, const OmegaTokens *term, embed_word at, unsigned int *type,
+                            embed_word *end)
 {
     const int token = term->token[at];
     if (token == OMEGA_LAMBDA)
@@ -293,7 +294,7 @@ static int omega_type_infer(OmegaTypes *types, const OmegaTokens *term, size_t a
     {
         unsigned int function = 0u;
         unsigned int argument = 0u;
-        size_t middle = 0u;
+        embed_word middle = 0u;
         if ((omega_type_infer(types, term, at + 1u, &function, &middle) == 0) ||
             (omega_type_infer(types, term, middle, &argument, end) == 0))
         {
@@ -313,7 +314,7 @@ static int omega_simply_typed(OmegaTypes *types, const OmegaTokens *term)
     types->count = 0u;
     types->bound_count = 0u;
     unsigned int type = 0u;
-    size_t end = 0u;
+    embed_word end = 0u;
     return omega_type_infer(types, term, 0u, &type, &end);
 }
 
@@ -460,7 +461,7 @@ void omega_host(const OmegaCounts *counts, unsigned int max, unsigned int worker
     EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, .word = &next_chunk, .value = 0ULL);
     OmegaWorker *const states = (OmegaWorker *)omega_taken(workers, sizeof(OmegaWorker), 1);
     static PlatformWorker s_threads[OMEGA_WORKERS_MAX];
-    const size_t room = omega_rewrite_room(counts->tokens);
+    const embed_word room = omega_rewrite_room(counts->tokens);
     for (unsigned int worker = 0u; worker < workers; worker += 1u)
     {
         states[worker].counts = counts;

@@ -74,19 +74,19 @@ static void plugin_given(const PluginsEachCfg *args, const TestPlugin *plugin)
     Json json;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int root =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                    .text = plugin->text, .size = CLI_UNITY_LENGTH(plugin->text), .nodes_more = 0u, .text_more = 0ULL,
                    .err_msg = &err_msg, .owner = g_command_line_owner);
     const Plugin made = {.id = plugin->id,
-                            .source = plugin->source,
-                            .folder = "/p",
-                            .text = plugin->text,
-                            .size = CLI_UNITY_LENGTH(plugin->text),
-                            .json = (root != JSON_NONE) ? &json : NULL,
-                            .root = root};
+                         .source = plugin->source,
+                         .folder = "/p",
+                         .text = plugin->text,
+                         .size = CLI_UNITY_LENGTH(plugin->text),
+                         .json = (root != JSON_NONE) ? &json : NULL,
+                         .root = root};
     args->each(&(EachPluginCfg){.context = args->context, .plugin = &made});
     g_platform_guard->buf_release(json.node, g_command_line_owner);
 }
@@ -158,9 +158,9 @@ static void begin_given(const JsonTreeNodeNodeCfg *args)
 }
 
 // `text` put after `line` as the tree puts it, with a line of 64 KiB filled where the case asks
-static size_t line_put_given(VerbaLinea *line, const char *text)
+static embed_word line_put_given(VerbaLinea *line, const char *text)
 {
-    const size_t put = mmgr_line_put(line, text);
+    const embed_word put = mmgr_line_put(line, text);
     if (s_lines_fill && (line->capacity == (1u << 16u)))
     {
         line->at = line->capacity;
@@ -196,9 +196,9 @@ static const CommandLineTextSizeNs s_test_text_size = {
     .out_line = out_line_given, .err_line = err_line_given, .cut = command_line_cut};
 static const PluginsEachNs s_test_each = {.each = each_given};
 static const FolderNs s_test_folder = {.temp_folder = platform_temp_folder,
-                                          .home_folder = machine_home_folder,
-                                          .home_plugins = home_plugins_given,
-                                          .home_languages = machine_home_languages};
+                                       .home_folder = machine_home_folder,
+                                       .home_plugins = home_plugins_given,
+                                       .home_languages = machine_home_languages};
 static const PluginsErrMsgNs s_test_create = {.create_in = plugins_create_in, .create = create_given};
 static const ToolchainsErrMsgNs s_test_add = {.add = add_given};
 static const JsonTreeNodeNodeNs s_test_begin = {.json_begin = begin_given};

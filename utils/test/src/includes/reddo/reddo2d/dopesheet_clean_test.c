@@ -228,8 +228,8 @@ static int case_checked(const char *before, const char *after, unsigned int gone
         return 0;
     }
     poses_walked(s_after);
-    const size_t head = sizeof(s_head) - 1u;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = after, .cap = CHECK_TEXT);
+    const embed_word head = sizeof(s_head) - 1u;
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = after, .cap = CHECK_TEXT);
     return ((s_length - head) == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_text + head, .other = after, .bytes = length) == 0) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_before, .other = s_after, .bytes = sizeof(s_before)) == 0) &&
@@ -348,7 +348,7 @@ static void several_checked(void)
     const unsigned int gone = read ? cleaned(5ULL) : REDDO2D_NONE;
     static const char s_wanted[] = "animation one\n" CHECK_ONCE "end\nanimation two\n" CHECK_ONCE
                                    "root.arm.scale(1 1)\nend\nanimation three\n" CHECK_ONCE "end\n";
-    const size_t head = sizeof(s_head) - 1u;
+    const embed_word head = sizeof(s_head) - 1u;
     cli_check((gone == 2u) && ((s_length - head) == (sizeof(s_wanted) - 1u)) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_text + head, .other = s_wanted,
                               .bytes = sizeof(s_wanted) - 1u) == 0),

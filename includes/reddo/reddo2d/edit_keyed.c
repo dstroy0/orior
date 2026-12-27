@@ -38,7 +38,7 @@ static int keyed_put(const Reddo2dEditCfg *args, const StatementWord *words, uns
         // a key out goes with the blanks before it, from the end of the word before it
         const char *const from = (args->value_word != NULL) ? statement_word_from(args->text, value)
                                                             : statement_word_end(end, words[at - 1u]);
-        (void)mmgr_line_put_n(out, put, (size_t)(from - put));
+        (void)mmgr_line_put_n(out, put, (embed_word)(from - put));
         if (args->value_word != NULL)
         {
             mmgr_line_put(out, args->value_word);
@@ -46,7 +46,7 @@ static int keyed_put(const Reddo2dEditCfg *args, const StatementWord *words, uns
         put = statement_word_end(end, value);
         found = 1;
     }
-    (void)mmgr_line_put_n(out, put, (size_t)(end - put));
+    (void)mmgr_line_put_n(out, put, (embed_word)(end - put));
     if (!found && (args->value_word != NULL))
     {
         mmgr_line_ch(out, ' ');
@@ -178,7 +178,7 @@ int reddo2d_edit_skin_linked(const Reddo2dEditCfg *args)
     const char *const text_end = args->text + args->length;
     // a list takes the name after its last word, and a skin with no such list takes the key and the name at its end
     const char *const at = listed ? statement_word_end(text_end, words[end - 1u]) : text_end;
-    (void)mmgr_line_put_n(out, args->text, (size_t)(at - args->text));
+    (void)mmgr_line_put_n(out, args->text, (embed_word)(at - args->text));
     mmgr_line_ch(out, ' ');
     if (!listed)
     {
@@ -186,7 +186,7 @@ int reddo2d_edit_skin_linked(const Reddo2dEditCfg *args)
         mmgr_line_ch(out, ' ');
     }
     mmgr_line_put(out, args->value_word);
-    (void)mmgr_line_put_n(out, at, (size_t)(text_end - at));
+    (void)mmgr_line_put_n(out, at, (embed_word)(text_end - at));
     return mmgr_line_ok(out) ? 1 : 0;
 }
 
@@ -210,7 +210,7 @@ int reddo2d_edit_skin_unlinked(const Reddo2dEditCfg *args)
     const unsigned int before = ((end - key) == 2u) ? (key - 1u) : (name - 1u);
     const char *const cut = statement_word_end(text_end, words[before]);
     const char *const past = statement_word_end(text_end, words[name]);
-    (void)mmgr_line_put_n(args->out, args->text, (size_t)(cut - args->text));
-    (void)mmgr_line_put_n(args->out, past, (size_t)(text_end - past));
+    (void)mmgr_line_put_n(args->out, args->text, (embed_word)(cut - args->text));
+    (void)mmgr_line_put_n(args->out, past, (embed_word)(text_end - past));
     return mmgr_line_ok(args->out) ? 1 : 0;
 }

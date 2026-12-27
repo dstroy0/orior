@@ -82,7 +82,7 @@ void skeleton_call_soft_read(const SkeletonCallCfg *args)
         skeleton_read_soft(&(SkeletonReadCfg){.state = args->state, .slot = args->state->shape->shape - 1u});
     // the hull of a mesh is a small whole number that a float holds
     const float setting[3] = {soft.size, soft.feather, (float)soft.hull};
-    const size_t bytes = 2u * (size_t)args->count * sizeof(float);
+    const embed_word bytes = 2u * (embed_word)args->count * sizeof(float);
     const int same =
         (args->owns->soft->shape == args->state->shape->shape) && (args->owns->soft->count == args->count) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = setting, .other = args->owns->soft->read_setting,
@@ -322,8 +322,8 @@ void skeleton_call_weights_others_read(const SkeletonCallCfg *args)
     }
     others->cell = (others->count == 0u)
                        ? NULL
-                       : g_platform_guard->persistent_buf_alloc(2u * (size_t)others->count * sizeof(Reddo2dEditWeights),
-                                                                g_skeleton_owner);
+                       : g_platform_guard->persistent_buf_alloc(
+                             2u * (embed_word)others->count * sizeof(Reddo2dEditWeights), g_skeleton_owner);
     // with no cell, the weights work on the lead alone
     others->count = (others->cell != NULL) ? others->count : 0u;
     unsigned int kept = 0u;

@@ -59,7 +59,7 @@ int hdf5_open(Hdf5File *file, const char *path, const EngineIngestTools *tools)
         file->offset_bytes = 8u;
         return hdf5_error(file, "sizes of offsets or lengths other than 2, 4 or 8 bytes");
     }
-    const size_t fixed = old ? ((version == 0u) ? 24u : 28u) : 12u;
+    const embed_word fixed = old ? ((version == 0u) ? 24u : 28u) : 12u;
     // An old superblock ends in the root group's symbol table entry. libhdf5 writes its name offset at the size of a
     // length. The object header address and 24 bytes of cache type, reserved bytes and scratch pad follow it
     const unsigned long long total = old ? (fixed + (5ULL * file->offset_bytes) + file->length_bytes + 24ULL)
@@ -69,14 +69,14 @@ int hdf5_open(Hdf5File *file, const char *path, const EngineIngestTools *tools)
     {
         return 0;
     }
-    Hdf5Cursor cursor = {block, (size_t)total, fixed, 0};
+    Hdf5Cursor cursor = {block, (embed_word)total, fixed, 0};
     const unsigned long long stored_base = hdf5_take(&cursor, file->offset_bytes);
     (void)hdf5_take(&cursor, file->offset_bytes);
     const unsigned long long stored_end = hdf5_take(&cursor, file->offset_bytes);
     const unsigned long long fourth = hdf5_take(&cursor, file->offset_bytes);
     (void)hdf5_take(&cursor, old ? file->length_bytes : 0u);
     const unsigned long long root = old ? hdf5_take(&cursor, file->offset_bytes) : fourth;
-    const int sealed = old || hdf5_sealed(block, (size_t)total);
+    const int sealed = old || hdf5_sealed(block, (embed_word)total);
     platform_cell_released(block, platform_place_g_program_owner);
     if (cursor.broken || !sealed)
     {
@@ -99,17 +99,17 @@ int hdf5_open(Hdf5File *file, const char *path, const EngineIngestTools *tools)
     return 1;
 }
 
-static Hdf5Walk hdf5_header_region(Hdf5File *file, const unsigned char *bytes, size_t length, unsigned int version,
+static Hdf5Walk hdf5_header_region(Hdf5File *file, const unsigned char *bytes, embed_word length, unsigned int version,
                                    int ordered, Hdf5Continuation *chain, unsigned int *chained, Hdf5MessageVisit visit,
                                    void *state)
 {
-    const size_t head = (version == 1u) ? 8u : (ordered ? 6u : 4u);
-    size_t at = 0u;
+    const embed_word head = (version == 1u) ? 8u : (ordered ? 6u : 4u);
+    embed_word at = 0u;
     while ((length - at) >= head)
     {
         Hdf5Cursor cursor = {&bytes[at], length - at, 0u, 0};
         const unsigned int type = (unsigned int)hdf5_take(&cursor, (version == 1u) ? 2u : 1u);
-        const size_t size = (size_t)hdf5_take(&cursor, 2u);
+        const embed_word size = (embed_word)hdf5_take(&cursor, 2u);
         const unsigned int flags = (unsigned int)hdf5_take(&cursor, 1u);
         (void)hdf5_span(&cursor, head - cursor.at);
         const unsigned char *const body = hdf5_span(&cursor, size);
@@ -154,10 +154,10 @@ Hdf5Walk hdf5_header_walk(Hdf5File *file, unsigned long long address, Hdf5Messag
     }
     const int modern = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = prefix, .other = "OHDR", .bytes = 4u) == 0);
     const unsigned int flags = prefix[5u];
-    const size_t times = (modern && ((flags & 0x20u) != 0u)) ? 16u : 0u;
-    const size_t phases = (modern && ((flags & 0x10u) != 0u)) ? 4u : 0u;
+    const embed_word times = (modern && ((flags & 0x20u) != 0u)) ? 16u : 0u;
+    const embed_word phases = (modern && ((flags & 0x10u) != 0u)) ? 4u : 0u;
     const unsigned int width = 1u << (flags & 3u);
-    const size_t start = modern ? (6u + times + phases + width) : 16u;
+    const embed_word start = modern ? (6u + times + phases + width) : 16u;
     const int known =
         modern ? ((prefix[4u] == 2u) && ((flags & 0xC0u) == 0u)) : ((prefix[0u] == 1u) && (probe >= 16ULL));
     if (!known || (start > probe))
@@ -180,7 +180,7 @@ Hdf5Walk hdf5_header_walk(Hdf5File *file, unsigned long long address, Hdf5Messag
     {
         return HDF5_WALK_FAILED;
     }
-    if (modern && !hdf5_sealed(first, (size_t)total))
+    if (modern && !hdf5_sealed(first, (embed_word)total))
     {
         platform_cell_released(first, platform_place_g_program_owner);
         return hdf5_walk_error(file, "an object header whose checksum does not match");
@@ -188,12 +188,12 @@ Hdf5Walk hdf5_header_walk(Hdf5File *file, unsigned long long address, Hdf5Messag
     Hdf5Continuation chain[HDF5_CONTINUATIONS];
     unsigned int chained = 0u;
     Hdf5Walk step =
-        hdf5_header_region(file, &first[start], (size_t)chunk, version, ordered, chain, &chained, visit, state);
+        hdf5_header_region(file, &first[start], (embed_word)chunk, version, ordered, chain, &chained, visit, state);
     platform_cell_released(first, platform_place_g_program_owner);
     for (unsigned int next = 0u; (step == HDF5_WALK_ON) && (next < chained); next += 1u)
     {
         unsigned char *const block = hdf5_load(file, chain[next].address, chain[next].length);
-        const size_t length = (size_t)chain[next].length;
+        const embed_word length = (embed_word)chain[next].length;
         const int sound =
             (block != NULL) &&
             (!modern ||
@@ -326,7 +326,8 @@ Hdf5Walk hdf5_object_fill(Hdf5File *file, Hdf5Object *object, Hdf5Cursor *cursor
         return hdf5_walk_error(file, "a malformed fill value message");
     }
     unsigned char *const fill_value = old ? object->old_fill : object->fill;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fill_value, .src = value, .bytes = (size_t)((size < 8ULL) ? size : 8ULL));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fill_value, .src = value,
+               .bytes = (embed_word)((size < 8ULL) ? size : 8ULL));
     object->has_fill = object->has_fill || !old;
     object->has_old_fill = object->has_old_fill || old;
     object->fill_bytes = old ? object->fill_bytes : size;

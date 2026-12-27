@@ -10,11 +10,11 @@
 // the text that a writer here puts together: its bytes, the room that they have, and the offset of the write. The
 // offset is the room once a write did not fit
 static char *s_text_out;
-static size_t s_text_cap;
-static size_t s_text_at;
+static embed_word s_text_cap;
+static embed_word s_text_at;
 
 // the `room` bytes at `out` taken as the text, empty
-static void text_begun(char *out, size_t room)
+static void text_begun(char *out, embed_word room)
 {
     s_text_out = out;
     s_text_cap = room;

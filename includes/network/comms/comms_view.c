@@ -21,7 +21,7 @@
 #include "memoria_anularis/memoria_anularis.h"
 
 // a counting line's bytes taken and let go, its flushed count the bytes of every text written to it
-int comms_counted(void *context, const char *bytes, size_t size)
+int comms_counted(void *context, const char *bytes, embed_word size)
 {
     (void)context;
     (void)bytes;

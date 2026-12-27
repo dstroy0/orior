@@ -183,8 +183,9 @@ static void scaled_checked(unsigned int tiles)
 // whether the path of the refusal of the play ends in `end`
 static int refused_at(const char *end)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_play.path, .cap = REDDO2D_MAP_PATH_BYTES);
-    const size_t end_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = 64u);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_play.path, .cap = REDDO2D_MAP_PATH_BYTES);
+    const embed_word end_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = 64u);
     return (length >= end_length) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_play.path + length - end_length,
                                                  .other = end, .bytes = end_length) == 0);
 }
@@ -192,11 +193,11 @@ static int refused_at(const char *end)
 // the image of the scene whose path ends in `end`, REDDO2D_NONE where none
 static unsigned int image_of(const char *end)
 {
-    const size_t end_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = 64u);
+    const embed_word end_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = 64u);
     for (unsigned int image = 0u; image < s_play.scene.images_count; image += 1u)
     {
         const char *const path = s_play.scene.images[image].path;
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES);
         if ((length >= end_length) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = path + length - end_length,
                                                   .other = end, .bytes = end_length) == 0))
         {
@@ -269,7 +270,7 @@ static Color frame_texel(const Raster *raster, const Reddo2dSceneFrame *frame)
 {
     const unsigned int column = frame->source_x + (frame->width / 2u);
     const unsigned int row = frame->source_y + (frame->height / 2u);
-    return raster->pixels[((size_t)row * raster->width) + column];
+    return raster->pixels[((embed_word)row * raster->width) + column];
 }
 
 // the drawn companion `kind` of the page of the drawn frame `frame`, NULL where it has none
@@ -320,7 +321,7 @@ static void companions_checked(void)
     text_written("face.skeleton", s_face_skeleton);
     png_written("faces/face.png", 4u, 4u, CHECK_GRAY);
     png_written("faces/face_n.png", 4u, 4u, CHECK_RIGHT);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     cli_check((play_of() == REDDO2D_READ) && (s_play.companions_count == 1u),
               "a play keeps the page of normals that a bake gives, and no page of masks");
     const unsigned int bases = s_play.scene.bases;
@@ -375,7 +376,7 @@ static void companion_pages_checked(void)
     png_written("faces/face_n.png", 4u, 4u, CHECK_RIGHT);
     png_written("faces/twin.png", 4u, 4u, CHECK_RED);
     png_written("faces/twin_n.png", 4u, 4u, CHECK_LEFT);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     const Color normal[2] = {CHECK_RIGHT, CHECK_LEFT};
     const Reddo2dScene *const scene = &s_play.scene;
     cli_check((play_of() == REDDO2D_READ) && (s_play.atlases[0].pages_count == 1u) && (scene->frames_count == 2u),
@@ -438,7 +439,7 @@ static void companions_shared_checked(void)
     text_written("game.game", game);
     png_written("faces/face_n.png", 4u, 4u, CHECK_RIGHT);
     png_written("faces/face_m.png", 4u, 4u, CHECK_MASK);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     const unsigned int made = play_of();
     cli_check((made == REDDO2D_READ) && (s_play.scene.bases == 1u) && (s_play.companions_count == 2u),
               "a skeleton that many atlases name gives its normal map and its mask once");

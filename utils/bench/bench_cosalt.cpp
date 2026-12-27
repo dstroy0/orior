@@ -50,7 +50,7 @@ const embed_u32 CO_SALTS[] = {
 const unsigned SALT_COUNT = (unsigned)(sizeof(CO_SALTS) / sizeof(CO_SALTS[0]));
 
 /** @brief The cells of the joint response pattern, 2^SALT_COUNT. */
-const size_t JOINT_CELLS = (size_t)1u << SALT_COUNT;
+const embed_word JOINT_CELLS = (embed_word)1u << SALT_COUNT;
 
 Sha256ScanRequest g_base;
 
@@ -248,15 +248,15 @@ int program_main(int argument_count, char **arguments)
     {
         const Tally &partial = tallies[seat];
         combined.evaluated += partial.evaluated;
-        for (size_t at = 0u; at < JOINT_CELLS; at += 1u)
+        for (embed_word at = 0u; at < JOINT_CELLS; at += 1u)
         {
             combined.joint[at] += partial.joint[at];
         }
-        for (size_t at = 0u; at < (size_t)(SALT_COUNT * SALT_COUNT); at += 1u)
+        for (embed_word at = 0u; at < (embed_word)(SALT_COUNT * SALT_COUNT); at += 1u)
         {
             combined.pair_agree[at] += partial.pair_agree[at];
         }
-        for (size_t at = 0u; at < (size_t)(SALT_COUNT + 1u); at += 1u)
+        for (embed_word at = 0u; at < (embed_word)(SALT_COUNT + 1u); at += 1u)
         {
             combined.cascade[at] += partial.cascade[at];
         }
@@ -385,7 +385,7 @@ int program_main(int argument_count, char **arguments)
 
     const double expected = samples / (double)JOINT_CELLS;
     double chi_square = 0.0;
-    for (size_t cell = 0u; cell < JOINT_CELLS; cell += 1u)
+    for (embed_word cell = 0u; cell < JOINT_CELLS; cell += 1u)
     {
         const double residual = (double)combined.joint[cell] - expected;
         chi_square += (residual * residual) / expected;

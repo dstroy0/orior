@@ -110,7 +110,7 @@ static const CommandLineItem s_top[6] = {
     {.label = "Long", .command = "long", .args = s_long_args, .console = 1},
 };
 static const CommandLineItem s_more[2] = {{.label = "Deep", .command = "deep", .args = "x", .console = 1},
-                                  {.label = "Empty", .command = "empty", .args = "", .list = 4u}};
+                                          {.label = "Empty", .command = "empty", .args = "", .list = 4u}};
 static const CommandLineItem s_loop[1] = {
     {.label = "Loop", .command = "loop", .args = "<end>", .console = 1, .list = 3u}};
 
@@ -237,7 +237,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -317,10 +317,10 @@ static const char *no_name(const char *name)
     static char s_text[1024];
     VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "command-line-menus.no-imp-names-what",
-                                     .out = &line,
-                                     .names = (const char *const[]){"title", "name", "word"},
-                                     .values = (const char *const[]){"Test", name, "test"},
-                                     .count = 3u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"title", "name", "word"},
+                                           .values = (const char *const[]){"Test", name, "test"},
+                                           .count = 3u});
     (void)mmgr_line_finish(&line);
     return s_text;
 }
@@ -422,7 +422,8 @@ void test_a_menu_of_jobs_names_its_jobs_after_its_commands(void)
 void test_a_menu_that_splits_its_jobs_names_each_subject_once(void)
 {
     TEST_ASSERT_EQUAL_INT(0, lines_of(2u, "/tree"));
-    const char *const end = s_said + CLI_UNITY_LENGTH(s_said) - CLI_UNITY_LENGTH("|catalog:/tree|out:alpha|out:beta|out:");
+    const char *const end =
+        s_said + CLI_UNITY_LENGTH(s_said) - CLI_UNITY_LENGTH("|catalog:/tree|out:alpha|out:beta|out:");
     TEST_ASSERT_EQUAL_STRING("|catalog:/tree|out:alpha|out:beta|out:", end);
 }
 

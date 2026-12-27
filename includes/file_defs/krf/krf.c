@@ -33,12 +33,12 @@ int krf_line_add(KrfFile *file, const char *text)
 
 // the word of `text` at `*at` into `word`, which has room for `room`. The call skips the spaces before it and moves
 // `*at` past it. The return is 1, or 0 where there is no word or it does not fit
-static int krf_word_read(const char *text, size_t *at, char *word, size_t room)
+static int krf_word_read(const char *text, embed_word *at, char *word, embed_word room)
 {
     *at +=
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + *at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
-    const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + *at,
-                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
+    const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + *at,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
     if ((length == 0u) || (length >= room))
     {
         return 0;
@@ -51,7 +51,7 @@ static int krf_word_read(const char *text, size_t *at, char *word, size_t room)
 
 int krf_row_read(const char *line, KrfRow *row)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     char type[KRF_TYPE];
     if (!krf_word_read(line, &at, type, sizeof(type)) ||
         (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "removed",
@@ -84,16 +84,16 @@ static const char *krf_base_of(const char *path)
 }
 
 // how many characters of `base` are before its last extension, every one where it has none
-static size_t krf_stem_length(const char *base)
+static embed_word krf_stem_length(const char *base)
 {
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
-    // a name is shorter than a size_t counts, and the dot is at or past the name's start
+    // a name is shorter than an embed_word counts, and the dot is at or past the name's start
     return (dot == NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                         : (size_t)(dot - base);
+                         : (embed_word)(dot - base);
 }
 
-int krf_query_named(char *name, size_t room)
+int krf_query_named(char *name, embed_word room)
 {
     const char *const path = qry_member_path();
     if (path == NULL)
@@ -109,20 +109,20 @@ int krf_query_named(char *name, size_t room)
     // the stem is shorter than an int counts
     {
         VerbaLinea buffer_line = mmgr_line_over(name, room);
-        mmgr_line_put_max(&buffer_line, base, (size_t)((int)krf_stem_length(base)));
+        mmgr_line_put_max(&buffer_line, base, (embed_word)((int)krf_stem_length(base)));
         (void)mmgr_line_finish(&buffer_line);
     }
     return 1;
 }
 
-void krf_path_beside(const char *path, char *krf, size_t room)
+void krf_path_beside(const char *path, char *krf, embed_word room)
 {
     const char *const base = krf_base_of(path);
     // the path up to the base's last extension is shorter than an int counts
-    const int stem = (int)((size_t)(base - path) + krf_stem_length(base));
+    const int stem = (int)((embed_word)(base - path) + krf_stem_length(base));
     {
         VerbaLinea buffer_line = mmgr_line_over(krf, room);
-        mmgr_line_put_max(&buffer_line, path, (size_t)(stem));
+        mmgr_line_put_max(&buffer_line, path, (embed_word)(stem));
         mmgr_line_put(&buffer_line, ".krf");
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -144,7 +144,7 @@ int krf_removed_by(const char *path, const char *type, const char *reason, const
         {
             VerbaLinea buffer_line = mmgr_line_over(head, sizeof(head));
             mmgr_line_put(&buffer_line, "krf ");
-            mmgr_line_put_max(&buffer_line, base, (size_t)((int)krf_stem_length(base)));
+            mmgr_line_put_max(&buffer_line, base, (embed_word)((int)krf_stem_length(base)));
             (void)mmgr_line_finish(&buffer_line);
         }
         if (!kfile_lines_line_add(&file, head))
@@ -156,15 +156,15 @@ int krf_removed_by(const char *path, const char *type, const char *reason, const
     char query[KRF_QUERY];
     krf_query_named(query, sizeof(query));
     // the removal lines, in one table sized at the count of the rows and the longest of them
-    const size_t fixed =
+    const embed_word fixed =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "removed ", .cap = PLATFORM_TEXT_TO_TERMINATOR) +
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = query, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = reason, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 4u;
-    size_t longest = 0u;
+    embed_word longest = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const size_t length =
+        const embed_word length =
             fixed + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rows[at], .cap = PLATFORM_TEXT_TO_TERMINATOR);
         longest = (length > longest) ? length : longest;
     }

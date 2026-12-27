@@ -1,5 +1,5 @@
-#include "../../../includes/platform/platform.h"
 #include "../../../includes/base/error_frame/error_note.h"
+#include "../../../includes/platform/platform.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -424,7 +424,7 @@ int program_main(int argc, char **argv)
                     start = end;
                 }
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = golden,
-                           .bytes = (size_t)(count * sizeof(Place)));
+                           .bytes = (embed_word)(count * sizeof(Place)));
             }
             for (unsigned long long at = 0ULL; at < count; at += 1ULL)
             {
@@ -442,7 +442,7 @@ int program_main(int argc, char **argv)
             }
         }
         const unsigned long long bytes = (rice_bits(stream, streamed) + 7ULL) / 8ULL;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = undone, .bytes = (size_t)(lanes * sizeof(Integer)), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = undone, .bytes = (embed_word)(lanes * sizeof(Integer)), .val = 0);
         unsigned long long cursor = 0ULL;
         for (unsigned long long plane = 0ULL; plane < extent[0] * extent[1]; plane += 1ULL)
         {

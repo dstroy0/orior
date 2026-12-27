@@ -14,9 +14,9 @@ static int store_order(const void *left, const void *right)
     const R2dSkeletonGraphRow *const other = (const R2dSkeletonGraphRow *)right;
     const int same =
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->record, .other = other->record, .cap = REDDO2D_CHAIN_BYTES);
-    const size_t differs = same ? 0u
-                                : EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one->record, .other = other->record,
-                                             .cap = REDDO2D_CHAIN_BYTES - 1u);
+    const embed_word differs = same ? 0u
+                                    : EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one->record,
+                                                 .other = other->record, .cap = REDDO2D_CHAIN_BYTES - 1u);
     // the first byte that differs gives the order, and the order takes a byte of a name without its sign
     const int names =
         same ? 0 : (((unsigned char)one->record[differs] < (unsigned char)other->record[differs]) ? -1 : 1);

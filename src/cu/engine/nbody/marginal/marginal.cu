@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/compute/tessera/tessera_job.h"
+#include "../../../../../includes/platform/platform.h"
 #include "marginal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -147,8 +147,8 @@ extern "C" long marginal_run(const MarginalRequest *request)
             return MARGINAL_ERROR;
         }
     }
-    const size_t question_words = (size_t)request->question_count * MARGINAL_SUMS * MARGINAL_LIMBS;
-    const size_t option_words = (size_t)request->option_count * MARGINAL_LIMBS;
+    const embed_word question_words = (embed_word)request->question_count * MARGINAL_SUMS * MARGINAL_LIMBS;
+    const embed_word option_words = (embed_word)request->option_count * MARGINAL_LIMBS;
     // The questions, the sources and the options cross in. The sums are temporary cells of the pool of the device,
     // every byte 0 at the take. The call gives them back last first before it returns
     TesseraJobCells cells;

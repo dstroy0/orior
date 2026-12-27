@@ -99,7 +99,7 @@ int program_main(int word_count, char **words)
     keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                 .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
                                 .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
-    const size_t wanted = sizeof(s_inherited) - 1u;
+    const embed_word wanted = sizeof(s_inherited) - 1u;
     cli_check(keyed && (count == 3u) && (lines == 6u) && (out.at == wanted) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_inherited, .bytes = wanted) == 0),
               "each inherit key goes at its frame, and takes the place of the key there");

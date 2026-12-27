@@ -85,7 +85,7 @@ void gram_search_ended(GramSearch *search);
  * @param[in]  index  The index.
  * @param[out] point  The point [BORROWS].
  */
-void gram_point_read(const GramSearch *search, size_t index, GramPoint *point);
+void gram_point_read(const GramSearch *search, embed_word index, GramPoint *point);
 
 /** @brief A bracket of one Gram point: [low, high] and the index n. */
 typedef struct
@@ -103,7 +103,7 @@ typedef struct
  * @param[in]     count   How many.
  * @param[out]    indices The index of each point, count of them [BORROWS].
  */
-void gram_interned(GramSearch *search, const DecimalPair *asked, size_t count, size_t *indices);
+void gram_interned(GramSearch *search, const DecimalPair *asked, embed_word count, embed_word *indices);
 
 /**
  * @brief Decides the Gram index of each point, pass by pass, each pass reading the verdicts of the last.
@@ -112,7 +112,7 @@ void gram_interned(GramSearch *search, const DecimalPair *asked, size_t count, s
  * @param[in]     points The points, as indices, repeats allowed [BORROWS].
  * @param[in]     count  How many.
  */
-void gram_sweep(GramSearch *search, const size_t *points, size_t count);
+void gram_sweep(GramSearch *search, const embed_word *points, embed_word count);
 
 /**
  * @brief Up from the start. Each pass reads the indices at the ends of the open cells, and gates the next cells.
@@ -122,7 +122,7 @@ void gram_sweep(GramSearch *search, const size_t *points, size_t count);
  * @param[out]    found  The brackets, in ascending order of index [BORROWS]. Allocated.
  * @return               How many brackets.
  */
-size_t gram_walk(GramSearch *search, const DecimalPair *height, GramBracket **found);
+embed_word gram_walk(GramSearch *search, const DecimalPair *height, GramBracket **found);
 
 /**
  * @brief Cuts each bracket in half by the Gram index at its midpoint.
@@ -131,6 +131,6 @@ size_t gram_walk(GramSearch *search, const DecimalPair *height, GramBracket **fo
  * @param[in,out] brackets The brackets [BORROWS].
  * @param[in]     count    How many.
  */
-void gram_cut(GramSearch *search, GramBracket *brackets, size_t count);
+void gram_cut(GramSearch *search, GramBracket *brackets, embed_word count);
 
 #endif

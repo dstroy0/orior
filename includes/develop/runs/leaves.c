@@ -53,7 +53,7 @@ static QueryAnswer query_terminal_prompt(const EachPathCfg *args)
         }
         const char *const word_text =
             answer + EMBED_CALL(text_set_table.over, TextSetCfg, .text = answer, .set = " \t");
-        const size_t length = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = word_text, .set = " \t");
+        const embed_word length = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = word_text, .set = " \t");
         if (((length == 1u) && (word_text[0] == 'y')) ||
             ((length == 3u) &&
              (cellul.starts(&(CatenaFinitaCfg){.src = word_text, .other = "yes", .cap = POOL_BYTES}))))
@@ -93,7 +93,7 @@ typedef struct
     const char *b;
     unsigned int b_length;
     unsigned long long count;
-    size_t size_size;
+    embed_word size_size;
     const char *what;
     QueryDiff *diff;
     const unsigned char *before;
@@ -116,7 +116,7 @@ EMBED_INLINE unsigned int query_lines_cut(const LeavesCtx *args)
     while (at < args->size)
     {
         const unsigned char *const newline = (const unsigned char *)memor.chr(
-            &(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = (size_t)(args->size - at)});
+            &(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = (embed_word)(args->size - at)});
         const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - bytes) : args->size;
         unsigned long long cut = end - at;
         // a line read as Rust's `lines` reads it: its `\r` before the `\n` left off
@@ -152,7 +152,7 @@ EMBED_INLINE int query_line_same(const LeavesCtx *args)
 // cell ends with the show of its file: the temporary tier
 EMBED_INLINE void *query_diff_part(const LeavesCtx *args)
 {
-    size_t size = args->size_size;
+    embed_word size = args->size_size;
     return (args->count > 0ULL) ? g_platform_guard->temporary_buf_alloc(args->count * size, g_query_owner) : NULL;
 }
 
@@ -203,7 +203,7 @@ EMBED_INLINE int query_diff_steps(const LeavesCtx *args)
     const int lines_after = (int)args->diff->m;
     const int max = lines_before + lines_after;
     memor.set(&(MemoriaCfg){
-        .dst = args->diff->reach, .val = 0, .bytes = ((2u * (size_t)args->diff->reach_middle) + 1u) * sizeof(int)});
+        .dst = args->diff->reach, .val = 0, .bytes = ((2u * (embed_word)args->diff->reach_middle) + 1u) * sizeof(int)});
     for (int d = 0; (d <= max) && (d <= (int)QUERY_DIFF_EDITS); d += 1)
     {
         for (int k = -d; (args->diff->band != NULL) && (k <= d); k += 1)
@@ -245,7 +245,7 @@ EMBED_INLINE unsigned int query_diff(const LeavesCtx *args)
     {
         return 0u;
     }
-    // a step bounded by QUERY_DIFF_EDITS, whose square is far inside what a size_t counts
+    // a step bounded by QUERY_DIFF_EDITS, whose square is far inside what an embed_word counts
     const unsigned long long traced = ((unsigned long long)steps + 1ULL) * ((unsigned long long)steps + 1ULL);
     args->diff->band =
         EMBED_CALL(query_diff_part, LeavesCtx, .count = traced, .size_size = sizeof(int), .what = "a diff's trace");

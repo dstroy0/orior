@@ -53,12 +53,12 @@ int executables_go_package(const ExecutablesTextOutCtx *args)
         }
         const char *const end = from + length;
         // the white space after `package `, then the word
-        const char *const word_text =
-            from + 8 +
-            cellul.span(&(CatenaFinitaCfg){.src = from + 8, .cap = (size_t)(end - (from + 8)), .other = TEXT_WHITE});
+        const char *const word_text = from + 8 +
+                                      cellul.span(&(CatenaFinitaCfg){
+                                          .src = from + 8, .cap = (embed_word)(end - (from + 8)), .other = TEXT_WHITE});
         const char *const word_past =
             word_text + cellul.span_not(&(CatenaFinitaCfg){
-                            .src = word_text, .cap = (size_t)(end - word_text), .other = TEXT_WHITE});
+                            .src = word_text, .cap = (embed_word)(end - word_text), .other = TEXT_WHITE});
         EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = word_text,
                    .length = (unsigned long long)(word_past - word_text), .out = args->out, .capacity = NAME_MAX_LEN);
         return 1;

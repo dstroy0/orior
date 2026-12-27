@@ -158,7 +158,7 @@ static void arto_sieve_said(int errors, VerbaLinea *line)
 {
     if (mmgr_line_ok(line))
     {
-        const size_t length = mmgr_line_finish(line);
+        const embed_word length = mmgr_line_finish(line);
         platform_terminal_write(errors, line->out, length);
     }
 }
@@ -416,7 +416,7 @@ static NoiseField arto_sieve_cropped(ArtoSieveRun *run)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &run->crop[frame * crop_plane],
                    .src = &field->samples[(frame * plane) + above],
-                   .bytes = (size_t)(crop_plane * sizeof(unsigned short)));
+                   .bytes = (embed_word)(crop_plane * sizeof(unsigned short)));
     }
     return (NoiseField){
         .samples = run->crop, .frames = field->frames, .rows = run->crop_rows, .columns = field->columns};
@@ -625,8 +625,8 @@ static int arto_sieve_points_read(ArtoSieveRun *run, unsigned int at, unsigned l
     {
         return ARTO_READ_EMPTY;
     }
-    NoisePoint *const points = (NoisePoint *)platform_cell_taken(count * sizeof(NoisePoint), ARTO_SIEVE_PLACE,
-                                                                 PLATFORM_TIER_TEMPORARY);
+    NoisePoint *const points =
+        (NoisePoint *)platform_cell_taken(count * sizeof(NoisePoint), ARTO_SIEVE_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long read_count = 0ULL;
     const int read = (points != NULL) &&
                      (clips ? noise_clips_read(&run->field, run->top, points, count, &read_count)
@@ -1039,7 +1039,7 @@ static int arto_sieve_cells(ArtoSieveRun *run, unsigned long long lanes)
     if (ok)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = run->source, .src = field->samples,
-                   .bytes = (size_t)lanes * sizeof(unsigned short));
+                   .bytes = (embed_word)lanes * sizeof(unsigned short));
     }
     return ok;
 }

@@ -421,7 +421,7 @@ int program_main(int count, char **words)
     for (int at = 2; at < count; at += 1)
     {
         PlatformFile *const file = platform_file_open(words[at], "rb");
-        const size_t size = (file != NULL) ? platform_file_read_items(s_image, 1u, sizeof(s_image), file) : 0u;
+        const embed_word size = (file != NULL) ? platform_file_read_items(s_image, 1u, sizeof(s_image), file) : 0u;
         if (file != NULL)
         {
             platform_file_close(file);

@@ -286,7 +286,7 @@ unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args)
         return QRY_MEMBER_UNREAD;
     }
     const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
-    size_t length = 0u;
+    embed_word length = 0u;
     unsigned long long whole = 0ULL;
     int read_any = 0;
     for (;;)
@@ -390,8 +390,8 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
     *args->text = text;
     if (text != NULL)
     {
-        // a size_t counts a file that the system maps whole
-        memor.cpy(&(MemoriaCfg){.dst = text, .src = list, .bytes = (size_t)listed_size});
+        // an embed_word counts a file that the system maps whole
+        memor.cpy(&(MemoriaCfg){.dst = text, .src = list, .bytes = (embed_word)listed_size});
         text[listed_size] = '\0';
         char *line = text;
         while ((*line != '\0') && (objects < QUERY_WORDS_MAX))

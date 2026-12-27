@@ -89,7 +89,7 @@ extern "C"
         unsigned int columns;
         unsigned int *histogram;
         unsigned long long *agreement;
-        size_t agreement_entries;
+        embed_word agreement_entries;
     } PeriodPass;
 
     EMBED_HOST_DEVICE static inline unsigned int period_round(unsigned int half, unsigned int key)

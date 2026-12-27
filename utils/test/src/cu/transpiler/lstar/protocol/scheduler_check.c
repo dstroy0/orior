@@ -85,7 +85,7 @@ static unsigned int check_records_counted(const char *name)
 // The count of the records of `name` in the run, read from its start. A record with an empty blob counts too
 static unsigned int check_named_counted(const char *name)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     unsigned long long at = 0ULL;
     const QryRecord *record = NULL;
     unsigned int counted = 0u;
@@ -113,11 +113,11 @@ static unsigned int check_listed(unsigned int *written, unsigned int room)
     while (listed && (at_line < list_size) && (written_count < room))
     {
         const unsigned char *const line_end = (const unsigned char *)EMBED_CALL(
-            memor.chr, MemoriaCfg, .src = list + at_line, .bytes = (size_t)(list_size - at_line), .val = '\n');
-        const size_t line_length =
-            (line_end != NULL) ? (size_t)(line_end - (list + at_line)) : (size_t)(list_size - at_line);
+            memor.chr, MemoriaCfg, .src = list + at_line, .bytes = (embed_word)(list_size - at_line), .val = '\n');
+        const embed_word line_length =
+            (line_end != NULL) ? (embed_word)(line_end - (list + at_line)) : (embed_word)(list_size - at_line);
         char line[256];
-        const size_t copied = (line_length < (sizeof(line) - 1u)) ? line_length : (sizeof(line) - 1u);
+        const embed_word copied = (line_length < (sizeof(line) - 1u)) ? line_length : (sizeof(line) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = list + at_line, .bytes = copied);
         line[copied] = '\0';
         at_line += (unsigned long long)line_length + 1ULL;
@@ -154,9 +154,8 @@ int program_main(int count, char **words)
     // carrier reads none. The check names a list, and thus the round passes the airlock as a live round does
     const char *const carrier[] = {"dry", "--gated", "gated.txt", NULL};
     check_that(run_channel_open(carrier, 1000000ULL) == 1, "the dry channel opens");
-    RunQuestion *const pool = (RunQuestion *)platform_cell_cleared(CHECK_QUESTIONS, sizeof(RunQuestion),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
+    RunQuestion *const pool = (RunQuestion *)platform_cell_cleared(
+        CHECK_QUESTIONS, sizeof(RunQuestion), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (pool == NULL)
     {
         {
@@ -311,8 +310,8 @@ int program_main(int count, char **words)
         (void)mmgr_line_finish(&buffer_line);
     }
     // each space, reached from the one before it, written as an underscore
-    for (size_t space = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = conference,
-                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
+    for (embed_word space = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = conference,
+                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
          conference[space] != '\0'; space += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &conference[space],
                                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " "))
     {

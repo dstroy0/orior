@@ -16,12 +16,12 @@
 #endif
 
 // the bytes of the line passed to the system, each line's end of a text file as two bytes: 1 where every byte went
-static int platform_file_passed(void *context, const char *bytes, size_t size)
+static int platform_file_passed(void *context, const char *bytes, embed_word size)
 {
     PlatformFile *const file = (PlatformFile *)context;
-    size_t from = 0u;
+    embed_word from = 0u;
     int went = 1;
-    for (size_t at = 0u; went && (file->text != 0) && (at < size); at += 1u)
+    for (embed_word at = 0u; went && (file->text != 0) && (at < size); at += 1u)
     {
         if (bytes[at] == '\n')
         {
@@ -116,7 +116,7 @@ PlatformFile *platform_file_open(const char *path, const char *mode)
     // a + and a b follow the letter in either order, each at most once, and the mode ends after them
     int update = 0;
     int binary = 0;
-    size_t at = (type >= 0) ? 1u : 0u;
+    embed_word at = (type >= 0) ? 1u : 0u;
     while ((type >= 0) && (at < 3u) && ((mode[at] == '+') || (mode[at] == 'b')))
     {
         const int plus = mode[at] == '+';
@@ -214,15 +214,15 @@ VerbaLinea *platform_file_line(PlatformFile *file)
     return (file->through != NULL) ? file->through : &file->line;
 }
 
-size_t platform_file_write_items(const void *bytes, size_t size, size_t count, PlatformFile *file)
+embed_word platform_file_write_items(const void *bytes, embed_word size, embed_word count, PlatformFile *file)
 {
     if ((size == 0u) || (count == 0u))
     {
         return 0u;
     }
-    const size_t total = size * count;
+    const embed_word total = size * count;
     // Explicit cast reads the source as its bytes
-    const size_t taken = mmgr_line_put_n(platform_file_line(file), (const char *)bytes, total);
+    const embed_word taken = mmgr_line_put_n(platform_file_line(file), (const char *)bytes, total);
     if (taken < total)
     {
         file->failed = 1;
@@ -232,7 +232,7 @@ size_t platform_file_write_items(const void *bytes, size_t size, size_t count, P
 
 int platform_file_text_put(const char *text, PlatformFile *file)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (platform_file_write_items(text, 1u, length, file) == length) ? 0 : PLATFORM_FILE_END;
 }
 
@@ -257,7 +257,7 @@ static int platform_file_refilled(PlatformFile *file)
         return 0;
     }
     // Explicit cast takes a count of at max the buffer's bytes
-    const size_t got = (size_t)platform_stream_got(file->handle, file->buffer, sizeof(file->buffer));
+    const embed_word got = (embed_word)platform_stream_got(file->handle, file->buffer, sizeof(file->buffer));
     file->held = got;
     file->taken = 0u;
     file->ended = (got == 0u) ? 1 : 0;
@@ -301,20 +301,20 @@ int platform_file_written_since(PlatformFile *file, unsigned long long mark)
     return (platform_file_failed(file) != 0) ? -1 : (int)(platform_file_mark(file) - mark);
 }
 
-size_t platform_file_read_items(void *out, size_t size, size_t count, PlatformFile *file)
+embed_word platform_file_read_items(void *out, embed_word size, embed_word count, PlatformFile *file)
 {
     if ((size == 0u) || (count == 0u))
     {
         return 0u;
     }
-    const size_t total = size * count;
+    const embed_word total = size * count;
     // Explicit cast writes the destination as its bytes
     char *const into = (char *)out;
-    size_t got = 0u;
+    embed_word got = 0u;
     while ((got < total) && (file->text == 0) && platform_file_refilled(file))
     {
-        const size_t left = file->held - file->taken;
-        const size_t piece = ((total - got) < left) ? (total - got) : left;
+        const embed_word left = file->held - file->taken;
+        const embed_word piece = ((total - got) < left) ? (total - got) : left;
         (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into + got, .src = file->buffer + file->taken, .bytes = piece);
         file->taken += piece;
         got += piece;
@@ -392,7 +392,7 @@ long long platform_file_tell(const PlatformFile *file)
     }
     // what the line holds and has not passed to the system, each line's end of a text file as two bytes
     long long pending = 0LL;
-    for (size_t at = 0u; at < file->line.at; at += 1u)
+    for (embed_word at = 0u; at < file->line.at; at += 1u)
     {
         pending += ((file->text != 0) && (file->buffer[at] == '\n')) ? 2LL : 1LL;
     }
@@ -417,7 +417,7 @@ int platform_file_ended(const PlatformFile *file)
 static const char s_field_spaces[] = " \t\n\v\f\r";
 
 // the whitespace at the start of `text`, as a count of bytes
-static size_t platform_field_spaces(const char *text)
+static embed_word platform_field_spaces(const char *text)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                       .other = s_field_spaces);
@@ -435,7 +435,7 @@ static int platform_field_run(PlatformFields *fields)
     {
         byte = platform_file_char_get(fields->file);
     }
-    size_t length = 0u;
+    embed_word length = 0u;
     while ((byte != PLATFORM_FILE_END) &&
            !EMBED_CALL(cellul.ws, CatenaFinitaCfg, .src = (const char[1]){(char)byte}, .cap = 1u, .at = 0u))
     {
@@ -496,15 +496,15 @@ int platform_fields_file(PlatformFields *fields, PlatformFile *file)
     return 1;
 }
 
-int platform_field_word(PlatformFields *fields, char *word, size_t room)
+int platform_field_word(PlatformFields *fields, char *word, embed_word room)
 {
     const char *const begun = platform_field_next(fields);
     if (begun == NULL)
     {
         return 0;
     }
-    const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = begun, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                     .other = s_field_spaces);
+    const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = begun,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_field_spaces);
     if ((length == 0u) || ((word != NULL) && (length >= room)))
     {
         return 0;
@@ -622,9 +622,9 @@ int platform_field_hex(PlatformFields *fields, unsigned int *value, unsigned int
     {
         return 0;
     }
-    const size_t length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = begun, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                     .other = "0123456789abcdefABCDEF");
-    const size_t taken = (length < digits_most) ? length : digits_most;
+    const embed_word length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = begun, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                         .other = "0123456789abcdefABCDEF");
+    const embed_word taken = (length < digits_most) ? length : digits_most;
     char digits[9];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = begun, .bytes = taken);
     digits[taken] = '\0';
@@ -663,8 +663,8 @@ int platform_field_text(PlatformFields *fields, const char *text)
         want += platform_field_spaces(want);
         while (*want != '\0')
         {
-            const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = want,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_field_spaces);
+            const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = want,
+                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_field_spaces);
             if (!platform_field_run(fields) ||
                 (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fields->run, .cap = PLATFORM_FIELD_BYTES) != length) ||
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = fields->run, .other = want, .bytes = length) != 0))
@@ -678,7 +678,7 @@ int platform_field_text(PlatformFields *fields, const char *text)
     }
     while (*want != '\0')
     {
-        const size_t spaces = platform_field_spaces(want);
+        const embed_word spaces = platform_field_spaces(want);
         if (spaces > 0u)
         {
             // whitespace of the text matches any whitespace, or none
@@ -687,8 +687,8 @@ int platform_field_text(PlatformFields *fields, const char *text)
             continue;
         }
         // the bytes of the text up to its next whitespace match the bytes that come
-        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = want,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_field_spaces);
+        const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = want,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_field_spaces);
         if ((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fields->at, .cap = length) != length) ||
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = fields->at, .other = want, .bytes = length) != 0))
         {

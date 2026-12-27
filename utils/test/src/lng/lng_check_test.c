@@ -99,12 +99,12 @@ static void expect(const char *label, LngNotes *got, const char *const *wanted, 
     unsigned long long size = 0ULL;
     const char *const bytes = lng_notes_bytes(got, &size);
     unsigned int read = 0u;
-    for (size_t at = 0u; at < (size_t)size;)
+    for (embed_word at = 0u; at < (embed_word)size;)
     {
-        const char *const end =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &bytes[at], .bytes = (size_t)size - at, .val = '\n');
+        const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &bytes[at],
+                                                         .bytes = (embed_word)size - at, .val = '\n');
         // each note ends at a line feed inside the text, at or above `at`
-        const size_t length = (end != NULL) ? (size_t)(end - &bytes[at]) : ((size_t)size - at);
+        const embed_word length = (end != NULL) ? (embed_word)(end - &bytes[at]) : ((embed_word)size - at);
         if ((read >= TEST_GOT) || (length >= TEST_LINE_BYTES))
         {
             platform_process_ended(2);
@@ -119,8 +119,8 @@ static void expect(const char *label, LngNotes *got, const char *const *wanted, 
 }
 
 // the `got_count` words at `got` checked against the `count` texts at `wanted`, a failure printed under `label`
-static void expect_words(const char *label, const LngWord *got, unsigned long long got_count,
-                         const char *const *wanted, unsigned int count)
+static void expect_words(const char *label, const LngWord *got, unsigned long long got_count, const char *const *wanted,
+                         unsigned int count)
 {
     if (got_count > TEST_GOT)
     {
@@ -181,9 +181,9 @@ static void operator_cells(VerbaLinea *line, const char *const *operators, unsig
         int marked = 0;
         for (unsigned int one = 0u; one < count; one += 1u)
         {
-            marked = marked || (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_operators[at],
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = operators[one],
-                                           .ci = EMBED_FALSE));
+            marked =
+                marked || (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_operators[at],
+                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = operators[one], .ci = EMBED_FALSE));
         }
         mmgr_line_put(line, (at == 0u) ? "" : "\t");
         mmgr_line_put(line, marked ? "1" : "");
@@ -351,7 +351,8 @@ static void hol_head(void)
 static void asm_head(int arrowed)
 {
     VerbaLinea *const line = line_begun();
-    mmgr_line_put(line, "mnemonic\ttable\tpast\tpresent\tpast left\tpast right\tpresent left\tpresent right\tleft\tright");
+    mmgr_line_put(line,
+                  "mnemonic\ttable\tpast\tpresent\tpast left\tpast right\tpresent left\tpresent right\tleft\tright");
     mmgr_line_put(line, arrowed ? "\tarrow" : "");
     line_ended();
 }

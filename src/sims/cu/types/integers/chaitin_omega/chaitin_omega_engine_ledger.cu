@@ -11,10 +11,10 @@
 // text is the run's or lives as long as the process (omega_text_read). The jobs go in one cell of the temporary tier
 // at the count of the ledger's lines, which `jobs` names. The caller gives it back before the cells that it takes
 // after it. The answer is their count [RETURNS OWNERSHIP]
-size_t omega_engine_ledger_read(const char *path, OmegaEngineJob **jobs)
+embed_word omega_engine_ledger_read(const char *path, OmegaEngineJob **jobs)
 {
     *jobs = NULL;
-    size_t length = 0u;
+    embed_word length = 0u;
     const char *const text = omega_text_read(path, &length);
     if (text == NULL)
     {
@@ -22,9 +22,9 @@ size_t omega_engine_ledger_read(const char *path, OmegaEngineJob **jobs)
     }
     OmegaEngineJob *const read_jobs =
         (OmegaEngineJob *)omega_taken(omega_text_lines(text, length) + 1u, sizeof(OmegaEngineJob), 1);
-    size_t count = 0u;
+    embed_word count = 0u;
     char line[1024];
-    size_t line_at = 0u;
+    embed_word line_at = 0u;
     while (omega_text_line(text, length, &line_at, line, sizeof(line)) != 0)
     {
         OmegaEngineJob job;
@@ -33,7 +33,8 @@ size_t omega_engine_ledger_read(const char *path, OmegaEngineJob **jobs)
         unsigned long long contradictions = 0ULL;
         unsigned long long max[4];
         int read = 0;
-        const size_t written = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word written =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if (written == 0u)
         {
             continue;
@@ -84,7 +85,7 @@ size_t omega_engine_ledger_read(const char *path, OmegaEngineJob **jobs)
                 max[one] = field[10u + one];
             }
         }
-        if ((fields != 14) || ((size_t)read != (written - 1u)) || (job.length > OMEGA_LENGTH_MAX) ||
+        if ((fields != 14) || ((embed_word)read != (written - 1u)) || (job.length > OMEGA_LENGTH_MAX) ||
             ((fate[0] + fate[1] + fate[2] + fate[3] + fate[4] + fate[5]) != job.count))
         {
             continue;
@@ -180,7 +181,7 @@ void omega_engine_settle(const OmegaCounts *counts, OmegaEngineJob *job, const O
 // A cell of `bytes` on the temporary tier of the device for the buffer `name`, kept in the list `cells`, which gives
 // it back. 1, or 0 where the list is full or the pool cannot meet the cell. The call then clears the error of the
 // failed take
-int omega_buffer_room(OmegaBuffer *buffers, TesseraJobCells *cells, OmegaBufferName name, size_t bytes)
+int omega_buffer_room(OmegaBuffer *buffers, TesseraJobCells *cells, OmegaBufferName name, embed_word bytes)
 {
     buffers[name].data = NULL;
     buffers[name].bytes = 0u;
@@ -201,18 +202,18 @@ static const OmegaBufferName s_retained_buffers[OMEGA_LIVE_PARTS] = {
     OMEGA_BUFFER_RETAINED_ENDS};
 
 // the bytes of each of the four parts of the live terms at `extent`
-void omega_extent_bytes(const OmegaPoolExtent *extent, size_t bytes[OMEGA_LIVE_PARTS])
+void omega_extent_bytes(const OmegaPoolExtent *extent, embed_word bytes[OMEGA_LIVE_PARTS])
 {
-    bytes[0] = (size_t)extent->live * sizeof(OmegaTerm);
-    bytes[1] = (size_t)extent->tokens * sizeof(OmegaToken);
-    bytes[2] = (size_t)extent->stored * sizeof(OmegaToken);
-    bytes[3] = (size_t)extent->ends * sizeof(unsigned long long);
+    bytes[0] = (embed_word)extent->live * sizeof(OmegaTerm);
+    bytes[1] = (embed_word)extent->tokens * sizeof(OmegaToken);
+    bytes[2] = (embed_word)extent->stored * sizeof(OmegaToken);
+    bytes[3] = (embed_word)extent->ends * sizeof(unsigned long long);
 }
 
 // Each movable cell of the live terms grown to hold `bytes` of its part. A round calls it after it copied the cells
 // out, and so the bytes of a cell that grows are not kept. The old cell goes back first. 1, or 0 where the pool
 // cannot meet a cell. That cell then holds no bytes, and a later call takes it again
-int omega_live_room(OmegaLive *live, const size_t bytes[OMEGA_LIVE_PARTS])
+int omega_live_room(OmegaLive *live, const embed_word bytes[OMEGA_LIVE_PARTS])
 {
     for (unsigned int part = 0u; part < OMEGA_LIVE_PARTS; part += 1u)
     {
@@ -240,7 +241,7 @@ int omega_live_room(OmegaLive *live, const size_t bytes[OMEGA_LIVE_PARTS])
 int omega_live_copied_out(SimResults *results, const OmegaLive *live, OmegaBuffer *buffers,
                           const OmegaPoolExtent *extent)
 {
-    size_t bytes[OMEGA_LIVE_PARTS];
+    embed_word bytes[OMEGA_LIVE_PARTS];
     omega_extent_bytes(extent, bytes);
     int ok = 1;
     for (unsigned int part = 0u; (ok != 0) && (part < OMEGA_LIVE_PARTS); part += 1u)
@@ -258,7 +259,7 @@ int omega_live_copied_out(SimResults *results, const OmegaLive *live, OmegaBuffe
 int omega_live_copied_in(SimResults *results, const OmegaLive *live, OmegaBuffer *buffers,
                          const OmegaPoolExtent *retained)
 {
-    size_t bytes[OMEGA_LIVE_PARTS];
+    embed_word bytes[OMEGA_LIVE_PARTS];
     omega_extent_bytes(retained, bytes);
     int ok = 1;
     for (unsigned int part = 0u; (ok != 0) && (part < OMEGA_LIVE_PARTS); part += 1u)
@@ -314,10 +315,10 @@ static int omega_pool_job_sized(SimResults *results, OmegaBuffer *buffers, Tesse
                                 const OmegaEngineJob *job, unsigned long long *total)
 {
     const unsigned long long count = job->count;
-    const size_t word = sizeof(unsigned long long);
+    const embed_word word = sizeof(unsigned long long);
     *total = 0ULL;
-    if (!omega_buffer_room(buffers, cells, OMEGA_BUFFER_OUT_SIZES, (size_t)count * word) ||
-        !omega_buffer_room(buffers, cells, OMEGA_BUFFER_OUT_BASES, (size_t)count * word))
+    if (!omega_buffer_room(buffers, cells, OMEGA_BUFFER_OUT_SIZES, (embed_word)count * word) ||
+        !omega_buffer_room(buffers, cells, OMEGA_BUFFER_OUT_BASES, (embed_word)count * word))
     {
         return 2;
     }
@@ -342,9 +343,9 @@ int omega_pool_job_tokens(SimResults *results, OmegaBuffer *buffers, const Omega
     return sized;
 }
 
-// A job's terms unranked on the device after the pool's live terms, into the cells of the round, which the round took
-// at the extent with the job. 1 where admitted, 2 where the pool cannot meet the cells of the sizes, and 0 where the
-// device errored
+// A job's terms unranked on the device after the pool's live terms. They go into the cells of the round, which the
+// round took at the extent with the job. 1 where admitted, 2 where the pool cannot meet the cells of the sizes, and 0
+// where the device errored
 int omega_pool_insert_job(SimResults *results, OmegaBuffer *buffers, const OmegaEngineJob *job, unsigned int job_at,
                           OmegaPoolExtent *extent)
 {
@@ -380,13 +381,13 @@ int omega_pool_insert_job(SimResults *results, OmegaBuffer *buffers, const Omega
 // retained. Also its settled record and its twelve sizes and bases
 #define OMEGA_ENGINE_TERM_BYTES ((3u * sizeof(OmegaTerm)) + sizeof(OmegaSettled) + (12u * sizeof(unsigned long long)))
 
-// A token's bytes across a round's buffers: its token, its watcher's copy and a spine end, each three times (24 each),
-// in their movable cells, in the copy of the round and as retained. Also its two frames (2), its record and its plan
-// (8 each at max), and its index pair (8). Also its reduct and the reduct's spine end (8 each): 114, rounded up to 128
+// A token's bytes across a round's buffers. Its token, its watcher's copy and a spine end take 24 each. They are in
+// their movable cells, in the copy of the round and as retained. Also its two frames (2), its record and its plan (8
+// each at max), and its index pair (8). Also its reduct and the reduct's spine end (8 each): 114, rounded up to 128
 #define OMEGA_ENGINE_TOKEN_BYTES 128ULL
 
-// The cells that the engine holds at once at max: each buffer on the temporary tier, the four movable cells of the
-// live terms, and the cell of a scan
+// The cells that the engine holds at once at max. They are each buffer on the temporary tier, the four movable cells of
+// the live terms, and the cell of a scan
 #define OMEGA_ENGINE_CELLS ((unsigned long long)OMEGA_BUFFERS + OMEGA_LIVE_PARTS + 1ULL)
 
 // The bytes a run on the engine declares to tessera. They are its first round's admitted terms, each at the max tokens

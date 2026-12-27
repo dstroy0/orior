@@ -40,7 +40,7 @@ int kernel_accept(int socket, void *address, kernel_socklen *length)
     // Explicit casts carry the words of the call as the words of the instruction
     const long answer = linux_call4(LINUX_CALL_ACCEPT4, (long)socket, (long)address, (long)length, 0L);
     linux_written(answer, length, sizeof(*length));
-    linux_written(answer, address, (length != NULL) ? (size_t)*length : 0u);
+    linux_written(answer, address, (length != NULL) ? (embed_word)*length : 0u);
     return linux_answered_int(answer);
 }
 
@@ -50,19 +50,19 @@ int kernel_connect(int socket, const void *address, kernel_socklen length)
     return linux_answered_int(linux_call3(LINUX_CALL_CONNECT, (long)socket, (long)address, (long)length));
 }
 
-kernel_ssize kernel_send(int socket, const void *bytes, size_t count, int flags)
+kernel_ssize kernel_send(int socket, const void *bytes, embed_word count, int flags)
 {
     linux_passed();
     // Explicit casts carry the words of the call as the words of the instruction
     return linux_answered(linux_call6(LINUX_CALL_SENDTO, (long)socket, (long)bytes, (long)count, (long)flags, 0L, 0L));
 }
 
-kernel_ssize kernel_recv(int socket, void *bytes, size_t count, int flags)
+kernel_ssize kernel_recv(int socket, void *bytes, embed_word count, int flags)
 {
     // Explicit casts carry the words of the call as the words of the instruction
     const long answer = linux_call6(LINUX_CALL_RECVFROM, (long)socket, (long)bytes, (long)count, (long)flags, 0L, 0L);
     // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
-    linux_written(answer, bytes, (size_t)answer);
+    linux_written(answer, bytes, (embed_word)answer);
     linux_taken(answer);
     return linux_answered(answer);
 }
@@ -85,7 +85,7 @@ int kernel_getsockopt(int socket, int level, int name, void *value, kernel_sockl
     const long answer =
         linux_call5(LINUX_CALL_GETSOCKOPT, (long)socket, (long)level, (long)name, (long)value, (long)length);
     linux_written(answer, length, sizeof(*length));
-    linux_written(answer, value, (size_t)*length);
+    linux_written(answer, value, (embed_word)*length);
     return linux_answered_int(answer);
 }
 
@@ -94,7 +94,7 @@ int kernel_getsockname(int socket, void *address, kernel_socklen *length)
     // Explicit casts carry the words of the call as the words of the instruction
     const long answer = linux_call3(LINUX_CALL_GETSOCKNAME, (long)socket, (long)address, (long)length);
     linux_written(answer, length, sizeof(*length));
-    linux_written(answer, address, (size_t)*length);
+    linux_written(answer, address, (embed_word)*length);
     return linux_answered_int(answer);
 }
 
@@ -104,16 +104,16 @@ typedef struct
     void *name;
     unsigned int name_length;
     KernelPiece *pieces;
-    size_t piece_count;
+    embed_word piece_count;
     void *control;
-    size_t control_length;
+    embed_word control_length;
     int flags;
 } LinuxMessage;
 
 // the head of one part of the control of a message, its data after it, as cmsghdr lays it on Linux
 typedef struct
 {
-    size_t length;
+    embed_word length;
     int level;
     int kind;
 } LinuxControlHead;
@@ -123,9 +123,9 @@ typedef struct
 
 // the bytes of a part of the control with `bytes` of data, its head among them, and its room to the next part
 #define LINUX_CONTROL_LENGTH(bytes_) (sizeof(LinuxControlHead) + (bytes_))
-#define LINUX_CONTROL_SPACE(bytes_) ((sizeof(LinuxControlHead) + (bytes_) + 7u) & ~(size_t)7u)
+#define LINUX_CONTROL_SPACE(bytes_) ((sizeof(LinuxControlHead) + (bytes_) + 7u) & ~(embed_word)7u)
 
-kernel_ssize kernel_send_descriptors(int socket, const void *bytes, size_t count, const int *descriptors,
+kernel_ssize kernel_send_descriptors(int socket, const void *bytes, embed_word count, const int *descriptors,
                                      unsigned int descriptor_count, int flags)
 {
     if (descriptor_count > LINUX_DESCRIPTORS_CARRIED)
@@ -160,8 +160,8 @@ kernel_ssize kernel_send_descriptors(int socket, const void *bytes, size_t count
     return linux_answered(answer);
 }
 
-kernel_ssize kernel_receive_descriptors(int socket, void *bytes, size_t count, int *descriptors, unsigned int capacity,
-                                        unsigned int *received)
+kernel_ssize kernel_receive_descriptors(int socket, void *bytes, embed_word count, int *descriptors,
+                                        unsigned int capacity, unsigned int *received)
 {
     embed_u64 control[(LINUX_CONTROL_SPACE(sizeof(int) * LINUX_DESCRIPTORS_CARRIED) + 7u) / 8u];
     KernelPiece piece = {bytes, count};
@@ -177,7 +177,7 @@ kernel_ssize kernel_receive_descriptors(int socket, void *bytes, size_t count, i
         answer = linux_call3(LINUX_CALL_RECVMSG, (long)socket, (long)&message, (long)KERNEL_MSG_CMSG_CLOEXEC);
     }
     // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
-    linux_written(answer, bytes, (size_t)answer);
+    linux_written(answer, bytes, (embed_word)answer);
     linux_written(answer, control, message.control_length);
     linux_taken(answer);
     *received = 0u;
@@ -186,7 +186,7 @@ kernel_ssize kernel_receive_descriptors(int socket, void *bytes, size_t count, i
         return -1;
     }
     // each part of the control that holds rights, its descriptors taken to the capacity and the rest closed
-    size_t at = 0u;
+    embed_word at = 0u;
     while ((at + sizeof(LinuxControlHead)) <= message.control_length)
     {
         // Explicit casts read the part of the control at its place in the words
@@ -197,9 +197,9 @@ kernel_ssize kernel_receive_descriptors(int socket, void *bytes, size_t count, i
         }
         if ((head->level == KERNEL_SOL_SOCKET) && (head->kind == KERNEL_SCM_RIGHTS))
         {
-            const size_t carried = (head->length - sizeof(LinuxControlHead)) / sizeof(int);
+            const embed_word carried = (head->length - sizeof(LinuxControlHead)) / sizeof(int);
             const int *const fds = (const int *)(const void *)(head + 1);
-            for (size_t one = 0u; one < carried; one += 1u)
+            for (embed_word one = 0u; one < carried; one += 1u)
             {
                 if (*received < capacity)
                 {

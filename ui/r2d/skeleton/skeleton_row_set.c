@@ -230,5 +230,5 @@ int r2d_skeleton_row_set_same(const R2dSkeletonRowSetCfg *args)
     return (one->count == other->count) && (one->drawn == other->drawn) && (one->sprung == other->sprung) &&
            (one->ordered == other->ordered) &&
            ((one->count == 0u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->ids, .other = other->ids,
-                                              .bytes = (size_t)one->count * sizeof(one->ids[0])) == 0));
+                                              .bytes = (embed_word)one->count * sizeof(one->ids[0])) == 0));
 }

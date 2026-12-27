@@ -31,7 +31,7 @@
 
 // The number after the new name and a `_` in the name `own`, 0 where it has none. `letters` is the length of the new
 // name. A number past `most` does not count
-unsigned long long game_rename_number(const char *own, const char *name, size_t letters, unsigned int most)
+unsigned long long game_rename_number(const char *own, const char *name, embed_word letters, unsigned int most)
 {
     if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = own, .other = name, .bytes = (embed_word)letters) != 0) ||
         (own[letters] != '_'))

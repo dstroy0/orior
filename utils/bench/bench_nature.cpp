@@ -49,7 +49,7 @@ namespace
 const unsigned LAG_LIMIT = 4096u;
 
 /** @brief Bytes read from each corpus. */
-const size_t SAMPLE_CAP = 2000000u;
+const embed_word SAMPLE_CAP = 2000000u;
 
 /**
  * @brief Collision entropy shortfall of a 256-bin distribution, in bits below flat.
@@ -165,7 +165,7 @@ enum Removal
  *       the purpose, and not an objection. The test asks whether the digest behaves as though it
  *       had, in either language.
  */
-size_t digest_stream(unsigned char *out, size_t length, Removal removal, unsigned rounds, unsigned word)
+embed_word digest_stream(unsigned char *out, embed_word length, Removal removal, unsigned rounds, unsigned word)
 {
     const embed_u8 header[BITCOIN_HEADER_BYTES] = {
         0x01, 0x00, 0x00, 0x00, 0x81, 0xcd, 0x02, 0xab, 0x7e, 0x56, 0x9e, 0x8b, 0xcd, 0x93, 0x17, 0xe2,
@@ -185,7 +185,7 @@ size_t digest_stream(unsigned char *out, size_t length, Removal removal, unsigne
                             ((embed_u32)header[74] << 8) | (embed_u32)header[75];
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = length, .val = 0);
-    for (size_t nonce = 0u; nonce < length; nonce += 1u)
+    for (embed_word nonce = 0u; nonce < length; nonce += 1u)
     {
         embed_u32 block[SHA256_BLOCK_WORDS];
         Sha256State first = midstate;
@@ -262,7 +262,7 @@ struct Reading
 struct LagShares
 {
     const unsigned char *seats; /**< The corpus bytes [BORROWS]. */
-    size_t length;              /**< How many bytes to use. */
+    embed_word length;          /**< How many bytes to use. */
     double xor_baseline;        /**< The shortfall of the marginal under xor. */
     double add_baseline;        /**< The shortfall of the marginal under the difference. */
     double *by_xor;             /**< The grip of xor at each lag [BORROWS]. */
@@ -278,11 +278,11 @@ struct LagShares
  * @param[in] workers How many threads.
  * @return            Best grip and where it sat, per language.
  */
-Reading sweep(const unsigned char *seats, size_t length, unsigned workers)
+Reading sweep(const unsigned char *seats, embed_word length, unsigned workers)
 {
     embed_u64 marginal[256];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         marginal[seats[at]] += 1u;
     }
@@ -299,10 +299,10 @@ Reading sweep(const unsigned char *seats, size_t length, unsigned workers)
         [](void *context, unsigned slice) {
             const LagShares *const lag_shares = (const LagShares *)context;
             const unsigned char *const seats = lag_shares->seats;
-            const size_t length = lag_shares->length;
+            const embed_word length = lag_shares->length;
             for (unsigned lag = 1u + slice; lag <= LAG_LIMIT; lag += lag_shares->hands)
             {
-                if ((size_t)lag >= length)
+                if ((embed_word)lag >= length)
                 {
                     break;
                 }
@@ -311,8 +311,8 @@ Reading sweep(const unsigned char *seats, size_t length, unsigned workers)
                 EMBED_CALL(memor.set, MemoriaCfg, .dst = xor_counts, .bytes = sizeof(xor_counts), .val = 0);
                 EMBED_CALL(memor.set, MemoriaCfg, .dst = add_counts, .bytes = sizeof(add_counts), .val = 0);
 
-                const size_t pairs = length - lag;
-                for (size_t at = 0u; at < pairs; at += 1u)
+                const embed_word pairs = length - lag;
+                for (embed_word at = 0u; at < pairs; at += 1u)
                 {
                     xor_counts[seats[at] ^ seats[at + lag]] += 1u;
                     add_counts[(unsigned char)(seats[at] - seats[at + lag])] += 1u;
@@ -342,9 +342,9 @@ Reading sweep(const unsigned char *seats, size_t length, unsigned workers)
 }
 
 /** @brief Builds a sequence one language reads exactly and the other cannot. */
-size_t built_control(unsigned char *out, int additive, size_t length, unsigned period)
+embed_word built_control(unsigned char *out, int additive, embed_word length, unsigned period)
 {
-    size_t made = 0u;
+    embed_word made = 0u;
 
     unsigned char block[64];
     embed_u32 state = 20260908u;
@@ -468,12 +468,12 @@ int program_main(int argc, char **argv)
         for (int which = 0; which < 2; which += 1)
         {
             unsigned char *const body = g_stream;
-            const size_t body_size = built_control(body, which, 400000u, 8u);
+            const embed_word body_size = built_control(body, which, 400000u, 8u);
             // A corpus-like alphabet as well as the built one. The two differ in the relevant
             // way: sixteen byte values against 256.
             if (which == 1)
             {
-                for (size_t at = 0u; at < body_size; at += 1u)
+                for (embed_word at = 0u; at < body_size; at += 1u)
                 {
                     body[at] = (unsigned char)('a' + (body[at] % 26u));
                 }
@@ -481,7 +481,7 @@ int program_main(int argc, char **argv)
 
             embed_u64 marginal[256];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
-            for (size_t at = 0u; at < body_size; at += 1u)
+            for (embed_word at = 0u; at < body_size; at += 1u)
             {
                 marginal[body[at]] += 1u;
             }
@@ -496,13 +496,13 @@ int program_main(int argc, char **argv)
             for (unsigned draw = 0u; draw < draws; draw += 1u)
             {
                 unsigned char *const mixed = g_mixed;
-                const size_t mixed_size = body_size;
+                const embed_word mixed_size = body_size;
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mixed, .src = body, .bytes = body_size);
                 embed_u32 state = 20260908u + (draw * 7919u);
-                for (size_t at = mixed_size - 1u; at > 0u; at -= 1u)
+                for (embed_word at = mixed_size - 1u; at > 0u; at -= 1u)
                 {
                     state = (state * 1103515245u) + 12345u;
-                    const size_t swap = (size_t)((state >> 8) % (embed_u32)(at + 1u));
+                    const embed_word swap = (embed_word)((state >> 8) % (embed_u32)(at + 1u));
                     const unsigned char retain = mixed[at];
                     mixed[at] = mixed[swap];
                     mixed[swap] = retain;
@@ -512,8 +512,8 @@ int program_main(int argc, char **argv)
                 embed_u64 add_counts[256];
                 EMBED_CALL(memor.set, MemoriaCfg, .dst = xor_counts, .bytes = sizeof(xor_counts), .val = 0);
                 EMBED_CALL(memor.set, MemoriaCfg, .dst = add_counts, .bytes = sizeof(add_counts), .val = 0);
-                const size_t pairs = mixed_size - 1u;
-                for (size_t at = 0u; at < pairs; at += 1u)
+                const embed_word pairs = mixed_size - 1u;
+                for (embed_word at = 0u; at < pairs; at += 1u)
                 {
                     xor_counts[mixed[at] ^ mixed[at + 1u]] += 1u;
                     add_counts[(unsigned char)(mixed[at] - mixed[at + 1u])] += 1u;
@@ -581,11 +581,11 @@ int program_main(int argc, char **argv)
     {
         const unsigned designed = 8u;
         unsigned char *const made = g_stream;
-        const size_t made_size = built_control(made, additive, SAMPLE_CAP, designed);
+        const embed_word made_size = built_control(made, additive, SAMPLE_CAP, designed);
 
         embed_u64 marginal[256];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
-        for (size_t at = 0u; at < made_size; at += 1u)
+        for (embed_word at = 0u; at < made_size; at += 1u)
         {
             marginal[made[at]] += 1u;
         }
@@ -594,8 +594,8 @@ int program_main(int argc, char **argv)
         embed_u64 add_counts[256];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = xor_counts, .bytes = sizeof(xor_counts), .val = 0);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = add_counts, .bytes = sizeof(add_counts), .val = 0);
-        const size_t pairs = made_size - designed;
-        for (size_t at = 0u; at < pairs; at += 1u)
+        const embed_word pairs = made_size - designed;
+        for (embed_word at = 0u; at < pairs; at += 1u)
         {
             xor_counts[made[at] ^ made[at + designed]] += 1u;
             add_counts[(unsigned char)(made[at] - made[at + designed])] += 1u;
@@ -632,7 +632,7 @@ int program_main(int argc, char **argv)
 
         for (unsigned which = 0u; which < 3u; which += 1u)
         {
-            const size_t stream_size = digest_stream(g_stream, SAMPLE_CAP, removals[which], 64u, 7u);
+            const embed_word stream_size = digest_stream(g_stream, SAMPLE_CAP, removals[which], 64u, 7u);
             const Reading found = sweep(g_stream, stream_size, workers);
             mmgr_line_put(platform_line_out(), "  ");
             mmgr_line_put_columns(platform_line_out(), names[which], 34u);
@@ -665,7 +665,7 @@ int program_main(int argc, char **argv)
             unsigned best_word = 0u;
             for (unsigned word = 0u; word < 8u; word += 1u)
             {
-                const size_t stream_size = digest_stream(g_stream, SAMPLE_CAP, REMOVAL_NONE, rounds, word);
+                const embed_word stream_size = digest_stream(g_stream, SAMPLE_CAP, REMOVAL_NONE, rounds, word);
                 const Reading found = sweep(g_stream, stream_size, workers);
                 if ((found.best_xor > best.best_xor) || (found.best_add > best.best_add))
                 {
@@ -711,12 +711,12 @@ int program_main(int argc, char **argv)
         }
 
         unsigned char *const mixed = g_mixed;
-        const size_t mixed_size = digest_stream(mixed, SAMPLE_CAP, REMOVAL_NONE, 64u, 7u);
+        const embed_word mixed_size = digest_stream(mixed, SAMPLE_CAP, REMOVAL_NONE, 64u, 7u);
         embed_u32 state = 20260908u;
-        for (size_t at = mixed_size - 1u; at > 0u; at -= 1u)
+        for (embed_word at = mixed_size - 1u; at > 0u; at -= 1u)
         {
             state = (state * 1103515245u) + 12345u;
-            const size_t swap = (size_t)((state >> 8) % (embed_u32)(at + 1u));
+            const embed_word swap = (embed_word)((state >> 8) % (embed_u32)(at + 1u));
             const unsigned char retain = mixed[at];
             mixed[at] = mixed[swap];
             mixed[swap] = retain;
@@ -745,7 +745,7 @@ int program_main(int argc, char **argv)
             continue;
         }
         unsigned char *const body = g_stream;
-        const size_t read = platform_file_read_items(body, 1u, SAMPLE_CAP, handle);
+        const embed_word read = platform_file_read_items(body, 1u, SAMPLE_CAP, handle);
         platform_file_close(handle);
         if (read < 100000u)
         {
@@ -754,16 +754,16 @@ int program_main(int argc, char **argv)
 
         // the name of the file past its last folder, and before its last dot, 34 characters at most
         const char *label = argv[at];
-        const size_t named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = label, .cap = ~(size_t)0);
+        const embed_word named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = label, .cap = ~(embed_word)0);
         const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = label, .cap = named, .byte = '/');
         const char *const backslash =
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = label, .cap = named, .byte = '\\');
         const char *const folder =
             ((slash != nullptr) && ((backslash == nullptr) || (slash > backslash))) ? slash : backslash;
         label = (folder != nullptr) ? folder + 1u : label;
-        const size_t rest = named - (size_t)(label - argv[at]);
+        const embed_word rest = named - (embed_word)(label - argv[at]);
         const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = label, .cap = rest, .byte = '.');
-        const size_t retained = (dot != nullptr) ? (size_t)(dot - label) : rest;
+        const embed_word retained = (dot != nullptr) ? (embed_word)(dot - label) : rest;
         const int shown = (int)((retained < 34u) ? retained : 34u);
 
         const Reading found = sweep(body, read, workers);
@@ -771,7 +771,7 @@ int program_main(int argc, char **argv)
         {
             char piece_1[64];
             VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
-            mmgr_line_put_max(&piece_1_line, label, (size_t)(shown));
+            mmgr_line_put_max(&piece_1_line, label, (embed_word)(shown));
             (void)mmgr_line_finish(&piece_1_line);
             mmgr_line_put_columns(platform_line_out(), piece_1, 34u);
         }

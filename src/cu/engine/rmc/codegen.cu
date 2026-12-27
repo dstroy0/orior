@@ -5,8 +5,8 @@
 #include "../../../../includes/platform/platform_device.h"
 #include "codegen_device_internal.h"
 
-#include "../../../../includes/file_defs/krs/ruleset_reader.h"
 #include "../../../../includes/base/error_frame/error_note.h"
+#include "../../../../includes/file_defs/krs/ruleset_reader.h"
 #include "memoria_operor/memoria_operor.h"
 
 int layout_same(const EngineRecordLayout *left, const EngineRecordLayout *right)
@@ -19,10 +19,10 @@ int layout_same(const EngineRecordLayout *left, const EngineRecordLayout *right)
         same = same && (left->in_limbs[member] == right->in_limbs[member]);
     }
     same = same && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->step_table, .other = right->step_table,
-                               .bytes = (size_t)left->steps * sizeof(DeviceRecordStep)) == 0);
+                               .bytes = (embed_word)left->steps * sizeof(DeviceRecordStep)) == 0);
     return same && ((left->table_word_count == 0ULL) ||
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->table_values, .other = right->table_values,
-                                .bytes = (size_t)left->table_word_count * sizeof(unsigned int)) == 0));
+                                .bytes = (embed_word)left->table_word_count * sizeof(unsigned int)) == 0));
 }
 
 int layout_device_agrees(const LayoutRequest *request, EngineRecordLayout *layout, int report)

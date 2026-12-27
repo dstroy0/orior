@@ -105,7 +105,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-
 #define OUTPUT_TEST_WORDS 1024u
 
 #define OUTPUT_TEST_TEXT 65536u
@@ -115,7 +114,8 @@
 
 // the test links no engine_*.cu: the engine's sample path, restated as cu/engine/engine_files.cu's engine_sample_path
 // writes it. A change to that format must go here too
-extern "C" int engine_sample_path(char *out, size_t capacity, const char *set, const char *sample, const char *suffix)
+extern "C" int engine_sample_path(char *out, embed_word capacity, const char *set, const char *sample,
+                                  const char *suffix)
 {
     VerbaLinea formed_line_1 = mmgr_line_over(out, capacity);
     mmgr_line_put(&formed_line_1, set);
@@ -127,7 +127,7 @@ extern "C" int engine_sample_path(char *out, size_t capacity, const char *set, c
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
     // the code compares a non-negative length whole against the capacity
-    return (written > 0) && ((size_t)written < capacity);
+    return (written > 0) && ((embed_word)written < capacity);
 }
 
 typedef struct
@@ -167,7 +167,7 @@ static void output_test_put(OutputTestWords *words, unsigned int word)
     words->count += 1u;
 }
 
-static int output_test_path(char *path, size_t capacity, const char *set, const char *name)
+static int output_test_path(char *path, embed_word capacity, const char *set, const char *name)
 {
     VerbaLinea formed_line_2 = mmgr_line_over(path, capacity);
     mmgr_line_put(&formed_line_2, set);
@@ -176,7 +176,7 @@ static int output_test_path(char *path, size_t capacity, const char *set, const 
     (void)mmgr_line_finish(&formed_line_2);
     const int written = (int)formed_line_2.at;
     // the code compares a non-negative length whole against the capacity
-    return (written > 0) && ((size_t)written < capacity);
+    return (written > 0) && ((embed_word)written < capacity);
 }
 
 static int output_test_directory(const char *set, const char *sample)
@@ -442,9 +442,9 @@ static int output_test_fork(const char *set, const char *sample)
 
 // CRC-64/XZ a bit at a time from its reflected polynomial, over `count` bytes, carried on from `crc`. This restates it
 // apart from the table of cu/includes/codecs/crc/crc.h
-static unsigned long long output_test_crc_bytes(unsigned long long crc, const unsigned char *bytes, size_t count)
+static unsigned long long output_test_crc_bytes(unsigned long long crc, const unsigned char *bytes, embed_word count)
 {
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         crc ^= bytes[at];
         for (unsigned int bit = 0u; bit < 8u; bit += 1u)
@@ -461,7 +461,7 @@ static unsigned long long output_test_file_crc(const char *path, int *read)
     PlatformFile *const file = platform_file_open(path, "rb");
     unsigned char chunk[4096];
     unsigned long long crc = ~0ULL;
-    size_t got = 0u;
+    embed_word got = 0u;
     do
     {
         got = (file != NULL) ? platform_file_read_items(chunk, 1u, sizeof(chunk), file) : 0u;
@@ -794,8 +794,8 @@ static char *output_test_text(const char *path)
     PlatformFile *const file = platform_file_open(path, "rb");
     // The text lasts past this call until the caller gives it back. No call below the caller holds that life: the
     // persistent tier
-    char *const text = (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner,
-                                                   PLATFORM_TIER_PERSISTENT);
+    char *const text =
+        (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if ((file == NULL) || (text == NULL))
     {
         if (file != NULL)
@@ -805,7 +805,7 @@ static char *output_test_text(const char *path)
         platform_cell_released(text, platform_place_g_program_owner);
         return NULL;
     }
-    const size_t read = platform_file_read_items(text, 1u, OUTPUT_TEST_TEXT - 1u, file);
+    const embed_word read = platform_file_read_items(text, 1u, OUTPUT_TEST_TEXT - 1u, file);
     const int ended = (platform_file_ended(file) != 0);
     platform_file_close(file);
     text[read] = '\0';
@@ -841,7 +841,7 @@ static int output_test_open(const char *set, const char *stem, OutputTestFiles *
         mmgr_line_put(&formed_line_3, suffixes[at]);
         (void)mmgr_line_finish(&formed_line_3);
         const int named = (int)formed_line_3.at;
-        ok = (named > 0) && ((size_t)named < sizeof(name)) &&
+        ok = (named > 0) && ((embed_word)named < sizeof(name)) &&
              output_test_path(paths[at], ENGINE_PATH_CAPACITY, set, name);
         files->files[at] = ok ? platform_file_open(paths[at], "wb") : NULL;
         ok = files->files[at] != NULL;
@@ -937,7 +937,7 @@ typedef struct
 } OutputTestLine;
 
 // the counts as the set writes them: the header, a line for each of the three samples, and then `tail`
-static int output_test_counts(char *expected, size_t capacity, const OutputTestLine lines[3], const char *tail)
+static int output_test_counts(char *expected, embed_word capacity, const OutputTestLine lines[3], const char *tail)
 {
     VerbaLinea formed_line_4 = mmgr_line_over(expected, capacity);
     mmgr_line_put(&formed_line_4, "  ");
@@ -954,8 +954,8 @@ static int output_test_counts(char *expected, size_t capacity, const OutputTestL
     (void)mmgr_line_finish(&formed_line_4);
     int written = (int)formed_line_4.at;
     // the code compares a non-negative length whole against the capacity left
-    int ok = (written > 0) && ((size_t)written < capacity);
-    size_t used = ok ? (size_t)written : 0u;
+    int ok = (written > 0) && ((embed_word)written < capacity);
+    embed_word used = ok ? (embed_word)written : 0u;
     for (unsigned int line = 0u; ok && (line < 3u); line += 1u)
     {
         VerbaLinea formed_line_5 = mmgr_line_over(&expected[used], capacity - used);
@@ -972,19 +972,19 @@ static int output_test_counts(char *expected, size_t capacity, const OutputTestL
         mmgr_line_put(&formed_line_5, "\n");
         (void)mmgr_line_finish(&formed_line_5);
         written = (int)formed_line_5.at;
-        ok = (written > 0) && ((size_t)written < (capacity - used));
-        used += ok ? (size_t)written : 0u;
+        ok = (written > 0) && ((embed_word)written < (capacity - used));
+        used += ok ? (embed_word)written : 0u;
     }
     VerbaLinea formed_line_6;
     written = ok ? (formed_line_6 = mmgr_line_over(&expected[used], capacity - used),
                     mmgr_line_put(&formed_line_6, tail), (void)mmgr_line_finish(&formed_line_6), (int)formed_line_6.at)
                  : 0;
-    return ok && (written > 0) && ((size_t)written < (capacity - used));
+    return ok && (written > 0) && ((embed_word)written < (capacity - used));
 }
 
 // the counts, worked by hand. The chain's ends are B and C at frame 0, and A and D at frame 1, with B and D predicted
 // outside. Its starts are D at frame 1, and E and F at frame 3
-static int output_test_report(char *expected, size_t capacity)
+static int output_test_report(char *expected, embed_word capacity)
 {
     const OutputTestLine lines[3] = {{"chain", 4ULL, 7ULL, 1ULL, "4 (2; 2), 3 (2); satisfied on 3 of 3 frame pairs"},
                                      {"empty", 0ULL, 0ULL, 0ULL, "0 (0; 0), 0 (0); satisfied on 0 of 0 frame pairs"},
@@ -1029,7 +1029,7 @@ static const char OUTPUT_TEST_DIVIDED_SUBMISSION[] = OUTPUT_SUBMISSION_HEADER "0
 // the divided set's counts, worked by hand. The chain's A divides at frame 0, and takes D, which started. D no longer
 // starts. second's P divides, and takes R from Q, which now ends. The counts hold the division of each .divide and its
 // move
-static int output_test_divided_report(char *expected, size_t capacity)
+static int output_test_divided_report(char *expected, embed_word capacity)
 {
     const OutputTestLine lines[3] = {
         {"chain", 4ULL, 7ULL, 2ULL,
@@ -1070,7 +1070,7 @@ static const char OUTPUT_TEST_FACED_NODES[] = OUTPUT_TEST_NODES_HEADER
 // the faced set's counts, worked by hand: the chain's ends B, C, A and D, of which B and D leave the view. Its starts
 // D, E and F, of which D and E enter it; 3 points in its first frame and 2 in its last. Neither empty nor second has an
 // end or a start, and second has 2 points in each of its frames
-static int output_test_faced_report(char *expected, size_t capacity)
+static int output_test_faced_report(char *expected, embed_word capacity)
 {
     const OutputTestLine lines[3] = {
         {"chain", 4ULL, 7ULL, 1ULL,
@@ -1110,7 +1110,7 @@ static const char OUTPUT_TEST_FACED_DIVIDED_NODES[] = OUTPUT_TEST_NODES_HEADER
 
 // the faced and divided set's counts, worked by hand. The chain still ends at B, C, A and D, with B and D on the way
 // out. It starts at E and F alone, with E on the way in. second's Q, which R came from, ends inside the view
-static int output_test_faced_divided_report(char *expected, size_t capacity)
+static int output_test_faced_divided_report(char *expected, embed_word capacity)
 {
     const OutputTestLine lines[3] = {
         {"chain", 4ULL, 7ULL, 2ULL,
@@ -1187,7 +1187,8 @@ static void output_test_complete(OutputTestResults *results, const char *set)
     char *const text = output_test_text(quiet.report);
     const char *const tail = "  the nodes: no output named, none written\n"
                              "  the submission: no output named, none written\n";
-    const size_t tail_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tail, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word tail_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tail, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     output_test_check(
         results,
         (counted == 0L) && (text != NULL) &&
@@ -1486,11 +1487,11 @@ static void output_test_faces_errors(OutputTestResults *results, const char *set
 }
 
 // the start of `text` up to the first place `stop` begins, or 0 when `stop` is not in it or the capacity is too small
-static int output_test_before(char *out, size_t capacity, const char *text, const char *stop)
+static int output_test_before(char *out, embed_word capacity, const char *text, const char *stop)
 {
     const char *const at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                       .other = stop, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-    const size_t length = (at != NULL) ? (size_t)(at - text) : 0u;
+    const embed_word length = (at != NULL) ? (embed_word)(at - text) : 0u;
     if ((at == NULL) || (length >= capacity))
     {
         return 0;
@@ -1799,7 +1800,7 @@ static void output_test_line_ends(OutputTestResults *results, const char *set)
             (void)mmgr_line_finish(&formed_line_7);
             const int named = (int)formed_line_7.at;
             char *const text =
-                ((named > 0) && ((size_t)named < sizeof(name)) && output_test_path(path, sizeof(path), set, name))
+                ((named > 0) && ((embed_word)named < sizeof(name)) && output_test_path(path, sizeof(path), set, name))
                     ? output_test_text(path)
                     : NULL;
             clean = clean && (text != NULL) &&

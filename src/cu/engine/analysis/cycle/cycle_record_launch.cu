@@ -206,7 +206,7 @@ static int cycle_record_launch(const CycleRecord *record, const CycleRecordLaunc
 static int cycle_record_check(const CycleRecord *record, CycleRecordLaunch launch, unsigned int blocks,
                               unsigned long long compiled_nanoseconds, int report, EngineError *error)
 {
-    const size_t words = (size_t)launch.count * record->out_limbs;
+    const embed_word words = (embed_word)launch.count * record->out_limbs;
     // the records of both runs, ephemeral work that goes back before the check returns
     unsigned int *const compiled_records = (unsigned int *)platform_cell_taken(
         (unsigned long long)words * sizeof(unsigned int), CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);
@@ -234,8 +234,8 @@ static int cycle_record_check(const CycleRecord *record, CycleRecordLaunch launc
                                tessera_job_crossed_into(record->device_error, &compiled_error, sizeof(unsigned int)),
                            record->device_error, error, ENGINE_ERROR_RESOURCE);
     tessera_job_given(interpreted, CYCLE_LAUNCH_PLACE);
-    size_t differs = words;
-    for (size_t at = 0u; (ok != 0) && (differs == words) && (at < words); at += 1u)
+    embed_word differs = words;
+    for (embed_word at = 0u; (ok != 0) && (differs == words) && (at < words); at += 1u)
     {
         differs = (compiled_records[at] != interpreted_records[at]) ? at : words;
     }
@@ -537,8 +537,8 @@ static void cycle_sum_subtract(unsigned int *sum, unsigned int limbs, unsigned i
 extern "C" unsigned long long cycle_record_run_bytes(unsigned int out_limbs, unsigned long long count)
 {
     // the records of the interpreter, which only the check of a compiled program takes
-    const int check = (cycle_environment_set("CYCLE_RECORD_CHECK") != 0) &&
-                      (cycle_environment_set("CYCLE_RECORD_INTERPRET") == 0);
+    const int check =
+        (cycle_environment_set("CYCLE_RECORD_CHECK") != 0) && (cycle_environment_set("CYCLE_RECORD_INTERPRET") == 0);
     return (check != 0) ? platform_cell_bytes(count * out_limbs * sizeof(unsigned int)) : 0ULL;
 }
 
@@ -578,8 +578,8 @@ extern "C" long cycle_record_sum(const CycleRecordSumRequest *request)
     const unsigned long long chunk = (request->count + max - 1ULL) / max;
     const unsigned long long threads = (request->count + chunk - 1ULL) / chunk;
     const unsigned int blocks = (unsigned int)((threads + CYCLE_BLOCK - 1ULL) / CYCLE_BLOCK);
-    const size_t total_bytes = (size_t)(runs * field_limbs) * sizeof(unsigned long long);
-    const size_t negative_bytes = (size_t)runs * sizeof(unsigned long long);
+    const embed_word total_bytes = (embed_word)(runs * field_limbs) * sizeof(unsigned long long);
+    const embed_word negative_bytes = (embed_word)runs * sizeof(unsigned long long);
     // the totals of the device, read back as ephemeral work that goes back before the sum returns
     unsigned long long *const totals =
         (unsigned long long *)platform_cell_taken(total_bytes, CYCLE_LAUNCH_PLACE, PLATFORM_TIER_TEMPORARY);

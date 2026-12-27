@@ -7,7 +7,7 @@
 
 /* ---- the steering, folded in ---- */
 
-void orior_field_census(const embed_u8 *corpus, size_t corpus_len, OriorFieldCensus *census)
+void orior_field_census(const embed_u8 *corpus, embed_word corpus_len, OriorFieldCensus *census)
 {
     if (census == NULL)
     {
@@ -20,7 +20,7 @@ void orior_field_census(const embed_u8 *corpus, size_t corpus_len, OriorFieldCen
         return;
     }
 
-    for (size_t at = 0u; at < corpus_len; at += 1u)
+    for (embed_word at = 0u; at < corpus_len; at += 1u)
     {
         census->occurrences[corpus[at]] += 1u;
     }
@@ -44,8 +44,8 @@ embed_u64 orior_steer_magnitude(const OriorFieldCensus *census, embed_u8 symbol)
     return census->total - census->occurrences[symbol];
 }
 
-void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCensus *census, const embed_u8 *needle,
-                             size_t needle_len)
+void orior_steer_probe_order(embed_word *offsets, embed_word count, const OriorFieldCensus *census,
+                             const embed_u8 *needle, embed_word needle_len)
 {
     if ((offsets == NULL) || (census == NULL) || (needle == NULL) || (count == 0u) || (needle_len == 0u) ||
         (census->total == 0u))
@@ -57,21 +57,21 @@ void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCens
     // test keeps it stable: an equal magnitude does not move the entry that the sort already
     // placed. Anchors that test equally rare symbols keep the spatial spread that choose_offsets
     // gave them.
-    for (size_t placed = 1u; placed < count; placed += 1u)
+    for (embed_word placed = 1u; placed < count; placed += 1u)
     {
-        const size_t moving_offset = offsets[placed];
+        const embed_word moving_offset = offsets[placed];
         if (moving_offset >= needle_len)
         {
             continue;
         }
         const embed_u64 moving = orior_steer_magnitude(census, needle[moving_offset]);
 
-        size_t at = placed;
+        embed_word at = placed;
         // The loop ends on its condition, and each early end clears its flag.
         int going = 1;
         while (going && (at > 0u))
         {
-            const size_t settled_offset = offsets[at - 1u];
+            const embed_word settled_offset = offsets[at - 1u];
             const embed_u64 settled =
                 (settled_offset < needle_len) ? orior_steer_magnitude(census, needle[settled_offset]) : 0u;
             if (settled > moving)
@@ -206,9 +206,9 @@ int orior_steer_prefers_free(const OriorFieldCensus *census)
  * @param[in] place  The owner of any cell that the scan arm takes, from the caller of the descent.
  * @return           Count of survivors, in the sampled population.
  */
-size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                          const embed_u8 *alive, size_t offset, size_t stride, const OriorField *any,
-                          unsigned int place)
+embed_word steer_truthy_after(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                              embed_word needle_len, const embed_u8 *alive, embed_word offset, embed_word stride,
+                              const OriorField *any, unsigned int place)
 {
     // ANY SYMBOL TYPE TAKES THE SCALAR LOOP AND CANNOT TAKE A WIDE ONE. A vector scan compares
     // bytes against a broadcast byte, which is a statement about the representation. The oracle is
@@ -217,9 +217,9 @@ size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed
     // special case that can go wide.
     if (any != NULL)
     {
-        size_t located_any = 0u;
+        embed_word located_any = 0u;
 
-        for (size_t at = 0u; at < any->alignments; at += stride)
+        for (embed_word at = 0u; at < any->alignments; at += stride)
         {
             if (alive[at] == 0u)
             {
@@ -233,7 +233,7 @@ size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed
         return located_any;
     }
 
-    const size_t alignments = (corpus_len - needle_len) + 1u;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
     const embed_u8 wanted = needle[offset];
 
     // THE WIDEST ENGINE THAT THIS MACHINE CARRIES, QUERIED ONCE. The scan is where a planner spends
@@ -263,8 +263,8 @@ size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed
         }
     }
 
-    size_t located = 0u;
-    for (size_t at = 0u; at < alignments; at += stride)
+    embed_word located = 0u;
+    for (embed_word at = 0u; at < alignments; at += stride)
     {
         if (alive[at] == 0u)
         {
@@ -286,11 +286,11 @@ size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed
  *       population. A mix of a full count with a sampled one would make every probe look as if it
  *       pruned.
  */
-size_t steer_truthy_total(const embed_u8 *alive, size_t alignments, size_t stride)
+embed_word steer_truthy_total(const embed_u8 *alive, embed_word alignments, embed_word stride)
 {
-    size_t located = 0u;
+    embed_word located = 0u;
 
-    for (size_t at = 0u; at < alignments; at += stride)
+    for (embed_word at = 0u; at < alignments; at += stride)
     {
         if (alive[at] != 0u)
         {
@@ -307,12 +307,12 @@ size_t steer_truthy_total(const embed_u8 *alive, size_t alignments, size_t strid
  *       approximate, because it only picks between nulls. The survivor set cannot, because the next
  *       level ranks against it, and an approximate survivor set would compound.
  */
-void steer_make_falsy(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                      embed_u8 *alive, size_t offset, const OriorField *any)
+void steer_make_falsy(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                      embed_u8 *alive, embed_word offset, const OriorField *any)
 {
     if (any != NULL)
     {
-        for (size_t at = 0u; at < any->alignments; at += 1u)
+        for (embed_word at = 0u; at < any->alignments; at += 1u)
         {
             if (alive[at] == 0u)
             {
@@ -326,10 +326,10 @@ void steer_make_falsy(const embed_u8 *corpus, size_t corpus_len, const embed_u8 
         return;
     }
 
-    const size_t alignments = (corpus_len - needle_len) + 1u;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
     const embed_u8 wanted = needle[offset];
 
-    for (size_t at = 0u; at < alignments; at += 1u)
+    for (embed_word at = 0u; at < alignments; at += 1u)
     {
         if (alive[at] == 0u)
         {

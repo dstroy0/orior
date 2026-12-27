@@ -191,7 +191,7 @@ CODEGEN_CORE int ruleset_core_is(const RulesetCoreRead *read, RulesetCoreSpan wo
 {
     // Explicit cast takes the length of a literal of the schema, which an unsigned int counts
     const unsigned int length =
-        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = literal, .cap = ~(size_t)0);
+        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = literal, .cap = ~(embed_word)0);
     return ruleset_core_equal(&read->text[word.first], word.length, (const unsigned char *)literal, length);
 }
 

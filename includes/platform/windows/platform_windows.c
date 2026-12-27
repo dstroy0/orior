@@ -319,7 +319,7 @@ unsigned long long platform_locale(char *out, unsigned long long capacity)
         out[0] = '\0';
         return 0ULL;
     }
-    return (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = (size_t)capacity);
+    return (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = (embed_word)capacity);
 }
 
 int platform_environment_set(const char *name, const char *value)
@@ -353,7 +353,7 @@ unsigned long long platform_environment(const char *name, char *out, unsigned lo
         }
         return 0ULL;
     }
-    return (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = (size_t)capacity);
+    return (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = (embed_word)capacity);
 }
 
 int platform_file_modified(const char *path, unsigned long long *microseconds)
@@ -497,7 +497,7 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
         {
             // Explicit cast narrows the piece, PLATFORM_UNCACHED_BLOCK at max, to the size of a copy
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into + (first - from), .src = pages + (first - at),
-                       .bytes = (size_t)(end - first));
+                       .bytes = (embed_word)(end - first));
             *got += end - first;
         }
     }
@@ -1039,7 +1039,7 @@ int platform_calendar_read(PlatformCalendar *calendar)
     return 1;
 }
 
-size_t platform_module_path(char *path, size_t room)
+embed_word platform_module_path(char *path, embed_word room)
 {
     HMODULE module = NULL;
     // the address of this function names the module that holds it, and the count of its loads stays as it is
@@ -1060,7 +1060,7 @@ size_t platform_module_path(char *path, size_t room)
     return cellul.len(&(CatenaFinitaCfg){.src = path, .cap = room});
 }
 
-size_t platform_program_path(char *path, size_t room)
+embed_word platform_program_path(char *path, embed_word room)
 {
     // the path comes as UTF-16 and goes to the caller as UTF-8
     wchar_t wide[PLATFORM_WIDE_PATH];

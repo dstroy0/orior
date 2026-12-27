@@ -33,12 +33,12 @@ static const char *log_path(void)
               : (formed_line_2 = mmgr_line_over(s_log_default, sizeof(s_log_default)),
                  mmgr_line_put(&formed_line_2, "logs/track_driver.log"), (void)mmgr_line_finish(&formed_line_2),
                  (int)formed_line_2.at);
-    return ((written > 0) && ((size_t)written < sizeof(s_log_default))) ? s_log_default : "logs/track_driver.log";
+    return ((written > 0) && ((embed_word)written < sizeof(s_log_default))) ? s_log_default : "logs/track_driver.log";
 }
 
 static char s_rules_line[256] = {0};
 
-static void rules_line(const TreeRules *rules, char *line, size_t capacity)
+static void rules_line(const TreeRules *rules, char *line, embed_word capacity)
 {
     const struct
     {
@@ -76,7 +76,7 @@ static void rules_line(const TreeRules *rules, char *line, size_t capacity)
     line[0] = '\0';
     for (unsigned int index = 0u; index < (unsigned int)(sizeof(every) / sizeof(every[0])); index += 1u)
     {
-        const size_t at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         const int fits =
             (every[index].on != 0) &&
             ((at +
@@ -108,7 +108,7 @@ PlatformFile *log_open(void)
     return log;
 }
 
-void log_when(char *when, size_t capacity)
+void log_when(char *when, embed_word capacity)
 {
     PlatformCalendar now;
     when[0] = '\0';

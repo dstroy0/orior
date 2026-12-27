@@ -125,7 +125,7 @@ extern "C"
 
     // 1 with the part `line` names in `part`, which has room for `room`, cut to it, where it is `part <name>`; 0
     // otherwise
-    int khw_part_read(const char *line, char *part, size_t room);
+    int khw_part_read(const char *line, char *part, embed_word room);
 
     // 1 with the form that `line` writes in `form`, read at the format `version`. A form at 2 holds its relation and
     // its signedness, and a form at any other format holds neither. 0 where it is no form, or a column of it does not

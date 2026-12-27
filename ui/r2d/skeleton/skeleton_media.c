@@ -193,10 +193,10 @@ void r2d_skeleton_media_ended(const R2dSkeletonMediaCfg *args)
 
 // The path `path` into `slashed`, of PATH_MAX_LEN bytes, with a slash for each back slash and none at its end. The
 // answer is its bytes
-static size_t media_slashed(const char *path, char *slashed)
+static embed_word media_slashed(const char *path, char *slashed)
 {
-    size_t length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = slashed, .src = path, .cap = PATH_MAX_LEN);
-    for (size_t at = 0u; at < length; at += 1u)
+    embed_word length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = slashed, .src = path, .cap = PATH_MAX_LEN);
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         // the jump ends on a back slash, or past the end
         at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = slashed + at, .cap = length - at, .other = "\\");
@@ -211,15 +211,15 @@ int r2d_skeleton_media_relative(const R2dSkeletonMediaCfg *args)
 {
     char path[PATH_MAX_LEN];
     char folder[PATH_MAX_LEN];
-    const size_t length = media_slashed(args->path, path);
-    const size_t base = media_slashed(args->folder, folder);
+    const embed_word length = media_slashed(args->path, path);
+    const embed_word base = media_slashed(args->folder, folder);
     const int under =
         (base != 0u) && (length >= base) && ((path[base] == '/') || (path[base] == '\0')) &&
         EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = path, .cap = length, .other = folder,
                    // the paths of Windows have no case
                    .ci = EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = path) && (path[0] != '/'));
-    const size_t from = under ? (base + ((path[base] == '/') ? 1u : 0u)) : 0u;
-    const size_t bytes = length - from;
+    const embed_word from = under ? (base + ((path[base] == '/') ? 1u : 0u)) : 0u;
+    const embed_word bytes = length - from;
     // the folder of the skeleton itself is `.`
     const char *const named = (under && (bytes == 0u)) ? "." : (path + from);
     const int fits = (length != 0u) && (bytes < REDDO2D_CHAIN_BYTES);

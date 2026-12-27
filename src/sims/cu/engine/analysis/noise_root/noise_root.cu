@@ -71,13 +71,12 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
     const int *coefficients = NULL;
     unsigned int *scratch = NULL;
     unsigned int floors = 0u;
-    int *const host_coefficients =
-        (int *)platform_cell_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner,
-                                   PLATFORM_TIER_TEMPORARY);
+    int *const host_coefficients = (int *)platform_cell_taken((embed_word)lanes * sizeof(int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (host_coefficients != NULL) &&
-             (platform_device_room_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner, 1,
+             (platform_device_room_taken((embed_word)lanes * sizeof(int), platform_place_g_program_owner, 1,
                                          (void **)&device_values)) &&
-             (platform_device_crossed_into(device_values, values, (size_t)lanes * sizeof(int)));
+             (platform_device_crossed_into(device_values, values, (embed_word)lanes * sizeof(int)));
     if (ok)
     {
         TowerLiftRequest lift;
@@ -90,7 +89,7 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
         lift.error = error;
         ok = tower_lift(&lift) == 0L;
     }
-    ok = ok && platform_device_crossed_out(host_coefficients, coefficients, (size_t)lanes * sizeof(int));
+    ok = ok && platform_device_crossed_out(host_coefficients, coefficients, (embed_word)lanes * sizeof(int));
     if (ok)
     {
         unsigned long long chunks = 0ULL;
@@ -240,8 +239,8 @@ int program_main(int argc, char **argv)
     // render, or a priced lattice's copy. The crystal's code takes no room of the device
     const unsigned long long render = sim_render_bytes(&scene, 0);
     const unsigned long long priced = platform_cell_bytes(voxels * sizeof(int));
-    const unsigned long long declared = platform_cell_bytes(lane_bytes) + tower_reserve_bytes(voxels) +
-                                        ((render > priced) ? render : priced);
+    const unsigned long long declared =
+        platform_cell_bytes(lane_bytes) + tower_reserve_bytes(voxels) + ((render > priced) ? render : priced);
     int ok = sim_job_submit(&results, "noise_root", 0, NULL, declared);
     if (ok != 0)
     {
@@ -250,24 +249,23 @@ int program_main(int argc, char **argv)
         ok = tower_reserve(voxels, 0u, &reserve_error);
         sim_check(&results, ok, "the tower's pool is reserved once, for the box");
     }
-    unsigned short *const lanes =
-        (unsigned short *)platform_cell_taken((size_t)lane_bytes, platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
-    int *const values = (int *)platform_cell_taken((unsigned long long)((size_t)voxels * sizeof(int)),
-                                                   (unsigned int)platform_place_g_program_owner,
-                                                   PLATFORM_TIER_TEMPORARY);
-    int *const residual = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner,
+    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
+        (embed_word)lane_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const values =
+        (int *)platform_cell_taken((unsigned long long)((embed_word)voxels * sizeof(int)),
+                                   (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const residual = (int *)platform_cell_taken((embed_word)voxels * sizeof(int), platform_place_g_program_owner,
                                                      PLATFORM_TIER_TEMPORARY);
-    int *const pattern = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner,
+    int *const pattern = (int *)platform_cell_taken((embed_word)voxels * sizeof(int), platform_place_g_program_owner,
                                                     PLATFORM_TIER_TEMPORARY);
-    int *const returned = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner,
+    int *const returned = (int *)platform_cell_taken((embed_word)voxels * sizeof(int), platform_place_g_program_owner,
                                                      PLATFORM_TIER_TEMPORARY);
     unsigned short *device_lanes = NULL;
     ok = ok && (lanes != NULL) && (values != NULL) && (residual != NULL) && (pattern != NULL) && (returned != NULL) &&
-         sim_status_check(
-             &results,
-             !platform_device_room_taken((size_t)lane_bytes, platform_place_g_program_owner, 1, (void **)&device_lanes),
-             "lanes");
+         sim_status_check(&results,
+                          !platform_device_room_taken((embed_word)lane_bytes, platform_place_g_program_owner, 1,
+                                                      (void **)&device_lanes),
+                          "lanes");
     sim_check(&results, ok, "the scene's buffers");
 
     mmgr_line_put(line,
@@ -290,7 +288,7 @@ int program_main(int argc, char **argv)
         root_camera(&camera, planted, square);
         unsigned long long clipped = 0ULL;
         ok = sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped) &&
-             sim_status_check(&results, !platform_device_crossed_out(lanes, device_lanes, (size_t)lane_bytes),
+             sim_status_check(&results, !platform_device_crossed_out(lanes, device_lanes, (embed_word)lane_bytes),
                               "lanes read");
         if (ok && ((planted == NOISE_ROOT_PIXELS) || (planted == NOISE_ROOT_STACKS)))
         {
@@ -337,12 +335,12 @@ int program_main(int argc, char **argv)
             back.error = &error;
             exact =
                 (noise_root_return(&back) == 0L) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = returned, .other = values,
-                                                                .bytes = (size_t)voxels * sizeof(int)) == 0);
+                                                                .bytes = (embed_word)voxels * sizeof(int)) == 0);
         }
         else
         {
             exact = EMBED_CALL(memor.cmp, MemoriaCfg, .src = residual, .other = values,
-                               .bytes = (size_t)voxels * sizeof(int)) == 0;
+                               .bytes = (embed_word)voxels * sizeof(int)) == 0;
         }
         mmgr_line_put(line, "  ");
         mmgr_line_put_columns(line, ROOT_NAMES[planted], 7u);

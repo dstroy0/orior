@@ -37,7 +37,7 @@ static void *rs_memory(void *block)
     return block;
 }
 
-void row_taken(ZetaRow *row, size_t count, int tier)
+void row_taken(ZetaRow *row, embed_word count, int tier)
 {
     row->values = (OriorExactInteger *)rs_memory(
         platform_cell_taken((count + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, tier));
@@ -554,7 +554,7 @@ void rs_em_at(embed_i64 nu, const DecimalPair *p, embed_i32 digits, OriorExactIn
     point.t = t;
     OriorExactInteger value[2];
     static OriorExactInteger gaps[64];
-    size_t count = 0u;
+    embed_word count = 0u;
     (void)zeta_agreed_value(&point, digits, value, gaps, &count);
     OriorExactInteger first;
     OriorExactInteger second;
@@ -666,12 +666,12 @@ const ZetaRow *rs_d_row(ZetaCurve *curve, embed_i64 n)
                 // prev is the row before, with one zero after its end.
                 OriorExactInteger at_k;
                 orior_exact_zero(&at_k);
-                if ((size_t)k < before->count)
+                if ((embed_word)k < before->count)
                 {
                     at_k = before->values[k];
                 }
                 z_mul_small(&at_k, ((3 * m) + 1 - (4 * k)) * ((3 * m) + 2 - (4 * k)), &value);
-                if ((k > 0) && ((size_t)(k - 1) < before->count))
+                if ((k > 0) && ((embed_word)(k - 1) < before->count))
                 {
                     z_add(&value, &before->values[k - 1], &value);
                 }
@@ -691,21 +691,21 @@ void rs_curve_begin(ZetaCurve *curve, embed_i32 digits, embed_i64 top, embed_i64
     curve->count = (count > 1) ? count : 1;
     curve->tier = tier;
     // The tables fill as the coefficients ask, each to its count from the top and the count. The counts are small, and
-    // each fits a size_t.
+    // each fits an embed_word.
     const embed_i64 phi_top = ((curve->count - 1) + (3 * curve->top)) / 2;
     const embed_i64 lambda_top = curve->top / 4;
     const embed_i64 power_top = 2 * ((phi_top > curve->top) ? phi_top : curve->top);
     const embed_i64 euler_top = (phi_top > lambda_top) ? phi_top : lambda_top;
-    row_taken(&curve->euler, (size_t)euler_top + 1u, tier);
-    row_taken(&curve->lambda, (size_t)lambda_top + 1u, tier);
-    row_taken(&curve->phi, (size_t)phi_top + 1u, tier);
-    row_taken(&curve->up, (size_t)power_top + 1u, tier);
-    row_taken(&curve->down, (size_t)power_top + 1u, tier);
-    curve->d_rows = (ZetaRow *)rs_memory(platform_cell_cleared((size_t)curve->top + 1u, sizeof(ZetaRow),
-                                                               platform_place_g_program_owner, tier));
+    row_taken(&curve->euler, (embed_word)euler_top + 1u, tier);
+    row_taken(&curve->lambda, (embed_word)lambda_top + 1u, tier);
+    row_taken(&curve->phi, (embed_word)phi_top + 1u, tier);
+    row_taken(&curve->up, (embed_word)power_top + 1u, tier);
+    row_taken(&curve->down, (embed_word)power_top + 1u, tier);
+    curve->d_rows = (ZetaRow *)rs_memory(
+        platform_cell_cleared((embed_word)curve->top + 1u, sizeof(ZetaRow), platform_place_g_program_owner, tier));
     for (embed_i64 row = 0; row <= curve->top; row += 1)
     {
-        row_taken(&curve->d_rows[row], (size_t)((3 * row) / 4) + 1u, tier);
+        row_taken(&curve->d_rows[row], (embed_word)((3 * row) / 4) + 1u, tier);
     }
     z_ten_to(digits, &curve->scale);
     zeta_pi(digits, &curve->big_pi);
@@ -820,14 +820,14 @@ void rs_curve_gamma(ZetaCurve *curve, embed_i64 n, embed_i64 count, ZetaRow *out
     {
         zeta_stop("a curve gave more coefficients than its count");
     }
-    // The count is at most the count of the curve, which is small and fits a size_t.
-    row_taken(out, (count > 0) ? (size_t)count : 0u, tier);
+    // The count is at most the count of the curve, which is small and fits an embed_word.
+    row_taken(out, (count > 0) ? (embed_word)count : 0u, tier);
     const ZetaRow *const row = rs_d_row(curve, n);
     for (embed_i64 i = 0; i < count; i += 1)
     {
         OriorExactInteger total;
         orior_exact_zero(&total);
-        for (size_t k = 0u; k < row->count; k += 1u)
+        for (embed_word k = 0u; k < row->count; k += 1u)
         {
             // k is at most 3n / 4, and fits a machine integer.
             const embed_i64 index = (embed_i64)k;
@@ -869,7 +869,7 @@ void rs_c_value(embed_i64 n, embed_i64 count, embed_i32 digits, const OriorExact
     OriorExactInteger power;
     z_two_to(bits, &power);
     orior_exact_zero(result);
-    for (size_t at = row->count; at > 0u; at -= 1u)
+    for (embed_word at = row->count; at > 0u; at -= 1u)
     {
         times_over(result, a, &power, result);
         z_add(result, &row->values[at - 1u], result);
@@ -897,7 +897,7 @@ void rs_c_at(embed_i64 n, const OriorExactInteger *num, const OriorExactInteger 
             rs_gamma_made(n, terms, work, &gamma, PLATFORM_TIER_TEMPORARY);
             OriorExactInteger acc;
             orior_exact_zero(&acc);
-            for (size_t at = gamma.count; at > 0u; at -= 1u)
+            for (embed_word at = gamma.count; at > 0u; at -= 1u)
             {
                 times_over(&acc, &size, den, &acc);
                 z_add(&acc, &gamma.values[at - 1u], &acc);

@@ -32,9 +32,9 @@ typedef struct
 /** @brief A list of points, as indices into the table of the steering, taken once at a count known before it fills. */
 typedef struct
 {
-    size_t *at;      /**< The indices [OWNS]. */
-    size_t count;    /**< How many. */
-    size_t capacity; /**< How many the list took. */
+    embed_word *at;      /**< The indices [OWNS]. */
+    embed_word count;    /**< How many. */
+    embed_word capacity; /**< How many the list took. */
 } PointList;
 
 /** @brief A box [left, right] x [low, high] in the plane of s. */
@@ -49,9 +49,9 @@ typedef struct
 /** @brief A list of boxes, taken once at a count known before it fills. */
 typedef struct
 {
-    ZetaBox *boxes;  /**< The boxes [OWNS]. */
-    size_t count;    /**< How many. */
-    size_t capacity; /**< How many the list took. */
+    ZetaBox *boxes;      /**< The boxes [OWNS]. */
+    embed_word count;    /**< How many. */
+    embed_word capacity; /**< How many the list took. */
 } BoxList;
 
 /**
@@ -69,7 +69,7 @@ typedef struct
     embed_i32 deepest;     /**< The most places at a decided point. */
     embed_i64 widest;      /**< The largest cut N at a decided point. */
     PointList *last_paths; /**< The paths of the last count, one per box [OWNS]. */
-    size_t last_count;     /**< How many paths. */
+    embed_word last_count; /**< How many paths. */
 } Steering;
 
 /**
@@ -94,7 +94,7 @@ void steering_free(Steering *steering);
  * @param[in]     count    How many.
  * @param[out]    indices  The index of each point, count of them [BORROWS].
  */
-void steering_interned(Steering *steering, const ZetaPoint *asked, size_t count, size_t *indices);
+void steering_interned(Steering *steering, const ZetaPoint *asked, embed_word count, embed_word *indices);
 
 /**
  * @brief The record at an index of the table.
@@ -103,7 +103,7 @@ void steering_interned(Steering *steering, const ZetaPoint *asked, size_t count,
  * @param[in]  index    The index.
  * @param[out] record   The record [BORROWS].
  */
-void steering_record(const Steering *steering, size_t index, PointRecord *record);
+void steering_record(const Steering *steering, embed_word index, PointRecord *record);
 
 /**
  * @brief An empty list, with room for a count of indices that the caller knows before it fills.
@@ -113,7 +113,7 @@ void steering_record(const Steering *steering, size_t index, PointRecord *record
  * @param[in]  tier     PLATFORM_TIER_PERSISTENT where the list outlasts the call of its caller, else
  *                      PLATFORM_TIER_TEMPORARY.
  */
-void point_list_taken(PointList *list, size_t capacity, int tier);
+void point_list_taken(PointList *list, embed_word capacity, int tier);
 
 /**
  * @brief Appends an index to a list.
@@ -122,7 +122,7 @@ void point_list_taken(PointList *list, size_t capacity, int tier);
  * @param[in]     index The index.
  * @note The program stops where the list holds its capacity already.
  */
-void point_list_push(PointList *list, size_t index);
+void point_list_push(PointList *list, embed_word index);
 
 /**
  * @brief Frees a list.
@@ -139,7 +139,7 @@ void point_list_free(PointList *list);
  * @param[in]  tier     PLATFORM_TIER_PERSISTENT where the list outlasts the call of its caller, else
  *                      PLATFORM_TIER_TEMPORARY.
  */
-void box_list_taken(BoxList *list, size_t capacity, int tier);
+void box_list_taken(BoxList *list, embed_word capacity, int tier);
 
 /**
  * @brief Appends a box to a list.
@@ -206,7 +206,7 @@ void steering_place(Steering *steering, const BoxList *found, int bits, DecimalP
  * @param[in] end      The end that gives zeta and zeta'.
  * @return             The verdict: positive where the step moves zeta less than its own size.
  */
-embed_i64 steering_step(const Steering *steering, size_t from, size_t to, size_t end);
+embed_i64 steering_step(const Steering *steering, embed_word from, embed_word to, embed_word end);
 
 /**
  * @brief The midpoint of two points of the table.
@@ -217,7 +217,7 @@ embed_i64 steering_step(const Steering *steering, size_t from, size_t to, size_t
  * @param[out] middle   The midpoint [BORROWS].
  * @note steering_interned gives the midpoint its index, in the round of its caller.
  */
-void steering_middle(const Steering *steering, size_t from, size_t to, ZetaPoint *middle);
+void steering_middle(const Steering *steering, embed_word from, embed_word to, ZetaPoint *middle);
 
 /**
  * @brief The four corners of a box, counterclockwise from (left, low).

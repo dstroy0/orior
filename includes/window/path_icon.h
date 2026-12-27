@@ -19,7 +19,7 @@ typedef struct PathIconCfg PathIconCfg;
 typedef struct
 {
     const char *path;
-    size_t length;
+    embed_word length;
     float left;
     float span;
     Color ground;

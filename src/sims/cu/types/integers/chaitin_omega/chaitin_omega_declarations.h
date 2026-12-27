@@ -104,8 +104,8 @@ typedef struct
 typedef struct
 {
     int *token;
-    size_t count;
-    size_t room;
+    embed_word count;
+    embed_word room;
 } OmegaTokens;
 
 // the tokens of a term that the rewrite of a run with no token budget holds at once, at max
@@ -138,8 +138,8 @@ typedef struct
     OmegaTokens term;
     OmegaTokens next;
     OmegaTokens stored;
-    size_t *ends;
-    size_t *stored_ends;
+    embed_word *ends;
+    embed_word *stored_ends;
     OmegaTypes types;
 } OmegaRewrite;
 
@@ -157,17 +157,17 @@ void omega_given(void *cell);
 
 void omega_put(OmegaTokens *term, int token);
 
-size_t omega_rewrite_room(unsigned int tokens);
+embed_word omega_rewrite_room(unsigned int tokens);
 
-void omega_rewrite_taken(OmegaRewrite *rewrite, size_t room, int ephemeral);
+void omega_rewrite_taken(OmegaRewrite *rewrite, embed_word room, int ephemeral);
 
 void omega_rewrite_given(OmegaRewrite *rewrite);
 
-const char *omega_text_read(const char *path, size_t *length);
+const char *omega_text_read(const char *path, embed_word *length);
 
-size_t omega_text_lines(const char *text, size_t length);
+embed_word omega_text_lines(const char *text, embed_word length);
 
-int omega_text_line(const char *text, size_t length, size_t *at, char *line, size_t room);
+int omega_text_line(const char *text, embed_word length, embed_word *at, char *line, embed_word room);
 
 unsigned long long omega_count(const OmegaCounts *counts, unsigned int length, unsigned int depth);
 
@@ -176,7 +176,7 @@ void omega_count_all(OmegaCounts *counts);
 void omega_unrank(const OmegaCounts *counts, unsigned int length, unsigned int depth, unsigned long long index,
                   OmegaTokens *term);
 
-size_t omega_end(const int *term, size_t at);
+embed_word omega_end(const int *term, embed_word at);
 
 unsigned long long omega_code_bits(const OmegaTokens *term);
 

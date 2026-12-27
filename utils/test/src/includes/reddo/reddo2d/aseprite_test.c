@@ -85,7 +85,7 @@ static void damage_checked(void)
 // The fixture cut at each length, and each of its bytes set to four values. The count of the cells in use stays
 static void cuts_checked(void)
 {
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     unsigned int refused = 0u;
     unsigned int kept = 0u;
     unsigned int at = 0u;
@@ -478,7 +478,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     tiny_checked();
     damage_checked();
     cuts_checked();

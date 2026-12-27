@@ -108,9 +108,9 @@ int program_main(int count, char **words)
         coded += ok ? length : 0ULL;
         whole = whole && ok &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = cells.back + from, .other = cells.source + from,
-                            .bytes = (size_t)block_bytes) == 0);
-        counted = counted && ok &&
-                  (kcr_bytes_encode_in(cells.source + from, block_bytes, NULL, 0ULL, cells.work) == length);
+                            .bytes = (embed_word)block_bytes) == 0);
+        counted =
+            counted && ok && (kcr_bytes_encode_in(cells.source + from, block_bytes, NULL, 0ULL, cells.work) == length);
     }
     if (ok)
     {

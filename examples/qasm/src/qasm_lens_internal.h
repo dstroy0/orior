@@ -27,7 +27,7 @@ _Static_assert(QASM_LENS_LIFT_BITS == (2u * QASM_LENS_RAW_BITS),
 _Static_assert(QASM_LENS_GENERATOR_BYTES >= (QASM_LENS_LIFT_BITS / 8u),
                "qasm lens: a generator's sealed bytes cover the lift's columns, as the Python's 96 do");
 _Static_assert(ENGINE_SIGNUM_BYTES == OBSIGNATIO_SIGNUM_BYTES, "qasm lens: a reading's root is one obsignatio seal");
-_Static_assert(((2ULL << QASM_LENS_BITS_MAX) * QASM_LENS_GENERATOR_BYTES) <= (~(size_t)0),
+_Static_assert(((2ULL << QASM_LENS_BITS_MAX) * QASM_LENS_GENERATOR_BYTES) <= (~(embed_word)0),
                "qasm lens: both strands' generator bytes at the widest aperture fit one allocation");
 
 // __LINE__ is a positive int. It converts to unsigned int unchanged

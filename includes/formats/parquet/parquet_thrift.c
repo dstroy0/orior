@@ -258,7 +258,7 @@ int parquet_bytes_append(ParquetBytes *bytes, const unsigned char *from, unsigne
     }
     if ((bytes->bytes != NULL) && (count != 0ULL))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes->bytes + bytes->count, .src = from, .bytes = (size_t)count);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes->bytes + bytes->count, .src = from, .bytes = (embed_word)count);
     }
     bytes->count += count;
     return 1;

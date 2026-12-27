@@ -321,7 +321,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     cli_check_folder("unity_project", s_folder);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     guids_checked();
     project_checked();
     noted_checked();

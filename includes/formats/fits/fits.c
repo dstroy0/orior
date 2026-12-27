@@ -680,7 +680,7 @@ unsigned int fits_fetch(const FitsSource *source, unsigned long long offset, uns
                         unsigned char *out)
 {
     if ((offset > source->length) || (bytes > (source->length - offset)) ||
-        ((unsigned long long)(size_t)bytes != bytes))
+        ((unsigned long long)(embed_word)bytes != bytes))
     {
         return 0u;
     }
@@ -696,7 +696,7 @@ unsigned int fits_fetch(const FitsSource *source, unsigned long long offset, uns
         {
             return 0u;
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = source->memory + at, .bytes = (size_t)bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = source->memory + at, .bytes = (embed_word)bytes);
         return 1u;
     }
     const EngineFileRange range = {source->path, offset, bytes, out};
@@ -1089,7 +1089,7 @@ unsigned int fits_side_taken(const FitsSource *source, unsigned long long bytes,
     const unsigned long long name_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
-    const size_t words = (size_t)leaves + 1u;
+    const embed_word words = (embed_word)leaves + 1u;
     // The side is a local of the ingest, which gives it back before its call returns. It outlasts this call, and so it
     // is on the persistent tier
     side->pixel_at = (unsigned long long *)platform_cell_cleared(
@@ -1098,14 +1098,14 @@ unsigned int fits_side_taken(const FitsSource *source, unsigned long long bytes,
         words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->byte_start = (unsigned long long *)platform_cell_cleared(
         words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    side->bytes = (unsigned char *)(((unsigned long long)(size_t)bytes == bytes)
-                                        ? platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner,
+    side->bytes = (unsigned char *)(((unsigned long long)(embed_word)bytes == bytes)
+                                        ? platform_cell_taken((embed_word)bytes + 1u, platform_place_g_program_owner,
                                                               PLATFORM_TIER_PERSISTENT)
                                         : NULL);
     side->name_start = (unsigned long long *)platform_cell_cleared(
         words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    side->names =
-        (char *)platform_cell_taken((size_t)name_length + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->names = (char *)platform_cell_taken((embed_word)name_length + 1u, platform_place_g_program_owner,
+                                              PLATFORM_TIER_PERSISTENT);
     side->member_crc = (unsigned long long *)platform_cell_cleared(
         words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->member_bytes = (unsigned long long *)platform_cell_cleared(
@@ -1118,7 +1118,7 @@ unsigned int fits_side_taken(const FitsSource *source, unsigned long long bytes,
         fits_side_release(side);
         return 0u;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->names, .src = name, .bytes = (size_t)name_length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->names, .src = name, .bytes = (embed_word)name_length);
     for (unsigned long long leaf = 1ULL; leaf <= leaves; leaf += 1ULL)
     {
         side->name_start[leaf] = name_length;
@@ -1289,8 +1289,8 @@ static unsigned int fits_grid_scanned(const FitsSource *source, const FitsGrid *
     (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record + 8u, .val = grid->data_bytes,
                      .width = MMGR_ENDIAN_64);
     (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record + 16u, .val = tiles, .width = MMGR_ENDIAN_64);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = kinds, .bytes = (size_t)tiles, .val = FITS_GRID_UNSEEN);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = values, .bytes = (size_t)(tiles * element_bytes), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = kinds, .bytes = (embed_word)tiles, .val = FITS_GRID_UNSEEN);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = values, .bytes = (embed_word)(tiles * element_bytes), .val = 0);
     // the scan holds no tile, and so its band may take a whole tile's bytes
     const unsigned long long tile_bytes = grid->outer * grid->side * grid->side * element_bytes;
     const unsigned long long fitted = fits_grid_band_rows(grid, tile_bytes);
@@ -1420,13 +1420,14 @@ static unsigned int fits_side_built(const FitsSource *source, const FitsLeaf *le
     ok = ok && FITS_CHECK(fits_fetch(source, cursor, rest, bytes + written), side, error, ENGINE_ERROR_RESOURCE);
     crc = zip_crc32_continue(crc, bytes + written, rest);
     written += rest;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes, .src = kinds + leaves[0].kinds_at, .bytes = (size_t)first_record);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes, .src = kinds + leaves[0].kinds_at,
+               .bytes = (embed_word)first_record);
     side->byte_start[1] = written;
     for (unsigned long long leaf = 1ULL; leaf < count; leaf += 1ULL)
     {
         const unsigned long long record = leaves[leaf].rows + leaves[leaf].grid_bytes;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes + written, .src = kinds + leaves[leaf].kinds_at,
-                   .bytes = (size_t)record);
+                   .bytes = (embed_word)record);
         written += record;
         side->byte_start[leaf + 1ULL] = written;
     }
@@ -1602,7 +1603,7 @@ long long fits_read(const EngineArrayRead *request)
             if (ok)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = image + (request->first * row_bytes),
-                           .bytes = (size_t)wanted);
+                           .bytes = (embed_word)wanted);
             }
             platform_cell_released(image, platform_place_g_program_owner);
         }
@@ -1688,7 +1689,7 @@ long fits_shard_side(const FitsShardRequest *request)
     {
         return -1L;
     }
-    FitsLeaf *const leaves = (FitsLeaf *)platform_cell_cleared((size_t)request->count + 1u, sizeof(FitsLeaf),
+    FitsLeaf *const leaves = (FitsLeaf *)platform_cell_cleared((embed_word)request->count + 1u, sizeof(FitsLeaf),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int ok = FITS_CHECK(leaves != NULL, &leaves, error, ENGINE_ERROR_RESOURCE);
     // each place names an image unit, in file order
@@ -1810,21 +1811,21 @@ long fits_shard_leaf(FitsShardWriter *writer, const unsigned char *slice, unsign
                         side, error, ENGINE_ERROR_LOGIC);
         span = ok ? ((unit.data_at + unit.data_bytes) - file_at) : 0ULL;
     }
-    unsigned char *const window = !ok ? NULL
-                                  : (writer->out != NULL)
-                                      ? (writer->out + file_at)
-                                      : (unsigned char *)platform_cell_taken(
-                                            (size_t)span + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const window =
+        !ok                     ? NULL
+        : (writer->out != NULL) ? (writer->out + file_at)
+                                : (unsigned char *)platform_cell_taken(
+                                      (embed_word)span + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && FITS_CHECK(window != NULL, &window, error, ENGINE_ERROR_RESOURCE);
     if (ok)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = window, .src = gap_bytes, .bytes = (size_t)gap);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = window, .src = gap_bytes, .bytes = (embed_word)gap);
         writer->literal_at += gap;
     }
     unsigned long long end = target;
     if (ok && (tiled == 0u))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = window + gap, .src = slice, .bytes = (size_t)slice_bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = window + gap, .src = slice, .bytes = (embed_word)slice_bytes);
         const FitsSource spanned = {NULL, NULL, window, writer->whole, file_at, span};
         ok = FITS_CHECK(fits_shard_walked(writer, &spanned, target, slice_bytes, tiled, &unit, &lattice), side, error,
                         ENGINE_ERROR_LOGIC);
@@ -1933,7 +1934,7 @@ long fits_grid_tile_read(const FitsGrid *grid, const char *path, const EngineIng
                 for (unsigned long long one = 0ULL; ok && (one < take); one += 1ULL)
                 {
                     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + into,
-                               .src = held + (one * row_bytes) + (column * element_bytes), .bytes = (size_t)piece);
+                               .src = held + (one * row_bytes) + (column * element_bytes), .bytes = (embed_word)piece);
                     into += piece;
                 }
             }
@@ -2100,7 +2101,7 @@ long long fits_shard_ended(FitsShardWriter *writer, EngineError *error)
     if (writer->out != NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = writer->out + (writer->whole - rest), .src = tail,
-                   .bytes = (size_t)rest);
+                   .bytes = (embed_word)rest);
         return (long long)writer->whole;
     }
     // the file comes back byte for byte only where its CRC-32 matches the CRC-32 that the read recorded

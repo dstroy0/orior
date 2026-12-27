@@ -302,7 +302,7 @@ unsigned int svg_markers_painted(SvgPaint *paint, const Reddo2dSvgShape *shape, 
     // the places outlast the work, which each marker paints through
     MarkerPlace *const places =
         ((answer == REDDO2D_READ) && (count != 0u))
-            ? g_platform_guard->temporary_buf_alloc((size_t)(count + 1u) * sizeof(MarkerPlace), paint->owner)
+            ? g_platform_guard->temporary_buf_alloc((embed_word)(count + 1u) * sizeof(MarkerPlace), paint->owner)
             : NULL;
     if ((answer != REDDO2D_READ) || (count == 0u))
     {

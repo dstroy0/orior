@@ -1285,7 +1285,7 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
     // writes no name of 65535 bytes or more
     x11_change_property(display, args->system->window, args->system->protocols, X11_ATOM_ATOM, 32u,
                         &args->system->delete_window, 1u);
-    const size_t title_length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = 0xffffu});
+    const embed_word title_length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = 0xffffu});
     if (title_length < 0xffffu)
     {
         x11_change_property(display, args->system->window, X11_ATOM_WM_NAME, X11_ATOM_STRING, 8u, args->title,

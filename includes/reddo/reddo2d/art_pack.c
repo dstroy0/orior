@@ -115,7 +115,7 @@ static unsigned int art_pack_drawn(ArtPack *pack, unsigned int at, Raster *canva
     *canvas = (Raster){.width = args->width, .height = args->height, .pixels = pack->cells.canvas};
     // the canvas is in the pool, and so its bytes fit a size
     EMBED_CALL(memor.set, MemoriaCfg, .dst = canvas->pixels, .val = 0u,
-               .bytes = (size_t)args->width * args->height * sizeof(Color));
+               .bytes = (embed_word)args->width * args->height * sizeof(Color));
     return args->draw(args->context, at, canvas);
 }
 
@@ -153,8 +153,8 @@ static unsigned int art_pack_measured(ArtPack *pack)
         for (unsigned int line = 0u; line < box[3]; line += 1u)
         {
             // a row of the canvas widens to a size
-            blake3_taken(&digest, canvas.pixels + ((size_t)(box[1] + line) * canvas.width) + box[0],
-                         (size_t)box[2] * sizeof(Color));
+            blake3_taken(&digest, canvas.pixels + ((embed_word)(box[1] + line) * canvas.width) + box[0],
+                         (embed_word)box[2] * sizeof(Color));
         }
         blake3_digest(&digest, image->digest);
         const unsigned int greatest = ((box[2] > box[3]) ? box[2] : box[3]) + REDDO2D_ART_PACK_PADDING;
@@ -173,7 +173,7 @@ static unsigned int art_pack_laid(ArtPack *pack)
     const unsigned long long orders = (((unsigned long long)args->count * sizeof(ArtPackOrder)) + 7ULL) & ~7ULL;
     const unsigned long long slots = SKYLINE_SLOTS(pack->side) * sizeof(embed_u16);
     pack->cells.order_cell =
-        g_platform_guard->temporary_buf_alloc((size_t)((2ULL * orders) + (3ULL * slots)), args->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)((2ULL * orders) + (3ULL * slots)), args->owner);
     if (pack->cells.order_cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -288,9 +288,10 @@ static unsigned int art_pack_copied(ArtPack *pack, unsigned int at, const Raster
     for (unsigned int line = 0u; (answer == REDDO2D_READ) && (line < image->height); line += 1u)
     {
         // a row of the canvas and a row of the page widen to a size
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = page->pixels + ((size_t)(image->y + line) * page->width) + image->x,
-                   .src = canvas.pixels + ((size_t)(image->top + line) * canvas.width) + image->left,
-                   .bytes = (size_t)image->width * sizeof(Color));
+        EMBED_CALL(memor.cpy, MemoriaCfg,
+                   .dst = page->pixels + ((embed_word)(image->y + line) * page->width) + image->x,
+                   .src = canvas.pixels + ((embed_word)(image->top + line) * canvas.width) + image->left,
+                   .bytes = (embed_word)image->width * sizeof(Color));
     }
     return answer;
 }
@@ -308,7 +309,7 @@ static unsigned int art_pack_page_put(ArtPack *pack, unsigned int page, unsigned
         raster.height = ((image->y + image->height) > raster.height) ? (image->y + image->height) : raster.height;
     }
     // a side of a page is REDDO2D_ART_PACK_SIDE_MOST or REDDO2D_PNG_SIDE at most, and so its bytes fit a size
-    const size_t bytes = (size_t)raster.width * raster.height * sizeof(Color);
+    const embed_word bytes = (embed_word)raster.width * raster.height * sizeof(Color);
     pack->cells.page = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
     if (pack->cells.page == NULL)
     {
@@ -360,8 +361,8 @@ unsigned int reddo2d_art_packed(const Reddo2dArtPackCfg *args)
     ArtPack pack = {.args = args, .side = (args->side == 0u) ? REDDO2D_ART_PACK_SIDE : args->side};
     // The product of two sides fits 64 bits, but its bytes can pass a size. No pool has a cell for such an image
     const unsigned long long pixels = (unsigned long long)args->width * args->height;
-    pack.cells.canvas = (pixels <= (SIZE_MAX / sizeof(Color)))
-                            ? g_platform_guard->temporary_buf_alloc((size_t)pixels * sizeof(Color), args->owner)
+    pack.cells.canvas = (pixels <= (MMGR_WORD_MAX / sizeof(Color)))
+                            ? g_platform_guard->temporary_buf_alloc((embed_word)pixels * sizeof(Color), args->owner)
                             : NULL;
     unsigned int answer = (pack.cells.canvas != NULL) ? art_pack_measured(&pack) : REDDO2D_NO_CELL;
     answer = (answer == REDDO2D_READ) ? art_pack_laid(&pack) : answer;

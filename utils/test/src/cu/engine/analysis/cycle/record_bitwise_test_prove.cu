@@ -20,14 +20,13 @@ static void bitwise_prove(BitwiseResults *results, const BitwiseProgram *program
     const unsigned int in_limbs = program->in_limbs[0];
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * in_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * in_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    BitwiseOracle *const oracle = (BitwiseOracle *)platform_cell_taken(sizeof(BitwiseOracle),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    BitwiseOracle *const oracle = (BitwiseOracle *)platform_cell_taken(
+        sizeof(BitwiseOracle), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (host_out == NULL) || (device_out == NULL) || (oracle == NULL))
     {
         bitwise_check(results, 0, "the lanes are allocated");
@@ -72,7 +71,7 @@ static void bitwise_prove(BitwiseResults *results, const BitwiseProgram *program
     bitwise_check(results, (host_ran != 0) && (device_ran != 0), "the program runs on the host and the device");
     bitwise_check(results,
                   EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                             .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0,
+                             .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0,
                   "the device records equal the host's word for word");
     bitwise_check(results, lanes_equal == lanes,
                   "every lane's record equals the oracle, and its sign extends past the width");
@@ -224,9 +223,9 @@ void bitwise_known(BitwiseResults *results)
     }
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)4u * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)4u * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)4u * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)4u * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int passed = (host_out != NULL) && (device_out != NULL);
     int host_ran = 0;
     int device_ran = 0;
@@ -235,7 +234,7 @@ void bitwise_known(BitwiseResults *results)
         bitwise_run(&loaded, atoms, 4u, host_out, device_out, &host_ran, &device_ran);
         passed = (host_ran != 0) && (device_ran != 0) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                             .bytes = (size_t)4u * out_limbs * sizeof(unsigned int)) == 0);
+                             .bytes = (embed_word)4u * out_limbs * sizeof(unsigned int)) == 0);
     }
     for (unsigned int lane = 0u; (passed != 0) && (lane < 4u); lane += 1u)
     {

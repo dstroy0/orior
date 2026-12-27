@@ -81,7 +81,7 @@ void audio_loudness(const AudioCfg *args)
 unsigned int audio_played(const AudioCfg *args)
 {
     AudioMixer *const mixer = args->mixer;
-    size_t at = 0u;
+    embed_word at = 0u;
     if (!anularis.seg_next(&(AnularisCfg){.ring = &mixer->orders, .out_index = &at}))
     {
         return AUDIO_FULL;
@@ -121,7 +121,7 @@ static embed_i32 mix_bounded(embed_i32 value, embed_i32 least)
 // A balance to one side takes its share from the gain of the other side
 static void mix_orders_taken(AudioMixer *mixer)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     while (anularis.seg_front(&(AnularisCfg){.ring = &mixer->orders, .out_index = &at}))
     {
         AudioOrder order;
@@ -250,7 +250,7 @@ static void mix_all(const AudioCfg *args, int lanes)
     {
         // the count of the frames widens to a size before the product
         EMBED_CALL(memor.set, MemoriaCfg, .dst = args->out, .val = 0,
-                   .bytes = (size_t)args->count * AUDIO_CHANNELS * sizeof(embed_i16));
+                   .bytes = (embed_word)args->count * AUDIO_CHANNELS * sizeof(embed_i16));
     }
 }
 

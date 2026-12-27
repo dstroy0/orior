@@ -146,21 +146,21 @@ static int declarations_given(const SymbolsQueryMaxCfg *args)
     text_kept(s_far_query, args->query, CLI_UNITY_LENGTH(args->query));
     s_far_max = args->max;
     args->each(&(EachFoundCfg){.context = args->context,
-                                  .name = "main",
-                                  .name_length = 4ULL,
-                                  .type = "function",
-                                  .path = "src/a.c",
-                                  .text = "int main(void)",
-                                  .text_length = 14ULL,
-                                  .line = 0x01020304u});
+                               .name = "main",
+                               .name_length = 4ULL,
+                               .type = "function",
+                               .path = "src/a.c",
+                               .text = "int main(void)",
+                               .text_length = 14ULL,
+                               .line = 0x01020304u});
     args->each(&(EachFoundCfg){.context = args->context,
-                                  .name = "x",
-                                  .name_length = 1ULL,
-                                  .type = NULL,
-                                  .path = NULL,
-                                  .text = "",
-                                  .text_length = 0ULL,
-                                  .line = 7u});
+                               .name = "x",
+                               .name_length = 1ULL,
+                               .type = NULL,
+                               .path = NULL,
+                               .text = "",
+                               .text_length = 0ULL,
+                               .line = 7u});
     return s_reading;
 }
 
@@ -200,7 +200,7 @@ static const MinimumSecurityGuard *pool_guard(void)
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static void *temporary_counted(size_t size, const CellOwner *owner)
+static void *temporary_counted(embed_word size, const CellOwner *owner)
 {
     if ((owner == g_remote_owner) && (s_grants != ~0u))
     {
@@ -213,7 +213,7 @@ static void *temporary_counted(size_t size, const CellOwner *owner)
     return pool_guard()->temporary_buf_alloc(size, owner);
 }
 
-static const CarcerMovableEntry *movable_counted(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *movable_counted(embed_word size, const CellOwner *owner)
 {
     return ((owner == g_remote_owner) && s_movable_refused) ? NULL : pool_guard()->movable_buf_alloc(size, owner);
 }
@@ -228,9 +228,9 @@ static const CellularumLaboroNs *cellul_given(void)
 // asks
 static CellularumLaboroNs s_test_cellul;
 static int s_caps_kept;
-static size_t s_cap_max;
+static embed_word s_cap_max;
 
-static size_t len_kept(const CatenaFinitaCfg *args)
+static embed_word len_kept(const CatenaFinitaCfg *args)
 {
     if (s_caps_kept && (args->cap > s_cap_max))
     {
@@ -240,10 +240,10 @@ static size_t len_kept(const CatenaFinitaCfg *args)
 }
 
 static const WakeNs s_test_wake = {.wake_all = wake_all_given,
-                                      .wake_read = wake_read_given,
-                                      .wake_wait_seen = wake_wait_seen_given,
-                                      .wake_wait_for = wake_wait_for_given,
-                                      .wake_wait_seen_for = wake_wait_seen_for_given};
+                                   .wake_read = wake_read_given,
+                                   .wake_wait_seen = wake_wait_seen_given,
+                                   .wake_wait_for = wake_wait_for_given,
+                                   .wake_wait_seen_for = wake_wait_seen_for_given};
 static const ServersRunNs s_test_run = {.later = later_given};
 static SymbolsRootNs s_test_root;
 static const SymbolsQueryMaxNs s_test_query = {.tree_declarations_each = declarations_given};

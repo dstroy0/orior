@@ -184,7 +184,7 @@ static const RunnerLinesIndexNs s_test_lines = {
 static const ExecutablesKeyNs s_test_first = {.first = first_given};
 static const ExecutablesOutNs s_test_build_folder = {.build_folder = build_folder_given};
 static const ExecutablesNameOutNs s_test_artifacts = {.cmake_artifact = artifact_given,
-                                                         .meson_artifact = artifact_given};
+                                                      .meson_artifact = artifact_given};
 static const ExecutablesTextExeNs s_test_spec = {.spec_init = spec_init_given};
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
@@ -196,9 +196,9 @@ static const MinimumSecurityGuard *pool_guard(void)
 // The test's guard: the pool's, which refuses each temporary cell of `s_refused_size` bytes. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
+static embed_word s_refused_size;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
@@ -310,8 +310,7 @@ void tearDown(void)
 static int program_of(const char *tool, const char *name, char *path)
 {
     s_err_msg.at = 0ULL;
-    return executables_program(
-        &(ExecutablesToolCfg){.tool = tool, .name = name, .path = path, .err_msg = &s_err_msg});
+    return executables_program(&(ExecutablesToolCfg){.tool = tool, .name = name, .path = path, .err_msg = &s_err_msg});
 }
 
 void test_a_program_lies_beside_its_toolchain_s_tool(void)
@@ -351,10 +350,10 @@ static int version_of(const char *out, int patch)
     s_out = out;
     s_err_msg.at = 0ULL;
     return executables_version_read(&(ExecutablesVersionCfg){.program = "node",
-                                                                    .major = &s_major,
-                                                                    .minor = &s_minor,
-                                                                    .patch = patch ? &s_patch : NULL,
-                                                                    .err_msg = &s_err_msg});
+                                                             .major = &s_major,
+                                                             .minor = &s_minor,
+                                                             .patch = patch ? &s_patch : NULL,
+                                                             .err_msg = &s_err_msg});
 }
 
 void test_a_version_is_read_with_or_without_its_v(void)
@@ -388,12 +387,12 @@ static int output_of(const char *const *request, unsigned int count)
     result = run_result_alloc();
     s_err_msg.at = 0ULL;
     const int read = executables_output(&(ExecutablesNameCtx){.name = "cargo",
-                                                                     .folder = s_root,
-                                                                     .tool = "rust",
-                                                                     .request = request,
-                                                                     .count = count,
-                                                                     .run_result = result,
-                                                                     .err_msg = &s_err_msg});
+                                                              .folder = s_root,
+                                                              .tool = "rust",
+                                                              .request = request,
+                                                              .count = count,
+                                                              .run_result = result,
+                                                              .err_msg = &s_err_msg});
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = result);
     return read;
 }
@@ -446,8 +445,7 @@ static const char *under_root(const char *rest, int made)
     if (made)
     {
         char folder[PATH_MAX_LEN];
-        TEST_ASSERT_TRUE(
-            EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
+        TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
         TEST_ASSERT_TRUE(
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
@@ -486,10 +484,10 @@ void test_an_id_that_names_no_executable_job_or_build_script_says_so(void)
     static char expected[ERR_MSG_MAX_LEN];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "executables.not-build-script",
-                                     .out = &line,
-                                     .names = (const char *const[]){"script"},
-                                     .values = (const char *const[]){""},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"script"},
+                                           .values = (const char *const[]){""},
+                                           .count = 1u});
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING(expected, why_read());
 }
@@ -702,9 +700,8 @@ void test_a_dotnet_program_is_adjacent_the_assembly_built(void)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     EMBED_CALL(runner_lines.lines_append, RunnerLinesCfg, .lines = &s_run_lines, .text = s_built,
                .length = sizeof(s_built) - 1u);
-    TEST_ASSERT_TRUE(EMBED_CALL(executables_name_out_err_msg_internal.dotnet_artifact,
-                                ExecutablesNameOutErrMsgCtx, .name = "Hello", .lines = &s_run_lines, .out = out,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(executables_name_out_err_msg_internal.dotnet_artifact, ExecutablesNameOutErrMsgCtx,
+                                .name = "Hello", .lines = &s_run_lines, .out = out, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING(program_in("C:/t/bin/Debug/net10.0/", "Hello"), out);
 }
 
@@ -718,8 +715,7 @@ void test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first(voi
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     EMBED_CALL(runner_lines.lines_append, RunnerLinesCfg, .lines = &s_run_lines, .text = s_published,
                .length = sizeof(s_published) - 1u);
-    TEST_ASSERT_TRUE(EMBED_CALL(executables_name_out_err_msg_internal.dotnet_artifact,
-                                ExecutablesNameOutErrMsgCtx, .name = "Hello", .lines = &s_run_lines, .out = out,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(executables_name_out_err_msg_internal.dotnet_artifact, ExecutablesNameOutErrMsgCtx,
+                                .name = "Hello", .lines = &s_run_lines, .out = out, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING(program_in("C:/t/bin/Release/net10.0/win-x64/publish/", "Hello"), out);
 }

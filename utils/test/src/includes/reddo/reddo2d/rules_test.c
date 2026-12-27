@@ -117,9 +117,10 @@ static void bundled_checked(void)
     {
         found = same(bundled_rulesets()[at].name, "spine4_2") ? &bundled_rulesets()[at] : found;
     }
-    cli_check(read && (found != NULL) && (found->size == size) &&
-                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = found->text, .other = s_text, .bytes = (size_t)size) == 0),
-              "the program has the bytes of the ruleset of Spine 4.2");
+    cli_check(
+        read && (found != NULL) && (found->size == size) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = found->text, .other = s_text, .bytes = (embed_word)size) == 0),
+        "the program has the bytes of the ruleset of Spine 4.2");
     Reddo2dRules rules;
     void *cell = NULL;
     unsigned int line = 1u;

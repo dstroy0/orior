@@ -42,11 +42,11 @@ int reddo2d_edit_head_put(const Reddo2dEditCfg *args)
     }
     if (takes)
     {
-        const size_t from = args->out->at;
+        const embed_word from = args->out->at;
         mmgr_line_put(args->out, args->key_word);
         mmgr_line_ch(args->out, ' ');
         statement_name_put(args->out, args->value_word);
-        const size_t bytes = args->out->at - from;
+        const embed_word bytes = args->out->at - from;
         // a statement that has the name already does not change
         if ((own != 0u) && mmgr_line_ok(args->out) && (bytes == statement.length) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = statement.text, .other = args->out->out + from, .bytes = bytes) ==

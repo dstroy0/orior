@@ -28,7 +28,7 @@ static unsigned char s_bytes[CHECK_BYTES];
 static char s_text[CHECK_TEXT];
 
 // the bytes of a terminated text of the check
-static size_t length_of(const char *text)
+static embed_word length_of(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_TEXT);
 }
@@ -329,7 +329,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     cli_check_folder("import_record", s_folder);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     rules_checked();
     changed_checked();
     paths_checked();

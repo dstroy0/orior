@@ -99,7 +99,7 @@ int skeleton_step_drawn_folder_keyed(const SkeletonStepCfg *args)
     (void)EMBED_CALL(r2d_skeleton_slot_order.joined, R2dSkeletonSlotOrderCfg, .order_out = keys, .slots = drawn->slots,
                      .bits_read = drawn->folder, .order_read = order);
     drawn->left = EMBED_CALL(memor.cmp, MemoriaCfg, .src = keys, .other = order,
-                             .bytes = (size_t)drawn->slots * sizeof(order[0])) != 0;
+                             .bytes = (embed_word)drawn->slots * sizeof(order[0])) != 0;
     args->owns->changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = drawn->change, .src = order, .bytes = sizeof(drawn->change));
     drawn->changed = 1;
@@ -219,7 +219,8 @@ int skeleton_step_event_put(const SkeletonStepCfg *args)
         }
         else
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values.string, .src = args->text, .bytes = (size_t)args->length);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values.string, .src = args->text,
+                       .bytes = (embed_word)args->length);
             values.string[args->length] = '\0';
         }
         return skeleton_step_event_changed(&(SkeletonStepCfg){

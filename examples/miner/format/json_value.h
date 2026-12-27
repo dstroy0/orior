@@ -148,8 +148,8 @@ namespace json_detail
 struct JsonParse
 {
     const char *source;
-    size_t size;
-    size_t at;
+    embed_word size;
+    embed_word at;
     JsonDocument *document;
 };
 
@@ -300,7 +300,7 @@ inline bool parse_string(JsonParse *parse, unsigned int *text)
 }
 
 /** @brief True where the source at the cursor starts with `word`, which then the cursor passes. */
-inline bool parse_word(JsonParse *parse, const char *word, size_t length)
+inline bool parse_word(JsonParse *parse, const char *word, embed_word length)
 {
     if (((parse->size - parse->at) < length) ||
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &parse->source[parse->at], .other = word, .bytes = length) != 0))
@@ -409,10 +409,10 @@ inline bool parse_value(JsonParse *parse, unsigned int out)
         return true;
     }
 
-    const size_t number_start = parse->at;
+    const embed_word number_start = parse->at;
     parse->at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &source[parse->at], .cap = parse->size - parse->at,
                             .other = "-+.eE0123456789");
-    const size_t length = parse->at - number_start;
+    const embed_word length = parse->at - number_start;
     char digits[64];
     if ((length == 0u) || (length >= sizeof(digits)))
     {
@@ -441,7 +441,7 @@ inline bool parse_value(JsonParse *parse, unsigned int out)
  * @param[out] document Where the values land [BORROWS].
  * @return              The node of the value, or JSON_ABSENT where the document did not parse.
  */
-inline unsigned int json_parse(const char *source, size_t size, JsonDocument *document)
+inline unsigned int json_parse(const char *source, embed_word size, JsonDocument *document)
 {
     document->node_count = 0u;
     document->text_used = 0u;

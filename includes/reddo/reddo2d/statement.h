@@ -102,7 +102,7 @@ int statement_word_is(StatementWord word, const char *other);
 int statement_begins(StatementLine line, const char *word);
 // The bytes that `out` took from its first write on. A line of a text that grows passes its bytes on, and its `at` then
 // counts from 0 again. Thus a place in that text comes from here
-EMBED_INLINE size_t statement_put_bytes(const VerbaLinea *out)
+EMBED_INLINE embed_word statement_put_bytes(const VerbaLinea *out)
 {
     return out->flushed + out->at;
 }

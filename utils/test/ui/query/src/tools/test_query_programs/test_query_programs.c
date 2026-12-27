@@ -6,13 +6,13 @@
 //
 // Every role has a name that a reader can read. A file without the ending of the system's programs is not the program
 // on the PATH. The search finds no cl past the room that the call gives
-#include "includes/platform/platform.h"
 #include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/develop/tools/tools.c"
+#include "includes/platform/platform.h"
 #include "includes/program/command_line/command_line_base.h"
 #include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/base/system_calls/query_internal.h"
-#include "includes/develop/tools/tools.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----
@@ -287,7 +287,7 @@ static void program_written(const char *folder, const char *name)
 }
 
 // the program of `role` found into s_found, in a room of `capacity`: whether it is, with why into s_why
-static int found_of(QueryRole role, size_t capacity)
+static int found_of(QueryRole role, embed_word capacity)
 {
     VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
     s_found[0] = '\0';

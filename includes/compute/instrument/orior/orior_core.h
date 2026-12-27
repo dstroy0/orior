@@ -87,7 +87,8 @@ extern "C"
      * @param[in] needle_len How many.
      * @return               How many alignments match exactly.
      */
-    typedef size_t (*OriorEngine)(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
+    typedef embed_word (*OriorEngine)(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                                      embed_word needle_len);
 
     /**
      * @brief Counts occurrences with a compare at every alignment.
@@ -99,7 +100,8 @@ extern "C"
      * @return               How many alignments match exactly.
      * @note The reference. Every other engine has to agree with it or its measurement is void.
      */
-    size_t orior_naive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
+    embed_word orior_naive(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                           embed_word needle_len);
 
     /**
      * @brief Counts occurrences, and tests anchors in order until the first one that refutes.
@@ -112,7 +114,8 @@ extern "C"
      * @note Short circuiting makes each probe wait on the one before it. Measured, this is faster on a
      *       memoryless corpus, where the first probe rejects almost every alignment on its own.
      */
-    size_t orior_inorder(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
+    embed_word orior_inorder(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                             embed_word needle_len);
 
     /**
      * @brief Counts occurrences, tests every anchor unconditionally, and combines the results.
@@ -127,7 +130,7 @@ extern "C"
      *       its widest row. It runs 1.63 times slower on a memoryless one. The advantage holds at every needle length
      *       from 4 to 256, and the rule that chooses between the two therefore reads no needle length.
      */
-    size_t orior_free(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
+    embed_word orior_free(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len);
 
     /**
      * @brief What the dispatcher needs to choose an engine, all of it cheap to obtain.
@@ -150,8 +153,8 @@ extern "C"
     typedef struct
     {
         const OriorFieldCensus *census; /**< The field's own census, which the rule reads [BORROWS]. */
-        size_t needle_len;              /**< Known at the call. The rule does not read it. */
-        size_t period;                  /**< Lag the corpus agrees with itself at, or zero where none. */
+        embed_word needle_len;          /**< Known at the call. The rule does not read it. */
+        embed_word period;              /**< Lag the corpus agrees with itself at, or zero where none. */
     } OriorPlan;
 
     /**
@@ -171,7 +174,7 @@ extern "C"
      *          search cleared its floor, and a partially coherent corpus would want a count between the two. Nothing
      *          here measures that case.
      */
-    size_t orior_anchors_for(const OriorPlan *plan);
+    embed_word orior_anchors_for(const OriorPlan *plan);
 
     /**
      * @brief Counts occurrences with the engine and the anchor count that this plan calls for.
@@ -185,8 +188,8 @@ extern "C"
      * @note The entry a caller with a corpus should use. The three engines above stay public because a
      *       bench has to be able to time one of them against another with nothing chosen in between.
      */
-    size_t orior_run(const OriorPlan *plan, const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle,
-                     size_t needle_len);
+    embed_word orior_run(const OriorPlan *plan, const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                         embed_word needle_len);
 
     /**
      * @brief Returns the engine to run for this corpus.
@@ -232,7 +235,7 @@ extern "C"
      * @note Safe on a zero length corpus and on a null pointer, both of which produce an empty census whose `total` and
      *       `distinct` are zero. Every function below works on an empty census.
      */
-    void orior_field_census(const embed_u8 *corpus, size_t corpus_len, OriorFieldCensus *census);
+    void orior_field_census(const embed_u8 *corpus, embed_word corpus_len, OriorFieldCensus *census);
 
     /**
      * @brief Steering magnitude of one symbol, as an integer, where larger means rarer.
@@ -268,8 +271,8 @@ extern "C"
      * @note Does nothing where any argument is null, where `count` is zero, or where the census is empty. An engine
      *       with nothing to steer by keeps the order that it got.
      */
-    void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCensus *census, const embed_u8 *needle,
-                                 size_t needle_len);
+    void orior_steer_probe_order(embed_word *offsets, embed_word count, const OriorFieldCensus *census,
+                                 const embed_u8 *needle, embed_word needle_len);
 
     /**
      * @brief Whether this field wants the free order engine, decided in exact integer arithmetic.

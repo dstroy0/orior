@@ -43,8 +43,8 @@ static const int ZETA_MATHWORLD_COUNTS[6] = {1, 1, 2, 3, 4, 4};
 typedef struct
 {
     OriorExactInteger *values; /**< The values [OWNS]. */
-    size_t count;              /**< How many. */
-    size_t capacity;           /**< How many the array holds. */
+    embed_word count;          /**< How many. */
+    embed_word capacity;       /**< How many the array holds. */
 } ZetaRow;
 
 /**
@@ -54,7 +54,7 @@ typedef struct
  * @param[in]  count How many values the list holds at most.
  * @param[in]  tier  The tier of the list.
  */
-void row_taken(ZetaRow *row, size_t count, int tier);
+void row_taken(ZetaRow *row, embed_word count, int tier);
 
 /**
  * @brief Adds a value at the end of a list. The program stops where the list passes the count that it took.
@@ -181,7 +181,7 @@ typedef struct
     ZetaRow euler;             /**< The Euler numbers E_0, E_2, ... found so far, with their signs. */
     ZetaRow lambda;            /**< The lambda_l found so far. */
     ZetaRow *d_rows;           /**< The d rows 0 .. top, each taken at its count [OWNS]. */
-    size_t d_count;            /**< How many d rows the curve holds. */
+    embed_word d_count;        /**< How many d rows the curve holds. */
     ZetaRow up;                /**< The powers pi^e. */
     ZetaRow down;              /**< The powers pi^-e. */
     ZetaRow phi;               /**< The coefficients of F found so far. */

@@ -131,14 +131,15 @@ extern "C" long noise_halves_volume(const unsigned short *volume, const unsigned
 
 extern "C" long noise_flicker_volume(const unsigned short *volume, const unsigned long long extent[4],
                                      unsigned long long per_mille[NOISE_FLICKER_LAGS],
-                                     unsigned long long neighbor_per_mille[NOISE_FLICKER_LAGS], unsigned int place, EngineError *error)
+                                     unsigned long long neighbor_per_mille[NOISE_FLICKER_LAGS], unsigned int place,
+                                     EngineError *error)
 {
     if (error == NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
     unsigned long long *const sums = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((size_t)NOISE_FLICKER_CELLS * sizeof(unsigned long long)), place,
+        (unsigned long long)((embed_word)NOISE_FLICKER_CELLS * sizeof(unsigned long long)), place,
         PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK((volume != NULL) && (extent != NULL) && (per_mille != NULL) &&
                                       (neighbor_per_mille != NULL),
@@ -175,9 +176,8 @@ extern "C" long noise_lines_volume(const unsigned short *volume, const unsigned 
     {
         return NOISE_DETECTOR_ERROR;
     }
-    NoiseLineCell *const cells =
-        (NoiseLineCell *)platform_cell_taken((unsigned long long)((size_t)NOISE_LINE_CELLS * sizeof(NoiseLineCell)),
-                                             place, PLATFORM_TIER_TEMPORARY);
+    NoiseLineCell *const cells = (NoiseLineCell *)platform_cell_taken(
+        (unsigned long long)((embed_word)NOISE_LINE_CELLS * sizeof(NoiseLineCell)), place, PLATFORM_TIER_TEMPORARY);
     // four exact integers, stored apart from the stack
     NoisePlanePool *const pool = (NoisePlanePool *)platform_cell_taken((unsigned long long)(sizeof(NoisePlanePool)),
                                                                        place, PLATFORM_TIER_TEMPORARY);
@@ -199,14 +199,15 @@ extern "C" long noise_lines_volume(const unsigned short *volume, const unsigned 
 }
 
 extern "C" long noise_neighbors_volume(const unsigned short *volume, const unsigned long long extent[4],
-                                       long long per_mille[NOISE_NEIGHBOR_RADII], unsigned int place, EngineError *error)
+                                       long long per_mille[NOISE_NEIGHBOR_RADII], unsigned int place,
+                                       EngineError *error)
 {
     if (error == NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
     unsigned long long *const sums = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)((size_t)NOISE_NEIGHBORS_CELLS * sizeof(unsigned long long)), place,
+        (unsigned long long)((embed_word)NOISE_NEIGHBORS_CELLS * sizeof(unsigned long long)), place,
         PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK((volume != NULL) && (extent != NULL) && (per_mille != NULL), volume, error,
                                   ENGINE_ERROR_REQUEST) &&
@@ -241,8 +242,8 @@ extern "C" long noise_clips_volume(const unsigned short *volume, const unsigned 
     {
         return NOISE_DETECTOR_ERROR;
     }
-    NoiseClips *const clips = (NoiseClips *)platform_cell_taken((unsigned long long)(sizeof(NoiseClips)),
-                                                                place, PLATFORM_TIER_TEMPORARY);
+    NoiseClips *const clips =
+        (NoiseClips *)platform_cell_taken((unsigned long long)(sizeof(NoiseClips)), place, PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK((volume != NULL) && (extent != NULL) && (counts != NULL) && (box != NULL) &&
                                       (spikes != NULL),
                                   volume, error, ENGINE_ERROR_REQUEST) &&

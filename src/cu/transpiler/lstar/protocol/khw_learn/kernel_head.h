@@ -17,6 +17,6 @@ unsigned int khw_kernel_head_probe(const KernelBlobHead *head);
 void khw_place_read(const unsigned char *text, unsigned int place, unsigned long long *low, unsigned long long *high);
 // The path of the machine file `machine_path` with `extension` in place of its `.khw`, into `path` of `room` bytes. A
 // path with no `.khw` at its end takes `extension` after it
-void khw_path_beside(const char *machine_path, const char *extension, char *path, size_t room);
+void khw_path_beside(const char *machine_path, const char *extension, char *path, embed_word room);
 
 #endif

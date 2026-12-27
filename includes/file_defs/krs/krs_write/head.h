@@ -16,6 +16,7 @@
 // does not answer into `missing`, `room` bytes, apart by ", ", and empty where it answers both.
 //
 // The return is the count written
-unsigned int krs_head_written(char *out, size_t cap, size_t *at, const char *ksc_path, char *missing, size_t room);
+unsigned int krs_head_written(char *out, embed_word cap, embed_word *at, const char *ksc_path, char *missing,
+                              embed_word room);
 
 #endif

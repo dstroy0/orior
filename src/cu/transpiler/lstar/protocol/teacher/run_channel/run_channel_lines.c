@@ -17,7 +17,7 @@
 #include "run_channel_internal.h"
 #include "verba_scribo/verba_linea.h"
 
-static inline int line_text_order(const char *left, const char *right, size_t cap);
+static inline int line_text_order(const char *left, const char *right, embed_word cap);
 static int run_channel_probe_late(const RunQuestion *question);
 
 unsigned long long run_channel_now(void)
@@ -29,20 +29,20 @@ unsigned long long run_channel_now(void)
 // 1 where the name of `record` is `name`
 int run_channel_record_named(const QryRecord *record, const char *name)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (record->name_length == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record), .other = name, .bytes = length) == 0);
 }
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int line_text_order(const char *left, const char *right, size_t cap)
+static inline int line_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -54,7 +54,7 @@ static inline int line_text_order(const char *left, const char *right, size_t ca
 
 int run_channel_key_gated(const char *refused)
 {
-    return line_text_order(refused, RUN_GATE_KEY_RULE, (size_t)(sizeof(RUN_GATE_KEY_RULE) - 1u)) == 0;
+    return line_text_order(refused, RUN_GATE_KEY_RULE, (embed_word)(sizeof(RUN_GATE_KEY_RULE) - 1u)) == 0;
 }
 
 // `message`, passed to the trace of the run. Where there is no run, the call reports it to none
@@ -85,7 +85,7 @@ void run_channel_ending_refused(RunQuestion *question, const InterfaceAnswer *an
 }
 
 // `count` in decimal written into `text`, which has room for `room`
-void run_channel_counted(char *text, size_t room, unsigned long long count)
+void run_channel_counted(char *text, embed_word room, unsigned long long count)
 {
     VerbaLinea counted = {text, room, 0ULL};
     mmgr_line_decimal(&counted, count, 0u);
@@ -165,9 +165,9 @@ static int run_channel_probe_late(const RunQuestion *question)
     }
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = question->code + ((size_t)question->place * 16u),
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = question->code + ((embed_word)question->place * 16u),
                .bytes = sizeof(low));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = question->code + ((size_t)question->place * 16u) + 8u,
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = question->code + ((embed_word)question->place * 16u) + 8u,
                .bytes = sizeof(high));
     const char *const operation = cubin_safe_mnemonic(low, high);
     return (operation != NULL) && (sass_operation_schedule_named(operation) == SASS_SCHEDULE_LATE);
@@ -191,8 +191,8 @@ void run_channel_identity(const RunQuestion *question, KqrIdentity *identity)
     }
     unsigned long long cases = 0xcbf29ce484222325ULL;
     const unsigned char *const words = (const unsigned char *)question->word;
-    const size_t bytes = (size_t)question->cases * sizeof(question->word[0]);
-    for (size_t at = 0u; at < bytes; at += 1u)
+    const embed_word bytes = (embed_word)question->cases * sizeof(question->word[0]);
+    for (embed_word at = 0u; at < bytes; at += 1u)
     {
         cases = (cases ^ words[at]) * 0x100000001b3ULL;
     }
@@ -229,8 +229,8 @@ void run_channel_named(unsigned int at, int alone, char *code_name, char *cases_
 // <case bytes> <record bytes> <shared bytes> <threads> <blocks> <composed places>`, written into `line`, which has room
 // for `room`: its length, or 0 where it did not fit. The carrier reads no word past the launches. The cross reads the
 // rest
-size_t run_channel_list_line_written(char *line, size_t room, const char *code_name, const char *cases_name,
-                                     const char *answers_name, const RunQuestion *question)
+embed_word run_channel_list_line_written(char *line, embed_word room, const char *code_name, const char *cases_name,
+                                         const char *answers_name, const RunQuestion *question)
 {
     VerbaLinea written = {line, room, 0ULL};
     mmgr_line_put(&written, code_name);
@@ -257,5 +257,5 @@ size_t run_channel_list_line_written(char *line, size_t room, const char *code_n
     mmgr_line_ch(&written, ' ');
     mmgr_line_decimal(&written, question->composed_places, 0u);
     mmgr_line_ch(&written, '\n');
-    return (size_t)mmgr_line_finish(&written);
+    return (embed_word)mmgr_line_finish(&written);
 }

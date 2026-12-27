@@ -248,7 +248,7 @@ static KrepPlace krep_words_written(KrepFile *file, unsigned int code, const uns
         return refused;
     }
     const unsigned long long at = platform_text_size(&file->written);
-    const size_t bytes = (size_t)count * sizeof(unsigned long long);
+    const embed_word bytes = (embed_word)count * sizeof(unsigned long long);
     const int written = (count == 0u) || (mmgr_line_put_n(&file->written.line, (const char *)words, bytes) == bytes);
     file->word_most = (count > file->word_most) ? count : file->word_most;
     return written ? (KrepPlace){at | KREP_PLACE_WRITTEN, code, count} : refused;
@@ -262,7 +262,7 @@ int krep_record_put(KrepFile *file, unsigned int at, unsigned int code, const un
         return 0;
     }
     const KrepPlace place = krep_words_written(file, code, words, count);
-    const size_t placed = sizeof(place);
+    const embed_word placed = sizeof(place);
     if (((place.at & KREP_PLACE_WRITTEN) == 0ULL) ||
         (mmgr_line_put_n(&file->written_place.line, (const char *)&place, placed) != placed))
     {

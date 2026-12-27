@@ -17,7 +17,7 @@ static void *cycle_record_cell(unsigned long long bytes)
     void *const cell = platform_cell_taken(bytes, CYCLE_RECORD_PLACE, PLATFORM_TIER_PERSISTENT);
     if (cell != NULL)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .bytes = (size_t)bytes, .val = 0u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .bytes = (embed_word)bytes, .val = 0u);
     }
     return cell;
 }
@@ -47,7 +47,7 @@ extern "C" const EngineProgramBlock *cycle_record_block(const CycleRecord *recor
 // threads a thread block. The kernel may take that much, and it prefers shared memory to L1. The call asks the device
 // how many such thread blocks it fits at once. 0 where not one thread fits its registers, or where the runtime errors
 // on any of it. The program then stays on the interpreter
-static int cycle_record_share(CycleRecord *record, size_t kernel_bytes)
+static int cycle_record_share(CycleRecord *record, embed_word kernel_bytes)
 {
     unsigned int max = 0u;
     PlatformDeviceFacts facts;
@@ -158,16 +158,20 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
         cycle_record_release(record);
         return CYCLE_ERROR;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program, .src = layout->step_table, .bytes = (size_t)step_bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program, .src = layout->step_table, .bytes = (embed_word)step_bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program + step_bytes, .src = extent, .bytes = sizeof(extent));
     if (table_bytes != 0ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program + step_bytes + sizeof(extent), .src = layout->table_values,
-                   .bytes = (size_t)table_bytes);
+                   .bytes = (embed_word)table_bytes);
     }
-    const ObsignatioSignumRequest signum = {
-        program, (size_t)program_bytes, NULL, OBSIGNATIO_MODE_HASH, record->block->signature.bytes, ENGINE_SIGNUM_BYTES,
-        error};
+    const ObsignatioSignumRequest signum = {program,
+                                            (embed_word)program_bytes,
+                                            NULL,
+                                            OBSIGNATIO_MODE_HASH,
+                                            record->block->signature.bytes,
+                                            ENGINE_SIGNUM_BYTES,
+                                            error};
     const int signed_program = obsignatio_signum(&signum) != OBSIGNATIO_ERROR;
     platform_cell_released(program, CYCLE_RECORD_PLACE);
     if (!signed_program)
@@ -277,7 +281,8 @@ extern "C" unsigned long long cycle_record_bytes(const EngineRecordLayout *layou
     // the steps, the error count, the tables where the program has them, the block and the hot words
     const unsigned long long table_bytes = layout->table_word_count * sizeof(unsigned int);
     return platform_cell_bytes((unsigned long long)layout->steps * sizeof(DeviceRecordStep)) +
-           platform_cell_bytes(sizeof(unsigned int)) + ((table_bytes != 0ULL) ? platform_cell_bytes(table_bytes) : 0ULL) +
+           platform_cell_bytes(sizeof(unsigned int)) +
+           ((table_bytes != 0ULL) ? platform_cell_bytes(table_bytes) : 0ULL) +
            platform_cell_bytes(sizeof(EngineProgramBlock)) + platform_cell_bytes(sizeof(CycleHot));
 }
 

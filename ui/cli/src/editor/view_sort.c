@@ -99,7 +99,7 @@ EMBED_INLINE int view_case_compared(const ViewCtx *args)
 {
     const unsigned long long shorter = (args->size < args->length) ? args->size : args->length;
     const unsigned long long differs = cellul.diff(&(CatenaFinitaCfg){
-        .src = args->text, .cap = (size_t)shorter, .other = args->supplied, .other_cap = (size_t)shorter});
+        .src = args->text, .cap = (embed_word)shorter, .other = args->supplied, .other_cap = (embed_word)shorter});
     if (differs < shorter)
     {
         return ((unsigned char)args->text[differs] > (unsigned char)args->supplied[differs]) ? -1 : 1;

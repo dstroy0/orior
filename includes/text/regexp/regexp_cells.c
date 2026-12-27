@@ -7,8 +7,8 @@
 
 void *regexp_cell_taken(unsigned long long bytes)
 {
-    // a read's or a match's cell is far below what a size_t counts
-    return g_platform_guard->temporary_buf_alloc((size_t)bytes, g_text_owner);
+    // a read's or a match's cell is far below what an embed_word counts
+    return g_platform_guard->temporary_buf_alloc((embed_word)bytes, g_text_owner);
 }
 
 void regexp_cell_released(void *cell)

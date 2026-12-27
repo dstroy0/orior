@@ -12,7 +12,7 @@
 void msq_composed_after(const MsqQuestion *question, const MsqListing *listing, MsqRegisters *set)
 {
     const unsigned long long end = (question->place + question->composed_places) * 16ULL;
-    size_t first = 0u;
+    embed_word first = 0u;
     while ((first < listing->count) && (listing->lines[first].offset < end))
     {
         first += 1u;
@@ -26,7 +26,7 @@ void msq_composed_after(const MsqQuestion *question, const MsqListing *listing, 
 // must write no address register of the code after the composed places. The byte of the place that refuses goes into
 // `*refused_at`, or 0 where none refuses
 void msq_composed_read(const struct TablesSetTag *tables, const MsqQuestion *question, const MsqListing *listing,
-                       const char *probe, char *why, size_t room, unsigned long long *refused_at)
+                       const char *probe, char *why, embed_word room, unsigned long long *refused_at)
 {
     VerbaLinea why_line = mmgr_line_over(why, room);
     *refused_at = 0ULL;
@@ -45,7 +45,7 @@ void msq_composed_read(const struct TablesSetTag *tables, const MsqQuestion *que
     }
     MsqRegisters after;
     msq_composed_after(question, listing, &after);
-    for (size_t place = 0u; (why_line.at == 0ULL) && (place < listing->count); place += 1u)
+    for (embed_word place = 0u; (why_line.at == 0ULL) && (place < listing->count); place += 1u)
     {
         const MsqLine *const line = &listing->lines[place];
         if ((line->offset < first) || (line->offset >= end))

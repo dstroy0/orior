@@ -29,7 +29,7 @@ static char s_root[PATH_MAX_LEN];
 static char s_now[CHECK_TEXT];
 static char s_many[(CHECK_MANY * CHECK_LINE) + 1u];
 
-static size_t length_of(const char *text)
+static embed_word length_of(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(s_many));
 }
@@ -37,7 +37,7 @@ static size_t length_of(const char *text)
 static void now_taken(const EachTextLengthCfg *args)
 {
     // a text of the check is below CHECK_TEXT bytes, and the end of the text comes with it
-    const size_t bytes = (args->length < CHECK_TEXT) ? ((size_t)args->length + 1u) : 0u;
+    const embed_word bytes = (args->length < CHECK_TEXT) ? ((embed_word)args->length + 1u) : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_now, .src = args->text, .bytes = bytes);
 }
 
@@ -205,8 +205,9 @@ static void steps_checked(void)
 static void many_taken(const EachTextLengthCfg *args)
 {
     int *const same = (int *)args->context;
-    *same = (args->length == (CHECK_MANY * CHECK_LINE)) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->text, .other = s_many, .bytes = (size_t)args->length) == 0);
+    *same =
+        (args->length == (CHECK_MANY * CHECK_LINE)) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->text, .other = s_many, .bytes = (embed_word)args->length) == 0);
 }
 
 // a text with more lines than one read holds, whose lines go out in one edit
@@ -214,7 +215,7 @@ static void many_checked(void)
 {
     for (unsigned int line = 0u; line < CHECK_MANY; line += 1u)
     {
-        char *const at = s_many + ((size_t)line * CHECK_LINE);
+        char *const at = s_many + ((embed_word)line * CHECK_LINE);
         unsigned int left = line;
         for (unsigned int digit = CHECK_LINE - 1u; digit > 0u; digit -= 1u)
         {

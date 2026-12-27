@@ -99,7 +99,7 @@ static const MinimumSecurityGuard *pool_guard(void)
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static const CarcerMovableEntry *movable_refused(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *movable_refused(embed_word size, const CellOwner *owner)
 {
     if (s_movable_refused)
     {
@@ -131,7 +131,7 @@ static embed_bool read_refused(const CarcerMovableCfg *args)
     return pool_guard()->movable_buf_read(args);
 }
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     if (s_temporary_refused)
     {
@@ -150,9 +150,9 @@ static int home_given(const FolderCtx *args)
 }
 
 static const FolderNs s_test_home = {.temp_folder = platform_temp_folder,
-                                        .home_folder = home_given,
-                                        .home_plugins = machine_home_plugins,
-                                        .home_languages = machine_home_languages};
+                                     .home_folder = home_given,
+                                     .home_plugins = machine_home_plugins,
+                                     .home_languages = machine_home_languages};
 static const CliTestingRootNs s_test_find = {.tests_python_find = cli_tests_python_find, .tests_find = find_given};
 static const CliTestRunsRootNs s_test_runs = {.start = start_given};
 

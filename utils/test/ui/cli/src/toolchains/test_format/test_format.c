@@ -27,8 +27,8 @@ static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
     if (s_manifest == NULL)
     {
-        return EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
-                          .json_out = args->json_out, .nodes_more = args->nodes_more, .text_more = args->text_more);
+        return EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg, .json_out = args->json_out,
+                          .nodes_more = args->nodes_more, .text_more = args->text_more);
     }
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -45,7 +45,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -111,8 +111,7 @@ static void run_result_free_given(const WordsCtx *args)
     words_internal.run_result_free(args);
 }
 
-static const WordsNs s_test_words = {.run_result_free = run_result_free_given,
-                                        .run_result_within = run_within_given};
+static const WordsNs s_test_words = {.run_result_free = run_result_free_given, .run_result_within = run_within_given};
 
 #define toolchains_json_nodes_more s_test_manifest
 #define g_platform_guard s_test_guard
@@ -257,8 +256,8 @@ static void plugin_tree(const char *text, Json *json, unsigned int *root)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    *root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json,
-                       .text = text, .size = CLI_UNITY_LENGTH(text), .err_msg = &err_msg, .owner = g_checks_owner);
+    *root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json, .text = text,
+                       .size = CLI_UNITY_LENGTH(text), .err_msg = &err_msg, .owner = g_checks_owner);
     TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, *root);
 }
 
@@ -268,9 +267,9 @@ void test_a_users_plugin_takes_an_extension_from_the_plugin_before_it(void)
     Json mine;
     Json late;
     Plugin plugins[4] = {{"first", "orior", "", "", 0ULL, &first, 0u},
-                            {"bare", "orior", "", "", 0ULL, NULL, 0u},
-                            {"mine", "user", "", "", 0ULL, &mine, 0u},
-                            {"late", "orior", "", "", 0ULL, &late, 0u}};
+                         {"bare", "orior", "", "", 0ULL, NULL, 0u},
+                         {"mine", "user", "", "", 0ULL, &mine, 0u},
+                         {"late", "orior", "", "", 0ULL, &late, 0u}};
     // a number among the extensions names none
     plugin_tree("{\"extensions\":[5,\"abc\",\"xy\"]}", &first, &plugins[0].root);
     plugin_tree("{\"extensions\":[\"XY\"]}", &mine, &plugins[2].root);

@@ -276,7 +276,7 @@ static void project_entry(void *context, const char *name, int folder)
     const unsigned int length = fits ? project_length(path) : 0u;
     if (fits && folder)
     {
-        (void)mmgr_line_put_n(&walk->folders.line, path, (size_t)length + 1u);
+        (void)mmgr_line_put_n(&walk->folders.line, path, (embed_word)length + 1u);
     }
     else if (fits && (walk->filling != 0u))
     {
@@ -305,7 +305,7 @@ static unsigned int project_walked(UnityWalk *walk)
     {
         if (project_holds(project->top, s_tops[at]))
         {
-            (void)mmgr_line_put_n(&walk->folders.line, s_tops[at], (size_t)project_length(s_tops[at]) + 1u);
+            (void)mmgr_line_put_n(&walk->folders.line, s_tops[at], (embed_word)project_length(s_tops[at]) + 1u);
         }
     }
     if (project->whole == 0u)
@@ -377,7 +377,7 @@ static int project_path_before(const UnityProject *project, const UnityAsset *on
     const unsigned int least = (one->path_length < other->path_length) ? one->path_length : other->path_length;
     // the 0 after the end of the shorter path is below each byte of the longer one
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = project->paths + one->path_at,
-                      .other = project->paths + other->path_at, .bytes = (size_t)least + 1u) < 0;
+                      .other = project->paths + other->path_at, .bytes = (embed_word)least + 1u) < 0;
 }
 
 // One asset kept for each guid of the sorted table: the first by its path. Each other one goes to the caller
@@ -425,7 +425,7 @@ unsigned int unity_project_begun(const UnityProjectCfg *args)
     }
     // the assets go first, as they hold numbers of 32 bits. A project with no asset has a cell of one byte
     const unsigned long long tables = (unsigned long long)walk.count * sizeof(UnityAsset);
-    project->cell = g_platform_guard->temporary_buf_alloc((size_t)(tables + walk.bytes + 1ULL), args->owner);
+    project->cell = g_platform_guard->temporary_buf_alloc((embed_word)(tables + walk.bytes + 1ULL), args->owner);
     if (project->cell == NULL)
     {
         return REDDO2D_NO_CELL;

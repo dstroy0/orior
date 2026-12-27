@@ -770,8 +770,8 @@ EMBED_INLINE int rows_key_order(const DebugPaneRowsCtx *args)
     EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = flipped, .offset = entry.text,
                .length = entry.text_length, .text_out = key, .capacity = sizeof(key));
     const unsigned long long shorter = (args->length < entry.text_length) ? args->length : entry.text_length;
-    const unsigned long long differs = cellul.diff(
-        &(CatenaFinitaCfg){.src = args->text, .cap = (size_t)shorter, .other = key, .other_cap = (size_t)shorter});
+    const unsigned long long differs = cellul.diff(&(CatenaFinitaCfg){
+        .src = args->text, .cap = (embed_word)shorter, .other = key, .other_cap = (embed_word)shorter});
     if (differs < shorter)
     {
         // a byte read as unsigned carries its eight bits, the order the keys sort by
@@ -1367,7 +1367,7 @@ static void debug_pane_ended(const DebugDebugPaneCtx *args)
 EMBED_INLINE DebugPaneEntry *rows_console_at(const DebugPaneRowsCtx *args)
 {
     DebugPaneStore *const console = &s_debug_pane.console;
-    size_t front = 0u;
+    embed_word front = 0u;
     (void)anularis.seg_front(&(AnularisCfg){.ring = &console->ring, .out_index = &front});
     return &console->ring_entry[MMGR_RING_WRAP(front + args->at, DEBUG_CONSOLE_RING)];
 }
@@ -1448,7 +1448,7 @@ EMBED_INLINE DebugPaneEntry *rows_console_line(const DebugPaneRowsCtx *args)
     {
         anularis.seg_release(&(AnularisCfg){.ring = &console->ring});
     }
-    size_t segment = 0u;
+    embed_word segment = 0u;
     (void)anularis.seg_next(&(AnularisCfg){.ring = &console->ring, .out_index = &segment});
     DebugPaneEntry *const line = &console->ring_entry[segment];
     *line = (DebugPaneEntry){0};

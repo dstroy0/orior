@@ -12,21 +12,21 @@ typedef enum
     CORPUS_PERIODIC = 2
 } CorpusType;
 
-void bench_build_bytes(embed_u8 *bytes, size_t length, CorpusType type, embed_u64 seed);
+void bench_build_bytes(embed_u8 *bytes, embed_word length, CorpusType type, embed_u64 seed);
 
 const char *bench_corpus_name(CorpusType type);
 
-double bench_collision_entropy(const embed_u8 *corpus, size_t length, size_t *distinct);
+double bench_collision_entropy(const embed_u8 *corpus, embed_word length, embed_word *distinct);
 
 typedef struct
 {
-    size_t period;
+    embed_word period;
     double agreement;
     double at_chance;
     double margin;
 } BenchPeriod;
 
-BenchPeriod bench_recover_period(const embed_u8 *corpus, size_t length);
+BenchPeriod bench_recover_period(const embed_u8 *corpus, embed_word length);
 
 #define BENCH_LONGEST_LAG 64u
 

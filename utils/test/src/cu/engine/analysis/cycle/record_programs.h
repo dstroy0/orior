@@ -135,7 +135,7 @@ static void host_free(HostLoaded *loaded)
 static unsigned int *host_atoms(unsigned int limbs, unsigned int bodies)
 {
     unsigned int *const atoms = (unsigned int *)platform_cell_taken(
-        (size_t)limbs * bodies * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        (embed_word)limbs * bodies * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     for (unsigned long long at = 0ULL; (atoms != NULL) && (at < ((unsigned long long)limbs * bodies)); at += 1ULL)
     {
         atoms[at] = host_random();

@@ -3,10 +3,10 @@
 // marginal_paths_test.cu: the path of the marginals on the device, with the engine linked into the program. The test
 // draws seeded questions of sources and options, and runs them through marginal_run and through marginal_run_host. The
 // sums of the device must equal the sums of the host, and their signum must equal the signum of the device path
-#include "../../../../../../../src/cu/engine/engine.h"
-#include "../../../../../../../src/cu/engine/nbody/marginal/marginal.h"
 #include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/engine.h"
+#include "../../../../../../../src/cu/engine/nbody/marginal/marginal.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -143,9 +143,9 @@ int program_main(int argc, char **argv)
     const long device = marginal_run(&request);
     marginal_test_request(one, 1u, &request);
     const long host = marginal_run_host(&request);
-    const size_t question_bytes =
-        (size_t)MARGINAL_TEST_QUESTIONS * MARGINAL_SUMS * MARGINAL_LIMBS * sizeof(unsigned int);
-    const size_t option_bytes = (size_t)one->option_count * MARGINAL_LIMBS * sizeof(unsigned int);
+    const embed_word question_bytes =
+        (embed_word)MARGINAL_TEST_QUESTIONS * MARGINAL_SUMS * MARGINAL_LIMBS * sizeof(unsigned int);
+    const embed_word option_bytes = (embed_word)one->option_count * MARGINAL_LIMBS * sizeof(unsigned int);
     unsigned int failed = marginal_test_check((device == (long)MARGINAL_TEST_QUESTIONS) && (host == device),
                                               "marginal_run and marginal_run_host answer each question");
     failed += marginal_test_check((EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->question_sums[0],
@@ -154,7 +154,7 @@ int program_main(int argc, char **argv)
                                                   .other = one->option_sums[1], .bytes = option_bytes) == 0),
                                   "the sums of the device are the sums of the host");
     unsigned int marked = 0u;
-    for (size_t word = 0u; word < (question_bytes / sizeof(unsigned int)); word++)
+    for (embed_word word = 0u; word < (question_bytes / sizeof(unsigned int)); word++)
     {
         marked |= one->question_sums[0][word];
     }

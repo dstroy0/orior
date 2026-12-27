@@ -46,7 +46,7 @@ static void run_record_write(RunChannel *channel)
     // the record goes out whole or not at all
     if ((record.at > 0ULL) && (record.at < sizeof(line)))
     {
-        run_record_put(channel, line, (size_t)record.at);
+        run_record_put(channel, line, (embed_word)record.at);
     }
     channel->keepalive += 1ULL;
 }
@@ -68,7 +68,7 @@ static int run_records_place(RunChannel *channel, const EngineSignum *signum)
     unsigned char host[TESSERA_DEVICE_BYTES];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .bytes = sizeof(host), .val = 0);
     char *const records = channel->records;
-    const size_t capacity = sizeof(channel->records);
+    const embed_word capacity = sizeof(channel->records);
     const int chosen = platform_environment("TESSERA_RUN_RECORDS", records, capacity) != 0ULL;
     // The records are the user's own, under the user's own folder of tessera. The capacity is a buffer size of this
     // file, which an unsigned int counts
@@ -78,7 +78,7 @@ static int run_records_place(RunChannel *channel, const EngineSignum *signum)
     {
         return 0;
     }
-    size_t at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = records, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    embed_word at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = records, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     VerbaLinea formed_line_1 = mmgr_line_over(records + at, capacity - at);
     if (!chosen)
     {
@@ -88,7 +88,7 @@ static int run_records_place(RunChannel *channel, const EngineSignum *signum)
     (void)mmgr_line_finish(&formed_line_1);
     const int folder = chosen ? 1 : (int)formed_line_1.at;
     // the test compares a non-negative length whole against the capacity
-    if ((folder <= 0) || ((size_t)folder >= (capacity - at)) || !platform_folders_made(records, 0755u))
+    if ((folder <= 0) || ((embed_word)folder >= (capacity - at)) || !platform_folders_made(records, 0755u))
     {
         return 0;
     }
@@ -100,7 +100,7 @@ static int run_records_place(RunChannel *channel, const EngineSignum *signum)
     (void)mmgr_line_finish(&formed_line_2);
     const int named = (int)formed_line_2.at;
     // the test compares a non-negative length whole against the capacity
-    if ((named <= 0) || ((size_t)named >= (capacity - at)))
+    if ((named <= 0) || ((embed_word)named >= (capacity - at)))
     {
         return 0;
     }
@@ -171,10 +171,10 @@ char **run_channel_open(RunChannel *channel, const RunRequest *request, char *co
 #endif
     // A word count is positive. It converts exactly. The words last past this call until the caller gives them back.
     // No call below the caller holds that life: the persistent tier
-    char **const watched = named
-                               ? (char **)platform_cell_taken(((size_t)count + RUN_WATCH_WORDS + 1u) * sizeof(char *),
-                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                               : NULL;
+    char **const watched =
+        named ? (char **)platform_cell_taken(((embed_word)count + RUN_WATCH_WORDS + 1u) * sizeof(char *),
+                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+              : NULL;
     if (watched == NULL)
     {
         if (placed)
@@ -194,14 +194,14 @@ char **run_channel_open(RunChannel *channel, const RunRequest *request, char *co
     (void)platform_file_removed(run_path_joined(channel->records, ".child", path, sizeof(path)) ? path : "");
     (void)platform_file_removed(run_path_joined(channel->records, ".log", path, sizeof(path)) ? path : "");
     // the words before the command's own, a count at least 0. It converts exactly
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = watched, .src = words, .bytes = (size_t)inside_at * sizeof(char *));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = watched, .src = words, .bytes = (embed_word)inside_at * sizeof(char *));
     watched[inside_at] = channel->program;
     watched[inside_at + 1] = "--parent";
     watched[inside_at + 2] = channel->named_records;
     watched[inside_at + 3] = "--";
     // the command's own words, a positive count. It converts exactly
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = watched + inside_at + RUN_WATCH_WORDS, .src = words + inside_at,
-               .bytes = (size_t)(count - inside_at) * sizeof(char *));
+               .bytes = (embed_word)(count - inside_at) * sizeof(char *));
     watched[count + RUN_WATCH_WORDS] = NULL;
     channel->open = 1;
     *started_count = count + RUN_WATCH_WORDS;

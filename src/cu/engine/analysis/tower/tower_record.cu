@@ -76,7 +76,7 @@ static void tower_record_lifting_step(TowerRecordBuilder *builder, const TowerLi
         {
             const long long wanted = (long long)at + (long long)rule.offset[tap];
             const long long taken = (wanted < 0LL) ? 0LL : ((wanted > last) ? last : wanted);
-            unsigned int term = other[(size_t)taken];
+            unsigned int term = other[(embed_word)taken];
             // a weight is never INT_MIN. Its magnitude is an int
             const unsigned int magnitude =
                 (unsigned int)((rule.weight[tap] < 0) ? -rule.weight[tap] : rule.weight[tap]);
@@ -127,11 +127,12 @@ static void tower_record_line(TowerRecordBuilder *builder, const TowerLiftingSte
     unsigned int *const high = &low[lows];
     for (unsigned long long k = 0ULL; k < lows; k += 1ULL)
     {
-        low[(size_t)k] = registers[(size_t)(line + (((inverse != 0) ? k : (2ULL * k)) * stride))];
+        low[(embed_word)k] = registers[(embed_word)(line + (((inverse != 0) ? k : (2ULL * k)) * stride))];
     }
     for (unsigned long long k = 0ULL; k < highs; k += 1ULL)
     {
-        high[(size_t)k] = registers[(size_t)(line + (((inverse != 0) ? (lows + k) : ((2ULL * k) + 1ULL)) * stride))];
+        high[(embed_word)k] =
+            registers[(embed_word)(line + (((inverse != 0) ? (lows + k) : ((2ULL * k) + 1ULL)) * stride))];
     }
     for (unsigned int walked = 0u; walked < rule_count; walked += 1u)
     {
@@ -147,11 +148,12 @@ static void tower_record_line(TowerRecordBuilder *builder, const TowerLiftingSte
     }
     for (unsigned long long k = 0ULL; k < lows; k += 1ULL)
     {
-        registers[(size_t)(line + (((inverse != 0) ? (2ULL * k) : k) * stride))] = low[(size_t)k];
+        registers[(embed_word)(line + (((inverse != 0) ? (2ULL * k) : k) * stride))] = low[(embed_word)k];
     }
     for (unsigned long long k = 0ULL; k < highs; k += 1ULL)
     {
-        registers[(size_t)(line + (((inverse != 0) ? ((2ULL * k) + 1ULL) : (lows + k)) * stride))] = high[(size_t)k];
+        registers[(embed_word)(line + (((inverse != 0) ? ((2ULL * k) + 1ULL) : (lows + k)) * stride))] =
+            high[(embed_word)k];
     }
     platform_cell_released(low, platform_place_g_program_owner);
 }
@@ -260,9 +262,9 @@ static long tower_record_run(const TowerRecordRequest *request, int inverse)
         return TOWER_ERROR;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = named, .src = request->in_registers,
-               .bytes = (size_t)lanes * sizeof(unsigned int));
+               .bytes = (embed_word)lanes * sizeof(unsigned int));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = registers, .src = request->in_registers,
-               .bytes = (size_t)lanes * sizeof(unsigned int));
+               .bytes = (embed_word)lanes * sizeof(unsigned int));
     TowerFloors floors;
     tower_floors(request->extent, &floors);
     // counted first. A program that its step names or the caller's capacity cannot fit errors before any step goes in
@@ -294,7 +296,7 @@ static long tower_record_run(const TowerRecordRequest *request, int inverse)
     if (ok)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->out_registers, .src = named,
-                   .bytes = (size_t)lanes * sizeof(unsigned int));
+                   .bytes = (embed_word)lanes * sizeof(unsigned int));
         // the check above bounds the count by 2^32 - 1. It narrows to the program's next step exactly
         *request->count = (unsigned int)counted.count;
     }

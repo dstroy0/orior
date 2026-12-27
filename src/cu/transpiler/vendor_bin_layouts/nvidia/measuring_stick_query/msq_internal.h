@@ -84,8 +84,8 @@ typedef struct
 typedef struct
 {
     MsqLine *lines;
-    size_t count;
-    size_t room;
+    embed_word count;
+    embed_word room;
     char *text;
 } MsqListing;
 
@@ -116,12 +116,12 @@ typedef struct
     MsqBytes code;
     int placed;
     unsigned char word[16];
-    size_t word_index;
-    size_t whole_index;
-    size_t tail_index;
-    size_t prefix_index;
-    size_t piece_index;
-    size_t piece_key[2];
+    embed_word word_index;
+    embed_word whole_index;
+    embed_word tail_index;
+    embed_word prefix_index;
+    embed_word piece_index;
+    embed_word piece_key[2];
 } MsqQuestion;
 
 // A reader of raw runs. The tables of the vendor print each run as its disassembler prints it (msq_tables_printed). A
@@ -150,11 +150,11 @@ typedef struct
 typedef struct
 {
     MsqBytes *items;
-    size_t count;
+    embed_word count;
     MsqBytes *put;
-    size_t **index;
-    size_t put_count;
-    size_t room;
+    embed_word **index;
+    embed_word put_count;
+    embed_word room;
 } MsqDistinct;
 
 // The reading of a frame, the code of a question with its probe put to a NOP where it holds one. It has the place of
@@ -163,7 +163,7 @@ typedef struct
 typedef struct
 {
     unsigned long long *illegal;
-    size_t illegal_count;
+    embed_word illegal_count;
     MsqListing listing;
     int readable;
 } MsqFrame;
@@ -191,7 +191,7 @@ typedef enum
 typedef struct
 {
     MsqPieceType type;
-    size_t index;
+    embed_word index;
     MsqBytes bytes;
     unsigned long long start;
     MsqPieceState state;
@@ -207,11 +207,11 @@ typedef struct
 typedef struct
 {
     const MsqPiece *pieces;
-    const size_t *aside;
-    size_t aside_count;
+    const embed_word *aside;
+    embed_word aside_count;
     unsigned long long output_room;
     int vendor;
-    embed_atomic_usize next;
+    embed_atomic_word next;
     MsqReading *readings;
     MsqFrame *frame_read;
     MsqRegisters *addressed;
@@ -222,12 +222,13 @@ typedef struct
     const char *why;
 } MsqPool;
 
-// the bytes that each text of the verdicts holds at max. A write past them fills the text, and the run refuses to file it
+// the bytes that each text of the verdicts holds at max. A write past them fills the text, and the run refuses to file
+// it
 #define MSQ_VERDICT_TEXT_MAX (1ULL << 30u)
 
 // What the cross records, stored as it goes: the gated list and the report. Then the refusals that the teacher reads.
-// Then the positions that it read clear, each a line `<stem> <operation>`, for a conference that the gate can call. Each
-// text grows with each question, and the run files it at its end, and so each is on the movable tier
+// Then the positions that it read clear, each a line `<stem> <operation>`, for a conference that the gate can call.
+// Each text grows with each question, and the run files it at its end, and so each is on the movable tier
 typedef struct
 {
     PlatformText gated;
@@ -235,16 +236,16 @@ typedef struct
     PlatformText listed;
     PlatformText read;
 } MsqVerdicts;
-int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count);
+int msq_read(MsqReader *reader, const MsqBytes *runs, embed_word count);
 int msq_word(char c);
 void msq_listing_free(MsqListing *listing);
-int msq_listing_read(const char *text, size_t length, MsqListing *listing);
+int msq_listing_read(const char *text, embed_word length, MsqListing *listing);
 MsqReading msq_listing_at(const MsqListing *listing, unsigned long long offset);
-int msq_stopped_at(const char *text, size_t length, unsigned long long *address);
+int msq_stopped_at(const char *text, embed_word length, unsigned long long *address);
 void msq_register_add(MsqRegisters *set, unsigned long long number);
 int msq_addresses_added(const char *raw, MsqRegisters *set);
-void msq_addresses(const MsqListing *listing, size_t first, size_t end, MsqRegisters *set);
-size_t msq_first_word(const char *text, size_t *start);
+void msq_addresses(const MsqListing *listing, embed_word first, embed_word end, MsqRegisters *set);
+embed_word msq_first_word(const char *text, embed_word *start);
 int msq_register_reached(const char *body, unsigned int registers, unsigned long long *reached);
 void msq_registers_written(const char *body, MsqRegisters *set);
 struct TablesSetTag;
@@ -255,24 +256,24 @@ const struct TablesSetTag *msq_tables(void);
 int msq_memory(const char *body);
 int msq_access_bounded(const struct TablesSetTag *tables, const MsqQuestion *question, const MsqListing *listing,
                        const char *probe, unsigned long long at, const char *body);
-MsqQuestion *msq_questions_read(const unsigned char *list, unsigned long long list_size, size_t *question_count);
-void msq_questions_judged(const MsqQuestion *questions, size_t question_count, const MsqFrame *piece_frames,
+MsqQuestion *msq_questions_read(const unsigned char *list, unsigned long long list_size, embed_word *question_count);
+void msq_questions_judged(const MsqQuestion *questions, embed_word question_count, const MsqFrame *piece_frames,
                           const MsqFrame *whole_frames, const MsqReading *readings, const MsqRegisters *addressed,
-                          MsqVerdicts *verdicts, size_t *gated_count, size_t *unread);
+                          MsqVerdicts *verdicts, embed_word *gated_count, embed_word *unread);
 void msq_composed_after(const MsqQuestion *question, const MsqListing *listing, MsqRegisters *set);
 void msq_composed_read(const struct TablesSetTag *tables, const MsqQuestion *question, const MsqListing *listing,
-                       const char *probe, char *why, size_t room, unsigned long long *refused_at);
-int msq_distinct_made(MsqDistinct *set, size_t max);
-void msq_distinct_put(MsqDistinct *set, const MsqBytes *item, size_t *index);
+                       const char *probe, char *why, embed_word room, unsigned long long *refused_at);
+int msq_distinct_made(MsqDistinct *set, embed_word max);
+void msq_distinct_put(MsqDistinct *set, const MsqBytes *item, embed_word *index);
 int msq_distinct_sorted(MsqDistinct *set);
 void msq_distinct_free(MsqDistinct *set);
-int msq_illegal_found(const char *text, size_t length);
+int msq_illegal_found(const char *text, embed_word length);
 void msq_pool_worker(void *argument);
 unsigned int msq_processors(void);
 int msq_pool_ran(MsqPool *pool);
-int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, size_t count, MsqListing *listing);
-void msq_pieces_cut(MsqListing *listing, const MsqPiece *pieces, size_t count, MsqReading *readings, MsqFrame *frames,
-                    MsqRegisters *addressed);
+int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, embed_word count, MsqListing *listing);
+void msq_pieces_cut(MsqListing *listing, const MsqPiece *pieces, embed_word count, MsqReading *readings,
+                    MsqFrame *frames, MsqRegisters *addressed);
 int msq_frame_read(MsqReader *reader, const MsqBytes *frame, MsqFrame *read);
 void msq_frame_free(MsqFrame *read);
 int msq_control_read(const char *body);
@@ -281,7 +282,7 @@ void msq_clear_reported(MsqVerdicts *verdicts, const MsqQuestion *question, cons
 unsigned int msq_clearing(unsigned long long reached);
 void msq_gate_reported(MsqVerdicts *verdicts, const MsqQuestion *question, const unsigned char *encoding,
                        const char *why, unsigned int clearing);
-void msq_stem(const char *name, char *stem, size_t room);
-void msq_extension_put(const char *name, const char *extension, char *put, size_t room);
+void msq_stem(const char *name, char *stem, embed_word room);
+void msq_extension_put(const char *name, const char *extension, char *put, embed_word room);
 
 #endif

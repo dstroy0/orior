@@ -19,14 +19,14 @@
 
 void *platform_pages_mapped(unsigned long long bytes)
 {
-    void *const at = kernel_mmap(NULL, (size_t)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+    void *const at = kernel_mmap(NULL, (embed_word)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
                                  KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
     return (at == KERNEL_MAP_FAILED) ? NULL : at;
 }
 
 void platform_pages_released(void *at, unsigned long long bytes)
 {
-    (void)kernel_munmap(at, (size_t)bytes);
+    (void)kernel_munmap(at, (embed_word)bytes);
 }
 
 unsigned long long platform_page_bytes(void)
@@ -34,7 +34,7 @@ unsigned long long platform_page_bytes(void)
     // The kernel sets the page size, and it is not the same on all machines. If the system does not answer, the
     // value is 65536, the largest page of aarch64. A page that is too large keeps a release inside its span. A page
     // that is too small lets madvise clear the bytes after the span.
-    const size_t page = kernel_page_bytes();
+    const embed_word page = kernel_page_bytes();
     return (page > 0u) ? (unsigned long long)page : 65536ULL;
 }
 
@@ -42,20 +42,20 @@ void *platform_pages_reserved(unsigned long long bytes)
 {
     // the reserve maps the addresses with no access, and a commit of a span inside it opens that span
     void *const at =
-        kernel_mmap(NULL, (size_t)bytes, KERNEL_PROT_NONE, KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
+        kernel_mmap(NULL, (embed_word)bytes, KERNEL_PROT_NONE, KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
     return (at == KERNEL_MAP_FAILED) ? NULL : at;
 }
 
 int platform_pages_committed(void *at, unsigned long long bytes)
 {
-    return kernel_mprotect(at, (size_t)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE) == 0;
+    return kernel_mprotect(at, (embed_word)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE) == 0;
 }
 
 void platform_pages_decommitted(void *at, unsigned long long bytes)
 {
     // a new map with no access over the span drops its pages, and the span stays reserved as the reserve left it
-    (void)kernel_mmap(at, (size_t)bytes, KERNEL_PROT_NONE, KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS | KERNEL_MAP_FIXED,
-                      -1, 0);
+    (void)kernel_mmap(at, (embed_word)bytes, KERNEL_PROT_NONE,
+                      KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS | KERNEL_MAP_FIXED, -1, 0);
 }
 
 // the threads that platform_thread_started keeps the records of. The mover is the single thread that the platform
@@ -189,8 +189,8 @@ unsigned int platform_processor_cores(unsigned long long *cores, unsigned int ca
             // a comma or the newline carries no part of the mask
             walk += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = s_platform_hex_digits);
-            const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = walk,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_platform_hex_digits);
+            const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = walk,
+                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_platform_hex_digits);
             // the last sixteen digits of a word are all that the mask keeps
             const unsigned int kept =
                 (digits < PLATFORM_CORE_WORD_DIGITS) ? (unsigned int)digits : PLATFORM_CORE_WORD_DIGITS;
@@ -251,7 +251,7 @@ void platform_terminal_write(int errors, const char *text, unsigned long long le
     unsigned long long put = 0ULL;
     while (put < length)
     {
-        const kernel_ssize wrote = kernel_write(errors ? 2 : 1, text + put, (size_t)(length - put));
+        const kernel_ssize wrote = kernel_write(errors ? 2 : 1, text + put, (embed_word)(length - put));
         if (wrote <= 0)
         {
             return;
@@ -280,8 +280,9 @@ unsigned long long platform_locale(char *out, unsigned long long capacity)
         length = platform_environment(s_names[at], out, capacity);
     }
     // the C and POSIX locales name no language
-    if ((length == 0ULL) || EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = out, .other = "C", .cap = (size_t)capacity) ||
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = out, .other = "POSIX", .cap = (size_t)capacity))
+    if ((length == 0ULL) ||
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = out, .other = "C", .cap = (embed_word)capacity) ||
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = out, .other = "POSIX", .cap = (embed_word)capacity))
     {
         if (capacity != 0ULL)
         {
@@ -290,7 +291,8 @@ unsigned long long platform_locale(char *out, unsigned long long capacity)
         return 0ULL;
     }
     // the tag ends before the encoding or the modifier, as in en_US.UTF-8 or de_DE@euro
-    const size_t kept = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = out, .other = ".@", .cap = (size_t)length);
+    const embed_word kept =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = out, .other = ".@", .cap = (embed_word)length);
     out[kept] = '\0';
     const char *const underscore = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = out, .cap = kept, .byte = '_');
     if (underscore != NULL)
@@ -312,13 +314,13 @@ unsigned long long platform_environment(const char *name, char *out, unsigned lo
         return 0ULL;
     }
     const unsigned long long length =
-        (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = (size_t)capacity);
+        (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = (embed_word)capacity);
     if (length >= capacity)
     {
         out[0] = '\0';
         return 0ULL;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = value, .bytes = (size_t)length + 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = value, .bytes = (embed_word)length + 1u);
     return length;
 }
 
@@ -360,7 +362,7 @@ int platform_file_read(const char *path, void *out, unsigned long long capacity,
     {
         char past;
         char *const at = (*bytes < capacity) ? (into + *bytes) : &past;
-        const size_t wanted = (*bytes < capacity) ? (size_t)(capacity - *bytes) : 1u;
+        const embed_word wanted = (*bytes < capacity) ? (embed_word)(capacity - *bytes) : 1u;
         const kernel_ssize got = kernel_read(file, at, wanted);
         if (got == 0)
         {
@@ -390,7 +392,7 @@ int platform_file_read_at(const char *path, unsigned long long from, void *out, 
     {
         // a read's count and its place are what the system's types represent
         const kernel_ssize read_now =
-            kernel_pread(file, into + *got, (size_t)(count - *got), (kernel_offset)(from + *got));
+            kernel_pread(file, into + *got, (embed_word)(count - *got), (kernel_offset)(from + *got));
         read_state = read_now > 0;
         // a count read is not negative where reading goes on
         *got += read_state ? (unsigned long long)read_now : 0ULL;
@@ -433,7 +435,7 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
     for (unsigned long long at = start; read_state && (ended == 0) && (at < last); at += block)
     {
         // a read's count and its place are what the system's types represent
-        const kernel_ssize read_now = kernel_pread(file, pages, (size_t)block, (kernel_offset)at);
+        const kernel_ssize read_now = kernel_pread(file, pages, (embed_word)block, (kernel_offset)at);
         read_state = (read_now >= 0);
         // a count read is not negative where reading goes on
         const unsigned long long read = read_state ? (unsigned long long)read_now : 0ULL;
@@ -444,7 +446,7 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
         {
             // Explicit cast narrows the piece, PLATFORM_UNCACHED_BLOCK at max, to the size of a copy
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into + (first - from), .src = pages + (first - at),
-                       .bytes = (size_t)(end - first));
+                       .bytes = (embed_word)(end - first));
             *got += end - first;
         }
     }
@@ -469,10 +471,10 @@ int platform_file_put(long long file, const unsigned char *bytes, unsigned long 
     unsigned long long done = 0ULL;
     while (done < size)
     {
-        // a write is at max PLATFORM_FILE_PIECE_BYTES, at max a gibibyte, which a size_t counts
+        // a write is at max PLATFORM_FILE_PIECE_BYTES, at max a gibibyte, which an embed_word counts
         const unsigned long long piece =
             ((size - done) < PLATFORM_FILE_PIECE_BYTES) ? (size - done) : PLATFORM_FILE_PIECE_BYTES;
-        const kernel_ssize wrote = kernel_write((int)file, bytes + done, (size_t)piece);
+        const kernel_ssize wrote = kernel_write((int)file, bytes + done, (embed_word)piece);
         if ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
@@ -501,7 +503,7 @@ int platform_file_closed(long long file)
 static void platform_folder_synced(const char *path)
 {
     char folder[PLATFORM_PATH_BYTES];
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *const cut =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
     if ((cut == NULL) || (length >= sizeof(folder)))
@@ -509,7 +511,7 @@ static void platform_folder_synced(const char *path)
         return;
     }
     // the cut is inside the path; its place is therefore not negative and below its length
-    const size_t folder_len = (cut == path) ? 1u : (size_t)(cut - path);
+    const embed_word folder_len = (cut == path) ? 1u : (embed_word)(cut - path);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder, .src = path, .bytes = folder_len);
     folder[folder_len] = '\0';
     const int opened = kernel_open(folder, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
@@ -574,8 +576,8 @@ const unsigned char *platform_file_mapped(const char *path, unsigned long long *
         kernel_close(file);
         return s_none;
     }
-    // a file mapped whole is in memory, whose bytes a size_t counts
-    const void *const view = kernel_mmap(NULL, (size_t)*size, KERNEL_PROT_READ, KERNEL_MAP_PRIVATE, file, 0);
+    // a file mapped whole is in memory, whose bytes an embed_word counts
+    const void *const view = kernel_mmap(NULL, (embed_word)*size, KERNEL_PROT_READ, KERNEL_MAP_PRIVATE, file, 0);
     kernel_close(file);
     return (view == KERNEL_MAP_FAILED) ? NULL : (const unsigned char *)view;
 }
@@ -584,9 +586,9 @@ void platform_file_unmapped(const unsigned char *bytes, unsigned long long size)
 {
     if ((bytes != NULL) && (size != 0ULL))
     {
-        // the map took the bytes whole, and a size_t counts their size. The call munmap writes nothing through the
+        // the map took the bytes whole, and an embed_word counts their size. The call munmap writes nothing through the
         // address that it takes, which passes through an integer to reach its parameter
-        kernel_munmap((void *)(uintptr_t)bytes, (size_t)size);
+        kernel_munmap((void *)(uintptr_t)bytes, (embed_word)size);
     }
 }
 
@@ -604,7 +606,8 @@ int platform_file_written_at(const char *path, unsigned long long at, const void
     while (ok && (put < count))
     {
         // a write's count and its place are what the system's types represent
-        const kernel_ssize wrote = kernel_pwrite(file, from + put, (size_t)(count - put), (kernel_offset)(at + put));
+        const kernel_ssize wrote =
+            kernel_pwrite(file, from + put, (embed_word)(count - put), (kernel_offset)(at + put));
         ok = wrote > 0;
         // a write that put bytes answers a positive count
         put += ok ? (unsigned long long)wrote : 0ULL;
@@ -641,7 +644,7 @@ unsigned long long platform_stream_put(unsigned long long handle, const void *by
     unsigned long long put = 0ULL;
     while (put < count)
     {
-        const kernel_ssize wrote = kernel_write(file, from + put, (size_t)(count - put));
+        const kernel_ssize wrote = kernel_write(file, from + put, (embed_word)(count - put));
         if (wrote <= 0)
         {
             return put;
@@ -661,7 +664,7 @@ unsigned long long platform_stream_input(void)
 unsigned long long platform_stream_got(unsigned long long handle, void *out, unsigned long long capacity)
 {
     // Explicit cast reads the handle back as the descriptor
-    const kernel_ssize read_count = kernel_read((int)(handle - 1ULL), out, (size_t)capacity);
+    const kernel_ssize read_count = kernel_read((int)(handle - 1ULL), out, (embed_word)capacity);
     // a read that took bytes answers a positive count
     return (read_count > 0) ? (unsigned long long)read_count : 0ULL;
 }
@@ -859,13 +862,13 @@ int platform_calendar_read(PlatformCalendar *calendar)
     return 1;
 }
 
-size_t platform_module_path(char *path, size_t room)
+embed_word platform_module_path(char *path, embed_word room)
 {
     // the address of this function names the image that holds it. Explicit cast reads the function as its address
     return (room == 0u) ? 0u : kernel_module_path((const void *)(uintptr_t)&platform_module_path, path, room, NULL);
 }
 
-size_t platform_program_path(char *path, size_t room)
+embed_word platform_program_path(char *path, embed_word room)
 {
     return (room == 0u) ? 0u : kernel_program_path(path, room);
 }

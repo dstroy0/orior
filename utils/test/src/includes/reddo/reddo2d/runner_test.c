@@ -253,7 +253,7 @@ static void frame_drawn(unsigned int whole)
 static void frame_kept(void)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kept, .src = s_pixels,
-               .bytes = (size_t)s_frame.width * s_frame.height * sizeof(Color));
+               .bytes = (embed_word)s_frame.width * s_frame.height * sizeof(Color));
 }
 
 // The pixels of the rectangle `place` of the kept frame, `kept` pixels wide, that the frame does not have at `left`,
@@ -824,7 +824,7 @@ static unsigned int lights_apart(int width, int height, unsigned int scale)
     {
         return ~0u;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kept, .src = view->pixels, .bytes = (size_t)pixels * sizeof(Color));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kept, .src = view->pixels, .bytes = (embed_word)pixels * sizeof(Color));
     s_runner.play.game.view_sized = 0u;
     // the sizes of the check are above 0
     s_runner.play.game.view_width = (unsigned int)width;

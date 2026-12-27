@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // stale_pass.c: the stale pass (passes.h)
-#include "passes.h"
 #include "../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../vendor_bin_layouts/nvidia/sass_machine.h"
 #include "lines_written.h"
 #include "memoria_operor/memoria_operor.h"
+#include "passes.h"
 #include "runs_cases.h"
 
 // The stale pass. Two blocks write a word each to the shared region and read the word of the other block. The
@@ -51,7 +51,7 @@ static unsigned int s_stale_registers;
 static unsigned int khw_stale_put(unsigned int place, unsigned int text)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_stale_code[place * KHW_INSTRUCTION], .src = s_stale_piece[text],
-               .bytes = (size_t)s_stale_places[text] * KHW_INSTRUCTION);
+               .bytes = (embed_word)s_stale_places[text] * KHW_INSTRUCTION);
     return place + s_stale_places[text];
 }
 
@@ -90,7 +90,7 @@ static int khw_stale_asked(const KhwPassCfg *args, unsigned int load, unsigned i
     place = khw_stale_put(place, second);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_stale_code[place * KHW_INSTRUCTION],
                .src = &args->kernel_text[(args->probe_place + 1u) * KHW_INSTRUCTION],
-               .bytes = (size_t)after * KHW_INSTRUCTION);
+               .bytes = (embed_word)after * KHW_INSTRUCTION);
     place += after;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_stale_question, .bytes = sizeof(s_stale_question), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = sizeof(s_rows.word[0]) * KHW_STALE_CASES, .val = 0);
@@ -153,7 +153,7 @@ unsigned int khw_stale_queried(const KhwPassCfg *args)
     unsigned long long schema_size = 0ULL;
     if (!qry_member_file_blob(args->krs_path, &ruleset, &ruleset_size) ||
         !qry_member_file_blob(args->schema_path, &schema, &schema_size) ||
-        !khw_stale_texts((const char *)ruleset, (size_t)ruleset_size, (const char *)schema, (size_t)schema_size,
+        !khw_stale_texts((const char *)ruleset, (embed_word)ruleset_size, (const char *)schema, (embed_word)schema_size,
                          s_texts))
     {
         VerbaLinea *const output_line = platform_line_out();

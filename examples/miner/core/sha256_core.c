@@ -252,11 +252,11 @@ void sha256_block_compress_partial(Sha256State *state, const embed_u32 *message_
     state->word[7] += state_h;
 }
 
-void sha256_hash(const embed_u8 *message, size_t message_len, embed_u8 *digest)
+void sha256_hash(const embed_u8 *message, embed_word message_len, embed_u8 *digest)
 {
     Sha256State state;
     embed_u32 message_block[SHA256_BLOCK_WORDS];
-    size_t consumed = 0u;
+    embed_word consumed = 0u;
 
     sha256_state_init(&state);
 
@@ -271,20 +271,20 @@ void sha256_hash(const embed_u8 *message, size_t message_len, embed_u8 *digest)
     }
 
     embed_u8 tail[SHA256_BLOCK_BYTES * 2u];
-    const size_t remaining = message_len - consumed;
+    const embed_word remaining = message_len - consumed;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = tail, .bytes = sizeof(tail), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tail, .src = message + consumed, .bytes = remaining);
     tail[remaining] = 0x80u;
 
     // A message with more than fifty-five bytes left over pushes the length field into a second
     // padding block, and so the tail buffer holds two.
-    const size_t tail_blocks = (remaining >= 56u) ? 2u : 1u;
+    const embed_word tail_blocks = (remaining >= 56u) ? 2u : 1u;
     const embed_u64 message_bits = (embed_u64)message_len * 8u;
     embed_u8 *const length_field = tail + (tail_blocks * SHA256_BLOCK_BYTES) - 8u;
     write_big_endian_word(length_field, (embed_u32)(message_bits >> 32));
     write_big_endian_word(length_field + 4u, (embed_u32)message_bits);
 
-    for (size_t block = 0u; block < tail_blocks; block += 1u)
+    for (embed_word block = 0u; block < tail_blocks; block += 1u)
     {
         for (unsigned slot = 0u; slot < SHA256_BLOCK_WORDS; slot += 1u)
         {
@@ -299,7 +299,7 @@ void sha256_hash(const embed_u8 *message, size_t message_len, embed_u8 *digest)
     }
 }
 
-void sha256_double_hash(const embed_u8 *message, size_t message_len, embed_u8 *digest)
+void sha256_double_hash(const embed_u8 *message, embed_word message_len, embed_u8 *digest)
 {
     embed_u8 first_pass[32];
 

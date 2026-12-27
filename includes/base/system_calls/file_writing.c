@@ -27,7 +27,7 @@ int system_calls_file_begin(const PathFileCtx *args)
     return (mmgr_line_finish(&named) != 0u) && ksg_writing_begun(args->file, args->path, adjacent);
 }
 
-int file_write_chunk(void *context, const char *bytes, size_t size)
+int file_write_chunk(void *context, const char *bytes, embed_word size)
 {
     return ksg_writing_put(context, bytes, size);
 }

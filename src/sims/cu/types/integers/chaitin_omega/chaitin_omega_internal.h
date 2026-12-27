@@ -85,8 +85,8 @@ typedef struct
 typedef struct
 {
     OmegaSettled *settled;
-    size_t count;
-    size_t room;
+    embed_word count;
+    embed_word room;
     unsigned long long owed;
 } OmegaCrossed;
 
@@ -144,7 +144,7 @@ typedef struct
     OmegaResults results;
 } OmegaEngineJob;
 
-size_t omega_engine_ledger_read(const char *path, OmegaEngineJob **jobs);
+embed_word omega_engine_ledger_read(const char *path, OmegaEngineJob **jobs);
 
 int omega_engine_ledger_write(const char *path, const OmegaEngineJob *job);
 
@@ -155,7 +155,7 @@ typedef struct
     unsigned long long sweeps;
     unsigned long long records;
     unsigned long long max_steps;
-    size_t max_tokens;
+    embed_word max_tokens;
     unsigned long long jobs_run;
     unsigned long long jobs_retained;
     unsigned long long parked;
@@ -168,7 +168,7 @@ void omega_engine_settle(const OmegaCounts *counts, OmegaEngineJob *job, const O
 typedef struct
 {
     void *data;
-    size_t bytes;
+    embed_word bytes;
 } OmegaBuffer;
 
 int omega_buffer_scan(SimResults *results, const unsigned long long *values, unsigned long long *sums,
@@ -211,7 +211,7 @@ typedef enum
 
 #define OMEGA_BUFFER(buffers_, name_, type_) ((type_ *)(buffers_)[(name_)].data)
 
-int omega_buffer_room(OmegaBuffer *buffers, TesseraJobCells *cells, OmegaBufferName name, size_t bytes);
+int omega_buffer_room(OmegaBuffer *buffers, TesseraJobCells *cells, OmegaBufferName name, embed_word bytes);
 
 // how much of the pool's buffers the live terms fill
 typedef struct
@@ -233,9 +233,9 @@ typedef struct
     unsigned long long capacity[OMEGA_LIVE_PARTS];
 } OmegaLive;
 
-void omega_extent_bytes(const OmegaPoolExtent *extent, size_t bytes[OMEGA_LIVE_PARTS]);
+void omega_extent_bytes(const OmegaPoolExtent *extent, embed_word bytes[OMEGA_LIVE_PARTS]);
 
-int omega_live_room(OmegaLive *live, const size_t bytes[OMEGA_LIVE_PARTS]);
+int omega_live_room(OmegaLive *live, const embed_word bytes[OMEGA_LIVE_PARTS]);
 
 int omega_live_copied_out(SimResults *results, const OmegaLive *live, OmegaBuffer *buffers,
                           const OmegaPoolExtent *extent);

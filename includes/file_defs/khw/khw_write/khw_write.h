@@ -173,7 +173,7 @@ void khw_machine_arranged(const char *mode);
 // the vendor put the places of the kernel there. A pass that found no machine file files nothing. The result is 1, or
 // 0 where the bytes did not go in
 int khw_machine_settled(const char *path);
-const char *khw_relation_named(const KhwAnswered *answered, int with_reading, char *written, size_t room);
+const char *khw_relation_named(const KhwAnswered *answered, int with_reading, char *written, embed_word room);
 // 1 where `answered` is a wide form: no relation of the ladder, no frame relation, and a wide relation
 static inline int khw_form_is_wide(const KhwAnswered *answered)
 {

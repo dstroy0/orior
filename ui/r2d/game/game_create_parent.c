@@ -54,8 +54,8 @@ void game_parent_measured(const EachTextLengthCfg *args)
     {
         const unsigned int from = entry->args->game->placements[entry->first].at;
         // the two lines of the parent have the object twice, and a line of a top gets one more name
-        entry->room = (size_t)(game_parent_end(entry, args, entry->last) - from) +
-                      (((size_t)entry->tops + 2u) * (size_t)GAME_NEST_LINE_ADDED) + 1u;
+        entry->room = (embed_word)(game_parent_end(entry, args, entry->last) - from) +
+                      (((embed_word)entry->tops + 2u) * (embed_word)GAME_NEST_LINE_ADDED) + 1u;
     }
 }
 

@@ -28,7 +28,7 @@ static int qasm_is_digit(char c)
 }
 
 // the bytes at `from` of `text`, `length` bytes in all, that the set `bytes` holds
-static size_t qasm_lex_run(const char *text, size_t length, size_t from, const char *bytes)
+static embed_word qasm_lex_run(const char *text, embed_word length, embed_word from, const char *bytes)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[from], .cap = length - from, .other = bytes);
 }
@@ -36,11 +36,11 @@ static size_t qasm_lex_run(const char *text, size_t length, size_t from, const c
 int qasm_lex(QasmParser *parser)
 {
     const char *const text = parser->text;
-    const size_t length = parser->length;
+    const embed_word length = parser->length;
     // Each token takes one byte of the text at least, and the end token follows them. The text thus bounds the
     // tokens. The tokens last past this call until the parser goes back. No call below the caller holds that life:
     // the persistent tier
-    const size_t capacity = length + 1u;
+    const embed_word capacity = length + 1u;
     parser->tokens = (QasmToken *)platform_cell_taken(capacity * sizeof(QasmToken), platform_place_g_program_owner,
                                                       PLATFORM_TIER_PERSISTENT);
     if (!QASM_CHECK(parser->tokens != NULL, parser, parser->error))
@@ -50,7 +50,7 @@ int qasm_lex(QasmParser *parser)
     }
     unsigned int line = 1u;
     unsigned int column = 1u;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (1)
     {
         // spaces and comments
@@ -65,7 +65,7 @@ int qasm_lex(QasmParser *parser)
             }
             else if ((c == ' ') || (c == '\t') || (c == '\r'))
             {
-                const size_t blanks = qasm_lex_run(text, length, at, " \t\r");
+                const embed_word blanks = qasm_lex_run(text, length, at, " \t\r");
                 // Explicit cast takes a column inside one line, which an unsigned int counts
                 column += (unsigned int)blanks;
                 at += blanks;
@@ -81,9 +81,9 @@ int qasm_lex(QasmParser *parser)
                 // the body ends at the close, or at the end of the text where no close follows
                 const char *const close = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = &text[at], .cap = length - at,
                                                      .other = "*/", .other_len = 2u);
-                const size_t body_end = (close != NULL) ? (size_t)(close - text) : length;
+                const embed_word body_end = (close != NULL) ? (embed_word)(close - text) : length;
                 // each line end of the body, reached from the one before it, and the column past the last
-                size_t from = at;
+                embed_word from = at;
                 for (const void *ended =
                          EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[from], .bytes = body_end - from, .val = '\n');
                      ended != NULL; ended = EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[from],
@@ -92,7 +92,7 @@ int qasm_lex(QasmParser *parser)
                     line += 1u;
                     column = 1u;
                     // Explicit cast reads the found byte as a byte of the text
-                    from = (size_t)((const char *)ended - text) + 1u;
+                    from = (embed_word)((const char *)ended - text) + 1u;
                 }
                 // Explicit casts take a column inside one line, which an unsigned int counts
                 column += (unsigned int)(body_end - from);
@@ -116,7 +116,7 @@ int qasm_lex(QasmParser *parser)
             return 1;
         }
         const char c = text[at];
-        size_t end = at + 1u;
+        embed_word end = at + 1u;
         if (qasm_is_character(c))
         {
             end += qasm_lex_run(text, length, end, QASM_NAME_BYTES);
@@ -132,7 +132,7 @@ int qasm_lex(QasmParser *parser)
             }
             if ((end < length) && ((text[end] == 'e') || (text[end] == 'E')))
             {
-                size_t exponent = end + 1u;
+                embed_word exponent = end + 1u;
                 if ((exponent < length) && ((text[exponent] == '+') || (text[exponent] == '-')))
                 {
                     exponent += 1u;
@@ -204,7 +204,7 @@ const QasmToken *qasm_peek(const QasmParser *parser)
 
 int qasm_token_is(const QasmParser *parser, const QasmToken *token, const char *text)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (token->length == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = parser->text + token->start, .other = text, .bytes = length) == 0);
 }

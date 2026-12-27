@@ -99,7 +99,8 @@ static const char *line_at(const CheckText *held, unsigned int line)
     const char *const end = held->text + held->length;
     for (unsigned int each = 1u; (each < line) && (at < end); each += 1u)
     {
-        const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .val = '\n', .bytes = (size_t)(end - at));
+        const char *const next =
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .val = '\n', .bytes = (embed_word)(end - at));
         at = (next != NULL) ? (next + 1) : end;
     }
     return at;
@@ -116,14 +117,14 @@ static int lines_read(const Reddo2dSkeletonLinesCfg *args)
         const char *const first = line_at(from->text, now);
         const char *const end = from->text->text + from->text->length;
         const char *const stop =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = first, .val = '\n', .bytes = (size_t)(end - first));
-        (void)mmgr_line_put_n(args->out, first, (size_t)(((stop != NULL) ? stop : end) - first));
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = first, .val = '\n', .bytes = (embed_word)(end - first));
+        (void)mmgr_line_put_n(args->out, first, (embed_word)(((stop != NULL) ? stop : end) - first));
     }
     return args->first == args->last;
 }
 
 // 1 where the `count` records of `bytes` bytes at `one` are those at `other`
-static int table_same(const void *one, const void *other, unsigned int count, size_t bytes)
+static int table_same(const void *one, const void *other, unsigned int count, embed_word bytes)
 {
     return (count == 0u) ||
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = count * bytes) == 0);
@@ -399,9 +400,9 @@ static int net_written(const Reddo2dDopesheetEdit *net)
         const char *const from = line_at(&s_live, run.line);
         const char *const to = line_at(&s_live, run.line + run.out);
         VerbaLinea out = mmgr_line_over(s_whole.text, sizeof(s_whole.text));
-        (void)mmgr_line_put_n(&out, s_live.text, (size_t)(from - s_live.text));
+        (void)mmgr_line_put_n(&out, s_live.text, (embed_word)(from - s_live.text));
         (void)mmgr_line_put_n(&out, s_put, run.put);
-        (void)mmgr_line_put_n(&out, to, (size_t)((s_live.text + s_live.length) - to));
+        (void)mmgr_line_put_n(&out, to, (embed_word)((s_live.text + s_live.length) - to));
         whole = whole && mmgr_line_ok(&out);
         // the text is below CHECK_TEXT bytes
         s_live.length = (unsigned int)out.at;
@@ -443,9 +444,9 @@ static int lines_right(const char *const *was, const unsigned int *lines, unsign
         }
         const char *const now = line_at(&s_live, lines[at]);
         const char *const end = EMBED_CALL(memor.chr, MemoriaCfg, .src = was[at], .val = '\n', .bytes = CHECK_TEXT);
-        const char *const close =
-            EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = was[at], .byte = ')', .cap = (size_t)(end - was[at]));
-        const size_t bytes = (size_t)(((close != NULL) ? close : end) - was[at]);
+        const char *const close = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = was[at], .byte = ')',
+                                             .cap = (embed_word)(end - was[at]));
+        const embed_word bytes = (embed_word)(((close != NULL) ? close : end) - was[at]);
         right = right && table_same(was[at], now, 1u, bytes);
     }
     return right;

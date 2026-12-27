@@ -38,7 +38,7 @@ static void noise_periodic_bench_said(VerbaLinea *line)
 {
     if (mmgr_line_ok(line))
     {
-        const size_t length = mmgr_line_finish(line);
+        const embed_word length = mmgr_line_finish(line);
         platform_terminal_write(0, line->out, length);
     }
 }
@@ -70,11 +70,10 @@ static int noise_periodic_bench_offer(NoiseField *field, const unsigned short *s
     const unsigned long long depth = length * field->frames;
     unsigned short *const profile = (unsigned short *)platform_cell_taken(
         period * sizeof(unsigned short), NOISE_PERIODIC_BENCH_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned short *const values = (profile != NULL)
-                                       ? (unsigned short *)platform_cell_taken(depth * sizeof(unsigned short),
-                                                                               NOISE_PERIODIC_BENCH_PLACE,
-                                                                               PLATFORM_TIER_TEMPORARY)
-                                       : NULL;
+    unsigned short *const values =
+        (profile != NULL) ? (unsigned short *)platform_cell_taken(depth * sizeof(unsigned short),
+                                                                  NOISE_PERIODIC_BENCH_PLACE, PLATFORM_TIER_TEMPORARY)
+                          : NULL;
     const NoiseTerm term = {.shape = NOISE_SHAPE_DEPTH, .axis = axis, .values = values};
     long long lowest = 0LL;
     unsigned long long term_bytes = 0ULL;
@@ -105,8 +104,8 @@ static int noise_periodic_bench_offer(NoiseField *field, const unsigned short *s
     {
         *differ += (field->samples[at] != source[at]) ? 1ULL : 0ULL;
     }
-    const unsigned long long offer = term_bytes + NOISE_PERIODIC_BENCH_WORD_BYTES + NOISE_PERIODIC_BENCH_WORD_BYTES +
-                                     rest_bytes;
+    const unsigned long long offer =
+        term_bytes + NOISE_PERIODIC_BENCH_WORD_BYTES + NOISE_PERIODIC_BENCH_WORD_BYTES + rest_bytes;
     char text[NOISE_PERIODIC_BENCH_LINE_BYTES];
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, (axis == NOISE_AXIS_ROW) ? "  rows: p " : "  columns: p ");
@@ -161,7 +160,8 @@ static int noise_periodic_bench_source(const char *path)
              noise_periodic_bench_priced(lanes, field_extent, &start, &error);
     if (ok != 0)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = source, .src = lanes, .bytes = (size_t)count * sizeof(unsigned short));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = source, .src = lanes,
+                   .bytes = (embed_word)count * sizeof(unsigned short));
     }
     const unsigned long long begun = platform_epoch_microseconds();
     ok = ok && noise_periods_read(&field, periods, &error);
@@ -190,8 +190,8 @@ static int noise_periodic_bench_source(const char *path)
     for (unsigned int at = 0u; (ok != 0) && (at < 2u); at += 1u)
     {
         unsigned long long one = 0ULL;
-        ok = (periods[at] == 0ULL) || noise_periodic_bench_offer(&field, source, axes[at], periods[at], start, &error,
-                                                                 &one);
+        ok = (periods[at] == 0ULL) ||
+             noise_periodic_bench_offer(&field, source, axes[at], periods[at], start, &error, &one);
         differ += one;
     }
     if (ok != 0)
@@ -214,9 +214,9 @@ int program_main(int argc, char **argv)
 {
     // -M names the budget, as it does for arto. The sieve prices a whole field at once, and so the budget holds the
     // largest field of the call. With no -M the pool of the device takes its default
-    const int named = (argc >= 3) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[1],
-                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "-M",
-                                                 .ci = EMBED_FALSE) != 0);
+    const int named =
+        (argc >= 3) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                   .other = "-M", .ci = EMBED_FALSE) != 0);
     const char *end = NULL;
     const unsigned long long memory =
         (named != 0) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[2], .end = &end, .base = 10) : 0ULL;

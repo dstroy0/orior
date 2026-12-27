@@ -776,7 +776,8 @@ static void zstd_libzstd_stream_slid(ZstdLibzstdStreamState *s)
     {
         return;
     }
-    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->held, .src = &s->held[move], .bytes = (size_t)(s->kept - move));
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->held, .src = &s->held[move],
+               .bytes = (embed_word)(s->kept - move));
     s->kept -= move;
     s->next -= move;
     s->base += move;
@@ -822,7 +823,7 @@ long zstd_libzstd_stream_begun(ZstdLibzstdStream *stream, unsigned long long in_
     s->capacity = (1ULL << f->window_log) + (8ULL * f->block_size);
     s->total = in_bytes;
     s->held = (f->strategy == ZSTD_LIBZSTD_DFAST)
-                  ? (unsigned char *)platform_cell_taken((size_t)s->capacity, platform_place_g_program_owner,
+                  ? (unsigned char *)platform_cell_taken((embed_word)s->capacity, platform_place_g_program_owner,
                                                          PLATFORM_TIER_PERSISTENT)
                   : NULL;
     f->in = s->held;
@@ -857,7 +858,7 @@ long zstd_libzstd_stream_put(ZstdLibzstdStream *stream, const unsigned char *byt
             break;
         }
         const unsigned long long taken = ((count - done) < room) ? (count - done) : room;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s->held[s->kept], .src = &bytes[done], .bytes = (size_t)taken);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s->held[s->kept], .src = &bytes[done], .bytes = (embed_word)taken);
         s->kept += taken;
         done += taken;
         zstd_libzstd_stream_blocks(s);

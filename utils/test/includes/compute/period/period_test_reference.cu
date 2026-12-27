@@ -161,12 +161,12 @@ int test_read(const unsigned short *volume, unsigned int rank, const unsigned lo
         voxels *= extent[axis];
     }
     unsigned short *device_lanes = NULL;
-    if (!platform_device_room_taken((size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, 1,
+    if (!platform_device_room_taken((embed_word)voxels * sizeof(unsigned short), platform_place_g_program_owner, 1,
                                     (void **)&device_lanes))
     {
         return 0;
     }
-    int ok = platform_device_crossed_into(device_lanes, volume, (size_t)voxels * sizeof(unsigned short));
+    int ok = platform_device_crossed_into(device_lanes, volume, (embed_word)voxels * sizeof(unsigned short));
     PeriodRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
     request.lanes = device_lanes;
@@ -224,12 +224,12 @@ int test_draws_and_given_top(const unsigned short *volume, unsigned int rank, co
         voxels *= extent[axis];
     }
     unsigned short *device_lanes = NULL;
-    if (!platform_device_room_taken((size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, 1,
+    if (!platform_device_room_taken((embed_word)voxels * sizeof(unsigned short), platform_place_g_program_owner, 1,
                                     (void **)&device_lanes))
     {
         return 0;
     }
-    int ok = platform_device_crossed_into(device_lanes, volume, (size_t)voxels * sizeof(unsigned short));
+    int ok = platform_device_crossed_into(device_lanes, volume, (embed_word)voxels * sizeof(unsigned short));
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     PeriodRequest request;
@@ -260,7 +260,7 @@ int test_draws_and_given_top(const unsigned short *volume, unsigned int rank, co
         {
             // the sort of MMgr, a merge through a temporary cell of every element
             void *const sort_scratch =
-                platform_cell_taken((unsigned long long)((size_t)drawn_counts[axis]) * (sizeof(PeriodMargin)),
+                platform_cell_taken((unsigned long long)((embed_word)drawn_counts[axis]) * (sizeof(PeriodMargin)),
                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             if (sort_scratch == NULL)
             {
@@ -268,13 +268,14 @@ int test_draws_and_given_top(const unsigned short *volume, unsigned int rank, co
                 platform_process_ended(1);
             }
             (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = &drawn[axis * TEST_DRAWS], .bytes = sizeof(PeriodMargin),
-                             .scratch = sort_scratch, .count = (size_t)drawn_counts[axis], .order = test_margin_before);
+                             .scratch = sort_scratch, .count = (embed_word)drawn_counts[axis],
+                             .order = test_margin_before);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
         ok = (drawn_counts[axis] == measurement->axis[axis].band_count) &&
              ((drawn_counts[axis] == 0ULL) ||
               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &drawn[axis * TEST_DRAWS], .other = &band[axis * TEST_DRAWS],
-                          .bytes = (size_t)drawn_counts[axis] * sizeof(PeriodMargin)) == 0));
+                          .bytes = (embed_word)drawn_counts[axis] * sizeof(PeriodMargin)) == 0));
         tops[axis] = (drawn_counts[axis] != 0ULL) ? measurement->axis[axis].band_top : drawn[axis * TEST_DRAWS];
         tops[axis].numerator = (drawn_counts[axis] != 0ULL) ? tops[axis].numerator : 0ULL;
         tops[axis].denominator = measurement->axis[axis].pairs_per_lag;

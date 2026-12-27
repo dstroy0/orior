@@ -50,7 +50,7 @@
 /** @brief One entry of a certificate: a point, and the places and the cut at which to read it. */
 typedef struct
 {
-    size_t point;     /**< The point, as an index into the store of points. */
+    embed_word point; /**< The point, as an index into the store of points. */
     embed_i32 places; /**< The places. */
     embed_i64 n_sum;  /**< The cut N. */
 } CertificateEntry;
@@ -59,20 +59,20 @@ typedef struct
 typedef struct
 {
     CertificateEntry *entries; /**< The entries [OWNS]. */
-    size_t count;              /**< How many. */
+    embed_word count;          /**< How many. */
 } Certificate;
 
 /** @brief The outcome of a check. */
 typedef struct
 {
-    int agree;       /**< Whether the two routes agree at every point. */
-    embed_i64 turns; /**< The sum of the eighth turns. */
-    size_t edges;    /**< How many edges. */
-    size_t chords;   /**< How many chord verdicts are positive. */
-    size_t steps;    /**< How many step verdicts are positive. */
-    int whole;       /**< Whether the turns close to whole circles. */
-    embed_i64 count; /**< The count, where the turns close. */
-    int verified;    /**< Whether every verdict holds. */
+    int agree;         /**< Whether the two routes agree at every point. */
+    embed_i64 turns;   /**< The sum of the eighth turns. */
+    embed_word edges;  /**< How many edges. */
+    embed_word chords; /**< How many chord verdicts are positive. */
+    embed_word steps;  /**< How many step verdicts are positive. */
+    int whole;         /**< Whether the turns close to whole circles. */
+    embed_i64 count;   /**< The count, where the turns close. */
+    int verified;      /**< Whether every verdict holds. */
 } CheckRecord;
 
 /**
@@ -133,16 +133,16 @@ static void refined(Steering *store, const PointList *path, PointList *out)
     // The midpoints and their indices last for this call alone: the temporary tier
     ZetaPoint *const middles = (ZetaPoint *)certificate_memory(platform_cell_taken(
         (path->count + 1u) * sizeof(ZetaPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t *const indices = (size_t *)certificate_memory(platform_cell_taken(
-        (path->count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < path->count; at += 1u)
+    embed_word *const indices = (embed_word *)certificate_memory(platform_cell_taken(
+        (path->count + 1u) * sizeof(embed_word), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (embed_word at = 0u; at < path->count; at += 1u)
     {
         steering_middle(store, path->at[at], path->at[(at + 1u) % path->count], &middles[at]);
     }
     steering_interned(store, middles, path->count, indices);
     // Each edge gives its first end and its midpoint. The refined path outlasts this call: the persistent tier
     point_list_taken(out, 2u * path->count, PLATFORM_TIER_PERSISTENT);
-    for (size_t at = 0u; at < path->count; at += 1u)
+    for (embed_word at = 0u; at < path->count; at += 1u)
     {
         point_list_push(out, path->at[at]);
         point_list_push(out, indices[at]);
@@ -177,7 +177,7 @@ static embed_i64 certify(const ZetaBox *box, Steering *store, Certificate *certi
         (path.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     certificate->count = path.count;
     PointRecord kept;
-    for (size_t at = 0u; at < path.count; at += 1u)
+    for (embed_word at = 0u; at < path.count; at += 1u)
     {
         steering_record(store, path.at[at], &kept);
         certificate->entries[at].point = path.at[at];
@@ -192,7 +192,7 @@ static embed_i64 certify(const ZetaBox *box, Steering *store, Certificate *certi
 /** @brief One reading of a point in a check. */
 typedef struct
 {
-    size_t point;               /**< The point. */
+    embed_word point;           /**< The point. */
     embed_i32 places;           /**< The places. */
     OriorExactInteger value[4]; /**< Re, Im, Re', Im'. */
 } CheckReading;
@@ -211,11 +211,10 @@ static CheckRecord check(const Steering *store, const Certificate *certificate)
     CheckRecord record;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
     record.agree = 1;
-    const size_t edges = certificate->count;
-    CheckReading *const reads = (CheckReading *)certificate_memory(
-        platform_cell_taken((edges + 1u) * sizeof(CheckReading), platform_place_g_program_owner,
-                            PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < edges; at += 1u)
+    const embed_word edges = certificate->count;
+    CheckReading *const reads = (CheckReading *)certificate_memory(platform_cell_taken(
+        (edges + 1u) * sizeof(CheckReading), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (embed_word at = 0u; at < edges; at += 1u)
     {
         const CertificateEntry *const entry = &certificate->entries[at];
         OriorExactInteger values[8];
@@ -229,7 +228,7 @@ static CheckRecord check(const Steering *store, const Certificate *certificate)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = reads[at].value, .src = values, .bytes = sizeof(reads[at].value));
     }
     record.edges = edges;
-    for (size_t at = 0u; at < edges; at += 1u)
+    for (embed_word at = 0u; at < edges; at += 1u)
     {
         const CheckReading *const near = &reads[at];
         const CheckReading *const far = &reads[(at + 1u) % edges];
@@ -309,7 +308,7 @@ static void fixed_depth(Steering *store, const ZetaBox *box, int refinements, em
 {
     ZetaPoint corners[4];
     box_corners(box, corners);
-    size_t indices[4];
+    embed_word indices[4];
     steering_interned(store, corners, 4u, indices);
     // The path outlasts each refinement that reads it: the persistent tier
     PointList path;
@@ -329,7 +328,7 @@ static void fixed_depth(Steering *store, const ZetaBox *box, int refinements, em
     certificate->entries = (CertificateEntry *)certificate_memory(platform_cell_taken(
         (path.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     certificate->count = path.count;
-    for (size_t at = 0u; at < path.count; at += 1u)
+    for (embed_word at = 0u; at < path.count; at += 1u)
     {
         certificate->entries[at].point = path.at[at];
         certificate->entries[at].places = places;
@@ -388,14 +387,14 @@ static int report_line(PlatformFile *out, embed_i64 low, embed_i64 high)
     embed_i64 total = 0;
     // The queue of tiles lasts for this call alone: the temporary tier
     BoxList pending;
-    box_list_taken(&pending, (high > low) ? (size_t)(high - low) : 0u, PLATFORM_TIER_TEMPORARY);
+    box_list_taken(&pending, (high > low) ? (embed_word)(high - low) : 0u, PLATFORM_TIER_TEMPORARY);
     for (embed_i64 floor = low; floor < high; floor += 1)
     {
         ZetaBox box;
         unit_box(&box, floor);
         box_list_push(&pending, &box);
     }
-    size_t next = 0u;
+    embed_word next = 0u;
     while (next < pending.count)
     {
         const ZetaBox box = pending.boxes[next];
@@ -417,7 +416,7 @@ static int report_line(PlatformFile *out, embed_i64 low, embed_i64 high)
             box_list_taken(&reordered, 2u + (pending.count - next), PLATFORM_TIER_TEMPORARY);
             box_list_push(&reordered, &halves[0]);
             box_list_push(&reordered, &halves[1]);
-            for (size_t at = next; at < pending.count; at += 1u)
+            for (embed_word at = next; at < pending.count; at += 1u)
             {
                 box_list_push(&reordered, &pending.boxes[at]);
             }
@@ -489,7 +488,7 @@ static int report_line(PlatformFile *out, embed_i64 low, embed_i64 high)
     pair_small(low, 0, &lower);
     pair_small(high, 0, &upper);
     embed_i64 published = 0;
-    for (size_t at = 0u; at < 40u; at += 1u)
+    for (embed_word at = 0u; at < 40u; at += 1u)
     {
         DecimalPair ordinate;
         pair_units(ZETA_PUBLISHED_ZEROS[at], &ordinate);
@@ -549,10 +548,9 @@ static int report_rejection(PlatformFile *out)
     const CheckRecord record = check(&store, &certificate);
     Certificate shallow;
     shallow.count = certificate.count;
-    shallow.entries = (CertificateEntry *)certificate_memory(
-        platform_cell_taken((shallow.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner,
-                            PLATFORM_TIER_TEMPORARY));
-    for (size_t at = 0u; at < shallow.count; at += 1u)
+    shallow.entries = (CertificateEntry *)certificate_memory(platform_cell_taken(
+        (shallow.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (embed_word at = 0u; at < shallow.count; at += 1u)
     {
         shallow.entries[at].point = certificate.entries[at].point;
         shallow.entries[at].places = 1;

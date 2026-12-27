@@ -324,7 +324,7 @@ static void isolated_checked(void)
 }
 
 // the state of the Scene into the `capacity` bytes at `out`. Its bytes, or 0 where the editor shows no game
-static unsigned int state_written(char *out, size_t capacity)
+static unsigned int state_written(char *out, embed_word capacity)
 {
     VerbaLinea line = mmgr_line_over(out, capacity);
     const int written = EMBED_CALL(r2d_scene_state.written, R2dSceneStateCfg, .out = &line);

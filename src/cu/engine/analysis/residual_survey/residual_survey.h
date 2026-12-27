@@ -7,7 +7,7 @@
 // The survey of this run turned on. Until this call, survey_residual reads nothing
 void survey_on(void);
 
-void survey_residual(const unsigned int *residual, size_t voxels);
+void survey_residual(const unsigned int *residual, embed_word voxels);
 
 void survey_report(void);
 

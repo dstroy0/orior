@@ -86,7 +86,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -158,8 +158,8 @@ static void greeting_in(unsigned char first, unsigned char tenth, unsigned char 
 
 static int connected(const char *type)
 {
-    return EMBED_CALL(zmtp_connect, ZmtpSocketHostCfg, .socket_out = &s_socket, .host = "127.0.0.1",
-                      .port = 5555u, .type = type, .err_msg = &s_err_msg);
+    return EMBED_CALL(zmtp_connect, ZmtpSocketHostCfg, .socket_out = &s_socket, .host = "127.0.0.1", .port = 5555u,
+                      .type = type, .err_msg = &s_err_msg);
 }
 
 static const char *said(void)
@@ -198,8 +198,7 @@ void test_a_message_is_written_whole_as_the_wire_carries_it(void)
 {
     const ZmtpFrame frames[2] = {{(const unsigned char *)"ab", 2ULL}, {(const unsigned char *)"c", 1ULL}};
     unsigned long long size = 0ULL;
-    unsigned char *const message =
-        EMBED_CALL(zmtp.message_init, ZmtpCfg, .frames = frames, .count = 2u, .size = &size);
+    unsigned char *const message = EMBED_CALL(zmtp.message_init, ZmtpCfg, .frames = frames, .count = 2u, .size = &size);
     TEST_ASSERT_NOT_NULL(message);
     TEST_ASSERT_EQUAL_UINT64(7ULL, size);
     // each frame's head is its flags, MORE on every frame but the last, and its size; its body after it
@@ -218,8 +217,8 @@ void test_a_frame_past_255_bytes_takes_a_size_of_eight_bytes(void)
     static unsigned char s_body[300];
     memor.set(&(MemoriaCfg){.dst = s_body, .val = 'x', .bytes = sizeof(s_body)});
     const ZmtpFrame frame = {s_body, sizeof(s_body)};
-    TEST_ASSERT_TRUE(EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = &s_socket,
-                                .frames = &frame, .count = 1u));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = &s_socket, .frames = &frame, .count = 1u));
     TEST_ASSERT_EQUAL_UINT64(309ULL, s_out_size);
     static const unsigned char s_head[9] = {0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u, 0x2cu};
     TEST_ASSERT_EQUAL_MEMORY(s_head, s_out, 9u);
@@ -231,12 +230,12 @@ void test_a_message_with_no_cell_or_whose_write_fails_is_not_sent(void)
     s_refused = 1u;
     TEST_ASSERT_NULL(EMBED_CALL(zmtp.message_init, ZmtpCfg, .frames = &frame, .count = 1u, .size = &s_in_at));
     s_taken = 0u;
-    TEST_ASSERT_FALSE(EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = &s_socket,
-                                 .frames = &frame, .count = 1u));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = &s_socket, .frames = &frame, .count = 1u));
     s_refused = 0u;
     s_write_fails = 1u;
-    TEST_ASSERT_FALSE(EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = &s_socket,
-                                 .frames = &frame, .count = 1u));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = &s_socket, .frames = &frame, .count = 1u));
 }
 
 // ---- zmtp_receive ----

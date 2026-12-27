@@ -23,15 +23,15 @@ typedef struct
 } EditImage;
 
 // the name `image` into `name`, with `-` for each byte of IMAGE_REPLACED. The answer is its bytes, 0 for one too long
-static size_t image_name_put(const char *image, char *name)
+static embed_word image_name_put(const char *image, char *name)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = image, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = image, .cap = REDDO2D_CHAIN_BYTES);
     if (length >= REDDO2D_CHAIN_BYTES)
     {
         return 0u;
     }
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = image, .cap = REDDO2D_CHAIN_BYTES);
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         // the jump ends on a byte of the set, or past the end
         at +=
@@ -238,7 +238,7 @@ int reddo2d_edit_image_made(const Reddo2dEditCfg *args)
         return 0;
     }
     EditImage *const images =
-        g_platform_guard->temporary_buf_alloc((size_t)args->count * sizeof(EditImage), args->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)args->count * sizeof(EditImage), args->owner);
     int put = images != NULL;
     for (unsigned int at = 0u; put && (at < args->count); at += 1u)
     {

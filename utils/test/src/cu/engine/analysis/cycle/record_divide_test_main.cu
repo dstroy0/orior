@@ -42,13 +42,13 @@ static void divide_wide(DivideResults *results)
 
     const unsigned int lanes = DIVIDE_TEST_WIDE_LANES;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * 96u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * 96u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     OriorExactInteger *const operand = (OriorExactInteger *)platform_cell_taken(
-        (size_t)lanes * 2u * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * 2u * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * 256u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * 256u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * 256u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * 256u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     DivideLoaded loaded;
     if ((atoms == NULL) || (operand == NULL) || (host_out == NULL) || (device_out == NULL) ||
         (divide_load(&program, &loaded) == 0))
@@ -95,7 +95,7 @@ static void divide_wide(DivideResults *results)
     divide_check(results, (host_ran != 0) && (device_ran != 0), "the wide program runs on the host and the device");
     divide_check(results,
                  EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                            .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0,
+                            .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0,
                  "the wide device records equal the host's word for word");
     int identities = (host_ran != 0);
     const DeviceRecordStep *const table = loaded.layout.step_table;
@@ -119,7 +119,8 @@ static void divide_wide(DivideResults *results)
     }
     else
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = atoms, .bytes = (size_t)lanes * 96u * sizeof(unsigned int), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = atoms, .bytes = (embed_word)lanes * 96u * sizeof(unsigned int),
+                   .val = 0);
         for (unsigned int lane = 0u; lane < lanes; lane += 1u)
         {
             const unsigned int pattern = divide_random();
@@ -138,7 +139,7 @@ static void divide_wide(DivideResults *results)
         divide_check(results,
                      (host_ran != 0) && (device_ran != 0) &&
                          (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                     .bytes = (size_t)lanes * exact_limbs * sizeof(unsigned int)) == 0),
+                                     .bytes = (embed_word)lanes * exact_limbs * sizeof(unsigned int)) == 0),
                      "the wide exact quotient runs and the device equals the host");
         int factors = (host_ran != 0);
         for (unsigned int lane = 0u; (factors != 0) && (lane < lanes); lane += 1u)
@@ -204,13 +205,13 @@ static void divide_constant(DivideResults *results)
     const unsigned int in_limbs = program.in_limbs[0];
     const unsigned int out_limbs = loaded.layout.out_limbs;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * in_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * in_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     OriorExactInteger *const operand = (OriorExactInteger *)platform_cell_taken(
-        (size_t)lanes * 2u * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * 2u * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
-        (size_t)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * out_limbs, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (operand == NULL) || (host_out == NULL) || (device_out == NULL))
     {
         divide_check(results, 0, "the constant lanes are allocated");
@@ -239,7 +240,7 @@ static void divide_constant(DivideResults *results)
     divide_check(results,
                  (host_ran != 0) && (device_ran != 0) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                 .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0),
+                                 .bytes = (embed_word)lanes * out_limbs * sizeof(unsigned int)) == 0),
                  "the constant program runs and the device equals the host word for word");
     OriorExactInteger wide;
     orior_exact_zero(&wide);
@@ -289,7 +290,7 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = DIVIDE_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((size_t)DIVIDE_TEST_LINE, platform_place_g_program_owner,
+    results.line.out = (char *)platform_cell_taken((embed_word)DIVIDE_TEST_LINE, platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY);
     results.line.at = 0ULL;
     if (results.line.out == NULL)

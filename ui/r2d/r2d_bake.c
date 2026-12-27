@@ -29,9 +29,9 @@ unsigned int r2d_file_read(const R2dFileCfg *args)
     unsigned int answer = !platform_file_size(args->path, &size) ? REDDO2D_UNREAD
                           : (size >= REDDO2D_FILE_BYTES)         ? REDDO2D_TOO_LARGE
                                                                  : REDDO2D_READ;
-    // a file below REDDO2D_FILE_BYTES has a size that a size_t holds
+    // a file below REDDO2D_FILE_BYTES has a size that an embed_word holds
     char *const text =
-        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)size + 1u, R2D_BAKE_OWNER) : NULL;
+        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, R2D_BAKE_OWNER) : NULL;
     answer = ((answer == REDDO2D_READ) && (text == NULL)) ? REDDO2D_NO_CELL : answer;
     answer = ((answer == REDDO2D_READ) && !platform_file_read(args->path, text, size, args->got_out)) ? REDDO2D_UNREAD
                                                                                                       : answer;
@@ -98,7 +98,7 @@ static int bake_game_refused(const char *path, unsigned int line, unsigned int a
 // 1 where the name `name` ends in `.skeleton` after a name of its own
 static int bake_skeleton_named(const char *name)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PATH_MAX_LEN);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PATH_MAX_LEN);
     return (length > 9u) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name + length - 9u, .other = ".skeleton", .cap = PATH_MAX_LEN);
 }
@@ -106,7 +106,7 @@ static int bake_skeleton_named(const char *name)
 // 1 where the name `name` ends in `.game` after a name of its own
 static int bake_game_named(const char *name)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PATH_MAX_LEN);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PATH_MAX_LEN);
     return (length > 5u) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name + length - 5u, .other = ".game", .cap = PATH_MAX_LEN);
 }
@@ -127,9 +127,9 @@ static int bake_game_written(const char *path, const char *out)
                                       : answer;
     const unsigned long long bytes =
         (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) : 0ULL;
-    // the bytes of the tables are under the bound of the game, which a size_t holds
+    // the bytes of the tables are under the bound of the game, which an embed_word holds
     void *const cell =
-        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)bytes, R2D_BAKE_OWNER) : NULL;
+        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((embed_word)bytes, R2D_BAKE_OWNER) : NULL;
     answer = ((answer == REDDO2D_READ) && (cell == NULL)) ? REDDO2D_NO_CELL : answer;
     Reddo2dGame game;
     unsigned int line = 0u;

@@ -61,7 +61,7 @@ extern "C"
 
     int engine_directories_make(const char *path, int include_last);
 
-    int engine_sample_path(char *out, size_t capacity, const char *set, const char *sample, const char *suffix);
+    int engine_sample_path(char *out, embed_word capacity, const char *set, const char *sample, const char *suffix);
 
     const EngineIngestTools *entry_ingest_tools(void);
 
@@ -69,12 +69,12 @@ extern "C"
 
     int entry_is_file(const char *path);
 
-    int entry_joined(char *out, size_t capacity, const char *root, const char *leaf);
+    int entry_joined(char *out, embed_word capacity, const char *root, const char *leaf);
 
     typedef struct EntryJson
     {
         char *text;
-        size_t length;
+        embed_word length;
         CfgJsonToken *tokens;
         unsigned int count;
     } EntryJson;
@@ -87,7 +87,7 @@ extern "C"
 
     unsigned int entry_json_element(const EntryJson *json, unsigned int array, unsigned int at);
 
-    int entry_json_text(const EntryJson *json, unsigned int token, char *out, size_t capacity);
+    int entry_json_text(const EntryJson *json, unsigned int token, char *out, embed_word capacity);
 
     int entry_json_list(const EntryJson *json, unsigned int array, unsigned long long *values, unsigned int *count,
                         unsigned int capacity);
@@ -108,7 +108,7 @@ extern "C"
     int entry_ome(const EntryJson *json, unsigned int attributes, EntryOme *ome);
 
     int entry_zarr_describe(const char *root, const char *member, ZarrLayout *layout, char *array_root,
-                            size_t capacity);
+                            embed_word capacity);
 
     // The arrays of a zarr store that its shard holds, with the cells of their layouts and paths. `images` counts the
     // images of every array, a crystal each. `count` is 0 where the store has no shard
@@ -167,7 +167,7 @@ extern "C"
         ".ome.zarr", ".zarr", ".n5",   ".ome.tiff", ".ome.tif", ".tiff", ".tif",   ".hdf5", ".h5",  ".ims", ".npz",
         ".npy",      ".nhdr", ".nrrd", ".nii.gz",   ".nii",     ".hdr",  ".stack", ".fits", ".fit", ".fts"};
 
-    int engine_source_find(const char *source, const char *sample, char *out, size_t capacity);
+    int engine_source_find(const char *source, const char *sample, char *out, embed_word capacity);
 
     unsigned long long entry_lanes(const unsigned long long extent[4]);
 

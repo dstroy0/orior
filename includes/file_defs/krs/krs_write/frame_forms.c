@@ -15,13 +15,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int frame_forms_text_order(const char *left, const char *right, size_t cap)
+static inline int frame_forms_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -82,7 +82,7 @@ typedef struct
 } KrsFrameGiven;
 
 // The table's path if the caller passes none: frame_forms.tsv in this source's folder in the tree of the build.
-static void frame_table_beside(char *path, size_t room)
+static void frame_table_beside(char *path, embed_word room)
 {
     const char *const file = __FILE__;
     const char *const forward =
@@ -94,7 +94,7 @@ static void frame_table_beside(char *path, size_t room)
     const int folder = (slash != NULL) ? (int)((slash - file) + 1) : 0;
     {
         VerbaLinea buffer_line = mmgr_line_over(path, room);
-        mmgr_line_put_max(&buffer_line, file, (size_t)(folder));
+        mmgr_line_put_max(&buffer_line, file, (embed_word)(folder));
         mmgr_line_put(&buffer_line, "frame_forms.tsv");
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -247,12 +247,12 @@ static int frame_qualifiers_fit(const KrsFrameRow *row, const char *text)
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mnemonic, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
         mnemonic = (space != NULL) ? (space + 1) : "";
     }
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = mnemonic, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     const char *const dot = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mnemonic, .cap = length, .byte = '.');
     const char *const qualifiers = (dot != NULL) ? (dot + 1) : &mnemonic[length];
     // the dot is inside the mnemonic, and the qualifiers end where the mnemonic ends
-    const size_t qualifiers_length = (size_t)(&mnemonic[length] - qualifiers);
+    const embed_word qualifiers_length = (embed_word)(&mnemonic[length] - qualifiers);
     if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->qualifiers, .cap = PLATFORM_TEXT_TO_TERMINATOR) !=
         qualifiers_length)
     {
@@ -309,7 +309,7 @@ static int frame_unguarded(const KrsFrameForm *form, KrsFrameForm *bare)
 // Write `form` into `line` as the schema's form `row` names. Return 1, or 0 if the row fits no parameters the
 // ruleset names or the line does not fit.
 static int frame_row_named(const KrsFrameRow *row, const KrsFrameForm *form, const char *named_ruleset, char *line,
-                           size_t room)
+                           embed_word room)
 {
     if (row == NULL)
     {
@@ -323,7 +323,7 @@ static int frame_row_named(const KrsFrameRow *row, const KrsFrameForm *form, con
     }
     // Write the text with each place as the parameter that takes it.
     char text[KRS_FRAME_LINE];
-    size_t at = 0u;
+    embed_word at = 0u;
     for (const char *walk = form->text; *walk != '\0';)
     {
         unsigned int place = 0u;
@@ -347,7 +347,7 @@ static int frame_row_named(const KrsFrameRow *row, const KrsFrameForm *form, con
             mmgr_line_put(&formed_line_1, parameter[named]);
             mmgr_line_put(&formed_line_1, "}");
             (void)mmgr_line_finish(&formed_line_1);
-            at += (size_t)(int)formed_line_1.at;
+            at += (embed_word)(int)formed_line_1.at;
             walk += length;
             continue;
         }
@@ -365,13 +365,13 @@ static int frame_row_named(const KrsFrameRow *row, const KrsFrameForm *form, con
         return 0;
     }
     // The line is the form's name, its parameters, and the text as the ruleset reads a form's, with \n at its end.
-    size_t used = 0u;
+    embed_word used = 0u;
     VerbaLinea formed_line_2 = mmgr_line_over(line, room);
     mmgr_line_put(&formed_line_2, "form ");
     mmgr_line_put(&formed_line_2, row->form);
     (void)mmgr_line_finish(&formed_line_2);
     int added = (int)formed_line_2.at;
-    used += (added > 0) ? (size_t)added : room;
+    used += (added > 0) ? (embed_word)added : room;
     for (unsigned int each = 0u; (each < parameters) && (used < room); each += 1u)
     {
         VerbaLinea formed_line_3 = mmgr_line_over(line + used, room - used);
@@ -379,7 +379,7 @@ static int frame_row_named(const KrsFrameRow *row, const KrsFrameForm *form, con
         mmgr_line_put(&formed_line_3, parameter[each]);
         (void)mmgr_line_finish(&formed_line_3);
         added = (int)formed_line_3.at;
-        used += (added > 0) ? (size_t)added : room;
+        used += (added > 0) ? (embed_word)added : room;
     }
     if (used < room)
     {
@@ -389,12 +389,12 @@ static int frame_row_named(const KrsFrameRow *row, const KrsFrameForm *form, con
         mmgr_line_put(&formed_line_4, "\\n\n");
         (void)mmgr_line_finish(&formed_line_4);
         added = (int)formed_line_4.at;
-        used += (added > 0) ? (size_t)added : room;
+        used += (added > 0) ? (embed_word)added : room;
     }
     return (used < room) ? 1 : 0;
 }
 
-int krs_frame_named(const KrsFrameForm *form, const char *named_ruleset, char *line, size_t room)
+int krs_frame_named(const KrsFrameForm *form, const char *named_ruleset, char *line, embed_word room)
 {
     return frame_row_named(frame_row_of(form), form, named_ruleset, line, room);
 }
@@ -458,15 +458,15 @@ static const char *frame_given_of(const KrsFrameGiven *given, unsigned int count
 // Return 1 if `before`, a line with no newline, is `line` up to its newline.
 static int frame_same_line(const char *before, const char *line)
 {
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n");
     return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = before, .cap = PLATFORM_TEXT_TO_TERMINATOR) == length) &&
-           (frame_forms_text_order(before, line, (size_t)(length)) == 0);
+           (frame_forms_text_order(before, line, (embed_word)(length)) == 0);
 }
 
 // Write `row` into `line` from the first of the `count` forms in `form` it fits. Return 1, or 0 if it names none.
 static int frame_row_written(const KrsFrameRow *row, const KrsFrameForm *form, unsigned int count,
-                             const char *named_ruleset, char *line, size_t room)
+                             const char *named_ruleset, char *line, embed_word room)
 {
     int named = 0;
     for (unsigned int each = 0u; (each < count) && !named; each += 1u)
@@ -492,7 +492,7 @@ static unsigned int frame_form_first(unsigned int at)
     return first;
 }
 
-unsigned int krs_frame_written(char *out, size_t cap, size_t *at, const KrsFrameForm *form, unsigned int count,
+unsigned int krs_frame_written(char *out, embed_word cap, embed_word *at, const KrsFrameForm *form, unsigned int count,
                                const char *named_ruleset, const char *krs_path, const char *ksc_path)
 {
     static KrsFrameGiven s_given[KRS_FRAME_GIVEN_MAX];

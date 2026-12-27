@@ -163,7 +163,7 @@ static void overlay_filled(const Raster *raster, const Rect *clip, const Overlay
             step[at] = (to > from) ? (int)(((held_end - held) * 65536.0f) / (float)(to - from)) : 0;
         }
         // the row and the columns are inside the raster, and so not negative
-        Color *const pixels = raster->pixels + ((size_t)row * pitch);
+        Color *const pixels = raster->pixels + ((embed_word)row * pitch);
         for (int x = from; x < to; x += 1)
         {
             // each part is from 0 to 255.5 in 16.16, and its shift is a byte
@@ -321,7 +321,7 @@ static void pie_draw(const SkeletonviewCtx *args, const PieTurns *turns, const P
                 color = ((turn >= start) && (turn < end)) ? tool_bone_color(mesh, bone) : color;
             }
             const int edge = far > (inner * inner);
-            raster->pixels[((size_t)row * pitch) + (size_t)column] = edge ? ring : color;
+            raster->pixels[((embed_word)row * pitch) + (embed_word)column] = edge ? ring : color;
         }
     }
 }

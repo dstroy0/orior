@@ -9,7 +9,7 @@
 
 unsigned long long qry_member_gathered(const char *name, unsigned char *gathered, unsigned long long room)
 {
-    const size_t named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     unsigned long long at = 0ULL;
     unsigned long long size = 0ULL;
     const QryRecord *record = NULL;
@@ -24,9 +24,9 @@ unsigned long long qry_member_gathered(const char *name, unsigned char *gathered
         {
             return QRY_MEMBER_UNREAD;
         }
-        // a record fits half a ring, whose bytes a size_t counts
+        // a record fits half a ring, whose bytes an embed_word counts
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = gathered + size, .src = QRY_RECORD_BLOB(record),
-                   .bytes = (size_t)record->blob_length);
+                   .bytes = (embed_word)record->blob_length);
         size += record->blob_length;
     }
     return size;
@@ -37,7 +37,7 @@ int qry_member_latest(const char *name, const QryRecord **record, unsigned long 
     // what this thread passed taken into the run first, so that the latest is what this thread last wrote
     qry_member_settled();
     QryShared *const run = qry_member_run();
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     for (unsigned long long at = qry_member_scheduled(run); at != 0ULL; at -= 1ULL)
     {
         const QryRecord *const latest =
@@ -214,7 +214,7 @@ void qry_member_named_filled(QryGathered *named, unsigned int count, unsigned lo
             if (record->blob_length <= (named[low].size - named[low].filled))
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = gathered + named[low].offset + named[low].filled,
-                           .src = QRY_RECORD_BLOB(record), .bytes = (size_t)record->blob_length);
+                           .src = QRY_RECORD_BLOB(record), .bytes = (embed_word)record->blob_length);
                 named[low].filled += record->blob_length;
             }
         }

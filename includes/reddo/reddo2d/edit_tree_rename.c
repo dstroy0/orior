@@ -18,7 +18,7 @@
 // its links has a byte
 static int rename_legal(const char *name)
 {
-    const size_t length = tree_names_length(name);
+    const embed_word length = tree_names_length(name);
     return (length != 0u) && (length < REDDO2D_CHAIN_BYTES) && (name[0] != '.') && (name[0] != ';') &&
            (name[length - 1u] != '.') &&
            (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = length, .other = RENAME_REFUSED) ==
@@ -41,7 +41,7 @@ static int rename_timeline(const char *name)
 // 1 where a statement takes `path` as the path of an image. It can have a blank, which its quotes hold
 static int rename_path_legal(const char *path)
 {
-    const size_t length = tree_names_length(path);
+    const embed_word length = tree_names_length(path);
     return (length != 0u) && (length < REDDO2D_CHAIN_BYTES) &&
            (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = path, .cap = length, .other = "\"\t\r\n") == length);
 }

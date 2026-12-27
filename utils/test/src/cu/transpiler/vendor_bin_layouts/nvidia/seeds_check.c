@@ -60,7 +60,7 @@ typedef struct
 // the `count` lines at `line` read into `seed` as the program reads them, and the runs of their class learned
 static void check_learned(const CheckLine *line, unsigned int count, Seed *seed)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .bytes = (size_t)count * sizeof(Seed), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .bytes = (embed_word)count * sizeof(Seed), .val = 0);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         seed[at].low = line[at].low;

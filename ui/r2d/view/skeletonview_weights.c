@@ -372,7 +372,7 @@ static void weights_row_draw(const SkeletonviewCtx *args)
         {
             weights_percent_put(&line, row->weight);
         }
-        const size_t length = mmgr_line_finish(&line);
+        const embed_word length = mmgr_line_finish(&line);
         const Rect value = {name.x + ((name.width * 3) / 4), name.y, name.width / 4, name.height};
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = value, .x = value.x, .text = text,
                    .length = length, .color = palette->text_2);
@@ -396,7 +396,7 @@ static void weights_slider_draw(const SkeletonviewCtx *args)
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, s_weights_sliders[args->at]);
     mmgr_line_put(&line, " ");
-    const size_t word = line.at;
+    const embed_word word = line.at;
     const int counts = (args->at == 0u) || (args->at == R2D_SKELETON_WEIGHTS_LIMIT);
     if (counts)
     {
@@ -503,7 +503,7 @@ void skeletonview_weights_draw(const SkeletonviewCtx *args)
         char text[16];
         VerbaLinea line = mmgr_line_over(text, sizeof(text));
         mmgr_line_decimal(&line, weights->pruned, 1u);
-        const size_t length = mmgr_line_finish(&line);
+        const embed_word length = mmgr_line_finish(&line);
         const Rect option = parts[R2D_SKELETONVIEW_WEIGHTS_OPTION];
         const Rect counted = {parts[1].x, option.y, option.x - parts[1].x, option.height};
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = counted, .x = counted.x, .text = text,

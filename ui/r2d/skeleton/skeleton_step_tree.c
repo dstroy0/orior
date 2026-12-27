@@ -24,7 +24,7 @@ unsigned int *skeleton_step_tree_nodes_taken(const SkeletonStepCfg *args)
     skeleton_step_picks_states(&(SkeletonStepCfg){.state = args->state, .owns = args->owns});
     skeleton_edit_constraint_picks_states(&(SkeletonEditCfg){.state = args->state});
     unsigned int *const nodes = g_platform_guard->temporary_buf_alloc(
-        ((size_t)args->owns->tree->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
+        ((embed_word)args->owns->tree->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
     if (nodes == NULL)
     {
         return NULL;
@@ -94,7 +94,7 @@ int skeleton_step_row_sets_moved(const SkeletonStepCfg *args)
         // the cell of the nodes has room for each row and one more, and no node has the kind 0 of this word
         nodes[count] = drawn | cleared;
         unsigned char digest[BLAKE3_BYTES];
-        blake3(nodes, ((size_t)count + 1u) * sizeof(unsigned int), digest);
+        blake3(nodes, ((embed_word)count + 1u) * sizeof(unsigned int), digest);
         moved = EMBED_CALL(memor.cmp, MemoriaCfg, .src = digest, .other = args->owns->row_sets->seen,
                            .bytes = sizeof(digest)) != 0;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->row_sets->seen, .src = digest, .bytes = sizeof(digest));
@@ -516,13 +516,13 @@ unsigned int skeleton_step_tree_put_called(const SkeletonStepCfg *args)
     const unsigned long long cursor = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state});
     if (action == R2D_SKELETON_TREE_DUPLICATE)
     {
-        read.names =
-            g_platform_guard->temporary_buf_alloc(((size_t)read.count + 1u) * REDDO2D_CHAIN_BYTES, g_skeleton_owner);
+        read.names = g_platform_guard->temporary_buf_alloc(((embed_word)read.count + 1u) * REDDO2D_CHAIN_BYTES,
+                                                           g_skeleton_owner);
     }
     if ((action == R2D_SKELETON_TREE_DELETE) && ((read.options & read.offers & REDDO2D_DELETE_KEEP) != 0u))
     {
         // two rows for each node
-        read.names = g_platform_guard->temporary_buf_alloc(((2u * (size_t)read.count) + 1u) * REDDO2D_CHAIN_BYTES,
+        read.names = g_platform_guard->temporary_buf_alloc(((2u * (embed_word)read.count) + 1u) * REDDO2D_CHAIN_BYTES,
                                                            g_skeleton_owner);
     }
     skeleton_text_used(&(SkeletonTextCfg){
@@ -631,7 +631,7 @@ int skeleton_step_tree_skinned_called(const SkeletonStepCfg *args)
     unsigned int *const nodes = skeleton_step_tree_nodes_taken(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .count_out = &count});
     unsigned int *const others = g_platform_guard->temporary_buf_alloc(
-        ((size_t)args->owns->tree->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
+        ((embed_word)args->owns->tree->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
     int written = 0;
     if ((nodes != NULL) && (others != NULL))
     {
@@ -870,7 +870,7 @@ unsigned int skeleton_step_tree_ranged_called(const SkeletonStepCfg *args)
         skeleton_step_rows_lead_kept(&(SkeletonStepCfg){.state = args->state, .owns = args->owns});
     unsigned int *const nodes =
         (skeleton_read_tree_row_node(&(SkeletonReadCfg){.state = args->state, .row = args->args->at}) != REDDO2D_NONE)
-            ? g_platform_guard->temporary_buf_alloc(((size_t)args->owns->tree->seen + 2u) * sizeof(unsigned int),
+            ? g_platform_guard->temporary_buf_alloc(((embed_word)args->owns->tree->seen + 2u) * sizeof(unsigned int),
                                                     g_skeleton_owner)
             : NULL;
     if (nodes == NULL)
@@ -900,7 +900,7 @@ unsigned int skeleton_step_tree_gathered_called(const SkeletonStepCfg *args)
         return 0u;
     }
     unsigned int *const nodes = g_platform_guard->temporary_buf_alloc(
-        ((size_t)args->owns->tree->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
+        ((embed_word)args->owns->tree->rows + 1u) * sizeof(unsigned int), g_skeleton_owner);
     if (nodes == NULL)
     {
         return 0u;
@@ -936,7 +936,7 @@ unsigned int skeleton_step_tree_linked_called(const SkeletonStepCfg *args)
     // each node has a row at least, and a node goes in once
     const unsigned int room = args->owns->tree->rows;
     unsigned int *const found =
-        g_platform_guard->temporary_buf_alloc(((size_t)room + 1u) * sizeof(unsigned int), g_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)room + 1u) * sizeof(unsigned int), g_skeleton_owner);
     R2dSkeletonTreeRelated use = {
         .from = nodes, .from_count = count, .type = args->args->at, .nodes = found, .room = room};
     if (found != NULL)

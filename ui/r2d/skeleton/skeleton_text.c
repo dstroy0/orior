@@ -29,7 +29,7 @@ typedef struct
 {
     Reddo2dSkeleton skeleton;
     void *cell;
-    size_t room;
+    embed_word room;
     unsigned long long serial;
     int reads;
     unsigned int uses;
@@ -41,7 +41,7 @@ static SkeletonTextKept s_kept;
 
 // The cell of the skeleton made ready for `bytes` bytes. It stays where it holds them. Else a new cell with half the
 // bytes again as room takes its place. 1, or 0 where the pool has no room, and there is then no cell
-static int text_room_taken(size_t bytes)
+static int text_room_taken(embed_word bytes)
 {
     if ((s_kept.cell != NULL) && (bytes <= s_kept.room))
     {
@@ -88,8 +88,8 @@ static int text_kept_read(const char *text, unsigned long long length)
     counts.shapes = text_records_more(counts.shapes, REDDO2D_SHAPES);
     counts.animations = text_records_more(counts.animations, REDDO2D_ANIMATIONS);
     counts.names = counts.bones + counts.slots + counts.skins + counts.constraints + counts.events + counts.animations;
-    // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
-    const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
+    // the tables of a text under REDDO2D_FILE_BYTES fit an embed_word
+    const embed_word bytes = (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
     if (!text_room_taken(bytes))
     {
         return 0;
@@ -97,7 +97,7 @@ static int text_kept_read(const char *text, unsigned long long length)
     // Half of the bytes that the tables leave go to the keys, and a quarter to the numbers. The strings take an eighth,
     // and the links a sixteenth. The rest holds their alignment. Each share is below the bytes of the cell, which an
     // unsigned int counts
-    const size_t spare = ((s_kept.room - bytes) > TEXT_SPARE) ? (s_kept.room - bytes) : 0u;
+    const embed_word spare = ((s_kept.room - bytes) > TEXT_SPARE) ? (s_kept.room - bytes) : 0u;
     counts.keys += (unsigned int)((spare / 2u) / sizeof(Reddo2dKey));
     counts.numbers += (unsigned int)((spare / 4u) / sizeof(float));
     counts.strings += (unsigned int)(spare / 8u);
@@ -167,8 +167,8 @@ static void text_setup_given(const EachTextLengthCfg *given)
 {
     const SkeletonTextCfg *const use = (const SkeletonTextCfg *)given->context;
     const char *const stop = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = given->text,
-                                        // a text under REDDO2D_FILE_BYTES fits a size_t
-                                        .cap = (size_t)given->length, .byte = '\n');
+                                        // a text under REDDO2D_FILE_BYTES fits an embed_word
+                                        .cap = (embed_word)given->length, .byte = '\n');
     use->run->text = given->text;
     use->run->length = (stop != NULL) ? ((unsigned long long)(stop - given->text) + 1ULL) : 0ULL;
     use->run->owner = g_skeleton_owner;
@@ -324,7 +324,7 @@ static int text_pieces_written(const char *key, const R2dSkeletonRun *run, const
                                unsigned int count)
 {
     FilePageEdit *const edits =
-        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(FilePageEdit), g_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(FilePageEdit), g_skeleton_owner);
     if (edits == NULL)
     {
         return 0;
@@ -456,9 +456,9 @@ int skeleton_text_pieces_used(const SkeletonTextCfg *args)
     }
     // the editor has a table of REDDO2D_PSDS files
     counts.psds = (counts.psds < REDDO2D_PSDS) ? counts.psds : REDDO2D_PSDS;
-    // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
+    // the tables of a text under REDDO2D_FILE_BYTES fit an embed_word
     void *const cell = g_platform_guard->temporary_buf_alloc(
-        (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), g_skeleton_owner);
+        (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), g_skeleton_owner);
     if (cell == NULL)
     {
         return 0;
@@ -507,8 +507,9 @@ int skeleton_text_copied(const char *key, SkeletonTextCopy *copy)
 
 int skeleton_text_copy_made(const Reddo2dSkeleton *skeleton, SkeletonTextCopy *copy)
 {
-    // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
-    const size_t tables = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &skeleton->count);
+    // the tables of a text under REDDO2D_FILE_BYTES fit an embed_word
+    const embed_word tables =
+        (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &skeleton->count);
     copy->bytes = tables + sizeof(Reddo2dSkeleton);
     // the copy has pointers into its own cell, and it outlasts the call that makes it: the persistent tier
     copy->cell = g_platform_guard->persistent_buf_alloc(copy->bytes, g_skeleton_owner);

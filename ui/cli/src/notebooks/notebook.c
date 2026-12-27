@@ -91,8 +91,8 @@ EMBED_INLINE const char *cli_on_mark(const NotebookCtx *args)
 {
     // the line's place lies at or before its end
     const char *const from =
-        args->from +
-        cellul.span(&(CatenaFinitaCfg){.src = args->from, .cap = (size_t)(args->to - args->from), .other = TEXT_WHITE});
+        args->from + cellul.span(&(CatenaFinitaCfg){
+                         .src = args->from, .cap = (embed_word)(args->to - args->from), .other = TEXT_WHITE});
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->mark, .cap = POOL_BYTES});
     return (((unsigned long long)(args->to - from) >= length) &&
             (memor.cmp(&(MemoriaCfg){.src = from, .other = args->mark, .bytes = length}) == 0))
@@ -333,8 +333,8 @@ EMBED_INLINE void cli_mark_read(const NotebookCtx *args)
     unsigned int *type = args->type_pointer;
     unsigned int *title = args->title_pointer;
     // the rest lies at or before its end
-    rest += cellul.span(&(CatenaFinitaCfg){.src = rest, .cap = (size_t)(end - rest), .other = TEXT_WHITE});
-    end -= cellul.span_last(&(CatenaFinitaCfg){.src = rest, .cap = (size_t)(end - rest), .other = TEXT_WHITE});
+    rest += cellul.span(&(CatenaFinitaCfg){.src = rest, .cap = (embed_word)(end - rest), .other = TEXT_WHITE});
+    end -= cellul.span_last(&(CatenaFinitaCfg){.src = rest, .cap = (embed_word)(end - rest), .other = TEXT_WHITE});
     const char *word_text = NULL;
     const char *after = end;
     const char *found = NULL;
@@ -431,8 +431,8 @@ EMBED_INLINE unsigned int executables_script_read(const NotebookCtx *args)
             body_end = next;
         }
         else if ((type == JSON_NONE) &&
-                 (cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(stop - at), .other = TEXT_WHITE}) <
-                  (size_t)(stop - at)) &&
+                 (cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (embed_word)(stop - at), .other = TEXT_WHITE}) <
+                  (embed_word)(stop - at)) &&
                  (EMBED_CALL(cli_on_mark, NotebookCtx, .from = at, .to = stop, .mark = comment) == NULL))
         {
             // the first line of code before any mark begins a code cell with no title, and the header ends before it
@@ -447,7 +447,7 @@ EMBED_INLINE unsigned int executables_script_read(const NotebookCtx *args)
         {
             // the line's place lies at or before its stop
             const char *const from =
-                at + cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(stop - at), .other = TEXT_WHITE});
+                at + cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (embed_word)(stop - at), .other = TEXT_WHITE});
             body_end = (from < stop) ? next : body_end;
         }
         at = next;

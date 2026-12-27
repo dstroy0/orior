@@ -45,7 +45,7 @@ const char *const JOB_COINBASE_TAIL =
     "10270000000000000000266a24aa21a9ede45edd24d65fd099839aa3c5b85f4f918edad43a1d624ab0d63bdcd42b"
     "9b209bdcbd0e00";
 const char *const JOB_EXTRANONCE1 = "57fa1271";
-const size_t JOB_EXTRANONCE2_BYTES = 8u;
+const embed_word JOB_EXTRANONCE2_BYTES = 8u;
 const char *const JOB_VERSION = "20000000";
 const char *const JOB_NBITS = "1702355e";
 const char *const JOB_NTIME = "6aa06db1";
@@ -63,7 +63,7 @@ const char *const JOB_MERKLE_BRANCH[] = {"c65dcc9396aac4afb85768b8664efea0c991ec
                                          "6f72d0df69848416c0a2b14fd09e478b80559099b756315bcf9ac4df116ca42c",
                                          "1a9d605cf92cca60fedfc342c7548cbd29a36cb831869c5bd7257d3b8d3305f6",
                                          "a989f99005a9d16040d75c1c5faab0c69fd47618f5e7d715213a173b04319a8b"};
-const size_t JOB_BRANCH_COUNT = sizeof(JOB_MERKLE_BRANCH) / sizeof(JOB_MERKLE_BRANCH[0]);
+const embed_word JOB_BRANCH_COUNT = sizeof(JOB_MERKLE_BRANCH) / sizeof(JOB_MERKLE_BRANCH[0]);
 
 embed_u64 g_coinbase_hashes = 0u;
 
@@ -122,14 +122,14 @@ void build_header(embed_u64 extranonce2, embed_u32 nonce, embed_u8 *header)
 {
     // the head, extranonce1, extranonce2 and the tail, one after another
     embed_u8 coinbase[(3u * BENCH_HEX_BYTES_MAX) + JOB_EXTRANONCE2_BYTES];
-    size_t coinbase_bytes = 0u;
+    embed_word coinbase_bytes = 0u;
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = coinbase, .src = g_coinbase_head.at, .bytes = g_coinbase_head.count);
     coinbase_bytes += g_coinbase_head.count;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = coinbase + coinbase_bytes, .src = g_extranonce1.at,
                .bytes = g_extranonce1.count);
     coinbase_bytes += g_extranonce1.count;
-    for (size_t byte = 0u; byte < JOB_EXTRANONCE2_BYTES; byte += 1u)
+    for (embed_word byte = 0u; byte < JOB_EXTRANONCE2_BYTES; byte += 1u)
     {
         // Big-endian, matching how the client renders its counter into the field.
         const unsigned shift = (unsigned)((JOB_EXTRANONCE2_BYTES - 1u - byte) * 8u);
@@ -144,7 +144,7 @@ void build_header(embed_u64 extranonce2, embed_u32 nonce, embed_u8 *header)
     sha256_double_hash(coinbase, coinbase_bytes, merkle_root);
     g_coinbase_hashes += 1u;
 
-    for (size_t branch = 0u; branch < JOB_BRANCH_COUNT; branch += 1u)
+    for (embed_word branch = 0u; branch < JOB_BRANCH_COUNT; branch += 1u)
     {
         const BenchHexBytes &entry = g_branch[branch];
         embed_u8 joined[64];
@@ -158,9 +158,9 @@ void build_header(embed_u64 extranonce2, embed_u32 nonce, embed_u8 *header)
     header[1] = (embed_u8)(g_version >> 8);
     header[2] = (embed_u8)(g_version >> 16);
     header[3] = (embed_u8)(g_version >> 24);
-    for (size_t word = 0u; word < 8u; word += 1u)
+    for (embed_word word = 0u; word < 8u; word += 1u)
     {
-        for (size_t byte = 0u; byte < 4u; byte += 1u)
+        for (embed_word byte = 0u; byte < 4u; byte += 1u)
         {
             header[4u + (word * 4u) + byte] = g_prevhash.at[(word * 4u) + (3u - byte)];
         }
@@ -446,7 +446,7 @@ int program_main(int argc, char **argv)
     g_coinbase_tail = bench_hex_bytes(JOB_COINBASE_TAIL);
     g_extranonce1 = bench_hex_bytes(JOB_EXTRANONCE1);
     g_prevhash = bench_hex_bytes(JOB_PREVHASH);
-    for (size_t at = 0u; at < JOB_BRANCH_COUNT; at += 1u)
+    for (embed_word at = 0u; at < JOB_BRANCH_COUNT; at += 1u)
     {
         g_branch[at] = bench_hex_bytes(JOB_MERKLE_BRANCH[at]);
     }

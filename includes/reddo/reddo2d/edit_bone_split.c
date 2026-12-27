@@ -51,16 +51,16 @@ static int split_nests(const Reddo2dEditCfg *args, unsigned int bone)
 
 // The bytes of the link `link` before its number, and the number that comes next into `number`. A link with no number,
 // a link of digits alone and a long number keep the whole link, and the next number is 2
-static size_t split_stem(const char *link, unsigned int *number)
+static embed_word split_stem(const char *link, unsigned int *number)
 {
     static const char s_digits[] = "0123456789";
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = link, .cap = REDDO2D_CHAIN_BYTES});
-    size_t at = 0u;
-    size_t stem = length;
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = link, .cap = REDDO2D_CHAIN_BYTES});
+    embed_word at = 0u;
+    embed_word stem = length;
     while (at < length)
     {
         at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = link + at, .cap = length - at, .other = s_digits);
-        const size_t digits =
+        const embed_word digits =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = link + at, .cap = length - at, .other = s_digits);
         stem = ((at + digits) == length) ? at : length;
         at += digits;
@@ -93,7 +93,7 @@ static int split_bone_named(BoneSplit *split, unsigned int bone, unsigned int co
     const char *const link = (dot != NULL) ? (dot + 1) : name;
     const int nests = split_nests(split->args, bone);
     unsigned int number = 0u;
-    const size_t stem = split_stem(link, &number);
+    const embed_word stem = split_stem(link, &number);
     // each name of the file and each new name takes at most one of the numbers that the walk tries
     const Reddo2dSkeletonCounts *const have = &skeleton->count;
     const unsigned int last = number + have->bones + have->slots + have->constraints + have->skins + have->events +
@@ -115,7 +115,7 @@ static int split_bone_named(BoneSplit *split, unsigned int bone, unsigned int co
             else
             {
                 // the link lies inside the name
-                (void)mmgr_line_put_n(&line, name, (size_t)(link - name));
+                (void)mmgr_line_put_n(&line, name, (embed_word)(link - name));
             }
             (void)mmgr_line_put_n(&line, link, stem);
             mmgr_line_decimal(&line, number, 1u);
@@ -155,7 +155,7 @@ unsigned int reddo2d_edit_bone_splits(const Reddo2dEditCfg *args)
     {
         return 0u;
     }
-    const size_t room = (size_t)REDDO2D_BONES * REDDO2D_CHAIN_BYTES;
+    const embed_word room = (embed_word)REDDO2D_BONES * REDDO2D_CHAIN_BYTES;
     BoneSplit split = {.args = args, .names = g_platform_guard->temporary_buf_alloc(room, args->owner)};
     if (split.names == NULL)
     {
@@ -221,7 +221,7 @@ static void split_keys_put(StatementLine line, int nests, VerbaLinea *out)
             mmgr_line_ch(out, ' ');
             (void)mmgr_line_put_n(out, words[at].text, words[at].length);
             mmgr_line_ch(out, ' ');
-            (void)mmgr_line_put_n(out, from, (size_t)(to - from));
+            (void)mmgr_line_put_n(out, from, (embed_word)(to - from));
         }
     }
 }
@@ -257,7 +257,7 @@ static int split_bone_put(const BoneSplit *split, EditWalk *walk, unsigned int b
     {
         // the blanks before the statement go before each new one
         const char *const front = args->text + line.at;
-        (void)mmgr_line_put_n(args->out, front, (size_t)(line.text - front));
+        (void)mmgr_line_put_n(args->out, front, (embed_word)(line.text - front));
         mmgr_line_put(args->out, "bone ");
         statement_name_put(args->out, split->names[*name]);
         const float before = ends[piece] - ends[piece - 1u];
@@ -319,7 +319,7 @@ int reddo2d_edit_bone_split(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    const size_t room = (size_t)REDDO2D_BONES * REDDO2D_CHAIN_BYTES;
+    const embed_word room = (embed_word)REDDO2D_BONES * REDDO2D_CHAIN_BYTES;
     BoneSplit split = {.args = args, .names = g_platform_guard->temporary_buf_alloc(room, args->owner)};
     if (split.names == NULL)
     {

@@ -104,7 +104,7 @@ typedef struct
     unsigned long long *contrast;
 } PointsCheckFirst;
 
-static int points_check_path(char *path, size_t capacity, const char *set, const char *sample, const char *suffix)
+static int points_check_path(char *path, embed_word capacity, const char *set, const char *sample, const char *suffix)
 {
     VerbaLinea formed_line_1 = mmgr_line_over(path, capacity);
     mmgr_line_put(&formed_line_1, set);
@@ -116,7 +116,7 @@ static int points_check_path(char *path, size_t capacity, const char *set, const
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
     // the compare takes a non-negative length whole against the capacity
-    return (written > 0) && ((size_t)written < capacity);
+    return (written > 0) && ((embed_word)written < capacity);
 }
 
 static void points_check_unloaded(PointsCheckFile *file)
@@ -158,7 +158,7 @@ static int points_check_sample_loaded(const char *root, const char *sample, cons
 }
 
 // the next `bytes` of the file into `words`; 0 where the file holds fewer
-static int points_check_read(PointsCheckFile *file, void *words, size_t bytes)
+static int points_check_read(PointsCheckFile *file, void *words, embed_word bytes)
 {
     if ((file->size - file->at) < bytes)
     {
@@ -200,14 +200,14 @@ static int points_check_line(PointsCheckFile *file, const char **line)
     // Explicit cast reads the found place as the bytes of the text
     const char *const feed = (file->at < file->size)
                                  ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = start,
-                                                            .bytes = (size_t)(file->size - file->at), .val = '\n')
+                                                            .bytes = (embed_word)(file->size - file->at), .val = '\n')
                                  : NULL;
     if (feed == NULL)
     {
         return 0;
     }
     // a line feed lies at or past the start of its line
-    const size_t length = (size_t)(feed - start);
+    const embed_word length = (embed_word)(feed - start);
     start[length] = '\0';
     *line = start;
     file->at += length + 1u;
@@ -238,7 +238,7 @@ static int points_check_set_read(const char *root, PointsCheckSet *set)
     PlatformFields scanned;
     // The set and its text last past this call until points_check_set_free. No call below the caller holds that life:
     // the persistent tier
-    int ok = (written > 0) && ((size_t)written < sizeof(path)) &&
+    int ok = (written > 0) && ((embed_word)written < sizeof(path)) &&
              points_check_loaded(path, PLATFORM_TIER_PERSISTENT, file) && points_check_line(file, &line) &&
              (platform_fields_text(&scanned, line) && platform_field_text(&scanned, "readings ") &&
               platform_field_u64(&scanned, &set->readings) && platform_fields_ended(&scanned)) &&
@@ -252,10 +252,10 @@ static int points_check_set_read(const char *root, PointsCheckSet *set)
     set->names = ok ? (const char **)platform_cell_cleared(set->count, sizeof(char *), platform_place_g_program_owner,
                                                            PLATFORM_TIER_PERSISTENT)
                     : NULL;
-    set->totals = ok ? (unsigned long long *)platform_cell_cleared(set->count, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_PERSISTENT)
-                     : NULL;
+    set->totals =
+        ok ? (unsigned long long *)platform_cell_cleared(set->count, sizeof(unsigned long long),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+           : NULL;
     ok = ok && (set->names != NULL) && (set->totals != NULL);
     for (unsigned int at = 0u; ok && (at < set->count); at += 1u)
     {
@@ -506,7 +506,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
         {
             mine[POINTS_CHECK_OUT_OF_ORDER] += ((point != 0u) && (voxels[point] <= voxels[point - 1u])) ? 1ULL : 0ULL;
             mine[POINTS_CHECK_OUTSIDE] += ((unsigned long long)voxels[point] >= view) ? 1ULL : 0ULL;
-            const unsigned int *const level = &levels[(size_t)point * limbs];
+            const unsigned int *const level = &levels[(embed_word)point * limbs];
             int nonzero = 0;
             for (unsigned int limb = 0u; limb < limbs; limb += 1u)
             {

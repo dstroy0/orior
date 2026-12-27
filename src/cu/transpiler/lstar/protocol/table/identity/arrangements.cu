@@ -17,13 +17,13 @@ static const unsigned int s_precept_arity[] = {PRECEPTS(COST_PRECEPT_ARITY)};
 // The tree the arrangement `text` writes from `at`, as chain_build.c writes one: a precept applied to its children, or
 // a leaf, an operand `w<place>`, `zero` or `ones`. Its nodes go into `tree` children first, and the node or the leaf
 // it is into `child`. 1, or 0 where the text is no tree over the precepts
-static int arrangement_read(CarrierPiece text, size_t *at, PreceptTree *tree, unsigned char *child)
+static int arrangement_read(CarrierPiece text, embed_word *at, PreceptTree *tree, unsigned char *child)
 {
     while ((*at < text.length) && (text.text[*at] == ' '))
     {
         *at += 1u;
     }
-    size_t end = *at;
+    embed_word end = *at;
     while ((end < text.length) &&
            (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (unsigned char)text.text[end]) != 0))
     {
@@ -101,9 +101,9 @@ const Word *word_produced(const PreceptTree *tree)
     {
         const Word *const word = &s_word_web[at];
         int alike = (word->reads == 2u);
-        for (size_t left = 0u; alike && (left < IDENTITY_VALUES); left += 1u)
+        for (embed_word left = 0u; alike && (left < IDENTITY_VALUES); left += 1u)
         {
-            for (size_t right = 0u; alike && (right < IDENTITY_VALUES); right += 1u)
+            for (embed_word right = 0u; alike && (right < IDENTITY_VALUES); right += 1u)
             {
                 PreceptCase given = {};
                 given.operands = 2u;
@@ -259,7 +259,7 @@ int kdm_rows_read(const char *kdm, CostRows *rows)
         const CarrierPiece line = carrier_piece_of(rows->line[at].text);
         CarrierPiece pieces[COST_FIELDS + 1u];
         unsigned int piece_count = 0u;
-        size_t cut = 0u;
+        embed_word cut = 0u;
         CarrierPiece piece;
         while (carrier_piece_next(line, '\t', &cut, &piece))
         {
@@ -284,7 +284,7 @@ int kdm_rows_read(const char *kdm, CostRows *rows)
             (void)IDENTITY_SET(row->field[field], pieces[field].text, pieces[field].length);
         }
         const CarrierPiece chain = carrier_piece_of(row->field[2].text);
-        size_t read_at = 0u;
+        embed_word read_at = 0u;
         unsigned char root = PRECEPT_NONE;
         if (!arrangement_read(chain, &read_at, &row->tree, &root) || (read_at != chain.length) || (root >= PRECEPT_ARG))
         {

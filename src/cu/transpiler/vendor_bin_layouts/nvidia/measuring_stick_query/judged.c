@@ -12,11 +12,11 @@
 // addresses from `addressed`. A whole question reads its frame from `whole_frames`. The count of the blocked
 // questions goes into `*gated_count`. The count of the frames that the vendor stopped in at no named instruction
 // goes into `*unread`
-void msq_questions_judged(const MsqQuestion *questions, size_t question_count, const MsqFrame *piece_frames,
+void msq_questions_judged(const MsqQuestion *questions, embed_word question_count, const MsqFrame *piece_frames,
                           const MsqFrame *whole_frames, const MsqReading *readings, const MsqRegisters *addressed,
-                          MsqVerdicts *verdicts, size_t *gated_count, size_t *unread)
+                          MsqVerdicts *verdicts, embed_word *gated_count, embed_word *unread)
 {
-    for (size_t place = 0u; place < question_count; place += 1u)
+    for (embed_word place = 0u; place < question_count; place += 1u)
     {
         const MsqQuestion *const question = &questions[place];
         const MsqFrame *const frame =
@@ -31,7 +31,7 @@ void msq_questions_judged(const MsqQuestion *questions, size_t question_count, c
             *gated_count += 1u;
             continue;
         }
-        for (size_t at = 0u; at < frame->illegal_count; at += 1u)
+        for (embed_word at = 0u; at < frame->illegal_count; at += 1u)
         {
             char why[160];
             {
@@ -44,7 +44,7 @@ void msq_questions_judged(const MsqQuestion *questions, size_t question_count, c
             msq_gate_reported(verdicts, question, question->code.bytes + frame->illegal[at], why, 0u);
             gated_question = 1;
         }
-        for (size_t line = 0u; line < frame->listing.count; line += 1u)
+        for (embed_word line = 0u; line < frame->listing.count; line += 1u)
         {
             const MsqLine *const read_line = &frame->listing.lines[line];
             unsigned long long frame_reached = 0ULL;
@@ -117,7 +117,7 @@ void msq_questions_judged(const MsqQuestion *questions, size_t question_count, c
             }
         }
         int control = 0;
-        for (size_t at = 0u; (type == MSQ_READ) && (at < (sizeof(s_control) / sizeof(s_control[0]))); at += 1u)
+        for (embed_word at = 0u; (type == MSQ_READ) && (at < (sizeof(s_control) / sizeof(s_control[0]))); at += 1u)
         {
             if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = reading->operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = s_control[at], .ci = EMBED_FALSE))

@@ -36,7 +36,7 @@ static void kcr_growth_said(VerbaLinea *line)
 {
     if (mmgr_line_ok(line))
     {
-        const size_t length = mmgr_line_finish(line);
+        const embed_word length = mmgr_line_finish(line);
         platform_terminal_write(0, line->out, length);
     }
 }
@@ -55,7 +55,7 @@ static int kcr_growth_flat(const unsigned short *lanes, const unsigned long long
 {
     const unsigned long long count = entry_lanes(extent);
     int *const values =
-        (int *)platform_cell_taken((size_t)count * sizeof(int), KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
+        (int *)platform_cell_taken((embed_word)count * sizeof(int), KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
     for (unsigned long long at = 0ULL; (values != NULL) && (at < count); at += 1ULL)
     {
         values[at] = (int)lanes[at];
@@ -89,7 +89,7 @@ static unsigned long long kcr_growth_matched(const unsigned short *lanes, unsign
 {
     const unsigned long long bound = compression_bytes_bound(count * 2ULL);
     unsigned char *const code =
-        (unsigned char *)platform_cell_taken((size_t)bound, KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
+        (unsigned char *)platform_cell_taken((embed_word)bound, KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
     // Explicit cast reads the lanes as the bytes that a raw file of them holds
     const unsigned long long length =
         (code != NULL) ? compression_bytes_encode((const unsigned char *)lanes, count * 2ULL, code, bound, error)
@@ -105,7 +105,7 @@ static int kcr_growth_lifted(const unsigned short *lanes, const unsigned long lo
 {
     const unsigned long long count = entry_lanes(extent);
     int *const coefficients =
-        (int *)platform_cell_taken((size_t)count * sizeof(int), KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
+        (int *)platform_cell_taken((embed_word)count * sizeof(int), KCR_GROWTH_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned int floors = 0u;
     const int ok = (coefficients != NULL) && entry_iapx_lifted(lanes, extent, 1u, coefficients, &floors, error);
     range[0] = 0LL;

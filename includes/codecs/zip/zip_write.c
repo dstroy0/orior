@@ -64,7 +64,7 @@ static void zip_filled(void *context, void *room, unsigned long long from, unsig
     // Explicit cast reads the context as the bytes of the member, which no one changes
     const unsigned char *const all = (const unsigned char *)context;
     // the bytes of a member are in memory, and thus their count fits a size
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = all + from, .bytes = (size_t)bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = all + from, .bytes = (embed_word)bytes);
 }
 
 void zip_write_dated(const ZipWriteCfg *args)
@@ -114,7 +114,8 @@ unsigned int zip_write_head(const ZipWriteCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_head_mark, .bytes = ZIP_MARK_BYTES);
     zip_fields_put(args, out + ZIP_MARK_BYTES);
     // a name is ZIP_WRITE_NAME bytes at most, which an unsigned int holds
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + ZIP_WRITE_HEAD, .src = args->name, .bytes = (size_t)args->length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + ZIP_WRITE_HEAD, .src = args->name,
+               .bytes = (embed_word)args->length);
     return ZIP_WRITE_HEAD + (unsigned int)args->length;
 }
 
@@ -132,7 +133,8 @@ unsigned int zip_write_record(const ZipWriteCfg *args)
     zip_fields_put(args, out + ZIP_MARK_BYTES + 2u);
     zip_word_put(out + 42u, args->member_read->at);
     // a name is ZIP_WRITE_NAME bytes at most, which an unsigned int holds
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + ZIP_WRITE_RECORD, .src = args->name, .bytes = (size_t)args->length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + ZIP_WRITE_RECORD, .src = args->name,
+               .bytes = (embed_word)args->length);
     return ZIP_WRITE_RECORD + (unsigned int)args->length;
 }
 

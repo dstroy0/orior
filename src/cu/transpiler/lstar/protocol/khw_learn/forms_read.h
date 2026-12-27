@@ -53,7 +53,7 @@ void khw_variant_added(KhwVariant *variants, unsigned int *count, unsigned long 
 
 // the opening of a form line at `*at`, `<operation> <types> 0x<low> 0x<high>`, into its parts, each into its room.
 // `*at` moves past it. The result is 1, or 0 where the text does not open so
-int khw_form_line_read(const char **at, char *operation, size_t operation_room, char *types, size_t types_room,
+int khw_form_line_read(const char **at, char *operation, embed_word operation_room, char *types, embed_word types_room,
                        unsigned long long *low, unsigned long long *high);
 
 int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigned long long low,
@@ -62,7 +62,7 @@ int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigne
 // the text of the form `low` and `high` that the machine file, `size` bytes at `bytes`, names, into `text` of `room`
 // bytes. The result is 1, or 0 where the file names no such form or the text does not fit
 int khw_form_listed_text(const unsigned char *bytes, unsigned long long size, unsigned long long low,
-                         unsigned long long high, char *text, size_t room);
+                         unsigned long long high, char *text, embed_word room);
 
 // 1 where the printed operand at place `operand` of the types at `types` is a predicate
 int khw_forms_operand_predicate(const char *types, unsigned int operand);
@@ -91,7 +91,7 @@ int khw_forms_frame_runs(const unsigned char *bytes, unsigned long long size, un
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-int khw_written_text_order(const char *left, const char *right, size_t cap);
+int khw_written_text_order(const char *left, const char *right, embed_word cap);
 
 // The forms read from the latest blob of `name` in the run into `forms`, room for KHW_FORMS. It is one of two:
 //   - the working set that the passes of the split keep. Each line is a form, with its phase and the read order of its

@@ -66,7 +66,7 @@ int skeleton_step_weights_others_put(const SkeletonStepCfg *args)
     unsigned int slots[R2D_SKELETON_WEIGHTS_MESHES];
     int written = args->changed_i32;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->weights_other_names, .src = args->owns->weights_names,
-               .bytes = (size_t)REDDO2D_BOUND_BONES * REDDO2D_CHAIN_BYTES);
+               .bytes = (embed_word)REDDO2D_BOUND_BONES * REDDO2D_CHAIN_BYTES);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slots, .src = args->owns->weights_others->slot, .bytes = sizeof(slots));
     for (unsigned int other = 0u; other < count; other += 1u)
     {
@@ -350,7 +350,7 @@ int skeleton_step_weights_copied_called(const SkeletonStepCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->weights_copied_picks, .src = args->state->shape->vertex_picks,
                .bytes = REDDO2D_EDIT_VERTEX_WORDS * sizeof(unsigned long long));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->weights_copied_names, .src = args->owns->weights_names,
-               .bytes = (size_t)REDDO2D_BOUND_BONES * REDDO2D_CHAIN_BYTES);
+               .bytes = (embed_word)REDDO2D_BOUND_BONES * REDDO2D_CHAIN_BYTES);
     skeleton_call_order_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
     skeleton_call_toasted(&(SkeletonCallCfg){
         .state = args->state,

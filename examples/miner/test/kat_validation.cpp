@@ -38,11 +38,11 @@ int g_tests_failed = 0;
  * @param[in]  capacity Bytes at bytes.
  * @return              The bytes that they encode, at max capacity.
  */
-size_t bytes_from_hex(const char *hex, embed_u8 *bytes, size_t capacity)
+embed_word bytes_from_hex(const char *hex, embed_u8 *bytes, embed_word capacity)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hex, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    size_t count = 0u;
-    for (size_t at = 0u; ((at + 1u) < length) && (count < capacity); at += 2u)
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hex, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    embed_word count = 0u;
+    for (embed_word at = 0u; ((at + 1u) < length) && (count < capacity); at += 2u)
     {
         const char pair[3] = {hex[at], hex[at + 1u], '\0'};
         // strtoul returns at most 0xFF for two hex digits. The cast narrows that to one byte and loses nothing.
@@ -60,10 +60,10 @@ size_t bytes_from_hex(const char *hex, embed_u8 *bytes, size_t capacity)
  * @param[in]  count    How many.
  * @param[out] rendered 2 count + 1 bytes for the hex, terminated [BORROWS].
  */
-void hex_from_bytes(const embed_u8 *bytes, size_t count, char *rendered)
+void hex_from_bytes(const embed_u8 *bytes, embed_word count, char *rendered)
 {
     static const char digits[] = "0123456789abcdef";
-    for (size_t at = 0u; at < count; at += 1u)
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         rendered[2u * at] = digits[bytes[at] >> 4];
         rendered[(2u * at) + 1u] = digits[bytes[at] & 0x0Fu];
@@ -81,7 +81,7 @@ void block_hash_from_digest(const embed_u8 *digest, char *rendered)
 {
     embed_u8 reversed[32];
 
-    for (size_t at = 0u; at < 32u; at += 1u)
+    for (embed_word at = 0u; at < 32u; at += 1u)
     {
         reversed[at] = digest[31u - at];
     }
@@ -266,7 +266,7 @@ void test_published_headers()
     for (const HeaderVector &vector : HEADER_VECTORS)
     {
         embed_u8 header[KAT_HEADER_BYTES + 1u];
-        const size_t header_size = bytes_from_hex(vector.header_hex, header, sizeof(header));
+        const embed_word header_size = bytes_from_hex(vector.header_hex, header, sizeof(header));
         if (header_size != BITCOIN_HEADER_BYTES)
         {
             text_begun(&name);
@@ -317,7 +317,7 @@ void test_published_headers()
  *       A reader that gets the other form yields an exponent of 242 and a target of zero.
  *       That target refuses every nonce and never reports an error.
  */
-embed_u32 header_field_value(const embed_u8 *header, size_t offset)
+embed_u32 header_field_value(const embed_u8 *header, embed_word offset)
 {
     return (embed_u32)header[offset] | ((embed_u32)header[offset + 1u] << 8) | ((embed_u32)header[offset + 2u] << 16) |
            ((embed_u32)header[offset + 3u] << 24);

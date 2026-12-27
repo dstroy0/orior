@@ -453,7 +453,7 @@ static void vorbis_vectors_made(const VorbisBits *bits, VorbisBook *book)
     for (unsigned int own = 0u; own < book->used; own += 1u)
     {
         const unsigned int entry = book->codes[own].entry >> 8u;
-        float *const vector = book->vectors + ((size_t)own * book->dimensions);
+        float *const vector = book->vectors + ((embed_word)own * book->dimensions);
         unsigned int rest = entry;
         float last = 0.0f;
         for (unsigned int value = 0u; value < book->dimensions; value += 1u)
@@ -484,7 +484,7 @@ unsigned int vorbis_tables_made(const unsigned char *packet, unsigned int bytes,
         book->fast = (unsigned int *)at;
         at += VORBIS_FAST * sizeof(unsigned int);
         book->vectors = (float *)at;
-        const size_t vectors = (book->lookup != 0u) ? ((size_t)book->used * book->dimensions) : 0u;
+        const embed_word vectors = (book->lookup != 0u) ? ((embed_word)book->used * book->dimensions) : 0u;
         // the sort works in the room after the codes, which has no table yet
         if (!vorbis_codes_made(&bits, book))
         {

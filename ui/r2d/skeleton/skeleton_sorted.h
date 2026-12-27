@@ -30,7 +30,7 @@ struct R2dSkeletonSortedCfg
     void *dst;
     const void *src;
     unsigned int count;
-    size_t bytes;
+    embed_word bytes;
     int (*order)(const void *left, const void *right);
     const CellOwner *owner;
     unsigned long long name;

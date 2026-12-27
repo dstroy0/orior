@@ -174,7 +174,7 @@ static void qasm_word_bytes(embed_u32 word, unsigned char *bytes)
     }
 }
 
-static size_t qasm_integer_bytes(const OriorExactInteger *value, unsigned char *bytes)
+static embed_word qasm_integer_bytes(const OriorExactInteger *value, unsigned char *bytes)
 {
     // the limb count fits in 32 bits, as the assert at the top of this file requires
     embed_u32 used = (embed_u32)ORIOR_EXACT_LIMBS;
@@ -189,25 +189,25 @@ static size_t qasm_integer_bytes(const OriorExactInteger *value, unsigned char *
         qasm_word_bytes(used, &bytes[4]);
         for (embed_u32 limb = 0u; limb < used; limb += 1u)
         {
-            // a 32-bit limb index widens to size_t exactly
-            qasm_word_bytes(value->limb[limb], &bytes[8u + (4u * (size_t)limb)]);
+            // a 32-bit limb index widens to embed_word exactly
+            qasm_word_bytes(value->limb[limb], &bytes[8u + (4u * (embed_word)limb)]);
         }
     }
-    // the used count widens to size_t exactly. Four bytes a limb cannot wrap 32 bits
-    return 8u + (4u * (size_t)used);
+    // the used count widens to embed_word exactly. Four bytes a limb cannot wrap 32 bits
+    return 8u + (4u * (embed_word)used);
 }
 
-static size_t qasm_rational_bytes(const QasmRational *value, unsigned char *bytes)
+static embed_word qasm_rational_bytes(const QasmRational *value, unsigned char *bytes)
 {
-    const size_t numerator = qasm_integer_bytes(&value->numerator, bytes);
+    const embed_word numerator = qasm_integer_bytes(&value->numerator, bytes);
     return numerator + qasm_integer_bytes(&value->denominator, (bytes != NULL) ? &bytes[numerator] : NULL);
 }
 
-size_t qasm_number_bytes(const QasmNumber *value, unsigned char *bytes)
+embed_word qasm_number_bytes(const QasmNumber *value, unsigned char *bytes)
 {
     const QasmRational *const parts[4] = {&value->real.rational, &value->real.sqrt2, &value->imaginary.rational,
                                           &value->imaginary.sqrt2};
-    size_t count = 0u;
+    embed_word count = 0u;
     for (unsigned int part = 0u; part < 4u; part += 1u)
     {
         count += qasm_rational_bytes(parts[part], (bytes != NULL) ? &bytes[count] : NULL);
@@ -256,7 +256,7 @@ static long qasm_real_short_text(const QasmRealNumber *value, QasmText *builder,
     return (ok != 0) ? 0L : QASM_ERROR;
 }
 
-long qasm_number_text(const QasmNumber *value, char *text, size_t capacity, EngineError *error)
+long qasm_number_text(const QasmNumber *value, char *text, embed_word capacity, EngineError *error)
 {
     if (QASM_CHECK((value != NULL) && (text != NULL) && (capacity > 0u), value, error, ENGINE_ERROR_REQUEST) == 0)
     {
@@ -269,7 +269,7 @@ long qasm_number_text(const QasmNumber *value, char *text, size_t capacity, Engi
     return (QASM_CHECK(ok && builder.fits, text, error, ENGINE_ERROR_REQUEST) != 0) ? 0L : QASM_ERROR;
 }
 
-long qasm_number_short_text(const QasmNumber *value, char *text, size_t capacity, EngineError *error)
+long qasm_number_short_text(const QasmNumber *value, char *text, embed_word capacity, EngineError *error)
 {
     if (QASM_CHECK((value != NULL) && (text != NULL) && (capacity > 0u), value, error, ENGINE_ERROR_REQUEST) == 0)
     {

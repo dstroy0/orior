@@ -50,7 +50,7 @@ unsigned int play_beside(char *out, const char *file, const char *name)
     const char *const start = play_name_start(file);
     VerbaLinea line = mmgr_line_over(out, REDDO2D_MAP_PATH_BYTES);
     // the name starts inside the path, at or after its start
-    (void)mmgr_line_put_n(&line, file, (size_t)(start - file));
+    (void)mmgr_line_put_n(&line, file, (embed_word)(start - file));
     mmgr_line_put(&line, name);
     return (mmgr_line_finish(&line) > 0u) ? REDDO2D_READ : REDDO2D_TEXT_LONG;
 }
@@ -108,7 +108,7 @@ static void play_text_copied(const EachTextLengthCfg *args)
         return;
     }
     // the text is at most PLAY_FILE_BYTES, as checked
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy->text, .src = args->text, .bytes = (size_t)args->length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy->text, .src = args->text, .bytes = (embed_word)args->length);
     copy->text[args->length] = '\0';
     // a file of the play is 64 MiB at most, which an unsigned int holds
     copy->length = (unsigned int)args->length;
@@ -223,7 +223,7 @@ static void play_page_put(void *context, unsigned int page, const Raster *raster
         g_platform_guard->buf_release(pixels, bake->owner);
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pixels, .src = raster->pixels, .bytes = (size_t)bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pixels, .src = raster->pixels, .bytes = (embed_word)bytes);
     bake->pages[page] = (Raster){.width = raster->width, .height = raster->height, .pixels = pixels};
 }
 
@@ -231,7 +231,7 @@ static void play_page_put(void *context, unsigned int page, const Raster *raster
 static int play_companion_plain(unsigned int kind, const Raster *raster)
 {
     const Color none = (kind == REDDO2D_COMPANION_NORMALS) ? PLAY_NORMAL_FLAT : PLAY_MASK_WHITE;
-    const size_t pixels = (size_t)raster->width * raster->height;
+    const embed_word pixels = (embed_word)raster->width * raster->height;
     // a raster of one color is the same as itself one pixel on
     return (pixels != 0u) && (raster->pixels[0] == none) &&
            ((pixels == 1u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = raster->pixels, .other = raster->pixels + 1u,
@@ -279,7 +279,7 @@ static void play_companion_put(void *context, unsigned int kind, unsigned int pa
         bake->answer = REDDO2D_NO_CELL;
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pixels, .src = raster->pixels, .bytes = (size_t)bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pixels, .src = raster->pixels, .bytes = (embed_word)bytes);
     const Raster copy = {.width = raster->width, .height = raster->height, .pixels = pixels};
     if (!listed)
     {
@@ -298,9 +298,9 @@ static unsigned int play_atlas_laid(Reddo2dPlay *play, unsigned int file, unsign
 {
     // each region and each page is a line of a text of PLAY_FILE_BYTES at most, or of a bake inside its bounds. Thus
     // the bytes of both fit a size
-    const size_t regions_bytes = (size_t)regions * sizeof(Reddo2dAtlasRegion);
+    const embed_word regions_bytes = (embed_word)regions * sizeof(Reddo2dAtlasRegion);
     unsigned char *const cell = (unsigned char *)g_platform_guard->persistent_buf_alloc(
-        regions_bytes + ((size_t)pages * sizeof(Reddo2dAtlasPage)) + 8u, owner);
+        regions_bytes + ((embed_word)pages * sizeof(Reddo2dAtlasPage)) + 8u, owner);
     play->atlas_cells[file] = cell;
     if (cell == NULL)
     {
@@ -325,9 +325,9 @@ static unsigned int play_atlas_kept(Reddo2dPlay *play, unsigned int file, const 
         return REDDO2D_NO_CELL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = atlas->regions, .src = baked->regions,
-               .bytes = (size_t)baked->regions_count * sizeof(Reddo2dAtlasRegion));
+               .bytes = (embed_word)baked->regions_count * sizeof(Reddo2dAtlasRegion));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = atlas->pages, .src = baked->pages,
-               .bytes = (size_t)baked->pages_count * sizeof(Reddo2dAtlasPage));
+               .bytes = (embed_word)baked->pages_count * sizeof(Reddo2dAtlasPage));
     atlas->regions_count = baked->regions_count;
     atlas->pages_count = baked->pages_count;
     return REDDO2D_READ;
@@ -351,16 +351,16 @@ static unsigned int play_live_kept(Reddo2dPlay *play, unsigned int file, const C
         return REDDO2D_NO_CELL;
     }
     // the tables lie in one cell, the capsules first, as reddo2d_live_laid lays them
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = play->live_cells[file], .src = live->capsules, .bytes = (size_t)bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = play->live_cells[file], .src = live->capsules, .bytes = (embed_word)bytes);
     EMBED_CALL(reddo2d_live.laid, Reddo2dLiveCfg, .capsules = live->capsules_count, .frames = live->frames,
                .slots = live->slots, .live = &play->lives[file], .cell = play->live_cells[file]);
     return REDDO2D_READ;
 }
 
 // whether the path `path` ends in `end` of `end_bytes` bytes, its 0 among them
-static int play_ends(const char *path, const char *end, size_t end_bytes)
+static int play_ends(const char *path, const char *end, embed_word end_bytes)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES);
     return (length + 1u >= end_bytes) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = path + length + 1u - end_bytes,
                                                      .other = end, .bytes = end_bytes) == 0);
 }
@@ -383,13 +383,13 @@ static unsigned int play_spine_imported(Reddo2dPlay *play, const char *path, con
                                         PlatformText *skeleton_out, const CellOwner *owner)
 {
     const char *const start = play_name_start(path);
-    const size_t path_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES);
+    const embed_word path_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES);
     const char *const end = path + path_length + 1u - sizeof(s_spine_end);
     char name[REDDO2D_CHAIN_BYTES];
     VerbaLinea name_line = mmgr_line_over(name, REDDO2D_CHAIN_BYTES);
     // The caller checks the end of the path first. A separator is never in the end, and so the end is at or after
     // the start of the name
-    (void)mmgr_line_put_n(&name_line, start, (size_t)(end - start));
+    (void)mmgr_line_put_n(&name_line, start, (embed_word)(end - start));
     if (mmgr_line_finish(&name_line) == 0u)
     {
         return play_refused(play, path, 0u, REDDO2D_TEXT_LONG);

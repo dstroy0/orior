@@ -8,7 +8,7 @@
 #include "verba_scribo/verba_linea.h"
 
 // 1 where `names`, `count` of them, holds a name that is the `length` bytes at the head of `operation`
-static int schedule_named_in(const char *const *names, unsigned int count, const char *operation, size_t length)
+static int schedule_named_in(const char *const *names, unsigned int count, const char *operation, embed_word length)
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -27,8 +27,8 @@ unsigned int sass_operation_schedule_named(const char *operation)
     // The names before the first dot that NVIDIA's compiler gives a write barrier at every place, or a read barrier.
     static const char *const s_late[] = {"LDG", "LDS", "LDC", "S2R", "S2UR", "F2I", "I2F", "MUFU", "ATOMG"};
     static const char *const s_store[] = {"STG", "STS", "STL", "ST", "RED"};
-    const size_t base = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operation,
-                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
+    const embed_word base = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operation,
+                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
     if (schedule_named_in(s_late, (unsigned int)(sizeof(s_late) / sizeof(s_late[0])), operation, base))
     {
         return SASS_SCHEDULE_LATE;
@@ -110,8 +110,8 @@ int sass_late_answer_read(SassMachine *machine, const char *question, unsigned i
         return 0;
     }
     const char *const operation = &question[sizeof(s_head) - 1u];
-    const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operation,
-                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
+    const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operation,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     if ((answered == 0u) || (length == 0u) || (length >= SASS_MACHINE_TOKEN) || (machine->lates == SASS_MACHINE_LATE))
     {
         return 1;

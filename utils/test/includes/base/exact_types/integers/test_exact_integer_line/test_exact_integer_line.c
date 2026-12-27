@@ -126,7 +126,7 @@ void test_exact_integer_line_sums_add_holds_words_past_64_bits(void)
     line_total(1, &total);
     const embed_u64 top = 1ULL << 63;
     TEST_ASSERT_EQUAL_INT(ORIOR_EXACT_OK, orior_exact_line_sums_add(&sums, top, top, &total));
-    for (size_t limb = 0u; limb < 5u; limb++)
+    for (embed_word limb = 0u; limb < 5u; limb++)
     {
         TEST_ASSERT_EQUAL_HEX32(0u, sums.along_square.limb[limb]);
     }

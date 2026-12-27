@@ -24,7 +24,7 @@ typedef struct
 {
     Reddo2dSkeleton skeleton;
     void *cell;
-    size_t bytes;
+    embed_word bytes;
 } SkeletonTextCopy;
 
 // `use` called with the skeleton of the text of the view `key` and with `context`. The run `run` takes the text and the

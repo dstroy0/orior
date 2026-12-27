@@ -1067,7 +1067,7 @@ typedef struct
     unsigned int hovered;
     int sheeted;
     R2dSkeletonGhostLayer layer;
-    size_t room;
+    embed_word room;
 } SkeletonHighlight;
 
 // what the sharp frame of the viewport shows: the pose, the view of the viewport on it, and Smoothing
@@ -1147,7 +1147,7 @@ typedef struct
     GhostKey key;
     int sheeted;
     R2dSkeletonGhostLayer layer;
-    size_t layer_room;
+    embed_word layer_room;
     R2dSkeletonGhostLine *lines;
     unsigned int line_room;
     unsigned int line_count;

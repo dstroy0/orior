@@ -9,9 +9,9 @@
 // test_query_learn.c: the learn's passes and the stick. The learn passes files with forward slashes. It reads the
 // carrier's words and the steps' words. The part's files are beside the bridge. The paths that the learn gives to the
 // vendor are native on Windows and on Linux. The learn compiles the stick again only where its text changed
-#include "includes/text/text.h"
-#include "includes/compute/learn/learn_internal.h"
 #include "includes/base/system_calls/query_internal.h"
+#include "includes/compute/learn/learn_internal.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void learn_set_up(void);
@@ -237,7 +237,7 @@ static char *read_alloc_given(const QueryCountNameCtx *args)
         return NULL;
     }
     char *const cell = g_platform_guard->persistent_buf_alloc(s_held_size + 1u, g_query_owner);
-    memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_held, .bytes = (size_t)s_held_size});
+    memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_held, .bytes = (embed_word)s_held_size});
     *args->size_pointer = s_held_size;
     return cell;
 }
@@ -280,7 +280,7 @@ static unsigned long long piece_given(const QueryProcessPieceCtx *args)
 {
     const unsigned long long left = CLI_UNITY_LENGTH(s_output) - s_read_at;
     const unsigned long long piece = (left < 5ULL) ? left : 5ULL;
-    memor.cpy(&(MemoriaCfg){.dst = args->piece, .src = s_output + s_read_at, .bytes = (size_t)piece});
+    memor.cpy(&(MemoriaCfg){.dst = args->piece, .src = s_output + s_read_at, .bytes = (embed_word)piece});
     s_read_at += piece;
     return piece;
 }

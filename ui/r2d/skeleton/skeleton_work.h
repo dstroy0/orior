@@ -362,7 +362,7 @@ void skeleton_work_highlight_cleared(const SkeletonWorkCfg *args);
 // The cell `cell` given back, which can be NULL, and a new cell of `bytes` bytes in its place. The content of the old
 // cell goes. The draws read the cell between two edits by its place, and no other record has its life. Thus the cell is
 // on the persistent tier. NULL where the pool has no room
-void *skeleton_work_cell_grown(void *cell, size_t bytes);
+void *skeleton_work_cell_grown(void *cell, embed_word bytes);
 // room for the pixels of `layer`, which are then clear. 1, or 0 where the pool gives no larger cell
 int skeleton_work_highlight_layer_taken(const SkeletonWorkCfg *args);
 // A row of the pixels of the edges of Highlight attachments. 1, or 0 for a row outside of the layer
@@ -374,7 +374,7 @@ void skeleton_work_ghosts_cleared(const SkeletonWorkCfg *args);
 void skeleton_work_ghosts_read(const SkeletonWorkCfg *args);
 // The images of the `count` ghosts laid out: the box of the ghosts that show pixels goes to the layer, which is then
 // clear. The answer is the most pixels of one ghost, 0 where no ghost shows pixels or the pool gives no cell
-size_t skeleton_work_ghosts_layer_laid(const SkeletonWorkCfg *args);
+embed_word skeleton_work_ghosts_layer_laid(const SkeletonWorkCfg *args);
 // room for the lines of `shapes` shapes. 1, or 0 where the pool gives no larger cell
 int skeleton_work_ghosts_lines_taken(const SkeletonWorkCfg *args);
 // A row of the pixels of the ghosts. 1, or 0 for a row outside of the layer

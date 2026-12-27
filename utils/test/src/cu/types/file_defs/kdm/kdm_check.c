@@ -66,9 +66,9 @@ static char s_before_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 
 // `file`'s lines from `from` joined, each ended by a newline, into the `room` bytes at `bytes`: `bytes`, or NULL where
 // they did not fit
-static const char *joined(KdmFile *file, unsigned int from, char *bytes, size_t room)
+static const char *joined(KdmFile *file, unsigned int from, char *bytes, embed_word room)
 {
-    size_t written = 0u;
+    embed_word written = 0u;
     for (unsigned int at = from; at < file->lines; at += 1u)
     {
         written =
@@ -326,18 +326,18 @@ int program_main(int count, char **words)
                "a file is passed to the run");
     const unsigned char *put_bytes = NULL;
     unsigned long long put_size = 0ULL;
-    check_that(
-        qry_member_file_blob(put_path, &put_bytes, &put_size) &&
-            (put_size ==
-             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = put_text, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put_bytes, .other = put_text, .bytes = (size_t)put_size) == 0),
-        "and read back as the run stores it");
+    check_that(qry_member_file_blob(put_path, &put_bytes, &put_size) &&
+                   (put_size ==
+                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = put_text, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put_bytes, .other = put_text,
+                               .bytes = (embed_word)put_size) == 0),
+               "and read back as the run stores it");
     unsigned long long disk_size = 0ULL;
     const unsigned char *const disk_bytes = platform_file_mapped(put_path, &disk_size);
     const int on_disk =
         (disk_bytes != NULL) &&
         (disk_size == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = put_text, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = disk_bytes, .other = put_text, .bytes = (size_t)disk_size) == 0);
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = disk_bytes, .other = put_text, .bytes = (embed_word)disk_size) == 0);
     if (disk_bytes != NULL)
     {
         platform_file_unmapped(disk_bytes, disk_size);
@@ -392,11 +392,11 @@ int program_main(int count, char **words)
         // On Windows, a path parts at `\` as it does at `/`. The part's path with `\` in place of each `/` names the
         // same file in the run
         char back[1024];
-        size_t back_at = 0u;
+        embed_word back_at = 0u;
         for (const char *walk = words[2];;)
         {
-            const size_t part = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/");
+            const embed_word part = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk,
+                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/");
             if ((back_at + part + 1u) >= sizeof(back))
             {
                 back_at = 0u;
@@ -424,7 +424,7 @@ int program_main(int count, char **words)
         const unsigned int tail = kdm_tail_at(&s_file);
         // the section's lines, each after the first to the tail, copied out of the file before the write
         static char s_copied_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-        size_t copied = 0u;
+        embed_word copied = 0u;
         unsigned int section_lines = 0u;
         for (unsigned int at = 1u; at < tail; at += 1u)
         {
@@ -450,10 +450,11 @@ int program_main(int count, char **words)
             mmgr_line_put(&buffer_line, "\n");
             (void)mmgr_line_finish(&buffer_line);
         }
-        const size_t first_line = (before != NULL) ? (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = before,
-                                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n") +
-                                                      1u)
-                                                   : 0u;
+        const embed_word first_line = (before != NULL)
+                                          ? (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = before,
+                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n") +
+                                             1u)
+                                          : 0u;
         const int same =
             written && (after != NULL) && (before != NULL) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = after, .other = before, .bytes = first_line) == 0) &&

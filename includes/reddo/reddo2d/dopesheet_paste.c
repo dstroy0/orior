@@ -273,7 +273,7 @@ static void dopesheet_paste_put(const Reddo2dDopesheetCfg *args, const char *rec
     if (target != NULL)
     {
         const char *const skin = args->skeleton_read->skins[target->skin].name;
-        (void)mmgr_line_put_n(out, args->text + start, (size_t)held->from - start);
+        (void)mmgr_line_put_n(out, args->text + start, (embed_word)held->from - start);
         statement_name_put(out, target->name);
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skin, .other = "default", .cap = REDDO2D_CHAIN_BYTES) ==
             EMBED_FALSE)
@@ -283,7 +283,7 @@ static void dopesheet_paste_put(const Reddo2dDopesheetCfg *args, const char *rec
         }
     }
     const unsigned int from = (target != NULL) ? held->end : start;
-    (void)mmgr_line_put_n(out, args->text + from, (size_t)end - from);
+    (void)mmgr_line_put_n(out, args->text + from, (embed_word)end - from);
 }
 
 // whether the animation `animation` has a key of the timeline `timeline` of `target`. The table of keys goes by

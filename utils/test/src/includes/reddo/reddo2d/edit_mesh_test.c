@@ -76,7 +76,7 @@ static int turned(const char *text, const char *name, unsigned int type, const c
     VerbaLinea all = mmgr_line_over(whole, sizeof(whole));
     (void)mmgr_line_put_n(&all, text, from);
     (void)mmgr_line_put_n(&all, change, out.at);
-    (void)mmgr_line_put_n(&all, text + to, (size_t)length - to);
+    (void)mmgr_line_put_n(&all, text + to, (embed_word)length - to);
     (void)mmgr_line_finish(&all);
     pieces_carried(turn,
                    &(Reddo2dEditCfg){.skeleton_read = &s_skeleton,
@@ -88,7 +88,7 @@ static int turned(const char *text, const char *name, unsigned int type, const c
                                      .image_height = 4.0f,
                                      .owner = g_view_owner},
                    whole);
-    const size_t bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = CHECK_TEXT);
+    const embed_word bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = CHECK_TEXT);
     const int same =
         (all.at == bytes) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = whole, .other = expected, .bytes = bytes) == 0);
     // the new text is under CHECK_TEXT

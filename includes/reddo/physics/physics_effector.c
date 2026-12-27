@@ -311,7 +311,7 @@ static void effector_fluid(PhysicsRigid *rigid, const EffectorTouch *touch, unsi
 void physics_effector_forced(const PhysicsEffectorCfg *args)
 {
     PhysicsRigid *const rigid = args->rigid;
-    const size_t bytes = rigid->count * sizeof(embed_i64);
+    const embed_word bytes = rigid->count * sizeof(embed_i64);
     (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_parts.linear, .src = rigid->linear_kept, .bytes = bytes);
     (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_parts.angular, .src = rigid->angular_kept, .bytes = bytes);
     unsigned int first = 0u;
@@ -356,7 +356,7 @@ void physics_effector_forced(const PhysicsEffectorCfg *args)
 
 void rigid_effectors_ended(PhysicsRigid *rigid)
 {
-    const size_t bytes = rigid->count * sizeof(embed_i64);
+    const embed_word bytes = rigid->count * sizeof(embed_i64);
     (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rigid->linear_kept, .src = s_parts.linear, .bytes = bytes);
     (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rigid->angular_kept, .src = s_parts.angular, .bytes = bytes);
 }

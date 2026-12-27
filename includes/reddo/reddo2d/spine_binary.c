@@ -179,10 +179,10 @@ static void binary_quoted(SpineBinary *binary, unsigned int place)
         const unsigned int count = spine_binary_count(binary);
         // a char holds each byte of the file, and the read of the text left its end inside the file
         const char *text = (const char *)&binary->bytes[binary->at];
-        size_t left = (count == 0u) ? 0u : (count - 1u);
+        embed_word left = (count == 0u) ? 0u : (count - 1u);
         while (left != 0u)
         {
-            const size_t run =
+            const embed_word run =
                 EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = left, .other = s_escaped);
             (void)mmgr_line_put_n(binary->out, text, run);
             if (run < left)
@@ -191,7 +191,7 @@ static void binary_quoted(SpineBinary *binary, unsigned int place)
                 // the byte widens with no sign
                 mmgr_line_hex(binary->out, (unsigned char)text[run], 4u);
             }
-            const size_t taken = (run < left) ? (run + 1u) : run;
+            const embed_word taken = (run < left) ? (run + 1u) : run;
             text += taken;
             left -= taken;
         }
@@ -306,7 +306,7 @@ static const char s_blanks[] = " \t\r\n";
 // The number of the one or two digits at the terminated `text`, and their count into `digits`. The answer is
 // SPINE_VERSION_NONE where no digit or more than two are there
 #define SPINE_VERSION_NONE 100u
-static unsigned int binary_digits(const char *text, size_t *digits)
+static unsigned int binary_digits(const char *text, embed_word *digits)
 {
     // the read of a number skips a blank and takes a sign, and so the span of the digits comes first
     *digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = 3u, .other = s_version_digits);
@@ -329,7 +329,7 @@ static unsigned int binary_version_at(const unsigned char *bytes, unsigned int l
     const unsigned int count = bytes[at] - 1u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = &bytes[at + 1u], .bytes = count);
     text[count] = '\0';
-    size_t digits = 0u;
+    embed_word digits = 0u;
     const unsigned int major = binary_digits(text, &digits);
     if ((major < first) || (major > last) || (text[digits] != '.'))
     {
@@ -347,13 +347,13 @@ static embed_bool binary_is_json(const unsigned char *bytes, unsigned int length
 {
     // a char holds each byte of the file
     const char *const text = (const char *)bytes;
-    const size_t bracket = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = s_blanks);
+    const embed_word bracket = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = s_blanks);
     if ((bracket >= length) || (text[bracket] != '{'))
     {
         return EMBED_FALSE;
     }
-    const size_t from = bracket + 1u;
-    const size_t quote =
+    const embed_word from = bracket + 1u;
+    const embed_word quote =
         from + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + from, .cap = length - from, .other = s_blanks);
     return (quote < length) && (text[quote] == '"');
 }
@@ -440,7 +440,8 @@ static void binary_images_kept(const Reddo2dSpineCfg *args, SpineBinary *binary)
     // a char holds each byte of the file, and the read of the text left its end inside the file
     const char *const text = (const char *)&binary->bytes[binary->at];
     static const char s_refused[] = "\"\r\n";
-    const size_t read = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = s_refused);
+    const embed_word read =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = s_refused);
     if ((read == length) && (length < REDDO2D_CHAIN_BYTES))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->images_out, .src = text, .bytes = length);
@@ -460,7 +461,7 @@ unsigned int spine_binary_written(const Reddo2dSpineCfg *args, PlatformText *jso
     // a version after the last one takes the shape of the last one, and the read of its JSON puts the note
     const unsigned int version = (given > SPINE_VERSION_LAST) ? SPINE_VERSION_LAST : given;
     // a file is below REDDO2D_FILE_BYTES, and so the bytes of a list of its length fit a size
-    const size_t room = (size_t)args->length * sizeof(unsigned int);
+    const embed_word room = (embed_word)args->length * sizeof(unsigned int);
     unsigned int *const places = g_platform_guard->temporary_buf_alloc(room, args->owner);
     if (places == NULL)
     {

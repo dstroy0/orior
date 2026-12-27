@@ -7,12 +7,12 @@
 // Stand-ins take this process's membership of a run and the member's calls into the run's ring. The ring is records
 // that the case puts, each with its CRC. A finished .qry is a file of such records that the tree's own reader maps.
 // The pool's guard refuses its cells in turn where a case asks
+#include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/system_calls/query_internal.h"
 #include "includes/file_defs/qry/qry_read.h"
 #include "includes/file_defs/qry/writer/qry_member.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the steps taken, each a word after a space
@@ -44,10 +44,10 @@ static void record_put(unsigned char *bytes, unsigned long long *size, const cha
     const unsigned long long total = QRY_RECORD_BYTES(name_length, blob_length);
     unsigned char *const at = bytes + *size;
     const QryRecord head = {0ULL, blob_length, name_length, QRY_ORDINARY};
-    memor.set(&(MemoriaCfg){.dst = at, .val = 0, .bytes = (size_t)total});
+    memor.set(&(MemoriaCfg){.dst = at, .val = 0, .bytes = (embed_word)total});
     memor.cpy(&(MemoriaCfg){.dst = at, .src = &head, .bytes = sizeof(head)});
     memor.cpy(&(MemoriaCfg){.dst = at + sizeof(head), .src = name, .bytes = name_length});
-    memor.cpy(&(MemoriaCfg){.dst = at + sizeof(head) + name_length, .src = blob, .bytes = (size_t)blob_length});
+    memor.cpy(&(MemoriaCfg){.dst = at + sizeof(head) + name_length, .src = blob, .bytes = (embed_word)blob_length});
     const unsigned long long crc = qry_record_crc(at, total - 8ULL);
     memor.cpy(&(MemoriaCfg){.dst = at + total - 8ULL, .src = &crc, .bytes = 8u});
     *size += total;
@@ -111,7 +111,7 @@ static unsigned long long member_gathered_given(const char *name, unsigned char 
                 return QRY_MEMBER_UNREAD;
             }
             memor.cpy(&(MemoriaCfg){
-                .dst = gathered + put, .src = QRY_RECORD_BLOB(record), .bytes = (size_t)record->blob_length});
+                .dst = gathered + put, .src = QRY_RECORD_BLOB(record), .bytes = (embed_word)record->blob_length});
             put += record->blob_length;
         }
     }
@@ -161,13 +161,13 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 static unsigned int s_refused_cell;
 static unsigned int s_cells;
 
-static void *persistent_counted(size_t size, const CellOwner *owner)
+static void *persistent_counted(embed_word size, const CellOwner *owner)
 {
     s_cells += 1u;
     return (s_cells == s_refused_cell) ? NULL : pool_guard()->persistent_buf_alloc(size, owner);
 }
 
-static void *temporary_counted(size_t size, const CellOwner *owner)
+static void *temporary_counted(embed_word size, const CellOwner *owner)
 {
     s_cells += 1u;
     return (s_cells == s_refused_cell) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
@@ -244,8 +244,8 @@ static void qry_written(unsigned long long tail)
 {
     static const unsigned char s_tail[16] = {1u, 2u, 3u};
     static unsigned char s_bytes[sizeof(s_ring_words) + sizeof(s_tail)];
-    memor.cpy(&(MemoriaCfg){.dst = s_bytes, .src = s_ring_words, .bytes = (size_t)s_ring_size});
-    memor.cpy(&(MemoriaCfg){.dst = s_bytes + s_ring_size, .src = s_tail, .bytes = (size_t)tail});
+    memor.cpy(&(MemoriaCfg){.dst = s_bytes, .src = s_ring_words, .bytes = (embed_word)s_ring_size});
+    memor.cpy(&(MemoriaCfg){.dst = s_bytes + s_ring_size, .src = s_tail, .bytes = (embed_word)tail});
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_writer.qry,
                                 .bytes = s_bytes, .size = s_ring_size + tail));
 }
@@ -260,7 +260,7 @@ static int latest_of(const char *name, char *blob)
     blob[0] = '\0';
     if (found)
     {
-        memor.cpy(&(MemoriaCfg){.dst = blob, .src = bytes, .bytes = (size_t)size});
+        memor.cpy(&(MemoriaCfg){.dst = blob, .src = bytes, .bytes = (embed_word)size});
         blob[size] = '\0';
     }
     return found;

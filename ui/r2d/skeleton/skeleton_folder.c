@@ -20,7 +20,7 @@ typedef struct
     unsigned int count;
 } FolderNames;
 
-static size_t folder_length(const char *name)
+static embed_word folder_length(const char *name)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
 }
@@ -38,7 +38,7 @@ static int folder_starts(const char *name, const char *path)
 }
 
 // the first `bytes` bytes of `front` and then `rest` into `made`. 1, or 0 where the name is too long
-static int folder_put(char *made, const char *front, size_t bytes, const char *rest)
+static int folder_put(char *made, const char *front, embed_word bytes, const char *rest)
 {
     VerbaLinea line = mmgr_line_over(made, REDDO2D_CHAIN_BYTES);
     mmgr_line_put_n(&line, front, bytes);
@@ -74,18 +74,18 @@ static int folder_vacant(const Reddo2dSkeleton *skeleton, unsigned int kind, con
 
 int r2d_skeleton_folder_vacant(const R2dSkeletonFolderCfg *args)
 {
-    size_t stem = folder_length(args->path);
+    embed_word stem = folder_length(args->path);
     stem -= ((stem != 0u) && (args->path[stem - 1u] == '/')) ? 1u : 0u;
     if (args->free && folder_vacant(args->skeleton_read, args->kind, args->path))
     {
         return folder_put(args->path_out, args->path, stem, "/");
     }
     // the digits at the end of the name are a number that the new one takes the place of
-    const size_t digits =
+    const embed_word digits =
         EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = args->path, .cap = stem, .other = "0123456789");
     const char *const last = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->path, .cap = stem, .byte = '/');
     // the last slash stands in the path, and the name after it keeps one byte at the least
-    const size_t front = (last != NULL) ? ((size_t)(last - args->path) + 1u) : 0u;
+    const embed_word front = (last != NULL) ? ((embed_word)(last - args->path) + 1u) : 0u;
     stem -= ((stem - digits) > front) ? digits : 0u;
     int fits = 1;
     int vacant = 0;
@@ -111,7 +111,7 @@ int r2d_skeleton_folder_named(const R2dSkeletonFolderCfg *args)
     {
         return 0;
     }
-    size_t slashes = 0u;
+    embed_word slashes = 0u;
     const char *at = whole;
     while (at != NULL)
     {
@@ -140,8 +140,8 @@ void r2d_skeleton_folder_dropped(const R2dSkeletonFolderCfg *args)
     {
         return;
     }
-    size_t bytes = folder ? folder_length(above->name)
-                          : EMBED_CALL(reddo2d_tree_folder.path, Reddo2dTreeFolderCfg, .name = above->name);
+    embed_word bytes = folder ? folder_length(above->name)
+                              : EMBED_CALL(reddo2d_tree_folder.path, Reddo2dTreeFolderCfg, .name = above->name);
     (void)folder_put(args->path_out, above->name, bytes, folder ? "/" : "");
     // the depth of a record in the path, and the depth of the row under the gap that the path cannot pass
     unsigned int depth = folder ? (above->depth + 1u) : above->depth;
@@ -154,7 +154,7 @@ void r2d_skeleton_folder_dropped(const R2dSkeletonFolderCfg *args)
         args->path_out[(bytes != 0u) ? (bytes - 1u) : 0u] = '\0';
         const char *const last = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->path_out,
                                             .cap = REDDO2D_CHAIN_BYTES, .byte = '/');
-        args->path_out[(last != NULL) ? ((size_t)(last - args->path_out) + 1u) : 0u] = '\0';
+        args->path_out[(last != NULL) ? ((embed_word)(last - args->path_out) + 1u) : 0u] = '\0';
         depth -= 1u;
     }
 }
@@ -171,7 +171,7 @@ static int folder_name_made(const R2dSkeletonFolderRead *read, const char *name,
     {
         return 0;
     }
-    const size_t strip =
+    const embed_word strip =
         (read->from != NULL) ? read->strip : EMBED_CALL(reddo2d_tree_folder.path, Reddo2dTreeFolderCfg, .name = name);
     return folder_put(made, read->path_out, folder_length(read->path_out), name + strip) && !folder_equal(made, name);
 }
@@ -233,15 +233,15 @@ void r2d_skeleton_folder_moved(const Reddo2dSkeleton *skeleton, void *context)
     {
         return;
     }
-    const size_t each = sizeof(char *) + sizeof(unsigned int) + REDDO2D_CHAIN_BYTES;
+    const embed_word each = sizeof(char *) + sizeof(unsigned int) + REDDO2D_CHAIN_BYTES;
     unsigned char *const cell =
-        g_platform_guard->temporary_buf_alloc(((size_t)read->count + 1u) * each, read->run.owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)read->count + 1u) * each, read->run.owner);
     if (cell == NULL)
     {
         return;
     }
     // the pointers come first at the alignment of the cell, then the nodes, and then the texts
-    const size_t room = (size_t)read->count + 1u;
+    const embed_word room = (embed_word)read->count + 1u;
     FolderNames names = {
         .names = (const char **)(void *)cell,
         .nodes = (unsigned int *)(void *)(cell + (room * sizeof(char *))),

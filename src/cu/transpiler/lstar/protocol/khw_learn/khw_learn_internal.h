@@ -329,12 +329,12 @@ typedef struct
 //
 // The result is 1. It is 0 where the ruleset gives no such form, or where the count of arguments is not its count of
 // parameters. It is 0 also where a placeholder names neither a parameter nor a fixed register
-int khw_krs_form_added(const char *ruleset, size_t size, const char *fixed, size_t fixed_size, const char *name,
+int khw_krs_form_added(const char *ruleset, embed_word size, const char *fixed, embed_word fixed_size, const char *name,
                        const char *const *arguments, unsigned int count, VerbaLinea *line);
 // The texts `texts`, `text_count` of them, filled from the forms `forms`, `form_count` of them. Each form comes from
 // `ruleset` and the fixed registers of `fixed` (khw_krs_form_added), and goes in the text that it names. The result is
 // 1, or 0 where a form does not fill, names no text of the count, or a text passes its room
-int khw_forms_composed(const char *ruleset, size_t size, const char *fixed, size_t fixed_size,
+int khw_forms_composed(const char *ruleset, embed_word size, const char *fixed, embed_word fixed_size,
                        const KhwComposedForm *forms, unsigned int form_count, char (*texts)[KHW_COMPOSED_TEXT_BYTES],
                        unsigned int text_count);
 // The texts `texts`, `count` of them, assembled by the vendor's writer `writer` against the gate's file, as the
@@ -345,7 +345,7 @@ int khw_texts_assembled(const KhwVendorWriter *writer, char (*texts)[KHW_COMPOSE
                         unsigned char (*pieces)[KHW_COMPOSED_PLACES * KHW_INSTRUCTION], unsigned int *places);
 // the texts of a stale question from the forms of `ruleset` and the fixed registers of `fixed`, each in
 // texts[KhwStaleText]. The result is 1, or 0 where a form does not fill or a text passes its room
-int khw_stale_texts(const char *ruleset, size_t size, const char *fixed, size_t fixed_size,
+int khw_stale_texts(const char *ruleset, embed_word size, const char *fixed, embed_word fixed_size,
                     char texts[KHW_STALE_TEXTS][KHW_COMPOSED_TEXT_BYTES]);
 
 #endif

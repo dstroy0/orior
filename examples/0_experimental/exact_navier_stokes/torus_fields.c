@@ -188,7 +188,7 @@ void big_mul_small(const OriorExactInteger *value, embed_i64 factor, OriorExactI
     big_mul(value, &other, result);
 }
 
-size_t big_text(const OriorExactInteger *value, char *text, size_t capacity)
+embed_word big_text(const OriorExactInteger *value, char *text, embed_word capacity)
 {
     if (big_is_zero(value))
     {
@@ -206,7 +206,7 @@ size_t big_text(const OriorExactInteger *value, char *text, size_t capacity)
         RING_TEXT_CHUNKS = 2048
     };
     static embed_u32 chunk[RING_TEXT_CHUNKS];
-    size_t chunks = 0u;
+    embed_word chunks = 0u;
     OriorExactInteger rest = *value;
     rest.sign = 1;
     OriorExactInteger billion;
@@ -231,24 +231,24 @@ size_t big_text(const OriorExactInteger *value, char *text, size_t capacity)
         chunks += 1u;
         rest = quotient;
     }
-    size_t used = 0u;
+    embed_word used = 0u;
     if (value->sign < 0)
     {
         VerbaLinea formed_line_1 = mmgr_line_over(text + used, capacity - used);
         mmgr_line_put(&formed_line_1, "-");
         (void)mmgr_line_finish(&formed_line_1);
-        used += (size_t)(int)formed_line_1.at;
+        used += (embed_word)(int)formed_line_1.at;
     }
     VerbaLinea formed_line_2 = mmgr_line_over(text + used, capacity - used);
     mmgr_line_decimal(&formed_line_2, (unsigned)chunk[chunks - 1u], 1u);
     (void)mmgr_line_finish(&formed_line_2);
-    used += (size_t)(int)formed_line_2.at;
-    for (size_t at = chunks - 1u; at > 0u; at -= 1u)
+    used += (embed_word)(int)formed_line_2.at;
+    for (embed_word at = chunks - 1u; at > 0u; at -= 1u)
     {
         VerbaLinea formed_line_3 = mmgr_line_over(text + used, capacity - used);
         mmgr_line_decimal(&formed_line_3, (unsigned)chunk[at - 1u], 9u);
         (void)mmgr_line_finish(&formed_line_3);
-        used += (size_t)(int)formed_line_3.at;
+        used += (embed_word)(int)formed_line_3.at;
     }
     return used;
 }
@@ -275,16 +275,16 @@ static void big_print(const OriorExactInteger *value, PlatformFile *out)
  * @param[in,out] poly  The polynomial [BORROWS].
  * @param[in]     count The count.
  */
-static void poly_reserve(PiPoly *poly, size_t count)
+static void poly_reserve(PiPoly *poly, embed_word count)
 {
     if (count <= poly->capacity)
     {
         return;
     }
     // The terms last in the polynomial until poly_free. No call below the caller holds that life: the persistent tier
-    poly->terms = (PiTerm *)ring_memory(platform_cell_grown(poly->terms, poly->capacity * sizeof(PiTerm),
-                                                            count * sizeof(PiTerm), platform_place_g_program_owner,
-                                                            PLATFORM_TIER_PERSISTENT));
+    poly->terms =
+        (PiTerm *)ring_memory(platform_cell_grown(poly->terms, poly->capacity * sizeof(PiTerm), count * sizeof(PiTerm),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     poly->capacity = count;
 }
 
@@ -367,8 +367,8 @@ void poly_add(const PiPoly *left, const PiPoly *right, PiPoly *sum)
 {
     poly_empty(sum);
     poly_reserve(sum, left->count + right->count);
-    size_t left_at = 0u;
-    size_t right_at = 0u;
+    embed_word left_at = 0u;
+    embed_word right_at = 0u;
     while ((left_at < left->count) || (right_at < right->count))
     {
         if ((right_at >= right->count) ||
@@ -406,19 +406,19 @@ void poly_mul(const PiPoly *left, const PiPoly *right, PiPoly *product)
     const embed_i32 lowest = left->terms[0].power + right->terms[0].power;
     const embed_i32 highest = left->terms[left->count - 1u].power + right->terms[right->count - 1u].power;
     // The span is at least one, because highest is never below lowest.
-    const size_t span = (size_t)(highest - lowest) + 1u;
+    const embed_word span = (embed_word)(highest - lowest) + 1u;
     OriorExactInteger *const real = (OriorExactInteger *)ring_memory(platform_cell_cleared(
         span, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger *const imaginary = (OriorExactInteger *)ring_memory(platform_cell_cleared(
         span, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (size_t left_at = 0u; left_at < left->count; left_at += 1u)
+    for (embed_word left_at = 0u; left_at < left->count; left_at += 1u)
     {
         const PiTerm *const one = &left->terms[left_at];
-        for (size_t right_at = 0u; right_at < right->count; right_at += 1u)
+        for (embed_word right_at = 0u; right_at < right->count; right_at += 1u)
         {
             const PiTerm *const other = &right->terms[right_at];
             // The offset is in range, because each power lies between the lowest and the highest sum.
-            const size_t at = (size_t)((one->power + other->power) - lowest);
+            const embed_word at = (embed_word)((one->power + other->power) - lowest);
             OriorExactInteger first;
             OriorExactInteger second;
             big_mul(&one->real, &other->real, &first);
@@ -432,7 +432,7 @@ void poly_mul(const PiPoly *left, const PiPoly *right, PiPoly *product)
         }
     }
     poly_reserve(product, span);
-    for (size_t at = 0u; at < span; at += 1u)
+    for (embed_word at = 0u; at < span; at += 1u)
     {
         // The offset is below the span, which fits int32_t, because the powers do.
         poly_push(product, lowest + (embed_i32)at, &real[at], &imaginary[at]);
@@ -456,7 +456,7 @@ void poly_scale_big(const PiPoly *poly, const OriorExactInteger *factor, PiPoly 
         return;
     }
     poly_reserve(result, poly->count);
-    for (size_t at = 0u; at < poly->count; at += 1u)
+    for (embed_word at = 0u; at < poly->count; at += 1u)
     {
         OriorExactInteger real;
         OriorExactInteger imaginary;
@@ -487,7 +487,7 @@ void poly_scale(const PiPoly *poly, embed_i64 factor, PiPoly *result)
  */
 void poly_negate(PiPoly *poly)
 {
-    for (size_t at = 0u; at < poly->count; at += 1u)
+    for (embed_word at = 0u; at < poly->count; at += 1u)
     {
         poly->terms[at].real.sign = -poly->terms[at].real.sign;
         poly->terms[at].imaginary.sign = -poly->terms[at].imaginary.sign;
@@ -503,7 +503,7 @@ void poly_negate(PiPoly *poly)
 void poly_conj(const PiPoly *poly, PiPoly *result)
 {
     poly_copy(poly, result);
-    for (size_t at = 0u; at < result->count; at += 1u)
+    for (embed_word at = 0u; at < result->count; at += 1u)
     {
         result->terms[at].imaginary.sign = -result->terms[at].imaginary.sign;
     }
@@ -521,7 +521,7 @@ static void poly_real(const PiPoly *poly, PiPoly *result)
     OriorExactInteger zero;
     orior_exact_zero(&zero);
     poly_reserve(result, poly->count);
-    for (size_t at = 0u; at < poly->count; at += 1u)
+    for (embed_word at = 0u; at < poly->count; at += 1u)
     {
         poly_push(result, poly->terms[at].power, &poly->terms[at].real, &zero);
     }
@@ -535,7 +535,7 @@ static void poly_real(const PiPoly *poly, PiPoly *result)
  */
 static void poly_gcd(const PiPoly *poly, OriorExactInteger *current)
 {
-    for (size_t at = 0u; at < poly->count; at += 1u)
+    for (embed_word at = 0u; at < poly->count; at += 1u)
     {
         big_gcd(current, &poly->terms[at].real, current);
         big_gcd(current, &poly->terms[at].imaginary, current);
@@ -558,7 +558,7 @@ static void poly_divide(PiPoly *poly, const OriorExactInteger *divisor)
     {
         return;
     }
-    for (size_t at = 0u; at < poly->count; at += 1u)
+    for (embed_word at = 0u; at < poly->count; at += 1u)
     {
         big_div_exact(&poly->terms[at].real, divisor, &poly->terms[at].real);
         big_div_exact(&poly->terms[at].imaginary, divisor, &poly->terms[at].imaginary);
@@ -571,7 +571,7 @@ int poly_equal(const PiPoly *left, const PiPoly *right)
     {
         return 0;
     }
-    for (size_t at = 0u; at < left->count; at += 1u)
+    for (embed_word at = 0u; at < left->count; at += 1u)
     {
         if ((left->terms[at].power != right->terms[at].power) ||
             !orior_exact_equal(&left->terms[at].real, &right->terms[at].real) ||
@@ -590,7 +590,7 @@ void poly_print(const PiPoly *poly, PlatformFile *out)
         platform_file_text_put("0", out);
         return;
     }
-    for (size_t at = 0u; at < poly->count; at += 1u)
+    for (embed_word at = 0u; at < poly->count; at += 1u)
     {
         const PiTerm *const term = &poly->terms[at];
         if (at > 0u)
@@ -804,17 +804,16 @@ embed_i64 norm_of(const embed_i32 mode[TORUS_AXES])
  * @param[in,out] scalar The field [BORROWS].
  * @param[in]     count  The count.
  */
-void scalar_reserve(TorusScalar *scalar, size_t count)
+void scalar_reserve(TorusScalar *scalar, embed_word count)
 {
     if (count <= scalar->capacity)
     {
         return;
     }
     // The entries last in the scalar until scalar_free. No call below the caller holds that life: the persistent tier
-    scalar->entries =
-        (ModeEntry *)ring_memory(platform_cell_grown(scalar->entries, scalar->capacity * sizeof(ModeEntry),
-                                                     count * sizeof(ModeEntry), platform_place_g_program_owner,
-                                                     PLATFORM_TIER_PERSISTENT));
+    scalar->entries = (ModeEntry *)ring_memory(
+        platform_cell_grown(scalar->entries, scalar->capacity * sizeof(ModeEntry), count * sizeof(ModeEntry),
+                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     scalar->capacity = count;
 }
 
@@ -880,18 +879,18 @@ void scalar_finish(TorusScalar *scalar, const OriorExactInteger *denominator)
     scalar->denominator = *denominator;
     if (scalar->denominator.sign < 0)
     {
-        for (size_t at = 0u; at < scalar->count; at += 1u)
+        for (embed_word at = 0u; at < scalar->count; at += 1u)
         {
             poly_negate(&scalar->entries[at].poly);
         }
         scalar->denominator.sign = 1;
     }
     OriorExactInteger divisor = scalar->denominator;
-    for (size_t at = 0u; (at < scalar->count) && !big_is_one(&divisor); at += 1u)
+    for (embed_word at = 0u; (at < scalar->count) && !big_is_one(&divisor); at += 1u)
     {
         poly_gcd(&scalar->entries[at].poly, &divisor);
     }
-    for (size_t at = 0u; at < scalar->count; at += 1u)
+    for (embed_word at = 0u; at < scalar->count; at += 1u)
     {
         poly_divide(&scalar->entries[at].poly, &divisor);
     }
@@ -907,11 +906,11 @@ void scalar_finish(TorusScalar *scalar, const OriorExactInteger *denominator)
  */
 const ModeEntry *scalar_find(const TorusScalar *scalar, const embed_i32 mode[TORUS_AXES])
 {
-    size_t low = 0u;
-    size_t high = scalar->count;
+    embed_word low = 0u;
+    embed_word high = scalar->count;
     while (low < high)
     {
-        const size_t middle = low + ((high - low) / 2u);
+        const embed_word middle = low + ((high - low) / 2u);
         const int order = mode_compare(scalar->entries[middle].mode, mode);
         if (order == 0)
         {
@@ -931,7 +930,7 @@ const ModeEntry *scalar_find(const TorusScalar *scalar, const embed_i32 mode[TOR
 
 void scalar_free(TorusScalar *scalar)
 {
-    for (size_t at = 0u; at < scalar->count; at += 1u)
+    for (embed_word at = 0u; at < scalar->count; at += 1u)
     {
         poly_free(&scalar->entries[at].poly);
     }
@@ -948,7 +947,7 @@ void scalar_copy(const TorusScalar *source, TorusScalar *copy)
 {
     scalar_begin(copy);
     scalar_reserve(copy, source->count);
-    for (size_t at = 0u; at < source->count; at += 1u)
+    for (embed_word at = 0u; at < source->count; at += 1u)
     {
         PiPoly poly;
         poly_copy(&source->entries[at].poly, &poly);
@@ -968,7 +967,7 @@ int scalar_equal(const TorusScalar *left, const TorusScalar *right)
     {
         return 0;
     }
-    for (size_t at = 0u; at < left->count; at += 1u)
+    for (embed_word at = 0u; at < left->count; at += 1u)
     {
         if ((mode_compare(left->entries[at].mode, right->entries[at].mode) != 0) ||
             !poly_equal(&left->entries[at].poly, &right->entries[at].poly))
@@ -994,8 +993,8 @@ void scalar_add(const TorusScalar *left, const TorusScalar *right, TorusScalar *
     big_div_exact(&common, &right->denominator, &right_factor);
     scalar_begin(sum);
     scalar_reserve(sum, left->count + right->count);
-    size_t left_at = 0u;
-    size_t right_at = 0u;
+    embed_word left_at = 0u;
+    embed_word right_at = 0u;
     while ((left_at < left->count) || (right_at < right->count))
     {
         const int order = (right_at >= right->count) ? -1
@@ -1035,7 +1034,7 @@ void scalar_add(const TorusScalar *left, const TorusScalar *right, TorusScalar *
 void scalar_neg(const TorusScalar *scalar, TorusScalar *result)
 {
     scalar_copy(scalar, result);
-    for (size_t at = 0u; at < result->count; at += 1u)
+    for (embed_word at = 0u; at < result->count; at += 1u)
     {
         poly_negate(&result->entries[at].poly);
     }
@@ -1060,7 +1059,7 @@ void scalar_scale(const TorusScalar *scalar, embed_i64 numerator, embed_i64 deno
 {
     scalar_begin(result);
     scalar_reserve(result, scalar->count);
-    for (size_t at = 0u; at < scalar->count; at += 1u)
+    for (embed_word at = 0u; at < scalar->count; at += 1u)
     {
         PiPoly poly;
         poly_scale(&scalar->entries[at].poly, numerator, &poly);
@@ -1075,7 +1074,7 @@ void scalar_times(const TorusScalar *scalar, const RingRatio *ratio, TorusScalar
 {
     scalar_begin(result);
     scalar_reserve(result, scalar->count);
-    for (size_t at = 0u; at < scalar->count; at += 1u)
+    for (embed_word at = 0u; at < scalar->count; at += 1u)
     {
         PiPoly poly;
         poly_mul(&scalar->entries[at].poly, &ratio->poly, &poly);
@@ -1095,16 +1094,15 @@ void scalar_times(const TorusScalar *scalar, const RingRatio *ratio, TorusScalar
  */
 void scalar_mul(const TorusScalar *left, const TorusScalar *right, TorusScalar *product)
 {
-    const size_t pairs = left->count * right->count;
+    const embed_word pairs = left->count * right->count;
     ModeEntry *const terms =
-        (pairs > 0u) ? (ModeEntry *)ring_memory(platform_cell_taken(pairs * sizeof(ModeEntry),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY))
+        (pairs > 0u) ? (ModeEntry *)ring_memory(platform_cell_taken(
+                           pairs * sizeof(ModeEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY))
                      : NULL;
-    size_t made = 0u;
-    for (size_t left_at = 0u; left_at < left->count; left_at += 1u)
+    embed_word made = 0u;
+    for (embed_word left_at = 0u; left_at < left->count; left_at += 1u)
     {
-        for (size_t right_at = 0u; right_at < right->count; right_at += 1u)
+        for (embed_word right_at = 0u; right_at < right->count; right_at += 1u)
         {
             for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
             {
@@ -1132,11 +1130,11 @@ void scalar_mul(const TorusScalar *left, const TorusScalar *right, TorusScalar *
     }
     scalar_begin(product);
     scalar_reserve(product, made);
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < made)
     {
         PiPoly total = terms[at].poly;
-        size_t next = at + 1u;
+        embed_word next = at + 1u;
         while ((next < made) && (mode_compare(terms[next].mode, terms[at].mode) == 0))
         {
             PiPoly sum;
@@ -1159,7 +1157,7 @@ void scalar_derivative(const TorusScalar *scalar, unsigned axis, TorusScalar *re
 {
     scalar_begin(result);
     scalar_reserve(result, scalar->count);
-    for (size_t at = 0u; at < scalar->count; at += 1u)
+    for (embed_word at = 0u; at < scalar->count; at += 1u)
     {
         PiPoly factor;
         poly_term(&factor, 1, 0, 2 * (embed_i64)scalar->entries[at].mode[axis]);
@@ -1181,7 +1179,7 @@ void scalar_laplacian(const TorusScalar *scalar, TorusScalar *result)
 {
     scalar_begin(result);
     scalar_reserve(result, scalar->count);
-    for (size_t at = 0u; at < scalar->count; at += 1u)
+    for (embed_word at = 0u; at < scalar->count; at += 1u)
     {
         PiPoly factor;
         poly_term(&factor, 2, -4 * norm_of(scalar->entries[at].mode), 0);
@@ -1208,7 +1206,7 @@ void scalar_filter(const TorusScalar *scalar,
 {
     scalar_begin(result);
     scalar_reserve(result, scalar->count);
-    for (size_t at = 0u; at < scalar->count; at += 1u)
+    for (embed_word at = 0u; at < scalar->count; at += 1u)
     {
         if (retain(scalar->entries[at].mode, shell, other))
         {

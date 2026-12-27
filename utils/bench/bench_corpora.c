@@ -17,15 +17,15 @@ static embed_u64 splitmix64(embed_u64 *state)
     return mixed ^ (mixed >> 31);
 }
 
-static void fill_uniform(embed_u8 *bytes, size_t length, embed_u64 seed)
+static void fill_uniform(embed_u8 *bytes, embed_word length, embed_u64 seed)
 {
     embed_u64 state = seed;
-    size_t written = 0u;
+    embed_word written = 0u;
 
     while (written < length)
     {
         const embed_u64 drawn = splitmix64(&state);
-        size_t taking = length - written;
+        embed_word taking = length - written;
 
         if (taking > sizeof drawn)
         {
@@ -36,15 +36,15 @@ static void fill_uniform(embed_u8 *bytes, size_t length, embed_u64 seed)
     }
 }
 
-static void map_skewed(embed_u8 *bytes, size_t length)
+static void map_skewed(embed_u8 *bytes, embed_word length)
 {
     embed_u8 table[256];
-    size_t filled = 0u;
+    embed_word filled = 0u;
     embed_u8 symbol = 0u;
 
     while ((filled < sizeof table) && (symbol < SKEWED_SYMBOLS))
     {
-        size_t width = (sizeof table - filled) / 2u;
+        embed_word width = (sizeof table - filled) / 2u;
 
         if (width == 0u)
         {
@@ -64,21 +64,21 @@ static void map_skewed(embed_u8 *bytes, size_t length)
         table[filled] = (embed_u8)' ';
         filled += 1u;
     }
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         bytes[at] = table[bytes[at]];
     }
 }
 
-static void fill_periodic(embed_u8 *bytes, size_t length)
+static void fill_periodic(embed_u8 *bytes, embed_word length)
 {
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         bytes[at] = (embed_u8)(at % 16u);
     }
 }
 
-void bench_build_bytes(embed_u8 *bytes, size_t length, CorpusType type, embed_u64 seed)
+void bench_build_bytes(embed_u8 *bytes, embed_word length, CorpusType type, embed_u64 seed)
 {
     if (type == CORPUS_PERIODIC)
     {
@@ -109,17 +109,17 @@ const char *bench_corpus_name(CorpusType type)
     return "unknown";
 }
 
-double bench_collision_entropy(const embed_u8 *corpus, size_t length, size_t *distinct)
+double bench_collision_entropy(const embed_u8 *corpus, embed_word length, embed_word *distinct)
 {
-    size_t counts[256] = {0};
+    embed_word counts[256] = {0};
     double squared = 0.0;
-    size_t used = 0u;
+    embed_word used = 0u;
 
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         counts[corpus[at]] += 1u;
     }
-    for (size_t index = 0u; index < 256u; index += 1u)
+    for (embed_word index = 0u; index < 256u; index += 1u)
     {
         if (counts[index] != 0u)
         {
@@ -148,7 +148,7 @@ double bench_collision_entropy(const embed_u8 *corpus, size_t length, size_t *di
 
 #define PERIOD_FLOOR 0.05
 
-BenchPeriod bench_recover_period(const embed_u8 *corpus, size_t length)
+BenchPeriod bench_recover_period(const embed_u8 *corpus, embed_word length)
 {
     BenchPeriod found = {0u, 0.0, 0.0, 0.0};
     double agreement[BENCH_LONGEST_LAG + 1u];
@@ -158,33 +158,33 @@ BenchPeriod bench_recover_period(const embed_u8 *corpus, size_t length)
         return found;
     }
 
-    size_t counts[256] = {0};
+    embed_word counts[256] = {0};
 
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         counts[corpus[at]] += 1u;
     }
-    for (size_t index = 0u; index < 256u; index += 1u)
+    for (embed_word index = 0u; index < 256u; index += 1u)
     {
         const double share = (double)counts[index] / (double)length;
 
         found.at_chance += share * share;
     }
 
-    const size_t usable = length - BENCH_LONGEST_LAG;
-    size_t stride = usable / PERIOD_SAMPLES;
+    const embed_word usable = length - BENCH_LONGEST_LAG;
+    embed_word stride = usable / PERIOD_SAMPLES;
 
     if (stride == 0u)
     {
         stride = 1u;
     }
 
-    for (size_t lag = 1u; lag <= BENCH_LONGEST_LAG; lag += 1u)
+    for (embed_word lag = 1u; lag <= BENCH_LONGEST_LAG; lag += 1u)
     {
-        size_t same = 0u;
-        size_t seen = 0u;
+        embed_word same = 0u;
+        embed_word seen = 0u;
 
-        for (size_t at = 0u; at < usable; at += stride)
+        for (embed_word at = 0u; at < usable; at += stride)
         {
             if (corpus[at] == corpus[at + lag])
             {
@@ -195,14 +195,14 @@ BenchPeriod bench_recover_period(const embed_u8 *corpus, size_t length)
         agreement[lag] = (seen != 0u) ? ((double)same / (double)seen) : 0.0;
     }
 
-    for (size_t period = 2u; period <= (BENCH_LONGEST_LAG / 2u); period += 1u)
+    for (embed_word period = 2u; period <= (BENCH_LONGEST_LAG / 2u); period += 1u)
     {
         double inside = 0.0;
         double outside = 0.0;
-        size_t within = 0u;
-        size_t beyond = 0u;
+        embed_word within = 0u;
+        embed_word beyond = 0u;
 
-        for (size_t lag = 1u; lag <= BENCH_LONGEST_LAG; lag += 1u)
+        for (embed_word lag = 1u; lag <= BENCH_LONGEST_LAG; lag += 1u)
         {
             if (((lag % period) == 0u) && (lag <= (2u * period)))
             {

@@ -23,7 +23,7 @@ static int s_movable_refused;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *movable_given(embed_word size, const CellOwner *owner)
 {
     return s_movable_refused ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
 }

@@ -81,9 +81,9 @@
 #include "frame_read.h"
 #include "frame_variants.h"
 #include "frames_wide.h"
-#include "ladder_cases.h"
 #include "kernel_arranged.h"
 #include "kernel_head.h"
+#include "ladder_cases.h"
 #include "learn_words.h"
 #include "lines_written.h"
 #include "memoria_operor/memoria_operor.h"
@@ -91,8 +91,8 @@
 #include "pass_lines.h"
 #include "passes.h"
 #include "registers_read.h"
-#include "runs_cases.h"
 #include "round_related.h"
+#include "runs_cases.h"
 #include "seeds_listed.h"
 #include "settings_listed.h"
 #include "stage_read.h"
@@ -636,7 +636,7 @@ unsigned int khw_free_placed(unsigned int place)
 void khw_kernel_put(unsigned char *code)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code, .src = s_kernel_text,
-               .bytes = (size_t)s_kernel_places * KHW_INSTRUCTION);
+               .bytes = (embed_word)s_kernel_places * KHW_INSTRUCTION);
     if (s_wide_half != WIDE_NONE)
     {
         EMBED_CALL(khw_wide_arranged, KhwKernelCfg, .code = code, .code_read = code, .places = s_kernel_places,
@@ -740,7 +740,7 @@ unsigned int khw_pooled(unsigned int place, unsigned long long low, unsigned lon
                                                                  : RUN_PLACE_NONE;
     // a row holds its pair, then 0 in each word past it. While the wide cases are on, the words 2 and 3 are those of a
     // wide frame case
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = question->word, .bytes = (size_t)count * sizeof(question->word[0]),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = question->word, .bytes = (embed_word)count * sizeof(question->word[0]),
                .val = 0);
     for (unsigned int each = 0u; each < count; each += 1u)
     {
@@ -949,10 +949,10 @@ static int khw_first_round(KhwAnswered *kernel, unsigned int *kernel_place, unsi
     }
     khw_round_carried();
     const int related = khw_relation_of(&s_pool[kernel_at], kernel, 0);
-    *kernel_place = (s_kernel_probe_place < s_kernel_places)
-                        ? s_kernel_probe_place
-                        : khw_probe_place_read(s_pool, kernel_at + 1u, s_pooled, place_of, probed_case[0][1],
-                                               s_kernel_places);
+    *kernel_place =
+        (s_kernel_probe_place < s_kernel_places)
+            ? s_kernel_probe_place
+            : khw_probe_place_read(s_pool, kernel_at + 1u, s_pooled, place_of, probed_case[0][1], s_kernel_places);
     khw_round_emptied();
     if (!related)
     {
@@ -1710,9 +1710,10 @@ int khw_kernel_read(void)
         return 0;
     }
     const unsigned char *const code = kernel + sizeof(head);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_opening_text, .src = code, .bytes = (size_t)head.from * KHW_INSTRUCTION);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_text, .src = code + ((size_t)head.from * KHW_INSTRUCTION),
-               .bytes = (size_t)(head.places - head.from) * KHW_INSTRUCTION);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_opening_text, .src = code,
+               .bytes = (embed_word)head.from * KHW_INSTRUCTION);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_text, .src = code + ((embed_word)head.from * KHW_INSTRUCTION),
+               .bytes = (embed_word)(head.places - head.from) * KHW_INSTRUCTION);
     s_registers = head.registers;
     s_kernel_places = head.places - head.from;
     s_opening_places = head.from;
@@ -1876,8 +1877,7 @@ static unsigned int khw_wide_round(const unsigned long long *lows, const unsigne
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
             form.low = lows[first + at];
             form.high = highs[first + at];
-            entered +=
-                khw_wide_of(&s_pool[2u * at], &s_pool[(2u * at) + 1u], &form) ? khw_seed_entered(&form) : 0u;
+            entered += khw_wide_of(&s_pool[2u * at], &s_pool[(2u * at) + 1u], &form) ? khw_seed_entered(&form) : 0u;
         }
         khw_round_emptied();
         first = last;
@@ -1935,9 +1935,8 @@ static unsigned int khw_wide_frame_round(const unsigned long long *lows, const u
             form.low = lows[first + at];
             form.high = highs[first + at];
             const RunQuestion *const halves = &s_pool[2u * (at + 1u)];
-            entered += khw_wide_frame_of(&halves[0], &halves[1], &s_pool[0], &s_pool[1], &form)
-                           ? khw_seed_entered(&form)
-                           : 0u;
+            entered +=
+                khw_wide_frame_of(&halves[0], &halves[1], &s_pool[0], &s_pool[1], &form) ? khw_seed_entered(&form) : 0u;
         }
         khw_round_emptied();
         first = last;

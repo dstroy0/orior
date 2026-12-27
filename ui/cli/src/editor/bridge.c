@@ -89,17 +89,19 @@ static int cli_next_line(const BridgeCtx *args)
         const unsigned int line = *number;
         *number += 1u;
         // the line lies from `from` to `stop`, its white space at either end left off
-        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = TEXT_WHITE});
-        stop -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = TEXT_WHITE});
+        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(stop - from), .other = TEXT_WHITE});
+        stop -=
+            cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(stop - from), .other = TEXT_WHITE});
         if ((from == stop) || (from[0] == '#'))
         {
             continue;
         }
         const char *const word_past =
-            from + cellul.span_not(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = TEXT_WHITE});
+            from +
+            cellul.span_not(&(CatenaFinitaCfg){.src = from, .cap = (embed_word)(stop - from), .other = TEXT_WHITE});
         const char *const rest =
-            word_past +
-            cellul.span(&(CatenaFinitaCfg){.src = word_past, .cap = (size_t)(stop - word_past), .other = TEXT_WHITE});
+            word_past + cellul.span(&(CatenaFinitaCfg){
+                            .src = word_past, .cap = (embed_word)(stop - word_past), .other = TEXT_WHITE});
         const CliBridgeLine found = {line, from, (unsigned long long)(word_past - from), rest,
                                      (unsigned long long)(stop - rest)};
         *parsed = found;
@@ -127,9 +129,9 @@ EMBED_INLINE unsigned long long cli_nth(const BridgeCtx *args)
     while (at < end)
     {
         // the white space before the word, then the word
-        at += cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = TEXT_WHITE});
+        at += cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (embed_word)(end - at), .other = TEXT_WHITE});
         const char *const stop =
-            at + cellul.span_not(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = TEXT_WHITE});
+            at + cellul.span_not(&(CatenaFinitaCfg){.src = at, .cap = (embed_word)(end - at), .other = TEXT_WHITE});
         if (each == args->index)
         {
             *word_text = at;

@@ -105,12 +105,12 @@ static unsigned int tower_test_matches(const TowerTestLoaded *loaded, const unsi
     unsigned int matched = 0u;
     for (unsigned int volume = 0u; volume < volumes; volume += 1u)
     {
-        const unsigned int *const record = &out[(size_t)volume * loaded->layout.out_limbs];
+        const unsigned int *const record = &out[(embed_word)volume * loaded->layout.out_limbs];
         int equal = 1;
         for (unsigned int position = 0u; position < lanes; position += 1u)
         {
             equal = equal && (tower_test_take(record, &loaded->layout.step_table[registers[position]]) ==
-                              expected[((size_t)volume * lanes) + position]);
+                              expected[((embed_word)volume * lanes) + position]);
         }
         matched += (equal != 0) ? 1u : 0u;
     }
@@ -153,7 +153,7 @@ static void tower_test_ruleset(SimResults *results, const unsigned long long ext
     }
     for (unsigned int volume = 0u; (ruleset->kernels == 0) && (volume < volumes); volume += 1u)
     {
-        tower_test_oracle(extent, rules, rule_count, &run->crystal[(size_t)volume * lanes], 0);
+        tower_test_oracle(extent, rules, rule_count, &run->crystal[(embed_word)volume * lanes], 0);
     }
 
     // T: a field for each sample, 16 bits unsigned, then the lift
@@ -319,10 +319,10 @@ static void tower_test_operation_stack(SimResults *results, const unsigned long 
     unsigned int matched = 0u;
     for (unsigned int volume = 0u; (ok != 0) && (volume < volumes); volume += 1u)
     {
-        const unsigned int *const record = &out[(size_t)volume * operation.layout.out_limbs];
+        const unsigned int *const record = &out[(embed_word)volume * operation.layout.out_limbs];
         long long host_sum = 0LL;
         long long host_energy = 0LL;
-        tower_test_operation(extent, &rebuilt[(size_t)volume * lanes], lanes, &host_sum, &host_energy);
+        tower_test_operation(extent, &rebuilt[(embed_word)volume * lanes], lanes, &host_sum, &host_energy);
         int equal = tower_test_take(record, &operation.layout.step_table[sum]) == host_sum;
         if (energy_ok != 0)
         {
@@ -354,7 +354,7 @@ static unsigned int tower_test_oracle_equal(const unsigned long long extent[4], 
     unsigned int oracle_equal = 0u;
     for (unsigned int volume = 0u; volume < volumes; volume += 1u)
     {
-        const size_t first = (size_t)volume * lanes;
+        const embed_word first = (embed_word)volume * lanes;
         for (unsigned int position = 0u; position < lanes; position += 1u)
         {
             block[position] = (long long)source[first + position];
@@ -416,13 +416,13 @@ static void tower_test_block(SimResults *results, const unsigned long long exten
     {
         for (unsigned int position = 0u; position < lanes; position += 1u)
         {
-            block->source[((size_t)volume * lanes) + position] = tower_test_sample(volume, position);
+            block->source[((embed_word)volume * lanes) + position] = tower_test_sample(volume, position);
         }
     }
     int kernels = 1;
     for (unsigned int volume = 0u; (kernels != 0) && (volume < volumes); volume += 1u)
     {
-        const size_t at = (size_t)volume * lanes;
+        const embed_word at = (embed_word)volume * lanes;
         kernels = tower_test_kernels(extent, &block->source[at], device_volume, &block->crystal[at],
                                      &block->rebuilt[at], lanes);
     }
@@ -545,7 +545,7 @@ int program_main(int count, char **arguments)
     ok = ok && tower_reserve(max, 0u, &reserve_error);
     unsigned short *device_volume = NULL;
     ok = ok && sim_status_check(&results,
-                                !platform_device_room_taken((size_t)max * sizeof(unsigned short),
+                                !platform_device_room_taken((embed_word)max * sizeof(unsigned short),
                                                             platform_place_g_program_owner, 1, (void **)&device_volume),
                                 "the kernels' volume");
     // a sweep whose frame passes the stack limit grows it, and the local memory that reserves is reserved until the
@@ -556,14 +556,14 @@ int program_main(int count, char **arguments)
     sim_check(&results, pooled, "the pool of the device takes its memory");
     ok = ok && pooled;
     // the stack of each thread, the stack of the platform before the blocks
-    const size_t stack_before = PLATFORM_DEVICE_STACK_BYTES;
+    const embed_word stack_before = PLATFORM_DEVICE_STACK_BYTES;
     for (unsigned int block = 0u; (ok != 0) && (block < TOWER_TEST_BLOCKS); block += 1u)
     {
         tower_test_block(&results, s_tower_test_extent[block], device_volume);
     }
     // the stack of each thread after the blocks, which the platform gives back to its own
     ok = ok && sim_status_check(&results, !platform_device_stack_given(), "the stack limit, after");
-    const size_t stack_after = PLATFORM_DEVICE_STACK_BYTES;
+    const embed_word stack_after = PLATFORM_DEVICE_STACK_BYTES;
     sim_check(&results, (ok != 0) && (stack_after == stack_before),
               "every sweep gives its stack back: the limit after the blocks is the limit before them");
     mmgr_line_put(&results.line, "  the stack limit: ");

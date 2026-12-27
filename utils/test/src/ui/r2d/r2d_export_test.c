@@ -65,7 +65,7 @@ static int file_took(const char *relative)
 // 1 where the last run said the text `part`
 static int said_has(const char *part)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_SAID);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_SAID);
     return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_said, .cap = CHECK_SAID, .other = part, .other_len = length)
                ? 1
                : 0;
@@ -211,7 +211,7 @@ int program_main(int argument_count, char **argument_values)
     text_written("in/two.skeleton", s_two);
     text_written("in/one.skeleton", s_one);
     text_written("in/note.txt", "a note\n");
-    const size_t before = mmgr_owner_in_use(g_r2d_owner);
+    const embed_word before = mmgr_owner_in_use(g_r2d_owner);
     one_checked();
     beside_checked();
     folder_checked();

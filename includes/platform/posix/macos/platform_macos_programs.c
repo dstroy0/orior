@@ -40,11 +40,11 @@ static char s_platform_box_profile[PLATFORM_BOX_PROFILE_BYTES];
 static void platform_box_quoted(VerbaLinea *profile, const char *text)
 {
     mmgr_line_ch(profile, '"');
-    size_t at = 0u;
+    embed_word at = 0u;
     for (;;)
     {
-        const size_t plain = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .other = "\"\\",
-                                        .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word plain = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .other = "\"\\",
+                                            .cap = PLATFORM_TEXT_TO_TERMINATOR);
         mmgr_line_put_n(profile, text + at, plain);
         at += plain;
         if (text[at] == '\0')

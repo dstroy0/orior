@@ -25,11 +25,11 @@
 // the max characters of a line of the text form read
 #define KQR_LINE (1u << 20u)
 
-int kqr_number_read(const char *text, size_t length, int base, unsigned long long *value);
+int kqr_number_read(const char *text, embed_word length, int base, unsigned long long *value);
 unsigned int kqr_query_at(const KqrRecord *record, const KqrIdentity *identity);
 int kqr_query_noted(KqrRecord *record, const KqrIdentity *identity, unsigned int id);
 void kqr_queries_forgotten(KqrRecord *record);
-void kqr_text_copied(const KqrRecord *record, unsigned long long number, char *text, size_t room);
+void kqr_text_copied(const KqrRecord *record, unsigned long long number, char *text, embed_word room);
 unsigned long long kqr_text_number(KqrRecord *record, const char *text);
 int kqr_query_of(const KqrRecord *record, const KrepRecord *entry, KqrQuery *query);
 unsigned int kqr_query_words(KqrRecord *record, const KqrQuery *query, unsigned long long *words);

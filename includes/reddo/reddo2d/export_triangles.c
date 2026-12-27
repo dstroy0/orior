@@ -14,15 +14,15 @@
 // the bytes of the records at most
 #define TRIANGLES_BYTES (64ULL << 20u)
 
-size_t export_name_length(const char *one, const Reddo2dAtlasImage *other)
+embed_word export_name_length(const char *one, const Reddo2dAtlasImage *other)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one, .cap = REDDO2D_CHAIN_BYTES);
     if (other->index == REDDO2D_ATLAS_NO_INDEX)
     {
         return length;
     }
     embed_i32 index = REDDO2D_ATLAS_NO_INDEX;
-    const size_t before = reddo2d_folder_image_index(one, length, &index);
+    const embed_word before = reddo2d_folder_image_index(one, length, &index);
     return (index == other->index) ? before : 0u;
 }
 
@@ -119,7 +119,7 @@ unsigned int export_triangles_sorted(const Reddo2dExportCfg *args, ExportTriangl
     {
         return REDDO2D_READ;
     }
-    triangles->table = g_platform_guard->temporary_buf_alloc((size_t)size, args->owner);
+    triangles->table = g_platform_guard->temporary_buf_alloc((embed_word)size, args->owner);
     if ((triangles->table == NULL) || !platform_text_read(&triangles->text, 0ULL, triangles->table, size))
     {
         return REDDO2D_NO_CELL;

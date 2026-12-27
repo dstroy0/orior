@@ -32,7 +32,7 @@ static int mesh_words_put(const Reddo2dEditCfg *args, unsigned int at, const cha
     }
     // a statement that changes its type leaves out what a region and a mesh do not share
     const unsigned int cuts = cut | (statement_word_is(words[2], type) ? 0u : (MESH_CUT_TRANSFORM | MESH_CUT_WIRE));
-    (void)mmgr_line_put_n(out, front, (size_t)(statement_word_end(end, words[1]) - front));
+    (void)mmgr_line_put_n(out, front, (embed_word)(statement_word_end(end, words[1]) - front));
     mmgr_line_ch(out, ' ');
     mmgr_line_put(out, type);
     for (unsigned int word = 3u; (word + 1u) < count; word += 2u)
@@ -49,7 +49,7 @@ static int mesh_words_put(const Reddo2dEditCfg *args, unsigned int at, const cha
         {
             mmgr_line_ch(out, ' ');
             (void)mmgr_line_put_n(out, words[word].text,
-                                  (size_t)(statement_word_end(end, words[word + 1u]) - words[word].text));
+                                  (embed_word)(statement_word_end(end, words[word + 1u]) - words[word].text));
         }
     }
     return 1;

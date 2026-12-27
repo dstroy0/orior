@@ -24,7 +24,7 @@ extern "C" int engine_ingest_print(const EngineIngestRequest *request, VerbaLine
     line.capacity = entry_report_capacity(request->samples, report->reached, request->source, request->set);
     // the report's text ends with this call: a cell of the temporary tier
     line.out =
-        (char *)platform_cell_taken((size_t)line.capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (char *)platform_cell_taken((embed_word)line.capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     line.at = 0ULL;
     if (line.out == NULL)
     {
@@ -97,7 +97,7 @@ extern "C" int engine_prove_print(const EngineSetRequest *request, VerbaLinea *o
     line.capacity = entry_report_capacity(request->samples, report->reached, "", request->set);
     // the report's text ends with this call: a cell of the temporary tier
     line.out =
-        (char *)platform_cell_taken((size_t)line.capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (char *)platform_cell_taken((embed_word)line.capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     line.at = 0ULL;
     if (line.out == NULL)
     {
@@ -154,7 +154,7 @@ extern "C" long engine_ingest_set(const EngineIngestRequest *request)
     report->samples = records;
     const unsigned long long began = engine_clock_microseconds();
     EngineSignum *const sample_roots = (EngineSignum *)platform_cell_cleared(
-        (size_t)request->count + 1u, sizeof(EngineSignum), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)request->count + 1u, sizeof(EngineSignum), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = ENGINE_CHECK(sample_roots != NULL, &sample_roots, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int sample = 0u; ok && (sample < request->count); sample += 1u)
     {
@@ -182,10 +182,10 @@ extern "C" long engine_ingest_set(const EngineIngestRequest *request)
             entry_directories_remove(iapx_path, 0, made);
             break;
         }
-        const EntryCrystalIngest ingest = {source_path,    archived ? request->samples[sample] : NULL,
-                                           request->axes,  request->channel,
-                                           iapx_path,      record,
-                                           error,          0ULL};
+        const EntryCrystalIngest ingest = {source_path,   archived ? request->samples[sample] : NULL,
+                                           request->axes, request->channel,
+                                           iapx_path,     record,
+                                           error,         0ULL};
         ok = entry_crystal_ingest(&ingest);
         if (ok == 0)
         {
@@ -234,7 +234,7 @@ extern "C" long engine_iapx_prove_set(const EngineSetRequest *request)
     report->samples = records;
     const unsigned long long began = engine_clock_microseconds();
     EngineSignum *const sample_roots = (EngineSignum *)platform_cell_cleared(
-        (size_t)request->count + 1u, sizeof(EngineSignum), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)request->count + 1u, sizeof(EngineSignum), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int rooted = ENGINE_CHECK(sample_roots != NULL, &sample_roots, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int sample = 0u; rooted && (sample < request->count); sample += 1u)
     {
@@ -297,7 +297,8 @@ static void entry_load_failure(const char *sample, const EngineSampleRecord *rec
 {
     VerbaLinea line;
     line.capacity = ENTRY_ROW_TEXT + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sample, .cap = ENTRY_PATH_CAPACITY);
-    line.out = (char *)platform_cell_taken((size_t)line.capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    line.out =
+        (char *)platform_cell_taken((embed_word)line.capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     line.at = 0ULL;
     if (line.out == NULL)
     {
@@ -334,9 +335,9 @@ static long entry_crystal_load(const char *set, const char *sample, EngineStream
     char iapx_path[ENTRY_PATH_CAPACITY];
     EngineSampleRecord record;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
-    const int named = ENGINE_CHECK(
-        engine_sample_path(iapx_path, sizeof(iapx_path), set, sample, ENTRY_CRYSTAL_SUFFIX) != 0, sample, error,
-        ENGINE_ERROR_REQUEST);
+    const int named =
+        ENGINE_CHECK(engine_sample_path(iapx_path, sizeof(iapx_path), set, sample, ENTRY_CRYSTAL_SUFFIX) != 0, sample,
+                     error, ENGINE_ERROR_REQUEST);
     if ((named == 0) || (entry_crystal_loaded(iapx_path, head, volume, root, side, &record, error) == 0))
     {
         entry_load_failure(sample, &record);
@@ -381,9 +382,9 @@ extern "C" long engine_view_open(const char *set, const char *sample, EngineView
     EngineSampleRecord record;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
     int loaded = 0;
-    const int named = ENGINE_CHECK(
-        engine_sample_path(iapx_path, sizeof(iapx_path), set, sample, ENTRY_CRYSTAL_SUFFIX) != 0, sample, error,
-        ENGINE_ERROR_REQUEST);
+    const int named =
+        ENGINE_CHECK(engine_sample_path(iapx_path, sizeof(iapx_path), set, sample, ENTRY_CRYSTAL_SUFFIX) != 0, sample,
+                     error, ENGINE_ERROR_REQUEST);
     const int ok = named && entry_view_opened(iapx_path, view, &record, &loaded, error);
     if (ok == 0)
     {

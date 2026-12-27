@@ -137,12 +137,12 @@ static void formats_checked(void)
         s_data_format = REDDO2D_DATA_JSON;
         s_essential = 0;
         const char *const bytes = platform_text_bytes(&json);
-        const size_t size = (size_t)platform_text_size(&json);
+        const embed_word size = (embed_word)platform_text_size(&json);
         int whole = (answer == REDDO2D_READ) && (size != 0u);
         for (unsigned int part = 0u; whole && (part < 9u); part += 1u)
         {
             const char *const text = (part < 5u) ? format->held[part] : format->left_out[part - 5u];
-            const size_t length =
+            const embed_word length =
                 (text != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 512u) : 0u;
             const int has = (text != NULL) && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = bytes, .cap = size,
                                                          .other = text, .other_len = length);
@@ -218,7 +218,7 @@ static void forms_checked(void)
         const unsigned long long size = platform_text_size(&texts[at]);
         same = same && read && (size != 0ULL) && (size == platform_text_size(&texts[0])) &&
                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = platform_text_bytes(&texts[at]),
-                           .other = platform_text_bytes(&texts[0]), .bytes = (size_t)size) == 0);
+                           .other = platform_text_bytes(&texts[0]), .bytes = (embed_word)size) == 0);
     }
     cli_check(same, "the import reads JavaScript and Minimal as it reads JSON");
     for (unsigned int at = 0u; at < 3u; at += 1u)
@@ -231,16 +231,16 @@ static void forms_checked(void)
 static unsigned int lines_counted(PlatformText *text)
 {
     const char *const bytes = platform_text_bytes(text);
-    const size_t size = (size_t)platform_text_size(text);
+    const embed_word size = (embed_word)platform_text_size(text);
     unsigned int lines = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < size)
     {
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = bytes + at, .cap = size - at, .byte = '\n');
         lines += 1u;
         // the line end lies inside the text
-        at = (end != NULL) ? ((size_t)(end - bytes) + 1u) : size;
+        at = (end != NULL) ? ((embed_word)(end - bytes) + 1u) : size;
     }
     return lines;
 }
@@ -277,8 +277,9 @@ static void trips_checked(PlatformText *from, const char *name, PlatformText *js
     cli_check(whole && texts_same(json, &again), "the two files of JSON are the same bytes");
     cli_check(whole && texts_same(&texts[0], &texts[1]), "the two texts of the import are the same bytes");
     // the export leaves out an empty `audio`, which is one line
-    const int silent = EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = platform_text_bytes(from),
-                                  .cap = (size_t)platform_text_size(from), .other = "\naudio \"\"\n", .other_len = 10u);
+    const int silent =
+        EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = platform_text_bytes(from),
+                   .cap = (embed_word)platform_text_size(from), .other = "\naudio \"\"\n", .other_len = 10u);
     const unsigned int kept = lines_counted(from) - (silent ? 1u : 0u);
     cli_check(!sampled || (whole && (lines_counted(&texts[0]) == kept)), "no line of the import is lost");
     platform_text_ended(&again);
@@ -296,10 +297,10 @@ static void whole_checked(const char *skeleton, const char *name, const char *co
     mmgr_line_put(&from.line, skeleton);
     trips_checked(&from, name, &json, 0);
     const char *const bytes = platform_text_bytes(&json);
-    const size_t size = (size_t)platform_text_size(&json);
+    const embed_word size = (embed_word)platform_text_size(&json);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = parts[at], .cap = 512u);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = parts[at], .cap = 512u);
         cli_check((size != 0u) && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = bytes, .cap = size, .other = parts[at],
                                              .other_len = length),
                   parts[at]);

@@ -66,7 +66,8 @@ int skeleton_work_deform_room_taken(const SkeletonWorkCfg *args)
     skeleton_work_deform_cleared(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     // the numbers of the attachments are far below the range of an unsigned int
     const unsigned int room = args->count + (args->count / 2u);
-    args->owns->deform->cell = skeleton_work_cell_grown(args->owns->deform->cell, 2u * (size_t)room * sizeof(float));
+    args->owns->deform->cell =
+        skeleton_work_cell_grown(args->owns->deform->cell, 2u * (embed_word)room * sizeof(float));
     args->owns->deform->room = (args->owns->deform->cell != NULL) ? room : 0u;
     return args->owns->deform->cell != NULL;
 }
@@ -78,7 +79,7 @@ void skeleton_work_deform_pressed(const SkeletonWorkCfg *args)
     if (skeleton_read_deform_held(&(SkeletonReadCfg){.state = args->state}))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->deform->cell + args->owns->deform->room,
-                   .src = args->owns->deform->cell, .bytes = (size_t)args->owns->deform->room * sizeof(float));
+                   .src = args->owns->deform->cell, .bytes = (embed_word)args->owns->deform->room * sizeof(float));
     }
 }
 

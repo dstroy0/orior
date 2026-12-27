@@ -262,13 +262,13 @@ static int text_read(const char *text, unsigned int length)
 }
 
 // the byte of the start of the line `line` from 1 of the `length` bytes at `text`, the end of the text for 0
-static size_t line_byte(const char *text, size_t length, unsigned int line)
+static embed_word line_byte(const char *text, embed_word length, unsigned int line)
 {
-    size_t at = (line != 0u) ? 0u : length;
+    embed_word at = (line != 0u) ? 0u : length;
     for (unsigned int step = 1u; step < line; step += 1u)
     {
         const char *const end = EMBED_CALL(memor.chr, MemoriaCfg, .src = text + at, .val = '\n', .bytes = length - at);
-        at = (end != NULL) ? ((size_t)(end - text) + 1u) : length;
+        at = (end != NULL) ? ((embed_word)(end - text) + 1u) : length;
     }
     return at;
 }
@@ -276,7 +276,7 @@ static size_t line_byte(const char *text, size_t length, unsigned int line)
 // Duplicate of the skin `skin` of the `length` bytes at `text` with the options `options`. The new text must have `run`
 // between the lines `from` and `to` of the text. The new text must read, with the new skin `name` at the line that the
 // call gives
-static int duplicated(const char *text, size_t length, unsigned int skin, unsigned int options, const char *run,
+static int duplicated(const char *text, embed_word length, unsigned int skin, unsigned int options, const char *run,
                       unsigned int from, unsigned int to, const char *name)
 {
     static char s_put[CHECK_TEXT];
@@ -295,14 +295,14 @@ static int duplicated(const char *text, size_t length, unsigned int skin, unsign
         return 0;
     }
     VerbaLinea joined = mmgr_line_over(s_new, sizeof(s_new));
-    const size_t after = line_byte(text, length, places[1]);
+    const embed_word after = line_byte(text, length, places[1]);
     (void)mmgr_line_put_n(&joined, text, line_byte(text, length, places[0]));
     (void)mmgr_line_put_n(&joined, s_put, out.at);
     (void)mmgr_line_put_n(&joined, text + after, length - after);
     (void)mmgr_line_finish(&joined);
     static char s_expected[CHECK_TEXT];
     VerbaLinea expected = mmgr_line_over(s_expected, sizeof(s_expected));
-    const size_t rest = line_byte(text, length, to);
+    const embed_word rest = line_byte(text, length, to);
     (void)mmgr_line_put_n(&expected, text, line_byte(text, length, from));
     mmgr_line_put(&expected, run);
     (void)mmgr_line_put_n(&expected, text + rest, length - rest);
@@ -328,7 +328,7 @@ static int duplicated(const char *text, size_t length, unsigned int skin, unsign
 }
 
 // the place of the skin `name` of the text `text`
-static unsigned int skin_of(const char *text, size_t length, const char *name)
+static unsigned int skin_of(const char *text, embed_word length, const char *name)
 {
     // a text of the check is a few hundred bytes
     return text_read(text, (unsigned int)length)
@@ -340,7 +340,7 @@ static unsigned int skin_of(const char *text, size_t length, const char *name)
 // the drops of the skin red on the skin blue, before it and after it in the text
 static void merges_checked(void)
 {
-    const size_t length = sizeof(s_two) - 1u;
+    const embed_word length = sizeof(s_two) - 1u;
     unsigned int red = skin_of(s_two, length, "red");
     s_into = skin_of(s_two, length, "blue");
     cli_check(duplicated(s_two, length, red, 0u, s_two_made, 22u, 22u, "blue"),
@@ -384,7 +384,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    const size_t length = sizeof(s_text) - 1u;
+    const embed_word length = sizeof(s_text) - 1u;
     cli_check(duplicated(s_text, length, 1u, 0u, s_whole, 24u, 24u, "red2"),
               "a duplicate has each line of the skin, after the last skin, with the first free number from 2");
     cli_check(duplicated(s_text, length, 1u, REDDO2D_DUPLICATE_INHERIT, s_whole, 24u, 24u, "red2"),

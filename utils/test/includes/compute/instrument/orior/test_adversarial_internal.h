@@ -103,7 +103,7 @@
 
 embed_u32 adversarial_next(embed_u64 *const state);
 
-void adversarial_fill_field(embed_u8 *const corpus, const size_t corpus_len, const embed_u32 alphabet,
+void adversarial_fill_field(embed_u8 *const corpus, const embed_word corpus_len, const embed_u32 alphabet,
                             embed_u64 *const state);
 
 int adversarial_case_differential_net(void);
@@ -133,9 +133,9 @@ int adversarial_case_trichotomy(void);
 /** @brief A corpus and a needle of 32 bit symbols, addressed through one joint index space. */
 typedef struct
 {
-    const embed_u32 *corpus; /**< Corpus symbols [BORROWS]. */
-    size_t corpus_length;    /**< How many. Joint positions below this are corpus positions. */
-    const embed_u32 *needle; /**< Needle symbols, at joint positions from corpus_length on [BORROWS]. */
+    const embed_u32 *corpus;  /**< Corpus symbols [BORROWS]. */
+    embed_word corpus_length; /**< How many. Joint positions below this are corpus positions. */
+    const embed_u32 *needle;  /**< Needle symbols, at joint positions from corpus_length on [BORROWS]. */
 } AdversarialJointSymbols;
 
 /** @brief The three class arrays a projection writes, sized for the widest joint field used here. */
@@ -144,18 +144,18 @@ typedef struct
     embed_u32 *class_of_position;     /**< Which class each position fell in [BORROWS]. */
     embed_u32 *members_in_class;      /**< How many positions each class contains [BORROWS]. */
     embed_u32 *rarity_place_of_class; /**< Where each class sits in the rarity order [BORROWS]. */
-    size_t classes_length;            /**< Entries each of the three contains. */
+    embed_word classes_length;        /**< Entries each of the three contains. */
 } AdversarialClassBuffers;
 
-size_t adversarial_count_symbols(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
-                                 size_t needle_length);
+embed_word adversarial_count_symbols(const embed_u32 *corpus, embed_word corpus_length, const embed_u32 *needle,
+                                     embed_word needle_length);
 
-int adversarial_count_apart(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
-                            size_t needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
-                            const AdversarialClassBuffers *buffers, size_t *count);
+int adversarial_count_apart(const embed_u32 *corpus, embed_word corpus_length, const embed_u32 *needle,
+                            embed_word needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
+                            const AdversarialClassBuffers *buffers, embed_word *count);
 
-int adversarial_count_together(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
-                               size_t needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
-                               const AdversarialClassBuffers *buffers, size_t *count, size_t *distinct);
+int adversarial_count_together(const embed_u32 *corpus, embed_word corpus_length, const embed_u32 *needle,
+                               embed_word needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
+                               const AdversarialClassBuffers *buffers, embed_word *count, embed_word *distinct);
 
 #endif

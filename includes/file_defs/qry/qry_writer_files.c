@@ -178,7 +178,8 @@ static int qry_writer_file_in_place(QryShared *shared, const char *name, unsigne
     static char s_placed[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
     static KsgWriting s_writing;
     _Static_assert(sizeof(s_placed) <= KSG_PATH_MAX_LEN, "a placed file's path fits a sealed writer's");
-    const size_t top = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = shared->top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word top =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = shared->top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_placed, .src = shared->top, .bytes = top);
     s_placed[top] = '/';
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_placed + top + 1u, .src = name, .bytes = length);
@@ -199,24 +200,24 @@ static const unsigned char *qry_writer_stream_mapped(const char *qry_path, const
                                                      unsigned long long *size)
 {
     static char s_stream[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
-    const size_t qry = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry_path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word qry = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry_path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((record->blob_length == 0ULL) || ((qry + 1ULL + record->blob_length) >= sizeof(s_stream)))
     {
         return NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_stream, .src = qry_path, .bytes = qry);
     s_stream[qry] = ':';
-    // a name of a stream fits the path, whose bytes a size_t counts
+    // a name of a stream fits the path, whose bytes an embed_word counts
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_stream + qry + 1u, .src = QRY_RECORD_BLOB(record),
-               .bytes = (size_t)record->blob_length);
-    s_stream[qry + 1u + (size_t)record->blob_length] = '\0';
+               .bytes = (embed_word)record->blob_length);
+    s_stream[qry + 1u + (embed_word)record->blob_length] = '\0';
     return platform_file_mapped(s_stream, size);
 }
 
 // The file whose name is the `length` bytes at `name`, as the disk holds it, then the additions at `hash` from the
 // place `from` on. A file that the disk does not hold is empty. Where no addition follows, the call places nothing, and
 // the disk's file stays as it is. The result is 1, or 0 where the file did not go
-static int qry_writer_disk_placed(QryShared *shared, size_t top, const char *name, unsigned int length,
+static int qry_writer_disk_placed(QryShared *shared, embed_word top, const char *name, unsigned int length,
                                   unsigned long long hash, unsigned long long from)
 {
     static char s_disk[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
@@ -236,7 +237,8 @@ static int qry_writer_disk_placed(QryShared *shared, size_t top, const char *nam
 
 int qry_writer_files_placed(QryShared *shared, const char *qry_path)
 {
-    const size_t top = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = shared->top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word top =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = shared->top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const unsigned long long scheduled = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->scheduled);
     int whole = 1;
     // the additions of the run, sorted once

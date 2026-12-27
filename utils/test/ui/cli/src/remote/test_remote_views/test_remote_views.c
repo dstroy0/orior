@@ -110,10 +110,10 @@ static void wait_seen_given(const WakeCtx *args)
 }
 
 static const WakeNs s_test_wake = {.wake_all = wake_all_given,
-                                      .wake_read = system_calls_wake_read,
-                                      .wake_wait_seen = wait_seen_given,
-                                      .wake_wait_for = system_calls_wake_wait_for,
-                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
+                                   .wake_read = system_calls_wake_read,
+                                   .wake_wait_seen = wait_seen_given,
+                                   .wake_wait_for = system_calls_wake_wait_for,
+                                   .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // the problems of the window: whether they keep a report, the path of the last, and whether it had a report
 static int s_problems_keep;
@@ -208,15 +208,15 @@ static const MinimumSecurityGuard *pool_guard(void)
 // `s_movable_refused` bytes. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
-static size_t s_movable_refused;
+static embed_word s_refused_size;
+static embed_word s_movable_refused;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
-static const CarcerMovableEntry *movable_refused(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *movable_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_movable_refused != 0u) && (size == s_movable_refused)) ? NULL
                                                                       : pool_guard()->movable_buf_alloc(size, owner);
@@ -938,8 +938,8 @@ static unsigned long long output_read(PlatformProgram *spawned, char *out, unsig
     for (;;)
     {
         const unsigned long long got =
-            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = spawned->out, .piece = &out[size], .capacity = capacity - 1u - size);
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = spawned->out,
+                       .piece = &out[size], .capacity = capacity - 1u - size);
         if (got == 0ULL)
         {
             break;

@@ -93,7 +93,7 @@ int platform_terminal_is(int errors);
 
 // the cap of a text call of MMgr that stops at the terminator alone. The text calls count the cap and never add it to a
 // pointer. A cap of all ones bounds nothing
-#define PLATFORM_TEXT_TO_TERMINATOR (~(size_t)0)
+#define PLATFORM_TEXT_TO_TERMINATOR (~(embed_word)0)
 
 // the line of the output stream: a line over the part of the block that platform_open positions. Its flush writes
 // what it holds to the output stream, and so the line never fills. platform_line_out answers the same line on each call
@@ -423,8 +423,8 @@ typedef struct
 
     int failed;          // One once a write or a read of the system failed.
     int ended;           // One once a read met the end of the file.
-    size_t held;         // The bytes of the buffer that a read holds.
-    size_t taken;        // The bytes of those that the program took.
+    embed_word held;     // The bytes of the buffer that a read holds.
+    embed_word taken;    // The bytes of those that the program took.
     VerbaLinea *through; // The line that the file writes through in place of its own, or NULL.
     char refused[1];     // The one byte of the line of a file read. It holds the terminator and no write.
     char buffer[PLATFORM_FILE_BUFFER_BYTES];
@@ -455,10 +455,10 @@ int platform_file_close(PlatformFile *file);
 VerbaLinea *platform_file_line(PlatformFile *file);
 
 // `count` items of `size` bytes from `bytes` written to the file: the count of whole items that went, as fwrite answers
-size_t platform_file_write_items(const void *bytes, size_t size, size_t count, PlatformFile *file);
+embed_word platform_file_write_items(const void *bytes, embed_word size, embed_word count, PlatformFile *file);
 
 // at max `count` items of `size` bytes read into `out`: the count of whole items read, as fread answers
-size_t platform_file_read_items(void *out, size_t size, size_t count, PlatformFile *file);
+embed_word platform_file_read_items(void *out, embed_word size, embed_word count, PlatformFile *file);
 
 // the next byte of the file read, as unsigned, or PLATFORM_FILE_END at its end or where the read failed, as fgetc
 // answers
@@ -520,7 +520,7 @@ int platform_fields_file(PlatformFields *fields, PlatformFile *file);
 
 // The next word in `word`, terminated: 1, or 0 where no word comes or the word does not fit in `room` bytes. A NULL
 // `word` skips the word
-int platform_field_word(PlatformFields *fields, char *word, size_t room);
+int platform_field_word(PlatformFields *fields, char *word, embed_word room);
 
 // the next number of base 10 in `*value`, which a NULL `value` skips: 1, or 0 where none comes or it passes the type
 int platform_field_i32(PlatformFields *fields, int *value);
@@ -604,7 +604,7 @@ typedef struct
 
 // The element of `count` elements of `size` bytes at `base` that `order` reads as equal to `key`, by halves of the
 // elements. The elements stand in the order of `order`, as bsearch takes them. NULL where no element is equal
-const void *platform_sorted_found(const void *key, const void *base, size_t count, size_t size,
+const void *platform_sorted_found(const void *key, const void *base, embed_word count, embed_word size,
                                   int (*order)(const void *key, const void *element));
 
 // the date and the time of the local clock now, in `*calendar`: 1, or 0 where the system gives none
@@ -680,11 +680,11 @@ void platform_library_closed(void *library);
 
 // The path of the module that holds the platform into `path`, which holds `room` bytes. That is the program, or the
 // library that the build links the platform into. Its length, or 0 where the system gives none or the room is short
-size_t platform_module_path(char *path, size_t room);
+embed_word platform_module_path(char *path, embed_word room);
 
 // The path of the program that this process runs into `path`, which holds `room` bytes, as UTF-8. Its length, or 0
 // where the system gives none or the room is short
-size_t platform_program_path(char *path, size_t room);
+embed_word platform_program_path(char *path, embed_word room);
 
 // The program `arguments[0]` run with the arguments after it, up to the NULL that ends them. Its output and its errors
 // go to the file at `log`, which the call makes or replaces. The answer is its exit code, or -1 where it did not start

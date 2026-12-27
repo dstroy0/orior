@@ -25,7 +25,7 @@ int reddo2d_edit_event_made(const Reddo2dEditCfg *args)
         const char *const dot =
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = audio, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
         // the dot lies inside the name, and so its place is positive
-        const size_t bytes = (dot != NULL) ? ((size_t)(dot - audio) + 1u) : REDDO2D_CHAIN_BYTES;
+        const embed_word bytes = (dot != NULL) ? ((embed_word)(dot - audio) + 1u) : REDDO2D_CHAIN_BYTES;
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = stem, .src = audio, .cap = bytes);
     }
     if (!edit_name_free(skeleton, stem, 1u, name))

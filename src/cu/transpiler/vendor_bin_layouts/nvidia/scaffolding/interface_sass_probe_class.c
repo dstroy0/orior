@@ -20,13 +20,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int interface_sass_probe_class_text_order(const char *left, const char *right, size_t cap)
+static inline int interface_sass_probe_class_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -95,14 +95,14 @@ static unsigned int s_pipe_count;
 // they were, because nothing here finds them
 #define SASS_FORMS_MAX_LEN 16384u
 static char s_forms[SASS_FORMS_MAX_LEN];
-static size_t s_forms_length;
+static embed_word s_forms_length;
 
 // The field and container rows that the file holds, each line with its newline. They are the fields of an instruction
 // that a question on the run channel turns, and the container that the system accepted. The program puts every such
 // question in that container (cubin_write.h). A rewrite writes them back as they were, because nothing here finds
 // them
 static char s_containers[SASS_FORMS_MAX_LEN];
-static size_t s_containers_length;
+static embed_word s_containers_length;
 
 static void sass_text_copy(char *into, const char *from)
 {
@@ -209,13 +209,14 @@ void sass_class_take(unsigned int channel, unsigned int answered, const char *qu
 
 void sass_class_drop(unsigned int channel, unsigned int answered, const char *opening)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = opening, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = opening, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     unsigned int retained = 0u;
     for (unsigned int number = 0u; number < s_classed_count; number += 1u)
     {
         const SassClassed *const one = &s_classed[number];
         const int dropped = (one->channel == channel) && (one->answered == answered) &&
-                            (interface_sass_probe_class_text_order(one->question, opening, (size_t)(length)) == 0);
+                            (interface_sass_probe_class_text_order(one->question, opening, (embed_word)(length)) == 0);
         if (dropped != 0)
         {
             s_tally[channel][answered] -= (s_tally[channel][answered] != 0u) ? 1u : 0u;
@@ -299,7 +300,8 @@ int sass_class_read(const char *machines, const char *part)
             mmgr_line_put(&buffer_line, "\n");
             (void)mmgr_line_finish(&buffer_line);
         }
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if ((s_forms_length + length) < sizeof(s_forms))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_forms[s_forms_length], .src = line, .bytes = length);
@@ -324,7 +326,8 @@ int sass_class_read(const char *machines, const char *part)
         {
             continue;
         }
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if ((EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "container ", .ci = EMBED_FALSE)) ||
             (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -403,10 +406,10 @@ int sass_class_read(const char *machines, const char *part)
 // the lines in memory that the call builds the text of a file from, each ended by a newline, `s_lines_at` bytes of
 // them so far. Then the room, after a write did not fit
 static char s_lines_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-static size_t s_lines_at;
+static embed_word s_lines_at;
 
 // `length` bytes of `text` written after the lines written
-static void lines_counted(const char *text, size_t length)
+static void lines_counted(const char *text, embed_word length)
 {
     s_lines_at = verba_textus.put_n(&(VerbaTextusCfg){
         .out = s_lines_bytes, .cap = sizeof(s_lines_bytes), .at = s_lines_at, .text = text, .text_len = length});
@@ -420,11 +423,11 @@ static void lines_text(const char *text)
 }
 
 // `text` written after the lines written, and spaces after it to `columns`
-static void lines_columns(const char *text, size_t columns)
+static void lines_columns(const char *text, embed_word columns)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = columns});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = columns});
     lines_counted(text, length);
-    for (size_t pad = length; pad < columns; pad += 1u)
+    for (embed_word pad = length; pad < columns; pad += 1u)
     {
         s_lines_at = verba_littera.ch(
             &(VerbaLitteraCfg){.out = s_lines_bytes, .cap = sizeof(s_lines_bytes), .at = s_lines_at, .ch = ' '});

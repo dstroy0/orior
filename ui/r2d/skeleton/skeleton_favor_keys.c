@@ -129,7 +129,7 @@ static int favor_order(const void *left, const void *right)
 static int favor_averaged(const R2dSkeletonFavorKeysCfg *args, unsigned int count, float whole)
 {
     FavorPlace *const places =
-        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * sizeof(FavorPlace), args->owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * sizeof(FavorPlace), args->owner);
     if (places == NULL)
     {
         return 0;

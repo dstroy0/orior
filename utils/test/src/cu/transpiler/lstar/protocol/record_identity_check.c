@@ -86,7 +86,8 @@ int program_main(int count, char **words)
         question.blocks = 2u;
         question.composed_places = 5u;
         char line[256];
-        const size_t length = run_channel_list_line_written(line, sizeof(line), "code", "cases", "answers", &question);
+        const embed_word length =
+            run_channel_list_line_written(line, sizeof(line), "code", "cases", "answers", &question);
         char expected[256];
         VerbaLinea expected_line = mmgr_line_over(expected, sizeof(expected));
         mmgr_line_put(&expected_line, "code 24 cases answers 9 1 ");
@@ -94,7 +95,7 @@ int program_main(int count, char **words)
         mmgr_line_ch(&expected_line, ' ');
         mmgr_line_decimal(&expected_line, RUN_RECORD_BYTES, 0u);
         mmgr_line_put(&expected_line, " 16 32 2 5\n");
-        const size_t expected_length = (size_t)mmgr_line_finish(&expected_line);
+        const embed_word expected_length = (embed_word)mmgr_line_finish(&expected_line);
         check_that((length == expected_length) &&
                        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = expected, .bytes = length) == 0),
                    "list: the line ends with the shared bytes, the threads, the blocks and the composed places");

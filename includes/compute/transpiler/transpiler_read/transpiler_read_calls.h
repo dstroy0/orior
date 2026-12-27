@@ -171,7 +171,7 @@ extern "C"
         unsigned int place;
         long long number;
         const TablesField *field;
-        size_t length;
+        embed_word length;
     } TablesStep;
 
     // The opcode of one class that has an opcode field. It has the field, the opcode that OPCODES gives, and the place
@@ -222,7 +222,7 @@ extern "C"
     // The parts are a name, a row, a field, a condition and the operands of a FORMAT. A field whose width is not the
     // width of its runs also passes a bound. A part past a bound puts its line in `set->refused`, and the set holds
     // what the reader read before. The opcodes of a refused text are those of the classes that the set holds
-    int tables_set_read(TablesSet *set, const unsigned char *text, size_t size);
+    int tables_set_read(TablesSet *set, const unsigned char *text, embed_word size);
 
     // The first class of `set` whose opcode field, read off the encoding `low` and `high`, is its opcode; NULL
     // where none is. The call reads the opcode once for each layout of the opcode fields, then searches the opcodes of
@@ -238,7 +238,7 @@ extern "C"
     // value of the one choice of its list. A slash operand writes nothing where its value has no name or is its
     // default. It also writes nothing where none of these gives its value
     unsigned int tables_class_qualified(const TablesSet *set, const TablesClass *class_, unsigned long long low,
-                                        unsigned long long high, char *text, size_t room);
+                                        unsigned long long high, char *text, embed_word room);
 
 #ifdef __cplusplus
 }

@@ -32,9 +32,8 @@ static Hdf5Walk hdf5_object_layout(Hdf5File *file, Hdf5Object *object, Hdf5Curso
         }
         object->data_bytes = size;
         // the describe or the read gives the object back before its call returns: a cell of the temporary tier
-        object->compact = (size > 0ULL) ? (unsigned char *)platform_cell_taken((size_t)size,
-                                                                               platform_place_g_program_owner,
-                                                                               PLATFORM_TIER_TEMPORARY)
+        object->compact = (size > 0ULL) ? (unsigned char *)platform_cell_taken(
+                                              (embed_word)size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                                         : NULL;
         if ((size > 0ULL) && (object->compact == NULL))
         {
@@ -42,7 +41,7 @@ static Hdf5Walk hdf5_object_layout(Hdf5File *file, Hdf5Object *object, Hdf5Curso
         }
         if (size > 0ULL)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->compact, .src = data, .bytes = (size_t)size);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->compact, .src = data, .bytes = (embed_word)size);
         }
         return HDF5_WALK_ON;
     }
@@ -101,7 +100,7 @@ static Hdf5Walk hdf5_object_pipeline(Hdf5File *file, Hdf5Object *object, Hdf5Cur
 }
 
 static Hdf5Walk hdf5_object_message(Hdf5File *file, void *state, unsigned int type, unsigned int flags,
-                                    const unsigned char *body, size_t size)
+                                    const unsigned char *body, embed_word size)
 {
     Hdf5Object *const object = (Hdf5Object *)state;
     Hdf5Cursor cursor = {body, size, 0u, 0};
@@ -170,7 +169,7 @@ int hdf5_object_open(Hdf5File *file, unsigned long long address, Hdf5Object *obj
     return 1;
 }
 
-Hdf5Walk hdf5_link_decode(Hdf5File *file, const unsigned char *body, size_t size, Hdf5LinkVisit visit, void *state)
+Hdf5Walk hdf5_link_decode(Hdf5File *file, const unsigned char *body, embed_word size, Hdf5LinkVisit visit, void *state)
 {
     Hdf5Cursor cursor = {body, size, 0u, 0};
     const unsigned int version = (unsigned int)hdf5_take(&cursor, 1u);
@@ -189,11 +188,11 @@ Hdf5Walk hdf5_link_decode(Hdf5File *file, const unsigned char *body, size_t size
     {
         return hdf5_walk_error(file, "a malformed link message");
     }
-    return visit(file, state, name, (size_t)name_length, link_type, address);
+    return visit(file, state, name, (embed_word)name_length, link_type, address);
 }
 
 Hdf5Walk hdf5_group_message(Hdf5File *file, void *state, unsigned int type, unsigned int flags,
-                            const unsigned char *body, size_t size)
+                            const unsigned char *body, embed_word size)
 {
     Hdf5GroupWalk *const walk = (Hdf5GroupWalk *)state;
     Hdf5Cursor cursor = {body, size, 0u, 0};
@@ -223,15 +222,16 @@ Hdf5Walk hdf5_group_message(Hdf5File *file, void *state, unsigned int type, unsi
     return HDF5_WALK_ON;
 }
 
-static int hdf5_name_after(const unsigned char *name, size_t length, const unsigned char *last, size_t last_length)
+static int hdf5_name_after(const unsigned char *name, embed_word length, const unsigned char *last,
+                           embed_word last_length)
 {
-    const size_t shared = (length < last_length) ? length : last_length;
+    const embed_word shared = (length < last_length) ? length : last_length;
     const embed_iword order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = last, .bytes = shared);
     return (order > 0) || ((order == 0) && (length > last_length));
 }
 
-static Hdf5Walk hdf5_table_symbols(Hdf5File *file, Hdf5GroupWalk *walk, const unsigned char *names, size_t names_length,
-                                   unsigned long long address)
+static Hdf5Walk hdf5_table_symbols(Hdf5File *file, Hdf5GroupWalk *walk, const unsigned char *names,
+                                   embed_word names_length, unsigned long long address)
 {
     unsigned char head[8u];
     if (!hdf5_fetch(file, address, sizeof(head), head))
@@ -242,22 +242,23 @@ static Hdf5Walk hdf5_table_symbols(Hdf5File *file, Hdf5GroupWalk *walk, const un
     {
         return hdf5_walk_error(file, "a symbol table node whose signature does not match");
     }
-    const size_t count = (size_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &head[6u], .width = MMGR_ENDIAN_16);
+    const embed_word count =
+        (embed_word)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &head[6u], .width = MMGR_ENDIAN_16);
     if (count == 0u)
     {
         return hdf5_walk_error(file, "an empty symbol table node");
     }
     // libhdf5 writes each entry's name offset at the size of a length. The object header address and 24 bytes of
     // cache type, reserved bytes and scratch pad follow it
-    const size_t name_bytes = file->length_bytes;
-    const size_t entry_bytes = name_bytes + (size_t)file->offset_bytes + 24u;
+    const embed_word name_bytes = file->length_bytes;
+    const embed_word entry_bytes = name_bytes + (embed_word)file->offset_bytes + 24u;
     unsigned char *const node = hdf5_load(file, address, sizeof(head) + (count * entry_bytes));
     if (node == NULL)
     {
         return HDF5_WALK_FAILED;
     }
     Hdf5Walk step = HDF5_WALK_ON;
-    for (size_t entry = 0u; (step == HDF5_WALK_ON) && (entry < count); entry += 1u)
+    for (embed_word entry = 0u; (step == HDF5_WALK_ON) && (entry < count); entry += 1u)
     {
         const unsigned char *const symbol = &node[sizeof(head) + (entry * entry_bytes)];
         const unsigned long long name_offset =
@@ -268,10 +269,11 @@ static Hdf5Walk hdf5_table_symbols(Hdf5File *file, Hdf5GroupWalk *walk, const un
             parva_extremitas.rd, EndianCfg, .src = &symbol[name_bytes + file->offset_bytes], .width = MMGR_ENDIAN_32);
         const unsigned char *const name = (name_offset < names_length) ? &names[name_offset] : NULL;
         const unsigned char *const end =
-            (name != NULL) ? (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = name,
-                                                               .bytes = names_length - (size_t)name_offset, .val = 0)
-                           : NULL;
-        const size_t length = (end != NULL) ? (size_t)(end - name) : 0u;
+            (name != NULL)
+                ? (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = name,
+                                                    .bytes = names_length - (embed_word)name_offset, .val = 0)
+                : NULL;
+        const embed_word length = (end != NULL) ? (embed_word)(end - name) : 0u;
         const int ordered = (end != NULL) && ((walk->last_name == NULL) ||
                                               hdf5_name_after(name, length, walk->last_name, walk->last_length));
         walk->last_name = ordered ? name : walk->last_name;
@@ -283,12 +285,13 @@ static Hdf5Walk hdf5_table_symbols(Hdf5File *file, Hdf5GroupWalk *walk, const un
     return step;
 }
 
-static Hdf5Walk hdf5_table_node(Hdf5File *file, Hdf5GroupWalk *walk, const unsigned char *names, size_t names_length,
-                                unsigned long long address, unsigned int level, int root, unsigned int depth)
+static Hdf5Walk hdf5_table_node(Hdf5File *file, Hdf5GroupWalk *walk, const unsigned char *names,
+                                embed_word names_length, unsigned long long address, unsigned int level, int root,
+                                unsigned int depth)
 {
-    const size_t pointer_bytes = file->offset_bytes;
-    const size_t key_bytes = file->length_bytes;
-    const size_t head = 8u + (2u * pointer_bytes);
+    const embed_word pointer_bytes = file->offset_bytes;
+    const embed_word key_bytes = file->length_bytes;
+    const embed_word head = 8u + (2u * pointer_bytes);
     unsigned char prefix[24u];
     if (depth > HDF5_TREE_LEVELS)
     {
@@ -299,8 +302,8 @@ static Hdf5Walk hdf5_table_node(Hdf5File *file, Hdf5GroupWalk *walk, const unsig
         return HDF5_WALK_FAILED;
     }
     const unsigned int node_level = prefix[5u];
-    const size_t entries =
-        (size_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[6u], .width = MMGR_ENDIAN_16);
+    const embed_word entries =
+        (embed_word)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[6u], .width = MMGR_ENDIAN_16);
     if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = prefix, .other = "TREE", .bytes = 4u) != 0) || (prefix[4u] != 0u) ||
         (!root && (node_level != level)))
     {
@@ -316,7 +319,7 @@ static Hdf5Walk hdf5_table_node(Hdf5File *file, Hdf5GroupWalk *walk, const unsig
         return HDF5_WALK_FAILED;
     }
     Hdf5Walk step = HDF5_WALK_ON;
-    for (size_t child = 0u; (step == HDF5_WALK_ON) && (child < entries); child += 1u)
+    for (embed_word child = 0u; (step == HDF5_WALK_ON) && (child < entries); child += 1u)
     {
         const unsigned char *const left_key = &node[head + (child * (key_bytes + pointer_bytes))];
         const unsigned long long child_address = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &left_key[key_bytes],
@@ -327,19 +330,21 @@ static Hdf5Walk hdf5_table_node(Hdf5File *file, Hdf5GroupWalk *walk, const unsig
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &left_key[key_bytes + pointer_bytes],
                        .width = (mmgr_endian_width)file->length_bytes);
         const unsigned char *const left_end =
-            (left < names_length) ? (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &names[left],
-                                                                      .bytes = names_length - (size_t)left, .val = 0)
-                                  : NULL;
+            (left < names_length)
+                ? (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &names[left],
+                                                    .bytes = names_length - (embed_word)left, .val = 0)
+                : NULL;
         const unsigned char *const right_end =
-            (right < names_length) ? (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &names[right],
-                                                                       .bytes = names_length - (size_t)right, .val = 0)
-                                   : NULL;
+            (right < names_length)
+                ? (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &names[right],
+                                                    .bytes = names_length - (embed_word)right, .val = 0)
+                : NULL;
         const int keyed = (left_end != NULL) && (right_end != NULL);
-        const int wanted =
-            (walk->target == NULL) ||
-            (keyed &&
-             hdf5_name_after(walk->target, walk->target_length, &names[left], (size_t)(left_end - &names[left])) &&
-             !hdf5_name_after(walk->target, walk->target_length, &names[right], (size_t)(right_end - &names[right])));
+        const int wanted = (walk->target == NULL) || (keyed &&
+                                                      hdf5_name_after(walk->target, walk->target_length, &names[left],
+                                                                      (embed_word)(left_end - &names[left])) &&
+                                                      !hdf5_name_after(walk->target, walk->target_length, &names[right],
+                                                                       (embed_word)(right_end - &names[right])));
         step = ((walk->target != NULL) && !keyed) ? hdf5_walk_error(file, "a group B-tree key outside the local heap")
                : !wanted                          ? HDF5_WALK_ON
                : (node_level > 0u)
@@ -352,7 +357,7 @@ static Hdf5Walk hdf5_table_node(Hdf5File *file, Hdf5GroupWalk *walk, const unsig
 
 Hdf5Walk hdf5_table_links(Hdf5File *file, Hdf5GroupWalk *walk)
 {
-    const size_t head = 8u + (2u * (size_t)file->length_bytes) + file->offset_bytes;
+    const embed_word head = 8u + (2u * (embed_word)file->length_bytes) + file->offset_bytes;
     unsigned char prefix[32u];
     if (!hdf5_fetch(file, walk->table_heap, head, prefix))
     {
@@ -372,7 +377,7 @@ Hdf5Walk hdf5_table_links(Hdf5File *file, Hdf5GroupWalk *walk)
     {
         return HDF5_WALK_FAILED;
     }
-    const Hdf5Walk step = hdf5_table_node(file, walk, names, (size_t)names_bytes, walk->table_tree, 0u, 1, 0u);
+    const Hdf5Walk step = hdf5_table_node(file, walk, names, (embed_word)names_bytes, walk->table_tree, 0u, 1, 0u);
     platform_cell_released(names, platform_place_g_program_owner);
     return step;
 }

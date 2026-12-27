@@ -27,7 +27,7 @@ unsigned int r2d_skeleton_sorted_made(const R2dSkeletonSortedCfg *args)
     {
         return args->count;
     }
-    void *const spare = g_platform_guard->temporary_buf_alloc((size_t)args->count * args->bytes, args->owner);
+    void *const spare = g_platform_guard->temporary_buf_alloc((embed_word)args->count * args->bytes, args->owner);
     if (spare == NULL)
     {
         return 0u;
@@ -58,7 +58,7 @@ unsigned int r2d_skeleton_sorted_lines(const R2dSkeletonSortedCfg *args)
 // the name of the record `at` of the table of `args`
 static unsigned long long sorted_name(const R2dSkeletonSortedCfg *args, unsigned int at)
 {
-    const void *const record = (const char *)args->src + ((size_t)at * args->bytes);
+    const void *const record = (const char *)args->src + ((embed_word)at * args->bytes);
     return args->wide ? *(const unsigned long long *)record : *(const unsigned int *)record;
 }
 

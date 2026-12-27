@@ -39,8 +39,8 @@
 /** @brief Alignments one NEON register answers at once. */
 #define ORIOR_STEER_LANES 16u
 
-size_t orior_steer_truthy_after_neon(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive, embed_u8 wanted,
-                                     size_t offset, unsigned int place)
+embed_word orior_steer_truthy_after_neon(const embed_u8 *corpus, embed_word alignments, const embed_u8 *alive,
+                                         embed_u8 wanted, embed_word offset, unsigned int place)
 {
     // a host arm takes no cell, and leaves the owner unread
     (void)place;
@@ -56,8 +56,8 @@ size_t orior_steer_truthy_after_neon(const embed_u8 *corpus, size_t alignments, 
 
     const uint8x16_t broadcast = vdupq_n_u8(wanted);
     const uint8x16_t zero = vdupq_n_u8(0u);
-    size_t located = 0u;
-    size_t at = 0u;
+    embed_word located = 0u;
+    embed_word at = 0u;
 
     for (; (at + ORIOR_STEER_LANES) <= alignments; at += ORIOR_STEER_LANES)
     {
@@ -75,7 +75,7 @@ size_t orior_steer_truthy_after_neon(const embed_u8 *corpus, size_t alignments, 
          * give the count of the block. That count cannot exceed sixteen, thus it does not overflow
          * the byte that the across-vector add returns. */
         const uint8x16_t hits = vshrq_n_u8(vandq_u8(agrees, alive_mask), 7);
-        located += (size_t)vaddvq_u8(hits);
+        located += (embed_word)vaddvq_u8(hits);
     }
 
     for (; at < alignments; at += 1u)

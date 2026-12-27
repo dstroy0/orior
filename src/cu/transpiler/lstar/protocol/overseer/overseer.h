@@ -195,7 +195,7 @@ extern "C"
     // one. Until overseer_conferences_dropped, an admission reads its conference from them and from the accounts of the
     // round. Only the round passes accounts to these conferences until then. Returns 1, or 0 where the pool cannot
     // meet the cells, and each admission then reads the run
-    int overseer_conferences_gathered(const char *identities, size_t stride, unsigned int count);
+    int overseer_conferences_gathered(const char *identities, embed_word stride, unsigned int count);
 
     // 1 where the round holds the conference of the question `identity`, and 0 where its admissions read the run
     int overseer_conference_kept(const char *identity);
@@ -210,7 +210,7 @@ extern "C"
     // 1 where a lesson blocks the stand-in `located`, as written, off the part at the carrier `carrier`. The lesson's
     // cause goes into `why`, which has room for `room`. 0 where none does. A lesson of the cause admitted or reach
     // blocks nothing
-    int overseer_blocks(const char *located, const char *carrier, char *why, size_t room);
+    int overseer_blocks(const char *located, const char *carrier, char *why, embed_word room);
 
     // the lessons a run carried in, the latest blob OVERSEER_LESSONS of `run`, read: their count
     unsigned int overseer_lessons_read(const QryShared *run);

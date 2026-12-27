@@ -50,8 +50,8 @@
 
 /** @brief The names of the sums, as the device writes them. */
 static const char *const s_sum_names[SUM_COUNT] = {"low_before",   "low_after",     "high_upto",    "high_after",
-                                                 "zeros_upto",   "zeros_after",   "zeros_q_upto", "zeros_q_after",
-                                                 "zeros_p_upto", "zeros_p_after", "loose"};
+                                                   "zeros_upto",   "zeros_after",   "zeros_q_upto", "zeros_q_after",
+                                                   "zeros_p_upto", "zeros_p_after", "loose"};
 
 /**
  * @brief Stops the program where an allocation fails, else returns the block.
@@ -490,9 +490,8 @@ static ZetaRational transform_error(embed_i64 nu, embed_i64 p, ZetaRational e_th
     const ZetaRational leaf_norm = qadd(qk(qadd(e_q, qn(2, 1)), 2), qk(geometric, 4));
     // The poles lie in pos within [0, (2 nu + 1) ln nu], and at level l in at most this many boxes.
     const ZetaRational reach = qk(ln_high(qn(nu, 1)), (2 * nu) + 1);
-    embed_i64 *const holding = (embed_i64 *)turing_memory(
-        platform_cell_cleared((size_t)(top + 2), sizeof(embed_i64), platform_place_g_program_owner,
-                              PLATFORM_TIER_TEMPORARY));
+    embed_i64 *const holding = (embed_i64 *)turing_memory(platform_cell_cleared(
+        (embed_word)(top + 2), sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_i64 level = 0; level <= top; level += 1)
     {
         OriorExactInteger value;
@@ -645,7 +644,7 @@ void turing_em_bounds(embed_i64 nu, embed_i64 heads, embed_i64 terms, OriorExact
     held = qadd(held, a);
     ZetaRational e_c = qadd(qk(e_inverse, heads), e_tau);
     OriorExactInteger *const ratios = (OriorExactInteger *)turing_memory(platform_cell_cleared(
-        (size_t)terms + 1u, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        (embed_word)terms + 1u, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     em_ratios(terms, ratios);
     const ZetaRational heads_q = qn(heads, 1);
     for (embed_i64 k = 2; k <= terms; k += 1)
@@ -764,12 +763,12 @@ void turing_constants(TuringConstants *constants)
     rs_curve_begin(&curve, places, curves - 1, GAMMA_TERMS, PLATFORM_TIER_TEMPORARY);
     // The constants last past this call for the whole run, and nothing gives them back: the persistent tier
     constants->gamma = (OriorExactInteger *)turing_memory(
-        platform_cell_cleared((size_t)(curves * GAMMA_TERMS), sizeof(OriorExactInteger), platform_place_g_program_owner,
-                              PLATFORM_TIER_PERSISTENT));
+        platform_cell_cleared((embed_word)(curves * GAMMA_TERMS), sizeof(OriorExactInteger),
+                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     constants->sizes = (ZetaRational *)turing_memory(platform_cell_cleared(
-        (size_t)curves, sizeof(ZetaRational), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (embed_word)curves, sizeof(ZetaRational), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     constants->slopes = (ZetaRational *)turing_memory(platform_cell_cleared(
-        (size_t)curves, sizeof(ZetaRational), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        (embed_word)curves, sizeof(ZetaRational), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     OriorExactInteger scale;
     z_ten_to(places, &scale);
     OriorExactInteger unit;
@@ -942,8 +941,8 @@ static ZetaRational fourth_bound(embed_i64 nu)
 {
     static embed_i64 cached_nu[256];
     static ZetaRational retained[256];
-    static size_t unique_count = 0u;
-    for (size_t at = 0u; at < unique_count; at += 1u)
+    static embed_word unique_count = 0u;
+    for (embed_word at = 0u; at < unique_count; at += 1u)
     {
         if (cached_nu[at] == nu)
         {
@@ -1076,7 +1075,7 @@ static void put(PlatformFile *handle, const OriorExactInteger *value)
     const embed_i64 count = (bits > 0) ? ((bits + 31) / 32) : 1;
     platform_file_write_items(&count, sizeof(embed_i64), 1u, handle);
     // The limb count is at least one, and within the width.
-    platform_file_write_items(value->limb, sizeof(embed_u32), (size_t)count, handle);
+    platform_file_write_items(value->limb, sizeof(embed_u32), (embed_word)count, handle);
     const embed_i64 sign = value->sign;
     platform_file_write_items(&sign, sizeof(embed_i64), 1u, handle);
 }
@@ -1112,11 +1111,11 @@ static void run_paths(char given[256], char taken[256])
  *         read. */
 typedef struct
 {
-    int running;             /**< 1 while the process runs. */
-    char binary[512];        /**< The binary. */
-    PlatformProgram program; /**< The process, the write end of its input and the read end of its output. */
-    char pending[8192];      /**< The bytes read past the last line. */
-    size_t pending_count;    /**< How many. */
+    int running;              /**< 1 while the process runs. */
+    char binary[512];         /**< The binary. */
+    PlatformProgram program;  /**< The process, the write end of its input and the read end of its output. */
+    char pending[8192];       /**< The bytes read past the last line. */
+    embed_word pending_count; /**< How many. */
 } Served;
 
 /** @brief The process of the binary. */
@@ -1195,7 +1194,7 @@ static int served_start(const char *binary)
  */
 static int served_write(const char *text)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return platform_program_written(served.program.in, text, (unsigned long long)length);
 }
 
@@ -1206,7 +1205,7 @@ static int served_write(const char *text)
  * @param[in]  capacity Bytes of the line.
  * @return              1 where a line came, 0 where the process closed its output.
  */
-static int served_line(char *line, size_t capacity)
+static int served_line(char *line, embed_word capacity)
 {
     for (;;)
     {
@@ -1215,8 +1214,8 @@ static int served_line(char *line, size_t capacity)
         if (found != NULL)
         {
             // the line feed comes at or after the start of the bytes read
-            const size_t at = (size_t)(found - served.pending);
-            const size_t length = (at < (capacity - 1u)) ? at : (capacity - 1u);
+            const embed_word at = (embed_word)(found - served.pending);
+            const embed_word length = (at < (capacity - 1u)) ? at : (capacity - 1u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = served.pending, .bytes = length);
             line[length] = '\0';
             if ((length > 0u) && (line[length - 1u] == '\r'))
@@ -1233,7 +1232,7 @@ static int served_line(char *line, size_t capacity)
             // A line longer than the buffer comes in pieces.
             served.pending_count = 0u;
         }
-        const size_t room = sizeof(served.pending) - served.pending_count;
+        const embed_word room = sizeof(served.pending) - served.pending_count;
         const unsigned long long got =
             platform_program_read(served.program.out, served.pending + served.pending_count, (unsigned long long)room);
         if (got == 0ULL)
@@ -1241,7 +1240,7 @@ static int served_line(char *line, size_t capacity)
             return 0;
         }
         // the count read is at most the room
-        served.pending_count += (size_t)got;
+        served.pending_count += (embed_word)got;
     }
 }
 
@@ -1262,7 +1261,7 @@ static void device(const char *binary, const char *given, const char *taken, con
     static char printed[65536];
     for (int attempt = 0; attempt < 2; attempt += 1)
     {
-        size_t printed_count = 0u;
+        embed_word printed_count = 0u;
         int code = -1;
         if (served_start(binary))
         {
@@ -1286,7 +1285,7 @@ static void device(const char *binary, const char *given, const char *taken, con
                         code = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = line + 5, .end = NULL);
                         break;
                     }
-                    const size_t length =
+                    const embed_word length =
                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
                     if ((printed_count + length + 2u) < sizeof(printed))
                     {
@@ -1302,7 +1301,7 @@ static void device(const char *binary, const char *given, const char *taken, con
             return;
         }
         printed[printed_count] = '\0';
-        const size_t start = (printed_count > 2000u) ? (printed_count - 2000u) : 0u;
+        const embed_word start = (printed_count > 2000u) ? (printed_count - 2000u) : 0u;
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, printed + start);
@@ -1356,7 +1355,7 @@ void turing_parse_hex(const char *text, OriorExactInteger *result)
     }
 }
 
-char *turing_listing_read(const char *path, size_t *size, size_t *points)
+char *turing_listing_read(const char *path, embed_word *size, embed_word *points)
 {
     unsigned long long bytes = 0ULL;
     if (!platform_file_size(path, &bytes))
@@ -1365,7 +1364,7 @@ char *turing_listing_read(const char *path, size_t *size, size_t *points)
     }
     // The text of the listing lasts until the caller reads its points: the temporary tier
     char *const text = (char *)turing_memory(
-        platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        platform_cell_taken((embed_word)bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned long long got = 0ULL;
     if ((bytes != 0ULL) && (!platform_file_read(path, text, bytes, &got) || (got != bytes)))
     {
@@ -1373,25 +1372,25 @@ char *turing_listing_read(const char *path, size_t *size, size_t *points)
     }
     text[bytes] = '\0';
     // Each line that starts with its tag is a point. The walk jumps from line feed to line feed
-    size_t count = 0u;
-    for (size_t at = 0u; at < (size_t)bytes;)
+    embed_word count = 0u;
+    for (embed_word at = 0u; at < (embed_word)bytes;)
     {
         // Explicit cast reads the found place as the bytes of the text
         const char *const feed = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[at],
-                                                          .bytes = (size_t)bytes - at, .val = '\n');
-        const size_t end = (feed != NULL) ? (size_t)(feed - text) : (size_t)bytes;
+                                                          .bytes = (embed_word)bytes - at, .val = '\n');
+        const embed_word end = (feed != NULL) ? (embed_word)(feed - text) : (embed_word)bytes;
         count += EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = &text[at], .cap = end - at, .other = "point",
                             .ci = EMBED_FALSE)
                      ? 1u
                      : 0u;
         at = end + 1u;
     }
-    *size = (size_t)bytes;
+    *size = (embed_word)bytes;
     *points = count;
     return text;
 }
 
-char *turing_listing_line(char *text, size_t size, size_t *at)
+char *turing_listing_line(char *text, embed_word size, embed_word *at)
 {
     if (*at >= size)
     {
@@ -1400,7 +1399,7 @@ char *turing_listing_line(char *text, size_t size, size_t *at)
     char *const line = &text[*at];
     // Explicit cast reads the found place as the bytes of the text
     char *const feed = (char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = size - *at, .val = '\n');
-    const size_t end = (feed != NULL) ? (size_t)(feed - text) : size;
+    const embed_word end = (feed != NULL) ? (embed_word)(feed - text) : size;
     text[end] = '\0';
     *at = end + 1u;
     return line;
@@ -1414,9 +1413,9 @@ char *turing_listing_line(char *text, size_t size, size_t *at)
  * @param[in]     most  How many words the array holds.
  * @return              How many words.
  */
-static size_t split_words(char *line, char **words, size_t most)
+static embed_word split_words(char *line, char **words, embed_word most)
 {
-    size_t count = 0u;
+    embed_word count = 0u;
     char *cursor = line;
     while (*cursor != '\0')
     {
@@ -1470,7 +1469,7 @@ static void read_cell(embed_i64 nu, embed_i64 p, const char *path, TuringCell *c
     while (platform_file_text_read(line, sizeof(line), handle) != NULL)
     {
         char *words[64];
-        const size_t count = split_words(line, words, 64u);
+        const embed_word count = split_words(line, words, 64u);
         if ((count == 0u) || (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[0],
                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "point", .ci = EMBED_FALSE)))
         {
@@ -1495,7 +1494,7 @@ static void read_cell(embed_i64 nu, embed_i64 p, const char *path, TuringCell *c
                            .other = records[which], .ci = EMBED_FALSE))
             {
                 cell->at_count[which] = 0u;
-                for (size_t at = 1u; (at < count) && (at <= 8u); at += 1u)
+                for (embed_word at = 1u; (at < count) && (at <= 8u); at += 1u)
                 {
                     turing_parse_hex(words[at], &cell->at[which][at - 1u]);
                     cell->at_count[which] = at;
@@ -1510,7 +1509,7 @@ static void read_cell(embed_i64 nu, embed_i64 p, const char *path, TuringCell *c
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[0], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "control", .ci = EMBED_FALSE))
         {
-            for (size_t at = 1u; (at < count) && (at <= 2u); at += 1u)
+            for (embed_word at = 1u; (at < count) && (at <= 2u); at += 1u)
             {
                 turing_parse_hex(words[at], &cell->control[at - 1u]);
             }
@@ -1529,7 +1528,7 @@ static void read_cell(embed_i64 nu, embed_i64 p, const char *path, TuringCell *c
                        .ci = EMBED_FALSE))
         {
             cell->failed = 0;
-            for (size_t at = 1u; at < count; at += 1u)
+            for (embed_word at = 1u; at < count; at += 1u)
             {
                 cell->failed += !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[at],
                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "1", .ci = EMBED_FALSE);
@@ -1539,7 +1538,7 @@ static void read_cell(embed_i64 nu, embed_i64 p, const char *path, TuringCell *c
                        .other = "steps", .ci = EMBED_FALSE))
         {
             cell->step_count = 0u;
-            for (size_t at = 1u; (at < count) && (at <= 16u); at += 1u)
+            for (embed_word at = 1u; (at < count) && (at <= 16u); at += 1u)
             {
                 cell->steps[at - 1u] =
                     (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = words[at], .end = NULL);
@@ -1659,8 +1658,9 @@ void turing_run_cell(const char *binary, const TuringConstants *constants, embed
     put_constants(handle, constants, bound, &theta_bound);
     if (method == TURING_EM)
     {
-        OriorExactInteger *const ratios = (OriorExactInteger *)turing_memory(platform_cell_cleared(
-            (size_t)terms + 1u, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        OriorExactInteger *const ratios = (OriorExactInteger *)turing_memory(
+            platform_cell_cleared((embed_word)terms + 1u, sizeof(OriorExactInteger), platform_place_g_program_owner,
+                                  PLATFORM_TIER_TEMPORARY));
         em_ratios(terms, ratios);
         for (embed_i64 k = 0; k < (terms - 1); k += 1)
         {
@@ -1694,14 +1694,14 @@ void turing_run_cell(const char *binary, const TuringConstants *constants, embed
 }
 
 embed_i64 turing_run_points(const char *binary, const TuringConstants *constants, embed_i64 nu, embed_i64 p,
-                            const embed_i64 *js, size_t count, int bracketed, TuringPoint *points)
+                            const embed_i64 *js, embed_word count, int bracketed, TuringPoint *points)
 {
-    size_t piece = 1u;
+    embed_word piece = 1u;
     while (((piece * 2u) <= count) && (((embed_i64)piece * 2 * nu) < ((embed_i64)1 << LANE_BITS)))
     {
         piece *= 2u;
     }
-    const size_t padded = count + ((piece - (count % piece)) % piece);
+    const embed_word padded = count + ((piece - (count % piece)) % piece);
     OriorExactInteger bound;
     OriorExactInteger theta_bound;
     turing_bounds(nu, constants, p, TURING_PAIRS, &bound, &theta_bound);
@@ -1743,7 +1743,7 @@ embed_i64 turing_run_points(const char *binary, const TuringConstants *constants
             put(handle, &values[at]);
         }
     }
-    for (size_t at = 0u; at < padded; at += 1u)
+    for (embed_word at = 0u; at < padded; at += 1u)
     {
         const embed_i64 j = (at < count) ? js[at] : js[count - 1u];
         platform_file_write_items(&j, sizeof(embed_i64), 1u, handle);
@@ -1768,12 +1768,12 @@ embed_i64 turing_run_points(const char *binary, const TuringConstants *constants
         zeta_stop("the device wrote no output");
     }
     static char line[1 << 16];
-    size_t found = 0u;
+    embed_word found = 0u;
     embed_i64 failed = 0;
     while (platform_file_text_read(line, sizeof(line), output) != NULL)
     {
         char *words[64];
-        const size_t words_count = split_words(line, words, 64u);
+        const embed_word words_count = split_words(line, words, 64u);
         if (words_count == 0u)
         {
             continue;
@@ -1803,7 +1803,7 @@ embed_i64 turing_run_points(const char *binary, const TuringConstants *constants
                             .other = "host", .ci = EMBED_FALSE))
         {
             failed = 0;
-            for (size_t at = 1u; at < words_count; at += 1u)
+            for (embed_word at = 1u; at < words_count; at += 1u)
             {
                 failed += !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                       .other = "1", .ci = EMBED_FALSE);

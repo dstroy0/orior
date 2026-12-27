@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../includes/platform/platform.h"
 #include "../../../../includes/base/error_frame/error_note.h"
+#include "../../../../includes/platform/platform.h"
 #include "run_cfg.h"
 
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
@@ -70,8 +70,8 @@ static void cfg_quoted(VerbaLinea *line, const char *piece)
     // each run of plain bytes as it is, then a quote or a back slash after a back slash of its own
     for (const char *at = piece; *at != '\0';)
     {
-        const size_t plain = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                        .other = "\"\\");
+        const embed_word plain = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at,
+                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\"\\");
         (void)mmgr_line_put_n(line, at, plain);
         at += plain;
         if (*at != '\0')
@@ -86,7 +86,8 @@ static void cfg_quoted(VerbaLinea *line, const char *piece)
 
 char *cfg_copy(const char *piece)
 {
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = piece, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
+    const embed_word size =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = piece, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
     // The copy lasts past this call until the caller gives it back. No call below the caller holds that life: the
     // persistent tier
     char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
@@ -113,7 +114,7 @@ bool name_output(TreeRules *rules, RunInputs *inputs, unsigned int output, const
 
 // the file a named output writes: its own path, or index.html in the vis directory. The export and the object are
 // directories and write no file here. They give NULL, as does an index path longer than a path may be (reported)
-static const char *output_file(const char *output_name, unsigned int output, char *index_path, size_t capacity)
+static const char *output_file(const char *output_name, unsigned int output, char *index_path, embed_word capacity)
 {
     if ((output == 2u) || (output == 3u))
     {
@@ -128,7 +129,7 @@ static const char *output_file(const char *output_name, unsigned int output, cha
     mmgr_line_put(&formed_line_1, "/index.html");
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
-    if ((written <= 0) || ((size_t)written >= capacity))
+    if ((written <= 0) || ((embed_word)written >= capacity))
     {
         {
             EngineNote engine_note;
@@ -309,14 +310,14 @@ bool open_output(TreeRules *rules, const RunInputs *inputs, unsigned int output)
     return true;
 }
 
-static bool cfg_error(const char *path, const char *text, size_t at, const char *reason)
+static bool cfg_error(const char *path, const char *text, embed_word at, const char *reason)
 {
-    size_t line = 1u;
-    size_t column = 1u;
-    for (size_t byte = 0u; byte < at; byte += 1u)
+    embed_word line = 1u;
+    embed_word column = 1u;
+    for (embed_word byte = 0u; byte < at; byte += 1u)
     {
         const bool newline = (text[byte] == '\n');
-        line += (size_t)newline;
+        line += (embed_word)newline;
         column = newline ? 1u : (column + 1u);
     }
     {
@@ -354,12 +355,12 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
     platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END);
     const long size = platform_file_tell(file);
     platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START);
-    const size_t length = (size_t)((size > 0L) ? size : 0L);
+    const embed_word length = (embed_word)((size > 0L) ? size : 0L);
     char *const text =
         (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int capacity = (unsigned int)(length / 2u) + 4u;
     CfgJsonToken *const tokens = (CfgJsonToken *)platform_cell_taken(
-        (size_t)capacity * sizeof(CfgJsonToken), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)capacity * sizeof(CfgJsonToken), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     bool ok = text && tokens && (platform_file_read_items(text, 1u, length, file) == length);
     platform_file_close(file);
     CfgJsonParse parse;
@@ -542,9 +543,9 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
                 platform_cell_released(inputs->samples, platform_place_g_program_owner);
                 inputs->count = 0u;
                 // The samples last in the inputs until first_samples or the next cfg: the persistent tier
-                inputs->samples = (char **)platform_cell_cleared((size_t)tokens[samples].count + 1u, sizeof(char *),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_PERSISTENT);
+                inputs->samples =
+                    (char **)platform_cell_cleared((embed_word)tokens[samples].count + 1u, sizeof(char *),
+                                                   platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
                 for (unsigned int at = 0u; ok && (at < tokens[samples].count); at += 1u)
                 {
                     const unsigned int element = samples + 1u + at;
@@ -612,11 +613,11 @@ bool first_samples(RunInputs *inputs, bool from_source)
 {
     const char *const directory = from_source ? inputs->source : inputs->set;
     char **names = NULL;
-    const size_t count = (directory != NULL) ? (size_t)(from_source ? engine_source_samples(directory, &names)
-                                                                    : engine_set_samples(directory, &names))
-                                             : 0u;
-    const size_t taken = (count < inputs->first) ? count : inputs->first;
-    for (size_t at = taken; at < count; at += 1u)
+    const embed_word count = (directory != NULL) ? (embed_word)(from_source ? engine_source_samples(directory, &names)
+                                                                            : engine_set_samples(directory, &names))
+                                                 : 0u;
+    const embed_word taken = (count < inputs->first) ? count : inputs->first;
+    for (embed_word at = taken; at < count; at += 1u)
     {
         platform_cell_released(names[at], platform_place_g_program_owner);
     }

@@ -6,8 +6,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 
-#include "../../../includes/compute/tessera/tessera.h"
 #include "../../../includes/codecs/obsignatio/obsignatio.h"
+#include "../../../includes/compute/tessera/tessera.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -37,13 +37,13 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = arguments[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1ULL;
     }
     unsigned char *const request = (unsigned char *)platform_cell_taken(
-        (unsigned long long)((size_t)bytes), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (unsigned long long)((embed_word)bytes), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // The declaration sizes the pool of the device, and the call takes the pool and the context before the job
     // requests. The daemon measures them with the process. The process thus holds all that the job needs as it requests
     const int sized = (declared != 0ULL) && platform_device_pool_declared(declared);
     sim_check(results, sized, "the device's pool is sized from the sim's declaration before its first take");
-    int ok = (request != NULL) && sized && platform_device_identity_read(&properties) &&
-             (platform_device_storage_taken());
+    int ok =
+        (request != NULL) && sized && platform_device_identity_read(&properties) && (platform_device_storage_taken());
     if (ok)
     {
         unsigned long long at_byte = 0ULL;
@@ -68,8 +68,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     platform_cell_released(request, (unsigned int)platform_place_g_program_owner);
     if (!ok)
     {
-        sim_check(results, 0,
-                  "tessera: the sim's job is requested (its signum, declaration and device)");
+        sim_check(results, 0, "tessera: the sim's job is requested (its signum, declaration and device)");
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
@@ -139,7 +138,8 @@ void sim_job_release(SimResults *results)
         mmgr_line_put(output_line, "  tessera: released, peak ");
         mmgr_line_decimal(output_line, ticket.last_peak, 1u);
         mmgr_line_put(output_line, " bytes");
-        mmgr_line_put(output_line, (ticket.last_peak > results->job_declared) ? ", more than it held as it requested" : "");
+        mmgr_line_put(output_line,
+                      (ticket.last_peak > results->job_declared) ? ", more than it held as it requested" : "");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }

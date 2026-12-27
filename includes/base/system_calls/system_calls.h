@@ -416,7 +416,7 @@ typedef KsgWriting FileWriting;
 int system_calls_file_begin(const PathFileCtx *args);
 // `size` bytes at `bytes`, written after what the file begun holds, in the shape of the write-through of a line. The
 // return is 1, or 0 where they did not go
-int file_write_chunk(void *context, const char *bytes, size_t size);
+int file_write_chunk(void *context, const char *bytes, embed_word size);
 // the file begun, on the disk, and put in place of `path` where `whole` is 1, or taken away where it is 0. The return
 // is 1, or 0 where the call did not put it in place
 int command_line_file_end(const FileCtx *args);

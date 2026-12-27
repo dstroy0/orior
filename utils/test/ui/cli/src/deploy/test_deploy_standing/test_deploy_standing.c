@@ -105,7 +105,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -374,8 +374,8 @@ void test_a_copy_that_is_no_text_or_too_large_shows_no_difference(void)
     s_remote = "a\0b";
     s_remote_size = 3ULL;
     TEST_ASSERT_TRUE(existing(1u, 0, 0));
-    TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_printed, .cap = POOL_BYTES, .other = "@@", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NULL(
+        cellul.find(&(CatenaFinitaCfg){.src = s_printed, .cap = POOL_BYTES, .other = "@@", .other_cap = POOL_BYTES}));
 }
 
 void test_our_copy_that_is_not_there_or_no_text_shows_no_difference(void)
@@ -391,8 +391,8 @@ void test_our_copy_that_is_not_there_or_no_text_shows_no_difference(void)
     cli_unity_file(s_place, "a.txt", "old\n");
     cli_unity_file(s_place, "b.txt", "old\n");
     TEST_ASSERT_TRUE(existing(0u, 0, 0));
-    TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_printed, .cap = POOL_BYTES, .other = "@@", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_NULL(
+        cellul.find(&(CatenaFinitaCfg){.src = s_printed, .cap = POOL_BYTES, .other = "@@", .other_cap = POOL_BYTES}));
 }
 
 void test_no_cell_for_a_copy_there_shows_no_difference(void)

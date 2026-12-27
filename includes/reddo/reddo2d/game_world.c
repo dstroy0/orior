@@ -323,7 +323,7 @@ unsigned int game_source_read(const Reddo2dGame *game, const Reddo2dRule *rule, 
         return REDDO2D_NAME_UNKNOWN;
     }
     // the name of the variable goes into a name of its own, whole, as the search compares whole names
-    const size_t skip = self ? (sizeof(s_self_front) - 1u) : (other ? (sizeof(s_other_front) - 1u) : (front + 1u));
+    const embed_word skip = self ? (sizeof(s_self_front) - 1u) : (other ? (sizeof(s_other_front) - 1u) : (front + 1u));
     char star[REDDO2D_CHAIN_BYTES] = {0};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = star, .src = word + skip, .bytes = REDDO2D_CHAIN_BYTES - skip);
     const unsigned int answer = game_variable_found(game, action->source_object, star, &action->source_variable);

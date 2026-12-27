@@ -31,12 +31,13 @@ static double s_nanoseconds;
 
 // the cubin at `path` read into s_safe_image, where the run holds it as a stream, or from the disk
 // (qry_member_tool_path). The return is its size, 0 where it did not read
-static size_t sass_cubin_image(const char *path)
+static embed_word sass_cubin_image(const char *path)
 {
     char resolved[1024];
     PlatformFile *const file =
         qry_member_tool_path(path, resolved, sizeof(resolved)) ? platform_file_open(resolved, "rb") : NULL;
-    const size_t size = (file != NULL) ? platform_file_read_items(s_safe_image, 1u, sizeof(s_safe_image), file) : 0u;
+    const embed_word size =
+        (file != NULL) ? platform_file_read_items(s_safe_image, 1u, sizeof(s_safe_image), file) : 0u;
     if (file != NULL)
     {
         platform_file_close(file);
@@ -46,7 +47,7 @@ static size_t sass_cubin_image(const char *path)
 
 int sass_cubin_safe(const SassProbe *probe, const char *path)
 {
-    const size_t size = sass_cubin_image(path);
+    const embed_word size = sass_cubin_image(path);
     unsigned long long at = 0ULL;
     const unsigned int verdict = ((probe->machine == NULL) || (size == 0u) || (size == sizeof(s_safe_image)))
                                      ? CUBIN_SAFE_SIZE
@@ -87,13 +88,13 @@ static int sass_cubin_unrun(const char *path, const char *reason)
 // The two words of the answer go into `answered`. The return is 1, or 0 with the reason printed.
 //
 // The carrier puts the code of one kernel in its container. A cubin with a second code section does not go
-static int sass_cubin_run(const char *path, unsigned int first, char *answered, size_t room)
+static int sass_cubin_run(const char *path, unsigned int first, char *answered, embed_word room)
 {
     static RunQuestion s_question;
     // one case of eight words, none of the other seven zero, so that no question divides by zero
     static unsigned int s_case[1][RUN_IN_WORDS] = {{0u, 7u, 3u, 5u, 2u, 9u, 1u, 4u}};
     static unsigned long long s_answer[1];
-    const size_t size = sass_cubin_image(path);
+    const embed_word size = sass_cubin_image(path);
     if ((size == 0u) || (size == sizeof(s_safe_image)))
     {
         return sass_cubin_unrun(path, "it did not read");
@@ -147,17 +148,18 @@ double sass_cubin_nanoseconds(void)
 }
 
 // the cubin at `path`, which our assembler wrote, checked against cubin_safe and run as sass_cubin_run runs one
-int sass_cubin_answer_first(const SassProbe *probe, const char *path, unsigned int first, char *answered, size_t room)
+int sass_cubin_answer_first(const SassProbe *probe, const char *path, unsigned int first, char *answered,
+                            embed_word room)
 {
     return sass_cubin_safe(probe, path) && sass_cubin_run(path, first, answered, room);
 }
 
-int sass_cubin_answer(const SassProbe *probe, const char *path, char *answered, size_t room)
+int sass_cubin_answer(const SassProbe *probe, const char *path, char *answered, embed_word room)
 {
     return sass_cubin_answer_first(probe, path, 0x0000000bu, answered, room);
 }
 
-int sass_cubin_answer_toolchain(const SassProbe *probe, const char *path, char *answered, size_t room)
+int sass_cubin_answer_toolchain(const SassProbe *probe, const char *path, char *answered, embed_word room)
 {
     (void)probe;
     return sass_cubin_run(path, 0x0000000bu, answered, room);
@@ -165,23 +167,23 @@ int sass_cubin_answer_toolchain(const SassProbe *probe, const char *path, char *
 
 // form_0's text with the line that begins `IADD3 ` replaced by `instruction`, into `text`: 1, or 0 where the text
 // contains no such line
-int sass_query_text(const char *was, const char *instruction, char *text, size_t room)
+int sass_query_text(const char *was, const char *instruction, char *text, embed_word room)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     int put = 0;
     const char *walk = was;
     while ((*walk != '\0') && (at < (room - 1u)))
     {
-        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n");
+        const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n");
         const char *const chosen =
             (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = walk, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "IADD3 ", .ci = EMBED_FALSE))
                 ? instruction
                 : walk;
-        const size_t copied = (chosen == instruction) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = instruction,
-                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                                                      : length;
+        const embed_word copied = (chosen == instruction) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = instruction,
+                                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                                                          : length;
         put = put || (chosen == instruction);
         if ((at + copied + 1u) < room)
         {
@@ -198,9 +200,9 @@ int sass_query_text(const char *was, const char *instruction, char *text, size_t
 
 // a question of more than one instruction, named in one line. Its instructions go joined by a semicolon, cut short with
 // an ellipsis where the line cannot hold them
-void sass_query_named(const char *instruction, char *named, size_t room)
+void sass_query_named(const char *instruction, char *named, embed_word room)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     for (const char *walk = instruction; (*walk != '\0') && (at < (room - 1u)); walk += 1)
     {
         named[at] = (*walk == '\n') ? ';' : *walk;
@@ -216,7 +218,7 @@ void sass_query_named(const char *instruction, char *named, size_t room)
 
 // `coding` wrapped in a loop of SASS_PREFER_TURNS turns, the count in R9, which the kernel leaves free. The loop's
 // own four instructions are under both codings alike and cancel out of the difference
-static int sass_prefer_loop(const char *coding, char *text, size_t room)
+static int sass_prefer_loop(const char *coding, char *text, embed_word room)
 {
     VerbaLinea formed_line_1 = mmgr_line_over(text, room);
     mmgr_line_put(&formed_line_1, "IMAD.MOV.U32 R6, RZ, RZ, ");
@@ -232,7 +234,7 @@ static int sass_prefer_loop(const char *coding, char *text, size_t room)
 // one coding written into a cubin, run, and timed; its answer through `answered` and its nanoseconds returned, 0
 // where it did not assemble or did not run
 static double sass_prefer_time(const SassProbe *probe, const SassMachine *machine, const char *was, const char *coding,
-                               char *answered, size_t room)
+                               char *answered, embed_word room)
 {
     static char s_looped[8192];
     static char s_query_text[65536];

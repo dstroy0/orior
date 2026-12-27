@@ -269,10 +269,10 @@ void period_select(const unsigned long long *same, const PeriodLattice *lattice,
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
-            platform_cell_taken((unsigned long long)((size_t)count) * (unsigned long long)(sizeof(PeriodMargin)),
+            platform_cell_taken((unsigned long long)((embed_word)count) * (unsigned long long)(sizeof(PeriodMargin)),
                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = band, .bytes = sizeof(PeriodMargin), .scratch = sort_room,
-                         .count = (size_t)count, .order = period_margin_compare);
+                         .count = (embed_word)count, .order = period_margin_compare);
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
     result->band_count = count;
@@ -328,7 +328,7 @@ long period_read(const PeriodRequest *request)
         return PERIOD_ERROR;
     }
     const unsigned long long draws = request->draws;
-    const size_t agreement_entries = (size_t)((entries != 0ULL) ? entries : 1ULL);
+    const embed_word agreement_entries = (embed_word)((entries != 0ULL) ? entries : 1ULL);
     unsigned int *const histogram =
         (unsigned int *)platform_cell_taken((unsigned long long)(PERIOD_VALUES * sizeof(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
@@ -341,7 +341,7 @@ long period_read(const PeriodRequest *request)
     unsigned long long *const shuffled_agreement = (unsigned long long *)platform_cell_cleared(
         (unsigned long long)(agreement_entries), (unsigned long long)(sizeof(unsigned long long)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    const size_t band_count = (size_t)((draws != 0ULL) ? (draws * lattice.rank) : 1ULL);
+    const embed_word band_count = (embed_word)((draws != 0ULL) ? (draws * lattice.rank) : 1ULL);
     PeriodMargin *const bands = (PeriodMargin *)platform_cell_cleared(
         (unsigned long long)(band_count), (unsigned long long)(sizeof(PeriodMargin)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
@@ -392,12 +392,12 @@ long period_read(const PeriodRequest *request)
     if ((ok != 0) && (request->agreement != NULL) && (entries != 0ULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->agreement, .src = agreement,
-                   .bytes = (size_t)entries * sizeof(unsigned long long));
+                   .bytes = (embed_word)entries * sizeof(unsigned long long));
     }
     if ((ok != 0) && (request->band != NULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->band, .src = bands,
-                   .bytes = (size_t)(draws * lattice.rank) * sizeof(PeriodMargin));
+                   .bytes = (embed_word)(draws * lattice.rank) * sizeof(PeriodMargin));
     }
     platform_cell_released(histogram, (unsigned int)platform_place_g_engine_owner);
     platform_cell_released(shuffled_histogram, (unsigned int)platform_place_g_engine_owner);
@@ -430,7 +430,7 @@ long period_draw(const PeriodRequest *request, unsigned long long draw, PeriodMa
         return PERIOD_ERROR;
     }
     const unsigned long long entries = lattice.lag_total;
-    const size_t agreement_entries = (size_t)((entries != 0ULL) ? entries : 1ULL);
+    const embed_word agreement_entries = (embed_word)((entries != 0ULL) ? entries : 1ULL);
     unsigned int *const histogram =
         (unsigned int *)platform_cell_taken((unsigned long long)(PERIOD_VALUES * sizeof(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
@@ -480,7 +480,7 @@ int period_print(const PeriodMeasurement *measurement, VerbaLinea *out)
     VerbaLinea line;
     line.capacity = PERIOD_ROW_TEXT * ((unsigned long long)measurement->rank + 1ULL);
     line.out =
-        (char *)platform_cell_taken((size_t)line.capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (char *)platform_cell_taken((embed_word)line.capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     line.at = 0ULL;
     if (line.out == NULL)
     {

@@ -68,7 +68,7 @@ static void put_byte(unsigned int byte)
 
 static void put_bytes(const void *bytes, unsigned long long count)
 {
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file + s_at, .src = bytes, .bytes = (size_t)count);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file + s_at, .src = bytes, .bytes = (embed_word)count);
     s_at += count;
 }
 
@@ -102,7 +102,7 @@ static void put_number(long long *last, long long id, unsigned int type, unsigne
 
 static void put_binary(long long *last, long long id, const char *text)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     put_field(last, id, PARQUET_THRIFT_BINARY);
     put_varint(length);
     put_bytes(text, length);
@@ -253,7 +253,7 @@ static long long check_raw(const EngineBytesRequest *request)
     {
         return ENGINE_BYTES_ERROR;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->out, .src = request->in, .bytes = (size_t)request->in_bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->out, .src = request->in, .bytes = (embed_word)request->in_bytes);
     return (long long)request->in_bytes;
 }
 
@@ -289,7 +289,7 @@ static unsigned long long check_words(unsigned long long *length_bytes)
         const unsigned int entry = (row < 8u) ? s_word_first[row] : 2u;
         if (entry != CHECK_NULL)
         {
-            const size_t length =
+            const embed_word length =
                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_words[entry], .cap = PLATFORM_TEXT_TO_TERMINATOR);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_expected + at, .src = s_words[entry], .bytes = length);
             at += length;
@@ -327,11 +327,11 @@ static void check_word(const char *path, const ParquetFooter *footer)
                (column.values.count == value_bytes) &&
                    (value_bytes > footer->row_group[0].chunk[0].uncompressed_bytes) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = column.values.bytes, .other = s_expected,
-                               .bytes = (size_t)value_bytes) == 0));
+                               .bytes = (embed_word)value_bytes) == 0));
     check_line("word", "the lengths are four bytes little-endian for each present value",
                (column.lengths.count == length_bytes) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = column.lengths.bytes, .other = s_lengths,
-                               .bytes = (size_t)length_bytes) == 0));
+                               .bytes = (embed_word)length_bytes) == 0));
     check_line("word", "the values and the lengths each fill one cell at their count",
                (column.values.room == column.values.count) && (column.lengths.room == column.lengths.count));
     parquet_column_release(&column);
@@ -359,7 +359,7 @@ static void check_count(const char *path, const ParquetFooter *footer)
                (column.values.count == value_bytes) &&
                    (value_bytes > footer->row_group[0].chunk[1].uncompressed_bytes) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = column.values.bytes, .other = s_expected,
-                               .bytes = (size_t)value_bytes) == 0));
+                               .bytes = (embed_word)value_bytes) == 0));
     check_line("count", "the values fill one cell at their count, and a fixed width keeps no lengths",
                (column.values.room == column.values.count) && (column.lengths.count == 0ULL) &&
                    (column.lengths.bytes == NULL));
@@ -390,9 +390,8 @@ static void check_spoiled(const char *folder)
     char path[CHECK_PATH_BYTES];
     put_file(1u);
     check_line("spoiled", "the file writes", check_written(folder, "spoiled", path) != 0u);
-    ParquetFooter *const footer = (ParquetFooter *)platform_cell_taken(sizeof(ParquetFooter),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+    ParquetFooter *const footer = (ParquetFooter *)platform_cell_taken(
+        sizeof(ParquetFooter), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const int described = (footer != NULL) && parquet_footer_read(&s_tools, path, footer, &error);
@@ -420,9 +419,8 @@ int program_main(int count, char **words)
     char path[CHECK_PATH_BYTES];
     put_file(0u);
     check_line("file", "the file writes", check_written(words[1], "dictionary", path) != 0u);
-    ParquetFooter *const footer = (ParquetFooter *)platform_cell_taken(sizeof(ParquetFooter),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+    ParquetFooter *const footer = (ParquetFooter *)platform_cell_taken(
+        sizeof(ParquetFooter), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const int described = (footer != NULL) && parquet_footer_read(&s_tools, path, footer, &error);

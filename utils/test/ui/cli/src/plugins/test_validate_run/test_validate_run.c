@@ -97,7 +97,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -148,8 +148,8 @@ static void tool_set(const char *args, const char *inside)
     tool->name = "Lean";
     tool->program = "lean";
     tool->patience = 30ULL;
-    tool->args = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_work->json,
-                            .object = root, .name = "args");
+    tool->args = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_work->json, .object = root,
+                            .name = "args");
     tool->in_project = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_work->json,
                                   .object = root, .name = "in");
 }

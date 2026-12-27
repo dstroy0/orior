@@ -43,7 +43,7 @@ int tree_spans_read(const Reddo2dEditCfg *args, TreeSpans *spans)
         whole = whole && (mmgr_line_ok(&lines.line) != EMBED_FALSE);
         span->end = (unsigned int)platform_text_size(&lines);
     }
-    const size_t bytes = whole ? (size_t)platform_text_size(&lines) : 0u;
+    const embed_word bytes = whole ? (embed_word)platform_text_size(&lines) : 0u;
     spans->text = whole ? g_platform_guard->temporary_buf_alloc(bytes + 1u, args->owner) : NULL;
     if (spans->text != NULL)
     {
@@ -152,7 +152,7 @@ int tree_names_walked(const TreeNamesWalk *walk)
     }
     TreeSpans spans = {.span = NULL};
     const int bodied = spans_found(walk, &spans);
-    spans.span = g_platform_guard->temporary_buf_alloc(((size_t)spans.count + 1u) * sizeof(TreeSpan), owner);
+    spans.span = g_platform_guard->temporary_buf_alloc(((embed_word)spans.count + 1u) * sizeof(TreeSpan), owner);
     if (spans.span == NULL)
     {
         return 0;

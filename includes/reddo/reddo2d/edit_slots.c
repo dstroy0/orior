@@ -39,7 +39,7 @@ static int slots_chain_put(const char *front, const char *link, unsigned int num
 // 1 where `name` is `front`, or a chain under it
 static int slots_under(const char *name, const char *front)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = front, .cap = REDDO2D_CHAIN_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = front, .cap = REDDO2D_CHAIN_BYTES});
     return (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name, .other = front, .cap = REDDO2D_CHAIN_BYTES) !=
             EMBED_FALSE) &&
            ((name[length] == '\0') || (name[length] == '.'));

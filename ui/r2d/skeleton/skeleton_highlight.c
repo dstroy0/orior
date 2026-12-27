@@ -120,8 +120,8 @@ static void highlight_put(const R2dSkeletonHighlightCfg *args, Color *rows, unsi
     const R2dSkeletonGhost ghost = {
         .color = color, .images = R2D_SKELETON_GHOST_NONE, .outline = R2D_SKELETON_GHOST_SILHOUETTE};
     // the rectangle lies inside the frame, and so none of its numbers is negative
-    const R2dSkeletonGhostPixels pixels = {.pixels = bake->frame.pixels + ((size_t)inside.y * bake->frame.width) +
-                                                     (size_t)inside.x,
+    const R2dSkeletonGhostPixels pixels = {.pixels = bake->frame.pixels + ((embed_word)inside.y * bake->frame.width) +
+                                                     (embed_word)inside.x,
                                            .pitch = bake->frame.width,
                                            .x = inside.x,
                                            .y = inside.y,
@@ -135,8 +135,8 @@ int r2d_skeleton_highlight_drawn(const R2dSkeletonHighlightCfg *args)
 {
     Reddo2dPose *const pose = args->pose;
     const unsigned int slots = pose->skeleton->count.slots;
-    const size_t slot_bytes = (size_t)slots * sizeof(Reddo2dPoseSlot);
-    const size_t row_bytes = 2u * (size_t)args->sheet->pose_bake.frame.width * sizeof(Color);
+    const embed_word slot_bytes = (embed_word)slots * sizeof(Reddo2dPoseSlot);
+    const embed_word row_bytes = 2u * (embed_word)args->sheet->pose_bake.frame.width * sizeof(Color);
     // the slots of the pose come first, and then the two rows of an edge
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(slot_bytes + row_bytes, args->owner);
     if (cell == NULL)

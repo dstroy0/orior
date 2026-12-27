@@ -70,8 +70,8 @@ long max_tree_pairs(const MaxTreePairsRequest *request)
         return MAX_TREE_ERROR;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pairs, .bytes = sizeof(*pairs), .val = 0);
-    const size_t voxels = earlier->voxels;
-    const size_t plane = (size_t)earlier->height * earlier->width;
+    const embed_word voxels = earlier->voxels;
+    const embed_word plane = (embed_word)earlier->height * earlier->width;
     unsigned long long *const keys =
         (unsigned long long *)platform_cell_taken((unsigned long long)((voxels + 1u) * sizeof(unsigned long long)),
                                                   (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
@@ -79,8 +79,8 @@ long max_tree_pairs(const MaxTreePairsRequest *request)
     {
         return MAX_TREE_ERROR;
     }
-    size_t found = 0u;
-    for (size_t voxel = 0u; voxel < voxels; voxel += 1u)
+    embed_word found = 0u;
+    for (embed_word voxel = 0u; voxel < voxels; voxel += 1u)
     {
         const unsigned int from = earlier->own[voxel];
         if (from == MAX_TREE_ABSENT)
@@ -97,7 +97,8 @@ long max_tree_pairs(const MaxTreePairsRequest *request)
             continue;
         }
         // the target lies inside the extent: its index is below the voxel count
-        const size_t target = (size_t)((((z * (long long)earlier->height) + y) * (long long)earlier->width) + x);
+        const embed_word target =
+            (embed_word)((((z * (long long)earlier->height) + y) * (long long)earlier->width) + x);
         const unsigned int to = later->own[target];
         if (to == MAX_TREE_ABSENT)
         {
@@ -116,17 +117,17 @@ long max_tree_pairs(const MaxTreePairsRequest *request)
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
     unsigned int distinct = 0u;
-    for (size_t at = 0u; at < found; at += 1u)
+    for (embed_word at = 0u; at < found; at += 1u)
     {
         distinct += ((at == 0u) || (keys[at] != keys[at - 1u])) ? 1u : 0u;
     }
     // The pairs last past this call until the caller releases them, and no call below the caller holds that life: the
     // persistent tier
-    pairs->earlier = (unsigned int *)platform_cell_taken(((size_t)distinct + 1u) * sizeof(unsigned int),
+    pairs->earlier = (unsigned int *)platform_cell_taken(((embed_word)distinct + 1u) * sizeof(unsigned int),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    pairs->later = (unsigned int *)platform_cell_taken(((size_t)distinct + 1u) * sizeof(unsigned int),
+    pairs->later = (unsigned int *)platform_cell_taken(((embed_word)distinct + 1u) * sizeof(unsigned int),
                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    pairs->voxels = (unsigned long long *)platform_cell_taken(((size_t)distinct + 1u) * sizeof(unsigned long long),
+    pairs->voxels = (unsigned long long *)platform_cell_taken(((embed_word)distinct + 1u) * sizeof(unsigned long long),
                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!MAX_TREE_HOST_CHECK((pairs->earlier != NULL) && (pairs->later != NULL) && (pairs->voxels != NULL), request,
                              error, ENGINE_ERROR_RESOURCE))
@@ -136,7 +137,7 @@ long max_tree_pairs(const MaxTreePairsRequest *request)
         return MAX_TREE_ERROR;
     }
     unsigned int entry = 0u;
-    for (size_t at = 0u; at < found; at += 1u)
+    for (embed_word at = 0u; at < found; at += 1u)
     {
         if ((at != 0u) && (keys[at] == keys[at - 1u]))
         {
@@ -214,15 +215,15 @@ long max_tree_overlap_sums(const MaxTreeOverlapSumsRequest *request)
     {
         return 0L;
     }
-    const size_t events = 2u * (size_t)pair_count;
+    const embed_word events = 2u * (embed_word)pair_count;
     unsigned long long *const keys =
         (unsigned long long *)platform_cell_taken((unsigned long long)(events * sizeof(unsigned long long)),
                                                   (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const below =
-        (unsigned long long *)platform_cell_taken((unsigned long long)((size_t)pair_count * sizeof(unsigned long long)),
-                                                  (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const below = (unsigned long long *)platform_cell_taken(
+        (unsigned long long)((embed_word)pair_count * sizeof(unsigned long long)),
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const fenwick = (unsigned long long *)platform_cell_cleared(
-        (unsigned long long)((size_t)later->count + 1u), (unsigned long long)(sizeof(unsigned long long)),
+        (unsigned long long)((embed_word)later->count + 1u), (unsigned long long)(sizeof(unsigned long long)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (!MAX_TREE_HOST_CHECK((keys != NULL) && (below != NULL) && (fenwick != NULL), request, error,
                              ENGINE_ERROR_RESOURCE))
@@ -236,8 +237,8 @@ long max_tree_overlap_sums(const MaxTreeOverlapSumsRequest *request)
     {
         const unsigned int node = request->earlier_nodes[query];
         // an event's low word is twice the query, plus 1 for the range's lower edge; the high word is the row edge
-        keys[2u * (size_t)query] = ((unsigned long long)earlier->subtree_end[node] << 32u) | (2ULL * query);
-        keys[(2u * (size_t)query) + 1u] = ((unsigned long long)node << 32u) | ((2ULL * query) + 1ULL);
+        keys[2u * (embed_word)query] = ((unsigned long long)earlier->subtree_end[node] << 32u) | (2ULL * query);
+        keys[(2u * (embed_word)query) + 1u] = ((unsigned long long)node << 32u) | ((2ULL * query) + 1ULL);
     }
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
@@ -249,7 +250,7 @@ long max_tree_overlap_sums(const MaxTreeOverlapSumsRequest *request)
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
     unsigned int entry = 0u;
-    for (size_t at = 0u; at < events; at += 1u)
+    for (embed_word at = 0u; at < events; at += 1u)
     {
         // the high word is a node index or a subtree's end, each below 2^32
         const unsigned int edge = (unsigned int)(keys[at] >> 32u);

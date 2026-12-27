@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/compute/tessera/tessera.h"
 #include "../../../../../includes/compute/tessera/tessera_measure.h"
+#include "../../../../../includes/platform/platform.h"
 
 #include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
@@ -178,7 +178,7 @@ int program_main(int word_count, char **words)
     // a pid with no device work reads 0; under WSL the daemon reads no pid from outside at all
     failed += ((reported ? !read_other : read_other) && (used_other == 0ULL)) ? 0ULL : 1ULL;
     cases += 1ULL;
-    // the runtime's byte count is a size_t, which fits in an unsigned long long
+    // the runtime's byte count is an embed_word, which fits in an unsigned long long
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  device ");

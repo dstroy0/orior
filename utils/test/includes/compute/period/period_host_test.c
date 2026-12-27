@@ -138,7 +138,7 @@ static void period_host_volume(const char *name, const unsigned short *volume, u
     {
         period_host_reference(volume, rank, extent, reference);
         period_host_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = counts, .other = reference,
-                                     .bytes = (size_t)entries * sizeof(unsigned long long)) == 0,
+                                     .bytes = (embed_word)entries * sizeof(unsigned long long)) == 0,
                           "the agreement of each lag equals the direct count");
         for (unsigned int axis = 0u; (expected != NULL) && (axis < rank); axis += 1u)
         {

@@ -51,7 +51,7 @@ int query_version_get(const QueryTablesOutputCtx *args)
     while ((from + 1ULL) < size)
     {
         const unsigned char *const found = (const unsigned char *)memor.chr(
-            &(MemoriaCfg){.src = args->output + from, .val = 'V', .bytes = (size_t)(size - from)});
+            &(MemoriaCfg){.src = args->output + from, .val = 'V', .bytes = (embed_word)(size - from)});
         if (found == NULL)
         {
             return 0;
@@ -114,7 +114,7 @@ unsigned int query_architectures_get(const QueryTablesCtx *args)
 // `path` under the tree as the container sees it, the tree mounted at /tree, into `inside`
 void query_in_container(const QueryTablesRootCtx *args)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
     const char *under = (EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->path_read,
                                     .other_pointer = args->root, .size = length) &&
                          ((args->path_read[length] == '/') || (args->path_read[length] == '\\')))

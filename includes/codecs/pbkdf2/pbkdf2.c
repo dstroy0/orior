@@ -22,7 +22,7 @@ typedef struct
 } HmacKey;
 
 // the key of RFC 2104 into `prepared`. Its own hash replaces a key longer than B, as RFC 2104 section 2 says
-static void hmac_key_prepare(HmacKey *prepared, const void *key, size_t key_bytes)
+static void hmac_key_prepare(HmacKey *prepared, const void *key, embed_word key_bytes)
 {
     // step (1): append zeros to the key to make a B byte string
     unsigned char block[HMAC_BLOCK_BYTES];
@@ -39,7 +39,7 @@ static void hmac_key_prepare(HmacKey *prepared, const void *key, size_t key_byte
     // steps (2) and (5): the B byte string XOR ipad, and XOR opad, each taken as the first block of its digest
     unsigned char inner_pad[HMAC_BLOCK_BYTES];
     unsigned char outer_pad[HMAC_BLOCK_BYTES];
-    for (size_t at = 0u; at < HMAC_BLOCK_BYTES; at += 1u)
+    for (embed_word at = 0u; at < HMAC_BLOCK_BYTES; at += 1u)
     {
         inner_pad[at] = (unsigned char)(block[at] ^ 0x36u);
         outer_pad[at] = (unsigned char)(block[at] ^ 0x5Cu);
@@ -52,8 +52,8 @@ static void hmac_key_prepare(HmacKey *prepared, const void *key, size_t key_byte
 
 // the tag under `prepared` of the `first_bytes` bytes at `first` and then the `second_bytes` bytes at `second`.
 // Two parts let PBKDF2 tag S || INT(i) with no copy of the salt
-static void hmac_tag(const HmacKey *prepared, const void *first, size_t first_bytes, const void *second,
-                     size_t second_bytes, unsigned char tag[HMAC_SHA512_BYTES])
+static void hmac_tag(const HmacKey *prepared, const void *first, embed_word first_bytes, const void *second,
+                     embed_word second_bytes, unsigned char tag[HMAC_SHA512_BYTES])
 {
     // steps (3) and (4): append the text to K XOR ipad, and apply H
     Sha512 inner = prepared->inner;
@@ -68,7 +68,7 @@ static void hmac_tag(const HmacKey *prepared, const void *first, size_t first_by
     sha512_ended(&outer, tag);
 }
 
-void hmac_sha512(const void *key, size_t key_bytes, const void *message, size_t message_bytes,
+void hmac_sha512(const void *key, embed_word key_bytes, const void *message, embed_word message_bytes,
                  unsigned char tag[HMAC_SHA512_BYTES])
 {
     HmacKey prepared;
@@ -76,8 +76,8 @@ void hmac_sha512(const void *key, size_t key_bytes, const void *message, size_t 
     hmac_tag(&prepared, message, message_bytes, NULL, 0u, tag);
 }
 
-int pbkdf2_hmac_sha512(const void *password, size_t password_bytes, const void *salt, size_t salt_bytes,
-                       unsigned long iterations, unsigned char *derived, size_t derived_bytes)
+int pbkdf2_hmac_sha512(const void *password, embed_word password_bytes, const void *salt, embed_word salt_bytes,
+                       unsigned long iterations, unsigned char *derived, embed_word derived_bytes)
 {
     // RFC 8018 gives c and dkLen as positive integers. Step 1: l = CEIL(dkLen / hLen) must not exceed 2^32 - 1
     if ((iterations == 0u) || (derived_bytes == 0u) || (((derived_bytes - 1u) / HMAC_SHA512_BYTES) >= 0xFFFFFFFFu))
@@ -90,7 +90,7 @@ int pbkdf2_hmac_sha512(const void *password, size_t password_bytes, const void *
 
     // steps 2 to 4: each block T_i = U_1 XOR ... XOR U_c, with U_1 = PRF(P, S || INT(i)) and U_j = PRF(P, U_(j-1)).
     // The blocks join in order, and the last one gives only the bytes that dkLen still needs
-    size_t done = 0u;
+    embed_word done = 0u;
     unsigned long index = 1u;
     while (done < derived_bytes)
     {
@@ -106,14 +106,14 @@ int pbkdf2_hmac_sha512(const void *password, size_t password_bytes, const void *
         for (unsigned long round = 1u; round < iterations; round += 1u)
         {
             hmac_tag(&prepared, chained, sizeof(chained), NULL, 0u, chained);
-            for (size_t at = 0u; at < HMAC_SHA512_BYTES; at += 1u)
+            for (embed_word at = 0u; at < HMAC_SHA512_BYTES; at += 1u)
             {
                 block[at] ^= chained[at];
             }
         }
 
-        const size_t left = derived_bytes - done;
-        const size_t taken = (left < HMAC_SHA512_BYTES) ? left : HMAC_SHA512_BYTES;
+        const embed_word left = derived_bytes - done;
+        const embed_word taken = (left < HMAC_SHA512_BYTES) ? left : HMAC_SHA512_BYTES;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = derived + done, .src = block, .bytes = taken);
         done += taken;
         index += 1u;

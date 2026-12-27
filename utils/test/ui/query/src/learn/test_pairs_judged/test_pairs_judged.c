@@ -9,12 +9,12 @@
 // test_query_pairs.c: the pairs' modes. The cases hold the part's name for the vendor's reader, and the modes and their
 // targets. The dry carrier's flags come first, as the carrier reads them. The kernel goes before the frame and the
 // pairs. The pairs read their words
-#include "includes/file_defs/kernel_blob/kernel_blob.h"
 #include "includes/base/callback_cfg/callback_cfg.h"
+#include "includes/base/system_calls/query_internal.h"
+#include "includes/compute/learn/pairs_internal.h"
+#include "includes/file_defs/kernel_blob/kernel_blob.h"
 #include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
-#include "includes/compute/learn/pairs_internal.h"
-#include "includes/base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void judged_set_up(void);
@@ -381,8 +381,7 @@ static void tree_file(const char *relative)
     char path[QUERY_PATH_MAX_LEN];
     char folder[QUERY_PATH_MAX_LEN];
     (void)in_tree(relative, path);
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
+    TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "x", .size = 1ULL));
@@ -617,7 +616,7 @@ void test_the_sticks_read_takes_the_sass_ruleset_or_the_given_ones(void)
     mmgr_line_put(&line, in_tree(QUERY_PAIRS_WORK, work));
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, in_tree(QUERY_TABLE "/Lstar.klq", klq));
-    const size_t head = line.at;
+    const embed_word head = line.at;
     mmgr_line_put(&line, " sass.krs");
     (void)mmgr_line_finish(&line);
     s_coded = "read";

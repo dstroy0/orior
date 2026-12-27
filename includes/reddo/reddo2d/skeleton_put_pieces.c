@@ -277,9 +277,9 @@ static unsigned int keys_pieces_put(KeysPut *put)
     {
         return answer;
     }
-    // the tables of the lines of a text under REDDO2D_FILE_BYTES fit a size_t
+    // the tables of the lines of a text under REDDO2D_FILE_BYTES fit an embed_word
     void *const cell = g_platform_guard->temporary_buf_alloc(
-        (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), put->args->owner);
+        (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), put->args->owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -327,9 +327,9 @@ static unsigned int keys_pieces_begun(const Reddo2dSkeletonCfg *args, const Redd
         return REDDO2D_READ;
     }
     const unsigned int animations = args->skeleton->count.animations;
-    const size_t each = sizeof(KeyedPiece) + sizeof(DopesheetShift);
+    const embed_word each = sizeof(KeyedPiece) + sizeof(DopesheetShift);
     KeyedPiece *const cell = g_platform_guard->temporary_buf_alloc(
-        ((size_t)count * each) + ((size_t)animations * sizeof(unsigned int)), args->owner);
+        ((embed_word)count * each) + ((embed_word)animations * sizeof(unsigned int)), args->owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -358,14 +358,15 @@ static unsigned int keys_pieces_begun(const Reddo2dSkeletonCfg *args, const Redd
 }
 
 // the lines of the `bytes` bytes at `text`, each with its line end
-static unsigned int pieces_lines(const char *text, size_t bytes)
+static unsigned int pieces_lines(const char *text, embed_word bytes)
 {
     unsigned int lines = 0u;
     const char *at = text;
     const char *const end = text + bytes;
     while (at < end)
     {
-        const char *const stop = EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .val = '\n', .bytes = (size_t)(end - at));
+        const char *const stop =
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .val = '\n', .bytes = (embed_word)(end - at));
         at = (stop != NULL) ? (stop + 1) : end;
         lines += 1u;
     }
@@ -374,8 +375,8 @@ static unsigned int pieces_lines(const char *text, size_t bytes)
 
 // The `bytes` bytes from `from` on of the text of the edit put in the place of `out` lines from the line `line` on. The
 // answer is that of reddo2d_skeleton_put
-static unsigned int pieces_lines_put(const Reddo2dSkeletonCfg *args, unsigned int line, unsigned int out, size_t from,
-                                     size_t bytes)
+static unsigned int pieces_lines_put(const Reddo2dSkeletonCfg *args, unsigned int line, unsigned int out,
+                                     embed_word from, embed_word bytes)
 {
     return EMBED_CALL(reddo2d_skeleton.put, Reddo2dSkeletonCfg, .skeleton = args->skeleton, .line = line,
                       .lines_count = out, .text = args->text + from,
@@ -447,7 +448,7 @@ static unsigned int pieces_run_put(const Reddo2dSkeletonCfg *args, const Reddo2d
         // the statement of the skin is the last line, and the text has a line end before it
         const char *const stop =
             EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = piece->bytes - 1u, .byte = '\n');
-        const size_t front = (stop != NULL) ? ((size_t)(stop - text) + 1u) : 0u;
+        const embed_word front = (stop != NULL) ? ((embed_word)(stop - text) + 1u) : 0u;
         const unsigned int answer = pieces_lines_put(args, line, 0u, piece->from, front);
         return (answer == REDDO2D_READ)
                    ? pieces_lines_put(args, line + come - 1u, 1u, piece->from + front, piece->bytes - front)
@@ -457,7 +458,7 @@ static unsigned int pieces_run_put(const Reddo2dSkeletonCfg *args, const Reddo2d
     {
         const char *const stop = EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .val = '\n', .bytes = piece->bytes);
         // the first of two lines has a line end
-        const size_t front = (stop != NULL) ? ((size_t)(stop - text) + 1u) : piece->bytes;
+        const embed_word front = (stop != NULL) ? ((embed_word)(stop - text) + 1u) : piece->bytes;
         return pieces_lines_put(args, line + 1u, 0u, piece->from + front, piece->bytes - front);
     }
     return pieces_lines_put(args, line, piece->out, piece->from, piece->bytes);
@@ -522,7 +523,7 @@ static int pieces_names_freed(const Reddo2dSkeletonCfg *args)
     Reddo2dSkeleton *const skeleton = args->skeleton;
     const unsigned int count = skeleton->count.names;
     Reddo2dNameKey *const spare =
-        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * (sizeof(Reddo2dNameKey) + 1u), args->owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)count + 1u) * (sizeof(Reddo2dNameKey) + 1u), args->owner);
     if (spare == NULL)
     {
         return 0;
@@ -564,7 +565,7 @@ unsigned int reddo2d_skeleton_pieces_put(const Reddo2dSkeletonCfg *args)
     Reddo2dSkeleton *const skeleton = args->skeleton;
     const Reddo2dSkeletonPiece *const pieces = args->pieces_read;
     Reddo2dSkeletonPiece *const inside = g_platform_guard->temporary_buf_alloc(
-        ((size_t)args->pieces_count + 1u) * sizeof(Reddo2dSkeletonPiece), args->owner);
+        ((embed_word)args->pieces_count + 1u) * sizeof(Reddo2dSkeletonPiece), args->owner);
     if (inside == NULL)
     {
         return REDDO2D_NO_CELL;

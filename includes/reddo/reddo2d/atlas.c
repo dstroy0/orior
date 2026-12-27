@@ -226,7 +226,7 @@ static unsigned int atlas_lower(const Reddo2dAtlas *atlas, const Reddo2dAtlasReg
 // the name of `args` and its index as a key of the search: 1, or 0 for a name past REDDO2D_CHAIN_BYTES
 static int atlas_key_set(const Reddo2dAtlasCfg *args, embed_i32 index, Reddo2dAtlasRegion *key)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
     if (length >= REDDO2D_CHAIN_BYTES)
     {
         return 0;

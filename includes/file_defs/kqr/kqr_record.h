@@ -72,7 +72,7 @@ extern "C"
     int kqr_identity_read(const char *text, KqrIdentity *identity);
 
     // `identity` written as the text form writes it into `text`, which has room for `room`
-    void kqr_identity_text(const KqrIdentity *identity, char *text, size_t room);
+    void kqr_identity_text(const KqrIdentity *identity, char *text, embed_word room);
 
     // the record at `path`, read into `record` as the run stores it (qry_member_file), its records or its text form.
     // The call lets go of the old contents of `record`.
@@ -81,7 +81,7 @@ extern "C"
     // which has room for `room`, where a record or a line is not one that the oracle gives.
     //
     // The record is open in both cases. Where the read stopped, it is an empty record of `member`
-    int kqr_read(KqrRecord *record, const char *path, const char *member, char *error, size_t room);
+    int kqr_read(KqrRecord *record, const char *path, const char *member, char *error, embed_word room);
 
     // the record of `member`, put together into `record` from the rows of the table KQR_TABLE of the finished run at
     // `path` (krep_viewed_at). It is the record named `name` in the run, or the first one where `name` is NULL.
@@ -89,7 +89,7 @@ extern "C"
     // The call lets go of the old contents of `record`. The result is 1, or 0 with the reason in `error`, which has
     // room for `room`. The record is open in both cases. Where the read stopped, it is an empty record of `member`
     int kqr_viewed_at(KqrRecord *record, const char *path, const char *name, const char *member, char *error,
-                      size_t room);
+                      embed_word room);
 
     // `record`, made a view of the table KQR_TABLE of the run `buffer`, as the file at `path`, by `who`
     // (krep_tabled_by). Each record of it is a row of the table. Each record that the code keeps later gets a row as
@@ -145,13 +145,13 @@ extern "C"
     // `record`, written as the text form of the .kqr at `at` into `out`, which has room for `cap`, a line a record.
     // Each who is a line `who`. Where `named`, the who table names its code, and else the line holds its code alone.
     // The result is the offset after it, or `cap` where it did not fit (verba_scribo.h)
-    size_t kqr_text_rendered(const KqrRecord *record, char *out, size_t cap, size_t at, int named);
+    embed_word kqr_text_rendered(const KqrRecord *record, char *out, embed_word cap, embed_word at, int named);
 
     // as kqr_text_rendered, the records from `from` on, `count` of them, or each one past it where `count` is 0. A
     // reader decodes this slice while it is still, and grows out from it. While it moves, the numbers of its records
     // stay raw
-    size_t kqr_text_sliced(const KqrRecord *record, char *out, size_t cap, size_t at, int named, unsigned int from,
-                           unsigned int count);
+    embed_word kqr_text_sliced(const KqrRecord *record, char *out, embed_word cap, embed_word at, int named,
+                               unsigned int from, unsigned int count);
 
 // each, the who the code that calls it
 #define kqr_tabled(record_, buffer_, path_) kqr_tabled_by((record_), (buffer_), (path_), WHO_HERE)

@@ -14,7 +14,7 @@ unsigned int limb_leading_zeros(embed_u32 word)
     return zeros;
 }
 
-size_t limbs_used(const embed_u32 *value, size_t count)
+embed_word limbs_used(const embed_u32 *value, embed_word count)
 {
     while ((count > 0u) && (value[count - 1u] == 0u))
     {
@@ -24,13 +24,13 @@ size_t limbs_used(const embed_u32 *value, size_t count)
 }
 
 // the order of two magnitudes of the given used lengths, their top limbs nonzero
-static int limbs_compare(const embed_u32 *left, size_t left_used, const embed_u32 *right, size_t right_used)
+static int limbs_compare(const embed_u32 *left, embed_word left_used, const embed_u32 *right, embed_word right_used)
 {
     if (left_used != right_used)
     {
         return (left_used < right_used) ? -1 : 1;
     }
-    for (size_t at = left_used; at > 0u; at--)
+    for (embed_word at = left_used; at > 0u; at--)
     {
         if (left[at - 1u] != right[at - 1u])
         {
@@ -47,7 +47,7 @@ static int limbs_compare(const embed_u32 *left, size_t left_used, const embed_u3
 // The operand top has `top_used` limbs, and bottom has `bottom_used`, with its top limb nonzero. The quotient takes
 // `top_used - bottom_used + 1` limbs and rest takes `bottom_used`, both written in full. The work holds
 // `top_used + bottom_used + 1` words
-static void limbs_divide(const embed_u32 *top, size_t top_used, const embed_u32 *bottom, size_t bottom_used,
+static void limbs_divide(const embed_u32 *top, embed_word top_used, const embed_u32 *bottom, embed_word bottom_used,
                          embed_u32 *quotient, embed_u32 *rest, embed_u32 *work)
 {
     top_used = limbs_used(top, top_used);
@@ -68,7 +68,7 @@ static void limbs_divide(const embed_u32 *top, size_t top_used, const embed_u32 
     {
         const embed_u64 divisor = (embed_u64)bottom[0];
         embed_u64 carried = 0u;
-        for (size_t at = top_used; at > 0u; at--)
+        for (embed_word at = top_used; at > 0u; at--)
         {
             const embed_u64 current = (carried << LIMB_BITS) | (embed_u64)top[at - 1u];
             // current is below divisor . 2^32. The quotient limb fits 32 bits
@@ -81,22 +81,22 @@ static void limbs_divide(const embed_u32 *top, size_t top_used, const embed_u32 
     const unsigned int shift = limb_leading_zeros(bottom[bottom_used - 1u]);
     embed_u32 *const divisor = work;
     embed_u32 *const running = &work[bottom_used];
-    for (size_t at = bottom_used; at > 0u; at--)
+    for (embed_word at = bottom_used; at > 0u; at--)
     {
         const embed_u32 below = ((at > 1u) && (shift != 0u)) ? (bottom[at - 2u] >> (LIMB_BITS - shift)) : 0u;
         divisor[at - 1u] = (bottom[at - 1u] << shift) | below;
     }
     running[top_used] = (shift != 0u) ? (top[top_used - 1u] >> (LIMB_BITS - shift)) : 0u;
-    for (size_t at = top_used; at > 0u; at--)
+    for (embed_word at = top_used; at > 0u; at--)
     {
         const embed_u32 below = ((at > 1u) && (shift != 0u)) ? (top[at - 2u] >> (LIMB_BITS - shift)) : 0u;
         running[at - 1u] = (top[at - 1u] << shift) | below;
     }
     const embed_u64 leading = (embed_u64)divisor[bottom_used - 1u];
     const embed_u64 second = (embed_u64)divisor[bottom_used - 2u];
-    for (size_t place = (top_used - bottom_used) + 1u; place > 0u; place--)
+    for (embed_word place = (top_used - bottom_used) + 1u; place > 0u; place--)
     {
-        const size_t at = place - 1u;
+        const embed_word at = place - 1u;
         const embed_u64 head =
             ((embed_u64)running[at + bottom_used] << LIMB_BITS) | (embed_u64)running[at + bottom_used - 1u];
         embed_u64 estimate = head / leading;
@@ -113,7 +113,7 @@ static void limbs_divide(const embed_u32 *top, size_t top_used, const embed_u32 
         }
         embed_u64 carry = 0u;
         embed_u64 borrow = 0u;
-        for (size_t limb = 0u; limb < bottom_used; limb++)
+        for (embed_word limb = 0u; limb < bottom_used; limb++)
         {
             const embed_u64 product = (estimate * (embed_u64)divisor[limb]) + carry;
             carry = product >> LIMB_BITS;
@@ -128,7 +128,7 @@ static void limbs_divide(const embed_u32 *top, size_t top_used, const embed_u32 
         {
             estimate--;
             embed_u64 sum_carry = 0u;
-            for (size_t limb = 0u; limb < bottom_used; limb++)
+            for (embed_word limb = 0u; limb < bottom_used; limb++)
             {
                 const embed_u64 sum = (embed_u64)running[at + limb] + (embed_u64)divisor[limb] + sum_carry;
                 running[at + limb] = (embed_u32)(sum & LIMB_MASK);
@@ -139,7 +139,7 @@ static void limbs_divide(const embed_u32 *top, size_t top_used, const embed_u32 
         // the code above brought the estimate below 2^32
         quotient[at] = (embed_u32)estimate;
     }
-    for (size_t at = 0u; at < bottom_used; at++)
+    for (embed_word at = 0u; at < bottom_used; at++)
     {
         const embed_u32 above = (shift != 0u) ? (running[at + 1u] << (LIMB_BITS - shift)) : 0u;
         rest[at] = (running[at] >> shift) | above;
@@ -156,12 +156,12 @@ static void limbs_divide(const embed_u32 *top, size_t top_used, const embed_u32 
 // One Newton step x + x (beta^t - d x) / beta^t squares its relative error. A multiply back then fixes the last units
 // exactly. Each product is on the ladder, and the reciprocal costs a few products. 0 when the allocation of the
 // workspace fails
-static int limbs_reciprocal(embed_u32 *x, const embed_u32 *d, size_t used, size_t t)
+static int limbs_reciprocal(embed_u32 *x, const embed_u32 *d, embed_word used, embed_word t)
 {
-    const size_t precision = t - used;
-    const size_t count = precision + 2u;
+    const embed_word precision = t - used;
+    const embed_word count = precision + 2u;
     memor.set(&(MemoriaCfg){.dst = x, .bytes = count * sizeof(embed_u32), .val = 0u});
-    if ((precision <= (size_t)NEWTON_BASE_LIMBS) || (used <= (size_t)NEWTON_BASE_LIMBS))
+    if ((precision <= (embed_word)NEWTON_BASE_LIMBS) || (used <= (embed_word)NEWTON_BASE_LIMBS))
     {
         embed_u32 *const workspace = exact_work_taken((t + 1u) + (t + 2u) + used + (t + used + 2u), 1);
         if (workspace == NULL)
@@ -178,12 +178,12 @@ static int limbs_reciprocal(embed_u32 *x, const embed_u32 *d, size_t used, size_
         exact_work_released(workspace);
         return 1;
     }
-    const size_t half = precision / 2u;
-    const size_t inner_precision = precision - half;
-    const size_t taken = (used < (inner_precision + 2u)) ? used : (inner_precision + 2u);
-    const size_t dropped = used - taken;
+    const embed_word half = precision / 2u;
+    const embed_word inner_precision = precision - half;
+    const embed_word taken = (used < (inner_precision + 2u)) ? used : (inner_precision + 2u);
+    const embed_word dropped = used - taken;
     // products run to t + 4 limbs; the Newton step's error term to t + 2
-    const size_t span = t + precision + 8u;
+    const embed_word span = t + precision + 8u;
     embed_u32 *const workspace = exact_work_taken((5u * span) + count, 1);
     if (workspace == NULL)
     {
@@ -202,10 +202,10 @@ static int limbs_reciprocal(embed_u32 *x, const embed_u32 *d, size_t used, size_
     }
     // the half-precision reciprocal, shifted up by the limbs of precision it lacks
     memor.cpy(&(MemoriaCfg){.dst = &guess[half], .src = inner, .bytes = (inner_precision + 2u) * sizeof(embed_u32)});
-    size_t guess_used = limbs_used(guess, count);
+    embed_word guess_used = limbs_used(guess, count);
     // the error beta^t - d x, and its sign
     limbs_ladder_product(product, d, used, guess, guess_used);
-    size_t product_used = limbs_used(product, used + guess_used);
+    embed_word product_used = limbs_used(product, used + guess_used);
     memor.set(&(MemoriaCfg){.dst = error, .bytes = span * sizeof(embed_u32), .val = 0u});
     error[t] = 1u;
     const int over = (limbs_compare(product, product_used, error, t + 1u) > 0);
@@ -217,17 +217,17 @@ static int limbs_reciprocal(embed_u32 *x, const embed_u32 *d, size_t used, size_
     {
         (void)limbs_subtract(error, error, product, t + 1u);
     }
-    const size_t error_used = limbs_used(error, (product_used > (t + 1u)) ? product_used : (t + 1u));
+    const embed_word error_used = limbs_used(error, (product_used > (t + 1u)) ? product_used : (t + 1u));
     if (error_used != 0u)
     {
         // the step x . |e| / beta^t, taken down by t limbs
         memor.set(&(MemoriaCfg){.dst = step, .bytes = span * sizeof(embed_u32), .val = 0u});
         limbs_ladder_product(step, guess, guess_used, error, error_used);
-        const size_t step_used = limbs_used(step, guess_used + error_used);
+        const embed_word step_used = limbs_used(step, guess_used + error_used);
         memor.set(&(MemoriaCfg){.dst = correction, .bytes = span * sizeof(embed_u32), .val = 0u});
         // the step is below the guess. The cap only limits a far guess inside its limbs, and the exact pass below fixes
         // it
-        const size_t correction_used = (step_used > t) ? (((step_used - t) < count) ? (step_used - t) : count) : 0u;
+        const embed_word correction_used = (step_used > t) ? (((step_used - t) < count) ? (step_used - t) : count) : 0u;
         memor.cpy(&(MemoriaCfg){.dst = correction, .src = &step[t], .bytes = correction_used * sizeof(embed_u32)});
         if (over)
         {
@@ -253,7 +253,7 @@ static int limbs_reciprocal(embed_u32 *x, const embed_u32 *d, size_t used, size_
         product_used = limbs_used(product, product_used);
     }
     (void)limbs_subtract(error, error, product, t + 1u);
-    size_t rest_used = limbs_used(error, t + 1u);
+    embed_word rest_used = limbs_used(error, t + 1u);
     while (limbs_compare(error, rest_used, d, used) >= 0)
     {
         (void)limbs_accumulate(guess, count, &one, 1u);
@@ -268,8 +268,8 @@ static int limbs_reciprocal(embed_u32 *x, const embed_u32 *d, size_t used, size_
 // division by the reciprocal. Let x = floor(beta^n / d) for a top of n limbs. Then q = floor(top x / beta^n) is the
 // quotient or at max two below it. The remainder settles it. The quotient takes n - used + 1 limbs, and rest takes
 // used. 0 when the allocation of the workspace fails
-static int limbs_divide_newton(const embed_u32 *top, size_t top_used, const embed_u32 *bottom, size_t bottom_used,
-                               embed_u32 *quotient, embed_u32 *rest)
+static int limbs_divide_newton(const embed_u32 *top, embed_word top_used, const embed_u32 *bottom,
+                               embed_word bottom_used, embed_u32 *quotient, embed_u32 *rest)
 {
     top_used = limbs_used(top, top_used);
     if (limbs_compare(top, top_used, bottom, bottom_used) < 0)
@@ -283,8 +283,8 @@ static int limbs_divide_newton(const embed_u32 *top, size_t top_used, const embe
         memor.cpy(&(MemoriaCfg){.dst = rest, .src = top, .bytes = top_used * sizeof(embed_u32)});
         return 1;
     }
-    const size_t precision = top_used - bottom_used;
-    const size_t span = (2u * top_used) + 8u;
+    const embed_word precision = top_used - bottom_used;
+    const embed_word span = (2u * top_used) + 8u;
     embed_u32 *const workspace = exact_work_taken((precision + 2u) + (2u * span), 1);
     if (workspace == NULL)
     {
@@ -298,10 +298,10 @@ static int limbs_divide_newton(const embed_u32 *top, size_t top_used, const embe
         exact_work_released(workspace);
         return 0;
     }
-    const size_t reciprocal_used = limbs_used(reciprocal, precision + 2u);
+    const embed_word reciprocal_used = limbs_used(reciprocal, precision + 2u);
     limbs_ladder_product(product, top, top_used, reciprocal, reciprocal_used);
-    const size_t product_used = limbs_used(product, top_used + reciprocal_used);
-    const size_t estimate_used = (product_used > top_used) ? (product_used - top_used) : 0u;
+    const embed_word product_used = limbs_used(product, top_used + reciprocal_used);
+    const embed_word estimate_used = (product_used > top_used) ? (product_used - top_used) : 0u;
     memor.cpy(&(MemoriaCfg){.dst = estimate, .src = &product[top_used], .bytes = estimate_used * sizeof(embed_u32)});
     // the remainder top - q d, then up while it is at least d
     memor.set(&(MemoriaCfg){.dst = product, .bytes = span * sizeof(embed_u32), .val = 0u});
@@ -313,7 +313,7 @@ static int limbs_divide_newton(const embed_u32 *top, size_t top_used, const embe
     memor.set(&(MemoriaCfg){.dst = remainder, .bytes = (span / 2u) * sizeof(embed_u32), .val = 0u});
     memor.cpy(&(MemoriaCfg){.dst = remainder, .src = top, .bytes = top_used * sizeof(embed_u32)});
     (void)limbs_deduct(remainder, top_used, product, limbs_used(product, estimate_used + bottom_used));
-    size_t remainder_used = limbs_used(remainder, top_used);
+    embed_word remainder_used = limbs_used(remainder, top_used);
     embed_u32 one = 1u;
     while (limbs_compare(remainder, remainder_used, bottom, bottom_used) >= 0)
     {
@@ -334,13 +334,13 @@ static int limbs_divide_newton(const embed_u32 *top, size_t top_used, const embe
 static void magnitude_divide_by(const embed_u32 *top, const embed_u32 *bottom, embed_u32 *quotient, embed_u32 *rest,
                                 embed_u32 *work, int newton_only)
 {
-    const size_t top_used = magnitude_used(top);
-    const size_t bottom_used = magnitude_used(bottom);
+    const embed_word top_used = magnitude_used(top);
+    const embed_word bottom_used = magnitude_used(bottom);
     memor.set(&(MemoriaCfg){.dst = quotient, .bytes = EXACT_LIMBS * sizeof(embed_u32), .val = 0u});
     memor.set(&(MemoriaCfg){.dst = rest, .bytes = EXACT_LIMBS * sizeof(embed_u32), .val = 0u});
-    const size_t quotient_limbs = (top_used >= bottom_used) ? ((top_used - bottom_used) + 1u) : 0u;
-    const int by_newton = (newton_only != 0) || ((bottom_used >= (size_t)ORIOR_EXACT_NEWTON_LIMBS) &&
-                                                 (quotient_limbs >= (size_t)ORIOR_EXACT_NEWTON_LIMBS));
+    const embed_word quotient_limbs = (top_used >= bottom_used) ? ((top_used - bottom_used) + 1u) : 0u;
+    const int by_newton = (newton_only != 0) || ((bottom_used >= (embed_word)ORIOR_EXACT_NEWTON_LIMBS) &&
+                                                 (quotient_limbs >= (embed_word)ORIOR_EXACT_NEWTON_LIMBS));
     if ((quotient_limbs != 0u) && (by_newton != 0))
     {
         // the limbs of the quotient past the width are zero, because the quotient is no larger than the top
@@ -371,7 +371,7 @@ void magnitude_divide(const embed_u32 *top, const embed_u32 *bottom, embed_u32 *
     magnitude_divide_by(top, bottom, quotient, rest, work, 0);
 }
 
-int limbs_ladder_divide(const embed_u32 *top, size_t top_used, const embed_u32 *bottom, size_t bottom_used,
+int limbs_ladder_divide(const embed_u32 *top, embed_word top_used, const embed_u32 *bottom, embed_word bottom_used,
                         embed_u32 *quotient, embed_u32 *rest)
 {
     top_used = limbs_used(top, top_used);
@@ -387,8 +387,9 @@ int limbs_ladder_divide(const embed_u32 *top, size_t top_used, const embed_u32 *
         memor.cpy(&(MemoriaCfg){.dst = rest, .src = top, .bytes = top_used * sizeof(embed_u32)});
         return 1;
     }
-    const size_t quotient_limbs = (top_used - bottom_used) + 1u;
-    if ((bottom_used >= (size_t)ORIOR_EXACT_NEWTON_LIMBS) && (quotient_limbs >= (size_t)ORIOR_EXACT_NEWTON_LIMBS) &&
+    const embed_word quotient_limbs = (top_used - bottom_used) + 1u;
+    if ((bottom_used >= (embed_word)ORIOR_EXACT_NEWTON_LIMBS) &&
+        (quotient_limbs >= (embed_word)ORIOR_EXACT_NEWTON_LIMBS) &&
         (limbs_divide_newton(top, top_used, bottom, bottom_used, quotient, rest) != 0))
     {
         return 1;

@@ -149,7 +149,7 @@ static void found_recorded(const EachFoundCfg *args)
 }
 
 // The path of branch `number` of the many, into `path`
-static void many_path(unsigned int number, char *path, size_t room)
+static void many_path(unsigned int number, char *path, embed_word room)
 {
     VerbaLinea line = {path, room, 0ULL};
     mmgr_line_put(&line, "many/");

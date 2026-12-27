@@ -32,11 +32,11 @@
 // least significant first, the line "host 1" where the host's records over the first `checked` lanes equal the
 // device's word for word, else "host 0", and the line "steps P".
 
+#include "../../includes/base/error_frame/error_note.h"
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../includes/base/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
@@ -349,9 +349,9 @@ static int spherical_read_constant(PlatformFile *in, SphericalConstant *constant
     int read = spherical_word(in, &limbs) && (limbs >= 0) && (limbs < 4096);
     // the magnitude, a cell of the persistent tier at the count the input gives: the program reads it once and keeps it
     constant->limbs = read ? (unsigned int)limbs : 0u;
-    constant->magnitude = (unsigned int *)platform_cell_cleared(
-        (constant->limbs != 0u) ? constant->limbs : 1u, sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_PERSISTENT);
+    constant->magnitude =
+        (unsigned int *)platform_cell_cleared((constant->limbs != 0u) ? constant->limbs : 1u, sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     read =
         read && (constant->magnitude != NULL) &&
         (platform_file_read_items(constant->magnitude, sizeof(unsigned int), constant->limbs, in) == constant->limbs);
@@ -371,9 +371,8 @@ static void spherical_put(unsigned int *record, unsigned int offset, unsigned in
 {
     // the value's words, a cell of the temporary tier at the width the field takes, that the call gives back
     const unsigned int words = (bits + 31u) / 32u + 1u;
-    unsigned int *const word =
-        (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int), platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
+    unsigned int *const word = (unsigned int *)platform_cell_cleared(
+        words, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (word == NULL)
     {
         return;
@@ -442,10 +441,9 @@ static int spherical_sweep(SimResults *job, SphericalStage *stage, unsigned long
     stage->records = (unsigned int *)platform_cell_cleared((stage->record_count != 0ULL) ? stage->record_count : 1ULL,
                                                            sizeof(unsigned int), platform_place_g_program_owner,
                                                            PLATFORM_TIER_TEMPORARY);
-    unsigned int *const host_out =
-        (unsigned int *)platform_cell_cleared(((checked * out_limbs) != 0ULL) ? (checked * out_limbs) : 1ULL,
-                                              sizeof(unsigned int), platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
+        ((checked * out_limbs) != 0ULL) ? (checked * out_limbs) : 1ULL, sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (stage->records != NULL) && (host_out != NULL) &&
          (platform_device_crossed_out(stage->records, device_out, stage->record_count * sizeof(unsigned int)));
     const CycleRecordHostRequest host = {
@@ -539,15 +537,15 @@ int program_main(int count, char **arguments)
     SphericalProgram *const program = &stage.program;
     program->room = program->count;
     program->field_room = program->field_count;
-    program->steps = (EngineRecordStep *)platform_cell_taken(
-        (unsigned long long)program->room * sizeof(EngineRecordStep), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    program->field_bits = (unsigned int *)platform_cell_taken(
-        (unsigned long long)program->field_room * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    program->field_offset = (unsigned int *)platform_cell_taken(
-        (unsigned long long)program->field_room * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    program->steps =
+        (EngineRecordStep *)platform_cell_taken((unsigned long long)program->room * sizeof(EngineRecordStep),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    program->field_bits =
+        (unsigned int *)platform_cell_taken((unsigned long long)program->field_room * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    program->field_offset =
+        (unsigned int *)platform_cell_taken((unsigned long long)program->field_room * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     program->count = 0u;
     program->field_count = 0u;
     program->shared_bits = 0u;
@@ -608,7 +606,7 @@ int program_main(int count, char **arguments)
                 {
                     mmgr_line_ch(platform_file_line(out), ' ');
                 }
-                mmgr_line_hex(platform_file_line(out), stage.records[(size_t)(lane * out_limbs + limb)], 1u);
+                mmgr_line_hex(platform_file_line(out), stage.records[(embed_word)(lane * out_limbs + limb)], 1u);
             }
             {
                 mmgr_line_put(platform_file_line(out), "\n");

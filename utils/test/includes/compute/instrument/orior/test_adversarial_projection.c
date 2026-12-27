@@ -36,7 +36,7 @@
  */
 static int adversarial_case_joint_projection(void)
 {
-    const size_t buffer_positions = ADVERSARIAL_PROJECTED + ADVERSARIAL_PROJECTED_NEEDLE;
+    const embed_word buffer_positions = ADVERSARIAL_PROJECTED + ADVERSARIAL_PROJECTED_NEEDLE;
     embed_u32 *const corpus = (embed_u32 *)platform_cell_taken(ADVERSARIAL_PROJECTED * sizeof(embed_u32),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     embed_u8 *const corpus_ranks =
@@ -75,14 +75,14 @@ static int adversarial_case_joint_projection(void)
     const embed_u32 symbol_rare = 0x000A0001u;
     const embed_u32 symbol_middle = 0x000B0002u;
     const embed_u32 symbol_common = 0x000C0003u;
-    const size_t reported_length = 1u + 10u + 100u;
-    const size_t reported_needle_length = 4u;
+    const embed_word reported_length = 1u + 10u + 100u;
+    const embed_word reported_needle_length = 4u;
 
-    for (size_t at = 0u; at < reported_length; at += 1u)
+    for (embed_word at = 0u; at < reported_length; at += 1u)
     {
         corpus[at] = symbol_common;
     }
-    for (size_t at = 0u; at < 9u; at += 1u)
+    for (embed_word at = 0u; at < 9u; at += 1u)
     {
         corpus[at] = symbol_middle;
     }
@@ -93,10 +93,11 @@ static int adversarial_case_joint_projection(void)
     needle[2] = symbol_middle;
     needle[3] = symbol_rare;
 
-    const size_t reported_truth = adversarial_count_symbols(corpus, reported_length, needle, reported_needle_length);
-    size_t reported_apart = 0u;
-    size_t reported_together = 0u;
-    size_t reported_distinct = 0u;
+    const embed_word reported_truth =
+        adversarial_count_symbols(corpus, reported_length, needle, reported_needle_length);
+    embed_word reported_apart = 0u;
+    embed_word reported_together = 0u;
+    embed_word reported_distinct = 0u;
     const int reported_apart_ran = adversarial_count_apart(corpus, reported_length, needle, reported_needle_length,
                                                            corpus_ranks, needle_ranks, &buffers, &reported_apart);
     const int reported_together_ran =
@@ -174,16 +175,16 @@ static int adversarial_case_joint_projection(void)
     // PART TWO. A seeded sweep. Alphabets run from 2 to 399 symbols, which puts 512 positions both
     // under and over 256 classes.
     embed_u64 state = 0x9E3779B97F4A7C15ULL;
-    size_t exact_regime = 0u;
-    size_t clamped_regime = 0u;
-    size_t apart_losses = 0u;
+    embed_word exact_regime = 0u;
+    embed_word clamped_regime = 0u;
+    embed_word apart_losses = 0u;
 
-    for (size_t seed = 0u; seed < ADVERSARIAL_SEEDS; seed += 1u)
+    for (embed_word seed = 0u; seed < ADVERSARIAL_SEEDS; seed += 1u)
     {
         const embed_u32 alphabet = 2u + (adversarial_next(&state) % 398u);
-        const size_t needle_length = 1u + (adversarial_next(&state) % ADVERSARIAL_PROJECTED_NEEDLE);
+        const embed_word needle_length = 1u + (adversarial_next(&state) % ADVERSARIAL_PROJECTED_NEEDLE);
 
-        for (size_t at = 0u; at < ADVERSARIAL_PROJECTED; at += 1u)
+        for (embed_word at = 0u; at < ADVERSARIAL_PROJECTED; at += 1u)
         {
             corpus[at] = 0x00100000u + (adversarial_next(&state) % alphabet);
         }
@@ -192,25 +193,25 @@ static int adversarial_case_joint_projection(void)
         // it independently. The needle contains symbols in proportions the corpus does not.
         if ((seed % 2u) == 0u)
         {
-            const size_t origin = adversarial_next(&state) % ((ADVERSARIAL_PROJECTED - needle_length) + 1u);
+            const embed_word origin = adversarial_next(&state) % ((ADVERSARIAL_PROJECTED - needle_length) + 1u);
 
-            for (size_t at = 0u; at < needle_length; at += 1u)
+            for (embed_word at = 0u; at < needle_length; at += 1u)
             {
                 needle[at] = corpus[origin + at];
             }
         }
         else
         {
-            for (size_t at = 0u; at < needle_length; at += 1u)
+            for (embed_word at = 0u; at < needle_length; at += 1u)
             {
                 needle[at] = 0x00100000u + (adversarial_next(&state) % alphabet);
             }
         }
 
-        const size_t truth = adversarial_count_symbols(corpus, ADVERSARIAL_PROJECTED, needle, needle_length);
-        size_t apart = 0u;
-        size_t together = 0u;
-        size_t distinct = 0u;
+        const embed_word truth = adversarial_count_symbols(corpus, ADVERSARIAL_PROJECTED, needle, needle_length);
+        embed_word apart = 0u;
+        embed_word together = 0u;
+        embed_word distinct = 0u;
         const int apart_ran = adversarial_count_apart(corpus, ADVERSARIAL_PROJECTED, needle, needle_length,
                                                       corpus_ranks, needle_ranks, &buffers, &apart);
         const int together_ran = adversarial_count_together(corpus, ADVERSARIAL_PROJECTED, needle, needle_length,
@@ -332,9 +333,9 @@ static int adversarial_case_joint_projection(void)
     // PART THREE. Three hundred distinct symbols, and a needle cut from positions 260 and 261. Joint
     // places 0 to 254 stay apart and every class from place 255 on takes rank 255, including both of
     // the needle's. Every adjacent pair from position 255 on agrees with the needle on rank.
-    const size_t singleton_length = 300u;
+    const embed_word singleton_length = 300u;
 
-    for (size_t at = 0u; at < singleton_length; at += 1u)
+    for (embed_word at = 0u; at < singleton_length; at += 1u)
     {
         // Narrows a position below 300 into 32 bits, which represents it.
         corpus[at] = 0x00200000u + (embed_u32)at;
@@ -342,9 +343,9 @@ static int adversarial_case_joint_projection(void)
     needle[0] = corpus[260];
     needle[1] = corpus[261];
 
-    const size_t clamp_truth = adversarial_count_symbols(corpus, singleton_length, needle, 2u);
-    size_t clamp_together = 0u;
-    size_t clamp_distinct = 0u;
+    const embed_word clamp_truth = adversarial_count_symbols(corpus, singleton_length, needle, 2u);
+    embed_word clamp_together = 0u;
+    embed_word clamp_distinct = 0u;
     const int clamp_ran = adversarial_count_together(corpus, singleton_length, needle, 2u, corpus_ranks, needle_ranks,
                                                      &buffers, &clamp_together, &clamp_distinct);
 

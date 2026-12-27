@@ -21,7 +21,7 @@ int program_main(int count, char **arguments)
     const int major = (int)facts.major;
     const int minor = (int)facts.minor;
     char header[PROBE_HEADER_BYTES];
-    const size_t header_length = probe_header(major, minor, header, sizeof(header));
+    const embed_word header_length = probe_header(major, minor, header, sizeof(header));
     CodeGenerator *const ptx = ptx_target();
     ProbeWriter writer = {(ptx != NULL) ? ptx->ruleset(1) : NULL, 0, PROBE_TEMPORARIES, PROBE_WIDES, PROBE_PREDICATES};
     if ((writer.rules == NULL) || (header_length == 0u))

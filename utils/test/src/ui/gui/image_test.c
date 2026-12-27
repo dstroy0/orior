@@ -21,7 +21,7 @@ static int source_row(const WindowImageRowCfg *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = args->out,
                             .src = &s_source[(args->y * SOURCE_WIDTH) + args->x],
-                            .bytes = (size_t)args->width * sizeof(Color)});
+                            .bytes = (embed_word)args->width * sizeof(Color)});
     return args->y < SOURCE_HEIGHT;
 }
 

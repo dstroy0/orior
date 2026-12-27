@@ -117,14 +117,14 @@ void omega_put(OmegaTokens *term, int token)
 // Each of the k variables that the redex binds in its body B takes a copy of the argument A, and k |A| <= |B| |A|. A
 // run starts under the budget or at a program of OMEGA_LENGTH_MAX bits at max, and stops once a term passes the
 // budget. A run with no budget of its own takes OMEGA_TERM_MAX, and a step past it ends the run with the reason
-size_t omega_rewrite_room(unsigned int tokens)
+embed_word omega_rewrite_room(unsigned int tokens)
 {
     const unsigned long long most = (tokens > OMEGA_LENGTH_MAX) ? tokens : OMEGA_LENGTH_MAX;
     const unsigned long long room = most + ((most * most) / 4ULL) + 1ULL;
-    return (room < OMEGA_TERM_MAX) ? (size_t)room : (size_t)OMEGA_TERM_MAX;
+    return (room < OMEGA_TERM_MAX) ? (embed_word)room : (embed_word)OMEGA_TERM_MAX;
 }
 
-static void omega_tokens_taken(OmegaTokens *term, size_t room, int ephemeral)
+static void omega_tokens_taken(OmegaTokens *term, embed_word room, int ephemeral)
 {
     term->token = (int *)omega_taken(room, sizeof(int), ephemeral);
     term->count = 0u;
@@ -132,13 +132,13 @@ static void omega_tokens_taken(OmegaTokens *term, size_t room, int ephemeral)
 }
 
 // the tables of a rewrite at `room` tokens, on the temporary tier where `ephemeral` is 1 [RETURNS OWNERSHIP]
-void omega_rewrite_taken(OmegaRewrite *rewrite, size_t room, int ephemeral)
+void omega_rewrite_taken(OmegaRewrite *rewrite, embed_word room, int ephemeral)
 {
     omega_tokens_taken(&rewrite->term, room, ephemeral);
     omega_tokens_taken(&rewrite->next, room, ephemeral);
     omega_tokens_taken(&rewrite->stored, room, ephemeral);
-    rewrite->ends = (size_t *)omega_taken(room + 1u, sizeof(size_t), ephemeral);
-    rewrite->stored_ends = (size_t *)omega_taken(room + 1u, sizeof(size_t), ephemeral);
+    rewrite->ends = (embed_word *)omega_taken(room + 1u, sizeof(embed_word), ephemeral);
+    rewrite->stored_ends = (embed_word *)omega_taken(room + 1u, sizeof(embed_word), ephemeral);
 }
 
 // the tables of a rewrite given back [TAKES OWNERSHIP]
@@ -152,7 +152,7 @@ void omega_rewrite_given(OmegaRewrite *rewrite)
 }
 
 // one past the subterm that starts at `at`. Each token is a step of the count of the subterms that the walk needs
-size_t omega_end(const int *term, size_t at)
+embed_word omega_end(const int *term, embed_word at)
 {
     long need = 1;
     while (need > 0)
@@ -168,7 +168,7 @@ size_t omega_end(const int *term, size_t at)
 unsigned long long omega_code_bits(const OmegaTokens *term)
 {
     unsigned long long bits = 0ULL;
-    for (size_t at = 0u; at < term->count; at += 1u)
+    for (embed_word at = 0u; at < term->count; at += 1u)
     {
         bits += (term->token[at] <= 0) ? 2ULL : ((unsigned long long)term->token[at] + 1ULL);
     }
@@ -178,7 +178,7 @@ unsigned long long omega_code_bits(const OmegaTokens *term)
 // a term's code written out
 void omega_code_text(VerbaLinea *line, const OmegaTokens *term)
 {
-    for (size_t at = 0u; at < term->count; at += 1u)
+    for (embed_word at = 0u; at < term->count; at += 1u)
     {
         if (term->token[at] == OMEGA_LAMBDA)
         {
@@ -200,7 +200,7 @@ void omega_code_text(VerbaLinea *line, const OmegaTokens *term)
 }
 
 // the argument copied under `lifted` more lambdas: a variable bound outside it moves out by that many
-static size_t omega_lift(const int *term, size_t at, int bound, int lifted, OmegaTokens *out)
+static embed_word omega_lift(const int *term, embed_word at, int bound, int lifted, OmegaTokens *out)
 {
     const int token = term[at];
     if (token == OMEGA_LAMBDA)
@@ -211,7 +211,7 @@ static size_t omega_lift(const int *term, size_t at, int bound, int lifted, Omeg
     if (token == OMEGA_APPLY)
     {
         omega_put(out, OMEGA_APPLY);
-        const size_t right = omega_lift(term, at + 1u, bound, lifted, out);
+        const embed_word right = omega_lift(term, at + 1u, bound, lifted, out);
         return omega_lift(term, right, bound, lifted, out);
     }
     omega_put(out, (token > bound) ? (token + lifted) : token);
@@ -220,7 +220,7 @@ static size_t omega_lift(const int *term, size_t at, int bound, int lifted, Omeg
 
 // the body with the argument put for the variable its lambda binds, and every variable bound past that
 // lambda moved in by one
-static size_t omega_substitute(const int *term, size_t at, int depth, size_t argument, OmegaTokens *out)
+static embed_word omega_substitute(const int *term, embed_word at, int depth, embed_word argument, OmegaTokens *out)
 {
     const int token = term[at];
     if (token == OMEGA_LAMBDA)
@@ -231,7 +231,7 @@ static size_t omega_substitute(const int *term, size_t at, int depth, size_t arg
     if (token == OMEGA_APPLY)
     {
         omega_put(out, OMEGA_APPLY);
-        const size_t right = omega_substitute(term, at + 1u, depth, argument, out);
+        const embed_word right = omega_substitute(term, at + 1u, depth, argument, out);
         return omega_substitute(term, right, depth, argument, out);
     }
     if (token == (depth + 1))
@@ -246,7 +246,7 @@ static size_t omega_substitute(const int *term, size_t at, int depth, size_t arg
 }
 
 // the `count` tokens from `from` put at the end of the term
-static void omega_appended(OmegaTokens *term, const int *from, size_t count)
+static void omega_appended(OmegaTokens *term, const int *from, embed_word count)
 {
     if (count > (term->room - term->count))
     {
@@ -267,12 +267,12 @@ static void omega_copied(OmegaTokens *term, const OmegaTokens *from)
 // order of the code. The answer is 0 at a normal form
 static int omega_step(const OmegaTokens *term, OmegaTokens *next)
 {
-    for (size_t at = 0u; (at + 1u) < term->count; at += 1u)
+    for (embed_word at = 0u; (at + 1u) < term->count; at += 1u)
     {
         if ((term->token[at] == OMEGA_APPLY) && (term->token[at + 1u] == OMEGA_LAMBDA))
         {
-            const size_t argument = omega_end(term->token, at + 1u);
-            const size_t after = omega_end(term->token, argument);
+            const embed_word argument = omega_end(term->token, at + 1u);
+            const embed_word after = omega_end(term->token, argument);
             next->count = 0u;
             omega_appended(next, term->token, at);
             (void)omega_substitute(term->token, at + 2u, 0, argument, next);
@@ -296,10 +296,10 @@ static unsigned int omega_applications(const OmegaTokens *term)
 
 // A term's spine: k leading applications, then the head, then its k arguments. The spine subterm at position a
 // (the term less its last a arguments) runs from token a to ends[a], and `ends` holds k + 1 of them. Returns k.
-static unsigned int omega_spine(const OmegaTokens *term, size_t *ends)
+static unsigned int omega_spine(const OmegaTokens *term, embed_word *ends)
 {
     const unsigned int range = omega_applications(term);
-    size_t end = omega_end(term->token, range);
+    embed_word end = omega_end(term->token, range);
     ends[range] = end;
     for (unsigned int position = range; position > 0u; position -= 1u)
     {
@@ -323,14 +323,14 @@ static unsigned int omega_head_redex(const OmegaTokens *term)
 // Where S now is at a deeper spine position of the term, head steps reduced S to S B for some arguments B. The same
 // steps then take S B to S B' B and on without end. Here X ->h Y gives X Z ->h Y Z while X is no lambda. S has no head
 // normal form. Neither has the term, and normal order, which reduces the head first, never halts.
-static int omega_grows_forever(const OmegaTokens *stored, const size_t *stored_ends, unsigned int stored_range,
-                               const OmegaTokens *term, unsigned int least, size_t *ends)
+static int omega_grows_forever(const OmegaTokens *stored, const embed_word *stored_ends, unsigned int stored_range,
+                               const OmegaTokens *term, unsigned int least, embed_word *ends)
 {
     const unsigned int range = omega_spine(term, ends);
     const unsigned int deepest = (least < stored_range) ? least : stored_range;
     for (unsigned int from = 0u; from <= deepest; from += 1u)
     {
-        const size_t size = stored_ends[from] - from;
+        const embed_word size = stored_ends[from] - from;
         for (unsigned int to = from + 1u; to <= range; to += 1u)
         {
             if (((ends[to] - to) == size) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &stored->token[from],
@@ -392,7 +392,7 @@ OmegaFate omega_run(OmegaRewrite *rewrite, unsigned int steps, unsigned int toke
             fate = OMEGA_DIVERGES;
             break;
         }
-        if (term->count > (size_t)tokens)
+        if (term->count > (embed_word)tokens)
         {
             // outgrew its space: no bounded search closes this exit
             fate = OMEGA_GREW;
@@ -426,7 +426,7 @@ OmegaFate omega_run(OmegaRewrite *rewrite, unsigned int steps, unsigned int toke
 // length into `length`. The text lives as long as the process, and the caller does not give it back. A stop in a write
 // can cut the last line short. Then the call adds a line end to the ledger, and the next line starts a line of its own.
 // NULL where the ledger is neither the run's nor the disk's
-const char *omega_text_read(const char *path, size_t *length)
+const char *omega_text_read(const char *path, embed_word *length)
 {
     *length = 0u;
     const unsigned char *text = NULL;
@@ -441,21 +441,21 @@ const char *omega_text_read(const char *path, size_t *length)
         // that line as it skips any cut line
         (void)qry_member_added(path, "\n", 1ULL, QRY_ORDINARY);
     }
-    // a ledger that the process holds in one cell has a size that a size_t counts
-    *length = (size_t)size;
+    // a ledger that the process holds in one cell has a size that an embed_word counts
+    *length = (embed_word)size;
     return (const char *)text;
 }
 
 // the ends of the lines in the text
-size_t omega_text_lines(const char *text, size_t length)
+embed_word omega_text_lines(const char *text, embed_word length)
 {
-    size_t lines = 0u;
-    size_t at = 0u;
+    embed_word lines = 0u;
+    embed_word at = 0u;
     const char *newline = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = '\n');
     while (newline != NULL)
     {
         lines += 1u;
-        at = (size_t)(newline - text) + 1u;
+        at = (embed_word)(newline - text) + 1u;
         newline = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .byte = '\n');
     }
     return lines;
@@ -465,7 +465,7 @@ size_t omega_text_lines(const char *text, size_t length)
 // `line`, and `at` past it. The end of the line is one '\n'. A "\r\n" end, as a file in text mode on Windows writes
 // it, comes back as one '\n'. A line that passes the room comes back as the empty text. The answer is 0 where no
 // whole line remains
-int omega_text_line(const char *text, size_t length, size_t *at, char *line, size_t room)
+int omega_text_line(const char *text, embed_word length, embed_word *at, char *line, embed_word room)
 {
     if (*at >= length)
     {
@@ -477,9 +477,9 @@ int omega_text_line(const char *text, size_t length, size_t *at, char *line, siz
     {
         return 0;
     }
-    const size_t taken = (size_t)(newline - &text[*at]) + 1u;
+    const embed_word taken = (embed_word)(newline - &text[*at]) + 1u;
     // the bytes of the line before its end, with no '\r' before the '\n'
-    const size_t body = ((taken > 1u) && (newline[-1] == '\r')) ? (taken - 2u) : (taken - 1u);
+    const embed_word body = ((taken > 1u) && (newline[-1] == '\r')) ? (taken - 2u) : (taken - 1u);
     if ((body + 1u) < room)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = &text[*at], .bytes = body);

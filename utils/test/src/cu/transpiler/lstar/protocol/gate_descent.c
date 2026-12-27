@@ -58,7 +58,7 @@ static embed_u8 s_full_depth[CHAIN_MAX];
 static embed_u8 s_one_descent[CHAIN_MAX];
 
 // whether arrangement (corpus_at - needle_at) gives case needle_at the word the relation gives it
-static int gate_same_at(const void *field, size_t corpus_at, size_t needle_at)
+static int gate_same_at(const void *field, embed_word corpus_at, embed_word needle_at)
 {
     GateField *const gate = (GateField *)field;
     const Chain *const chain = &gate->arrangements->chain[corpus_at - needle_at];
@@ -146,7 +146,8 @@ static unsigned long long gate_split_queries(const unsigned char *checks, unsign
 // check a query; one bit a check, as many as the channel's answer words contain. And one bit over a set, 1 where every
 // check in it passes, and the set halves on a 0. The last count comes again with the checks in an order from a seed.
 // The places of the checks that fail change what each halved set costs
-static void gate_queries_put(unsigned int anchor, unsigned int alignments, const size_t *chosen, unsigned int placed)
+static void gate_queries_put(unsigned int anchor, unsigned int alignments, const embed_word *chosen,
+                             unsigned int placed)
 {
     static unsigned char s_checks[CHAIN_MAX * GATE_DESCENTS_MAX * ORIOR_STEER_ANCHORS];
     unsigned int checks = 0u;
@@ -155,9 +156,9 @@ static void gate_queries_put(unsigned int anchor, unsigned int alignments, const
     {
         for (unsigned int at = 0u; at < placed; at += 1u)
         {
-            const size_t needle_at = chosen[at];
+            const embed_word needle_at = chosen[at];
             // the oracle takes the arrangement as corpus_at - needle_at, and its answer is 0 or 1
-            s_checks[checks] = (unsigned char)gate_same_at(&s_gate, (size_t)arrangement + needle_at, needle_at);
+            s_checks[checks] = (unsigned char)gate_same_at(&s_gate, (embed_word)arrangement + needle_at, needle_at);
             failing += (s_checks[checks] == 0u) ? 1u : 0u;
             checks += 1u;
         }
@@ -228,20 +229,20 @@ static unsigned int gate_relation(unsigned int anchor, const LadderQuestion *cas
     }
 
     const OriorField field = {gate_same_at, &s_gate, alignments, s_gate.cases};
-    size_t offsets[ORIOR_STEER_ANCHORS];
-    size_t chosen[GATE_DESCENTS_MAX * ORIOR_STEER_ANCHORS];
+    embed_word offsets[ORIOR_STEER_ANCHORS];
+    embed_word chosen[GATE_DESCENTS_MAX * ORIOR_STEER_ANCHORS];
     unsigned int placed = 0u;
     int resume = 0;
     s_gate.queries = 0ULL;
     for (unsigned int descent = 0u; descent < GATE_DESCENTS_MAX; descent += 1u)
     {
-        const size_t depth =
+        const embed_word depth =
             ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
                              .offsets = offsets, .count = ORIOR_STEER_ANCHORS, .survivors = s_survivors,
                              .survivors_length = alignments, .sample_stride = 1u, .any = &field, .resume = resume);
-        for (size_t index = 0u; index < depth; index += 1u)
+        for (embed_word index = 0u; index < depth; index += 1u)
         {
-            const size_t at = offsets[index];
+            const embed_word at = offsets[index];
             chosen[placed + index] = at;
             {
                 VerbaLinea *const output_line = platform_line_out();

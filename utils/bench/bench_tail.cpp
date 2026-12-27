@@ -131,7 +131,7 @@ embed_u32 draw_delta(TableDraw &generator, embed_u32 disturbance)
 }
 
 /** @brief The draws of one run at max: the reference run's. */
-const size_t DRAWS_MAX = 8000000u;
+const embed_word DRAWS_MAX = 8000000u;
 
 /** @brief The deltas of a run, and the room that their sort takes. One run fills them at a time. */
 embed_u32 g_deltas[DRAWS_MAX];
@@ -142,7 +142,7 @@ embed_u32 g_deltas_scratch[DRAWS_MAX];
  *
  * @param[in] drawn How many draws g_deltas holds.
  */
-void deltas_sorted(size_t drawn)
+void deltas_sorted(embed_word drawn)
 {
     bench_tally_sorted(g_deltas, g_deltas_scratch, drawn);
 }
@@ -159,7 +159,7 @@ double collision_probability(embed_u64 drawn)
 {
     long double colliding = 0.0L;
 
-    for (size_t at = 0u; at < drawn;)
+    for (embed_word at = 0u; at < drawn;)
     {
         const long double count = (long double)bench_tally_run(g_deltas, drawn, &at).count;
         colliding += count * (count - 1.0L);
@@ -252,12 +252,12 @@ int program_main(int argc, char **argv)
 
         embed_u64 singleton_mass = 0u;
         embed_u64 head_mass = 0u;
-        size_t singletons = 0u;
-        size_t doubletons = 0u;
-        size_t head = 0u;
-        size_t distinct = 0u;
+        embed_word singletons = 0u;
+        embed_word doubletons = 0u;
+        embed_word head = 0u;
+        embed_word distinct = 0u;
 
-        for (size_t at = 0u; at < drawn;)
+        for (embed_word at = 0u; at < drawn;)
         {
             const BenchTallyRun entry = bench_tally_run(g_deltas, drawn, &at);
             distinct += 1u;

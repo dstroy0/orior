@@ -61,9 +61,9 @@ static void fresh_used(const Reddo2dSkeleton *skeleton, void *context)
     const Reddo2dSkeleton *const kept = same->kept;
     same->same = (kept->count.keys == skeleton->count.keys) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = kept->keys, .other = skeleton->keys,
-                             .bytes = (size_t)kept->count.keys * sizeof(Reddo2dKey)) == 0) &&
+                             .bytes = (embed_word)kept->count.keys * sizeof(Reddo2dKey)) == 0) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = kept->animations, .other = skeleton->animations,
-                             .bytes = (size_t)kept->count.animations * sizeof(Reddo2dAnimation)) == 0);
+                             .bytes = (embed_word)kept->count.animations * sizeof(Reddo2dAnimation)) == 0);
 }
 
 static void kept_used(const EachTextLengthCfg *args)

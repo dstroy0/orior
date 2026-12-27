@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_device.cu: the overlap step
+#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "../../engine_config.h"
 #include "max_tree.h"
 #include "max_tree_device_internal.h"
@@ -25,9 +25,9 @@ static void max_tree_cell_given(void *cell);
 
 static void max_tree_release_resident(MaxTreeResident *resident);
 
-static int max_tree_reserve(size_t voxels, EngineError *error);
+static int max_tree_reserve(embed_word voxels, EngineError *error);
 
-static int max_tree_bodies_reserve(size_t bodies, EngineError *error);
+static int max_tree_bodies_reserve(embed_word bodies, EngineError *error);
 
 static void max_tree_stage(unsigned int stage, unsigned long long *mark);
 
@@ -48,7 +48,7 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
     {
         return 0;
     }
-    const unsigned int *const value = &resident->frame_values[origin_place][(size_t)level * ENGINE_RESIDUAL_LIMBS];
+    const unsigned int *const value = &resident->frame_values[origin_place][(embed_word)level * ENGINE_RESIDUAL_LIMBS];
     unsigned int thresholds[2] = {0u, 0u};
     int ok = 1;
     for (unsigned int frame = 0u; (ok != 0) && (frame < 2u); frame += 1u)
@@ -195,7 +195,7 @@ extern "C" long max_tree_overlap(const MaxTreeOverlapRequest *request)
                        &request->probe_links, error, ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK((request->earlier_level_count + request->later_level_count) <= request->step_capacity,
                        &request->step_capacity, error, ENGINE_ERROR_REQUEST);
-    const size_t voxels = resident->voxels;
+    const embed_word voxels = resident->voxels;
     for (unsigned int frame = 0u; (valid != 0) && (frame < 2u); frame += 1u)
     {
         for (unsigned int probe = 0u; (valid != 0) && (probe < request->probe_counts[frame]); probe += 1u)
@@ -281,20 +281,20 @@ extern "C" long max_tree_overlap(const MaxTreeOverlapRequest *request)
                                   error, ENGINE_ERROR_RESOURCE);
         overlap.pairs[frame] = (unsigned long long *)cell;
     }
-    const size_t probes_a_step = (size_t)request->probe_counts[0] + request->probe_counts[1];
+    const embed_word probes_a_step = (embed_word)request->probe_counts[0] + request->probe_counts[1];
     unsigned int written = 0u;
     for (unsigned int taken = 0u; (ok != 0) && (taken < request->earlier_level_count); taken += 1u)
     {
         ok = max_tree_overlap_step(&overlap, 0u, request->earlier_levels[taken], &request->steps[written],
                                    &request->probes[written * probes_a_step],
-                                   &request->links_present[(size_t)written * request->link_count]);
+                                   &request->links_present[(embed_word)written * request->link_count]);
         written += 1u;
     }
     for (unsigned int taken = 0u; (ok != 0) && (taken < request->later_level_count); taken += 1u)
     {
         ok = max_tree_overlap_step(&overlap, 1u, request->later_levels[taken], &request->steps[written],
                                    &request->probes[written * probes_a_step],
-                                   &request->links_present[(size_t)written * request->link_count]);
+                                   &request->links_present[(embed_word)written * request->link_count]);
         written += 1u;
     }
     tessera_job_cells_given(&cells);
@@ -371,7 +371,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     const unsigned int depth = request->depth;
     const unsigned int height = request->height;
     const unsigned int width = request->width;
-    const size_t voxels = (size_t)depth * height * width;
+    const embed_word voxels = (embed_word)depth * height * width;
     const unsigned int limb_count = (request->limbs != 0u) ? request->limbs : ENGINE_RESIDUAL_LIMBS;
     const int whole = (limb_count == ENGINE_RESIDUAL_LIMBS) ? 1 : 0;
     const int valid =
@@ -526,7 +526,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
         resident->host_chunks[chunk] = (unsigned int)bodies;
         bodies += (unsigned long long)here;
     }
-    ok = ok && max_tree_bodies_reserve((size_t)bodies, error);
+    ok = ok && max_tree_bodies_reserve((embed_word)bodies, error);
     // The kernels write the bodies into a temporary cell of the call, every byte 0 at the take. The call copies them
     // into the movable cell of the resident, and gives the cell back before it returns
     const unsigned long long body_bytes = (bodies + 1ULL) * sizeof(EngineBody);
@@ -616,7 +616,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
         max_tree_release_resident(resident);
         return MAX_TREE_ERROR;
     }
-    resident->last_bodies = (size_t)bodies;
+    resident->last_bodies = (embed_word)bodies;
     resident->top = top;
     resident->threshold = level_code;
     resident->last_depth = depth;
@@ -706,7 +706,7 @@ PLATFORM_DEVICE_KERNEL(max_tree_mark_kernel, const unsigned int *residual, unsig
             // a level stored in fewer limbs is above zero, and its limbs past `limb_count` are zeros
             for (unsigned int limb = 0u; limb < ENGINE_RESIDUAL_LIMBS; limb += 1u)
             {
-                body->level[limb] = (limb < limb_count) ? residual[((size_t)voxel * limb_count) + limb] : 0u;
+                body->level[limb] = (limb < limb_count) ? residual[((embed_word)voxel * limb_count) + limb] : 0u;
             }
             body_of[voxel] = body_at;
         }
@@ -799,8 +799,8 @@ PLATFORM_DEVICE_KERNEL(max_tree_code_values_kernel, const unsigned int *residual
     }
     for (unsigned int limb = 0u; limb < ENGINE_RESIDUAL_LIMBS; limb += 1u)
     {
-        values[((size_t)code[voxel] * ENGINE_RESIDUAL_LIMBS) + limb] =
-            residual[((size_t)voxel * ENGINE_RESIDUAL_LIMBS) + limb];
+        values[((embed_word)code[voxel] * ENGINE_RESIDUAL_LIMBS) + limb] =
+            residual[((embed_word)voxel * ENGINE_RESIDUAL_LIMBS) + limb];
     }
 }
 #endif
@@ -852,7 +852,7 @@ static void max_tree_release_resident(MaxTreeResident *resident)
     resident->retaining_frames = retaining;
 }
 
-static int max_tree_reserve(size_t voxels, EngineError *error)
+static int max_tree_reserve(embed_word voxels, EngineError *error)
 {
     MaxTreeResident *const resident = &s_max_tree_resident;
     if ((voxels != 0u) && (voxels <= resident->voxel_capacity))
@@ -865,8 +865,8 @@ static int max_tree_reserve(size_t voxels, EngineError *error)
     {
         return 0;
     }
-    const size_t chunks = (voxels + MAX_TREE_CHUNK - 1u) / MAX_TREE_CHUNK;
-    const size_t words = (voxels + 63u) / 64u;
+    const embed_word chunks = (voxels + MAX_TREE_CHUNK - 1u) / MAX_TREE_CHUNK;
+    const embed_word words = (voxels + 63u) / 64u;
     int ok = 1;
     // Each buffer is a persistent cell of the pool of the device that the call takes once. The max tree holds it across
     // calls of the same voxels or fewer. Explicit casts give the address of each pointer as the place of its cell
@@ -923,10 +923,10 @@ static unsigned long long max_tree_cell_bytes(unsigned long long bytes)
     return platform_cell_bytes(bytes);
 }
 
-extern "C" unsigned long long max_tree_objects_bytes(size_t voxels, size_t bodies)
+extern "C" unsigned long long max_tree_objects_bytes(embed_word voxels, embed_word bodies)
 {
-    const size_t chunks = (voxels + MAX_TREE_CHUNK - 1u) / MAX_TREE_CHUNK;
-    const size_t words = (voxels + 63u) / 64u;
+    const embed_word chunks = (voxels + MAX_TREE_CHUNK - 1u) / MAX_TREE_CHUNK;
+    const embed_word words = (voxels + 63u) / 64u;
     if (voxels == 0u)
     {
         return 0ULL;
@@ -953,12 +953,12 @@ extern "C" unsigned long long max_tree_objects_bytes(size_t voxels, size_t bodie
     return bytes;
 }
 
-extern "C" int max_tree_objects_reserve(size_t voxels, size_t bodies, EngineError *error)
+extern "C" int max_tree_objects_reserve(embed_word voxels, embed_word bodies, EngineError *error)
 {
     return max_tree_reserve(voxels, error) && max_tree_bodies_reserve(bodies, error);
 }
 
-static int max_tree_bodies_reserve(size_t bodies, EngineError *error)
+static int max_tree_bodies_reserve(embed_word bodies, EngineError *error)
 {
     MaxTreeResident *const resident = &s_max_tree_resident;
     if ((bodies + 1u) <= resident->body_capacity)
@@ -967,7 +967,7 @@ static int max_tree_bodies_reserve(size_t bodies, EngineError *error)
     }
     // The movable cell grows to `bodies` and one more. A grade writes every body again, and so the growth keeps no
     // byte of the cell
-    const size_t capacity = bodies + 1u;
+    const embed_word capacity = bodies + 1u;
     const int ok =
         MAX_TREE_CHECK(tessera_job_movable_grown(&resident->bodies, 0ULL,
                                                  (unsigned long long)capacity * sizeof(EngineBody), MAX_TREE_PLACE),
@@ -1087,7 +1087,7 @@ PLATFORM_DEVICE_KERNEL(max_tree_pack_bodies_kernel, const EngineBody *bodies, un
         return;
     }
     const EngineBody *const body = &bodies[at];
-    unsigned int *const magnitude = &magnitudes[(size_t)at * layout.limbs];
+    unsigned int *const magnitude = &magnitudes[(embed_word)at * layout.limbs];
     for (unsigned int limb = 0u; limb < layout.limbs; limb += 1u)
     {
         magnitude[limb] = 0u;
@@ -1261,7 +1261,7 @@ static int max_tree_slide_search(MaxTreeSlide *slide, unsigned int low, unsigned
 {
     EngineError *const error = slide->error;
     if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = low_partition, .other = high_partition,
-                   .bytes = (size_t)slide->probes * sizeof(unsigned int)) == 0)
+                   .bytes = (embed_word)slide->probes * sizeof(unsigned int)) == 0)
     {
         return 1;
     }
@@ -1275,16 +1275,16 @@ static int max_tree_slide_search(MaxTreeSlide *slide, unsigned int low, unsigned
         slide->steps[slide->step_count] = *low_step;
         if (slide->partitions != NULL)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &slide->partitions[(size_t)slide->step_count * slide->probes],
-                       .src = low_partition, .bytes = (size_t)slide->probes * sizeof(unsigned int));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &slide->partitions[(embed_word)slide->step_count * slide->probes],
+                       .src = low_partition, .bytes = (embed_word)slide->probes * sizeof(unsigned int));
         }
         slide->step_count += 1u;
         return 1;
     }
     const unsigned int middle = low + ((high - low) / 2u);
-    unsigned int *const middle_partition =
-        (unsigned int *)platform_cell_taken((unsigned long long)(((size_t)slide->probes + 1u) * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const middle_partition = (unsigned int *)platform_cell_taken(
+        (unsigned long long)(((embed_word)slide->probes + 1u) * sizeof(unsigned int)),
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     MaxTreeSlideStep middle_step;
     const int ok = MAX_TREE_CHECK(middle_partition != NULL, &middle_partition, error, ENGINE_ERROR_RESOURCE) &&
                    max_tree_slide_partition(slide, middle, middle_partition, &middle_step) &&
@@ -1329,7 +1329,7 @@ extern "C" long max_tree_slide(const MaxTreeSlideRequest *request)
     slide.step_capacity = request->step_capacity;
     slide.error = error;
     const unsigned long long voxels = (unsigned long long)resident->voxels;
-    const size_t probe_capacity = (size_t)request->probe_count + 1u;
+    const embed_word probe_capacity = (embed_word)request->probe_count + 1u;
     slide.raw = (unsigned int *)platform_cell_taken(probe_capacity * sizeof(unsigned int),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const low_partition =

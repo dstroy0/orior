@@ -458,7 +458,7 @@ static int entry_n5(const EntryJson *json, ZarrLayout *layout)
     return 1;
 }
 
-int entry_zarr_describe(const char *root, const char *member, ZarrLayout *layout, char *array_root, size_t capacity)
+int entry_zarr_describe(const char *root, const char *member, ZarrLayout *layout, char *array_root, embed_word capacity)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0);
     char path[ENTRY_PATH_CAPACITY];
@@ -555,7 +555,7 @@ typedef struct
     const char *root;
     const char *axes;
     char relative[ENTRY_PATH_CAPACITY];
-    size_t length;
+    embed_word length;
     EntryZarrStore *store;
     unsigned int count;
     int coded;
@@ -613,9 +613,9 @@ static void entry_zarr_array(EntryZarrWalk *walk)
     int channel_axis = -1;
     const char *const member = (walk->length != 0u) ? walk->relative : NULL;
     const int described = entry_zarr_describe(walk->root, member, &layout, array_root, sizeof(array_root));
-    const size_t stated = (walk->axes != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = walk->axes,
-                                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                                               : 0u;
+    const embed_word stated = (walk->axes != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = walk->axes,
+                                                                .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                                                   : 0u;
     const char *const axes = (walk->axes != NULL) ? walk->axes : layout.extent.axes;
     const int coded = described && ((walk->axes == NULL) || (stated == layout.extent.rank)) &&
                       entry_zarr_coded(&layout, axes, &channel_axis);
@@ -635,7 +635,7 @@ static void entry_zarr_array(EntryZarrWalk *walk)
     if (walk->ok && coded && (store->arrays != NULL))
     {
         const unsigned int at = walk->count;
-        char *const path = &store->paths[(size_t)at * ENTRY_PATH_CAPACITY];
+        char *const path = &store->paths[(embed_word)at * ENTRY_PATH_CAPACITY];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = walk->relative, .bytes = walk->length + 1u);
         for (unsigned int axis = 0u; axis < layout.extent.rank; axis += 1u)
         {
@@ -661,7 +661,7 @@ static void entry_zarr_child(void *context, const char *name, int folder)
     {
         return;
     }
-    const size_t length = walk->length;
+    const embed_word length = walk->length;
     VerbaLinea line = mmgr_line_over(&walk->relative[length], sizeof(walk->relative) - length);
     if (length != 0u)
     {
@@ -669,7 +669,7 @@ static void entry_zarr_child(void *context, const char *name, int folder)
     }
     mmgr_line_put(&line, name);
     const int formed = mmgr_line_ok(&line);
-    const size_t added = mmgr_line_finish(&line);
+    const embed_word added = mmgr_line_finish(&line);
     walk->ok = formed;
     if (formed)
     {
@@ -789,7 +789,7 @@ int entry_zarr_store(const char *root, const char *axes, EntryZarrStore *store, 
             count, sizeof(ZarrShardArray), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         store->layouts = (ZarrLayout *)platform_cell_cleared(count, sizeof(ZarrLayout), platform_place_g_program_owner,
                                                              PLATFORM_TIER_PERSISTENT);
-        store->paths = (char *)platform_cell_cleared((size_t)count * ENTRY_PATH_CAPACITY, sizeof(char),
+        store->paths = (char *)platform_cell_cleared((embed_word)count * ENTRY_PATH_CAPACITY, sizeof(char),
                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         ok = ENGINE_CHECK((store->arrays != NULL) && (store->layouts != NULL) && (store->paths != NULL), store, error,
                           ENGINE_ERROR_RESOURCE);

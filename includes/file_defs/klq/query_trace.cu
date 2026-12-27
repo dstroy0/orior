@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_trace.cu: the trace's flags read from their table, and a word of them written back by name
-#include "../../text/parsers/tree_folder.h"
 #include "../../platform/platform.h"
+#include "../../text/parsers/tree_folder.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
@@ -10,13 +10,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int query_trace_text_order(const char *left, const char *right, size_t cap)
+static inline int query_trace_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -26,13 +26,13 @@ static inline int query_trace_text_order(const char *left, const char *right, si
     return (int)(unsigned char)left[differs] - (int)(unsigned char)right[differs];
 }
 
-int query_trace_path(char *path, size_t bytes)
+int query_trace_path(char *path, embed_word bytes)
 {
     return tree_folder_from(__FILE__, 1u, "klq/query_trace.tsv", path, bytes);
 }
 
 // the `length` bytes at `cell` copied into `out`, `bytes` of it, terminated: 1 where they fit
-static int query_trace_copied(const char *cell, size_t length, char *out, size_t bytes)
+static int query_trace_copied(const char *cell, embed_word length, char *out, embed_word bytes)
 {
     VerbaLinea line = mmgr_line_over(out, bytes);
     (void)mmgr_line_put_n(&line, cell, length);
@@ -40,22 +40,22 @@ static int query_trace_copied(const char *cell, size_t length, char *out, size_t
 }
 
 // the place of `character` in the `length` bytes at `text`, or `length` where it is not there
-static size_t query_trace_find(const char *text, size_t length, char character)
+static embed_word query_trace_find(const char *text, embed_word length, char character)
 {
     const char *const found =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = (embed_u8)character);
     // a byte found lies inside the text, at or past its start
-    return ((found != NULL) && (found < (text + length))) ? (size_t)(found - text) : length;
+    return ((found != NULL) && (found < (text + length))) ? (embed_word)(found - text) : length;
 }
 
 // One line of the table, the `length` bytes at `line`, read onto the end of `trace`. 1, or 0 where it gives no flag
 // of one bit, one two names share, or a name or gloss past its bytes
-static int query_trace_line(const char *line, size_t length, unsigned long long *seen_bits, QueryTrace *trace)
+static int query_trace_line(const char *line, embed_word length, unsigned long long *seen_bits, QueryTrace *trace)
 {
-    const size_t name_at = query_trace_find(line, length, '\t');
-    const size_t name_length =
+    const embed_word name_at = query_trace_find(line, length, '\t');
+    const embed_word name_length =
         (name_at < length) ? query_trace_find(&line[name_at + 1u], length - name_at - 1u, '\t') : 0u;
-    const size_t gloss_at = name_at + 1u + name_length;
+    const embed_word gloss_at = name_at + 1u + name_length;
     char flag_text[32];
     QueryTraceFlag *const made = &trace->flags[(trace->count < QUERY_TRACE_FLAGS_MAX) ? trace->count : 0u];
     const int cut =
@@ -83,10 +83,10 @@ int query_trace_read(const char *path, QueryTrace *trace, VerbaLinea *error)
 {
     trace->count = 0u;
     unsigned long long size = 0ULL;
-    char *const cell = (platform_file_size(path, &size) != 0)
-                           ? (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner,
-                                                         PLATFORM_TIER_TEMPORARY)
-                           : NULL;
+    char *const cell =
+        (platform_file_size(path, &size) != 0)
+            ? (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     unsigned long long read = 0ULL;
     if ((cell == NULL) || (platform_file_read(path, cell, size, &read) == 0))
     {
@@ -98,14 +98,14 @@ int query_trace_read(const char *path, QueryTrace *trace, VerbaLinea *error)
     cell[read] = '\0';
     unsigned int number = 0u;
     unsigned long long seen_bits = 0ULL;
-    size_t at = 0u;
+    embed_word at = 0u;
     int ok = 1;
     while ((ok != 0) && (at < read))
     {
-        const size_t end = at + query_trace_find(&cell[at], (size_t)read - at, '\n');
+        const embed_word end = at + query_trace_find(&cell[at], (embed_word)read - at, '\n');
         number += 1u;
         // a line's carriage return before its newline is not of the line
-        const size_t length = ((end > at) && (cell[end - 1u] == '\r')) ? (end - at - 1u) : (end - at);
+        const embed_word length = ((end > at) && (cell[end - 1u] == '\r')) ? (end - at - 1u) : (end - at);
         const int skipped = (number == 1u) || (length == 0u) || (cell[at] == '#');
         ok = skipped || query_trace_line(&cell[at], length, &seen_bits, trace);
         at = end + 1u;

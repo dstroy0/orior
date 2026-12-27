@@ -32,7 +32,7 @@ static void notice_given(const NoticesCfg *args)
 static int sql_given(const CliDbPaneCfg *args)
 {
     VerbaLinea line = {s_sql, sizeof(s_sql), 0ULL};
-    mmgr_line_put_n(&line, args->statement, (size_t)args->size);
+    mmgr_line_put_n(&line, args->statement, (embed_word)args->size);
     (void)mmgr_line_finish(&line);
     return s_takes;
 }

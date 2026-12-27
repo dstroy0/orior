@@ -137,7 +137,7 @@ static int check_bounded(const char *body, unsigned long long low, unsigned long
                          unsigned long long case_bytes, unsigned long long record_bytes)
 {
     static MsqLine s_lines[CHECK_KERNEL_PLACES];
-    for (size_t at = 0u; at < CHECK_KERNEL_PLACES; at += 1u)
+    for (embed_word at = 0u; at < CHECK_KERNEL_PLACES; at += 1u)
     {
         s_lines[at].offset = (unsigned long long)at * 16ULL;
         s_lines[at].raw = (at == 4u) ? "@P0 EXIT ;" : s_kernel_text[at];
@@ -208,8 +208,8 @@ static void check_composed_question(const unsigned long long *words, const char 
     static unsigned long long s_code[(CHECK_KERNEL_PLACES + CHECK_COMPOSED_MOST) * 2u];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_code, .src = s_kernel_words, .bytes = sizeof(s_kernel_words));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_code[CHECK_KERNEL_PLACES * 2u], .src = words,
-               .bytes = (size_t)places * 16u);
-    for (size_t at = 0u; at < (CHECK_KERNEL_PLACES + places); at += 1u)
+               .bytes = (embed_word)places * 16u);
+    for (embed_word at = 0u; at < (CHECK_KERNEL_PLACES + places); at += 1u)
     {
         const char *const line = (at < CHECK_KERNEL_PLACES)    ? s_kernel_text[at]
                                  : (at == CHECK_KERNEL_PLACES) ? "NOP ;"
@@ -268,7 +268,7 @@ static int check_other(unsigned int place, unsigned int blocks)
 
 // The byte of the composed place that the cross refuses in a question of `blocks` and `composed` places, with 16 shared
 // bytes. The return is 0 where every composed place passes. The reason goes into `why` of `room` bytes
-static unsigned long long check_composed(unsigned int blocks, unsigned int composed, char *why, size_t room)
+static unsigned long long check_composed(unsigned int blocks, unsigned int composed, char *why, embed_word room)
 {
     MsqQuestion question;
     MsqListing listing;

@@ -26,7 +26,7 @@ unsigned int reddo2d_json_minimal_put(const Reddo2dJsonMinimalCfg *args);
 struct Reddo2dJsonMinimalCfg
 {
     const char *text;
-    size_t length;
+    embed_word length;
     PlatformText *text_out;
     unsigned int *line_out;
 };

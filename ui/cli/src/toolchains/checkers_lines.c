@@ -124,7 +124,7 @@ EMBED_INLINE void cli_code_get(const CheckersLinesCtx *args)
         // close as a count, which never runs back
         unsigned long long size =
             (code < close)
-                ? cellul.span_not(&(CatenaFinitaCfg){.src = code, .cap = (size_t)(close - code), .other = "(,"})
+                ? cellul.span_not(&(CatenaFinitaCfg){.src = code, .cap = (embed_word)(close - code), .other = "(,"})
                 : 0ULL;
         EMBED_CALL(cli_trim, CheckersLinesCtx, .read = args->read, .at = &code, .length = &size);
         args->finding->code = code;

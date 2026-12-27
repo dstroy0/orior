@@ -26,9 +26,9 @@
 typedef struct
 {
     unsigned int kind;
-    size_t bytes;
-    size_t name;
-    size_t line;
+    embed_word bytes;
+    embed_word name;
+    embed_word line;
     unsigned char *table;
     unsigned int *count;
     unsigned int room;
@@ -279,7 +279,7 @@ static int put_below(const SkeletonPut *put, const char *name, int puts)
     const Reddo2dSkeleton *const made = put->made;
     char front[REDDO2D_CHAIN_BYTES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = front, .src = name, .bytes = REDDO2D_CHAIN_BYTES);
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = front, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = front, .cap = REDDO2D_CHAIN_BYTES);
     if ((length + 2u) > REDDO2D_CHAIN_BYTES)
     {
         // no name has room for a dot and a link after this one
@@ -337,7 +337,7 @@ static int put_name_apart(const Reddo2dSkeleton *skeleton, const char *name)
         const char *const word = EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = at);
         // the dot lies inside the name
         apart = apart && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = dot + 1, .other = word,
-                                     .cap = REDDO2D_CHAIN_BYTES - 1u - (size_t)(dot - name));
+                                     .cap = REDDO2D_CHAIN_BYTES - 1u - (embed_word)(dot - name));
     }
     unsigned int cut = 0u;
     const unsigned int slot = skeleton_front(skeleton, name, REDDO2D_SKELETON_SLOT, &cut);
@@ -346,7 +346,8 @@ static int put_name_apart(const Reddo2dSkeleton *skeleton, const char *name)
         return apart;
     }
     const char *const rest = name + cut + 1u;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rest, .cap = REDDO2D_CHAIN_BYTES - cut - 1u);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rest, .cap = REDDO2D_CHAIN_BYTES - cut - 1u);
     for (unsigned int at = 0u; apart && (at < skeleton->count.attachments); at += 1u)
     {
         // `rest` ends inside its name, and thus `length` lies inside the name of an attachment
@@ -433,7 +434,7 @@ static void put_links_found(const SkeletonPut *put, unsigned int *ends_out)
 }
 
 // the records of `bytes` bytes at `table` from the place `end` to before `count`, moved by `added` places
-static void put_tail_moved(void *table, size_t bytes, unsigned int count, unsigned int end, unsigned int added)
+static void put_tail_moved(void *table, embed_word bytes, unsigned int count, unsigned int end, unsigned int added)
 {
     unsigned char *const records = (unsigned char *)table;
     // the sum wraps back where `added` stands for a count below 0
@@ -608,7 +609,7 @@ static int put_tables_found(const Reddo2dSkeletonCfg *args, SkeletonPut *put, un
 
 // Whether a record of the table that comes in again gives other values than the one that goes out. The `bytes` bytes of
 // the values lie at the place `value` of a record
-static int put_values_differ(const SkeletonPutTable *table, size_t value, size_t bytes)
+static int put_values_differ(const SkeletonPutTable *table, embed_word value, embed_word bytes)
 {
     int differ = 0;
     for (unsigned int at = 0u; !differ && (at < table->gone); at += 1u)
@@ -616,8 +617,8 @@ static int put_values_differ(const SkeletonPutTable *table, size_t value, size_t
         const unsigned int turned = table->turned[at];
         differ = (turned != REDDO2D_NONE) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg,
-                             .src = table->made + ((size_t)(turned - table->first) * table->bytes) + value,
-                             .other = table->table + ((size_t)(table->first + at) * table->bytes) + value,
+                             .src = table->made + ((embed_word)(turned - table->first) * table->bytes) + value,
+                             .other = table->table + ((embed_word)(table->first + at) * table->bytes) + value,
                              .bytes = bytes) != 0);
     }
     return differ;
@@ -745,11 +746,11 @@ static unsigned int put_run(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *mad
     put_tables_begun(put.tables, skeleton, made);
     // The names after the run come first in the cell, and then the names that the run loses. Then come a place for each
     // line that goes out, and a byte for each line that comes in. The lines of a text under REDDO2D_FILE_BYTES are far
-    // inside a size_t
-    const size_t names_room = (size_t)skeleton->count.names + lines_come + 1u;
-    const size_t names_bytes = (names_room + args->lines_count) * sizeof(Reddo2dNameKey);
+    // inside an embed_word
+    const embed_word names_room = (embed_word)skeleton->count.names + lines_come + 1u;
+    const embed_word names_bytes = (names_room + args->lines_count) * sizeof(Reddo2dNameKey);
     Reddo2dNameKey *const names = g_platform_guard->temporary_buf_alloc(
-        names_bytes + (((size_t)args->lines_count + 1u) * sizeof(unsigned int)) + lines_come + 1u, args->owner);
+        names_bytes + (((embed_word)args->lines_count + 1u) * sizeof(unsigned int)) + lines_come + 1u, args->owner);
     if (names == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -757,7 +758,7 @@ static unsigned int put_run(const Reddo2dSkeletonCfg *args, Reddo2dSkeleton *mad
     Reddo2dNameKey *const lost = names + names_room;
     unsigned int *const turned = (unsigned int *)(void *)(lost + args->lines_count);
     unsigned char *const again = (unsigned char *)(turned + args->lines_count + 1u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = again, .val = 0, .bytes = (size_t)lines_come + 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = again, .val = 0, .bytes = (embed_word)lines_come + 1u);
     unsigned int count = 0u;
     unsigned int lost_count = 0u;
     unsigned int links[2] = {0u, 0u};
@@ -832,9 +833,9 @@ unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args)
     {
         return answer;
     }
-    // the room that a count of these tables gives is at the most the lines of the run, far inside a size_t
+    // the room that a count of these tables gives is at the most the lines of the run, far inside an embed_word
     void *const cell = g_platform_guard->temporary_buf_alloc(
-        (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), args->owner);
+        (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), args->owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;

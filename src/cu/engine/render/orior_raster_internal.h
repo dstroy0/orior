@@ -44,22 +44,23 @@ typedef struct
     embed_u64 total;
 } OriorRasterCensus;
 
-void raster_census(OriorRasterCensus *census, const embed_u8 *corpus, size_t corpus_len);
+void raster_census(OriorRasterCensus *census, const embed_u8 *corpus, embed_word corpus_len);
 
 // `value` reduced into `values[cell]` by `reduce`, the cell's first arrival marked in `filled`
-void raster_reduce(embed_u8 *values, embed_u8 *filled, size_t cell, embed_u8 value, OriorRasterReduce reduce);
+void raster_reduce(embed_u8 *values, embed_u8 *filled, embed_word cell, embed_u8 value, OriorRasterReduce reduce);
 
 embed_u8 orior_raster_sample(const OriorRasterConfig *config, const embed_u8 *corpus, const embed_u8 *needle,
-                             size_t needle_len, const OriorRasterProbe *probes, size_t probe_count, size_t at,
-                             const embed_u64 *occurrences, embed_u64 total);
+                             embed_word needle_len, const OriorRasterProbe *probes, embed_word probe_count,
+                             embed_word at, const embed_u64 *occurrences, embed_u64 total);
 
 const char *orior_raster_channel_name(OriorRasterChannel channel);
 #if (!defined(ORIOR_RASTER_HAVE_CUDA) || !ORIOR_RASTER_HAVE_CUDA)
 
 int orior_raster_device_available(void);
 
-int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus, size_t corpus_len,
-                        const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count);
+int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus,
+                        embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                        const OriorRasterProbe *probes, embed_word probe_count);
 #endif
 
 #endif

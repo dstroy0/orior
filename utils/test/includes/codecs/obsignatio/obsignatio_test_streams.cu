@@ -71,11 +71,11 @@ void test_lanes_reference(TestResults *results)
         const unsigned long long nodes = obsignatio_lanes_nodes(extent);
         const unsigned long long node_bytes = nodes * OBSIGNATIO_SIGNUM_BYTES;
         unsigned char *const lane_bytes = (unsigned char *)platform_cell_taken(
-            (size_t)bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            (embed_word)bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned char *const host = (unsigned char *)platform_cell_taken(
-            (size_t)node_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            (embed_word)node_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned char *const device = (unsigned char *)platform_cell_taken(
-            (size_t)node_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            (embed_word)node_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned short *device_lanes = NULL;
         unsigned char *device_nodes = NULL;
         int ready = (lane_bytes != NULL) && (host != NULL) && (device != NULL) && (nodes != 0ULL);
@@ -84,17 +84,17 @@ void test_lanes_reference(TestResults *results)
             // a byte index taken modulo 251 lies below 256
             lane_bytes[byte] = (unsigned char)(byte % TEST_PATTERN_PERIOD);
         }
-        ready =
-            ready &&
-            (platform_device_room_taken((size_t)bytes, platform_place_g_program_owner, 1, (void **)&device_lanes)) &&
-            (platform_device_room_taken((size_t)node_bytes, platform_place_g_program_owner, 1,
-                                        (void **)&device_nodes)) &&
-            (platform_device_crossed_into(device_lanes, lane_bytes, (size_t)bytes)) &&
-            (test_lanes_device(device_lanes, extent, device_nodes) == 0L) &&
-            (platform_device_crossed_out(device, device_nodes, (size_t)node_bytes)) &&
-            test_lanes_host(lane_bytes, extent, host);
+        ready = ready &&
+                (platform_device_room_taken((embed_word)bytes, platform_place_g_program_owner, 1,
+                                            (void **)&device_lanes)) &&
+                (platform_device_room_taken((embed_word)node_bytes, platform_place_g_program_owner, 1,
+                                            (void **)&device_nodes)) &&
+                (platform_device_crossed_into(device_lanes, lane_bytes, (embed_word)bytes)) &&
+                (test_lanes_device(device_lanes, extent, device_nodes) == 0L) &&
+                (platform_device_crossed_out(device, device_nodes, (embed_word)node_bytes)) &&
+                test_lanes_host(lane_bytes, extent, host);
         test_count(results, ready && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host, .other = device,
-                                                 .bytes = (size_t)node_bytes) == 0));
+                                                 .bytes = (embed_word)node_bytes) == 0));
         platform_device_given(device_nodes, platform_place_g_program_owner);
         platform_device_given(device_lanes, platform_place_g_program_owner);
         platform_cell_released(device, platform_place_g_program_owner);
@@ -110,9 +110,9 @@ void test_lanes_locality(TestResults *results)
     const unsigned long long rows = extent[0] * extent[1] * extent[2];
     const unsigned long long planes = extent[0] * extent[1];
     const unsigned long long nodes = obsignatio_lanes_nodes(extent);
-    const size_t node_bytes = (size_t)(nodes * OBSIGNATIO_SIGNUM_BYTES);
+    const embed_word node_bytes = (embed_word)(nodes * OBSIGNATIO_SIGNUM_BYTES);
     unsigned short *const host_lanes = (unsigned short *)platform_cell_taken(
-        (size_t)lanes * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)lanes * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const base =
         (unsigned char *)platform_cell_taken(node_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const flipped =
@@ -126,10 +126,10 @@ void test_lanes_locality(TestResults *results)
         host_lanes[lane] = (unsigned short)((lane * TEST_PATTERN_PERIOD) % 65536ULL);
     }
     ready = ready &&
-            (platform_device_room_taken((size_t)lanes * sizeof(unsigned short), platform_place_g_program_owner, 1,
+            (platform_device_room_taken((embed_word)lanes * sizeof(unsigned short), platform_place_g_program_owner, 1,
                                         (void **)&device_lanes)) &&
             (platform_device_room_taken(node_bytes, platform_place_g_program_owner, 1, (void **)&device_nodes)) &&
-            (platform_device_crossed_into(device_lanes, host_lanes, (size_t)lanes * sizeof(unsigned short))) &&
+            (platform_device_crossed_into(device_lanes, host_lanes, (embed_word)lanes * sizeof(unsigned short))) &&
             (test_lanes_device(device_lanes, extent, device_nodes) == 0L) &&
             (platform_device_crossed_out(base, device_nodes, node_bytes));
     for (unsigned long long lane = 0ULL; lane < lanes; lane += 1ULL)
@@ -247,10 +247,10 @@ static int test_bit_stream_make(TestBitStream *stream)
     stream->limb_count = (end + 31ULL) / 32ULL;
     // The limbs and the offsets last past this call until test_bit_stream_release. No call below the caller holds
     // that life: the persistent tier
-    stream->limbs = (unsigned int *)platform_cell_cleared((size_t)stream->limb_count, sizeof(unsigned int),
+    stream->limbs = (unsigned int *)platform_cell_cleared((embed_word)stream->limb_count, sizeof(unsigned int),
                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     stream->offsets =
-        (unsigned long long *)platform_cell_cleared((size_t)stream->messages, sizeof(unsigned long long),
+        (unsigned long long *)platform_cell_cleared((embed_word)stream->messages, sizeof(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if ((stream->limbs == NULL) || (stream->offsets == NULL))
     {
@@ -281,7 +281,7 @@ static int test_bits_host(const TestBitStream *stream, const unsigned char *key,
         const unsigned long long length = end - stream->offsets[message];
         const unsigned long long count = TEST_LENGTH_BYTES + ((length + 7ULL) / 8ULL);
         unsigned char *const bytes = (unsigned char *)platform_cell_cleared(
-            (size_t)count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            (embed_word)count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (bytes == NULL)
         {
             return 0;
@@ -323,16 +323,16 @@ static long test_bits_device(const unsigned int *device_limbs, const unsigned lo
 static int test_bit_device_place(const TestBitStream *stream, TestBitDevice *device)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
-    return (platform_device_room_taken((size_t)stream->limb_count * sizeof(unsigned int),
+    return (platform_device_room_taken((embed_word)stream->limb_count * sizeof(unsigned int),
                                        platform_place_g_program_owner, 1, (void **)&device->limbs)) &&
-           (platform_device_room_taken((size_t)stream->messages * sizeof(unsigned long long),
+           (platform_device_room_taken((embed_word)stream->messages * sizeof(unsigned long long),
                                        platform_place_g_program_owner, 1, (void **)&device->offsets)) &&
-           (platform_device_room_taken((size_t)stream->messages * OBSIGNATIO_SIGNUM_BYTES,
+           (platform_device_room_taken((embed_word)stream->messages * OBSIGNATIO_SIGNUM_BYTES,
                                        platform_place_g_program_owner, 1, (void **)&device->signa)) &&
            (platform_device_crossed_into(device->limbs, stream->limbs,
-                                         (size_t)stream->limb_count * sizeof(unsigned int))) &&
+                                         (embed_word)stream->limb_count * sizeof(unsigned int))) &&
            (platform_device_crossed_into(device->offsets, stream->offsets,
-                                         (size_t)stream->messages * sizeof(unsigned long long)));
+                                         (embed_word)stream->messages * sizeof(unsigned long long)));
 }
 
 static void test_bit_device_release(TestBitDevice *device)
@@ -348,15 +348,15 @@ void test_bits_reference(const TestVectors *vectors, TestResults *results)
     TestBitStream stream;
     TestBitDevice device;
     int ready = test_bit_stream_make(&stream) && test_bit_device_place(&stream, &device);
-    const size_t signa_bytes = (size_t)(stream.messages * OBSIGNATIO_SIGNUM_BYTES);
+    const embed_word signa_bytes = (embed_word)(stream.messages * OBSIGNATIO_SIGNUM_BYTES);
     unsigned char *const host =
-        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY)
-              : NULL;
+        ready
+            ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     unsigned char *const read =
-        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY)
-              : NULL;
+        ready
+            ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     ready = ready && (host != NULL) && (read != NULL);
     const unsigned int modes[2] = {OBSIGNATIO_MODE_HASH, OBSIGNATIO_MODE_KEYED};
     for (unsigned int mode = 0u; mode < 2u; mode += 1u)
@@ -385,15 +385,15 @@ void test_bits_locality(TestResults *results)
     TestBitStream stream;
     TestBitDevice device;
     int ready = test_bit_stream_make(&stream) && test_bit_device_place(&stream, &device);
-    const size_t signa_bytes = (size_t)(stream.messages * OBSIGNATIO_SIGNUM_BYTES);
+    const embed_word signa_bytes = (embed_word)(stream.messages * OBSIGNATIO_SIGNUM_BYTES);
     unsigned char *const base =
-        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY)
-              : NULL;
+        ready
+            ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     unsigned char *const flipped =
-        ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY)
-              : NULL;
+        ready
+            ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     ready = ready && (base != NULL) && (flipped != NULL) &&
             (test_bits_device(device.limbs, device.offsets, &stream, NULL, OBSIGNATIO_MODE_HASH, device.signa) == 0L) &&
             (platform_device_crossed_out(base, device.signa, signa_bytes));
@@ -437,18 +437,18 @@ void test_bits_closed(const TestVectors *vectors, TestResults *results)
         test_bit_stream_release(&stream);
         return;
     }
-    const size_t signa_bytes = (size_t)(stream.messages * OBSIGNATIO_SIGNUM_BYTES);
+    const embed_word signa_bytes = (embed_word)(stream.messages * OBSIGNATIO_SIGNUM_BYTES);
     unsigned char *const before =
-        placed ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
-                                                      PLATFORM_TIER_TEMPORARY)
-               : NULL;
+        placed
+            ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     unsigned char *const after =
-        placed ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner,
-                                                      PLATFORM_TIER_TEMPORARY)
-               : NULL;
+        placed
+            ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     unsigned long long *device_backward = NULL;
     unsigned long long *const backward =
-        placed ? (unsigned long long *)platform_cell_taken((size_t)stream.messages * sizeof(unsigned long long),
+        placed ? (unsigned long long *)platform_cell_taken((embed_word)stream.messages * sizeof(unsigned long long),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                : NULL;
     int ready = placed && (before != NULL) && (after != NULL) && (backward != NULL);
@@ -456,13 +456,13 @@ void test_bits_closed(const TestVectors *vectors, TestResults *results)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = before, .bytes = signa_bytes, .val = 0xA5);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = backward, .src = stream.offsets,
-                   .bytes = (size_t)stream.messages * sizeof(unsigned long long));
+                   .bytes = (embed_word)stream.messages * sizeof(unsigned long long));
         backward[2] = backward[3] + 1ULL;
         ready = (platform_device_crossed_into(device.signa, before, signa_bytes)) &&
-                (platform_device_room_taken((size_t)stream.messages * sizeof(unsigned long long),
+                (platform_device_room_taken((embed_word)stream.messages * sizeof(unsigned long long),
                                             platform_place_g_program_owner, 1, (void **)&device_backward)) &&
                 (platform_device_crossed_into(device_backward, backward,
-                                              (size_t)stream.messages * sizeof(unsigned long long)));
+                                              (embed_word)stream.messages * sizeof(unsigned long long)));
     }
     EngineError error;
     const ObsignatioBitsRequest cases[] = {

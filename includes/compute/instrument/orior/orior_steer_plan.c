@@ -5,10 +5,10 @@
 #include "orior_internal.h"
 
 /** @brief Shared entry the two planners differ only in their candidate set. */
-static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpus, size_t corpus_len,
-                            const embed_u8 *needle, size_t needle_len, embed_u8 *survivors, size_t survivors_length,
-                            size_t sample_stride, int spawning, int force_full_depth, const OriorField *any, int resume,
-                            unsigned int place)
+static embed_word steer_descend(embed_word *offsets, embed_word count, const embed_u8 *corpus, embed_word corpus_len,
+                                const embed_u8 *needle, embed_word needle_len, embed_u8 *survivors,
+                                embed_word survivors_length, embed_word sample_stride, int spawning,
+                                int force_full_depth, const OriorField *any, int resume, unsigned int place)
 {
     // A field of any symbol type supplies its own extents and its own validity, and the byte
     // pointers go unread. The call checks it on its own, and does not cast the field into the byte
@@ -33,7 +33,7 @@ static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpu
         return 0u;
     }
 
-    const size_t alignments = (corpus_len - needle_len) + 1u;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
     if (survivors_length < alignments)
     {
         // FAILS CLOSED. The kernel allocates nothing. A buffer that does not reach the alignment
@@ -41,7 +41,7 @@ static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpu
         return 0u;
     }
 
-    const size_t stride = (sample_stride == 0u) ? 1u : sample_stride;
+    const embed_word stride = (sample_stride == 0u) ? 1u : sample_stride;
 
     // Every alignment starts truthy, and a probe can only take one down. That direction makes the
     // descent safe to stop at any level: the set shrinks and never grows back.
@@ -58,14 +58,14 @@ static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpu
     // found.
     if (resume == 0)
     {
-        for (size_t at = 0u; at < alignments; at += 1u)
+        for (embed_word at = 0u; at < alignments; at += 1u)
         {
             survivors[at] = 1u;
         }
     }
 
-    size_t chosen[ORIOR_STEER_ANCHORS];
-    size_t placed = 0u;
+    embed_word chosen[ORIOR_STEER_ANCHORS];
+    embed_word placed = 0u;
 
     // THE BOUNDED DESCENT. One coarm for each level, at max `count` levels, which the guard above
     // bounds at or under ORIOR_STEER_ANCHORS. The corpus picks the offset of a level. Through the
@@ -77,21 +77,21 @@ static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpu
     int going = 1;
     while (going && (placed < count))
     {
-        size_t best_offset = 0u;
-        size_t best_located = (size_t)-1;
+        embed_word best_offset = 0u;
+        embed_word best_located = (embed_word)-1;
         int found = 0;
 
-        const size_t candidates = spawning ? needle_len : count;
-        for (size_t which = 0u; which < candidates; which += 1u)
+        const embed_word candidates = spawning ? needle_len : count;
+        for (embed_word which = 0u; which < candidates; which += 1u)
         {
-            const size_t offset = spawning ? which : offsets[which];
+            const embed_word offset = spawning ? which : offsets[which];
             if (offset >= needle_len)
             {
                 continue;
             }
 
             int already = 0;
-            for (size_t seen = 0u; seen < placed; seen += 1u)
+            for (embed_word seen = 0u; seen < placed; seen += 1u)
             {
                 if (chosen[seen] == offset)
                 {
@@ -104,7 +104,7 @@ static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpu
                 continue;
             }
 
-            const size_t located =
+            const embed_word located =
                 steer_truthy_after(corpus, corpus_len, needle, needle_len, survivors, offset, stride, any, place);
             // Strictly fewer survivors wins. A tie retains the earlier candidate, and
             // the descent is therefore deterministic on identical input.
@@ -144,14 +144,14 @@ static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpu
         steer_make_falsy(corpus, corpus_len, needle, needle_len, survivors, best_offset, any);
     }
 
-    for (size_t index = 0u; index < placed; index += 1u)
+    for (embed_word index = 0u; index < placed; index += 1u)
     {
         offsets[index] = chosen[index];
     }
     return placed;
 }
 
-size_t orior_steer_plan_recursive(const OriorSteerDescent *args)
+embed_word orior_steer_plan_recursive(const OriorSteerDescent *args)
 {
     if (args == NULL)
     {
@@ -167,7 +167,7 @@ size_t orior_steer_plan_recursive(const OriorSteerDescent *args)
                          args->any, args->resume, args->place);
 }
 
-size_t orior_steer_spawn_coarms(const OriorSteerDescent *args)
+embed_word orior_steer_spawn_coarms(const OriorSteerDescent *args)
 {
     if (args == NULL)
     {
@@ -180,7 +180,7 @@ size_t orior_steer_spawn_coarms(const OriorSteerDescent *args)
                          args->any, args->resume, args->place);
 }
 
-int orior_steer_probe_fits(const OriorProbe *probe, size_t needle_len)
+int orior_steer_probe_fits(const OriorProbe *probe, embed_word needle_len)
 {
     if ((probe == NULL) || (probe->length == 0u) || (needle_len == 0u))
     {
@@ -203,17 +203,17 @@ int orior_steer_probe_fits(const OriorProbe *probe, size_t needle_len)
 
     // The last position is `origin + step*(length-1)`. The call forms it by division against the
     // capacity that stays, which gives an error on a step and length whose product would wrap
-    // size_t. Else it would wrap into a position that passes a bounds test.
-    const size_t range = needle_len - 1u - probe->origin;
+    // embed_word. Else it would wrap into a position that passes a bounds test.
+    const embed_word range = needle_len - 1u - probe->origin;
     return ((probe->length - 1u) <= (range / probe->step)) ? 1 : 0;
 }
 
 /** @brief Whether one alignment agrees with the needle at every position a probe reads. */
-static int steer_probe_agrees(const embed_u8 *corpus, const embed_u8 *needle, const OriorProbe *probe, size_t at)
+static int steer_probe_agrees(const embed_u8 *corpus, const embed_u8 *needle, const OriorProbe *probe, embed_word at)
 {
-    for (size_t step = 0u; step < probe->length; step += 1u)
+    for (embed_word step = 0u; step < probe->length; step += 1u)
     {
-        const size_t offset = probe->origin + (step * probe->step);
+        const embed_word offset = probe->origin + (step * probe->step);
         if (corpus[at + offset] != needle[offset])
         {
             return 0;
@@ -223,13 +223,14 @@ static int steer_probe_agrees(const embed_u8 *corpus, const embed_u8 *needle, co
 }
 
 /** @brief Truthy alignments that stay if the call places `probe`, in the sampled population. */
-size_t steer_truthy_after_probe(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                                const embed_u8 *alive, const OriorProbe *probe, size_t stride)
+embed_word steer_truthy_after_probe(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                                    embed_word needle_len, const embed_u8 *alive, const OriorProbe *probe,
+                                    embed_word stride)
 {
-    const size_t alignments = (corpus_len - needle_len) + 1u;
-    size_t located = 0u;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
+    embed_word located = 0u;
 
-    for (size_t at = 0u; at < alignments; at += stride)
+    for (embed_word at = 0u; at < alignments; at += stride)
     {
         if (alive[at] == 0u)
         {
@@ -244,12 +245,12 @@ size_t steer_truthy_after_probe(const embed_u8 *corpus, size_t corpus_len, const
 }
 
 /** @brief Turns falsy every alignment a probe rejects, over the whole population. */
-void steer_make_falsy_probe(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                            embed_u8 *alive, const OriorProbe *probe)
+void steer_make_falsy_probe(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                            embed_word needle_len, embed_u8 *alive, const OriorProbe *probe)
 {
-    const size_t alignments = (corpus_len - needle_len) + 1u;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
 
-    for (size_t at = 0u; at < alignments; at += 1u)
+    for (embed_word at = 0u; at < alignments; at += 1u)
     {
         if (alive[at] == 0u)
         {

@@ -784,8 +784,8 @@ typedef struct
 // the base name `name` ends in `.extension`
 EMBED_INLINE int query_extension_is(const ToolsCtx *args)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
-    const size_t required = cellul.len(&(CatenaFinitaCfg){.src = args->extension, .cap = POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
+    const embed_word required = cellul.len(&(CatenaFinitaCfg){.src = args->extension, .cap = POOL_BYTES});
     return (length > (required + 1u)) && (args->name[length - required - 1u] == '.') &&
            cellul.eq(&(CatenaFinitaCfg){
                .src = args->name + length - required, .other = args->extension, .cap = required + 1u});
@@ -796,7 +796,7 @@ EMBED_INLINE int query_path_after(const ToolsCtx *args)
 {
     const char *other = args->other;
     // through `one`'s terminator: a path that begins the other ends first, and its terminator orders it first
-    const size_t bytes = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = QUERY_PATH_MAX_LEN}) + 1u;
+    const embed_word bytes = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = QUERY_PATH_MAX_LEN}) + 1u;
     return memor.cmp(&(MemoriaCfg){.src = args->one, .other = other, .bytes = bytes}) > 0;
 }
 
@@ -832,7 +832,7 @@ static void query_source_walk(const EachNameIsFolderCfg *args)
         memor.cpy(&(MemoriaCfg){.dst = saved_path, .src = found->path[found->count], .bytes = QUERY_PATH_MAX_LEN});
         memor.move_up(&(MemoriaCfg){.dst = found->path[at + 1u],
                                     .src = found->path[at],
-                                    .bytes = (size_t)(found->count - at) * QUERY_PATH_MAX_LEN});
+                                    .bytes = (embed_word)(found->count - at) * QUERY_PATH_MAX_LEN});
         memor.cpy(&(MemoriaCfg){.dst = found->path[at], .src = saved_path, .bytes = QUERY_PATH_MAX_LEN});
     }
     found->count += 1u;
@@ -1074,7 +1074,7 @@ EMBED_INLINE unsigned long long query_depends_target_end(const ToolsCtx *args)
     while (at < size)
     {
         const char *const colon =
-            (const char *)memor.chr(&(MemoriaCfg){.src = text + at, .val = ':', .bytes = (size_t)(size - at)});
+            (const char *)memor.chr(&(MemoriaCfg){.src = text + at, .val = ':', .bytes = (embed_word)(size - at)});
         if (colon == NULL)
         {
             return size;
@@ -1117,14 +1117,15 @@ static int query_depends_newest(const QueryToolsObjectNewestCtx *args)
     }
     while (whole && (at < size))
     {
-        at += cellul.span(&(CatenaFinitaCfg){.src = text + at, .cap = (size_t)(size - at), .other = s_depends_space});
+        at +=
+            cellul.span(&(CatenaFinitaCfg){.src = text + at, .cap = (embed_word)(size - at), .other = s_depends_space});
         // one word of the file put whole into `path`: its pieces, with each escaped space and separator between them
         VerbaLinea word = {path, sizeof(path), 0ULL};
         int ended = 0;
         while (!ended && (at < size))
         {
-            const size_t piece = cellul.span_not(
-                &(CatenaFinitaCfg){.src = text + at, .cap = (size_t)(size - at), .other = s_depends_piece_end});
+            const embed_word piece = cellul.span_not(
+                &(CatenaFinitaCfg){.src = text + at, .cap = (embed_word)(size - at), .other = s_depends_piece_end});
             mmgr_line_put_n(&word, text + at, piece);
             at += piece;
             ended = (at == size) || (text[at] != '\\');
@@ -1237,7 +1238,7 @@ int query_tool_build(const QueryNameCapacityCtx *args)
 // separators made `_`. Thus two sources of one base name in two folders stay apart
 static void query_object_get(const QueryToolsRootObjectsCtx *args)
 {
-    const size_t root_length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = QUERY_PATH_MAX_LEN});
+    const embed_word root_length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = QUERY_PATH_MAX_LEN});
     const char *under =
         (cellul.starts(&(CatenaFinitaCfg){.src = args->source_text, .other = args->root, .cap = QUERY_PATH_MAX_LEN}) &&
          (args->source_text[root_length] == '/'))
@@ -1616,7 +1617,7 @@ EMBED_INLINE void query_device_arch(const ToolsBuildCtx *args)
         if (known)
         {
             // Explicit cast takes the length of the major, a few digits before the dot
-            mmgr_line_put_max(&arch, output.out, (size_t)(dot - output.out));
+            mmgr_line_put_max(&arch, output.out, (embed_word)(dot - output.out));
             mmgr_line_ch(&arch, dot[1]);
         }
         g_platform_guard->buf_release(output.out, g_query_owner);
@@ -1636,13 +1637,14 @@ EMBED_INLINE void query_device_arch(const ToolsBuildCtx *args)
 // <stem>.sm_<arch>.cubin, the stem the path past the extension of the file name, as exact_types_split_link names it
 EMBED_INLINE void query_device_cubin(const ToolsBuildCtx *args)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->binary, .cap = QUERY_PATH_MAX_LEN});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->binary, .cap = QUERY_PATH_MAX_LEN});
     const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = args->binary, .cap = length, .byte = '/'});
     const char *const back = cellul.chr_last(&(CatenaFinitaCfg){.src = args->binary, .cap = length, .byte = '\\'});
     const char *const folder = (back > slash) ? back : slash;
     const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = args->binary, .cap = length, .byte = '.'});
     // Explicit cast takes the place of the extension, past the folder, as the end of the stem
-    const size_t stem = ((dot != NULL) && ((folder == NULL) || (dot > folder))) ? (size_t)(dot - args->binary) : length;
+    const embed_word stem =
+        ((dot != NULL) && ((folder == NULL) || (dot > folder))) ? (embed_word)(dot - args->binary) : length;
     VerbaLinea line = mmgr_line_over(args->cubin, QUERY_PATH_MAX_LEN);
     mmgr_line_put_max(&line, args->binary, stem);
     mmgr_line_put(&line, ".sm_");
@@ -1763,7 +1765,7 @@ EMBED_INLINE int query_device_built(const ToolsBuildCtx *args)
             if (list != 0u)
             {
                 // the device object of the source: its host object's name, its `.o` taken for the architecture's
-                const size_t length = cellul.len(&(CatenaFinitaCfg){.src = object, .cap = QUERY_PATH_MAX_LEN});
+                const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = object, .cap = QUERY_PATH_MAX_LEN});
                 VerbaLinea device = mmgr_line_over(object + length - 2u, QUERY_PATH_MAX_LEN - (length - 2u));
                 mmgr_line_put(&device, ".sm_");
                 mmgr_line_put(&device, s_arch);

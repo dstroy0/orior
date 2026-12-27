@@ -142,8 +142,8 @@ PLATFORM_DEVICE_KERNEL(cycle_sort_identity_kernel, unsigned int *order, unsigned
 }
 #endif
 
-// The digit of pass `pass` of the radix sort for a lane. The passes below `field_passes` read the bits of the field four
-// at a time from its lowest. The rest read the run number of the lane the same way
+// The digit of pass `pass` of the radix sort for a lane. The passes below `field_passes` read the bits of the field
+// four at a time from its lowest. The rest read the run number of the lane the same way
 #if defined(__CUDACC__)
 __device__ static unsigned int cycle_sort_digit(const unsigned int *records, unsigned int lane,
                                                 unsigned long long group, unsigned int out_limbs, unsigned int offset,
@@ -272,8 +272,8 @@ static unsigned int cycle_sort_bit_length(unsigned long long value)
 }
 
 // The radix sort. It starts from the lanes in order, with one stable pass for each digit. The digits of the field come
-// first from its lowest, then the digits of the run number. The last pass thus groups the runs. Each run keeps the order
-// of the field and, under it, the order of the lanes
+// first from its lowest, then the digits of the run number. The last pass thus groups the runs. Each run keeps the
+// order of the field and, under it, the order of the lanes
 static int cycle_sort_radix(const CycleRecordSortRequest *request, EngineError *error)
 {
     const unsigned long long count = request->count;
@@ -391,8 +391,8 @@ extern "C" long cycle_record_sort(const CycleRecordSortRequest *request)
                                                                 : CYCLE_SORT_NETWORK_THREADS);
         const unsigned int blocks = (unsigned int)((runs < CYCLE_RECORD_BLOCKS_MAX) ? runs : CYCLE_RECORD_BLOCKS_MAX);
         // the width is at max the shared memory's words, an unsigned int
-        PLATFORM_DEVICE_LAUNCH(cycle_sort_network_kernel, blocks, threads, (size_t)shared_bytes, request->records, runs,
-                               request->group, request->out_limbs, request->offset, request->bits, limbs,
+        PLATFORM_DEVICE_LAUNCH(cycle_sort_network_kernel, blocks, threads, (embed_word)shared_bytes, request->records,
+                               runs, request->group, request->out_limbs, request->offset, request->bits, limbs,
                                (unsigned int)width, request->order);
         ok = CYCLE_STATUS_CHECK(!platform_device_waited(), request->order, error);
     }

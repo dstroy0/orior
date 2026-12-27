@@ -19,13 +19,13 @@
 #define RESOLVER_WAIT_MILLISECONDS 2000
 
 // The 4 bytes of a dotted address `text` of `length` bytes, in the order of the network: 1, or 0 where it is none
-static int resolver_dotted(const char *text, size_t length, embed_u32 *address)
+static int resolver_dotted(const char *text, embed_word length, embed_u32 *address)
 {
     embed_u32 value = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     for (unsigned int part = 0u; part < 4u; part += 1u)
     {
-        const size_t digits =
+        const embed_word digits =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = length - at, .other = "0123456789");
         if ((digits == 0u) || (digits > 3u))
         {
@@ -63,20 +63,20 @@ static int resolver_dotted(const char *text, size_t length, embed_u32 *address)
 }
 
 // the bytes of the file at `path` into `bytes` of RESOLVER_FILE_BYTES, terminated: their count, or 0
-static size_t resolver_file_read(const char *path, char *bytes)
+static embed_word resolver_file_read(const char *path, char *bytes)
 {
     const int descriptor = kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     if (descriptor < 0)
     {
         return 0u;
     }
-    size_t held = 0u;
+    embed_word held = 0u;
     kernel_ssize read = 1;
     while ((read > 0) && (held < (RESOLVER_FILE_BYTES - 1u)))
     {
         read = kernel_read(descriptor, bytes + held, RESOLVER_FILE_BYTES - 1u - held);
         // Explicit cast takes the count of the bytes read, which the room bounds
-        held += (read > 0) ? (size_t)read : 0u;
+        held += (read > 0) ? (embed_word)read : 0u;
     }
     (void)kernel_close(descriptor);
     bytes[held] = '\0';
@@ -85,7 +85,7 @@ static size_t resolver_file_read(const char *path, char *bytes)
 
 // The next word of the line at `*at` of `text`, its bytes and its length, past the blanks. NULL at the end of the line
 // or at a comment
-static const char *resolver_word(const char *text, size_t *at, size_t *length)
+static const char *resolver_word(const char *text, embed_word *at, embed_word *length)
 {
     *at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + *at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                       .other = " \t\r");
@@ -101,7 +101,7 @@ static const char *resolver_word(const char *text, size_t *at, size_t *length)
 }
 
 // the place past the end of the line at `at` of `text`
-static size_t resolver_line_ended(const char *text, size_t at)
+static embed_word resolver_line_ended(const char *text, embed_word at)
 {
     at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                      .other = "\n");
@@ -109,20 +109,20 @@ static size_t resolver_line_ended(const char *text, size_t at)
 }
 
 // the address of `host` of `length` from /etc/hosts: 1, or 0 where the file names no address of the internet for it
-static int resolver_hosts(const char *host, size_t length, embed_u32 *address)
+static int resolver_hosts(const char *host, embed_word length, embed_u32 *address)
 {
     static char s_hosts[RESOLVER_FILE_BYTES];
-    const size_t held = resolver_file_read("/etc/hosts", s_hosts);
-    size_t at = 0u;
+    const embed_word held = resolver_file_read("/etc/hosts", s_hosts);
+    embed_word at = 0u;
     while (at < held)
     {
-        size_t line = at;
-        size_t word_length = 0u;
+        embed_word line = at;
+        embed_word word_length = 0u;
         const char *const first = resolver_word(s_hosts, &line, &word_length);
         embed_u32 found = 0u;
         if ((first != NULL) && resolver_dotted(first, word_length, &found))
         {
-            size_t name_length = 0u;
+            embed_word name_length = 0u;
             for (const char *name = resolver_word(s_hosts, &line, &name_length); name != NULL;
                  name = resolver_word(s_hosts, &line, &name_length))
             {
@@ -141,7 +141,7 @@ static int resolver_hosts(const char *host, size_t length, embed_u32 *address)
 }
 
 // the question of DNS for the record of type A of `host`, into `message`: its bytes, or 0 where a label is too long
-static size_t resolver_question(const char *host, size_t length, embed_u16 id, unsigned char *message)
+static embed_word resolver_question(const char *host, embed_word length, embed_u16 id, unsigned char *message)
 {
     // the head: the number, recursion desired, one question
     const unsigned char head[12] = {(unsigned char)(id >> 8u),
@@ -157,11 +157,11 @@ static size_t resolver_question(const char *host, size_t length, embed_u16 id, u
                                     0x00u,
                                     0x00u};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = head, .bytes = sizeof(head));
-    size_t at = sizeof(head);
-    size_t read = 0u;
+    embed_word at = sizeof(head);
+    embed_word read = 0u;
     while (read < length)
     {
-        const size_t label =
+        const embed_word label =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = host + read, .cap = length - read, .other = ".");
         if ((label == 0u) || (label > 63u) || ((at + label + 6u) > RESOLVER_MESSAGE_BYTES))
         {
@@ -180,7 +180,7 @@ static size_t resolver_question(const char *host, size_t length, embed_u16 id, u
 }
 
 // the place past the name at `at` of the answer of `count`, its labels or a pointer of compression, or 0 past the end
-static size_t resolver_name_skipped(const unsigned char *answer, size_t count, size_t at)
+static embed_word resolver_name_skipped(const unsigned char *answer, embed_word count, embed_word at)
 {
     while (at < count)
     {
@@ -193,13 +193,13 @@ static size_t resolver_name_skipped(const unsigned char *answer, size_t count, s
         {
             return at + 2u;
         }
-        at += (size_t)label + 1u;
+        at += (embed_word)label + 1u;
     }
     return 0u;
 }
 
 // The address of the first record of type A of the answer `answer` of `count` to question `id`: 1, or 0
-static int resolver_answer_read(const unsigned char *answer, size_t count, embed_u16 id, embed_u32 *address)
+static int resolver_answer_read(const unsigned char *answer, embed_word count, embed_u16 id, embed_u32 *address)
 {
     if ((count < 12u) || (((answer[0] << 8u) | answer[1]) != id) || ((answer[3] & 0x0Fu) != 0u))
     {
@@ -207,7 +207,7 @@ static int resolver_answer_read(const unsigned char *answer, size_t count, embed
     }
     const unsigned int questions = ((unsigned int)answer[4] << 8u) | answer[5];
     const unsigned int records = ((unsigned int)answer[6] << 8u) | answer[7];
-    size_t at = 12u;
+    embed_word at = 12u;
     for (unsigned int question = 0u; (question < questions) && (at != 0u); question += 1u)
     {
         at = resolver_name_skipped(answer, count, at);
@@ -221,7 +221,7 @@ static int resolver_answer_read(const unsigned char *answer, size_t count, embed
             return 0;
         }
         const unsigned int kind = ((unsigned int)answer[at] << 8u) | answer[at + 1u];
-        const size_t data = ((size_t)answer[at + 8u] << 8u) | answer[at + 9u];
+        const embed_word data = ((embed_word)answer[at + 8u] << 8u) | answer[at + 9u];
         at += 10u;
         if ((at + data) > count)
         {
@@ -238,7 +238,7 @@ static int resolver_answer_read(const unsigned char *answer, size_t count, embed
 }
 
 // The address of `host` from the server of names at `server`: 1, or 0 where it gave no answer in time
-static int resolver_asked(embed_u32 server, const char *host, size_t length, embed_u32 *address)
+static int resolver_asked(embed_u32 server, const char *host, embed_word length, embed_u32 *address)
 {
     unsigned char message[RESOLVER_MESSAGE_BYTES];
     // a number of the question from the clock, which the answer repeats
@@ -246,7 +246,7 @@ static int resolver_asked(embed_u32 server, const char *host, size_t length, emb
     (void)kernel_clock_gettime(KERNEL_CLOCK_MONOTONIC, &now);
     // Explicit cast takes the low 16 bits of the nanoseconds of the clock
     const embed_u16 id = (embed_u16)(now.tv_nsec ^ (now.tv_nsec >> 16u));
-    const size_t asked = resolver_question(host, length, id, message);
+    const embed_word asked = resolver_question(host, length, id, message);
     const int socket = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_DGRAM, KERNEL_IPPROTO_UDP);
     if ((asked == 0u) || (socket < 0))
     {
@@ -274,7 +274,7 @@ static int resolver_asked(embed_u32 server, const char *host, size_t length, emb
         {
             const kernel_ssize got = kernel_recv(socket, message, sizeof(message), 0);
             // Explicit cast takes the count of the bytes of the answer, which its room bounds
-            found = (got > 0) && resolver_answer_read(message, (size_t)got, id, address);
+            found = (got > 0) && resolver_answer_read(message, (embed_word)got, id, address);
         }
     }
     (void)kernel_close(socket);
@@ -283,7 +283,7 @@ static int resolver_asked(embed_u32 server, const char *host, size_t length, emb
 
 int kernel_address_found(const char *host, embed_u32 *address)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = 254u);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = 254u);
     if ((length == 0u) || (length > 253u))
     {
         return -1;
@@ -293,19 +293,19 @@ int kernel_address_found(const char *host, embed_u32 *address)
         return 0;
     }
     static char s_servers[RESOLVER_FILE_BYTES];
-    const size_t held = resolver_file_read("/etc/resolv.conf", s_servers);
+    const embed_word held = resolver_file_read("/etc/resolv.conf", s_servers);
     unsigned int asked = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     while ((at < held) && (asked < RESOLVER_SERVERS_MOST))
     {
-        size_t line = at;
-        size_t word_length = 0u;
+        embed_word line = at;
+        embed_word word_length = 0u;
         const char *const word = resolver_word(s_servers, &line, &word_length);
         if ((word != NULL) && (word_length == 10u) &&
             EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = word, .cap = word_length, .other = "nameserver",
                        .other_cap = 10u, .ci = EMBED_FALSE))
         {
-            size_t server_length = 0u;
+            embed_word server_length = 0u;
             const char *const server_text = resolver_word(s_servers, &line, &server_length);
             embed_u32 server = 0u;
             if ((server_text != NULL) && resolver_dotted(server_text, server_length, &server))

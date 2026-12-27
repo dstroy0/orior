@@ -17,7 +17,7 @@
 typedef struct
 {
     char *text;
-    size_t size;
+    embed_word size;
     CfgJsonToken *tokens;
     unsigned int token_room;
 } RunCfg;
@@ -40,15 +40,14 @@ int run_cfg_count(const RunCfg *cfg, const char *path, unsigned long long *value
 // run.
 int run_cfg_rationals(const RunCfg *cfg, const char *path, SimRational **values, unsigned int *count);
 
-
 // the text member at `path` into `value`, which has room for `room` bytes with its end: 1, or 0 where it is absent,
 // empty or longer than the room
-int run_cfg_text(const RunCfg *cfg, const char *path, char *value, size_t room);
+int run_cfg_text(const RunCfg *cfg, const char *path, char *value, embed_word room);
 
 // the path of the text member `member` into `path`. The member gives a path from the folder of the cfg at `cfg_path`.
 // The buffer `path` has room for `room` bytes with its end. The return is 1, or 0 where the member does not read or
 // the path passes the room.
-int run_cfg_beside(const char *cfg_path, const RunCfg *cfg, const char *member, char *path, size_t room);
+int run_cfg_beside(const char *cfg_path, const RunCfg *cfg, const char *member, char *path, embed_word room);
 
 // one line naming the members a cfg lacks or could not read
 void run_cfg_missing(VerbaLinea *line, const char *members);

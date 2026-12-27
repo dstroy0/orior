@@ -718,14 +718,15 @@ static void tree_words_put(TreeDelete *tree, const TreeChange *change, Statement
         }
     }
     const char *const front = tree->args->text + line.at;
-    (void)mmgr_line_put_n(out, front, (size_t)(line.text - front));
+    (void)mmgr_line_put_n(out, front, (embed_word)(line.text - front));
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (kept[at] != 0u)
         {
             const char *const from = statement_word_from(line.text, words[at]);
             (void)mmgr_line_put_n(out, " ", (at != 0u) ? 1u : 0u);
-            (void)mmgr_line_put_n(out, from, (size_t)(statement_word_end(line.text + line.length, words[at]) - from));
+            (void)mmgr_line_put_n(out, from,
+                                  (embed_word)(statement_word_end(line.text + line.length, words[at]) - from));
         }
     }
     mmgr_line_ch(out, '\n');
@@ -1029,7 +1030,8 @@ static void tree_spans_found(const TreeDelete *tree, TreeSpans *spans)
 static int tree_spans_walked(TreeDelete *tree)
 {
     const CellOwner *const owner = tree->args->owner;
-    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((size_t)tree->count * sizeof(TreeSpan), owner)};
+    TreeSpans spans = {.span =
+                           g_platform_guard->temporary_buf_alloc((embed_word)tree->count * sizeof(TreeSpan), owner)};
     if (spans.span == NULL)
     {
         return 0;
@@ -1131,7 +1133,7 @@ int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args)
 int reddo2d_edit_tree_cleaned(const Reddo2dEditTreeCfg *args)
 {
     unsigned char *const keys =
-        g_platform_guard->temporary_buf_alloc((size_t)args->skeleton_read->count.keys + 1u, args->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)args->skeleton_read->count.keys + 1u, args->owner);
     if (keys == NULL)
     {
         return 0;

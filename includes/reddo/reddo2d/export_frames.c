@@ -23,8 +23,8 @@ unsigned int export_frames_begun(const ExportFramesCfg *args)
     ExportFrames *const frames = args->frames;
     *frames = (ExportFrames){.room = args->count, .owner = args->owner};
     // the frames of an export are 2^20 at most, and their records fit a size
-    const size_t streams = (size_t)args->count * sizeof(*frames->streams);
-    const size_t images = (size_t)args->count * sizeof(Reddo2dAtlasImage);
+    const embed_word streams = (embed_word)args->count * sizeof(*frames->streams);
+    const embed_word images = (embed_word)args->count * sizeof(Reddo2dAtlasImage);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(streams + images, args->owner);
     // the place of an owner is a row of the list of owners, which an unsigned int holds
     platform_text_begun(&frames->text, FRAMES_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
@@ -45,13 +45,13 @@ static void frames_filled(void *context, void *room, unsigned long long from, un
     (void)room;
     // the bytes of a raster fit a size
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = (const unsigned char *)(const void *)raster->pixels + from,
-               .bytes = (size_t)bytes);
+               .bytes = (embed_word)bytes);
 }
 
 unsigned int export_frames_put(const ExportFramesCfg *args)
 {
     ExportFrames *const frames = args->frames;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
     if (length >= REDDO2D_CHAIN_BYTES)
     {
         return REDDO2D_TEXT_LONG;
@@ -65,7 +65,8 @@ unsigned int export_frames_put(const ExportFramesCfg *args)
                                .height = args->raster->height,
                                .covered = 1u,
                                .whole = 1u};
-    const size_t named = (args->indexed != 0u) ? reddo2d_folder_image_index(args->name, length, &image.index) : length;
+    const embed_word named =
+        (args->indexed != 0u) ? reddo2d_folder_image_index(args->name, length, &image.index) : length;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image.name, .src = args->name, .bytes = named);
     Raster raster = *args->raster;
     unsigned int adler = 0u;
@@ -86,7 +87,7 @@ unsigned int export_frames_put(const ExportFramesCfg *args)
     stream[0] = platform_text_size(&frames->text);
     // a count that is not the error is not negative
     stream[1] = (unsigned long long)bytes;
-    (void)mmgr_line_put_n(&frames->text.line, (const char *)args->out, (size_t)stream[1]);
+    (void)mmgr_line_put_n(&frames->text.line, (const char *)args->out, (embed_word)stream[1]);
     frames->images[frames->count] = image;
     frames->count += 1u;
     return mmgr_line_ok(&frames->text.line) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
@@ -99,7 +100,7 @@ static unsigned int frames_read(const ExportFrames *frames, unsigned int at, Col
     const Reddo2dAtlasImage *const image = &frames->images[at];
     const unsigned long long *const stream = frames->streams[at];
     // a stream is inside FRAMES_BYTES, which a size holds
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc((size_t)stream[1], frames->owner);
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc((embed_word)stream[1], frames->owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -128,7 +129,7 @@ static unsigned int frames_drawn(void *context, unsigned int at, float scale, un
     Raster source = {.width = image->width, .height = image->height};
     // a side is REDDO2D_PNG_SIDE at most, and its bytes fit a size
     source.pixels =
-        g_platform_guard->temporary_buf_alloc((size_t)source.width * source.height * sizeof(Color), frames->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)source.width * source.height * sizeof(Color), frames->owner);
     if (source.pixels == NULL)
     {
         return REDDO2D_NO_CELL;

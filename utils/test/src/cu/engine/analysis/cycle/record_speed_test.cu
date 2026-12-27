@@ -197,21 +197,21 @@ int program_main(int count, char **arguments)
     for (unsigned int at = 0u; (ok != 0) && (at < SPEED_TEST_PROGRAMS); at += 1u)
     {
         const unsigned long long load = held + cycle_record_load_bytes(&layouts[at]);
-        const unsigned long long run = held + cycle_record_bytes(&layouts[at]) +
-                                       cycle_record_run_bytes(layouts[at].out_limbs, SPEED_TEST_LANES);
+        const unsigned long long run =
+            held + cycle_record_bytes(&layouts[at]) + cycle_record_run_bytes(layouts[at].out_limbs, SPEED_TEST_LANES);
         declared = (load > declared) ? load : declared;
         declared = (run > declared) ? run : declared;
     }
     ok = ok && sim_job_submit(&results, "record_speed_test", count, arguments, declared);
 
     unsigned int *const atoms =
-        (unsigned int *)platform_cell_cleared((size_t)SPEED_TEST_LANES * in_limbs_max + 1u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)SPEED_TEST_LANES * in_limbs_max + 1u, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out =
-        (unsigned int *)platform_cell_cleared((size_t)SPEED_TEST_CHECKED * out_limbs_max + 1u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)SPEED_TEST_CHECKED * out_limbs_max + 1u, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const device_out =
-        (unsigned int *)platform_cell_cleared((size_t)SPEED_TEST_CHECKED * out_limbs_max + 1u, sizeof(unsigned int),
+        (unsigned int *)platform_cell_cleared((embed_word)SPEED_TEST_CHECKED * out_limbs_max + 1u, sizeof(unsigned int),
                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
     for (unsigned long long word = 0ULL; (ok != 0) && (word < ((unsigned long long)SPEED_TEST_LANES * in_limbs_max));
@@ -222,21 +222,23 @@ int program_main(int count, char **arguments)
     }
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
-    ok = ok &&
-         sim_status_check(&results,
-                          !platform_device_room_taken((size_t)SPEED_TEST_LANES * in_limbs_max * sizeof(unsigned int),
-                                                      platform_place_g_program_owner, 1, (void **)&device_atoms),
-                          "the lanes' fields on the device") &&
-         sim_status_check(&results,
-                          !platform_device_room_taken((size_t)SPEED_TEST_LANES * out_limbs_max * sizeof(unsigned int),
-                                                      platform_place_g_program_owner, 1, (void **)&device_record),
-                          "the lanes' records on the device");
+    ok =
+        ok &&
+        sim_status_check(&results,
+                         !platform_device_room_taken((embed_word)SPEED_TEST_LANES * in_limbs_max * sizeof(unsigned int),
+                                                     platform_place_g_program_owner, 1, (void **)&device_atoms),
+                         "the lanes' fields on the device") &&
+        sim_status_check(
+            &results,
+            !platform_device_room_taken((embed_word)SPEED_TEST_LANES * out_limbs_max * sizeof(unsigned int),
+                                        platform_place_g_program_owner, 1, (void **)&device_record),
+            "the lanes' records on the device");
 
     for (unsigned int at = 0u; (ok != 0) && (at < SPEED_TEST_PROGRAMS); at += 1u)
     {
         const SpeedProgram *const program = &programs[at];
         const EngineRecordLayout *const layout = &layouts[at];
-        const size_t in_words = (size_t)SPEED_TEST_LANES * program->in_limbs;
+        const embed_word in_words = (embed_word)SPEED_TEST_LANES * program->in_limbs;
         CycleRecord *record = NULL;
         int loaded = sim_status_check(
                          &results, !platform_device_crossed_into(device_atoms, atoms, in_words * sizeof(unsigned int)),
@@ -257,7 +259,7 @@ int program_main(int count, char **arguments)
             best = (elapsed < best) ? elapsed : best;
         }
         sim_check(&results, ran, "every run takes every lane, none errored");
-        const size_t checked_words = (size_t)SPEED_TEST_CHECKED * layout->out_limbs;
+        const embed_word checked_words = (embed_word)SPEED_TEST_CHECKED * layout->out_limbs;
         const CycleRecordHostRequest host = {
             layout, {atoms, NULL, NULL}, {SPEED_TEST_LANES, 0ULL, 0ULL}, NULL, SPEED_TEST_CHECKED, host_out, &error};
         const int same =

@@ -72,7 +72,7 @@ static const char *const nrrd_error[] = {"bzip2", "bz2", "ascii", "text", "txt",
 
 unsigned int nrrd_fits_memory(unsigned long long bytes)
 {
-    return ((unsigned long long)(size_t)bytes == bytes) ? 1u : 0u;
+    return ((unsigned long long)(embed_word)bytes == bytes) ? 1u : 0u;
 }
 
 unsigned int nrrd_multiply(unsigned long long left, unsigned long long right, unsigned long long *product)
@@ -133,17 +133,17 @@ NrrdSpan nrrd_trim(NrrdSpan span)
 
 unsigned int nrrd_equals(NrrdSpan span, const char *word)
 {
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return ((span.length == size) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = span.text, .other = word, .bytes = size) == 0))
                ? 1u
                : 0u;
 }
 
-unsigned int nrrd_listed(NrrdSpan span, const char *const *words, size_t count)
+unsigned int nrrd_listed(NrrdSpan span, const char *const *words, embed_word count)
 {
     unsigned int found = 0u;
-    for (size_t word = 0u; word < count; word += 1u)
+    for (embed_word word = 0u; word < count; word += 1u)
     {
         found |= nrrd_equals(span, words[word]);
     }
@@ -207,7 +207,7 @@ unsigned int nrrd_single(NrrdSpan value, unsigned long long *number)
 
 unsigned int nrrd_type(NrrdSpan value, NrrdFields *fields)
 {
-    for (size_t entry = 0u; entry < (sizeof nrrd_type_table / sizeof nrrd_type_table[0u]); entry += 1u)
+    for (embed_word entry = 0u; entry < (sizeof nrrd_type_table / sizeof nrrd_type_table[0u]); entry += 1u)
     {
         if (nrrd_equals(value, nrrd_type_table[entry].name))
         {
@@ -221,7 +221,7 @@ unsigned int nrrd_type(NrrdSpan value, NrrdFields *fields)
         EngineNote engine_note;
         engine_note_begun(&engine_note);
         mmgr_line_put(&engine_note.line, "nrrd: type ");
-        mmgr_line_put_max(&engine_note.line, value.text, (size_t)((int)value.length));
+        mmgr_line_put_max(&engine_note.line, value.text, (embed_word)((int)value.length));
         mmgr_line_put(&engine_note.line, " errors");
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
@@ -246,7 +246,7 @@ unsigned int nrrd_encoding(NrrdSpan value, NrrdFields *fields)
         EngineNote engine_note;
         engine_note_begun(&engine_note);
         mmgr_line_put(&engine_note.line, "nrrd: encoding ");
-        mmgr_line_put_max(&engine_note.line, value.text, (size_t)((int)value.length));
+        mmgr_line_put_max(&engine_note.line, value.text, (embed_word)((int)value.length));
         mmgr_line_put(&engine_note.line, " errors");
         mmgr_line_put(&engine_note.line, named ? "" : " as unknown");
         mmgr_line_ch(&engine_note.line, '\n');
@@ -257,7 +257,7 @@ unsigned int nrrd_encoding(NrrdSpan value, NrrdFields *fields)
 
 unsigned int nrrd_space(NrrdSpan value, NrrdFields *fields)
 {
-    for (size_t entry = 0u; entry < (sizeof nrrd_spaces / sizeof nrrd_spaces[0u]); entry += 1u)
+    for (embed_word entry = 0u; entry < (sizeof nrrd_spaces / sizeof nrrd_spaces[0u]); entry += 1u)
     {
         if (nrrd_equals(value, nrrd_spaces[entry].name))
         {

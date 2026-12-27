@@ -51,11 +51,11 @@ static int s_own_run_result;
 
 // the bytes the temporary tier holds now: the depth of every region of the pool, summed. A take of the temporary tier
 // deepens the region of the thread that takes, and the one stack's top does not move
-static size_t regions_depth(void)
+static embed_word regions_depth(void)
 {
     const SeriesCellularum *const series = platform_pool_series();
-    size_t depth = 0u;
-    for (size_t region = 0u; region < MMGR_CARCER_REGION_COUNT; region += 1u)
+    embed_word depth = 0u;
+    for (embed_word region = 0u; region < MMGR_CARCER_REGION_COUNT; region += 1u)
     {
         depth += mmgr_series_cellularum_region_depth(series, region);
     }
@@ -100,8 +100,7 @@ static void entry_written(VerbaLinea *line, const char *built, const char *sourc
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = line, .text = built,
                .length = CLI_UNITY_LENGTH(built));
     mmgr_line_put(line, ",\"file\":");
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = line, .text = file,
-               .length = named.at);
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = line, .text = file, .length = named.at);
     mmgr_line_put(line, ",\"arguments\":[");
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -109,8 +108,7 @@ static void entry_written(VerbaLinea *line, const char *built, const char *sourc
                    .length = CLI_UNITY_LENGTH(flags[at]));
         mmgr_line_ch(line, ',');
     }
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = line, .text = file,
-               .length = named.at);
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = line, .text = file, .length = named.at);
     mmgr_line_put(line, "]}");
 }
 
@@ -183,7 +181,7 @@ static void own_gathered(void)
     cli_unity_file(out, "compile_commands.json",
                    "[{\"directory\": \"/t\", \"file\": \"/t/a.c\", \"command\": "
                    "\"\\\"/opt/cross/bin/arm-none-eabi-gcc\\\" -c a.c\"}]");
-    const size_t depth_before = regions_depth();
+    const embed_word depth_before = regions_depth();
     EMBED_CALL(cli_compile_db_inputs_internal.compile_inputs, CliCompileDbInputsCtx, .root = s_own_dir,
                .inputs = &s_inputs);
     s_files_in_temporary_tier = regions_depth() > depth_before;
@@ -223,9 +221,9 @@ void test_a_cmake_reply_releases_each_source_the_debug_configurations_command(vo
     entry_written(&line, s_built, s_source, "more.cpp", s_cxx, 5u);
     mmgr_line_ch(&line, ']');
     Json required;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &required,
-               .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]),
-               .text_out = s_tree_text, .text_max = sizeof(s_tree_text));
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &required, .node_json_node_pointer = s_node,
+               .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_tree_text,
+               .text_max = sizeof(s_tree_text));
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int requested_root = EMBED_CALL(

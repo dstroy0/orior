@@ -70,7 +70,7 @@ static int filled(const unsigned int *lines, unsigned int count)
 // 1 where a write of the take, with the selected keys `shift` seconds on, makes the body `body`
 static int writes(double shift, const char *body)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = TEXT_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = TEXT_BYTES);
     return take_written(&s_take, shift) && (s_take_length == length) &&
            EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_take_written, .cap = s_take_length, .other = body,
                       .other_len = length);

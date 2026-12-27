@@ -50,11 +50,12 @@ static int link_line_put(LinkLines *lines, unsigned int line, int (*edit)(const 
         return 0;
     }
     mmgr_line_ch(&lines->text.line, '\n');
-    lines->pieces[lines->count] = (Reddo2dSkeletonPiece){.line = line,
-                                                         .out = 1u,
-                                                         // a text under REDDO2D_FILE_BYTES fits a size_t
-                                                         .from = (size_t)begun,
-                                                         .bytes = (size_t)(platform_text_size(&lines->text) - begun)};
+    lines->pieces[lines->count] =
+        (Reddo2dSkeletonPiece){.line = line,
+                               .out = 1u,
+                               // a text under REDDO2D_FILE_BYTES fits an embed_word
+                               .from = (embed_word)begun,
+                               .bytes = (embed_word)(platform_text_size(&lines->text) - begun)};
     lines->count += 1u;
     lines->line = line;
     return 1;

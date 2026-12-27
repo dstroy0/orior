@@ -99,7 +99,7 @@ NrrdSpan nrrd_trim(NrrdSpan span);
 
 unsigned int nrrd_equals(NrrdSpan span, const char *word);
 
-unsigned int nrrd_listed(NrrdSpan span, const char *const *words, size_t count);
+unsigned int nrrd_listed(NrrdSpan span, const char *const *words, embed_word count);
 
 unsigned int nrrd_token(NrrdSpan *rest, NrrdSpan *token);
 

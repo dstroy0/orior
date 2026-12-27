@@ -130,7 +130,7 @@ EMBED_INLINE void shape_holes_find(const ShapeCtx *args)
             args->holes->hole[args->holes->count] = hole;
             args->positions[args->holes->count] = (CliShapeHolePosition){byte, end};
             args->holes->count += 1u;
-            // a placeholder's bytes are a pattern's, below its size, which a embed_word holds
+            // a placeholder's bytes are a pattern's, below its size, which an embed_word holds
             memor.set(&(MemoriaCfg){.dst = args->blank + byte, .val = ' ', .bytes = (embed_word)(end - byte)});
             byte = end;
             continue;
@@ -265,7 +265,7 @@ int cli_shape_tokens(const CliShapeLanguagesCtx *args)
     }
     if (blank != NULL)
     {
-        // a pattern's bytes fit a embed_word
+        // a pattern's bytes fit an embed_word
         memor.cpy(&(MemoriaCfg){.dst = blank, .src = src, .bytes = (embed_word)args->size});
         blank[args->size] = '\0';
         EMBED_CALL(shape_holes_find, ShapeCtx, .src = src, .size = args->size, .holes = args->holes,

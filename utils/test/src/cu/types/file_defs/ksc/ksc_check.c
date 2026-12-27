@@ -65,7 +65,7 @@ static char s_text_rows_bytes[QRY_WRITER_RING_BYTES / 4ULL];
 static char s_before_rows_bytes[QRY_WRITER_RING_BYTES / 4ULL];
 
 // the `written` bytes at `bytes` ended, of `room`: `bytes`, or NULL where they did not fit
-static const char *ended(char *bytes, size_t room, size_t written)
+static const char *ended(char *bytes, embed_word room, embed_word written)
 {
     if (!verba_finis.ok(&(VerbaFinisCfg){.cap = room, .at = written}))
     {
@@ -77,9 +77,9 @@ static const char *ended(char *bytes, size_t room, size_t written)
 
 // `file`'s lines joined, each ended by a newline, into the `room` bytes at `bytes`: `bytes`, or NULL where they did not
 // fit
-static const char *joined(KscFile *file, char *bytes, size_t room)
+static const char *joined(KscFile *file, char *bytes, embed_word room)
 {
-    size_t written = 0u;
+    embed_word written = 0u;
     for (unsigned int at = 0u; at < file->lines; at += 1u)
     {
         written =
@@ -90,15 +90,15 @@ static const char *joined(KscFile *file, char *bytes, size_t room)
 }
 
 // `text` with its who lines left out, into the `room` bytes at `bytes`: `bytes`, or NULL where it did not fit
-static const char *without_who(const char *text, char *bytes, size_t room)
+static const char *without_who(const char *text, char *bytes, embed_word room)
 {
-    size_t written = 0u;
+    embed_word written = 0u;
     for (const char *line = text; (line != NULL) && (*line != '\0');)
     {
         const char *const end =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\n');
-        const size_t length =
-            (end != NULL) ? (size_t)(end - line)
+        const embed_word length =
+            (end != NULL) ? (embed_word)(end - line)
                           : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "who ", .ci = EMBED_FALSE))
@@ -381,7 +381,7 @@ int program_main(int count, char **words)
             // hex digits each, a space between
             {
                 VerbaLinea buffer_line = mmgr_line_over(query_text, sizeof(query_text));
-                mmgr_line_put_max(&buffer_line, s_row.question, (size_t)(38));
+                mmgr_line_put_max(&buffer_line, s_row.question, (embed_word)(38));
                 (void)mmgr_line_finish(&buffer_line);
             }
             const char *const one[1] = {s_rows[at]};

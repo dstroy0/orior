@@ -34,7 +34,7 @@ static unsigned int export_scaled_drawn(const Reddo2dExportCfg *args, const Expo
         return export_image_drawn(args, image, scale, raster);
     }
     // a PNG of the art is in the pool, and thus its bytes fit a size
-    const size_t bytes = (size_t)image->width * image->height * sizeof(Color);
+    const embed_word bytes = (embed_word)image->width * image->height * sizeof(Color);
     Raster whole = {.width = image->width,
                     .height = image->height,
                     .pixels = g_platform_guard->temporary_buf_alloc(bytes, args->owner)};
@@ -100,7 +100,7 @@ static Reddo2dAtlasImage export_atlas_of(const ExportImage *image)
 // 1 where the name `one` of the image of an attachment is the name of `other`, with its index
 static int export_names_meet(const char *one, const Reddo2dAtlasImage *other)
 {
-    const size_t length = export_name_length(one, other);
+    const embed_word length = export_name_length(one, other);
     return (length != 0u) &&
            (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = other->name, .cap = REDDO2D_CHAIN_BYTES) == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other->name, .bytes = length) == 0);
@@ -183,7 +183,7 @@ static unsigned int export_attachments_packed(ExportAtlas *atlas, const Reddo2dP
 {
     const unsigned int count = atlas->found->count;
     Reddo2dAtlasImage *const images =
-        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(Reddo2dAtlasImage), atlas->args->owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(Reddo2dAtlasImage), atlas->args->owner);
     if (images == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -291,12 +291,12 @@ static int export_skin_named(const Reddo2dExportCfg *args, const char *base, uns
     if (skin != REDDO2D_NONE)
     {
         const char *const chain = args->sheet->skeleton.skins[skin].name;
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = chain, .cap = REDDO2D_CHAIN_BYTES);
-        size_t from = 0u;
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = chain, .cap = REDDO2D_CHAIN_BYTES);
+        embed_word from = 0u;
         while (from < length)
         {
             // each step takes the name of a folder, or the name of the skin after them
-            const size_t part =
+            const embed_word part =
                 EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = chain + from, .cap = length - from, .other = "/");
             mmgr_line_ch(&line, '-');
             (void)mmgr_line_put_n(&line, chain + from, part);
@@ -315,7 +315,7 @@ static unsigned int export_skins_packed(ExportAtlas *atlas, const Reddo2dPackSet
     const char *const base = atlas->name;
     char name[REDDO2D_ART_PATH];
     ExportImages own = {
-        .images = g_platform_guard->temporary_buf_alloc((size_t)found->count * sizeof(ExportImage), args->owner)};
+        .images = g_platform_guard->temporary_buf_alloc((embed_word)found->count * sizeof(ExportImage), args->owner)};
     if (own.images == NULL)
     {
         return REDDO2D_NO_CELL;

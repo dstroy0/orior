@@ -24,13 +24,13 @@
  * @note One draw per cell keeps the spread and gives the anchor set no period of its own. An even
  *       comb shares a period with whatever the domain carries, the failure that rule avoids.
  */
-static void choose_offsets(size_t *offsets, size_t wanted, size_t needle_len)
+static void choose_offsets(embed_word *offsets, embed_word wanted, embed_word needle_len)
 {
-    const size_t cell = needle_len / wanted;
+    const embed_word cell = needle_len / wanted;
 
-    for (size_t slot = 0u; slot < wanted; slot += 1u)
+    for (embed_word slot = 0u; slot < wanted; slot += 1u)
     {
-        const size_t inside = (cell > 1u) ? ((slot * 7u) % cell) : 0u;
+        const embed_word inside = (cell > 1u) ? ((slot * 7u) % cell) : 0u;
         offsets[slot] = (slot * cell) + inside;
         if (offsets[slot] >= needle_len)
         {
@@ -39,11 +39,12 @@ static void choose_offsets(size_t *offsets, size_t wanted, size_t needle_len)
     }
 }
 
-size_t anchor_sift_naive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
+embed_word anchor_sift_naive(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                             embed_word needle_len)
 {
-    size_t found = 0u;
+    embed_word found = 0u;
 
-    for (size_t at = 0u; (at + needle_len) <= corpus_len; at += 1u)
+    for (embed_word at = 0u; (at + needle_len) <= corpus_len; at += 1u)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = corpus + at, .other = needle, .bytes = needle_len) == 0)
         {
@@ -53,16 +54,17 @@ size_t anchor_sift_naive(const embed_u8 *corpus, size_t corpus_len, const embed_
     return found;
 }
 
-size_t anchor_sift_inorder(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
+embed_word anchor_sift_inorder(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                               embed_word needle_len)
 {
-    size_t offsets[ANCHOR_SIFT_ANCHORS];
-    size_t found = 0u;
+    embed_word offsets[ANCHOR_SIFT_ANCHORS];
+    embed_word found = 0u;
 
     choose_offsets(offsets, ANCHOR_SIFT_ANCHORS, needle_len);
 
-    for (size_t at = 0u; (at + needle_len) <= corpus_len; at += 1u)
+    for (embed_word at = 0u; (at + needle_len) <= corpus_len; at += 1u)
     {
-        size_t slot = 0u;
+        embed_word slot = 0u;
         while (slot < ANCHOR_SIFT_ANCHORS)
         {
             if (corpus[at + offsets[slot]] != needle[offsets[slot]])
@@ -80,19 +82,20 @@ size_t anchor_sift_inorder(const embed_u8 *corpus, size_t corpus_len, const embe
     return found;
 }
 
-size_t anchor_sift_free(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
+embed_word anchor_sift_free(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                            embed_word needle_len)
 {
-    size_t offsets[ANCHOR_SIFT_ANCHORS];
+    embed_word offsets[ANCHOR_SIFT_ANCHORS];
     embed_u8 wanted[ANCHOR_SIFT_ANCHORS];
-    size_t found = 0u;
+    embed_word found = 0u;
 
     choose_offsets(offsets, ANCHOR_SIFT_ANCHORS, needle_len);
-    for (size_t slot = 0u; slot < ANCHOR_SIFT_ANCHORS; slot += 1u)
+    for (embed_word slot = 0u; slot < ANCHOR_SIFT_ANCHORS; slot += 1u)
     {
         wanted[slot] = needle[offsets[slot]];
     }
 
-    for (size_t at = 0u; (at + needle_len) <= corpus_len; at += 1u)
+    for (embed_word at = 0u; (at + needle_len) <= corpus_len; at += 1u)
     {
         /* No short circuit. Four loads issue together, the comparisons fold into one value, and the
          * code takes the branch one time. This is the arrangement with dependency depth two. */

@@ -148,8 +148,8 @@ EMBED_INLINE void comments_read(const CommentsCtx *args)
     CfgJsonToken *const tokens =
         g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CfgJsonToken), g_git_owner);
     CfgJsonParse parse;
-    // a saved text is far below what a size_t counts
-    if ((tokens == NULL) || !cfg_json_parse_metadata(args->src, (size_t)args->length, tokens, count, &parse) ||
+    // a saved text is far below what an embed_word counts
+    if ((tokens == NULL) || !cfg_json_parse_metadata(args->src, (embed_word)args->length, tokens, count, &parse) ||
         (tokens[0].type != CFG_JSON_ARRAY))
     {
         g_platform_guard->buf_release(tokens, g_git_owner);

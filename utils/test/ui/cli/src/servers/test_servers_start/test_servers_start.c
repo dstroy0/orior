@@ -400,7 +400,7 @@ void tearDown(void)
 // The messages of the diagnostics that a server in its box passed on, each after the last, and their bytes
 static char s_box_messages[1u << 14u];
 
-static embed_atomic_usize s_box_messages_size;
+static embed_atomic_word s_box_messages_size;
 
 // a file's diagnostics from a server in its box, their messages put after those before
 static void box_diagnosed(const ServerDiagnosticsCfg *args)
@@ -417,7 +417,7 @@ static void box_diagnosed(const ServerDiagnosticsCfg *args)
     {
         // the size, below the bound of s_box_messages, widened into the atomic word
         EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_box_messages_size,
-                   .value = (embed_atomic_usize_value)line.at);
+                   .value = (embed_atomic_word_value)line.at);
     }
 }
 

@@ -1,23 +1,23 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../includes/platform/platform.h"
+#include "../../../../includes/base/error_frame/error_note.h"
 #include "../../../../includes/codecs/kcr/compression.h"
+#include "../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../includes/codecs/tower/tower_device.h"
-#include "../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../includes/compute/instrument/noise_detector/noise_detector.h"
+#include "../../../../includes/compute/tessera/tessera.h"
+#include "../../../../includes/platform/platform.h"
+#include "../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../src/cu/engine/analysis/residual_survey/residual_survey.h"
 #include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 #include "../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../src/cu/engine/engine.h"
-#include "../../../../includes/base/error_frame/error_note.h"
 #include "../../../../src/cu/engine/nbody/contact_side/contact_side.h"
 #include "../../../../src/cu/engine/nbody/division/division.h"
 #include "../../../../src/cu/engine/nbody/fingerprint/fingerprint.h"
 #include "../../../../src/cu/engine/nbody/flatten/flatten.h"
 #include "../../../../src/cu/engine/nbody/print_pair/print_pair.h"
 #include "../../../../src/cu/engine/nbody/velocity/velocity.h"
-#include "../../../../includes/compute/tessera/tessera.h"
-#include "../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../src/cu/engine/runtime/schedule/schedule.h"
 #include "crc.h"
 #include "embed_types.h"
@@ -295,8 +295,9 @@ static int run_job_submit(const char *name, const TreeRules *rules, const RunInp
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
 #endif
-    const size_t named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
-    const size_t request_bytes = named + rules->cfg_length;
+    const embed_word named =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
+    const embed_word request_bytes = named + rules->cfg_length;
     unsigned char *const request =
         (unsigned char *)platform_cell_taken(request_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (request == NULL)
@@ -536,18 +537,16 @@ static long run_pair_encode(const RunPrintFields *fields, CycleRecord **record, 
 static int run_pair_proof(const FlattenResident *flattened, const unsigned int *prints, const RunPrintFields *fields)
 {
     CycleRecord *record = NULL;
-    const size_t lanes = (size_t)flattened->bodies;
-    unsigned int *const index = (unsigned int *)platform_cell_taken((2u * lanes + 1u) * sizeof(unsigned int),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY);
-    unsigned int *const weight = (unsigned int *)platform_cell_taken((2u * lanes + 1u) * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    const embed_word lanes = (embed_word)flattened->bodies;
+    unsigned int *const index = (unsigned int *)platform_cell_taken(
+        (2u * lanes + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const weight = (unsigned int *)platform_cell_taken(
+        (2u * lanes + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     int ok = (run_pair_encode(fields, &record, &error) != ENGINE_ERROR) && (index != NULL) && (weight != NULL) &&
              (flattened->bodies <= 0xFFFFFFFFULL);
-    for (size_t lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
     {
         index[2u * lane] = (unsigned int)lane;
         index[(2u * lane) + 1u] = (unsigned int)lane;
@@ -558,18 +557,18 @@ static int run_pair_proof(const FlattenResident *flattened, const unsigned int *
         &error};
     ok = ok && (engine_record_sweep(&itself) == (long)flattened->bodies);
     unsigned long long short_of_ceiling = 0ULL;
-    for (size_t lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
     {
         short_of_ceiling += ((unsigned long long)weight[lane] != PRINT_PAIR_CEILING) ? 1ULL : 0ULL;
     }
-    for (size_t lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
     {
         index[(2u * lane) + 1u] = (unsigned int)(lanes - 1u - lane);
     }
-    unsigned int *const host = ok ? (unsigned int *)platform_cell_taken((lanes + 1u) * sizeof(unsigned int),
-                                                                        platform_place_g_program_owner,
-                                                                        PLATFORM_TIER_TEMPORARY)
-                                  : NULL;
+    unsigned int *const host =
+        ok ? (unsigned int *)platform_cell_taken((lanes + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_TEMPORARY)
+           : NULL;
     EngineRecordStep program[PRINT_PAIR_STEPS];
     unsigned int outputs[PRINT_PAIR_OUTPUTS];
     EngineRecordRequest encode_request;
@@ -589,7 +588,7 @@ static int run_pair_proof(const FlattenResident *flattened, const unsigned int *
          (engine_record_host(&encode_request, &across_host) == (long)flattened->bodies);
     unsigned long long differ = 0ULL;
     unsigned long long lightest = PRINT_PAIR_CEILING;
-    for (size_t lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
     {
         differ += (weight[lane] != host[lane]) ? 1ULL : 0ULL;
         lightest = ((unsigned long long)weight[lane] < lightest) ? (unsigned long long)weight[lane] : lightest;
@@ -663,19 +662,19 @@ static int run_steer_proof(const FlattenResident *flattened, const unsigned int 
                                                 &output,
                                                 1u};
     CycleRecord *record = NULL;
-    const size_t lanes = (size_t)flattened->bodies;
+    const embed_word lanes = (embed_word)flattened->bodies;
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     int ok = (engine_record_encode(&encode_request, &record, &error) != ENGINE_ERROR) &&
              (cycle_record_out_limbs(record) == 1u);
-    unsigned int *const verdict = ok ? (unsigned int *)platform_cell_taken((lanes + 1u) * sizeof(unsigned int),
-                                                                           platform_place_g_program_owner,
-                                                                           PLATFORM_TIER_TEMPORARY)
-                                     : NULL;
-    unsigned int *const host = ok ? (unsigned int *)platform_cell_taken((lanes + 1u) * sizeof(unsigned int),
-                                                                        platform_place_g_program_owner,
-                                                                        PLATFORM_TIER_TEMPORARY)
-                                  : NULL;
+    unsigned int *const verdict =
+        ok ? (unsigned int *)platform_cell_taken((lanes + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_TEMPORARY)
+           : NULL;
+    unsigned int *const host =
+        ok ? (unsigned int *)platform_cell_taken((lanes + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_TEMPORARY)
+           : NULL;
     unsigned long long sweep = 0ULL;
     const EngineRecordSweep run = {record,
                                    {flattened->magnitudes, prints},
@@ -697,7 +696,7 @@ static int run_steer_proof(const FlattenResident *flattened, const unsigned int 
          (engine_record_host(&encode_request, &host_run) == (long)flattened->bodies);
     unsigned long long truthy = 0ULL;
     unsigned long long differ = 0ULL;
-    for (size_t lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
     {
         truthy += (verdict[lane] != 0u) ? 1ULL : 0ULL;
         differ += (verdict[lane] != host[lane]) ? 1ULL : 0ULL;
@@ -765,7 +764,7 @@ static int run_vocabulary_proof(const FlattenResident *flattened, const unsigned
         return 1;
     }
     const unsigned int out_limbs = cycle_record_out_limbs(record);
-    const size_t words = (size_t)flattened->bodies * out_limbs;
+    const embed_word words = (embed_word)flattened->bodies * out_limbs;
     unsigned int *const device = (unsigned int *)platform_cell_taken(
         (words + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host = (unsigned int *)platform_cell_taken(
@@ -904,9 +903,9 @@ static int run_fingerprint(const RunInputs *inputs)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    unsigned int *const records = (unsigned int *)platform_cell_taken(
-        ((size_t)flattened.bodies * out_limbs + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const records =
+        (unsigned int *)platform_cell_taken(((embed_word)flattened.bodies * out_limbs + 1u) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long sweep = 0ULL;
     const unsigned long long started = engine_clock_microseconds();
     const EngineRecordSweep run = {
@@ -914,7 +913,7 @@ static int run_fingerprint(const RunInputs *inputs)
     const int ok = (records != NULL) && (engine_record_sweep(&run) == (long)flattened.bodies);
     const unsigned long long elapsed = engine_clock_microseconds() - started;
     unsigned long long crc = ~0ULL;
-    for (size_t limb = 0u; ok && (limb < (size_t)flattened.bodies * out_limbs); limb += 1u)
+    for (embed_word limb = 0u; ok && (limb < (embed_word)flattened.bodies * out_limbs); limb += 1u)
     {
         for (unsigned int place = 0u; place < 4u; place += 1u)
         {
@@ -954,14 +953,13 @@ static int run_fingerprint(const RunInputs *inputs)
     }
     const int indexed = ok && (flattened.bodies <= 0xFFFFFFFFULL);
     unsigned int *const reversed =
-        indexed ? (unsigned int *)platform_cell_taken(((size_t)flattened.bodies + 1u) * sizeof(unsigned int),
+        indexed ? (unsigned int *)platform_cell_taken(((embed_word)flattened.bodies + 1u) * sizeof(unsigned int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                 : NULL;
-    unsigned int *const gathered =
-        indexed
-            ? (unsigned int *)platform_cell_taken(((size_t)flattened.bodies * out_limbs + 1u) * sizeof(unsigned int),
-                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
+    unsigned int *const gathered = indexed ? (unsigned int *)platform_cell_taken(
+                                                 ((embed_word)flattened.bodies * out_limbs + 1u) * sizeof(unsigned int),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                           : NULL;
     for (unsigned long long lane = 0ULL; (reversed != NULL) && (lane < flattened.bodies); lane += 1ULL)
     {
         reversed[lane] = (unsigned int)(flattened.bodies - 1ULL - lane);
@@ -1009,7 +1007,7 @@ static int run_fingerprint(const RunInputs *inputs)
     platform_cell_released(reversed, platform_place_g_program_owner);
     platform_cell_released(gathered, platform_place_g_program_owner);
     unsigned int *const host =
-        ok ? (unsigned int *)platform_cell_taken(((size_t)flattened.bodies * out_limbs + 1u) * sizeof(unsigned int),
+        ok ? (unsigned int *)platform_cell_taken(((embed_word)flattened.bodies * out_limbs + 1u) * sizeof(unsigned int),
                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     const unsigned long long host_started = engine_clock_microseconds();
@@ -1076,9 +1074,9 @@ static int run_flattened_prepare(const RunInputs *inputs, FlattenResident *flatt
     const unsigned int sample_offset = flattened_set->layout.offset[MAX_TREE_FIELD_SAMPLE];
     // The starts last past this call until run_track gives them back. No call below the caller holds that life: the
     // persistent tier
-    *starts = (unsigned long long *)platform_cell_cleared((size_t)flattened_set->samples + 2u,
-                                                          sizeof(unsigned long long), platform_place_g_program_owner,
-                                                          PLATFORM_TIER_PERSISTENT);
+    *starts =
+        (unsigned long long *)platform_cell_cleared((embed_word)flattened_set->samples + 2u, sizeof(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int ok = (*starts != NULL) && (sample_bits <= 32u);
     unsigned int previous = 0u;
     for (unsigned long long body = 0ULL; ok && (body < flattened_set->bodies); body += 1ULL)
@@ -1419,9 +1417,10 @@ static int run_print_match_prepare(const RunInputs *inputs, const FlattenResiden
     fields.limbs = limbs;
     // The prints last past this call until run_track gives them back. No call below the caller holds that life: the
     // persistent tier
-    *prints = ok ? (unsigned int *)platform_cell_taken(((size_t)flattened->bodies * limbs + 1u) * sizeof(unsigned int),
-                                                       platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
-                 : NULL;
+    *prints =
+        ok ? (unsigned int *)platform_cell_taken(((embed_word)flattened->bodies * limbs + 1u) * sizeof(unsigned int),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+           : NULL;
     unsigned long long sweep = 0ULL;
     const EngineRecordSweep run = {
         record, {flattened->magnitudes}, {flattened->bodies}, NULL, flattened->bodies, *prints, &sweep, &error};
@@ -1468,17 +1467,14 @@ static int run_track(const TreeRules *rules, const RunInputs *inputs)
     CycleRecord *pair = NULL;
     CycleRecord *velocity_record = NULL;
     CycleRecord *division_record = NULL;
-    RunVelocity *const velocity = (RunVelocity *)platform_cell_cleared(1u, sizeof(RunVelocity),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
-    RunDivision *const division = (RunDivision *)platform_cell_cleared(1u, sizeof(RunDivision),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+    RunVelocity *const velocity = (RunVelocity *)platform_cell_cleared(
+        1u, sizeof(RunVelocity), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    RunDivision *const division = (RunDivision *)platform_cell_cleared(
+        1u, sizeof(RunDivision), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     CycleRecord *difference_record = NULL;
     CycleRecord *retained_record = NULL;
-    RunContactSide *const side = (RunContactSide *)platform_cell_cleared(1u, sizeof(RunContactSide),
-                                                                         platform_place_g_program_owner,
-                                                                         PLATFORM_TIER_TEMPORARY);
+    RunContactSide *const side = (RunContactSide *)platform_cell_cleared(
+        1u, sizeof(RunContactSide), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ready = (velocity != NULL) && (division != NULL) && (side != NULL) &&
                 (((rules->print_match == 0) && (rules->velocity == 0) && (rules->division == 0) &&
                   (rules->contact_side == 0)) ||
@@ -2221,7 +2217,7 @@ int program_main(int argc, char **argv)
         platform_cell_released(inputs.samples, platform_place_g_program_owner);
         inputs.count = (unsigned int)(argc - argument);
         // The program reads its sample names once and keeps them to its end: the persistent tier
-        inputs.samples = (char **)platform_cell_cleared((size_t)inputs.count + 1u, sizeof(char *),
+        inputs.samples = (char **)platform_cell_cleared((embed_word)inputs.count + 1u, sizeof(char *),
                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         for (unsigned int index = 0u; inputs.samples && (index < inputs.count); index += 1u)
         {
@@ -2281,7 +2277,7 @@ int program_main(int argc, char **argv)
     if ((s_ingest == 0u) && inputs.floor_entropy && (run_part_named_already(RUN_FLOOR) == 0))
     {
         EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &s_parts[1], .src = &s_parts[0],
-                   .bytes = (size_t)s_part_count * sizeof(s_parts[0]));
+                   .bytes = (embed_word)s_part_count * sizeof(s_parts[0]));
         s_parts[0] = RUN_FLOOR;
         s_part_count += 1u;
     }
@@ -2312,11 +2308,11 @@ int program_main(int argc, char **argv)
         return 2;
     }
     rules.cfg_text = effective_bytes;
-    rules.cfg_length = (size_t)platform_text_size(&effective);
+    rules.cfg_length = (embed_word)platform_text_size(&effective);
     rules.floor_entropy = inputs.floor_entropy;
     PlatformFile *const cfg_file = cfg_out ? platform_file_open(cfg_out, "wb") : NULL;
-    if (cfg_out && (!cfg_file || (platform_file_write_items(rules.cfg_text, 1u, rules.cfg_length, cfg_file) !=
-                                  rules.cfg_length)))
+    if (cfg_out &&
+        (!cfg_file || (platform_file_write_items(rules.cfg_text, 1u, rules.cfg_length, cfg_file) != rules.cfg_length)))
     {
         {
             EngineNote engine_note;
@@ -2379,9 +2375,9 @@ int program_main(int argc, char **argv)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
         EngineSetReport report;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = sizeof(report), .val = 0);
-        report.samples = (EngineSampleRecord *)platform_cell_cleared(
-            (size_t)inputs.count + 1u, sizeof(EngineSampleRecord), platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
+        report.samples =
+            (EngineSampleRecord *)platform_cell_cleared((embed_word)inputs.count + 1u, sizeof(EngineSampleRecord),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         const EngineIngestRequest ingest = {inputs.source, inputs.set,     inputs.samples, inputs.count,
                                             inputs.axes,   inputs.channel, &error,         &report};
         const long ingested = engine_ingest_set(&ingest);
@@ -2417,11 +2413,10 @@ int program_main(int argc, char **argv)
         }
         else if (part == RUN_SCHEDULE)
         {
-            failures =
-                ((schedule_path != NULL) &&
-                 (schedule_program(schedule_path, directory, inputs.samples, inputs.count) != 0))
-                    ? 0
-                    : 1;
+            failures = ((schedule_path != NULL) &&
+                        (schedule_program(schedule_path, directory, inputs.samples, inputs.count) != 0))
+                           ? 0
+                           : 1;
             if (schedule_path == NULL)
             {
                 EngineNote engine_note;
@@ -2437,9 +2432,9 @@ int program_main(int argc, char **argv)
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
             EngineSetReport report;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = sizeof(report), .val = 0);
-            report.samples = (EngineSampleRecord *)platform_cell_cleared(
-                (size_t)inputs.count + 1u, sizeof(EngineSampleRecord), platform_place_g_program_owner,
-                PLATFORM_TIER_TEMPORARY);
+            report.samples =
+                (EngineSampleRecord *)platform_cell_cleared((embed_word)inputs.count + 1u, sizeof(EngineSampleRecord),
+                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             EngineSetRequest prove = iapx;
             prove.error = &error;
             prove.report = &report;
@@ -2514,9 +2509,8 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-            const NoiseSetRequest noise = {directory,        inputs.samples,
-                                           inputs.count,     &error,
-                                           track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
+                                           &error,    track_noise_load, platform_place_g_program_owner};
             failures = (noise_flicker_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {
@@ -2527,9 +2521,8 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-            const NoiseSetRequest noise = {directory,        inputs.samples,
-                                           inputs.count,     &error,
-                                           track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
+                                           &error,    track_noise_load, platform_place_g_program_owner};
             failures = (noise_lines_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {
@@ -2540,9 +2533,8 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-            const NoiseSetRequest noise = {directory,        inputs.samples,
-                                           inputs.count,     &error,
-                                           track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
+                                           &error,    track_noise_load, platform_place_g_program_owner};
             failures = (noise_neighbors_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {
@@ -2553,9 +2545,8 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-            const NoiseSetRequest noise = {directory,        inputs.samples,
-                                           inputs.count,     &error,
-                                           track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
+                                           &error,    track_noise_load, platform_place_g_program_owner};
             failures = (noise_clips_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {
@@ -2566,9 +2557,8 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-            const NoiseSetRequest noise = {directory,        inputs.samples,
-                                           inputs.count,     &error,
-                                           track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
+                                           &error,    track_noise_load, platform_place_g_program_owner};
             failures = (noise_pixels_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {
@@ -2579,9 +2569,8 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-            const NoiseSetRequest noise = {directory,        inputs.samples,
-                                           inputs.count,     &error,
-                                           track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
+                                           &error,    track_noise_load, platform_place_g_program_owner};
             failures = (noise_moments_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {

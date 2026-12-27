@@ -13,7 +13,7 @@
 struct RenderName
 {
     char key[RENDER_KEY_BYTES];
-    size_t key_length;
+    embed_word key_length;
     unsigned int type;
     unsigned int count;
 };
@@ -39,7 +39,7 @@ static void render_names_ended(RenderNames *names)
 }
 
 // the name of the key, given the next count of its class where the window has not named it yet
-static const RenderName *render_name(RenderNames *names, const char *key, size_t key_length, unsigned int type)
+static const RenderName *render_name(RenderNames *names, const char *key, embed_word key_length, unsigned int type)
 {
     for (unsigned int at = 0u; at < names->locals; at += 1u)
     {
@@ -85,12 +85,13 @@ static void link_render(const Link *link, RenderNames *names, PlatformText *out)
 {
     static const char *const s_classes[5] = {"r", "p", "ur", "k", "t"};
     const char *const marked = link->marked.text;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = marked, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = marked, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     unsigned int name = 0u;
     unsigned int literal = 0u;
     unsigned int target = 0u;
-    size_t mark = 0u;
-    for (size_t next = 0u; next < length; next += 1u)
+    embed_word mark = 0u;
+    for (embed_word next = 0u; next < length; next += 1u)
     {
         const char part = marked[next];
         if ((part != '\x01') && (part != '\x02') && (part != '\x03'))
@@ -122,7 +123,7 @@ static void link_render(const Link *link, RenderNames *names, PlatformText *out)
             type = 4u;
             target += 1u;
         }
-        const size_t key_length = mmgr_line_finish(&key_line);
+        const embed_word key_length = mmgr_line_finish(&key_line);
         const RenderName *const given = render_name(names, key, key_length, type);
         mmgr_line_put(&out->line, s_classes[given->type]);
         mmgr_line_decimal(&out->line, given->count, 1u);
@@ -155,7 +156,7 @@ int windows_same(const Question *one, unsigned long long first, const Question *
     const unsigned long long size = platform_text_size(&left);
     const int same = (size == platform_text_size(&right)) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = platform_text_bytes(&left),
-                                 .other = platform_text_bytes(&right), .bytes = (size_t)size) == 0);
+                                 .other = platform_text_bytes(&right), .bytes = (embed_word)size) == 0);
     platform_text_ended(&right);
     platform_text_ended(&left);
     return same;
@@ -533,7 +534,7 @@ int identity_slice(const char *listing, const char *manifest, const char *stick_
         return 1;
     }
     // the stick's text, kept until the run writes the host's questions from it
-    size_t stick_size = 0u;
+    embed_word stick_size = 0u;
     char *const stick_bytes = run_file_read(stick_path, &stick_size);
     if (stick_bytes != NULL)
     {

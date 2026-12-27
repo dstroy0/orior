@@ -42,7 +42,7 @@ unsigned int x11_length(const char *text, unsigned int max)
 static int x11_equal(const char *text, unsigned int length, const char *word)
 {
     // the word is the text where it is as long as the text and no byte of the two differs
-    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = (size_t)length + 1u) == length) &&
+    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = (embed_word)length + 1u) == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = word, .bytes = length) == 0);
 }
 

@@ -30,8 +30,8 @@ typedef struct
 static void query_names_walk(const EachNameIsFolderCfg *args)
 {
     QueryNamesWalk *const walk = (QueryNamesWalk *)args->context;
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
-    const size_t type = cellul.len(&(CatenaFinitaCfg){.src = walk->types[0], .cap = POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
+    const embed_word type = cellul.len(&(CatenaFinitaCfg){.src = walk->types[0], .cap = POOL_BYTES});
     if (args->is_folder || (walk->count >= QUERY_NAMES_MAX) || (length <= (type + 1u)) ||
         (args->name[length - type - 1u] != '.') ||
         (!cellul.eq(

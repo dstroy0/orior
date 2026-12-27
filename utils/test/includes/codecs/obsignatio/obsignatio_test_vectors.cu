@@ -28,17 +28,17 @@ static char *test_file_read(const char *path)
     }
     const int sought = platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END);
     const long size = (sought == 0) ? platform_file_tell(file) : -1L;
-    // a size of zero or more from ftell converts to size_t exactly. The text lasts past this call until
+    // a size of zero or more from ftell converts to embed_word exactly. The text lasts past this call until
     // test_vectors_load gives it back. No call below the caller holds that life: the persistent tier
-    char *const text = (size >= 0L) ? (char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner,
+    char *const text = (size >= 0L) ? (char *)platform_cell_taken((embed_word)size + 1u, platform_place_g_program_owner,
                                                                   PLATFORM_TIER_PERSISTENT)
                                     : NULL;
     const int rewound = (text != NULL) ? platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) : -1;
-    // a size of zero or more from ftell converts to size_t exactly
-    const size_t read = (rewound == 0) ? platform_file_read_items(text, 1u, (size_t)size, file) : 0u;
+    // a size of zero or more from ftell converts to embed_word exactly
+    const embed_word read = (rewound == 0) ? platform_file_read_items(text, 1u, (embed_word)size, file) : 0u;
     platform_file_close(file);
-    // a size of zero or more from ftell converts to size_t exactly
-    if ((text == NULL) || (read != (size_t)size))
+    // a size of zero or more from ftell converts to embed_word exactly
+    if ((text == NULL) || (read != (embed_word)size))
     {
         platform_cell_released(text, platform_place_g_program_owner);
         return NULL;
@@ -95,7 +95,7 @@ static unsigned char *test_hex_decode(const char *hex, unsigned long long digits
     // The bytes last past this call until test_vectors_release. No call below the caller holds that life: the
     // persistent tier
     unsigned char *const bytes = (unsigned char *)platform_cell_taken(
-        (size_t)(digits / 2ULL) + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        (embed_word)(digits / 2ULL) + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (bytes == NULL)
     {
         return NULL;
@@ -156,14 +156,14 @@ int test_vectors_load(const char *path, TestVectors *vectors)
     vectors->cases = ok ? (TestCase *)platform_cell_cleared(count, sizeof(TestCase), platform_place_g_program_owner,
                                                             PLATFORM_TIER_PERSISTENT)
                         : NULL;
-    vectors->context = ok ? (char *)platform_cell_taken((size_t)context_length + 1u, platform_place_g_program_owner,
+    vectors->context = ok ? (char *)platform_cell_taken((embed_word)context_length + 1u, platform_place_g_program_owner,
                                                         PLATFORM_TIER_PERSISTENT)
                           : NULL;
     ok = ok && (vectors->cases != NULL) && (vectors->context != NULL);
     if (ok)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = vectors->key, .src = key, .bytes = OBSIGNATIO_KEY_BYTES);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = vectors->context, .src = context, .bytes = (size_t)context_length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = vectors->context, .src = context, .bytes = (embed_word)context_length);
         vectors->context[context_length] = '\0';
         vectors->count = count;
     }
@@ -247,7 +247,7 @@ void test_host_vectors(const TestVectors *vectors, const unsigned char *pattern,
     {
         const TestCase *const one = &vectors->cases[index];
         unsigned char *const out = (unsigned char *)platform_cell_taken(
-            (size_t)one->out_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            (embed_word)one->out_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         for (unsigned int mode = 0u; mode < 3u; mode += 1u)
         {
             const unsigned char *const key = test_mode_key(test_modes[mode], vectors, context_key);
@@ -256,7 +256,7 @@ void test_host_vectors(const TestVectors *vectors, const unsigned char *pattern,
                                       ? test_signum(pattern, one->length, key, test_modes[mode], out, one->out_bytes)
                                       : OBSIGNATIO_ERROR;
             test_count(results, (extended == 0L) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = out, .other = expected,
-                                                                .bytes = (size_t)one->out_bytes) == 0));
+                                                                .bytes = (embed_word)one->out_bytes) == 0));
             unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
             const long plain =
                 test_signum(pattern, one->length, key, test_modes[mode], signum, OBSIGNATIO_SIGNUM_BYTES);
@@ -280,24 +280,24 @@ void test_device_vectors(const TestVectors *vectors, const unsigned char *patter
                 const unsigned long long stride = one->length + gap;
                 const unsigned long long capacity = offset + (stride * TEST_LAYOUT_MESSAGES) + 1ULL;
                 unsigned char *const host_messages = (unsigned char *)platform_cell_taken(
-                    (size_t)capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                    (embed_word)capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 unsigned char *device_messages = NULL;
                 unsigned char *device_signa = NULL;
                 unsigned char signa[TEST_LAYOUT_MESSAGES * OBSIGNATIO_SIGNUM_BYTES];
                 int ready = (host_messages != NULL) &&
-                            (platform_device_room_taken((size_t)capacity, platform_place_g_program_owner, 1,
+                            (platform_device_room_taken((embed_word)capacity, platform_place_g_program_owner, 1,
                                                         (void **)&device_messages)) &&
                             (platform_device_room_taken(sizeof(signa), platform_place_g_program_owner, 1,
                                                         (void **)&device_signa));
                 if (ready)
                 {
-                    EMBED_CALL(memor.set, MemoriaCfg, .dst = host_messages, .bytes = (size_t)capacity, .val = 0xFF);
+                    EMBED_CALL(memor.set, MemoriaCfg, .dst = host_messages, .bytes = (embed_word)capacity, .val = 0xFF);
                     for (unsigned long long message = 0ULL; message < TEST_LAYOUT_MESSAGES; message += 1ULL)
                     {
                         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &host_messages[offset + (message * stride)],
-                                   .src = pattern, .bytes = (size_t)one->length);
+                                   .src = pattern, .bytes = (embed_word)one->length);
                     }
-                    ready = platform_device_crossed_into(device_messages, host_messages, (size_t)capacity);
+                    ready = platform_device_crossed_into(device_messages, host_messages, (embed_word)capacity);
                 }
                 for (unsigned int mode = 0u; mode < 3u; mode += 1u)
                 {
@@ -332,11 +332,11 @@ void test_device_context(const TestVectors *vectors, const unsigned char *contex
     unsigned char *device_signum = NULL;
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     const int ran =
-        (platform_device_room_taken((size_t)length + 1u, platform_place_g_program_owner, 1,
+        (platform_device_room_taken((embed_word)length + 1u, platform_place_g_program_owner, 1,
                                     (void **)&device_context)) &&
         (platform_device_room_taken(OBSIGNATIO_SIGNUM_BYTES, platform_place_g_program_owner, 1,
                                     (void **)&device_signum)) &&
-        (platform_device_crossed_into(device_context, vectors->context, (size_t)length)) &&
+        (platform_device_crossed_into(device_context, vectors->context, (embed_word)length)) &&
         (test_many(device_context, 1ULL, length, length, NULL, OBSIGNATIO_MODE_CONTEXT, device_signum) == 0L) &&
         (platform_device_crossed_out(signum, device_signum, OBSIGNATIO_SIGNUM_BYTES));
     test_count(results, ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = signum, .other = context_key,

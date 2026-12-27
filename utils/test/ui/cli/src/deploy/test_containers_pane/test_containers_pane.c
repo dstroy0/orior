@@ -199,10 +199,10 @@ static const CliContainersNs s_test_containers = {.act = act_given};
 static const ThreadNs s_test_thread = {.job_start = job_start_given, .job_waited = job_waited_given};
 static const RunnerVariableNs s_test_variable = {.program_words = program_words_given};
 static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
-                                      .wake_read = system_calls_wake_read,
-                                      .wake_wait_seen = wait_seen_given,
-                                      .wake_wait_for = system_calls_wake_wait_for,
-                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
+                                   .wake_read = system_calls_wake_read,
+                                   .wake_wait_seen = wait_seen_given,
+                                   .wake_wait_for = system_calls_wake_wait_for,
+                                   .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
 static const MinimumSecurityGuard *pool_guard(void)
@@ -213,9 +213,9 @@ static const MinimumSecurityGuard *pool_guard(void)
 // The test's guard: the pool's, which refuses each movable cell of `s_movable_refused` bytes. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_movable_refused;
+static embed_word s_movable_refused;
 
-static const CarcerMovableEntry *movable_refused(size_t size, const CellOwner *owner)
+static const CarcerMovableEntry *movable_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_movable_refused != 0u) && (size == s_movable_refused)) ? NULL
                                                                       : pool_guard()->movable_buf_alloc(size, owner);

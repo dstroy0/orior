@@ -180,7 +180,7 @@ static void setup_checked(void)
 static Color posed_pixel(unsigned int x, unsigned int y)
 {
     const Raster *const frame = &s_sheet.pose_bake.frame;
-    return frame->pixels[((size_t)y * frame->width) + x];
+    return frame->pixels[((embed_word)y * frame->width) + x];
 }
 
 // The pose bake of the square. The setup pose draws the square in the middle of the frame, and its box holds it. The

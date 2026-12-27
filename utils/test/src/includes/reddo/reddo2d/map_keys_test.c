@@ -192,7 +192,7 @@ static void groups_checked(void)
         mmgr_line_put(&line, "{\"type\": \"imagelayer\", \"offsetx\": 5}], \"name\": \"g\"}, ");
     }
     mmgr_line_put(&line, "{\"type\": \"objectgroup\", \"offsetx\": 7}]}");
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     cli_check((mmgr_line_finish(&line) != 0u) && (keys_of(text) == REDDO2D_READ) && (s_layers == 51u) &&
                   given(text, 0u, KEY_OFFSET_X, "5", ", \"offsetx\": 5") &&
                   given(text, 49u, KEY_OFFSET_X, "5", ", \"offsetx\": 5") &&

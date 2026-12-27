@@ -60,8 +60,8 @@ void world_ragdolls_given(Reddo2dWorld *world)
 // of the way between them
 typedef struct
 {
-    size_t from;
-    size_t to;
+    embed_word from;
+    embed_word to;
     embed_i32 share;
 } RagdollPose;
 
@@ -79,7 +79,7 @@ static RagdollPose ragdoll_pose(const Reddo2dWorld *world, unsigned int sprite, 
 }
 
 // The value `at` of `values` at the pose `pose`. The table `values` has `width` values for each frame
-static embed_i32 ragdoll_value(const embed_i32 *values, size_t width, const RagdollPose *pose, size_t at)
+static embed_i32 ragdoll_value(const embed_i32 *values, embed_word width, const RagdollPose *pose, embed_word at)
 {
     return ragdoll_between(values[(pose->from * width) + at], values[(pose->to * width) + at], pose->share);
 }
@@ -100,12 +100,12 @@ static void ragdoll_posed(const Reddo2dWorld *world, unsigned int row, const Red
     // a blend has at most REDDO2D_BLEND_TICKS steps left
     const embed_i32 mixed =
         blends ? (((REDDO2D_BLEND_TICKS - left) * RAGDOLL_WHOLE) / REDDO2D_BLEND_TICKS) : RAGDOLL_WHOLE;
-    const size_t width = (size_t)REDDO2D_LIVE_POINTS * 2u;
+    const embed_word width = (embed_word)REDDO2D_LIVE_POINTS * 2u;
     const embed_i32 across = (world->image_xscale[row] < 0) ? -1 : 1;
     const embed_i32 down = (world->image_yscale[row] < 0) ? -1 : 1;
     for (unsigned int at = 0u; at < live->rig->points; at += 1u)
     {
-        const size_t place = 2u * (size_t)at;
+        const embed_word place = 2u * (embed_word)at;
         const embed_i32 x = ragdoll_between(ragdoll_value(live->targets, width, &before, place),
                                             ragdoll_value(live->targets, width, &after, place), mixed);
         const embed_i32 y = ragdoll_between(ragdoll_value(live->targets, width, &before, place + 1u),

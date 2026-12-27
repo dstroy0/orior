@@ -31,7 +31,7 @@ struct QueryTrace
 
 // the path of the table includes/file_defs/klq/query_trace.tsv in the tree of this build, into `path`, `bytes` of
 // it: 1 where the whole path fit
-int query_trace_path(char *path, size_t bytes);
+int query_trace_path(char *path, embed_word bytes);
 
 // the table at `path` read into `trace`. The return is 1, or 0 with the reason on `error` where the call could not
 // read it. It is also 0 where a line gives no one-bit flag, a shared flag, or a name or gloss past its bytes

@@ -111,7 +111,7 @@ typedef struct
     unsigned long long height;
     unsigned long long width;
     long long *cell;
-    size_t cell_count;
+    embed_word cell_count;
 } PlaneExtent;
 
 typedef struct
@@ -124,7 +124,7 @@ typedef struct
 typedef struct
 {
     PlaneStep step[PLANE_STEPS_MAX];
-    size_t count;
+    embed_word count;
 } PlaneSteps;
 
 typedef struct
@@ -144,7 +144,7 @@ typedef struct
 typedef struct
 {
     unsigned long long size[PLANE_RINGS_MAX];
-    size_t count;
+    embed_word count;
 } PlaneRings;
 
 void plane_refused(const char *why);
@@ -160,7 +160,7 @@ void plane_name_set(PlaneExtent *extent, const char *name);
 int plane_bits(SimResults *results, unsigned int count, unsigned char *bits);
 
 int plane_extent_place(PlaneExtent *extent, const char *name, const long long *rows, const long long *columns,
-                       size_t count);
+                       embed_word count);
 
 int plane_rows(PlaneExtent *extent, unsigned int count, unsigned long long width);
 
@@ -178,16 +178,16 @@ int plane_spiral(PlaneExtent *extent, unsigned int count);
 
 int plane_twindragon(PlaneExtent *extent, unsigned int count);
 
-size_t plane_shell(unsigned int count, long long *radius, PlaneSpherePoint **points);
+embed_word plane_shell(unsigned int count, long long *radius, PlaneSpherePoint **points);
 
 int plane_latitude_order(const void *left, const void *right);
 
 int plane_meridian_order(const void *left, const void *right);
 
-void plane_sphere_views(PlaneExtent *extent, const char *name, const PlaneSpherePoint *points, size_t count,
+void plane_sphere_views(PlaneExtent *extent, const char *name, const PlaneSpherePoint *points, embed_word count,
                         long long radius);
 
-unsigned long long plane_latitude_spread(const PlaneSpherePoint *points, size_t count, long long radius,
+unsigned long long plane_latitude_spread(const PlaneSpherePoint *points, embed_word count, long long radius,
                                          const unsigned char *bits);
 
 void plane_steps(PlaneSteps *steps);
@@ -218,7 +218,7 @@ int plane_picture(const PlaneExtent &extent, const unsigned char *bits, const ch
 int plane_sparse_picture(const PlaneExtent &extent, const unsigned char *bits, const PlaneLine &found,
                          const char *path);
 
-void plane_ring_sizes(const unsigned char *bits, size_t count, unsigned long long max, PlaneRings *rings);
+void plane_ring_sizes(const unsigned char *bits, embed_word count, unsigned long long max, PlaneRings *rings);
 
 unsigned long long plane_ring_total(const PlaneRings *rings);
 
@@ -236,12 +236,12 @@ typedef struct
 
 PlaneTurn plane_turn(const unsigned char *bits);
 
-int plane_ring_circle(const PlaneRings *rings, const unsigned char *bits, const PlaneTurn &turn, size_t ring_count,
+int plane_ring_circle(const PlaneRings *rings, const unsigned char *bits, const PlaneTurn &turn, embed_word ring_count,
                       long long scale, const char *path);
 
-void plane_shuffle(const unsigned char *bits, size_t count, unsigned int draw, unsigned char *drawn);
+void plane_shuffle(const unsigned char *bits, embed_word count, unsigned int draw, unsigned char *drawn);
 
-void plane_ring_spiral_read(SimResults *results, const PlaneRings *rings, const unsigned char *block, size_t count,
+void plane_ring_spiral_read(SimResults *results, const PlaneRings *rings, const unsigned char *block, embed_word count,
                             unsigned int draws, const char *label);
 
 // the blind pairs contain rings 0 to this less one, and lie in the first this many blocks past the seen bits
@@ -259,7 +259,7 @@ int plane_blind(SimResults *results, const PlaneRings *rings, unsigned long long
 
 typedef struct
 {
-    size_t ring;
+    embed_word ring;
     unsigned long long first;
     unsigned long long last;
 } PlaneBar;
@@ -277,9 +277,9 @@ int plane_rings(SimResults *results, const unsigned char *bits, unsigned int bit
                 unsigned int blind, unsigned int blind_first, int balanced, unsigned int funnels,
                 const char *directory);
 
-size_t plane_path_cells(const PlaneExtent &extent, const char *path, long long **under);
+embed_word plane_path_cells(const PlaneExtent &extent, const char *path, long long **under);
 
-unsigned long long plane_ones_under(const long long *under, size_t count, const unsigned char *bits);
+unsigned long long plane_ones_under(const long long *under, embed_word count, const unsigned char *bits);
 
 const char *plane_text(int count, char **arguments, const char *name);
 
@@ -291,6 +291,7 @@ unsigned int plane_number(int count, char **arguments, const char *name, unsigne
 
 void plane_line_print(VerbaLinea *line, const PlaneLine &found);
 
-void plane_band_print(VerbaLinea *line, const unsigned long long *band, size_t count, unsigned long long measurement);
+void plane_band_print(VerbaLinea *line, const unsigned long long *band, embed_word count,
+                      unsigned long long measurement);
 
 #endif

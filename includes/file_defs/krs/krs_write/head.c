@@ -8,7 +8,8 @@
 #include "../../ksc/ksc.h"
 #include "verba_scribo/verba_scribo.h"
 
-unsigned int krs_head_written(char *out, size_t cap, size_t *at, const char *ksc_path, char *missing, size_t room)
+unsigned int krs_head_written(char *out, embed_word cap, embed_word *at, const char *ksc_path, char *missing,
+                              embed_word room)
 {
     static KscFile s_file;
     static KscRow s_row;

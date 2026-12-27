@@ -72,7 +72,7 @@ unsigned int psd_slot_put(const PsdImport *import, unsigned int at, char *chain)
 int psd_shown(const PsdImport *import, unsigned int at);
 // The first image on the skeleton with the name that the image `at` has at `name`, the offset of a name in its record.
 // It is `at` where no image before it has that name
-unsigned int psd_first(const PsdImport *import, unsigned int at, size_t name);
+unsigned int psd_first(const PsdImport *import, unsigned int at, embed_word name);
 // The statement of the bone `bone` of the set onto `out`. Then that of the `slot` with the chain `chain` and the first
 // image `at`, the attachment of the image `at`, and the skin `skin` with its attachments. Each answers REDDO2D_READ or
 // a refusal

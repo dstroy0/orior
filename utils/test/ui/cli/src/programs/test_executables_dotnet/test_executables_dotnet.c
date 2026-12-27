@@ -79,10 +79,10 @@ static void missing_given(const ExecutablesTextEachCtx *args)
         const char *const module = s_modules[2u * at];
         const char *const importers = s_modules[(2u * at) + 1u];
         args->each_callback(&(EachModuleImportersCfg){.context = args->context,
-                                                         .module = module,
-                                                         .module_length = CLI_UNITY_LENGTH(module),
-                                                         .importers = importers,
-                                                         .importers_length = CLI_UNITY_LENGTH(importers)});
+                                                      .module = module,
+                                                      .module_length = CLI_UNITY_LENGTH(module),
+                                                      .importers = importers,
+                                                      .importers_length = CLI_UNITY_LENGTH(importers)});
     }
 }
 
@@ -96,7 +96,7 @@ static const MinimumSecurityGuard *pool_guard(void)
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
-static void *temporary_counted(size_t size, const CellOwner *owner)
+static void *temporary_counted(embed_word size, const CellOwner *owner)
 {
     if ((owner == g_executables_owner) && (s_grants != ~0u))
     {

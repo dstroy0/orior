@@ -15,7 +15,7 @@
 typedef struct
 {
     const Color *pixels;
-    size_t step;
+    embed_word step;
     unsigned int count;
 } NinepatchSide;
 
@@ -59,7 +59,7 @@ unsigned int reddo2d_ninepatch_read(const Reddo2dNinepatchCfg *args)
     {
         return REDDO2D_UNREAD;
     }
-    const size_t stride = raster->width;
+    const embed_word stride = raster->width;
     // the top and the left for the split, then the foot and the right for the pad
     const NinepatchSide sides[4] = {{raster->pixels, 1u, raster->width},
                                     {raster->pixels, stride, raster->height},
@@ -91,14 +91,14 @@ unsigned int reddo2d_ninepatch_read(const Reddo2dNinepatchCfg *args)
 }
 
 // The line of the numbers `numbers` drawn on the `count` pixels at `pixels`, `step` apart. A number below 0 has no line
-static void ninepatch_line_drawn(Color *pixels, size_t step, unsigned int count, const embed_i32 *numbers)
+static void ninepatch_line_drawn(Color *pixels, embed_word step, unsigned int count, const embed_i32 *numbers)
 {
     const int there = (numbers[0] >= 0) && (numbers[1] >= 0);
     // a side of an image is far inside an int, and a line past it has no pixel
     const embed_i32 end = (embed_i32)count - 1 - numbers[1];
     for (embed_i32 at = numbers[0] + 1; there && (at < end); at += 1)
     {
-        pixels[(size_t)at * step] = NINEPATCH_BLACK;
+        pixels[(embed_word)at * step] = NINEPATCH_BLACK;
     }
 }
 
@@ -106,7 +106,7 @@ void reddo2d_ninepatch_drawn(const Reddo2dNinepatchCfg *args)
 {
     const Raster *const raster = args->raster;
     const Reddo2dAtlasImage *const image = args->image;
-    const size_t stride = raster->width;
+    const embed_word stride = raster->width;
     if (image->has_split != 0u)
     {
         ninepatch_line_drawn(raster->pixels, 1u, raster->width, image->split);
@@ -122,13 +122,13 @@ void reddo2d_ninepatch_drawn(const Reddo2dNinepatchCfg *args)
 void reddo2d_ninepatch_stripped(const Reddo2dNinepatchCfg *args)
 {
     Raster *const raster = args->raster;
-    const size_t stride = raster->width;
+    const embed_word stride = raster->width;
     const unsigned int width = raster->width - 2u;
     const unsigned int height = raster->height - 2u;
     for (unsigned int line = 0u; line < height; line += 1u)
     {
         // each row goes to a place before its own, and the rows go from the first to the last
-        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = raster->pixels + ((size_t)line * width),
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = raster->pixels + ((embed_word)line * width),
                    .src = raster->pixels + ((line + 1u) * stride) + 1u, .bytes = width * sizeof(Color));
     }
     raster->width = width;

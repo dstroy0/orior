@@ -33,7 +33,7 @@ int run_arguments(int count, char **arguments, RunRequest *request);
 
 int run_signum(const RunRequest *request, char **arguments, int count, EngineSignum *signum, EngineError *error);
 
-int run_path_joined(const char *first, const char *second, char *path, size_t capacity);
+int run_path_joined(const char *first, const char *second, char *path, embed_word capacity);
 
 unsigned long long run_limit(const char *name, unsigned long long fallback);
 

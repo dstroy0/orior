@@ -17,7 +17,7 @@ static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
 
-static void *temporary_given(size_t size, const CellOwner *owner)
+static void *temporary_given(embed_word size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
@@ -86,8 +86,7 @@ void test_a_paragraph_after_the_opening_quotes_fills_under_their_indent(void)
 
 void test_a_paragraph_after_a_blank_line_ends_with_the_closing_quotes(void)
 {
-    static const char s_text[] =
-        "def f():\n    \"\"\"Sum.\n\n    alpha beta\n    gamma delta\"\"\"\n";
+    static const char s_text[] = "def f():\n    \"\"\"Sum.\n\n    alpha beta\n    gamma delta\"\"\"\n";
     TEST_ASSERT_TRUE(filled(s_text, 4u, 40u, sizeof(s_out_buf)));
     assert_edit(3u, 4u, 18u, "    alpha beta gamma delta\"\"\"");
 }

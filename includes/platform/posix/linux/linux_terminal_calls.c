@@ -104,10 +104,10 @@ int kernel_login_tty(int terminal)
 // the bytes of one line of the maps of the process that the read holds at most
 #define LINUX_MAPS_LINE_BYTES 4352u
 
-size_t kernel_page_bytes(void)
+embed_word kernel_page_bytes(void)
 {
     // the bytes of a page that the kernel gave at the start, or 4096 where it gave none
-    return (linux_start()->page_bytes != 0UL) ? (size_t)linux_start()->page_bytes : 4096u;
+    return (linux_start()->page_bytes != 0UL) ? (embed_word)linux_start()->page_bytes : 4096u;
 }
 
 unsigned long kernel_hardware_caps(void)
@@ -115,20 +115,20 @@ unsigned long kernel_hardware_caps(void)
     return linux_start()->hardware_caps;
 }
 
-size_t kernel_program_path(char *path, size_t capacity)
+embed_word kernel_program_path(char *path, embed_word capacity)
 {
     // readlink writes no terminator, and a link that fills the room can lack its end
     const kernel_ssize read = kernel_readlink("/proc/self/exe", path, capacity - 1u);
     // a count that readlink gives is the bytes that it wrote, below the room that it got
-    if ((read <= 0) || ((size_t)read >= (capacity - 1u)))
+    if ((read <= 0) || ((embed_word)read >= (capacity - 1u)))
     {
         return 0u;
     }
-    path[(size_t)read] = '\0';
-    return (size_t)read;
+    path[(embed_word)read] = '\0';
+    return (embed_word)read;
 }
 
-size_t kernel_module_path(const void *address, char *path, size_t capacity, embed_u64 *base)
+embed_word kernel_module_path(const void *address, char *path, embed_word capacity, embed_u64 *base)
 {
     const int descriptor = kernel_open("/proc/self/maps", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     if (descriptor < 0)
@@ -138,23 +138,23 @@ size_t kernel_module_path(const void *address, char *path, size_t capacity, embe
     // Explicit cast reads the address as the number that the maps write
     const embed_u64 sought = (embed_u64)(uintptr_t)address;
     char bytes[LINUX_MAPS_LINE_BYTES * 2u];
-    size_t held = 0u;
-    size_t found = 0u;
+    embed_word held = 0u;
+    embed_word found = 0u;
     int ended = 0;
     while ((found == 0u) && !ended)
     {
         const kernel_ssize read = kernel_read(descriptor, bytes + held, sizeof(bytes) - 1u - held);
         ended = (read <= 0);
         // Explicit cast takes the count of the bytes read, which the room bounds
-        held += ended ? 0u : (size_t)read;
+        held += ended ? 0u : (embed_word)read;
         bytes[held] = '\0';
         // each whole line in the buffer: its range, and its path where it maps a file
-        size_t at = 0u;
+        embed_word at = 0u;
         // the lines end at a cut line, at the line that maps the address, and at the end of the buffer
         int going = 1;
         while (going)
         {
-            const size_t line_length =
+            const embed_word line_length =
                 EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = bytes + at, .cap = held - at, .other = "\n");
             if (((at + line_length) >= held) && !ended)
             {
@@ -184,7 +184,7 @@ size_t kernel_module_path(const void *address, char *path, size_t capacity, embe
                     *base = start - offset;
                 }
                 // the path runs from its first slash to the end of the line
-                const size_t length = line_length - (size_t)(slash - line);
+                const embed_word length = line_length - (embed_word)(slash - line);
                 if (path == NULL)
                 {
                     found = 1u;
@@ -206,7 +206,7 @@ size_t kernel_module_path(const void *address, char *path, size_t capacity, embe
             }
         }
         // the part of a line that the read cut goes to the start, for the next read to finish it
-        const size_t retained = (at < held) ? (held - at) : 0u;
+        const embed_word retained = (at < held) ? (held - at) : 0u;
         if ((retained > 0u) && (at > 0u))
         {
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = bytes, .src = bytes + at, .bytes = retained);

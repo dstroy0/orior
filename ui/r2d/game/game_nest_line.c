@@ -232,10 +232,10 @@ void game_nest_line_moved(const GameNestLineCfg *args)
 int game_nest_line_named(const GameNestLineCfg *args)
 {
     const Reddo2dGame *const game = args->game;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->base, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->base, .cap = REDDO2D_CHAIN_BYTES);
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->base, .cap = length, .byte = '.');
     const char *const link = (dot != NULL) ? (dot + 1) : args->base;
-    const size_t letters = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = link, .cap = REDDO2D_CHAIN_BYTES);
+    const embed_word letters = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = link, .cap = REDDO2D_CHAIN_BYTES);
     // The greatest number after the link and a `_` among the names of the instances, and whether one has the link
     // alone. A number past the count of the instances cannot be in the way of a number up to that count
     unsigned long long greatest = 0ULL;

@@ -228,7 +228,7 @@ void z_print(const OriorExactInteger *value, PlatformFile *out);
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-void z_text(const OriorExactInteger *value, char *text, size_t capacity);
+void z_text(const OriorExactInteger *value, char *text, embed_word capacity);
 
 /* ---------------------------------------------------------------- decimal pairs */
 
@@ -350,7 +350,7 @@ void pair_units(const char *text, DecimalPair *pair);
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-void pair_text(const DecimalPair *value, embed_i32 places, char *text, size_t capacity);
+void pair_text(const DecimalPair *value, embed_i32 places, char *text, embed_word capacity);
 
 /**
  * @brief Writes a pair at a count of places, cut toward minus infinity, as whole.part.
@@ -400,7 +400,7 @@ ZetaConstantKey zeta_constant_key(ZetaConstantKind kind, embed_i64 argument, emb
  * @param[in] keys  The keys [BORROWS].
  * @param[in] count How many keys.
  */
-void zeta_constants_stated(const ZetaConstantKey *keys, size_t count);
+void zeta_constants_stated(const ZetaConstantKey *keys, embed_word count);
 
 /** @brief A range of constants at one count of places: pi, and ln n for each n from 1 to the top. */
 typedef struct
@@ -415,7 +415,7 @@ typedef struct
  * @param[in] ranges The ranges [BORROWS].
  * @param[in] count  How many ranges.
  */
-void zeta_constant_ranges_stated(const ZetaConstantRange *ranges, size_t count);
+void zeta_constant_ranges_stated(const ZetaConstantRange *ranges, embed_word count);
 
 /**
  * @brief floor(pi * 10^places), by the identities of Machin and Euler, which must agree.
@@ -541,7 +541,7 @@ void zeta_gap(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int int
  * @return            The cut N at which the routes agree.
  */
 embed_i64 zeta_agreed_value(const ZetaPoint *point, embed_i32 places, OriorExactInteger value[2],
-                            OriorExactInteger gaps[64], size_t *count);
+                            OriorExactInteger gaps[64], embed_word *count);
 
 /* ---------------------------------------------------------------- exact rationals */
 
@@ -623,7 +623,7 @@ double rational_to_double(const ZetaRational *value);
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-void rational_text(const ZetaRational *value, char *text, size_t capacity);
+void rational_text(const ZetaRational *value, char *text, embed_word capacity);
 
 /**
  * @brief n^-s = exp(-sigma ln n) (cos(t ln n) - i sin(t ln n)) at the places.

@@ -82,10 +82,10 @@ static OriorExactInteger *ladder_value(void)
 }
 
 // all ones half the time: every coefficient of the transform at its largest
-static void ladder_fill(OriorExactInteger *value, size_t limbs, int shaped)
+static void ladder_fill(OriorExactInteger *value, embed_word limbs, int shaped)
 {
     orior_exact_zero(value);
-    for (size_t at = 0u; at < limbs; at++)
+    for (embed_word at = 0u; at < limbs; at++)
     {
         value->limb[at] = (shaped != 0) ? 0xFFFFFFFFu : ladder_draw();
     }
@@ -93,9 +93,9 @@ static void ladder_fill(OriorExactInteger *value, size_t limbs, int shaped)
     value->sign = ((ladder_draw() & 1u) != 0u) ? -1 : 1;
 }
 
-static size_t ladder_used(const OriorExactInteger *value)
+static embed_word ladder_used(const OriorExactInteger *value)
 {
-    size_t used = (size_t)ORIOR_EXACT_LIMBS;
+    embed_word used = (embed_word)ORIOR_EXACT_LIMBS;
     while ((used > 0u) && (value->limb[used - 1u] == 0u))
     {
         used--;
@@ -107,19 +107,18 @@ static size_t ladder_used(const OriorExactInteger *value)
 static int ladder_matches(const OriorExactInteger *left, const OriorExactInteger *right,
                           const OriorExactInteger *product)
 {
-    const size_t left_used = ladder_used(left);
-    const size_t right_used = ladder_used(right);
+    const embed_word left_used = ladder_used(left);
+    const embed_word right_used = ladder_used(right);
     embed_u32 *const wide = (embed_u32 *)platform_cell_cleared(left_used + right_used + 1u, sizeof(embed_u32),
-                                                               platform_place_g_program_owner,
-                                                               PLATFORM_TIER_TEMPORARY);
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (wide == NULL)
     {
         return 0;
     }
-    for (size_t low = 0u; low < left_used; low++)
+    for (embed_word low = 0u; low < left_used; low++)
     {
         unsigned long long carry = 0ULL;
-        for (size_t high = 0u; high < right_used; high++)
+        for (embed_word high = 0u; high < right_used; high++)
         {
             const unsigned long long total =
                 ((unsigned long long)left->limb[low] * right->limb[high]) + wide[low + high] + carry;
@@ -131,7 +130,7 @@ static int ladder_matches(const OriorExactInteger *left, const OriorExactInteger
         wide[low + right_used] = (embed_u32)carry;
     }
     int same = (product->sign == ((left->sign == right->sign) ? 1 : -1));
-    for (size_t at = 0u; (at < (size_t)ORIOR_EXACT_LIMBS) && (same != 0); at++)
+    for (embed_word at = 0u; (at < (embed_word)ORIOR_EXACT_LIMBS) && (same != 0); at++)
     {
         const embed_u32 expected = (at < (left_used + right_used)) ? wide[at] : 0u;
         same = (product->limb[at] == expected);
@@ -192,13 +191,13 @@ static OriorExactStatus ladder_long(const OriorExactInteger *left, const OriorEx
                                     OriorExactInteger *result)
 {
     (void)s_long_scratch;
-    const size_t left_used = ladder_used(left);
-    const size_t right_used = ladder_used(right);
+    const embed_word left_used = ladder_used(left);
+    const embed_word right_used = ladder_used(right);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = result->limb, .bytes = sizeof(result->limb), .val = 0);
-    for (size_t low = 0u; low < left_used; low++)
+    for (embed_word low = 0u; low < left_used; low++)
     {
         unsigned long long carry = 0ULL;
-        for (size_t high = 0u; high < right_used; high++)
+        for (embed_word high = 0u; high < right_used; high++)
         {
             const unsigned long long total =
                 ((unsigned long long)left->limb[low] * right->limb[high]) + result->limb[low + high] + carry;
@@ -247,11 +246,11 @@ int program_main(int argc, char **argv)
     OriorExactInteger *const remainder = ladder_value();
     OriorExactInteger *const common = ladder_value();
 
-    const size_t half = (size_t)ORIOR_EXACT_LIMBS / 2u;
-    size_t sizes[64];
+    const embed_word half = (embed_word)ORIOR_EXACT_LIMBS / 2u;
+    embed_word sizes[64];
     unsigned int size_count = 0u;
-    const size_t marks[] = {1u,   2u,   3u,   31u,  32u,  33u,   63u,   64u,   65u,
-                            100u, 127u, 128u, 129u, 500u, 1023u, 1024u, 1025u, 3000u};
+    const embed_word marks[] = {1u,   2u,   3u,   31u,  32u,  33u,   63u,   64u,   65u,
+                                100u, 127u, 128u, 129u, 500u, 1023u, 1024u, 1025u, 3000u};
     for (unsigned int at = 0u; at < (sizeof(marks) / sizeof(marks[0])); at++)
     {
         if (marks[at] <= half)
@@ -260,7 +259,7 @@ int program_main(int argc, char **argv)
             size_count++;
         }
     }
-    for (size_t size = 4096u; size <= half; size *= 4u)
+    for (embed_word size = 4096u; size <= half; size *= 4u)
     {
         sizes[size_count] = size;
         size_count++;
@@ -279,9 +278,9 @@ int program_main(int argc, char **argv)
     {
         for (unsigned int trial = 0u; trial < LADDER_TRIALS; trial++)
         {
-            const size_t left_limbs = sizes[at];
+            const embed_word left_limbs = sizes[at];
             // balanced, then shorter on the right
-            const size_t right_limbs = (trial == 0u) ? left_limbs : (1u + (ladder_draw() % left_limbs));
+            const embed_word right_limbs = (trial == 0u) ? left_limbs : (1u + (ladder_draw() % left_limbs));
             ladder_fill(left, left_limbs, (int)(trial == 1u));
             ladder_fill(right, right_limbs, (int)(trial == 1u));
             tried++;
@@ -330,10 +329,11 @@ int program_main(int argc, char **argv)
     {
         for (unsigned int trial = 0u; trial < LADDER_TRIALS; trial++)
         {
-            const size_t divisor_limbs = sizes[at];
+            const embed_word divisor_limbs = sizes[at];
             // the numerator twice the divisor, a limb more, or the width, whichever is least
-            const size_t twice = (2u * divisor_limbs) + (size_t)(trial & 1u);
-            const size_t numerator_limbs = (twice < (size_t)ORIOR_EXACT_LIMBS) ? twice : (size_t)ORIOR_EXACT_LIMBS;
+            const embed_word twice = (2u * divisor_limbs) + (embed_word)(trial & 1u);
+            const embed_word numerator_limbs =
+                (twice < (embed_word)ORIOR_EXACT_LIMBS) ? twice : (embed_word)ORIOR_EXACT_LIMBS;
             ladder_fill(left, numerator_limbs, (int)(trial == 1u));
             ladder_fill(right, divisor_limbs, (int)(trial == 2u));
             division_tried++;
@@ -375,7 +375,7 @@ int program_main(int argc, char **argv)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    for (size_t size = 8u; size <= half; size *= 2u)
+    for (embed_word size = 8u; size <= half; size *= 2u)
     {
         ladder_fill(left, size, 0);
         ladder_fill(right, size, 0);
@@ -405,7 +405,7 @@ int program_main(int argc, char **argv)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    for (size_t size = 8u; (2u * size) <= (size_t)ORIOR_EXACT_LIMBS; size *= 2u)
+    for (embed_word size = 8u; (2u * size) <= (embed_word)ORIOR_EXACT_LIMBS; size *= 2u)
     {
         ladder_fill(left, 2u * size, 0);
         ladder_fill(right, size, 0);

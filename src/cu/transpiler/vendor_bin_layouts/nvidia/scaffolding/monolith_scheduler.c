@@ -131,7 +131,7 @@ int program_main(int count, char **words)
         {
             continue;
         }
-        const size_t size = platform_file_read_items(s_cubin, 1u, sizeof(s_cubin), file);
+        const embed_word size = platform_file_read_items(s_cubin, 1u, sizeof(s_cubin), file);
         platform_file_close(file);
         s_cubins += ((size < sizeof(s_cubin)) && scheduler_cubin(size)) ? 1u : 0u;
     }
@@ -170,13 +170,13 @@ int program_main(int count, char **words)
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int instructions_text_order(const char *left, const char *right, size_t cap)
+static inline int instructions_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -229,8 +229,8 @@ static int scheduler_predicates_only(const char *operation)
     for (unsigned int at = 0u; at < (sizeof(setters) / sizeof(setters[0])); at += 1u)
     {
         if (instructions_text_order(operation, setters[at],
-                                    (size_t)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = setters[at],
-                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0)
+                                    (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = setters[at],
+                                                            .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0)
         {
             return 1;
         }
@@ -247,8 +247,8 @@ static int scheduler_control(const char *operation)
     for (unsigned int at = 0u; at < (sizeof(leaves) / sizeof(leaves[0])); at += 1u)
     {
         if (instructions_text_order(operation, leaves[at],
-                                    (size_t)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = leaves[at],
-                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0)
+                                    (embed_word)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = leaves[at],
+                                                            .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0)
         {
             return 1;
         }
@@ -390,13 +390,13 @@ static void scheduler_instruction(const unsigned char *bytes, unsigned long long
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int schedule_text_order(const char *left, const char *right, size_t cap)
+static inline int schedule_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -424,11 +424,11 @@ static int scheduler_same_operation(unsigned int one, unsigned int two)
 {
     const char *const left = s_operation[one].name;
     const char *const right = s_operation[two].name;
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
     return (length == EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = right, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                  .other = ".")) &&
-           (schedule_text_order(left, right, (size_t)(length)) == 0);
+           (schedule_text_order(left, right, (embed_word)(length)) == 0);
 }
 
 // 1 where an instruction after `writer` and before `reader`, of the operation of the writer, sets a write barrier. An
@@ -591,7 +591,7 @@ static int scheduler_cubin(unsigned long long size)
 }
 
 // the stalls that an operation got, as the least, the max, and the one given most often
-static void scheduler_stalls(const SchedulerOperation *operation, char *text, size_t room)
+static void scheduler_stalls(const SchedulerOperation *operation, char *text, embed_word room)
 {
     unsigned int least = 16u;
     unsigned int max = 0u;

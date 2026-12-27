@@ -315,7 +315,7 @@ void knf_motions(SimResults *results, const unsigned short *lanes, unsigned shor
         knf_entangle(moved_record, NULL, side, NULL, &turned);
         retained += knf_wide_equal(&turned.inside, &whole.inside) ? 1ULL : 0ULL;
         cloud_count += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = moved_record->cloud, .other = record->cloud,
-                                   .bytes = (size_t)(KNF_WINDOWS * KNF_WINDOWS) * sizeof(unsigned long long)) == 0)
+                                   .bytes = (embed_word)(KNF_WINDOWS * KNF_WINDOWS) * sizeof(unsigned long long)) == 0)
                            ? 1ULL
                            : 0ULL;
     }

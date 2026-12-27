@@ -157,7 +157,7 @@ extern "C"
     // The text of `form` written into `written`, which has room for `room`. Each operand that a run with a place reads
     // goes as {<place>}, with its mark kept. Every other operand goes as the probe saw it with the form. This is the
     // form as a ruleset writes it before it names its parameters. The return is 1, or 0 where it does not fit
-    int sass_text_placed(const SassForm *form, char *written, size_t room);
+    int sass_text_placed(const SassForm *form, char *written, embed_word room);
 
 // The distance of a branch: a signed count of steps of 4 bytes from the place after the branch, from bit 34 to bit 81.
 // Bits 32 and 33 below it belong to the operation. BRA, BRA.U and BRA.DIV hold the same distance and 0, 1 and 2 there.

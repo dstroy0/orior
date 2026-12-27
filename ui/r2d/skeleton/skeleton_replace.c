@@ -46,16 +46,16 @@ static void replace_with_put(const R2dSkeletonReplaceRead *read, const char *nam
                              const RegexpSpan *groups, unsigned int count, VerbaLinea *out)
 {
     const char *const with = read->settings->with;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = with, .cap = R2D_SKELETON_FIELD_LONG);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = with, .cap = R2D_SKELETON_FIELD_LONG);
     if (!replace_option(read, R2D_SKELETON_REPLACE_REGEX))
     {
         mmgr_line_put_n(out, with, length);
         return;
     }
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
-        const size_t run =
+        const embed_word run =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = with + at, .cap = length - at, .other = "$\\");
         mmgr_line_put_n(out, with + at, run);
         at += run;
@@ -91,7 +91,7 @@ static void replace_with_put(const R2dSkeletonReplaceRead *read, const char *nam
 
 // The bytes of the folders before the own name of the node `node`, whose whole name is `name`. 0 with `Show folders`
 // on, and for a node that stands in no folder
-static size_t replace_folders(const R2dSkeletonReplaceRead *read, unsigned int node, const char *name)
+static embed_word replace_folders(const R2dSkeletonReplaceRead *read, unsigned int node, const char *name)
 {
     const unsigned int kind = REDDO2D_SKELETON_KIND(node);
     const int foldered = (kind == REDDO2D_SKELETON_SLOT) || (kind == REDDO2D_SKELETON_CONSTRAINT) ||
@@ -102,19 +102,19 @@ static size_t replace_folders(const R2dSkeletonReplaceRead *read, unsigned int n
             ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES, .byte = '/')
             : NULL;
     // the slash stands in the name, at or after its first byte
-    return (slash != NULL) ? ((size_t)(slash - name) + 1u) : 0u;
+    return (slash != NULL) ? ((embed_word)(slash - name) + 1u) : 0u;
 }
 
 // The name `whole` with each match of the pattern after its first `folders` bytes replaced into `made`. `made` is empty
 // for a name that is too long, and for folders with no name after them. The answer is the count of the matches
 static unsigned int replace_name_made(const R2dSkeletonReplaceRead *read, const Regexp *regexp, const char *whole,
-                                      size_t folders, char *made)
+                                      embed_word folders, char *made)
 {
     const char *const name = whole + folders;
     unsigned int characters[REDDO2D_CHAIN_BYTES];
     // the byte that each character starts at, and the end of the name after the last one
     unsigned int bytes[REDDO2D_CHAIN_BYTES + 1u];
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES - folders);
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES - folders);
     const unsigned long long count = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = name, .size = size,
                                                 .characters = characters, .capacity_u64 = REDDO2D_CHAIN_BYTES);
     bytes[0] = 0u;
@@ -331,9 +331,9 @@ void r2d_skeleton_replace_read(const Reddo2dSkeleton *skeleton, void *context)
     read->matches->count = 0u;
     read->matches->checked = 0u;
     // the pattern, the pointers and the numbers stand before the names, each at the alignment of a pointer
-    const size_t rows = (size_t)listed + 1u;
-    const size_t pointers = rows * sizeof(const char *);
-    const size_t numbers = ((rows + 1u) & ~(size_t)1u) * sizeof(unsigned int);
+    const embed_word rows = (embed_word)listed + 1u;
+    const embed_word pointers = rows * sizeof(const char *);
+    const embed_word numbers = ((rows + 1u) & ~(embed_word)1u) * sizeof(unsigned int);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
         sizeof(RegexpWorkState) + pointers + (2u * numbers) + (rows * REDDO2D_CHAIN_BYTES) + rows, read->run.owner);
     if (cell == NULL)

@@ -24,12 +24,12 @@ static const char *tables_choices_number(const char *text, unsigned long long *v
 {
     if ((text[0] == '0') && (text[1] == 'b'))
     {
-        const size_t length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + 2,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "01_");
+        const embed_word length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + 2,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "01_");
         unsigned long long read = 0ULL;
         unsigned int bits = 0u;
         // each bit is a step of the value, the high bit first, and a `_` parts the bits
-        for (size_t at = 0u; at < length; at += 1u)
+        for (embed_word at = 0u; at < length; at += 1u)
         {
             const char bit = text[2u + at];
             if (bit != '_')
@@ -70,7 +70,7 @@ static const char *tables_choices_range(const char *text, unsigned long long *fi
 // One choice of the list `open->list` with the value `value`. Its name is the `length` bytes at `name`, and `index` in
 // decimal after them where `indexed` is 1. The call counts it into `set->choices`. Where `fill` is 1, it also writes
 // it into `set->choice`. 1, or 0 where the name is empty or passes its bound
-static int tables_choice_put(TablesSet *set, const TablesChoicesOpen *open, const char *name, size_t length,
+static int tables_choice_put(TablesSet *set, const TablesChoicesOpen *open, const char *name, embed_word length,
                              int indexed, unsigned long long index, unsigned long long value, int fill)
 {
     TablesChoice choice;
@@ -111,7 +111,7 @@ int tables_choices_given(TablesSet *set, const char *text, TablesChoicesOpen *op
             continue;
         }
         const char *name = at;
-        size_t length = 0u;
+        embed_word length = 0u;
         const char *after = NULL;
         if (*at == '"')
         {
@@ -123,7 +123,7 @@ int tables_choices_given(TablesSet *set, const char *text, TablesChoicesOpen *op
             }
             name = at + 1;
             // the quote that closes the name lies past the one that opens it
-            length = (size_t)(close - name);
+            length = (embed_word)(close - name);
             after = close + 1;
         }
         else

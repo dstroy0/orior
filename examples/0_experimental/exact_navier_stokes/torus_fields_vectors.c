@@ -205,21 +205,21 @@ static int list_order(const void *left, const void *right)
 
 void modes_of(const TorusVector *vector, ModeList *list)
 {
-    size_t total = 0u;
+    embed_word total = 0u;
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
         total += vector->axis[axis].count;
     }
     // The modes last past this call until the caller gives them back. No call below the caller holds that life: the
     // persistent tier
-    list->modes = (total > 0u) ? (embed_i32(*)[TORUS_AXES])ring_memory(platform_cell_taken(
-                                     total * sizeof(*list->modes), platform_place_g_program_owner,
-                                     PLATFORM_TIER_PERSISTENT))
-                               : NULL;
-    size_t made = 0u;
+    list->modes = (total > 0u)
+                      ? (embed_i32(*)[TORUS_AXES])ring_memory(platform_cell_taken(
+                            total * sizeof(*list->modes), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT))
+                      : NULL;
+    embed_word made = 0u;
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
-        for (size_t at = 0u; at < vector->axis[axis].count; at += 1u)
+        for (embed_word at = 0u; at < vector->axis[axis].count; at += 1u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = list->modes[made], .src = vector->axis[axis].entries[at].mode,
                        .bytes = sizeof(embed_i32) * TORUS_AXES);
@@ -242,8 +242,8 @@ void modes_of(const TorusVector *vector, ModeList *list)
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
     }
-    size_t retained = 0u;
-    for (size_t at = 0u; at < made; at += 1u)
+    embed_word retained = 0u;
+    for (embed_word at = 0u; at < made; at += 1u)
     {
         if ((retained == 0u) || (mode_compare(list->modes[retained - 1u], list->modes[at]) != 0))
         {
@@ -278,7 +278,7 @@ static void common_numerators(const TorusVector *vector, CommonNumerators *resul
         big_div_exact(&result->common, &vector->axis[axis].denominator, &factor);
         scalar_begin(&result->axis[axis]);
         scalar_reserve(&result->axis[axis], vector->axis[axis].count);
-        for (size_t at = 0u; at < vector->axis[axis].count; at += 1u)
+        for (embed_word at = 0u; at < vector->axis[axis].count; at += 1u)
         {
             PiPoly poly;
             poly_scale_big(&vector->axis[axis].entries[at].poly, &factor, &poly);
@@ -324,7 +324,7 @@ static const PiPoly *numerator_at(const CommonNumerators *numerators, unsigned a
 static void norm_multiple(const ModeList *list, OriorExactInteger *multiple)
 {
     big_set(multiple, 1);
-    for (size_t at = 0u; at < list->count; at += 1u)
+    for (embed_word at = 0u; at < list->count; at += 1u)
     {
         const embed_i64 norm = norm_of(list->modes[at]);
         if (norm != 0)
@@ -371,7 +371,7 @@ void leray(const TorusVector *vector, TorusVector *result)
         scalar_begin(&result->axis[axis]);
         scalar_reserve(&result->axis[axis], list.count);
     }
-    for (size_t at = 0u; at < list.count; at += 1u)
+    for (embed_word at = 0u; at < list.count; at += 1u)
     {
         const embed_i32 *const mode = list.modes[at];
         const embed_i64 norm = norm_of(mode);
@@ -433,7 +433,7 @@ void pressure_of(const TorusVector *nonlinear, TorusScalar *result)
     poly_term(&inverse_pi, -1, 0, 1);
     scalar_begin(result);
     scalar_reserve(result, list.count);
-    for (size_t at = 0u; at < list.count; at += 1u)
+    for (embed_word at = 0u; at < list.count; at += 1u)
     {
         const embed_i32 *const mode = list.modes[at];
         const embed_i64 norm = norm_of(mode);
@@ -485,7 +485,7 @@ void biot_savart(const TorusVector *vorticity, TorusVector *result)
     // Component c of k x w is k_first w_second - k_second w_first, with (c, first, second) a cyclic order.
     static const unsigned first_of[TORUS_AXES] = {1u, 2u, 0u};
     static const unsigned second_of[TORUS_AXES] = {2u, 0u, 1u};
-    for (size_t at = 0u; at < list.count; at += 1u)
+    for (embed_word at = 0u; at < list.count; at += 1u)
     {
         const embed_i32 *const mode = list.modes[at];
         const embed_i64 norm = norm_of(mode);
@@ -543,7 +543,7 @@ void parseval(const TorusVector *left, const TorusVector *right, RingRatio *resu
     {
         PiPoly piece;
         poly_empty(&piece);
-        for (size_t at = 0u; at < left->axis[axis].count; at += 1u)
+        for (embed_word at = 0u; at < left->axis[axis].count; at += 1u)
         {
             const ModeEntry *const other = scalar_find(&right->axis[axis], left->axis[axis].entries[at].mode);
             if (other == NULL)
@@ -580,7 +580,7 @@ int is_real_field(const TorusVector *vector)
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
         const TorusScalar *const scalar = &vector->axis[axis];
-        for (size_t at = 0u; at < scalar->count; at += 1u)
+        for (embed_word at = 0u; at < scalar->count; at += 1u)
         {
             embed_i32 mirror[TORUS_AXES];
             for (unsigned index = 0u; index < TORUS_AXES; index += 1u)
@@ -878,7 +878,7 @@ void vec_stretched(const TorusVector *vector, embed_i32 factor, TorusVector *res
         const TorusScalar *const scalar = &vector->axis[axis];
         scalar_begin(&result->axis[axis]);
         scalar_reserve(&result->axis[axis], scalar->count);
-        for (size_t at = 0u; at < scalar->count; at += 1u)
+        for (embed_word at = 0u; at < scalar->count; at += 1u)
         {
             embed_i32 mode[TORUS_AXES];
             for (unsigned index = 0u; index < TORUS_AXES; index += 1u)
@@ -936,7 +936,7 @@ embed_i64 vec_mode_radius(const TorusVector *vector)
     ModeList list;
     modes_of(vector, &list);
     embed_i64 largest = 0;
-    for (size_t at = 0u; at < list.count; at += 1u)
+    for (embed_word at = 0u; at < list.count; at += 1u)
     {
         const embed_i64 size = box_size(list.modes[at]);
         largest = (size > largest) ? size : largest;
@@ -945,12 +945,12 @@ embed_i64 vec_mode_radius(const TorusVector *vector)
     return largest;
 }
 
-size_t vec_modes_outside(const TorusVector *vector, embed_i64 radius)
+embed_word vec_modes_outside(const TorusVector *vector, embed_i64 radius)
 {
     ModeList list;
     modes_of(vector, &list);
-    size_t count = 0u;
-    for (size_t at = 0u; at < list.count; at += 1u)
+    embed_word count = 0u;
+    for (embed_word at = 0u; at < list.count; at += 1u)
     {
         count += (box_size(list.modes[at]) > radius) ? 1u : 0u;
     }

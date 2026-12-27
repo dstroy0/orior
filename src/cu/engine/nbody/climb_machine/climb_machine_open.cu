@@ -30,16 +30,16 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
     }
     const unsigned long long row_bytes = (unsigned long long)rows * sizeof(unsigned int);
     ok = ok && tessera_job_crossed_out(machine->row_counts, machine->device_row_counts, row_bytes);
-    size_t runs = 0u;
+    embed_word runs = 0u;
     for (unsigned int row = 0u; (ok != 0) && (row < rows); row += 1u)
     {
         const unsigned int count = machine->row_counts[row];
         machine->row_counts[row] = (unsigned int)runs;
-        runs += (size_t)count;
+        runs += (embed_word)count;
     }
     if ((ok != 0) && (runs + 1u > machine->unsorted_capacity))
     {
-        const size_t capacity = runs + (runs / 2u) + 1u;
+        const embed_word capacity = runs + (runs / 2u) + 1u;
         const unsigned long long capacity_bytes = (unsigned long long)capacity * sizeof(unsigned int);
         machine_cell_given((void **)&machine->device_unsorted_leaf);
         machine_cell_given((void **)&machine->device_unsorted_length);
@@ -81,8 +81,9 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
     }
 
     unsigned int *const counts = machine->leaf_counts;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .bytes = ((size_t)leaves + 1u) * sizeof(unsigned int), .val = 0);
-    for (size_t run = 0u; run < runs; run += 1u)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .bytes = ((embed_word)leaves + 1u) * sizeof(unsigned int),
+               .val = 0);
+    for (embed_word run = 0u; run < runs; run += 1u)
     {
         counts[unsorted_leaf[run] + 1u] += 1u;
     }
@@ -90,7 +91,7 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
     {
         counts[leaf + 1u] += counts[leaf];
     }
-    for (size_t run = 0u; run < runs; run += 1u)
+    for (embed_word run = 0u; run < runs; run += 1u)
     {
         const unsigned int leaf = unsorted_leaf[run];
         machine->order[counts[leaf]] = (unsigned int)run;
@@ -100,8 +101,8 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
 
     if (runs > machine->run_capacity)
     {
-        const size_t capacity = runs + (runs / 4u) + 1u;
-        const size_t residents = (size_t)machine->capacity;
+        const embed_word capacity = runs + (runs / 4u) + 1u;
+        const embed_word residents = (embed_word)machine->capacity;
         unsigned int *grown[4] = {NULL, NULL, NULL, NULL};
         unsigned int *const current[4] = {machine->run_start, machine->run_length, machine->run_leaf,
                                           machine->run_at_row};
@@ -113,7 +114,7 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
         }
         for (unsigned int other_resident = 0u; (ok != 0) && (other_resident < machine->capacity); other_resident += 1u)
         {
-            const size_t count = (size_t)machine->resident_runs[other_resident];
+            const embed_word count = (embed_word)machine->resident_runs[other_resident];
             if ((other_resident == resident) || (machine->resident_frame[other_resident] == CLIMB_MACHINE_EMPTY) ||
                 (count == 0u))
             {
@@ -121,8 +122,8 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
             }
             for (unsigned int which = 0u; (ok != 0) && (which < 4u); which += 1u)
             {
-                ok = tessera_job_copied(&grown[which][(size_t)other_resident * capacity],
-                                        &current[which][(size_t)other_resident * machine->run_capacity],
+                ok = tessera_job_copied(&grown[which][(embed_word)other_resident * capacity],
+                                        &current[which][(embed_word)other_resident * machine->run_capacity],
                                         (unsigned long long)count * sizeof(unsigned int));
             }
         }
@@ -141,7 +142,7 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
                                         (unsigned long long)runs * sizeof(unsigned int));
     if ((ok != 0) && (runs != 0u))
     {
-        const size_t base = (size_t)resident * machine->run_capacity;
+        const embed_word base = (embed_word)resident * machine->run_capacity;
         const unsigned int run_blocks = (unsigned int)((runs + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK);
         PLATFORM_DEVICE_LAUNCH(machine_gather_kernel, run_blocks, CLIMB_MACHINE_BLOCK, 0u, machine->device_order,
                                (unsigned int)runs, machine->device_unsorted_start, machine->device_unsorted_length,
@@ -151,7 +152,7 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
     }
     if (ok != 0)
     {
-        const size_t offsets = (size_t)resident * ((size_t)rows + 1u);
+        const embed_word offsets = (embed_word)resident * ((embed_word)rows + 1u);
         const unsigned int total = (unsigned int)runs;
         ok = tessera_job_crossed_into(&machine->row_first[offsets], machine->row_counts, row_bytes) &&
              tessera_job_crossed_into(&machine->row_first[offsets + rows], &total, sizeof(unsigned int));
@@ -162,8 +163,8 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
     platform_cell_released(machine->resident_bundle_end[resident], platform_place_g_program_owner);
     // the bundles of a resident frame last until the frame leaves the machine, across calls: the persistent tier
     machine->resident_leaf_bundles[resident] = (unsigned int *)platform_cell_taken(
-        ((size_t)leaves + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    const size_t bundle_capacity = (runs / CLIMB_MACHINE_BUNDLE) + (size_t)leaves + 1u;
+        ((embed_word)leaves + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    const embed_word bundle_capacity = (runs / CLIMB_MACHINE_BUNDLE) + (embed_word)leaves + 1u;
     machine->resident_bundle_first[resident] = (unsigned int *)platform_cell_taken(
         bundle_capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     machine->resident_bundle_end[resident] = (unsigned int *)platform_cell_taken(
@@ -201,9 +202,8 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent)
     }
     // The machine and its host tables last from its open to its close, across the calls of its caller. No call holds
     // that life: the persistent tier
-    ClimbMachine *const machine = (ClimbMachine *)platform_cell_cleared(1u, sizeof(ClimbMachine),
-                                                                        platform_place_g_program_owner,
-                                                                        PLATFORM_TIER_PERSISTENT);
+    ClimbMachine *const machine = (ClimbMachine *)platform_cell_cleared(
+        1u, sizeof(ClimbMachine), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (machine == NULL)
     {
         return NULL;
@@ -219,7 +219,7 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent)
     geometry->words = (geometry->voxels + 63ULL) / 64ULL;
     machine->peak_capacity = extent->peak_capacity;
     machine->capacity = (extent->frames < 2u) ? 2u : extent->frames;
-    const size_t residents = (size_t)machine->capacity;
+    const embed_word residents = (embed_word)machine->capacity;
     // The cells of the device that the machine holds from its open to its close are persistent cells of the pool of
     // the device. The cells that grow with the frames go back and come again at the new size
     int ok = 1;
@@ -232,9 +232,8 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent)
          machine_cell_taken((void **)&machine->row_first,
                             (unsigned long long)residents *
                                 (((unsigned long long)extent->depth * extent->height) + 1ULL) * sizeof(unsigned int));
-    machine->resident_frame = (unsigned int *)platform_cell_taken(residents * sizeof(unsigned int),
-                                                                  platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_PERSISTENT);
+    machine->resident_frame = (unsigned int *)platform_cell_taken(
+        residents * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     machine->resident_leaves = (unsigned int *)platform_cell_cleared(
         residents, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     machine->resident_runs = (unsigned int *)platform_cell_cleared(
@@ -253,11 +252,11 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent)
          (machine->resident_runs != NULL) && (machine->resident_leaf_bundles != NULL) &&
          (machine->resident_bundle_first != NULL) && (machine->resident_bundle_end != NULL) &&
          (machine->resident_contact_start != NULL) && (machine->resident_contacts != NULL);
-    for (size_t resident = 0u; (ok != 0) && (resident < residents); resident += 1u)
+    for (embed_word resident = 0u; (ok != 0) && (resident < residents); resident += 1u)
     {
         machine->resident_frame[resident] = CLIMB_MACHINE_EMPTY;
     }
-    const size_t rows = (size_t)extent->depth * extent->height;
+    const embed_word rows = (embed_word)extent->depth * extent->height;
     // every leaf of the map starts at -1, every byte 0xFF
     ok = ok && machine_cell_taken((void **)&machine->device_map, geometry->voxels * sizeof(int)) &&
          machine_filled(machine->device_map, geometry->voxels, 0xFFFFFFFFu);
@@ -267,9 +266,9 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent)
          machine_grow((void **)&machine->row_counts, (void **)&machine->device_row_counts, rows * sizeof(unsigned int));
     ok = ok &&
          machine_cell_taken((void **)&machine->device_row_offsets, (unsigned long long)rows * sizeof(unsigned int));
-    machine->leaf_counts = (unsigned int *)platform_cell_taken(
-        ((size_t)extent->peak_capacity + 2u) * sizeof(unsigned int), platform_place_g_program_owner,
-        PLATFORM_TIER_PERSISTENT);
+    machine->leaf_counts =
+        (unsigned int *)platform_cell_taken(((embed_word)extent->peak_capacity + 2u) * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ok = ok && (machine->leaf_counts != NULL);
     ok = ok && machine_cell_taken((void **)&machine->device_moved, 2ULL * sizeof(unsigned int));
     if (ok == 0)
@@ -308,14 +307,14 @@ extern "C" int climb_machine_store(ClimbMachine *machine, const ClimbMachineFram
         return 0;
     }
     const MachineGeometry *const geometry = &machine->geometry;
-    const size_t at = (size_t)resident;
+    const embed_word at = (embed_word)resident;
     const unsigned int half = machine->scratch_next;
-    unsigned int *const labels = &machine->scratch_labels[(size_t)half * (size_t)geometry->voxels];
+    unsigned int *const labels = &machine->scratch_labels[(embed_word)half * (embed_word)geometry->voxels];
     machine->scratch_frame[half] = CLIMB_MACHINE_EMPTY;
     ok = ok && tessera_job_crossed_into(labels, frame->labels, geometry->voxels * sizeof(unsigned int));
     machine->scratch_frame[half] = (ok != 0) ? frame->frame : CLIMB_MACHINE_EMPTY;
     machine->scratch_next = 1u - half;
-    ok = ok && tessera_job_crossed_into(&machine->positive[at * (size_t)geometry->words], frame->positive,
+    ok = ok && tessera_job_crossed_into(&machine->positive[at * (embed_word)geometry->words], frame->positive,
                                         geometry->words * sizeof(unsigned long long));
     platform_cell_released(machine->resident_contact_start[resident], platform_place_g_program_owner);
     platform_cell_released(machine->resident_contacts[resident], platform_place_g_program_owner);
@@ -331,18 +330,19 @@ extern "C" int climb_machine_store(ClimbMachine *machine, const ClimbMachineFram
     }
     if ((ok != 0) && (frame->contact_start != NULL) && (frame->contacts != NULL))
     {
-        const size_t contacts = (size_t)frame->contact_start[frame->leaf_count];
+        const embed_word contacts = (embed_word)frame->contact_start[frame->leaf_count];
         // the contacts of a resident frame last until the frame leaves the machine, across calls: the persistent tier
-        machine->resident_contact_start[resident] = (unsigned int *)platform_cell_taken(
-            ((size_t)frame->leaf_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-            PLATFORM_TIER_PERSISTENT);
+        machine->resident_contact_start[resident] =
+            (unsigned int *)platform_cell_taken(((embed_word)frame->leaf_count + 1u) * sizeof(unsigned int),
+                                                platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         machine->resident_contacts[resident] = (unsigned int *)platform_cell_taken(
             (contacts + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         ok = (machine->resident_contact_start[resident] != NULL) && (machine->resident_contacts[resident] != NULL);
         if (ok != 0)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = machine->resident_contact_start[resident],
-                       .src = frame->contact_start, .bytes = ((size_t)frame->leaf_count + 1u) * sizeof(unsigned int));
+                       .src = frame->contact_start,
+                       .bytes = ((embed_word)frame->leaf_count + 1u) * sizeof(unsigned int));
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = machine->resident_contacts[resident], .src = frame->contacts,
                        .bytes = contacts * sizeof(unsigned int));
         }

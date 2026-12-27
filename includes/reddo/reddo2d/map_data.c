@@ -271,7 +271,7 @@ static unsigned int data_elements_parsed(StatementWord inside, MapParse *parse, 
 {
     unsigned int line = 0u;
     *parse = (MapParse){.cell = NULL};
-    const size_t blank =
+    const embed_word blank =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = inside.text, .cap = inside.length, .other = s_blanks);
     return (blank == inside.length) ? REDDO2D_READ : map_parsed(inside.text, inside.length, parse, owner, &line);
 }
@@ -283,7 +283,7 @@ static unsigned int data_elements_read(StatementWord inside, embed_u32 *gids, un
 {
     MapParse parse;
     unsigned int count = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = gids, .val = 0, .bytes = (size_t)places * sizeof(embed_u32));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = gids, .val = 0, .bytes = (embed_word)places * sizeof(embed_u32));
     unsigned int answer = data_elements_parsed(inside, &parse, owner);
     for (unsigned int node = 0u; (answer == REDDO2D_READ) && (node < parse.xml.nodes_count);
          node = parse.xml.nodes[node].end)
@@ -378,15 +378,15 @@ static unsigned int data_base64_put(const Reddo2dMapDataCfg *args, unsigned int 
     const unsigned int compression = args->data->compression;
     const unsigned long long raw = (unsigned long long)places * 4ULL;
     const unsigned long long packed = data_packed_bound(compression, raw);
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc((size_t)(raw + packed), args->owner);
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc((embed_word)(raw + packed), args->owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
     }
     for (unsigned int place = 0u; place < places; place += 1u)
     {
-        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = cell + ((size_t)place * 4u), .val = args->gids[place],
-                         .width = MMGR_ENDIAN_32);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = cell + ((embed_word)place * 4u),
+                         .val = args->gids[place], .width = MMGR_ENDIAN_32);
     }
     const int plain = compression == REDDO2D_MAP_PLAIN;
     // the room of the gids is far below the top of a long long
@@ -506,8 +506,8 @@ static unsigned int data_elements_put(StatementWord inside, const embed_u32 *gid
     }
     (void)mmgr_line_put_n(line, inside.text + at, end - at);
     // the places with no gid at the end of the layer, from the bytes of 0 there
-    const size_t empty =
-        EMBED_CALL(memor.run_last, MemoriaCfg, .src = gids, .bytes = (size_t)places * sizeof(*gids), .val = 0) /
+    const embed_word empty =
+        EMBED_CALL(memor.run_last, MemoriaCfg, .src = gids, .bytes = (embed_word)places * sizeof(*gids), .val = 0) /
         sizeof(*gids);
     // the empty places are `places` at most
     for (const unsigned int last = places - (unsigned int)empty; place < last; place += 1u)
@@ -536,7 +536,7 @@ unsigned int reddo2d_map_data_put(const Reddo2dMapDataCfg *args)
     {
         return data_base64_put(args, places);
     }
-    VerbaLinea line = mmgr_line_over(args->out, (size_t)args->room);
+    VerbaLinea line = mmgr_line_over(args->out, (embed_word)args->room);
     unsigned int answer = REDDO2D_READ;
     mmgr_line_put(&line, s_before[data->lacks]);
     if (data->encoding == REDDO2D_MAP_ELEMENTS)
@@ -558,7 +558,7 @@ unsigned int reddo2d_map_data_put(const Reddo2dMapDataCfg *args)
         return answer;
     }
     // the finish answers 0 for a full line and for an empty one, and `tile` elements with no byte are a text
-    const size_t length = mmgr_line_finish(&line);
+    const embed_word length = mmgr_line_finish(&line);
     if (mmgr_line_ok(&line) == EMBED_FALSE)
     {
         return REDDO2D_TOO_LARGE;

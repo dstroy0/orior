@@ -28,8 +28,8 @@ extern "C"
     typedef struct
     {
         CfgJsonType type;
-        size_t start;
-        size_t end;
+        embed_word start;
+        embed_word end;
         unsigned int count;
         unsigned int next;
     } CfgJsonToken;
@@ -37,32 +37,32 @@ extern "C"
     typedef struct
     {
         unsigned int tokens;
-        size_t line;
-        size_t column;
+        embed_word line;
+        embed_word column;
         const char *reason;
     } CfgJsonParse;
 
     // The tokens of the `length` bytes of JSON at `text` at max, counted before a parse takes their table. The count
     // holds each string, object, array, number and literal. A text that does not parse counts no fewer than a parse
     // reaches
-    unsigned int cfg_json_tokens_counted(const char *text, size_t length);
+    unsigned int cfg_json_tokens_counted(const char *text, embed_word length);
 
-    int cfg_json_parse(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
+    int cfg_json_parse(const char *text, embed_word length, CfgJsonToken *tokens, unsigned int capacity,
                        CfgJsonParse *parse);
 
-    int cfg_json_parse_metadata(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
+    int cfg_json_parse_metadata(const char *text, embed_word length, CfgJsonToken *tokens, unsigned int capacity,
                                 CfgJsonParse *parse);
 
     // The same as cfg_json_parse_metadata, with no bound on the levels. A caller must not call itself for each level.
     // The tokens of a text that does not parse are not for a read
-    int cfg_json_parse_nested(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
+    int cfg_json_parse_nested(const char *text, embed_word length, CfgJsonToken *tokens, unsigned int capacity,
                               CfgJsonParse *parse);
 
     int cfg_json_names(const char *text, const CfgJsonToken *token, const char *name);
 
     int cfg_json_unsigned(const char *text, const CfgJsonToken *token, unsigned long long *value);
 
-    int cfg_json_string(const char *text, const CfgJsonToken *token, char *out, size_t capacity);
+    int cfg_json_string(const char *text, const CfgJsonToken *token, char *out, embed_word capacity);
 
     unsigned int cfg_json_member(const char *text, const CfgJsonToken *tokens, unsigned int object, const char *name);
 

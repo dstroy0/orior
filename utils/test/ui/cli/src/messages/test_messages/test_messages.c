@@ -27,8 +27,7 @@ void tearDown(void)
 // whether `one` and `other` are the same text
 static int same(const char *one, const char *other)
 {
-    return cellul.eq(
-        &(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES, .other = other, .other_cap = POOL_BYTES});
+    return cellul.eq(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES, .other = other, .other_cap = POOL_BYTES});
 }
 
 // The first case, since the code lists the files beside the program at the first read of the catalog. The file
@@ -45,7 +44,7 @@ void test_a_catalog_beside_the_program_adds_a_locale(void)
     TEST_ASSERT_TRUE(separator != 0ULL);
     char folder[PATH_MAX_LEN];
     VerbaLinea line = {folder, sizeof(folder), 0ULL};
-    (void)mmgr_line_put_n(&line, program, (size_t)(separator - 1ULL));
+    (void)mmgr_line_put_n(&line, program, (embed_word)(separator - 1ULL));
     mmgr_line_put(&line, "/messages");
     TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
     TEST_ASSERT_TRUE(platform_folder_made(folder));
@@ -60,7 +59,7 @@ void test_a_catalog_beside_the_program_adds_a_locale(void)
     TEST_ASSERT_TRUE(messages_locale(&(MessageCfg){.tag = "en", .err_msg = &err_msg}));
     TEST_ASSERT_TRUE(same(command_line_message("editor.no-file"), "No file is open in the editor."));
     line = (VerbaLinea){folder, sizeof(folder), 0ULL};
-    (void)mmgr_line_put_n(&line, program, (size_t)(separator - 1ULL));
+    (void)mmgr_line_put_n(&line, program, (embed_word)(separator - 1ULL));
     mmgr_line_put(&line, "/messages/qaa.json");
     (void)mmgr_line_finish(&line);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folder);
@@ -85,10 +84,10 @@ void test_each_name_in_braces_takes_its_value_in_the_order_of_the_text(void)
     static const char *const values[2] = {"3", "main.c"};
     // an ID that no catalog holds reads as its own text. Thus the ID carries the braces
     command_line_message_put(&(MessageCfg){.id = "{file} has {count} problems, {file} first.",
-                                     .out = &out,
-                                     .names = names,
-                                     .values = values,
-                                     .count = 2u});
+                                           .out = &out,
+                                           .names = names,
+                                           .values = values,
+                                           .count = 2u});
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_TRUE(same(said, "main.c has 3 problems, main.c first."));
 }
@@ -116,13 +115,13 @@ void test_a_name_with_no_text_value_takes_its_number(void)
     static const char *const number_names[2] = {"count", "file"};
     static const unsigned long long numbers[2] = {12ULL, 7ULL};
     command_line_message_put(&(MessageCfg){.id = "{file} has {count} problems",
-                                     .out = &out,
-                                     .names = names,
-                                     .values = values,
-                                     .count = 1u,
-                                     .number_names = number_names,
-                                     .numbers = numbers,
-                                     .number_count = 2u});
+                                           .out = &out,
+                                           .names = names,
+                                           .values = values,
+                                           .count = 1u,
+                                           .number_names = number_names,
+                                           .numbers = numbers,
+                                           .number_count = 2u});
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_TRUE(same(said, "main.c has 12 problems"));
 }

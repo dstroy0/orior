@@ -62,7 +62,7 @@ extern "C"
      * @param[in]     count   How many.
      * @param[in]     seed    The seed, at least zero.
      */
-    void zeta_permuted(unsigned char *symbols, size_t count, embed_u32 seed);
+    void zeta_permuted(unsigned char *symbols, embed_word count, embed_u32 seed);
 
     /**
      * @brief The same symbols in an order that a seeded generator draws, as random.Random.shuffle draws it.
@@ -71,7 +71,7 @@ extern "C"
      * @param[in,out] symbols The symbols [BORROWS].
      * @param[in]     count   How many.
      */
-    void twister_shuffle(ZetaTwister *twister, unsigned char *symbols, size_t count);
+    void twister_shuffle(ZetaTwister *twister, unsigned char *symbols, embed_word count);
 
     /**
      * @brief How many positions carry the same symbol as the position one lag above.
@@ -81,7 +81,7 @@ extern "C"
      * @param[in] lag     The lag, at least one.
      * @return            The count.
      */
-    size_t zeta_agreement(const unsigned char *symbols, size_t count, size_t lag);
+    embed_word zeta_agreement(const unsigned char *symbols, embed_word count, embed_word lag);
 
 #ifdef __cplusplus
 }

@@ -29,8 +29,8 @@ static const QasmRational qasm_rational_one = QASM_RATIONAL_ONE_INITIALIZER;
 typedef struct
 {
     char *text;
-    size_t capacity;
-    size_t length;
+    embed_word capacity;
+    embed_word length;
     int fits;
 } QasmText;
 

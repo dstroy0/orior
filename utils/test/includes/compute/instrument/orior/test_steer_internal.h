@@ -40,23 +40,24 @@
 /** @brief Corpus bytes the graded runs use. */
 #define STEER_CORPUS 65536u
 
-void build_skewed_field(embed_u8 *corpus, size_t length);
+void build_skewed_field(embed_u8 *corpus, embed_word length);
 
-int check_counts_agree(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle);
+int check_counts_agree(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle);
 
-int check_ordering_pays(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
+int check_ordering_pays(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len);
 
 int check_dispatch_exact(void);
 
 int check_exact_matches_double(void);
 
-void print_route_row(const char *label, size_t probes, size_t count, embed_u64 reads, size_t alignments, int ok);
+void print_route_row(const char *label, embed_word probes, embed_word count, embed_u64 reads, embed_word alignments,
+                     int ok);
 
-embed_u8 *read_whole_file(const char *path, size_t *length);
+embed_u8 *read_whole_file(const char *path, embed_word *length);
 
-int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len);
+int grade_field(const char *label, const embed_u8 *corpus, embed_word corpus_len);
 
-int check_arm_is_wired(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
+int check_arm_is_wired(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len);
 
 /** @brief A byte field reached through the equality oracle, for the agreement check below. */
 typedef struct
@@ -65,7 +66,7 @@ typedef struct
     const embed_u8 *needle;
 } ByteField;
 
-int byte_same_at(const void *field, size_t corpus_at, size_t needle_at);
+int byte_same_at(const void *field, embed_word corpus_at, embed_word needle_at);
 
 /** @brief A field of 32 bit samples, which no byte engine can read. */
 typedef struct
@@ -74,10 +75,10 @@ typedef struct
     const embed_u32 *needle;
 } SampleField;
 
-int sample_same_at(const void *field, size_t corpus_at, size_t needle_at);
+int sample_same_at(const void *field, embed_word corpus_at, embed_word needle_at);
 
-int sample_same_in_field(const void *field, size_t left, size_t right);
+int sample_same_in_field(const void *field, embed_word left, embed_word right);
 
-int near_same_in_field(const void *field, size_t left, size_t right);
+int near_same_in_field(const void *field, embed_word left, embed_word right);
 
 #endif

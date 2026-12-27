@@ -78,7 +78,7 @@ int khw_field_read(const char *name, unsigned int *first, unsigned int *bits)
     return found;
 }
 
-int khw_field_covering(unsigned int first, unsigned int last, char *name, size_t room, unsigned int *field_first,
+int khw_field_covering(unsigned int first, unsigned int last, char *name, embed_word room, unsigned int *field_first,
                        unsigned int *field_bits)
 {
     static KscFile s_file;

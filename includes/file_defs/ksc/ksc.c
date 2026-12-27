@@ -11,13 +11,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int ksc_text_order(const char *left, const char *right, size_t cap)
+static inline int ksc_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -52,12 +52,12 @@ int ksc_line_add(KscFile *file, const char *text)
 
 // the word of `text` at `*at` into `word`, which has room for `room`. The call skips the spaces before it and moves
 // `*at` past it. The return is 1, or 0 where there is no word or it does not fit
-static int ksc_word_read(const char *text, size_t *at, char *word, size_t room)
+static int ksc_word_read(const char *text, embed_word *at, char *word, embed_word room)
 {
     *at +=
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + *at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
-    const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + *at,
-                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
+    const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + *at,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
     if ((length == 0u) || (length >= room))
     {
         return 0;
@@ -70,7 +70,7 @@ static int ksc_word_read(const char *text, size_t *at, char *word, size_t room)
 
 int ksc_row_read(const char *line, const char *channel, KscRow *row)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     if ((line == NULL) || !ksc_word_read(line, &at, row->channel, sizeof(row->channel)) ||
         (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row->channel, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                      .other = channel, .ci = EMBED_FALSE)) ||
@@ -95,17 +95,17 @@ int ksc_row_read(const char *line, const char *channel, KscRow *row)
 static int ksc_row_question_starts(const char *line, const char *channel, const char *question_prefix)
 {
     static KscRow s_row;
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = question_prefix, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return ksc_row_read(line, channel, &s_row) &&
-           (ksc_text_order(s_row.question, question_prefix, (size_t)(length)) == 0) &&
+           (ksc_text_order(s_row.question, question_prefix, (embed_word)(length)) == 0) &&
            ((s_row.question[length] == '\0') || (s_row.question[length] == ' '));
 }
 
 // 1 where `line` is a count of `channel`, `count <channel> <answer> <number>`, with the answer in `answer`
 static int ksc_count_read(const char *line, const char *channel, char *answer)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     char word[KSC_CHANNEL];
     char counted[KSC_CHANNEL];
     return ksc_word_read(line, &at, word, sizeof(word)) &&
@@ -143,7 +143,7 @@ static int ksc_rows_removed(KscFile *file, const char *channel, const char *ques
 {
     KfileLinesWalk walk = {0};
     unsigned int dropped = 0u;
-    size_t longest = 0u;
+    embed_word longest = 0u;
     int ok = 1;
     for (unsigned int at = 0u; ok && (at < file->lines); at += 1u)
     {
@@ -151,7 +151,7 @@ static int ksc_rows_removed(KscFile *file, const char *channel, const char *ques
         ok = line != NULL;
         if (ok && ksc_row_question_starts(line, channel, question_prefix) && ksc_row_dropped(line, rows, count))
         {
-            const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = KFILE_LINE_BYTES);
+            const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = KFILE_LINE_BYTES);
             longest = (length > longest) ? length : longest;
             dropped += 1u;
         }
@@ -295,7 +295,7 @@ int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *
     return ok;
 }
 
-int ksc_field_read(const char *line, char *name, size_t room, unsigned int *from, unsigned int *width)
+int ksc_field_read(const char *line, char *name, embed_word room, unsigned int *from, unsigned int *width)
 {
     char type[8];
     unsigned long long first = 0ULL;

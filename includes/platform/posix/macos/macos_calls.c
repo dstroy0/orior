@@ -75,22 +75,22 @@ int kernel_close(int descriptor)
     return close(descriptor);
 }
 
-kernel_ssize kernel_read(int descriptor, void *bytes, size_t count)
+kernel_ssize kernel_read(int descriptor, void *bytes, embed_word count)
 {
     return read(descriptor, bytes, count);
 }
 
-kernel_ssize kernel_write(int descriptor, const void *bytes, size_t count)
+kernel_ssize kernel_write(int descriptor, const void *bytes, embed_word count)
 {
     return write(descriptor, bytes, count);
 }
 
-kernel_ssize kernel_pread(int descriptor, void *bytes, size_t count, kernel_offset at)
+kernel_ssize kernel_pread(int descriptor, void *bytes, embed_word count, kernel_offset at)
 {
     return pread(descriptor, bytes, count, at);
 }
 
-kernel_ssize kernel_pwrite(int descriptor, const void *bytes, size_t count, kernel_offset at)
+kernel_ssize kernel_pwrite(int descriptor, const void *bytes, embed_word count, kernel_offset at)
 {
     return pwrite(descriptor, bytes, count, at);
 }
@@ -267,7 +267,7 @@ int kernel_symlink(const char *target, const char *path)
     return symlink(target, path);
 }
 
-kernel_ssize kernel_readlink(const char *path, char *bytes, size_t capacity)
+kernel_ssize kernel_readlink(const char *path, char *bytes, embed_word capacity)
 {
     return readlink(path, bytes, capacity);
 }
@@ -284,7 +284,7 @@ int kernel_utimensat(int folder, const char *path, const KernelTime times[2], in
     return utimensat(folder, path, (const struct timespec *)(const void *)times, flags);
 }
 
-char *kernel_getcwd(char *bytes, size_t capacity)
+char *kernel_getcwd(char *bytes, embed_word capacity)
 {
     return getcwd(bytes, capacity);
 }
@@ -336,7 +336,7 @@ const KernelEntry *kernel_folder_next(KernelFolder *folder)
         return NULL;
     }
     folder->entry.d_type = found->d_type;
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = found->d_name, .cap = sizeof(folder->entry.d_name) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder->entry.d_name, .src = found->d_name, .bytes = length);
     folder->entry.d_name[length] = '\0';
@@ -355,22 +355,22 @@ void kernel_folder_closed(KernelFolder *folder)
 
 // ---- memory ----
 
-void *kernel_mmap(void *address, size_t bytes, int protection, int flags, int descriptor, kernel_offset offset)
+void *kernel_mmap(void *address, embed_word bytes, int protection, int flags, int descriptor, kernel_offset offset)
 {
     return mmap(address, bytes, protection, flags, descriptor, offset);
 }
 
-int kernel_munmap(void *address, size_t bytes)
+int kernel_munmap(void *address, embed_word bytes)
 {
     return munmap(address, bytes);
 }
 
-int kernel_mprotect(void *address, size_t bytes, int protection)
+int kernel_mprotect(void *address, embed_word bytes, int protection)
 {
     return mprotect(address, bytes, protection);
 }
 
-int kernel_madvise(void *address, size_t bytes, int advice)
+int kernel_madvise(void *address, embed_word bytes, int advice)
 {
     return madvise(address, bytes, advice);
 }
@@ -462,7 +462,7 @@ unsigned int kernel_processors(void)
     return (count > 0L) ? (unsigned int)count : 1u;
 }
 
-int kernel_gethostname(char *name, size_t capacity)
+int kernel_gethostname(char *name, embed_word capacity)
 {
     return gethostname(name, capacity);
 }
@@ -519,12 +519,12 @@ int kernel_connect(int socket, const void *address, kernel_socklen length)
     return connect(socket, (const struct sockaddr *)address, length);
 }
 
-kernel_ssize kernel_send(int socket, const void *bytes, size_t count, int flags)
+kernel_ssize kernel_send(int socket, const void *bytes, embed_word count, int flags)
 {
     return send(socket, bytes, count, flags);
 }
 
-kernel_ssize kernel_recv(int socket, void *bytes, size_t count, int flags)
+kernel_ssize kernel_recv(int socket, void *bytes, embed_word count, int flags)
 {
     return recv(socket, bytes, count, flags);
 }
@@ -553,7 +553,7 @@ int kernel_getsockname(int socket, void *address, kernel_socklen *length)
 // the descriptors that one message carries at most
 #define MACOS_DESCRIPTORS_CARRIED 16u
 
-kernel_ssize kernel_send_descriptors(int socket, const void *bytes, size_t count, const int *descriptors,
+kernel_ssize kernel_send_descriptors(int socket, const void *bytes, embed_word count, const int *descriptors,
                                      unsigned int descriptor_count, int flags)
 {
     if (descriptor_count > MACOS_DESCRIPTORS_CARRIED)
@@ -594,8 +594,8 @@ kernel_ssize kernel_send_descriptors(int socket, const void *bytes, size_t count
     return sent;
 }
 
-kernel_ssize kernel_receive_descriptors(int socket, void *bytes, size_t count, int *descriptors, unsigned int capacity,
-                                        unsigned int *received)
+kernel_ssize kernel_receive_descriptors(int socket, void *bytes, embed_word count, int *descriptors,
+                                        unsigned int capacity, unsigned int *received)
 {
     union {
         struct cmsghdr head;
@@ -626,10 +626,10 @@ kernel_ssize kernel_receive_descriptors(int socket, void *bytes, size_t count, i
         {
             continue;
         }
-        const size_t carried = (head->cmsg_len - CMSG_LEN(0)) / sizeof(int);
+        const embed_word carried = (head->cmsg_len - CMSG_LEN(0)) / sizeof(int);
         // Explicit cast reads the data of the part as the descriptors that it carries
         const int *const fds = (const int *)(const void *)CMSG_DATA(head);
-        for (size_t one = 0u; one < carried; one += 1u)
+        for (embed_word one = 0u; one < carried; one += 1u)
         {
             if (*received < capacity)
             {
@@ -735,7 +735,7 @@ static void *macos_thread_began(void *argument)
     return NULL;
 }
 
-int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, size_t stack_bytes,
+int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, embed_word stack_bytes,
                           int detached)
 {
     // the record lives in pages of its own, as on Linux, and goes back at the join or as a detached thread ends
@@ -750,9 +750,9 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
     record->detached = detached;
     pthread_attr_t attributes;
     int answer = pthread_attr_init(&attributes);
-    const size_t page = (size_t)getpagesize();
+    const embed_word page = (embed_word)getpagesize();
     // Explicit cast takes the page size, which getpagesize answers positive
-    const size_t stack = (stack_bytes + page - 1u) & ~(page - 1u);
+    const embed_word stack = (stack_bytes + page - 1u) & ~(page - 1u);
     answer = (answer == 0) ? pthread_attr_setstacksize(&attributes, stack) : answer;
     answer =
         ((answer == 0) && (detached != 0)) ? pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED) : answer;
@@ -796,7 +796,7 @@ void kernel_yield(void)
 
 // ---- the module ----
 
-size_t kernel_program_path(char *path, size_t capacity)
+embed_word kernel_program_path(char *path, embed_word capacity)
 {
     // a capacity is far below what a uint32_t counts
     uint32_t size = (uint32_t)capacity;
@@ -807,7 +807,7 @@ size_t kernel_program_path(char *path, size_t capacity)
     return cellul.len(&(CatenaFinitaCfg){.src = path, .cap = capacity});
 }
 
-size_t kernel_module_path(const void *address, char *path, size_t capacity, embed_u64 *base)
+embed_word kernel_module_path(const void *address, char *path, embed_word capacity, embed_u64 *base)
 {
     Dl_info found;
     if ((dladdr(address, &found) == 0) || (found.dli_fname == NULL))
@@ -823,7 +823,7 @@ size_t kernel_module_path(const void *address, char *path, size_t capacity, embe
     {
         return 1u;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = found.dli_fname, .cap = capacity);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = found.dli_fname, .cap = capacity);
     if (length >= capacity)
     {
         return 0u;
@@ -832,10 +832,10 @@ size_t kernel_module_path(const void *address, char *path, size_t capacity, embe
     return length;
 }
 
-size_t kernel_page_bytes(void)
+embed_word kernel_page_bytes(void)
 {
     // Explicit cast takes the page size, which getpagesize answers positive
-    return (size_t)getpagesize();
+    return (embed_word)getpagesize();
 }
 
 unsigned long kernel_hardware_caps(void)

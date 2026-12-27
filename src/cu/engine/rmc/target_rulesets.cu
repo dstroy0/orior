@@ -8,13 +8,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int target_rulesets_text_order(const char *left, const char *right, size_t cap)
+static inline int target_rulesets_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -78,14 +78,14 @@ struct RulesetScratchTaken
 
 // the words of the `length` characters at `line`, cut at white space, into `words`, at max `max` of them. The answer is
 // the count of words, which can pass `max`
-static unsigned int ruleset_words(const char *line, size_t length, RulesetCoreSpan *words, unsigned int max)
+static unsigned int ruleset_words(const char *line, embed_word length, RulesetCoreSpan *words, unsigned int max)
 {
     unsigned int count = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
         at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &line[at], .cap = length - at, .other = " \t\r\n");
-        const size_t first = at;
+        const embed_word first = at;
         at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &line[at], .cap = length - at, .other = " \t\r\n");
         if (at > first)
         {
@@ -109,11 +109,11 @@ static int ruleset_word_is(const char *line, RulesetCoreSpan word, const char *t
 }
 
 // the place of `needle` in the `length` characters at `text` from `from` on, or `length` where it is not there
-static size_t ruleset_span_find(const char *text, size_t length, const char *needle, size_t from)
+static embed_word ruleset_span_find(const char *text, embed_word length, const char *needle, embed_word from)
 {
-    const size_t needle_length =
+    const embed_word needle_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    for (size_t at = from; (at + needle_length) <= length; at += 1u)
+    for (embed_word at = from; (at + needle_length) <= length; at += 1u)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &text[at], .other = needle, .bytes = needle_length) == 0)
         {
@@ -134,15 +134,15 @@ unsigned int ruleset_parameter_place(const Ruleset *rules, const char *form, con
     VerbaLinea error = mmgr_line_over(why, sizeof(why));
     (void)ruleset_text(rules->schema, rules->path, &text, &error);
     const char *const bytes = platform_text_bytes(&text);
-    const size_t size = (size_t)platform_text_size(&text);
+    const embed_word size = (embed_word)platform_text_size(&text);
     unsigned int place = RULESET_NO_PARAMETER;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < size)
     {
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[at], .cap = size - at, .byte = '\n');
         // a line ends at or past its start
-        const size_t end = (newline != NULL) ? (size_t)(newline - bytes) : size;
+        const embed_word end = (newline != NULL) ? (embed_word)(newline - bytes) : size;
         const char *const line = &bytes[at];
         RulesetCoreSpan words[RULESET_LINE_WORDS];
         const unsigned int counted = ruleset_words(line, end - at, words, RULESET_LINE_WORDS);
@@ -167,7 +167,7 @@ unsigned int ruleset_parameter_place(const Ruleset *rules, const char *form, con
 }
 
 // the `length` characters at `bytes` copied into `out`, `bytes_out` of it, terminated: 1 where they fit
-static int ruleset_span_copied(const char *bytes, size_t length, char *out, size_t bytes_out)
+static int ruleset_span_copied(const char *bytes, embed_word length, char *out, embed_word bytes_out)
 {
     VerbaLinea line = mmgr_line_over(out, bytes_out);
     (void)mmgr_line_put_n(&line, bytes, length);
@@ -181,9 +181,9 @@ void ruleset_folds_read(Ruleset *rules)
     char ksc_path[PLATFORM_PATH_BYTES];
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = rules->path, .cap = sizeof(rules->path), .byte = '.');
-    const size_t stem = (dot != NULL)
-                            ? (size_t)(dot - rules->path)
-                            : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rules->path, .cap = sizeof(rules->path));
+    const embed_word stem =
+        (dot != NULL) ? (embed_word)(dot - rules->path)
+                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rules->path, .cap = sizeof(rules->path));
     VerbaLinea path_line = mmgr_line_over(ksc_path, sizeof(ksc_path));
     (void)mmgr_line_put_n(&path_line, rules->path, stem);
     mmgr_line_put(&path_line, ".ksc");
@@ -198,22 +198,23 @@ void ruleset_folds_read(Ruleset *rules)
     const char *const folds = "compile folds ";
     const char *const system = ": the system folds the ";
     const char *const put = " put for ";
-    const size_t folds_length =
+    const embed_word folds_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = folds, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t system_length =
+    const embed_word system_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = system, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t put_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = put, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word put_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = put, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const char *const bytes = platform_text_bytes(&ksc);
-    const size_t size = (size_t)platform_text_size(&ksc);
+    const embed_word size = (embed_word)platform_text_size(&ksc);
     // The call counts the fold lines first, and the folds take their room once at that count. The ruleset holds them
     // for the whole process. An array that grows step by step leaves its old cells under the cells after it
     unsigned long long fold_lines = 0ULL;
-    for (size_t count_at = 0u; count_at < size;)
+    for (embed_word count_at = 0u; count_at < size;)
     {
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[count_at], .cap = size - count_at, .byte = '\n');
         // a line ends at or past its start
-        const size_t count_end = (newline != NULL) ? (size_t)(newline - bytes) : size;
+        const embed_word count_end = (newline != NULL) ? (embed_word)(newline - bytes) : size;
         fold_lines +=
             (((count_end - count_at) >= folds_length) &&
              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &bytes[count_at], .other = folds, .bytes = folds_length) == 0))
@@ -223,18 +224,19 @@ void ruleset_folds_read(Ruleset *rules)
     }
     (void)platform_array_counted(&rules->folds, fold_lines);
     (void)platform_array_counted(&rules->folds, 0ULL);
-    size_t line_at = 0u;
+    embed_word line_at = 0u;
     while (line_at < size)
     {
         const char *const newline =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[line_at], .cap = size - line_at, .byte = '\n');
         // a line ends at or past its start
-        const size_t line_end = (newline != NULL) ? (size_t)(newline - bytes) : size;
+        const embed_word line_end = (newline != NULL) ? (embed_word)(newline - bytes) : size;
         const char *const line = &bytes[line_at];
-        const size_t length = line_end - line_at;
+        const embed_word length = line_end - line_at;
         line_at = line_end + 1u;
-        const size_t colon = ruleset_span_find(line, length, system, 0u);
-        const size_t type_end = (colon < length) ? ruleset_span_find(line, length, put, colon + system_length) : length;
+        const embed_word colon = ruleset_span_find(line, length, system, 0u);
+        const embed_word type_end =
+            (colon < length) ? ruleset_span_find(line, length, put, colon + system_length) : length;
         if ((length < folds_length) ||
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = folds, .bytes = folds_length) != 0) ||
             (colon == length) || (type_end == length))
@@ -352,7 +354,7 @@ Target::Target(const RulesetSchema *schema)
 
 // The ruleset given back where the pool is there. A target that is a static ends after main returns. The pool gave
 // its pages back by then, with every cell on them, and the target then reads none
-void *Target::operator new(size_t bytes, void *cell)
+void *Target::operator new(embed_word bytes, void *cell)
 {
     (void)bytes;
     return cell;
@@ -370,7 +372,7 @@ void Target::operator delete(void *cell)
 }
 
 void *target_language_once(embed_atomic_word *word, unsigned long long bytes, void *(*made_in)(void *cell),
-                  void (*given)(void *made))
+                           void (*given)(void *made))
 {
     // Explicit cast reads the word as the address of the language that it holds
     void *const retained =
@@ -451,7 +453,7 @@ static const char *ruleset_scratch_taken(PlatformArray *taken, unsigned int key,
     made.number = number;
     VerbaLinea name = mmgr_line_over(made.name, sizeof(made.name));
     const int given = (scratch != NULL) && (scratch->taken(scratch->context, bank, &name) != 0);
-    const size_t length = mmgr_line_finish(&name);
+    const embed_word length = mmgr_line_finish(&name);
     if ((given == 0) || (length == 0u) || (mmgr_line_ok(&name) == 0) || (platform_array_appended(taken, &made) == 0))
     {
         return NULL;
@@ -569,9 +571,9 @@ unsigned int *ruleset_scratch(const Ruleset *rules, const unsigned int *banks)
         (4ULL * forms) + 1ULL, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const counted = (unsigned char *)platform_cell_cleared(
         (unsigned long long)forms + 1ULL, 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    RulesetCoreFrame *const frames = (RulesetCoreFrame *)platform_cell_cleared(
-        (unsigned long long)forms + 1ULL, sizeof(RulesetCoreFrame), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
+    RulesetCoreFrame *const frames =
+        (RulesetCoreFrame *)platform_cell_cleared((unsigned long long)forms + 1ULL, sizeof(RulesetCoreFrame),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const taken_bank = (unsigned int *)platform_cell_cleared(
         arguments, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const taken_number = (unsigned int *)platform_cell_cleared(

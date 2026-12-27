@@ -22,16 +22,16 @@ int cubin_run_clock_open(const char *machine_path)
 {
     // the .ksc beside the machine file, its stem the machine file's
     char ksc[1200];
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = machine_path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t stem =
+    const embed_word stem =
         (length > 4u) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = machine_path + length - 4u,
                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".khw", .ci = EMBED_FALSE))
             ? length - 4u
             : length;
     {
         VerbaLinea buffer_line = mmgr_line_over(ksc, sizeof(ksc));
-        mmgr_line_put_max(&buffer_line, machine_path, (size_t)((int)stem));
+        mmgr_line_put_max(&buffer_line, machine_path, (embed_word)((int)stem));
         mmgr_line_put(&buffer_line, ".ksc");
         (void)mmgr_line_finish(&buffer_line);
     }

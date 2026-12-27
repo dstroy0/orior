@@ -414,7 +414,7 @@ static void names_checked(void)
 // an animation of 100000 keys reads whole, each key at its own time
 static void long_checked(void)
 {
-    const size_t room = ((size_t)CHECK_LONG_KEYS * CHECK_LONG_BYTES) + 64u;
+    const embed_word room = ((embed_word)CHECK_LONG_KEYS * CHECK_LONG_BYTES) + 64u;
     char *const text = g_platform_guard->temporary_buf_alloc(room, g_view_owner);
     if (text == NULL)
     {
@@ -441,7 +441,7 @@ static void long_checked(void)
         EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length, .counts_out = &counts);
     cli_check((answer == REDDO2D_READ) && (counts.keys >= CHECK_LONG_KEYS), "the count has each key of the animation");
     // the tables of the check fit a size
-    const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
+    const embed_word bytes = (embed_word)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
     void *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_view_owner);
     int whole = cell != NULL;
     if (whole)

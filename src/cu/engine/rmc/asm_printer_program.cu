@@ -209,7 +209,7 @@ int asm_printer_words_taken(AsmPrinterWords *words, const unsigned int *from, un
     if ((words->words != NULL) && (count != 0ULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = words->words, .src = from,
-                   .bytes = (size_t)(count * sizeof(unsigned int)));
+                   .bytes = (embed_word)(count * sizeof(unsigned int)));
     }
     return (words->words != NULL) ? 1 : 0;
 }
@@ -225,7 +225,7 @@ int asm_printer_words_same(const AsmPrinterWords *left, const AsmPrinterWords *r
 {
     return (left->count == right->count) &&
            ((left->count == 0ULL) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->words, .other = right->words,
-                                                 .bytes = (size_t)(left->count * sizeof(unsigned int))) == 0));
+                                                 .bytes = (embed_word)(left->count * sizeof(unsigned int))) == 0));
 }
 
 int asm_printer_store(const AsmPrinterCoreBuild *build, AsmPrinterRuleset *text_rules)
@@ -265,7 +265,7 @@ int asm_printer_store(const AsmPrinterCoreBuild *build, AsmPrinterRuleset *text_
     if (program->steps != NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->steps, .src = build->steps,
-                   .bytes = (size_t)build->step_count * sizeof(EngineRecordStep));
+                   .bytes = (embed_word)build->step_count * sizeof(EngineRecordStep));
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = program->field_bits, .src = build->field_bits,
                .bytes = sizeof(program->field_bits));

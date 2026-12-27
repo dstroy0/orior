@@ -58,7 +58,7 @@ static int platform_text_wide(const char *text, wchar_t *wide, unsigned int capa
 // a quote. The line doubles the backslashes before a quote and before the closing quote
 static void platform_word_quoted(VerbaLinea *line, const char *word)
 {
-    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int quoted = (whole == 0u) || (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = word, .cap = whole,
                                                     .other = " \t\n\v\"") != whole);
     if (!quoted)
@@ -67,21 +67,21 @@ static void platform_word_quoted(VerbaLinea *line, const char *word)
         return;
     }
     mmgr_line_ch(line, '"');
-    size_t slashes = 0u;
-    for (size_t at = 0u; at < whole;)
+    embed_word slashes = 0u;
+    for (embed_word at = 0u; at < whole;)
     {
         // the run up to the next backslash or quote, then the run of backslashes from there
-        const size_t stop =
+        const embed_word stop =
             at + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = word + at, .cap = whole - at, .other = "\\\"");
         mmgr_line_put_n(line, word + at, stop - at);
-        const size_t run_end =
+        const embed_word run_end =
             stop + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = word + stop, .cap = whole - stop, .other = "\\");
         mmgr_line_put_n(line, word + stop, run_end - stop);
         slashes = (run_end == whole) ? (run_end - stop) : 0u;
         at = run_end;
         if ((run_end < whole) && (word[run_end] == '"'))
         {
-            for (size_t added = stop; added <= run_end; added += 1u)
+            for (embed_word added = stop; added <= run_end; added += 1u)
             {
                 mmgr_line_ch(line, '\\');
             }
@@ -89,7 +89,7 @@ static void platform_word_quoted(VerbaLinea *line, const char *word)
             at = run_end + 1u;
         }
     }
-    for (size_t added = 0u; added < slashes; added += 1u)
+    for (embed_word added = 0u; added < slashes; added += 1u)
     {
         mmgr_line_ch(line, '\\');
     }
@@ -145,7 +145,7 @@ static int platform_environment_block(PlatformStartCell *cell, const PlatformSta
         if (!named && fits)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cell->block + used, .src = entry,
-                       .bytes = (size_t)(length * sizeof(wchar_t)));
+                       .bytes = (embed_word)(length * sizeof(wchar_t)));
             used += length;
         }
     }
@@ -176,7 +176,8 @@ static int platform_environment_block(PlatformStartCell *cell, const PlatformSta
 // CreateProcess alone looks in the folders of the system first, where "bash" is WSL's
 static const char *platform_program_found(PlatformStartCell *cell, const char *program)
 {
-    const size_t named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = program, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word named =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = program, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = program, .cap = named, .other = "\\/:") != named) ||
         !platform_text_wide(program, cell->wide, PLATFORM_LINE_BYTES))
     {

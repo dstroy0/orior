@@ -83,8 +83,8 @@ static void layer_checked(void)
         {.distance = 0.0f, .outline = R2D_SKELETON_GHOST_SILHOUETTE, .color = 0x00ff00ffu, .sheet = sheet},
         {.distance = 9.0f, .outline = R2D_SKELETON_GHOST_XRAY, .color = 0x00ff00ffu, .sheet = sheet}};
     R2dSkeletonGhostLayer layer = {0};
-    const size_t most = EMBED_CALL(r2d_skeleton_ghost.laid, R2dSkeletonGhostCfg, .settings = &settings,
-                                   .ghosts = ghosts, .count = 3u, .height = 16u, .layer_out = &layer);
+    const embed_word most = EMBED_CALL(r2d_skeleton_ghost.laid, R2dSkeletonGhostCfg, .settings = &settings,
+                                       .ghosts = ghosts, .count = 3u, .height = 16u, .layer_out = &layer);
     cli_check((most == 9u) && (layer.x == 3) && (layer.y == 12) && (layer.width == 5u) && (layer.height == 4u),
               "the layer holds the images of each ghost with its move, and Xray has no images");
     Color cells[20] = {0u};

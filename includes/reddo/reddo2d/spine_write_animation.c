@@ -714,7 +714,7 @@ void spine_write_animations(SpineWrite *write, const CellOwner *owner)
     }
     // each key comes from a line of a text whose bytes an unsigned int holds, and thus the bytes of the cell fit a size
     SpineSorted *const sorted =
-        (SpineSorted *)g_platform_guard->temporary_buf_alloc(((size_t)most * sizeof(SpineSorted)) + 8u, owner);
+        (SpineSorted *)g_platform_guard->temporary_buf_alloc(((embed_word)most * sizeof(SpineSorted)) + 8u, owner);
     spine_write_refused(write, sorted == NULL, REDDO2D_NO_CELL);
     if (sorted == NULL)
     {

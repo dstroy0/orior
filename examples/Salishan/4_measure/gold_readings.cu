@@ -50,11 +50,11 @@
 //   5. every distance lies in [0, 1], its numerator at max its denominator;
 //   6. the records are written out.
 
+#include "../../../includes/base/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../includes/base/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
@@ -168,11 +168,11 @@ static int gold_block(const StageLines *lines, unsigned long long *at, const cha
                       GoldText *text)
 {
     char *const head = lines->line[*at];
-    const size_t opening =
+    const embed_word opening =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
     char *const last = (char *)EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = head,
                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
-    if ((last == NULL) || ((size_t)(last - head) <= opening))
+    if ((last == NULL) || ((embed_word)(last - head) <= opening))
     {
         return 0;
     }
@@ -1374,7 +1374,7 @@ int program_main(int count, char **arguments)
             const char *const noise = (noise_at < printed_count) ? decimal[noise_at].bytes : "--";
             {
                 mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldNoiseTimes}{");
-                mmgr_line_put_max(platform_file_line(figures), noise, (size_t)(gold_whole_length(noise)));
+                mmgr_line_put_max(platform_file_line(figures), noise, (embed_word)(gold_whole_length(noise)));
                 mmgr_line_put(platform_file_line(figures), "}\n");
             }
             // the pairs of languages alone, English left out: how many, how many read alternating, and how many

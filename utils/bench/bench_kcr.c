@@ -162,12 +162,12 @@ static unsigned char *bench_read_all(const char *path, unsigned long long *lengt
 
 static int bench_write(PlatformFile *file, const void *bytes, unsigned long long count)
 {
-    return (count == 0ULL) || (platform_file_write_items(bytes, 1u, (size_t)count, file) == (size_t)count);
+    return (count == 0ULL) || (platform_file_write_items(bytes, 1u, (embed_word)count, file) == (embed_word)count);
 }
 
 static int bench_read(PlatformFile *file, void *bytes, unsigned long long count)
 {
-    return (count == 0ULL) || (platform_file_read_items(bytes, 1u, (size_t)count, file) == (size_t)count);
+    return (count == 0ULL) || (platform_file_read_items(bytes, 1u, (embed_word)count, file) == (embed_word)count);
 }
 
 static void put32(unsigned char *at, unsigned int value)
@@ -263,8 +263,8 @@ static void coder_close(Coder *coder)
     bench_release(coder->model);
 }
 
-// `encoding` takes the two outputs, `carry` the two residual planes, and an encode with the tower allowed its work copy.
-// 1, or 0 where the pool cannot meet a cell
+// `encoding` takes the two outputs, `carry` the two residual planes, and an encode with the tower allowed its work
+// copy. 1, or 0 where the pool cannot meet a cell
 static int coder_open(Coder *coder, unsigned long long width, unsigned long long height, unsigned int allowed,
                       unsigned int mix, int encoding, int carry)
 {
@@ -347,8 +347,8 @@ static unsigned long long coder_run(Coder *coder, unsigned int which, unsigned i
     {
         const unsigned int predictor = (which == CODER_SC) ? KCR_PREDICT_SELF_CORRECTING : KCR_PREDICT_WEIGHTED;
         int *residuals = (role == KCR_ROLE_ENCODE) ? coder->trial_residuals : coder->best_residuals;
-        KcrPlane plane = {coder->width, coder->height, predictor, KCR_CONTEXT_RESIDUALS, previous,
-                          coder->scratch, 0u, residuals, reference};
+        KcrPlane plane = {coder->width, coder->height, predictor, KCR_CONTEXT_RESIDUALS, previous, coder->scratch,
+                          0u,           residuals,     reference};
         if (!kcr_plane_code(&plane, values, coder->model, &range))
         {
             return 0ULL;
@@ -373,8 +373,7 @@ static unsigned int frame_encode(Coder *coder, int *values, const int *previous,
         {
             continue;
         }
-        const unsigned long long bytes =
-            coder_run(coder, which, KCR_ROLE_ENCODE, values, previous, reference, 0, 0ULL);
+        const unsigned long long bytes = coder_run(coder, which, KCR_ROLE_ENCODE, values, previous, reference, 0, 0ULL);
         if ((bytes != 0ULL) && ((best == CODERS) || (bytes < *length)))
         {
             best = which;

@@ -21,7 +21,7 @@
 
 // The first line of a statement in `records` past the line `after` and before the line `before`, else `before`. Each
 // record is `size` bytes, and its line is at `line_at` bytes from its start
-static unsigned int skin_line_next(const void *records, unsigned int count, size_t size, size_t line_at,
+static unsigned int skin_line_next(const void *records, unsigned int count, embed_word size, embed_word line_at,
                                    unsigned int after, unsigned int before)
 {
     const unsigned char *const bytes = (const unsigned char *)records;
@@ -29,7 +29,7 @@ static unsigned int skin_line_next(const void *records, unsigned int count, size
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         unsigned int line = 0u;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &line, .src = bytes + ((size_t)at * size) + line_at,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &line, .src = bytes + ((embed_word)at * size) + line_at,
                    .bytes = sizeof(line));
         next = ((line > after) && (line < next)) ? line : next;
     }
@@ -213,8 +213,8 @@ int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args)
         return 0;
     }
     const Reddo2dSlot *const slot = &skeleton->slots[args->slot];
-    const size_t chain = cellul.len(&(CatenaFinitaCfg){.src = slot->name, .cap = REDDO2D_CHAIN_BYTES});
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = sizeof(name)});
+    const embed_word chain = cellul.len(&(CatenaFinitaCfg){.src = slot->name, .cap = REDDO2D_CHAIN_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = sizeof(name)});
     // the chain of the statement is the chain of the `slot`, a dot and the name, inside REDDO2D_CHAIN_BYTES
     if ((chain + 1u + length) >= REDDO2D_CHAIN_BYTES)
     {

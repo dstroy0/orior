@@ -37,7 +37,7 @@ long long socket_receive(const TransferSocketCfg *args)
     Descriptors *pending = args->pending;
     int received[DESCRIPTORS_READ];
     unsigned int received_count = 0u;
-    const kernel_ssize got = kernel_receive_descriptors(args->socket, args->buffer, (size_t)capacity, received,
+    const kernel_ssize got = kernel_receive_descriptors(args->socket, args->buffer, (embed_word)capacity, received,
                                                         DESCRIPTORS_READ, &received_count);
     if (got < 0)
     {

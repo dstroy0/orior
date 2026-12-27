@@ -19,7 +19,7 @@ EMBED_INLINE unsigned int edit_text_next(const Reddo2dEditCfg *args, const State
 // The bytes of the text of `args` from `from` to `to` onto `out`, with a line break where the text ends with none
 EMBED_INLINE void edit_text_put(const Reddo2dEditCfg *args, unsigned int from, unsigned int to)
 {
-    (void)mmgr_line_put_n(args->out, args->text + from, (size_t)to - from);
+    (void)mmgr_line_put_n(args->out, args->text + from, (embed_word)to - from);
     if ((to == args->length) && (to > from) && (args->text[to - 1u] != '\n'))
     {
         mmgr_line_ch(args->out, '\n');
@@ -65,7 +65,7 @@ unsigned int edit_skin_line(const Reddo2dSkeleton *skeleton);
 // 1 where no thing of `skeleton` has the name `name` or a chain under it. A chain under a new name goes to the new
 // thing. The things under the chain `from` of `from_length` bytes do not count, and an empty `from` counts each
 // (edit_tree_parent.c)
-int edit_chain_vacant(const Reddo2dSkeleton *skeleton, const char *name, const char *from, size_t from_length);
+int edit_chain_vacant(const Reddo2dSkeleton *skeleton, const char *name, const char *from, embed_word from_length);
 // The name `stem` with the first number from `first` that no thing of `skeleton` has, into `name`. The number 1 puts
 // the stem alone. 1, or 0 where the name is too long (edit_skin.c)
 int edit_name_free(const Reddo2dSkeleton *skeleton, const char *stem, unsigned int first, char *name);

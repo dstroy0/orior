@@ -113,27 +113,28 @@ static const char s_ab_source[] = "static void walk_rows(const uint8_t *bytes, s
                                   "    return EMBED_FALSE;\n"
                                   "}\n";
 
-static size_t ab_fill_text(embed_u8 *into, const char *text, size_t length)
+static embed_word ab_fill_text(embed_u8 *into, const char *text, embed_word length)
 {
-    const size_t available = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t usable = (available < length) ? available : length;
+    const embed_word available =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word usable = (available < length) ? available : length;
 
-    for (size_t index = 0u; index < usable; index++)
+    for (embed_word index = 0u; index < usable; index++)
     {
         into[index] = (embed_u8)text[index];
     }
     return usable;
 }
 
-static size_t ab_fill_periodic(embed_u8 *into, size_t length)
+static embed_word ab_fill_periodic(embed_u8 *into, embed_word length)
 {
     static const char digits[] = "0123456789abcdef";
-    const size_t records = length / 16u;
+    const embed_word records = length / 16u;
 
-    for (size_t record = 0u; record < records; record++)
+    for (embed_word record = 0u; record < records; record++)
     {
         embed_u8 *const at = &into[record * 16u];
-        const size_t counter = record * 2654435761u;
+        const embed_word counter = record * 2654435761u;
 
         at[0] = (embed_u8)digits[(counter >> 12) & 0xFu];
         at[1] = (embed_u8)digits[(counter >> 8) & 0xFu];
@@ -153,11 +154,11 @@ static size_t ab_fill_periodic(embed_u8 *into, size_t length)
     return records * 16u;
 }
 
-static void ab_fill_uniform(embed_u8 *into, size_t length)
+static void ab_fill_uniform(embed_u8 *into, embed_word length)
 {
     embed_u8 counter[8];
     embed_u8 digest[SHA256_BYTES];
-    size_t written = 0u;
+    embed_word written = 0u;
     embed_u64 block = 0u;
 
     while (written < length)
@@ -177,13 +178,13 @@ static void ab_fill_uniform(embed_u8 *into, size_t length)
     }
 }
 
-static AbResult ab_naive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
+static AbResult ab_naive(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len)
 {
     AbResult result = {0u, 0u};
 
-    for (size_t start = 0u; (start + needle_len) <= corpus_len; start++)
+    for (embed_word start = 0u; (start + needle_len) <= corpus_len; start++)
     {
-        size_t index = 0u;
+        embed_word index = 0u;
 
         while (index < needle_len)
         {
@@ -202,14 +203,14 @@ static AbResult ab_naive(const embed_u8 *corpus, size_t corpus_len, const embed_
     return result;
 }
 
-static AbResult ab_kmp(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
+static AbResult ab_kmp(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len)
 {
-    static size_t border[AB_MAX_NEEDLE];
+    static embed_word border[AB_MAX_NEEDLE];
     AbResult result = {0u, 0u};
-    size_t length = 0u;
+    embed_word length = 0u;
 
     border[0] = 0u;
-    for (size_t index = 1u; index < needle_len; index++)
+    for (embed_word index = 1u; index < needle_len; index++)
     {
         while ((length > 0u) && (needle[index] != needle[length]))
         {
@@ -222,9 +223,9 @@ static AbResult ab_kmp(const embed_u8 *corpus, size_t corpus_len, const embed_u8
         border[index] = length;
     }
 
-    size_t state = 0u;
+    embed_word state = 0u;
 
-    for (size_t at = 0u; at < corpus_len; at++)
+    for (embed_word at = 0u; at < corpus_len; at++)
     {
         const embed_u8 seen = corpus[at];
 
@@ -246,22 +247,22 @@ static AbResult ab_kmp(const embed_u8 *corpus, size_t corpus_len, const embed_u8
     return result;
 }
 
-static AbResult ab_anchored(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                            size_t anchor)
+static AbResult ab_anchored(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                            embed_word needle_len, embed_word anchor)
 {
-    size_t advance[256];
+    embed_word advance[256];
     AbResult result = {0u, 0u};
 
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
         advance[byte] = anchor + 1u;
     }
-    for (size_t index = 0u; index < anchor; index++)
+    for (embed_word index = 0u; index < anchor; index++)
     {
         advance[needle[index]] = anchor - index;
     }
 
-    size_t start = 0u;
+    embed_word start = 0u;
 
     while ((start + needle_len) <= corpus_len)
     {
@@ -270,7 +271,7 @@ static AbResult ab_anchored(const embed_u8 *corpus, size_t corpus_len, const emb
         result.reads++;
         if (seen == needle[anchor])
         {
-            size_t index = 0u;
+            embed_word index = 0u;
 
             while (index < needle_len)
             {
@@ -298,23 +299,23 @@ static AbResult ab_anchored(const embed_u8 *corpus, size_t corpus_len, const emb
     return result;
 }
 
-static AbResult ab_horspool_rare(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                                 size_t rare)
+static AbResult ab_horspool_rare(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                                 embed_word needle_len, embed_word rare)
 {
-    size_t advance[256];
+    embed_word advance[256];
     AbResult result = {0u, 0u};
-    const size_t anchor = needle_len - 1u;
+    const embed_word anchor = needle_len - 1u;
 
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
         advance[byte] = anchor + 1u;
     }
-    for (size_t index = 0u; index < anchor; index++)
+    for (embed_word index = 0u; index < anchor; index++)
     {
         advance[needle[index]] = anchor - index;
     }
 
-    size_t start = 0u;
+    embed_word start = 0u;
 
     while ((start + needle_len) <= corpus_len)
     {
@@ -337,7 +338,7 @@ static AbResult ab_horspool_rare(const embed_u8 *corpus, size_t corpus_len, cons
             }
         }
 
-        size_t index = 0u;
+        embed_word index = 0u;
 
         while (index < needle_len)
         {
@@ -360,20 +361,20 @@ static AbResult ab_horspool_rare(const embed_u8 *corpus, size_t corpus_len, cons
     return result;
 }
 
-static size_t ab_best_anchor(const embed_u8 *needle, size_t length, const double *frequency)
+static embed_word ab_best_anchor(const embed_u8 *needle, embed_word length, const double *frequency)
 {
-    size_t best = length - 1u;
+    embed_word best = length - 1u;
     double best_value = -1.0;
 
-    for (size_t anchor = 0u; anchor < length; anchor++)
+    for (embed_word anchor = 0u; anchor < length; anchor++)
     {
-        size_t advance[256];
+        embed_word advance[256];
 
         for (unsigned byte = 0u; byte < 256u; byte++)
         {
             advance[byte] = anchor + 1u;
         }
-        for (size_t index = 0u; index < anchor; index++)
+        for (embed_word index = 0u; index < anchor; index++)
         {
             advance[needle[index]] = anchor - index;
         }
@@ -394,13 +395,13 @@ static size_t ab_best_anchor(const embed_u8 *needle, size_t length, const double
     return best;
 }
 
-static AbResult ab_interrogative(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                                 embed_u32 *carried)
+static AbResult ab_interrogative(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                                 embed_word needle_len, embed_u32 *carried)
 {
     embed_u32 local_count[256];
     embed_u32 *const seen_count = (carried != NULL) ? carried : local_count;
     double estimate[256];
-    size_t advance[256];
+    embed_word advance[256];
     AbResult result = {0u, 0u};
 
     if (carried == NULL)
@@ -417,15 +418,15 @@ static AbResult ab_interrogative(const embed_u8 *corpus, size_t corpus_len, cons
     {
         total += (double)seen_count[byte];
     }
-    size_t anchor = needle_len - 1u;
-    size_t since_review = 0u;
-    size_t start = 0u;
+    embed_word anchor = needle_len - 1u;
+    embed_word since_review = 0u;
+    embed_word start = 0u;
 
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
         advance[byte] = anchor + 1u;
     }
-    for (size_t index = 0u; index < anchor; index++)
+    for (embed_word index = 0u; index < anchor; index++)
     {
         advance[needle[index]] = anchor - index;
     }
@@ -442,7 +443,7 @@ static AbResult ab_interrogative(const embed_u8 *corpus, size_t corpus_len, cons
 
         if (answer == needle[anchor])
         {
-            size_t index = 0u;
+            embed_word index = 0u;
 
             while (index < needle_len)
             {
@@ -480,7 +481,7 @@ static AbResult ab_interrogative(const embed_u8 *corpus, size_t corpus_len, cons
             estimate[byte] = (double)seen_count[byte] / total;
         }
 
-        const size_t chosen = ab_best_anchor(needle, needle_len, estimate);
+        const embed_word chosen = ab_best_anchor(needle, needle_len, estimate);
 
         if (chosen != anchor)
         {
@@ -490,7 +491,7 @@ static AbResult ab_interrogative(const embed_u8 *corpus, size_t corpus_len, cons
         {
             advance[byte] = anchor + 1u;
         }
-        for (size_t index = 0u; index < anchor; index++)
+        for (embed_word index = 0u; index < anchor; index++)
         {
             advance[needle[index]] = anchor - index;
         }
@@ -499,25 +500,25 @@ static AbResult ab_interrogative(const embed_u8 *corpus, size_t corpus_len, cons
     return result;
 }
 
-static AbResult ab_distance_only(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                                 double *carried, unsigned steer, unsigned pull_to_center, double gain_now,
-                                 double gain_history, double gain_trend)
+static AbResult ab_distance_only(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                                 embed_word needle_len, double *carried, unsigned steer, unsigned pull_to_center,
+                                 double gain_now, double gain_history, double gain_trend)
 {
     double local_value[AB_MAX_NEEDLE];
     double *const value = (carried != NULL) ? carried : local_value;
-    size_t advance[256];
+    embed_word advance[256];
     AbResult result = {0u, 0u};
 
     double recent = 0.0;
     double settled = 0.0;
-    size_t since_reset = 0u;
+    embed_word since_reset = 0u;
 
     double background = (double)needle_len / 2.0;
 
     double history[AB_MAX_NEEDLE];
     double last_error[AB_MAX_NEEDLE];
 
-    for (size_t offset = 0u; offset < needle_len; offset++)
+    for (embed_word offset = 0u; offset < needle_len; offset++)
     {
         history[offset] = 0.0;
         last_error[offset] = 0.0;
@@ -525,21 +526,21 @@ static AbResult ab_distance_only(const embed_u8 *corpus, size_t corpus_len, cons
 
     if (carried == NULL)
     {
-        for (size_t offset = 0u; offset < needle_len; offset++)
+        for (embed_word offset = 0u; offset < needle_len; offset++)
         {
             value[offset] = (double)(offset + 1u);
         }
     }
 
-    size_t anchor = needle_len - 1u;
-    size_t since_review = 0u;
-    size_t start = 0u;
+    embed_word anchor = needle_len - 1u;
+    embed_word since_review = 0u;
+    embed_word start = 0u;
 
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
         advance[byte] = anchor + 1u;
     }
-    for (size_t index = 0u; index < anchor; index++)
+    for (embed_word index = 0u; index < anchor; index++)
     {
         advance[needle[index]] = anchor - index;
     }
@@ -548,14 +549,14 @@ static AbResult ab_distance_only(const embed_u8 *corpus, size_t corpus_len, cons
     while ((start + needle_len) <= corpus_len)
     {
         const embed_u8 answer = corpus[start + anchor];
-        size_t traveled;
+        embed_word traveled;
 
         result.reads++;
         since_review++;
 
         if (answer == needle[anchor])
         {
-            size_t index = 0u;
+            embed_word index = 0u;
 
             while (index < needle_len)
             {
@@ -581,9 +582,9 @@ static AbResult ab_distance_only(const embed_u8 *corpus, size_t corpus_len, cons
         }
         start += traveled;
 
-        size_t previous = needle_len;
+        embed_word previous = needle_len;
 
-        for (size_t offset = 0u; offset < needle_len; offset++)
+        for (embed_word offset = 0u; offset < needle_len; offset++)
         {
             const double would_travel =
                 (needle[offset] == answer)
@@ -639,7 +640,7 @@ static AbResult ab_distance_only(const embed_u8 *corpus, size_t corpus_len, cons
 
         if ((steer != 0u) && (since_reset > (4u * needle_len)) && (recent < (0.6 * settled)))
         {
-            for (size_t offset = 0u; offset < needle_len; offset++)
+            for (embed_word offset = 0u; offset < needle_len; offset++)
             {
                 value[offset] = (double)(offset + 1u);
             }
@@ -655,19 +656,19 @@ static AbResult ab_distance_only(const embed_u8 *corpus, size_t corpus_len, cons
         }
         since_review = 0u;
 
-        size_t best = anchor;
+        embed_word best = anchor;
 
         if (pull_to_center != 0u)
         {
             double mass = 0.0;
             double moment = 0.0;
 
-            for (size_t offset = 0u; offset < needle_len; offset++)
+            for (embed_word offset = 0u; offset < needle_len; offset++)
             {
                 mass += value[offset];
                 moment += value[offset] * (double)offset;
             }
-            best = (mass > 0.0) ? (size_t)((moment / mass) + 0.5) : anchor;
+            best = (mass > 0.0) ? (embed_word)((moment / mass) + 0.5) : anchor;
             if (best >= needle_len)
             {
                 best = needle_len - 1u;
@@ -675,7 +676,7 @@ static AbResult ab_distance_only(const embed_u8 *corpus, size_t corpus_len, cons
         }
         else
         {
-            for (size_t offset = 0u; offset < needle_len; offset++)
+            for (embed_word offset = 0u; offset < needle_len; offset++)
             {
                 if (value[offset] > value[best])
                 {
@@ -693,7 +694,7 @@ static AbResult ab_distance_only(const embed_u8 *corpus, size_t corpus_len, cons
         {
             advance[byte] = anchor + 1u;
         }
-        for (size_t index = 0u; index < anchor; index++)
+        for (embed_word index = 0u; index < anchor; index++)
         {
             advance[needle[index]] = anchor - index;
         }
@@ -702,8 +703,9 @@ static AbResult ab_distance_only(const embed_u8 *corpus, size_t corpus_len, cons
     return result;
 }
 
-static AbResult ab_free_order(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                              size_t stride, size_t *depth, unsigned confirm, embed_u64 *mirror)
+static AbResult ab_free_order(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                              embed_word needle_len, embed_word stride, embed_word *depth, unsigned confirm,
+                              embed_u64 *mirror)
 {
     static embed_u8 alive[AB_CORPUS_BYTES];
     AbResult result = {0u, 0u};
@@ -714,22 +716,22 @@ static AbResult ab_free_order(const embed_u8 *corpus, size_t corpus_len, const e
         return result;
     }
 
-    const size_t alignments = (corpus_len - needle_len) + 1u;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
 
-    for (size_t start = 0u; start < alignments; start++)
+    for (embed_word start = 0u; start < alignments; start++)
     {
         alive[start] = 1u;
     }
 
-    for (size_t at = 0u; at < corpus_len; at += stride)
+    for (embed_word at = 0u; at < corpus_len; at += stride)
     {
         const embed_u8 answer = corpus[at];
-        const size_t lowest = (at >= (needle_len - 1u)) ? ((at - needle_len) + 1u) : 0u;
-        const size_t highest = (at < alignments) ? at : (alignments - 1u);
+        const embed_word lowest = (at >= (needle_len - 1u)) ? ((at - needle_len) + 1u) : 0u;
+        const embed_word highest = (at < alignments) ? at : (alignments - 1u);
 
         result.reads++;
 
-        for (size_t start = lowest; start <= highest; start++)
+        for (embed_word start = lowest; start <= highest; start++)
         {
             if ((alive[start] != 0u) && (needle[at - start] != answer))
             {
@@ -740,13 +742,13 @@ static AbResult ab_free_order(const embed_u8 *corpus, size_t corpus_len, const e
 
     if (mirror != NULL)
     {
-        for (size_t start = 0u; start < alignments; start++)
+        for (embed_word start = 0u; start < alignments; start++)
         {
             if (alive[start] == 0u)
             {
                 continue;
             }
-            for (size_t past = 0u; past < corpus_len; past += stride)
+            for (embed_word past = 0u; past < corpus_len; past += stride)
             {
                 if ((past < start) || ((past - start) >= needle_len))
                 {
@@ -762,7 +764,7 @@ static AbResult ab_free_order(const embed_u8 *corpus, size_t corpus_len, const e
 
     *depth = 0u;
 
-    for (size_t start = 0u; start < alignments; start++)
+    for (embed_word start = 0u; start < alignments; start++)
     {
         if (alive[start] == 0u)
         {
@@ -776,7 +778,7 @@ static AbResult ab_free_order(const embed_u8 *corpus, size_t corpus_len, const e
             continue;
         }
 
-        size_t index = 0u;
+        embed_word index = 0u;
 
         while (index < needle_len)
         {
@@ -803,8 +805,8 @@ static AbResult ab_free_order(const embed_u8 *corpus, size_t corpus_len, const e
     return result;
 }
 
-static AbResult ab_adaptive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                            size_t *probes, embed_u64 *mirror)
+static AbResult ab_adaptive(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                            embed_word needle_len, embed_word *probes, embed_u64 *mirror)
 {
     static embed_u8 alive[AB_CORPUS_BYTES];
     static embed_u8 probed[AB_CORPUS_BYTES];
@@ -817,14 +819,14 @@ static AbResult ab_adaptive(const embed_u8 *corpus, size_t corpus_len, const emb
         return result;
     }
 
-    const size_t alignments = (corpus_len - needle_len) + 1u;
-    size_t living = alignments;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
+    embed_word living = alignments;
 
-    for (size_t start = 0u; start < alignments; start++)
+    for (embed_word start = 0u; start < alignments; start++)
     {
         alive[start] = 1u;
     }
-    for (size_t at = 0u; at < corpus_len; at++)
+    for (embed_word at = 0u; at < corpus_len; at++)
     {
         probed[at] = 0u;
     }
@@ -834,23 +836,23 @@ static AbResult ab_adaptive(const embed_u8 *corpus, size_t corpus_len, const emb
     while ((living > 1u) && (stalled < 2u))
     {
         before[0] = 0u;
-        for (size_t start = 0u; start < alignments; start++)
+        for (embed_word start = 0u; start < alignments; start++)
         {
             before[start + 1u] = before[start] + (embed_u32)alive[start];
         }
 
-        size_t chosen = corpus_len;
+        embed_word chosen = corpus_len;
         embed_u32 best = 0u;
 
-        for (size_t at = 0u; at < corpus_len; at++)
+        for (embed_word at = 0u; at < corpus_len; at++)
         {
             if (probed[at] != 0u)
             {
                 continue;
             }
 
-            const size_t lowest = (at >= (needle_len - 1u)) ? ((at - needle_len) + 1u) : 0u;
-            const size_t highest = (at < alignments) ? at : (alignments - 1u);
+            const embed_word lowest = (at >= (needle_len - 1u)) ? ((at - needle_len) + 1u) : 0u;
+            const embed_word highest = (at < alignments) ? at : (alignments - 1u);
 
             if (lowest > highest)
             {
@@ -872,15 +874,15 @@ static AbResult ab_adaptive(const embed_u8 *corpus, size_t corpus_len, const emb
         }
 
         const embed_u8 answer = corpus[chosen];
-        const size_t lowest = (chosen >= (needle_len - 1u)) ? ((chosen - needle_len) + 1u) : 0u;
-        const size_t highest = (chosen < alignments) ? chosen : (alignments - 1u);
-        size_t killed = 0u;
+        const embed_word lowest = (chosen >= (needle_len - 1u)) ? ((chosen - needle_len) + 1u) : 0u;
+        const embed_word highest = (chosen < alignments) ? chosen : (alignments - 1u);
+        embed_word killed = 0u;
 
         probed[chosen] = 1u;
         result.reads++;
         (*probes)++;
 
-        for (size_t start = lowest; start <= highest; start++)
+        for (embed_word start = lowest; start <= highest; start++)
         {
             if ((alive[start] != 0u) && (needle[chosen - start] != answer))
             {
@@ -892,7 +894,7 @@ static AbResult ab_adaptive(const embed_u8 *corpus, size_t corpus_len, const emb
         stalled = (killed == 0u) ? (stalled + 1u) : 0u;
     }
 
-    for (size_t start = 0u; start < alignments; start++)
+    for (embed_word start = 0u; start < alignments; start++)
     {
         if (alive[start] == 0u)
         {
@@ -901,7 +903,7 @@ static AbResult ab_adaptive(const embed_u8 *corpus, size_t corpus_len, const emb
 
         if (mirror != NULL)
         {
-            for (size_t at = 0u; at < corpus_len; at++)
+            for (embed_word at = 0u; at < corpus_len; at++)
             {
                 if ((probed[at] == 0u) || (at < start) || ((at - start) >= needle_len))
                 {
@@ -914,7 +916,7 @@ static AbResult ab_adaptive(const embed_u8 *corpus, size_t corpus_len, const emb
             }
         }
 
-        size_t index = 0u;
+        embed_word index = 0u;
 
         while (index < needle_len)
         {
@@ -942,11 +944,11 @@ static AbResult ab_adaptive(const embed_u8 *corpus, size_t corpus_len, const emb
 
 #define AB_DISCOVER_READS 512u
 
-static void ab_draw_noise(embed_u8 *into, size_t length, embed_u64 salt)
+static void ab_draw_noise(embed_u8 *into, embed_word length, embed_u64 salt)
 {
     embed_u8 seed[16];
     embed_u8 digest[SHA256_BYTES];
-    size_t written = 0u;
+    embed_word written = 0u;
     embed_u64 block = 0u;
 
     while (written < length)
@@ -967,10 +969,10 @@ static void ab_draw_noise(embed_u8 *into, size_t length, embed_u64 salt)
     }
 }
 
-static double ab_shift_survey(const embed_u8 *corpus, size_t corpus_len, unsigned *found, double *peak,
-                              size_t *peak_shift)
+static double ab_shift_survey(const embed_u8 *corpus, embed_word corpus_len, unsigned *found, double *peak,
+                              embed_word *peak_shift)
 {
-    static size_t spots[AB_DISCOVER_READS];
+    static embed_word spots[AB_DISCOVER_READS];
     static embed_u8 seen[AB_DISCOVER_READS];
     static embed_u32 tests[AB_CORPUS_BYTES];
     static embed_u32 agrees[AB_CORPUS_BYTES];
@@ -982,11 +984,11 @@ static double ab_shift_survey(const embed_u8 *corpus, size_t corpus_len, unsigne
     {
         const embed_u32 drawn = ((embed_u32)noise[index * 2u] << 8) | (embed_u32)noise[(index * 2u) + 1u];
 
-        spots[index] = (size_t)(drawn % (embed_u32)corpus_len);
+        spots[index] = (embed_word)(drawn % (embed_u32)corpus_len);
         seen[index] = corpus[spots[index]];
     }
 
-    for (size_t shift = 0u; shift < corpus_len; shift++)
+    for (embed_word shift = 0u; shift < corpus_len; shift++)
     {
         tests[shift] = 0u;
         agrees[shift] = 0u;
@@ -999,7 +1001,7 @@ static double ab_shift_survey(const embed_u8 *corpus, size_t corpus_len, unsigne
     {
         counts[byte] = 0u;
     }
-    for (size_t index = 0u; index < corpus_len; index++)
+    for (embed_word index = 0u; index < corpus_len; index++)
     {
         counts[corpus[index]]++;
     }
@@ -1014,7 +1016,7 @@ static double ab_shift_survey(const embed_u8 *corpus, size_t corpus_len, unsigne
     {
         for (unsigned right = left + 1u; right < AB_DISCOVER_READS; right++)
         {
-            const size_t apart =
+            const embed_word apart =
                 (spots[left] > spots[right]) ? (spots[left] - spots[right]) : (spots[right] - spots[left]);
             if (apart == 0u)
             {
@@ -1031,9 +1033,9 @@ static double ab_shift_survey(const embed_u8 *corpus, size_t corpus_len, unsigne
 
     unsigned reported = 0u;
     double strongest = 0.0;
-    size_t strongest_shift = 0u;
+    embed_word strongest_shift = 0u;
 
-    for (size_t shift = 1u; shift < corpus_len; shift++)
+    for (embed_word shift = 1u; shift < corpus_len; shift++)
     {
         if (tests[shift] < 8u)
         {
@@ -1061,7 +1063,7 @@ static double ab_shift_survey(const embed_u8 *corpus, size_t corpus_len, unsigne
     return collision;
 }
 
-static void ab_discover(const char *name, const embed_u8 *corpus, size_t corpus_len)
+static void ab_discover(const char *name, const embed_u8 *corpus, embed_word corpus_len)
 {
     static embed_u8 shuffled[AB_CORPUS_BYTES];
     static embed_u8 noise[AB_CORPUS_BYTES * 2u];
@@ -1070,21 +1072,21 @@ static void ab_discover(const char *name, const embed_u8 *corpus, size_t corpus_
     unsigned null_found = 0u;
     double real_peak = 0.0;
     double null_peak = 0.0;
-    size_t real_shift = 0u;
-    size_t null_shift = 0u;
+    embed_word real_shift = 0u;
+    embed_word null_shift = 0u;
 
     const double collision = ab_shift_survey(corpus, corpus_len, &real_found, &real_peak, &real_shift);
 
-    for (size_t index = 0u; index < corpus_len; index++)
+    for (embed_word index = 0u; index < corpus_len; index++)
     {
         shuffled[index] = corpus[index];
     }
     ab_draw_noise(noise, corpus_len * 2u, 0x5417FFuLL);
 
-    for (size_t at = corpus_len - 1u; at > 0u; at--)
+    for (embed_word at = corpus_len - 1u; at > 0u; at--)
     {
         const embed_u32 drawn = ((embed_u32)noise[at * 2u] << 8) | (embed_u32)noise[(at * 2u) + 1u];
-        const size_t pick = (size_t)(drawn % (embed_u32)(at + 1u));
+        const embed_word pick = (embed_word)(drawn % (embed_u32)(at + 1u));
         const embed_u8 swapped = shuffled[at];
 
         shuffled[at] = shuffled[pick];
@@ -1116,9 +1118,9 @@ static void ab_discover(const char *name, const embed_u8 *corpus, size_t corpus_
     }
 }
 
-static double ab_spacing(const embed_u8 *corpus, size_t length, unsigned *which, double *gap)
+static double ab_spacing(const embed_u8 *corpus, embed_word length, unsigned *which, double *gap)
 {
-    size_t seen_at[256];
+    embed_word seen_at[256];
     embed_u32 counted[256];
     double total[256];
     double squares[256];
@@ -1131,7 +1133,7 @@ static double ab_spacing(const embed_u8 *corpus, size_t length, unsigned *which,
         squares[byte] = 0.0;
     }
 
-    for (size_t at = 0u; at < length; at++)
+    for (embed_word at = 0u; at < length; at++)
     {
         const embed_u8 current_byte = corpus[at];
 
@@ -1183,7 +1185,7 @@ static double ab_spacing(const embed_u8 *corpus, size_t length, unsigned *which,
     return tightest;
 }
 
-static void ab_language(const char *name, const embed_u8 *corpus, size_t corpus_len)
+static void ab_language(const char *name, const embed_u8 *corpus, embed_word corpus_len)
 {
     static embed_u8 shuffled[AB_FILE_BYTES];
     static embed_u8 noise[AB_FILE_BYTES * 2u];
@@ -1195,16 +1197,16 @@ static void ab_language(const char *name, const embed_u8 *corpus, size_t corpus_
 
     const double real_tight = ab_spacing(corpus, corpus_len, &real_byte, &real_gap);
 
-    for (size_t index = 0u; index < corpus_len; index++)
+    for (embed_word index = 0u; index < corpus_len; index++)
     {
         shuffled[index] = corpus[index];
     }
     ab_draw_noise(noise, corpus_len * 2u, 0xB0DEEuLL);
 
-    for (size_t at = corpus_len - 1u; at > 0u; at--)
+    for (embed_word at = corpus_len - 1u; at > 0u; at--)
     {
         const embed_u32 drawn = ((embed_u32)noise[at * 2u] << 8) | (embed_u32)noise[(at * 2u) + 1u];
-        const size_t pick = (size_t)(drawn % (embed_u32)(at + 1u));
+        const embed_word pick = (embed_word)(drawn % (embed_u32)(at + 1u));
         const embed_u8 swapped = shuffled[at];
 
         shuffled[at] = shuffled[pick];
@@ -1237,12 +1239,12 @@ static void ab_language(const char *name, const embed_u8 *corpus, size_t corpus_
     }
 }
 
-static void ab_boundary_filter(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len,
+static void ab_boundary_filter(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len,
                                embed_u8 marker)
 {
-    size_t marked = 0u;
+    embed_word marked = 0u;
 
-    for (size_t at = 0u; at < corpus_len; at++)
+    for (embed_word at = 0u; at < corpus_len; at++)
     {
         if (corpus[at] == marker)
         {
@@ -1254,19 +1256,19 @@ static void ab_boundary_filter(const char *name, const embed_u8 *corpus, size_t 
         return;
     }
 
-    const size_t alignments = (corpus_len - needle_len) + 1u;
-    const size_t step = (alignments > AB_SAMPLES) ? (alignments / AB_SAMPLES) : 1u;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
+    const embed_word step = (alignments > AB_SAMPLES) ? (alignments / AB_SAMPLES) : 1u;
 
     double survivors = 0.0;
     double signature = 0.0;
     unsigned samples = 0u;
 
-    for (size_t at = 0u; at < alignments; at += step)
+    for (embed_word at = 0u; at < alignments; at += step)
     {
-        size_t inside[64];
+        embed_word inside[64];
         unsigned boundary_count = 0u;
 
-        for (size_t index = 0u; (index < needle_len) && (boundary_count < 64u); index++)
+        for (embed_word index = 0u; (index < needle_len) && (boundary_count < 64u); index++)
         {
             if (corpus[at + index] == marker)
             {
@@ -1279,9 +1281,9 @@ static void ab_boundary_filter(const char *name, const embed_u8 *corpus, size_t 
             continue;
         }
 
-        size_t survivor_count = 0u;
+        embed_word survivor_count = 0u;
 
-        for (size_t start = 0u; start < alignments; start++)
+        for (embed_word start = 0u; start < alignments; start++)
         {
             unsigned matched = 0u;
 
@@ -1368,12 +1370,12 @@ static int ab_by_stamp(const void *left, const void *right)
     return 0;
 }
 
-static void ab_universals(const char *name, const embed_u8 *corpus, size_t corpus_len, embed_u8 marker)
+static void ab_universals(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_u8 marker)
 {
     static AbUnit units[AB_FILE_UNITS];
-    size_t count = 0u;
-    size_t at = 0u;
-    size_t distinct_budgeted = 0u;
+    embed_word count = 0u;
+    embed_word at = 0u;
+    embed_word distinct_budgeted = 0u;
 
     while ((at < corpus_len) && (count < AB_FILE_UNITS))
     {
@@ -1382,7 +1384,7 @@ static void ab_universals(const char *name, const embed_u8 *corpus, size_t corpu
             at++;
         }
 
-        const size_t opened = at;
+        const embed_word opened = at;
         embed_u64 stamp = 1469598103934665603uLL;
 
         while ((at < corpus_len) && (corpus[at] != marker))
@@ -1419,11 +1421,11 @@ static void ab_universals(const char *name, const embed_u8 *corpus, size_t corpu
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
 
-    size_t distinct = 0u;
+    embed_word distinct = 0u;
 
-    for (size_t index = 0u; index < count;)
+    for (embed_word index = 0u; index < count;)
     {
-        size_t run = index + 1u;
+        embed_word run = index + 1u;
 
         while ((run < count) && (units[run].stamp == units[index].stamp))
         {
@@ -1450,13 +1452,13 @@ static void ab_universals(const char *name, const embed_u8 *corpus, size_t corpu
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
 
-    const size_t ranked = (distinct < 100u) ? distinct : 100u;
+    const embed_word ranked = (distinct < 100u) ? distinct : 100u;
     double sum_x = 0.0;
     double sum_y = 0.0;
     double sum_xx = 0.0;
     double sum_xy = 0.0;
 
-    for (size_t index = 0u; index < ranked; index++)
+    for (embed_word index = 0u; index < ranked; index++)
     {
         const double rank = arith_log((double)(index + 1u));
         const double freq = arith_log((double)units[index].seen);
@@ -1474,7 +1476,7 @@ static void ab_universals(const char *name, const embed_u8 *corpus, size_t corpu
     double mean_span = 0.0;
     double mean_freq = 0.0;
 
-    for (size_t index = 0u; index < distinct; index++)
+    for (embed_word index = 0u; index < distinct; index++)
     {
         mean_span += (double)units[index].span;
         mean_freq += arith_log((double)units[index].seen);
@@ -1486,7 +1488,7 @@ static void ab_universals(const char *name, const embed_u8 *corpus, size_t corpu
     double span_spread = 0.0;
     double freq_spread = 0.0;
 
-    for (size_t index = 0u; index < distinct; index++)
+    for (embed_word index = 0u; index < distinct; index++)
     {
         const double span_off = (double)units[index].span - mean_span;
         const double freq_off = arith_log((double)units[index].seen) - mean_freq;
@@ -1504,8 +1506,8 @@ static void ab_universals(const char *name, const embed_u8 *corpus, size_t corpu
     if (count >= AB_TOKEN_BUDGET)
     {
         static AbUnit budgeted[AB_TOKEN_BUDGET];
-        size_t taken = 0u;
-        size_t walk = 0u;
+        embed_word taken = 0u;
+        embed_word walk = 0u;
 
         at = 0u;
         while ((at < corpus_len) && (taken < AB_TOKEN_BUDGET))
@@ -1515,7 +1517,7 @@ static void ab_universals(const char *name, const embed_u8 *corpus, size_t corpu
                 at++;
             }
 
-            const size_t opened = at;
+            const embed_word opened = at;
             embed_u64 stamp = 1469598103934665603uLL;
 
             while ((at < corpus_len) && (corpus[at] != marker))
@@ -1549,7 +1551,7 @@ static void ab_universals(const char *name, const embed_u8 *corpus, size_t corpu
 
         while (walk < taken)
         {
-            size_t run = walk + 1u;
+            embed_word run = walk + 1u;
 
             while ((run < taken) && (budgeted[run].stamp == budgeted[walk].stamp))
             {
@@ -1614,11 +1616,11 @@ static int ab_by_pair(const void *left, const void *right)
     return 0;
 }
 
-static void ab_variety(const char *name, const embed_u8 *corpus, size_t corpus_len, embed_u8 marker)
+static void ab_variety(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_u8 marker)
 {
     static AbLink links[AB_TOKEN_BUDGET];
-    size_t taken = 0u;
-    size_t at = 0u;
+    embed_word taken = 0u;
+    embed_word at = 0u;
 
     while ((at < corpus_len) && (taken < AB_TOKEN_BUDGET))
     {
@@ -1627,7 +1629,7 @@ static void ab_variety(const char *name, const embed_u8 *corpus, size_t corpus_l
             at++;
         }
 
-        const size_t opened = at;
+        const embed_word opened = at;
         embed_u64 stamp = 1469598103934665603uLL;
 
         while ((at < corpus_len) && (corpus[at] != marker))
@@ -1650,7 +1652,7 @@ static void ab_variety(const char *name, const embed_u8 *corpus, size_t corpus_l
         return;
     }
 
-    for (size_t index = 0u; (index + 1u) < taken; index++)
+    for (embed_word index = 0u; (index + 1u) < taken; index++)
     {
         links[index].next = links[index + 1u].stamp;
     }
@@ -1678,11 +1680,11 @@ static void ab_variety(const char *name, const embed_u8 *corpus, size_t corpus_l
         platform_line_out_ended();
     }
 
-    size_t index = 0u;
+    embed_word index = 0u;
     AbLink best[12];
     double score[12];
-    size_t counted[12];
-    size_t varied[12];
+    embed_word counted[12];
+    embed_word varied[12];
     unsigned chosen_count = 0u;
 
     double variety_total = 0.0;
@@ -1690,8 +1692,8 @@ static void ab_variety(const char *name, const embed_u8 *corpus, size_t corpus_l
 
     while (index < taken)
     {
-        size_t run = index + 1u;
-        size_t followers = 1u;
+        embed_word run = index + 1u;
+        embed_word followers = 1u;
 
         while ((run < taken) && (links[run].stamp == links[index].stamp))
         {
@@ -1702,7 +1704,7 @@ static void ab_variety(const char *name, const embed_u8 *corpus, size_t corpus_l
             run++;
         }
 
-        const size_t seen = run - index;
+        const embed_word seen = run - index;
 
         if (seen >= 24u)
         {
@@ -1756,8 +1758,8 @@ static void ab_variety(const char *name, const embed_u8 *corpus, size_t corpus_l
 
         const AbLink swapped = best[position];
         const double swap = score[position];
-        const size_t swap_seen = counted[position];
-        const size_t swap_varied = varied[position];
+        const embed_word swap_seen = counted[position];
+        const embed_word swap_varied = varied[position];
 
         best[position] = best[pick];
         score[position] = score[pick];
@@ -1775,7 +1777,7 @@ static void ab_variety(const char *name, const embed_u8 *corpus, size_t corpus_l
                 char linea_piece[256u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                 (void)mmgr_line_put_max(&linea_piece_line, &corpus[best[position].where],
-                                        (size_t)((int)best[position].span));
+                                        (embed_word)((int)best[position].span));
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 18u);
             }
@@ -1834,11 +1836,11 @@ static int ab_by_place(const void *left, const void *right)
     return 0;
 }
 
-static void ab_salience(const char *name, const embed_u8 *corpus, size_t corpus_len, embed_u8 marker)
+static void ab_salience(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_u8 marker)
 {
     static AbLink places[AB_TOKEN_BUDGET];
-    size_t taken = 0u;
-    size_t at = 0u;
+    embed_word taken = 0u;
+    embed_word at = 0u;
 
     while ((at < corpus_len) && (taken < AB_TOKEN_BUDGET))
     {
@@ -1847,7 +1849,7 @@ static void ab_salience(const char *name, const embed_u8 *corpus, size_t corpus_
             at++;
         }
 
-        const size_t opened = at;
+        const embed_word opened = at;
         embed_u64 stamp = 1469598103934665603uLL;
 
         while ((at < corpus_len) && (corpus[at] != marker))
@@ -1887,27 +1889,27 @@ static void ab_salience(const char *name, const embed_u8 *corpus, size_t corpus_
 
     AbLink best[10];
     double score[10];
-    size_t counted[10];
+    embed_word counted[10];
     unsigned chosen_count = 0u;
-    size_t index = 0u;
+    embed_word index = 0u;
 
     while (index < taken)
     {
-        size_t run = index + 1u;
+        embed_word run = index + 1u;
 
         while ((run < taken) && (places[run].stamp == places[index].stamp))
         {
             run++;
         }
 
-        const size_t seen = run - index;
+        const embed_word seen = run - index;
 
         if (seen >= 24u)
         {
             double total = 0.0;
             double squares = 0.0;
 
-            for (size_t step = index + 1u; step < run; step++)
+            for (embed_word step = index + 1u; step < run; step++)
             {
                 const double apart = (double)places[step].next - (double)places[step - 1u].next;
 
@@ -1971,7 +1973,7 @@ static void ab_salience(const char *name, const embed_u8 *corpus, size_t corpus_
 
         const AbLink swapped = best[position];
         const double swap = score[position];
-        const size_t swap_seen = counted[position];
+        const embed_word swap_seen = counted[position];
 
         best[position] = best[pick];
         score[position] = score[pick];
@@ -1987,7 +1989,7 @@ static void ab_salience(const char *name, const embed_u8 *corpus, size_t corpus_
                 char linea_piece[256u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
                 (void)mmgr_line_put_max(&linea_piece_line, &corpus[best[position].where],
-                                        (size_t)((int)best[position].span));
+                                        (embed_word)((int)best[position].span));
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 18u);
             }
@@ -2007,12 +2009,12 @@ static void ab_salience(const char *name, const embed_u8 *corpus, size_t corpus_
     }
 }
 
-static size_t ab_rarest(const embed_u8 *needle, size_t length, const OriorFieldCensus *census)
+static embed_word ab_rarest(const embed_u8 *needle, embed_word length, const OriorFieldCensus *census)
 {
-    size_t best = 0u;
+    embed_word best = 0u;
     embed_u64 best_magnitude = 0u;
 
-    for (size_t index = 0u; index < length; index++)
+    for (embed_word index = 0u; index < length; index++)
     {
         const embed_u64 magnitude = orior_steer_magnitude(census, needle[index]);
 
@@ -2025,7 +2027,7 @@ static size_t ab_rarest(const embed_u8 *needle, size_t length, const OriorFieldC
     return best;
 }
 
-static size_t ab_salted_offset(size_t length, embed_u64 salt)
+static embed_word ab_salted_offset(embed_word length, embed_u64 salt)
 {
     embed_u8 seed[8];
     embed_u8 digest[SHA256_BYTES];
@@ -2039,10 +2041,10 @@ static size_t ab_salted_offset(size_t length, embed_u64 salt)
     const embed_u32 drawn = ((embed_u32)digest[0] << 24) | ((embed_u32)digest[1] << 16) | ((embed_u32)digest[2] << 8) |
                             (embed_u32)digest[3];
 
-    return (size_t)(drawn % (embed_u32)length);
+    return (embed_word)(drawn % (embed_u32)length);
 }
 
-static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len)
+static void ab_report(const char *name, const embed_u8 *corpus, embed_word corpus_len, embed_word needle_len)
 {
     if (needle_len >= (corpus_len / 4u))
     {
@@ -2056,7 +2058,7 @@ static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_le
     {
         counts[byte] = 0u;
     }
-    for (size_t index = 0u; index < corpus_len; index++)
+    for (embed_word index = 0u; index < corpus_len; index++)
     {
         counts[corpus[index]]++;
     }
@@ -2074,7 +2076,7 @@ static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_le
 
     const double renyi = -arith_log2(collision);
     const double covers = (renyi > 0.0) ? (arith_log2((double)needle_len * renyi * arith_log(2.0)) / renyi) : 1.0;
-    size_t free_stride = (covers > 0.0) ? (size_t)(((double)needle_len / covers) + 0.5) : needle_len;
+    embed_word free_stride = (covers > 0.0) ? (embed_word)(((double)needle_len / covers) + 0.5) : needle_len;
 
     if (free_stride < 1u)
     {
@@ -2083,7 +2085,7 @@ static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_le
 
     const double alignments = (double)((corpus_len - needle_len) + 1u);
     const double covers_unique = (renyi > 0.0) ? (arith_log2(alignments) / renyi) : 1.0;
-    size_t unique_stride = (covers_unique > 0.0) ? (size_t)(((double)needle_len / covers_unique) + 0.5) : 1u;
+    embed_word unique_stride = (covers_unique > 0.0) ? (embed_word)(((double)needle_len / covers_unique) + 0.5) : 1u;
 
     if (unique_stride < 1u)
     {
@@ -2096,16 +2098,16 @@ static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_le
 
     embed_u64 mirror_error = 0u;
 
-    const size_t step = (corpus_len - needle_len) / AB_SAMPLES;
+    const embed_word step = (corpus_len - needle_len) / AB_SAMPLES;
 
     double totals[12] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
     embed_u64 worst[12] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
-    size_t free_depth = 0u;
+    embed_word free_depth = 0u;
 
     double distance_value[AB_MAX_NEEDLE];
     double steered_value[AB_MAX_NEEDLE];
 
-    for (size_t offset = 0u; offset < needle_len; offset++)
+    for (embed_word offset = 0u; offset < needle_len; offset++)
     {
         distance_value[offset] = (double)(offset + 1u);
         steered_value[offset] = (double)(offset + 1u);
@@ -2125,12 +2127,12 @@ static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_le
     unsigned samples = 0u;
     unsigned disagreed = 0u;
 
-    for (size_t sample = 0u; sample < AB_SAMPLES; sample++)
+    for (embed_word sample = 0u; sample < AB_SAMPLES; sample++)
     {
         const embed_u8 *const needle = &corpus[sample * step];
-        const size_t rare = ab_rarest(needle, needle_len, &census);
-        const size_t salted = ab_salted_offset(needle_len, 0xA5A5u + (embed_u64)sample);
-        const size_t ideal = ab_best_anchor(needle, needle_len, frequency);
+        const embed_word rare = ab_rarest(needle, needle_len, &census);
+        const embed_word salted = ab_salted_offset(needle_len, 0xA5A5u + (embed_u64)sample);
+        const embed_word ideal = ab_best_anchor(needle, needle_len, frequency);
 
         const AbResult arms[12] = {
             ab_naive(corpus, corpus_len, needle, needle_len),
@@ -2147,7 +2149,7 @@ static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_le
             ab_free_order(corpus, corpus_len, needle, needle_len, free_stride, &free_depth, 1u, &mirror_error),
         };
 
-        size_t unique_depth = 0u;
+        embed_word unique_depth = 0u;
         const AbResult unique =
             ab_free_order(corpus, corpus_len, needle, needle_len, unique_stride, &unique_depth, 0u, &mirror_error);
 
@@ -2196,14 +2198,14 @@ static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_le
 
     const embed_u8 *const calibrator = &corpus[0];
     const embed_u32 calibrator_truth = ab_naive(corpus, corpus_len, calibrator, needle_len).found;
-    size_t low = 1u;
-    size_t high = needle_len;
+    embed_word low = 1u;
+    embed_word high = needle_len;
     double calibration_reads = 0.0;
 
     while (low < high)
     {
-        const size_t middle = low + (((high - low) + 1u) / 2u);
-        size_t reached = 0u;
+        const embed_word middle = low + (((high - low) + 1u) / 2u);
+        embed_word reached = 0u;
         const AbResult trial =
             ab_free_order(corpus, corpus_len, calibrator, needle_len, middle, &reached, 0u, &mirror_error);
 
@@ -2218,15 +2220,15 @@ static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_le
         }
     }
 
-    const size_t calibrated_stride = low;
+    const embed_word calibrated_stride = low;
     double calibrated_reads = 0.0;
     unsigned calibrated_wrong = 0u;
     unsigned calibrated_tried = 0u;
 
-    for (size_t sample = 1u; sample < AB_SAMPLES; sample++)
+    for (embed_word sample = 1u; sample < AB_SAMPLES; sample++)
     {
         const embed_u8 *const needle = &corpus[sample * step];
-        size_t reached = 0u;
+        embed_word reached = 0u;
         const AbResult result =
             ab_free_order(corpus, corpus_len, needle, needle_len, calibrated_stride, &reached, 0u, &mirror_error);
 
@@ -2242,10 +2244,10 @@ static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_le
     double adaptive_probes = 0.0;
     unsigned adaptive_wrong = 0u;
 
-    for (size_t sample = 0u; sample < AB_SAMPLES; sample++)
+    for (embed_word sample = 0u; sample < AB_SAMPLES; sample++)
     {
         const embed_u8 *const needle = &corpus[sample * step];
-        size_t used = 0u;
+        embed_word used = 0u;
         const AbResult result = ab_adaptive(corpus, corpus_len, needle, needle_len, &used, &mirror_error);
 
         adaptive_reads += (double)result.reads;
@@ -2379,9 +2381,9 @@ static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_le
     }
 }
 
-static size_t ab_fill_mixed(embed_u8 *into, size_t length)
+static embed_word ab_fill_mixed(embed_u8 *into, embed_word length)
 {
-    const size_t region = length / 4u;
+    const embed_word region = length / 4u;
 
     ab_fill_text(&into[0], s_ab_prose, region);
     ab_fill_text(&into[region], s_ab_source, region);
@@ -2429,11 +2431,11 @@ int program_main(int argc, char **argv)
                 continue;
             }
 
-            const size_t taken = platform_file_read_items(file_bytes, 1u, sizeof file_bytes, source);
+            const embed_word taken = platform_file_read_items(file_bytes, 1u, sizeof file_bytes, source);
 
             (void)platform_file_close(source);
 
-            for (size_t index = 0u; index < taken; index++)
+            for (embed_word index = 0u; index < taken; index++)
             {
                 if ((file_bytes[index] == 0x0Du) || (file_bytes[index] == 0x0Au))
                 {
@@ -2475,13 +2477,13 @@ int program_main(int argc, char **argv)
         return 0;
     }
 
-    const size_t english_len = ab_fill_text(s_ab_english, s_ab_prose, AB_CORPUS_BYTES);
-    const size_t structured_len = ab_fill_text(s_ab_structured, s_ab_source, AB_CORPUS_BYTES);
-    const size_t periodic_len = ab_fill_periodic(s_ab_periodic, AB_CORPUS_BYTES);
+    const embed_word english_len = ab_fill_text(s_ab_english, s_ab_prose, AB_CORPUS_BYTES);
+    const embed_word structured_len = ab_fill_text(s_ab_structured, s_ab_source, AB_CORPUS_BYTES);
+    const embed_word periodic_len = ab_fill_periodic(s_ab_periodic, AB_CORPUS_BYTES);
 
     ab_fill_uniform(s_ab_uniform, AB_CORPUS_BYTES);
 
-    const size_t mixed_len = ab_fill_mixed(s_ab_mixed, AB_CORPUS_BYTES);
+    const embed_word mixed_len = ab_fill_mixed(s_ab_mixed, AB_CORPUS_BYTES);
 
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -2558,9 +2560,9 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    static const size_t marked_lengths[] = {16u, 32u, 64u, 128u, 256u};
+    static const embed_word marked_lengths[] = {16u, 32u, 64u, 128u, 256u};
 
-    for (size_t index = 0u; index < (sizeof marked_lengths / sizeof marked_lengths[0]); index++)
+    for (embed_word index = 0u; index < (sizeof marked_lengths / sizeof marked_lengths[0]); index++)
     {
         ab_boundary_filter("english", s_ab_english, english_len, marked_lengths[index], 0x20u);
         ab_boundary_filter("structured", s_ab_structured, structured_len, marked_lengths[index], 0x3Bu);
@@ -2574,9 +2576,9 @@ int program_main(int argc, char **argv)
     ab_discover("uniform", s_ab_uniform, AB_CORPUS_BYTES);
     ab_discover("mixed", s_ab_mixed, mixed_len);
 
-    static const size_t lengths[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
+    static const embed_word lengths[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
 
-    for (size_t index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
+    for (embed_word index = 0u; index < (sizeof lengths / sizeof lengths[0]); index++)
     {
         ab_report("english", s_ab_english, english_len, lengths[index]);
         ab_report("structured", s_ab_structured, structured_len, lengths[index]);

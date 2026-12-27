@@ -137,7 +137,7 @@ int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *cont
     {
         mmgr_line_ch(&line, '/');
     }
-    const size_t prefix_length = mmgr_line_finish(&line);
+    const embed_word prefix_length = mmgr_line_finish(&line);
     // The first path at or past the prefix, by a binary search of the paths in their order. Each path under the folder
     // comes after it, one after another
     unsigned int low = 0u;

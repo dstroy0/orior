@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // period_record.cu: the agreement and the null on the record machine
+#include "../../../../../includes/compute/period/period_internal.h"
+#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../../../../includes/compute/period/period_internal.h"
-#include "../../../../../includes/compute/tessera/tessera_job.h"
 #include "period_record.h"
 
 #include "../../../../../includes/base/exact_types/integers/exact_record/exact_record.h"
@@ -374,22 +374,17 @@ extern "C" unsigned long long period_record_bytes(const PeriodRequest *request, 
         const unsigned long long lanes = voxels - 1ULL;
         const unsigned long long agreed = voxels - lattice.stride[axis];
         period_record_most(&most, held + cycle_record_run_bytes(built.agree.layout.out_limbs, lanes));
-        const CycleRecordSumRequest total = {stand_in, agreed, agreed, 1u, built.agree_offset, built.agree_bits,
-                                             2u,       sum,    &error};
+        const CycleRecordSumRequest total = {stand_in,         agreed, agreed, 1u,    built.agree_offset,
+                                             built.agree_bits, 2u,     sum,    &error};
         period_record_most(&most, held + cycle_record_sum_bytes(&total));
-        const CycleRecordSumRequest shuffled = {stand_in, lanes, lanes, 1u, built.agree_offset, built.agree_bits,
-                                                2u,       sum,   &error};
+        const CycleRecordSumRequest shuffled = {stand_in,         lanes, lanes, 1u,    built.agree_offset,
+                                                built.agree_bits, 2u,    sum,   &error};
         period_record_most(&most, held + cycle_record_sum_bytes(&shuffled));
         // the null: the key, the sort of each line, the place and the gather
         period_record_most(&most, held + cycle_record_run_bytes(built.key.layout.out_limbs, voxels));
-        const CycleRecordSortRequest sort = {stand_in,
-                                             voxels,
-                                             lattice.extent[axis],
-                                             PERIOD_RECORD_KEYED_LIMBS,
-                                             built.key_offset,
-                                             PERIOD_RECORD_KEY_BITS,
-                                             order,
-                                             &error};
+        const CycleRecordSortRequest sort = {
+            stand_in, voxels, lattice.extent[axis], PERIOD_RECORD_KEYED_LIMBS, built.key_offset, PERIOD_RECORD_KEY_BITS,
+            order,    &error};
         period_record_most(&most, held + cycle_record_sort_bytes(&sort));
         period_record_most(&most, held + cycle_record_run_bytes(built.place.layout.out_limbs, voxels));
         period_record_most(&most, held + cycle_record_run_bytes(built.gather.layout.out_limbs, voxels));
@@ -550,8 +545,7 @@ extern "C" long period_record_read(const PeriodRequest *request)
         return PERIOD_ERROR;
     }
     EngineError *const error = request->error;
-    if (!PERIOD_CHECK((request->lanes != NULL) && (request->measurement != NULL), request, error,
-                      ENGINE_ERROR_REQUEST))
+    if (!PERIOD_CHECK((request->lanes != NULL) && (request->measurement != NULL), request, error, ENGINE_ERROR_REQUEST))
     {
         return PERIOD_ERROR;
     }
@@ -565,17 +559,17 @@ extern "C" long period_record_read(const PeriodRequest *request)
     PeriodRecordResident *const resident = &g_period_record;
     const unsigned long long entries = lattice.lag_total;
     const unsigned long long draws = request->draws;
-    const size_t agreement_entries = (size_t)((entries != 0ULL) ? entries : 1ULL);
-    unsigned int *const histogram = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(PERIOD_VALUES * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner,
-        PLATFORM_TIER_TEMPORARY);
+    const embed_word agreement_entries = (embed_word)((entries != 0ULL) ? entries : 1ULL);
+    unsigned int *const histogram =
+        (unsigned int *)platform_cell_taken((unsigned long long)(PERIOD_VALUES * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const agreement = (unsigned long long *)platform_cell_cleared(
         (unsigned long long)(agreement_entries), (unsigned long long)(sizeof(unsigned long long)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const shuffled_agreement = (unsigned long long *)platform_cell_cleared(
         (unsigned long long)(agreement_entries), (unsigned long long)(sizeof(unsigned long long)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    const size_t band_count = (size_t)((draws != 0ULL) ? (draws * lattice.rank) : 1ULL);
+    const embed_word band_count = (embed_word)((draws != 0ULL) ? (draws * lattice.rank) : 1ULL);
     PeriodMargin *const bands = (PeriodMargin *)platform_cell_cleared(
         (unsigned long long)(band_count), (unsigned long long)(sizeof(PeriodMargin)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
@@ -639,12 +633,12 @@ extern "C" long period_record_read(const PeriodRequest *request)
     if ((ok != 0) && (request->agreement != NULL) && (entries != 0ULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->agreement, .src = agreement,
-                   .bytes = (size_t)entries * sizeof(unsigned long long));
+                   .bytes = (embed_word)entries * sizeof(unsigned long long));
     }
     if ((ok != 0) && (request->band != NULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->band, .src = bands,
-                   .bytes = (size_t)(draws * lattice.rank) * sizeof(PeriodMargin));
+                   .bytes = (embed_word)(draws * lattice.rank) * sizeof(PeriodMargin));
     }
     platform_cell_released(histogram, (unsigned int)platform_place_g_engine_owner);
     platform_cell_released(agreement, (unsigned int)platform_place_g_engine_owner);
@@ -670,7 +664,7 @@ extern "C" long period_record_draw(const PeriodRequest *request, unsigned long l
     {
         return PERIOD_ERROR;
     }
-    const size_t agreement_entries = (size_t)((lattice.lag_total != 0ULL) ? lattice.lag_total : 1ULL);
+    const embed_word agreement_entries = (embed_word)((lattice.lag_total != 0ULL) ? lattice.lag_total : 1ULL);
     unsigned long long *const shuffled_agreement = (unsigned long long *)platform_cell_cleared(
         (unsigned long long)(agreement_entries), (unsigned long long)(sizeof(unsigned long long)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);

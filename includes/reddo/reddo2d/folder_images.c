@@ -70,7 +70,7 @@ static void folder_refused(FolderWalk *walk, unsigned int answer)
 {
     walk->answer = answer;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->args->refused_out, .src = walk->path,
-               .bytes = (size_t)walk->length + 1u);
+               .bytes = (embed_word)walk->length + 1u);
 }
 
 // `name` put on the path of the walk after a slash. 1, or 0 with a refusal where the path does not fit
@@ -86,7 +86,8 @@ static int folder_joined(FolderWalk *walk, const char *name)
         return 0;
     }
     walk->path[walk->length] = '/';
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->path + walk->length + 1u, .src = name, .bytes = (size_t)length + 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->path + walk->length + 1u, .src = name,
+               .bytes = (embed_word)length + 1u);
     walk->length = whole;
     return 1;
 }
@@ -107,7 +108,7 @@ static unsigned int folder_settings_file(FolderWalk *walk, unsigned long long si
         return REDDO2D_TOO_LARGE;
     }
     // the file is under FOLDER_SETTINGS_BYTES, which a size and an unsigned int hold
-    char *const text = g_platform_guard->temporary_buf_alloc((size_t)size + 1u, owner);
+    char *const text = g_platform_guard->temporary_buf_alloc((embed_word)size + 1u, owner);
     if (text == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -155,7 +156,7 @@ static void folder_recorded(FolderWalk *walk, unsigned int above)
     folder_cut(walk, was);
 }
 
-size_t reddo2d_folder_image_index(const char *name, size_t length, embed_i32 *index)
+embed_word reddo2d_folder_image_index(const char *name, embed_word length, embed_i32 *index)
 {
     static const char s_digits[] = "0123456789";
     const char *const line = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = length, .byte = '_');
@@ -164,8 +165,8 @@ size_t reddo2d_folder_image_index(const char *name, size_t length, embed_i32 *in
         return length;
     }
     // the `_` lies inside the name
-    const size_t before = (size_t)(line - name);
-    const size_t digits = length - before - 1u;
+    const embed_word before = (embed_word)(line - name);
+    const embed_word digits = length - before - 1u;
     if ((digits == 0u) || (digits > FOLDER_DIGITS) ||
         (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + 1, .cap = digits, .other = s_digits) != digits))
     {
@@ -184,7 +185,7 @@ static void folder_image_named(const FolderWalk *walk, const Reddo2dPackSettings
                                Reddo2dAtlasImage *image)
 {
     const char *name = walk->path + walk->base;
-    size_t length = walk->length - walk->base - end;
+    embed_word length = walk->length - walk->base - end;
     *image = (Reddo2dAtlasImage){.index = REDDO2D_ATLAS_NO_INDEX, .covered = 1u};
     if ((length > FOLDER_PATCH_BYTES) &&
         EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name + length - FOLDER_PATCH_BYTES, .cap = FOLDER_PATCH_BYTES,
@@ -197,7 +198,7 @@ static void folder_image_named(const FolderWalk *walk, const Reddo2dPackSettings
     if ((settings->flatten_paths != 0u) && (slash != NULL))
     {
         // the slash lies inside the name
-        length -= (size_t)(slash + 1 - name);
+        length -= (embed_word)(slash + 1 - name);
         name = slash + 1;
     }
     length = (settings->use_indexes != 0u) ? reddo2d_folder_image_index(name, length, &image->index) : length;
@@ -209,7 +210,7 @@ static void folder_image_named(const FolderWalk *walk, const Reddo2dPackSettings
     while (dot != NULL)
     {
         // the dot lies inside the name
-        const size_t at = (size_t)(dot - image->name);
+        const embed_word at = (embed_word)(dot - image->name);
         image->name[at] = '/';
         dot = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = image->name + at, .cap = REDDO2D_CHAIN_BYTES - at,
                          .byte = '.');
@@ -223,7 +224,7 @@ static unsigned int folder_file_read(const char *path, unsigned int width, unsig
 {
     // a side of an image is REDDO2D_PNG_SIDE at most, and its bytes fit a size
     *raster = (Raster){.width = width, .height = height};
-    raster->pixels = g_platform_guard->temporary_buf_alloc((size_t)width * height * sizeof(Color), owner);
+    raster->pixels = g_platform_guard->temporary_buf_alloc((embed_word)width * height * sizeof(Color), owner);
     if (raster->pixels == NULL)
     {
         return REDDO2D_NO_CELL;
@@ -389,11 +390,11 @@ static void folder_tables_put(const FolderWalk *walk, Reddo2dFolderImages *image
 static int folder_tables_taken(const FolderWalk *walk, Reddo2dFolderImages *images)
 {
     // the folders and the images of a tree on a disk are far below what the products of a size hold
-    const size_t folders = (((size_t)walk->folders * sizeof(FolderRecord)) + 7u) & ~(size_t)7u;
-    const size_t groups = ((size_t)walk->folders + 1u) * sizeof(Reddo2dAtlasGroup);
-    const size_t records = ((size_t)walk->images + walk->args->spare) * sizeof(Reddo2dAtlasImage);
+    const embed_word folders = (((embed_word)walk->folders * sizeof(FolderRecord)) + 7u) & ~(embed_word)7u;
+    const embed_word groups = ((embed_word)walk->folders + 1u) * sizeof(Reddo2dAtlasGroup);
+    const embed_word records = ((embed_word)walk->images + walk->args->spare) * sizeof(Reddo2dAtlasImage);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        folders + groups + records + ((size_t)walk->images * REDDO2D_CHAIN_BYTES), walk->args->owner);
+        folders + groups + records + ((embed_word)walk->images * REDDO2D_CHAIN_BYTES), walk->args->owner);
     if (cell == NULL)
     {
         return 0;
@@ -433,7 +434,7 @@ unsigned int reddo2d_folder_images_read(const Reddo2dFolderImagesCfg *args)
         return REDDO2D_NO_CELL;
     }
     FolderEntry *const entries =
-        g_platform_guard->temporary_buf_alloc(((size_t)walk.images + 1u) * sizeof(FolderEntry), args->owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)walk.images + 1u) * sizeof(FolderEntry), args->owner);
     if (entries == NULL)
     {
         reddo2d_folder_images_ended(args);
@@ -499,7 +500,7 @@ unsigned int reddo2d_folder_images_drawn(void *context, unsigned int at, float s
     if (whole)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = raster->pixels, .src = file.pixels,
-                   .bytes = (size_t)file.width * file.height * sizeof(Color));
+                   .bytes = (embed_word)file.width * file.height * sizeof(Color));
     }
     else
     {

@@ -92,7 +92,7 @@ typedef struct
     const char *vis_directory;
     PlatformFile *vis_index;
     const char *cfg_text;
-    size_t cfg_length;
+    embed_word cfg_length;
 } TreeRules;
 
 typedef struct

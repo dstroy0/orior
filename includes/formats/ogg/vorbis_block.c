@@ -252,7 +252,7 @@ static int vorbis_part_added(VorbisBits *bits, const VorbisBook *book, unsigned 
         {
             return 0;
         }
-        const float *const from = book->vectors + ((size_t)code * dimensions);
+        const float *const from = book->vectors + ((embed_word)code * dimensions);
         const unsigned int first = (form == 0u) ? vector : (vector * dimensions);
         for (unsigned int value = 0u; (value < dimensions) && ((first + (value * apart)) < count); value += 1u)
         {
@@ -342,7 +342,7 @@ static void vorbis_submap_taken(const VorbisSetup *setup, VorbisWork *work, Vorb
     // the third form has the lines of all channels in one run, side by side
     float *const joined = work->joined;
     static const unsigned char s_none[1] = {0u};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = joined, .val = 0, .bytes = (size_t)runs * count * sizeof(float));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = joined, .val = 0, .bytes = (embed_word)runs * count * sizeof(float));
     vorbis_residue_taken(setup, work, bits, residue, &joined, s_none, 1u, runs * count);
     for (unsigned int run = 0u; run < runs; run += 1u)
     {

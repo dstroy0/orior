@@ -98,13 +98,13 @@ const char *sass_output(void)
 }
 
 // the length of the address comment, such as 0a50 in a block comment, at `text`, 0 where there is none
-static size_t sass_address_length(const char *text)
+static embed_word sass_address_length(const char *text)
 {
     if ((text[0] != '/') || (text[1] != '*'))
     {
         return 0u;
     }
-    size_t digits = 0u;
+    embed_word digits = 0u;
     while ((text[2u + digits] != '\0') &&
            (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = "0123456789abcdef", .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .byte = text[2u + digits]) != NULL))
@@ -138,7 +138,7 @@ int sass_listing_read(const char *output, SassListing *listing)
                 ? newline
                 : (line + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR));
         const char *address = line;
-        size_t address_length = 0u;
+        embed_word address_length = 0u;
         while ((address < line_end) && (address_length == 0u))
         {
             address_length = sass_address_length(address);
@@ -170,7 +170,7 @@ int sass_listing_read(const char *output, SassListing *listing)
                 end -= 1;
             }
             // the text runs from its start to the ';', which lies past it
-            size_t length = (size_t)(end - text);
+            embed_word length = (embed_word)(end - text);
             length = (length < (SASS_TEXT - 1u)) ? length : (SASS_TEXT - 1u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = instruction->text, .src = text, .bytes = length);
             instruction->text[length] = '\0';
@@ -190,7 +190,7 @@ int sass_listing_read(const char *output, SassListing *listing)
 }
 
 // `length` characters of `text` into `into`, cut to its capacity, spaces trimmed from both ends
-static void sass_token_copy(char *into, const char *text, size_t length)
+static void sass_token_copy(char *into, const char *text, embed_word length)
 {
     while ((length != 0u) && (*text == ' '))
     {
@@ -212,13 +212,13 @@ void sass_parts_read(const char *text, SassParts *parts)
     text += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     if (*text == '@')
     {
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
         sass_token_copy(parts->predicate, text, length);
         text += length;
         text += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     }
-    const size_t operation_length =
+    const embed_word operation_length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     sass_token_copy(parts->operation, text, operation_length);
     text += operation_length;
@@ -233,7 +233,7 @@ void sass_parts_read(const char *text, SassParts *parts)
         if ((character == '\0') || ((character == ',') && (depth == 0)))
         {
             // an operand runs from its start to the comma or the end past it
-            const size_t length = (size_t)(walk - start);
+            const embed_word length = (embed_word)(walk - start);
             if ((parts->operands < SASS_OPERANDS) &&
                 (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = start, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = " ") < length))
@@ -258,7 +258,7 @@ static unsigned char s_binary[16u * SASS_LISTING_LIMIT];
 // (qry_member_tool_written). The path that the disassembler reads goes into `read`, which has room for `room`. The
 // return is 1, or 0 where the write failed
 static int sass_binary_write(const char *path, const unsigned long long *low, const unsigned long long *high,
-                             const unsigned int *chosen, unsigned int count, char *read, size_t room)
+                             const unsigned int *chosen, unsigned int count, char *read, embed_word room)
 {
     unsigned long long size = 0ULL;
     for (unsigned int number = 0u; number < count; number += 1u)
@@ -313,18 +313,18 @@ static void sass_target_relative(char *text, unsigned long long address)
     {
         VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
         mmgr_line_put_max(&buffer_line, operation,
-                          (size_t)((int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operation,
-                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ")));
+                          (embed_word)((int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = operation,
+                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ")));
         (void)mmgr_line_finish(&buffer_line);
     }
     // the target reached through the text itself, which the call writes: past the last comma, else past the name
     const char *const comma =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ',');
     // Explicit casts read each found byte as an offset into the text, which never runs back
-    const size_t target_at = (comma != NULL)
-                                 ? ((size_t)(comma - text) + 1u)
-                                 : ((size_t)(operation - text) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name,
-                                                                            .cap = PLATFORM_TEXT_TO_TERMINATOR));
+    const embed_word target_at =
+        (comma != NULL) ? ((embed_word)(comma - text) + 1u)
+                        : ((embed_word)(operation - text) +
+                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR));
     char *target = &text[target_at];
     target += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = target, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
     const int negative = (target[0] == '-');
@@ -339,7 +339,7 @@ static void sass_target_relative(char *text, unsigned long long address)
     // the address and the distance are both two's complement words of 64 bits, and the call takes their difference as
     // one
     const long long distance = (long long)((negative ? (0ULL - magnitude) : magnitude) - (address + 16ULL));
-    const size_t room = SASS_TEXT - (size_t)(target - text);
+    const embed_word room = SASS_TEXT - (embed_word)(target - text);
     {
         VerbaLinea buffer_line = mmgr_line_over(target, room);
         mmgr_line_put(&buffer_line, (distance < 0) ? "-" : "");

@@ -193,10 +193,10 @@ static void interface_test_answered(InterfaceTest *test, const char *question, c
         VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
         mmgr_line_put(&buffer_line, question);
         mmgr_line_put(&buffer_line, " is answered, not faulted: the quotient ");
-        mmgr_line_put_max(
-            &buffer_line, printed,
-            (size_t)((int)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = printed, .cap = PLATFORM_TEXT_TO_TERMINATOR) -
-                           1u)));
+        mmgr_line_put_max(&buffer_line, printed,
+                          (embed_word)((int)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = printed,
+                                                        .cap = PLATFORM_TEXT_TO_TERMINATOR) -
+                                             1u)));
         (void)mmgr_line_finish(&buffer_line);
     }
     interface_test_check(test,
@@ -257,10 +257,10 @@ int program_main(int count, char **arguments)
     const char *const write_words[] = {test.probe, "write", "a word with spaces", NULL};
     const char written[] = "out: a word with spaces\nerr: a word with spaces\n";
     result = interface_test_probe(&test, "write", write_words, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
-    const size_t written_length =
+    const embed_word written_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = written, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     // on Windows the C runtime writes a line's end as two bytes
-    const size_t written_windows = written_length + 2u;
+    const embed_word written_windows = written_length + 2u;
     const int length_ok =
         (answer.output_bytes == written_length) || (INTERFACE_TEST_WINDOWS && (answer.output_bytes == written_windows));
     const int text_ok = (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,

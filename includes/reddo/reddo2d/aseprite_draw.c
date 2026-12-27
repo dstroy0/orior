@@ -151,8 +151,8 @@ static void ase_cel_drawn(const AseDraw *draw, AseCel *cel, const Raster *raster
     for (embed_i32 y = top; y < bottom; y += 1)
     {
         // a place inside the raster and inside the cel is not negative, and it widens to a size
-        Color *const row = raster->pixels + ((size_t)y * raster->width);
-        const size_t row_at = (size_t)(y - cel->y) * cel->width * bytes_each;
+        Color *const row = raster->pixels + ((embed_word)y * raster->width);
+        const embed_word row_at = (embed_word)(y - cel->y) * cel->width * bytes_each;
         const unsigned long long left_bytes = (given > row_at) ? (given - row_at) : 0ULL;
         // the pixels of the row that the data gives are the width of the cel at the most
         const embed_i32 there = (left_bytes >= ((unsigned long long)cel->width * bytes_each))
@@ -162,7 +162,7 @@ static void ase_cel_drawn(const AseDraw *draw, AseCel *cel, const Raster *raster
         const unsigned char *const from = (left_bytes != 0ULL) ? (pixels + row_at) : pixels;
         for (embed_i32 x = left; x < past; x += 1)
         {
-            const Color color = ase_pixel(ase, from + ((size_t)(x - cel->x) * bytes_each), cleared);
+            const Color color = ase_pixel(ase, from + ((embed_word)(x - cel->x) * bytes_each), cleared);
             row[x] = ase_over(mode, row[x], color, share);
         }
     }
@@ -175,7 +175,7 @@ static Raster ase_group_raster(const AseDraw *draw, unsigned int depth)
     // the rasters are in the pool, and so the place of each fits a size
     return (Raster){.width = ase->width,
                     .height = ase->height,
-                    .pixels = draw->groups + ((size_t)(depth - 1u) * ase->width * ase->height)};
+                    .pixels = draw->groups + ((embed_word)(depth - 1u) * ase->width * ase->height)};
 }
 
 // the raster `over` of the group `layer` put on the raster `under` with the blend mode and the opacity of the group
@@ -183,8 +183,8 @@ static void ase_group_put(const Aseprite *ase, unsigned int layer, const Raster 
 {
     unsigned int mode = REDDO2D_BLEND_NORMAL;
     const float share = ase_layer_share(ase, &ase->layers[layer], &mode);
-    const size_t count = (size_t)over->width * over->height;
-    for (size_t at = 0u; at < count; at += 1u)
+    const embed_word count = (embed_word)over->width * over->height;
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         under->pixels[at] = ase_over(mode, under->pixels[at], over->pixels[at], share);
     }
@@ -311,7 +311,7 @@ unsigned int aseprite_frame_drawn(void *context, unsigned int at, Raster *raster
             draw->open[depth] = (AseOpenGroup){.group = item->group, .next = first};
             target = ase_group_raster(draw, depth);
             EMBED_CALL(memor.set, MemoriaCfg, .dst = target.pixels, .val = 0u,
-                       .bytes = (size_t)target.width * target.height * sizeof(Color));
+                       .bytes = (embed_word)target.width * target.height * sizeof(Color));
         }
     }
 }

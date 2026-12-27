@@ -21,8 +21,8 @@ static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
     if (s_manifest == NULL)
     {
-        return EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
-                          .json_out = args->json_out, .nodes_more = args->nodes_more, .text_more = args->text_more);
+        return EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg, .json_out = args->json_out,
+                          .nodes_more = args->nodes_more, .text_more = args->text_more);
     }
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -145,9 +145,9 @@ static const MinimumSecurityGuard *pool_guard(void)
 // The test's guard: the pool's, which refuses each temporary cell of `s_refused_size` bytes. A size of 0 refuses none
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
+static embed_word s_refused_size;
 
-static void *temporary_refused(size_t size, const CellOwner *owner)
+static void *temporary_refused(embed_word size, const CellOwner *owner)
 {
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }

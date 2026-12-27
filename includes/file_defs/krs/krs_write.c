@@ -64,10 +64,10 @@
 #include "krs_write/head.h"
 #include "krs_write/krs_write_internal.h"
 
-#include "cellularum_laboro/cellularum_laboro.h"
-#include "verba_scribo/verba_scribo.h"
-#include "memoria_operor/memoria_operor.h"
 #include "../../../src/cu/engine/rmc/word_web.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "verba_scribo/verba_scribo.h"
 
 static int krs_vendor_run(char *const *word);
 static unsigned int krs_forms_read(const unsigned char *bytes, unsigned long long size);
@@ -90,9 +90,9 @@ static unsigned int s_frame_forms;
 // The part's ruleset and the language's head. This writer builds each here, and each then goes to the run's writer
 // as its file. Each holds the bytes it contains so far, and the room after a write did not fit.
 static char s_forms_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-static size_t s_forms_at;
+static embed_word s_forms_at;
 static char s_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-static size_t s_head_at;
+static embed_word s_head_at;
 
 // Write `text` after what the part's ruleset contains.
 static void forms_text(const char *text)
@@ -542,13 +542,13 @@ int program_main(int count, char **word)
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int forms_text_order(const char *left, const char *right, size_t cap)
+static inline int forms_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -608,9 +608,9 @@ static unsigned int krs_forms_read(const unsigned char *bytes, unsigned long lon
                    .bytes = sizeof(row));
         row.relation[sizeof(row.relation) - 1u] = '\0';
         row.text[sizeof(row.text) - 1u] = '\0';
-        const size_t prefix =
+        const embed_word prefix =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = KRS_READS_LADDER, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-        const char *const name = (forms_text_order(row.relation, KRS_READS_LADDER, (size_t)(prefix)) == 0)
+        const char *const name = (forms_text_order(row.relation, KRS_READS_LADDER, (embed_word)(prefix)) == 0)
                                      ? (row.relation + prefix)
                                      : row.relation;
         unsigned int anchor = (unsigned int)LADDER_ANCHOR_COUNT;
@@ -628,9 +628,9 @@ static unsigned int krs_forms_read(const unsigned char *bytes, unsigned long lon
         if (krs_frame_relation(row.relation) || predicate)
         {
             static const char s_signed[] = ".signed";
-            const size_t relation =
+            const embed_word relation =
                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row.relation, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-            const size_t marked = (predicate && (row.signed_read != 0u)) ? (sizeof(s_signed) - 1u) : 0u;
+            const embed_word marked = (predicate && (row.signed_read != 0u)) ? (sizeof(s_signed) - 1u) : 0u;
             if ((s_frame_forms < KRS_FRAME_FORMS) && ((relation + marked) < KRS_FRAME_RELATION))
             {
                 KrsFrameForm *const frame_form = &s_frame_form[s_frame_forms];

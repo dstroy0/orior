@@ -35,9 +35,9 @@ typedef struct
     unsigned int needs_is;
     unsigned int form;
     unsigned int formats;
-    size_t place;
+    embed_word place;
     unsigned int moves;
-    size_t when;
+    embed_word when;
     unsigned int when_is;
     const char *words[EXPORT_WORDS];
     double least;
@@ -47,8 +47,8 @@ typedef struct
     double slider;
     double steps;
     const double *values;
-    size_t room;
-    size_t count_place;
+    embed_word room;
+    embed_word count_place;
 } ExportRow;
 
 // the bit of a format

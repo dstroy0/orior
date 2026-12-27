@@ -77,8 +77,8 @@ static int qry_crystal_npy_written(const char *path, const unsigned char *bytes,
     // the header and the count are each below the room that the call writes them from, and widen to the sizes that
     // fwrite takes
     int written = (platform_file_write_items(lead, 1u, sizeof(lead), file) == sizeof(lead)) &&
-                  (platform_file_write_items(header, 1u, (size_t)length, file) == (size_t)length) &&
-                  (platform_file_write_items(bytes, 1u, (size_t)count, file) == (size_t)count);
+                  (platform_file_write_items(header, 1u, (embed_word)length, file) == (embed_word)length) &&
+                  (platform_file_write_items(bytes, 1u, (embed_word)count, file) == (embed_word)count);
     written = (platform_file_close(file) == 0) && written;
     return written;
 }
@@ -87,9 +87,8 @@ static int qry_crystal_written(const char *qry, const char *set)
 {
     PlatformFile *const file = platform_file_open(qry, "rb");
     // the part's bytes end with this call: a cell of the temporary tier
-    unsigned char *const bytes = (unsigned char *)platform_cell_taken((size_t)QRY_CRYSTAL_PART,
-                                                                      platform_place_g_program_owner,
-                                                                      PLATFORM_TIER_TEMPORARY);
+    unsigned char *const bytes = (unsigned char *)platform_cell_taken(
+        (embed_word)QRY_CRYSTAL_PART, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     char source[1024];
     {
         VerbaLinea buffer_line = mmgr_line_over(source, sizeof(source));
@@ -127,7 +126,7 @@ static int qry_crystal_written(const char *qry, const char *set)
     int whole = 1;
     while (whole && (parts < QRY_CRYSTAL_PARTS))
     {
-        const size_t read = platform_file_read_items(bytes, 1u, (size_t)QRY_CRYSTAL_PART, file);
+        const embed_word read = platform_file_read_items(bytes, 1u, (embed_word)QRY_CRYSTAL_PART, file);
         if (read == 0u)
         {
             break;
@@ -201,7 +200,7 @@ static int qry_crystal_written(const char *qry, const char *set)
         whole = whole && (again != NULL) &&
                 (engine_iapx_load(set, s_names[part], extent, &lanes, &root, NULL, &error) != ENGINE_ERROR) &&
                 ((extent[0] * extent[1] * extent[2] * extent[3]) == s_sizes[part]) &&
-                (platform_file_read_items(bytes, 1u, (size_t)s_sizes[part], again) == (size_t)s_sizes[part]);
+                (platform_file_read_items(bytes, 1u, (embed_word)s_sizes[part], again) == (embed_word)s_sizes[part]);
         for (unsigned long long at = 0ULL; whole && (at < s_sizes[part]); at += 1ULL)
         {
             differ += (lanes[at] != (unsigned short)bytes[at]) ? 1ULL : 0ULL;
@@ -324,10 +323,9 @@ static int qry_crystal_read(const char *set, const char *qry)
     // goes back before this call returns: a cell of the temporary tier
     unsigned long long largest = 0ULL;
     int whole = qry_crystal_largest(set, &largest);
-    unsigned char *const bytes =
-        whole ? (unsigned char *)platform_cell_taken(largest + 1ULL, platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY)
-              : NULL;
+    unsigned char *const bytes = whole ? (unsigned char *)platform_cell_taken(
+                                             largest + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                       : NULL;
     whole = whole && (bytes != NULL);
     for (; whole && (parts < QRY_CRYSTAL_PARTS); parts += 1u)
     {
@@ -360,7 +358,7 @@ static int qry_crystal_read(const char *set, const char *qry)
             // a lane of an unsigned byte represents that byte
             bytes[at] = (unsigned char)lanes[at];
         }
-        whole = whole && (platform_file_write_items(bytes, 1u, (size_t)count, file) == (size_t)count);
+        whole = whole && (platform_file_write_items(bytes, 1u, (embed_word)count, file) == (embed_word)count);
         total += whole ? count : 0ULL;
         platform_cell_released(lanes, platform_place_g_program_owner);
         if (!whole)

@@ -70,7 +70,7 @@ static void appended(const char *name, const char *text)
 // 1 where `record` holds the blob `text`
 static int holds(const QryRecord *record, const char *text)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (record != NULL) && (record->blob_length == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_BLOB(record), .other = text, .bytes = length) == 0);
 }

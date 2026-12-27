@@ -78,7 +78,7 @@ const char *lng_lift(const LngTable *transpiler, const LngTable *from, const cha
         const unsigned long row = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = place, .end = NULL, .base = 10);
         word = lng_cell_or_none(to, (unsigned int)row, "word");
     }
-    for (size_t at = 1u; at < lean_array_size(answer); at += 1u)
+    for (embed_word at = 1u; at < lean_array_size(answer); at += 1u)
     {
         mmgr_line_put(lng_note_line(refusals), lean_string_cstr(lean_array_get_core(answer, at)));
         lng_note_ended(refusals);

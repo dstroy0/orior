@@ -134,7 +134,7 @@ extern "C"
     // or `-` where the opcode of no class reads it. Where the class reads the constant bank, it has the bank, the byte
     // offset and the bytes read. The return is 1 where a class reads it, 0 where none does
     int tables_class_described(const TablesSet *set, unsigned long long low, unsigned long long high, char *text,
-                               size_t room);
+                               embed_word room);
 
     // The name of the value of the slash operand `qualifier` of `class_` in the encoding `low` and `high`, as
     // tables_class_qualified gives it. NULL where the value has no name, is its default, or where nothing gives it
@@ -176,12 +176,12 @@ extern "C"
 
     // The value of the choice of the list `list` named by the `length` bytes at `name`, through `value`. 1, or 0 where
     // the list names no such choice
-    int tables_choice_valued(const TablesSet *set, const char *list, const char *name, size_t length,
+    int tables_choice_valued(const TablesSet *set, const char *list, const char *name, embed_word length,
                              unsigned long long *value);
 
     // The rows of the table named by the `length` bytes at `table`, one run in the order of their results, through
     // `first`. The return is their count, 0 where the set holds no row of the table
-    unsigned int tables_rows_of(const TablesSet *set, const char *table, size_t length, const TablesRow **first);
+    unsigned int tables_rows_of(const TablesSet *set, const char *table, embed_word length, const TablesRow **first);
 
     // 1 where the MASK_INSTR_PREDICATE of `class_` is true for the encoding `low` and `high`. The vendor then prints no
     // line for it. 0 where the class gives no mask, the mask is false, or the reader cannot judge it
@@ -210,7 +210,7 @@ extern "C"
     //
     // The return is PAST where the line does not fit in `room`, and `text` then holds no whole line
     TablesPrinted tables_encoding_printed(const TablesSet *set, unsigned long long low, unsigned long long high,
-                                          char *text, size_t room);
+                                          char *text, embed_word room);
 
     // The encoding `variant` of the class at `place` of `set` for the known-answer check, into `low` and `high`. The
     // tables give each field its value. A field of an operand takes a value that `variant` and `place` fix.

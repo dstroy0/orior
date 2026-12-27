@@ -58,7 +58,7 @@ QryShared *qry_member_joined(const char *path)
 {
     qry_member_parted();
     s_found = 1;
-    const size_t length =
+    const embed_word length =
         (path != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR) : 0u;
     if ((length == 0u) || (length >= sizeof(s_path)))
     {
@@ -108,7 +108,7 @@ const char *qry_member_top(void)
     return (run != NULL) ? run->top : NULL;
 }
 
-int qry_member_top_path(const char *name, char *path, size_t room)
+int qry_member_top_path(const char *name, char *path, embed_word room)
 {
     const char *const top = qry_member_top();
     VerbaLinea line = mmgr_line_over(path, room);
@@ -160,7 +160,8 @@ unsigned long long qry_member_append(const char *name, const void *blob, unsigne
                                      unsigned int priority)
 {
     QryRing *const ring = qry_member_ring();
-    const size_t name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word name_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const unsigned long long bytes = QRY_RECORD_BYTES(name_length, blob_length);
     if ((ring == NULL) || (name_length == 0u) || (name_length > QRY_NAME_MAX_LEN) || (priority > QRY_ORDINARY) ||
         (bytes > (QRY_WRITER_RING_BYTES / 2ULL)))
@@ -186,10 +187,10 @@ unsigned long long qry_member_append(const char *name, const void *blob, unsigne
     const unsigned long long filled = sizeof(record) + name_length + blob_length;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at, .src = &record, .bytes = sizeof(record));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + sizeof(record), .src = name, .bytes = name_length);
-    // a record fits half a ring, whose bytes a size_t counts
+    // a record fits half a ring, whose bytes an embed_word counts
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + sizeof(record) + name_length, .src = blob,
-               .bytes = (size_t)blob_length);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = at + filled, .bytes = (size_t)(bytes - 8ULL - filled), .val = 0);
+               .bytes = (embed_word)blob_length);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = at + filled, .bytes = (embed_word)(bytes - 8ULL - filled), .val = 0);
     const unsigned long long crc = qry_record_crc(at, bytes - 8ULL);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + bytes - 8ULL, .src = &crc, .bytes = sizeof(crc));
     EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &ring->tail, tail + left + bytes);
@@ -305,11 +306,11 @@ void qry_member_stopped(void)
 }
 
 unsigned long long qry_member_streamed(const char *name, const void *bytes, unsigned long long size, char *path,
-                                       size_t room)
+                                       embed_word room)
 {
     const char *const qry = qry_member_path();
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t qry_length =
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word qry_length =
         (qry != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR) : 0u;
     if ((qry == NULL) || (length == 0u) || (length >= QRY_NAME_MAX_LEN) ||
         (name[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -342,9 +343,9 @@ static const char *qry_member_last_part(const char *path)
 }
 
 // `path` copied into `read`, which has room for `room`: 1, or 0 where it does not fit
-static int qry_member_path_copied(const char *path, char *read, size_t room)
+static int qry_member_path_copied(const char *path, char *read, embed_word room)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if (length >= room)
     {
         return 0;
@@ -354,7 +355,7 @@ static int qry_member_path_copied(const char *path, char *read, size_t room)
 }
 
 unsigned long long qry_member_tool_written(const char *path, const void *bytes, unsigned long long size, char *read,
-                                           size_t room)
+                                           embed_word room)
 {
     if (qry_member_run() != NULL)
     {
@@ -363,12 +364,13 @@ unsigned long long qry_member_tool_written(const char *path, const void *bytes, 
     return qry_member_path_copied(path, read, room) ? qry_member_written(path, bytes, size) : 0ULL;
 }
 
-int qry_member_tool_path(const char *path, char *read, size_t room)
+int qry_member_tool_path(const char *path, char *read, embed_word room)
 {
     const char *const qry = qry_member_path();
     const char *const name = qry_member_last_part(path);
-    const size_t name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t qry_length =
+    const embed_word name_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word qry_length =
         (qry != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR) : 0u;
     if ((qry != NULL) && ((qry_length + 1u + name_length) < room))
     {
@@ -395,7 +397,7 @@ unsigned long long qry_member_process(void)
     return platform_process_id();
 }
 
-int qry_member_named(char *path, size_t room)
+int qry_member_named(char *path, embed_word room)
 {
     return platform_environment(QRY_ENVIRONMENT, path, room) != 0ULL;
 }
@@ -405,4 +407,3 @@ unsigned long long qry_member_file_read(const char *path, unsigned char *bytes, 
     unsigned long long size = 0ULL;
     return platform_file_read(path, bytes, room, &size) ? size : QRY_MEMBER_UNREAD;
 }
-

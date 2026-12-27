@@ -167,17 +167,18 @@ int table_run_device(TableProgram *program, const unsigned int *atoms, unsigned 
     *out_limbs = cycle_record_out_limbs(record);
     unsigned int *device_atoms = NULL;
     unsigned int *device_out = NULL;
-    int ok = platform_device_room_taken((size_t)count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+    int ok = platform_device_room_taken((embed_word)count * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                         (void **)&device_atoms) &&
-             platform_device_room_taken((size_t)count * (*out_limbs) * sizeof(unsigned int),
+             platform_device_room_taken((embed_word)count * (*out_limbs) * sizeof(unsigned int),
                                         platform_place_g_program_owner, 1, (void **)&device_out) &&
-             platform_device_crossed_into(device_atoms, atoms, (size_t)count * sizeof(unsigned int));
+             platform_device_crossed_into(device_atoms, atoms, (embed_word)count * sizeof(unsigned int));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
             record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_out, &error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
-        ok = ok && platform_device_crossed_out(out, device_out, (size_t)count * (*out_limbs) * sizeof(unsigned int));
+        ok =
+            ok && platform_device_crossed_out(out, device_out, (embed_word)count * (*out_limbs) * sizeof(unsigned int));
     }
     platform_device_given(device_atoms, platform_place_g_program_owner);
     platform_device_given(device_out, platform_place_g_program_owner);
@@ -189,11 +190,12 @@ int table_run_device(TableProgram *program, const unsigned int *atoms, unsigned 
 // `value_bits` of the ops' output at input x. This makes the ops the table's oracle.
 int table_fill_from_ops(TableProgram *oracle, unsigned int value_bits, unsigned int *values)
 {
-    unsigned int *const atoms = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_ALPHABET * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const out =
-        (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_ALPHABET * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int),
+    unsigned int *const atoms =
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_ALPHABET * sizeof(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const out = (unsigned int *)platform_cell_taken(
+        (embed_word)TABLE_TEST_ALPHABET * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     if ((atoms == NULL) || (out == NULL))
     {
         platform_cell_released(atoms, platform_place_g_program_owner);
@@ -221,22 +223,23 @@ int table_fill_from_ops(TableProgram *oracle, unsigned int value_bits, unsigned 
 // oracle host) to agree word for word.
 void table_case(TableResults *results, const char *name, TableProgram *oracle, unsigned int value_bits)
 {
-    unsigned int *const values = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_ALPHABET * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const values =
+        (unsigned int *)platform_cell_taken((embed_word)TABLE_TEST_ALPHABET * sizeof(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const atoms = (unsigned int *)platform_cell_taken(
-        (size_t)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const oracle_device =
-        (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int),
-                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const oracle_host =
-        (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int),
-                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const table_device =
-        (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int),
-                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const table_host =
-        (unsigned int *)platform_cell_taken((size_t)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int),
-                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)TABLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const oracle_device = (unsigned int *)platform_cell_taken(
+        (embed_word)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const oracle_host = (unsigned int *)platform_cell_taken(
+        (embed_word)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const table_device = (unsigned int *)platform_cell_taken(
+        (embed_word)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const table_host = (unsigned int *)platform_cell_taken(
+        (embed_word)TABLE_TEST_LANES * ORIOR_RECORD_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     int ok = (values != NULL) && (atoms != NULL) && (oracle_device != NULL) && (oracle_host != NULL) &&
              (table_device != NULL) && (table_host != NULL);
     ok = ok && table_fill_from_ops(oracle, value_bits, values);
@@ -267,7 +270,7 @@ void table_case(TableResults *results, const char *name, TableProgram *oracle, u
     table_check(results, ok && (a == b) && (b == c) && (c == d), name);
     if (ok != 0)
     {
-        const size_t bytes = (size_t)TABLE_TEST_LANES * a * sizeof(unsigned int);
+        const embed_word bytes = (embed_word)TABLE_TEST_LANES * a * sizeof(unsigned int);
         table_check(results,
                     EMBED_CALL(memor.cmp, MemoriaCfg, .src = oracle_device, .other = oracle_host, .bytes = bytes) == 0,
                     name);

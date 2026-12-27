@@ -92,7 +92,7 @@ extern "C"
     // The path of the file whose name from the top of the tree is `name`, into `path`, which has room for `room`. In a
     // run, the path is the run's top, then `/`, then `name`. With no run, the path is `name`, from the folder the
     // process runs in. The result is 1, or 0 where the path does not fit
-    int qry_member_top_path(const char *name, char *path, size_t room);
+    int qry_member_top_path(const char *name, char *path, embed_word room);
 
     // this process made a member of the run of the .qry at `path`, in place of its old run. The result is its shared
     // memory, or NULL where no writer made it
@@ -193,7 +193,7 @@ extern "C"
     // The name of the file at `path` in the run, into `name`, which has room for `room`. The name is the path from the
     // top of the tree, with `/` at each separator. On Windows, `\` is a separator as `/` is. The result is 1, or 0
     // where there is no run, where the path is outside the top, or where the name does not fit
-    int qry_member_file_name(const char *path, char *name, size_t room);
+    int qry_member_file_name(const char *path, char *name, embed_word room);
 
     // The blob of the file at `path` as the run stores it, and its bytes. That is the latest whole write of the file,
     // or the disk's file where the run holds none, then the additions after it (qry_member_added). A let-go
@@ -213,7 +213,7 @@ extern "C"
     //
     // With no run, the file is the disk's, at `path`. The result is 1, or 0 where neither the run nor the disk holds
     // the file, or where a path does not fit
-    int qry_member_file_stream(const char *path, char *whole, size_t room);
+    int qry_member_file_stream(const char *path, char *whole, embed_word room);
 
     // qry_member_file_blob, and the sequence of the record that holds the blob in `*time`. The sequence is 0 where
     // the call joined the blob into a cell, or where there is no run. A blob of a sequence stays where the run holds
@@ -237,7 +237,7 @@ extern "C"
     // A new stream of the .qry of the run, which this process writes. Its name goes into `stream`, which has room for
     // `room`. Its path goes into `path`, which has room for `path_room`. No bytes go into it. The result is 1, or 0
     // where there is no run or a room is too small
-    int qry_member_stream_named(char *stream, size_t room, char *path, size_t path_room);
+    int qry_member_stream_named(char *stream, embed_word room, char *path, embed_word path_room);
 
     // A record `@<name>` whose blob is `stream`, the name of a stream of the .qry that holds the file `name`
     // (QRY_HANDED). The caller writes the stream first. The result is the time of the record, or 0 where it did not
@@ -276,19 +276,19 @@ extern "C"
     // stream holds the bytes. It is 0 where the call cannot get the stream: no run, a name with `/`, `\` or `:`, or a
     // write that failed
     unsigned long long qry_member_streamed(const char *name, const void *bytes, unsigned long long size, char *path,
-                                           size_t room);
+                                           embed_word room);
 
     // The `size` bytes at `bytes`, written as the file at `path` for a program that reads its input only from the
     // path of a file. In a run, the bytes go into the stream named for the last part of `path` (qry_member_streamed).
     // With no run, the file goes whole onto the disk at `path`. The path that the program reads goes into `read`,
     // which has room for `room`. The result is the time of the write, or 0 where the bytes did not go in
     unsigned long long qry_member_tool_written(const char *path, const void *bytes, unsigned long long size, char *read,
-                                               size_t room);
+                                               embed_word room);
 
     // The path at which a program reads the file at `path`, into `read`, which has room for `room`. Where the run holds
     // a stream named for the last part of `path` (qry_member_tool_written), the path is the stream's. Otherwise it is
     // `path`. The result is 1, or 0 where the path does not fit
-    int qry_member_tool_path(const char *path, char *read, size_t room);
+    int qry_member_tool_path(const char *path, char *read, embed_word room);
 
     // the place plus 1 of the panic on the line, 0 while the line is quiet
     unsigned long long qry_member_panicked(void);
@@ -313,11 +313,11 @@ extern "C"
 
     // the path of the .qry the environment's QRY names into `path`, which has room for `room`: 1, or 0 where it names
     // none or the path does not fit
-    int qry_member_named(char *path, size_t room);
+    int qry_member_named(char *path, embed_word room);
 
     // the path of this process's program file into `path`, which has room for `room`: 1, or 0 where it does not fit or
     // the system gives none
-    int qry_member_program(char *path, size_t room);
+    int qry_member_program(char *path, embed_word room);
 
     // the file at `path` read whole into `bytes`, which has room for `room`. The call reads to its end, whatever length
     // the system gives it. The result is the bytes it holds. It is QRY_MEMBER_UNREAD where the call cannot read it

@@ -87,10 +87,10 @@ static void resample_cubic_put(const Raster *target, const Raster *source)
             {
                 const unsigned int row = tap / RESAMPLE_TAPS;
                 const unsigned int column = tap % RESAMPLE_TAPS;
-                resample_added(&sum, source->pixels[((size_t)rows[row] * source->width) + columns[column]],
+                resample_added(&sum, source->pixels[((embed_word)rows[row] * source->width) + columns[column]],
                                down[row] * across[column]);
             }
-            target->pixels[((size_t)y * target->width) + x] = resample_color(&sum);
+            target->pixels[((embed_word)y * target->width) + x] = resample_color(&sum);
         }
     }
 }
@@ -122,11 +122,11 @@ static void resample_mean_put(const Raster *target, const Raster *source)
                 for (unsigned int column = (unsigned int)left;
                      (column < source->width) && ((float)column < (left + wide)); column += 1u)
                 {
-                    resample_added(&sum, source->pixels[((size_t)row * source->width) + column],
+                    resample_added(&sum, source->pixels[((embed_word)row * source->width) + column],
                                    (down * resample_part(column, left, left + wide)) / wide);
                 }
             }
-            target->pixels[((size_t)y * target->width) + x] = resample_color(&sum);
+            target->pixels[((embed_word)y * target->width) + x] = resample_color(&sum);
         }
     }
 }

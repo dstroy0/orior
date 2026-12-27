@@ -109,7 +109,7 @@ void run_round(embed_u32 *state, unsigned round, embed_u32 schedule_word)
 }
 
 /** @brief The pairs of one step at max. */
-const size_t DRAWS_MAX = 400000u;
+const embed_word DRAWS_MAX = 400000u;
 
 /** @brief The output deltas of a step, and the room that their sort takes. One step fills them at a time. */
 embed_u32 g_deltas[DRAWS_MAX];
@@ -144,7 +144,7 @@ struct Step
     double tail_error;   /**< Good-Turing unseen mass, f1 over N. The canary. */
     embed_u32 best_peak; /**< The delta the peak objective would follow. */
     embed_u32 best_tail; /**< The delta the tail objective would follow. */
-    size_t tied;         /**< How many deltas share the maximum count. */
+    embed_word tied;     /**< How many deltas share the maximum count. */
 };
 
 /**
@@ -181,10 +181,10 @@ Step take_step(TableDraw &generator, embed_u32 input_delta, unsigned round, unsi
     bench_tally_sorted(g_deltas, g_deltas_scratch, draws);
 
     Step step = {0.0, 0.0, 0u, 0u, 0u};
-    size_t singletons = 0u;
-    size_t ranked_count = 0u;
+    embed_word singletons = 0u;
+    embed_word ranked_count = 0u;
 
-    for (size_t at = 0u; at < draws;)
+    for (embed_word at = 0u; at < draws;)
     {
         const BenchTallyRun entry = bench_tally_run(g_deltas, draws, &at);
         if (entry.count == 1u)
@@ -203,7 +203,7 @@ Step take_step(TableDraw &generator, embed_u32 input_delta, unsigned round, unsi
     // common output delta". The tiebreak of the sort then chooses the delta to follow. That
     // tiebreak is the numeric value of the delta, and measures nothing. A walk that follows an
     // argmax over a tied set follows its tiebreak.
-    for (size_t rank = 0u; rank < ranked_count; rank += 1u)
+    for (embed_word rank = 0u; rank < ranked_count; rank += 1u)
     {
         if (ranked[rank].count != ranked[0].count)
         {
@@ -219,10 +219,10 @@ Step take_step(TableDraw &generator, embed_u32 input_delta, unsigned round, unsi
     step.best_tail = ranked[0].value;
 
     // Look ahead over the top candidates and let the tail objective choose differently.
-    const size_t considered = bench_min<size_t>(6u, ranked_count);
+    const embed_word considered = bench_min<embed_word>(6u, ranked_count);
     double least_tail = 1.0;
 
-    for (size_t candidate = 0u; candidate < considered; candidate += 1u)
+    for (embed_word candidate = 0u; candidate < considered; candidate += 1u)
     {
         // the deltas of the probe take the table of the step's own, which the ranked runs no longer read
         const unsigned probe = draws / 8u;
@@ -246,8 +246,8 @@ Step take_step(TableDraw &generator, embed_u32 input_delta, unsigned round, unsi
         }
         bench_tally_sorted(g_deltas, g_deltas_scratch, probe);
 
-        size_t ahead_singletons = 0u;
-        for (size_t at = 0u; at < probe;)
+        embed_word ahead_singletons = 0u;
+        for (embed_word at = 0u; at < probe;)
         {
             if (bench_tally_run(g_deltas, probe, &at).count == 1u)
             {

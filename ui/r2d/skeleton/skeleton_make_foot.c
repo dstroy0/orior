@@ -138,9 +138,9 @@ void skeleton_make_sheet_used(const void *call, const Reddo2dSkeleton *skeleton,
     skeleton_edit_sheet_target_found(
         &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .skeleton = skeleton});
     Reddo2dDopesheetRow *const rows = g_platform_guard->temporary_buf_alloc(
-        (size_t)R2D_SKELETON_EDITOR_SHEET_ROWS * sizeof(Reddo2dDopesheetRow), g_skeleton_owner);
+        (embed_word)R2D_SKELETON_EDITOR_SHEET_ROWS * sizeof(Reddo2dDopesheetRow), g_skeleton_owner);
     Reddo2dDopesheetKey *const keys = g_platform_guard->temporary_buf_alloc(
-        (size_t)R2D_SKELETON_EDITOR_SHEET_KEYS * sizeof(Reddo2dDopesheetKey), g_skeleton_owner);
+        (embed_word)R2D_SKELETON_EDITOR_SHEET_KEYS * sizeof(Reddo2dDopesheetKey), g_skeleton_owner);
     unsigned int rows_count = 0u;
     unsigned int keys_count = 0u;
     if ((rows != NULL) && (keys != NULL))
@@ -261,7 +261,7 @@ static int store_body_taken(const SkeletonMakeCfg *args, StoreBody *body, Platfo
 static int store_text_put(PlatformText *to, const PlatformText *from)
 {
     platform_text_reset(to);
-    (void)mmgr_line_put_n(&to->line, from->cell, (size_t)platform_text_size(from));
+    (void)mmgr_line_put_n(&to->line, from->cell, (embed_word)platform_text_size(from));
     return mmgr_line_ok(&to->line);
 }
 

@@ -86,8 +86,8 @@ static unsigned int check_drawn(void *context, unsigned int at, Raster *raster)
     CheckPack *const pack = (CheckPack *)context;
     if ((raster->width != pack->width) || (raster->height != pack->height) ||
         (EMBED_CALL(memor.run, MemoriaCfg, .src = raster->pixels,
-                    .bytes = (size_t)raster->width * raster->height * sizeof(Color),
-                    .val = 0u) != ((size_t)raster->width * raster->height * sizeof(Color))))
+                    .bytes = (embed_word)raster->width * raster->height * sizeof(Color),
+                    .val = 0u) != ((embed_word)raster->width * raster->height * sizeof(Color))))
     {
         pack->wrong += 1u;
     }
@@ -125,8 +125,8 @@ static unsigned int check_page_put(void *context, unsigned int page, const Raste
         pack->painted(at, &canvas);
         for (unsigned int y = 0u; y < image->height; y += 1u)
         {
-            const Color *const from = s_canvas + ((size_t)(image->top + y) * pack->width) + image->left;
-            const Color *const on = raster->pixels + ((size_t)(image->y + y) * raster->width) + image->x;
+            const Color *const from = s_canvas + ((embed_word)(image->top + y) * pack->width) + image->left;
+            const Color *const on = raster->pixels + ((embed_word)(image->y + y) * raster->width) + image->x;
             pack->wrong += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = from, .other = on,
                                        .bytes = image->width * sizeof(Color)) != 0)
                                ? 1u
@@ -251,7 +251,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
-    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const embed_word before = mmgr_owner_in_use(g_view_owner);
     three_checked();
     pages_checked();
     boxes_checked();

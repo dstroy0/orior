@@ -48,9 +48,9 @@ extern "C"
         unsigned int key_bytes;
         unsigned int signature_bytes;
         void (*public_of)(const unsigned char *secret, unsigned char *key);
-        void (*signed_with)(const unsigned char *secret, const unsigned char *key, const void *message, size_t bytes,
-                            unsigned char *signature);
-        int (*verify)(const unsigned char *key, const void *message, size_t bytes, const unsigned char *signature);
+        void (*signed_with)(const unsigned char *secret, const unsigned char *key, const void *message,
+                            embed_word bytes, unsigned char *signature);
+        int (*verify)(const unsigned char *key, const void *message, embed_word bytes, const unsigned char *signature);
     } KsaScheme;
 
     // One approval: its scheme's tag, the bytes of its key and its signature, and them

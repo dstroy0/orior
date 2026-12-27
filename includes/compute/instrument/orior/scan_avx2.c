@@ -62,12 +62,12 @@
  * @note Both arms defined. MSVC defines the intrinsic __popcnt and GCC and Clang define it
  *       __builtin_popcount, and neither name exists on the other compiler.
  */
-static size_t steer_popcount(unsigned int bits)
+static embed_word steer_popcount(unsigned int bits)
 {
 #if defined(_MSC_VER)
-    return (size_t)__popcnt(bits);
+    return (embed_word)__popcnt(bits);
 #else
-    return (size_t)__builtin_popcount(bits);
+    return (embed_word)__builtin_popcount(bits);
 #endif
 }
 
@@ -98,8 +98,8 @@ static int steer_avx2_present(void)
 #endif
 }
 
-size_t orior_steer_truthy_after_avx2(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive, embed_u8 wanted,
-                                     size_t offset, unsigned int place)
+embed_word orior_steer_truthy_after_avx2(const embed_u8 *corpus, embed_word alignments, const embed_u8 *alive,
+                                         embed_u8 wanted, embed_word offset, unsigned int place)
 {
     // a host arm takes no cell, and leaves the owner unread
     (void)place;
@@ -115,8 +115,8 @@ size_t orior_steer_truthy_after_avx2(const embed_u8 *corpus, size_t alignments, 
 
     const __m256i broadcast = _mm256_set1_epi8((char)wanted);
     const __m256i zero = _mm256_setzero_si256();
-    size_t located = 0u;
-    size_t at = 0u;
+    embed_word located = 0u;
+    embed_word at = 0u;
 
     for (; (at + ORIOR_STEER_LANES) <= alignments; at += ORIOR_STEER_LANES)
     {

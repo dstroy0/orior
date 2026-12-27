@@ -37,12 +37,12 @@ EMBED_INLINE unsigned long long query_run_number(const RunFolderCtx *args)
         return 0ULL;
     }
     const char *const rest = args->name + 5;
-    const size_t digits = EMBED_CALL(text_set_table.over, TextSetCfg, .text = rest, .set = "0123456789");
+    const embed_word digits = EMBED_CALL(text_set_table.over, TextSetCfg, .text = rest, .set = "0123456789");
     if ((digits == 0u) || (rest[digits] != '-'))
     {
         return 0ULL;
     }
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     const int qry =
         (length > 4u) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 4u, .other = ".qry", .cap = POOL_BYTES}));
@@ -51,7 +51,7 @@ EMBED_INLINE unsigned long long query_run_number(const RunFolderCtx *args)
         return 0ULL;
     }
     unsigned long long number = 0ULL;
-    for (size_t at = 0u; at < digits; at += 1u)
+    for (embed_word at = 0u; at < digits; at += 1u)
     {
         number = (number * 10ULL) + (unsigned long long)(rest[at] - '0');
     }
@@ -195,7 +195,7 @@ void query_by_name(const QueryCapacityPathNameCtx *args)
                                 .full = full_top, .capacity = sizeof(full_top)) &&
                      EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->path,
                                 .full = full_path, .capacity = sizeof(full_path));
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = full_top, .cap = POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = full_top, .cap = POOL_BYTES});
     if (both &&
         EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = full_path, .other_pointer = full_top, .size = length) &&
         ((full_path[length] == '/') || (full_path[length] == '\\')))
@@ -218,7 +218,7 @@ void query_by_name(const QueryCapacityPathNameCtx *args)
 
 int query_open(const QueryCapacityQryPathCtx *args)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->qry_path, .cap = POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->qry_path, .cap = POOL_BYTES});
     if ((length > 4u) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = args->qry_path + length - 4u, .other = ".qry", .cap = POOL_BYTES})))
     {

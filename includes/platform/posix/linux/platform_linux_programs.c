@@ -125,8 +125,8 @@ static int platform_stat_fields(const char *at, PlatformTreeProcess *process, un
     {
         at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                          .other = PLATFORM_STAT_SPACE);
-        const size_t word = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                       .other = PLATFORM_STAT_SPACE);
+        const embed_word word = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = PLATFORM_STAT_SPACE);
         if (word == 0u)
         {
             return 2;
@@ -480,7 +480,7 @@ static int platform_box_listed(int ruleset, const char *const *paths, unsigned i
 typedef struct
 {
     const char *path;
-    size_t length;
+    embed_word length;
     unsigned int own;
     unsigned int rights;
     int folder;
@@ -591,26 +591,26 @@ static int platform_box_mounts_cloned(PlatformBoxMounts *mounts)
 // The path of `mount` in the new root, written to `target`, and each folder above it made in the new root. Then the
 // target itself, a folder or an empty file. A folder of an earlier clone has the folder already. 1, or 0 with the
 // number of the error kept
-static int platform_box_mount_target(const PlatformBoxMount *mount, char *target, size_t capacity)
+static int platform_box_mount_target(const PlatformBoxMount *mount, char *target, embed_word capacity)
 {
     VerbaLinea line = mmgr_line_over(target, capacity);
     mmgr_line_put(&line, PLATFORM_BOX_MOUNT_ROOT);
     mmgr_line_put(&line, mount->path);
-    const size_t length = mmgr_line_finish(&line);
+    const embed_word length = mmgr_line_finish(&line);
     if (!mmgr_line_ok(&line))
     {
         kernel_error_set(KERNEL_ENAMETOOLONG);
         return 0;
     }
     // The walk starts past the root and its '/', and it stops at each '/' after a folder above the target
-    size_t at = sizeof(PLATFORM_BOX_MOUNT_ROOT);
+    embed_word at = sizeof(PLATFORM_BOX_MOUNT_ROOT);
     int made = 1;
     while (made && (at < length))
     {
         const char *const slash =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = target + at, .cap = length - at, .byte = (uint8_t)'/');
         // A '/' that chr finds is inside the target, past its start
-        const size_t end = (slash == NULL) ? length : (size_t)(slash - target);
+        const embed_word end = (slash == NULL) ? length : (embed_word)(slash - target);
         const int last = end == length;
         target[end] = '\0';
         int result = 0;
@@ -658,7 +658,7 @@ static int platform_box_mounts_placed(PlatformBoxMounts *mounts)
 }
 
 // The text `text` of `length` bytes written to the file `path` of /proc. 1, or 0 with the number of the error kept
-static int platform_box_mapped(const char *path, const char *text, size_t length)
+static int platform_box_mapped(const char *path, const char *text, embed_word length)
 {
     const int file = kernel_open(path, KERNEL_O_WRONLY | KERNEL_O_CLOEXEC, 0u);
     if (file < 0)
@@ -681,7 +681,7 @@ static int platform_box_id_mapped(const char *path, unsigned long long id)
     mmgr_line_ch(&line, ' ');
     mmgr_line_decimal(&line, id, 1u);
     mmgr_line_put(&line, " 1\n");
-    const size_t length = mmgr_line_finish(&line);
+    const embed_word length = mmgr_line_finish(&line);
     return platform_box_mapped(path, text, length);
 }
 

@@ -57,8 +57,9 @@ int query_writer_latest(const QueryCountNameCtx *args)
         (latest != NULL) ? g_platform_guard->persistent_buf_alloc(latest->blob_length + 1ULL, g_query_owner) : NULL;
     if (s_read != NULL)
     {
-        // a record fits half a ring, whose bytes a size_t counts
-        memor.cpy(&(MemoriaCfg){.dst = s_read, .src = QRY_RECORD_BLOB(latest), .bytes = (size_t)latest->blob_length});
+        // a record fits half a ring, whose bytes an embed_word counts
+        memor.cpy(
+            &(MemoriaCfg){.dst = s_read, .src = QRY_RECORD_BLOB(latest), .bytes = (embed_word)latest->blob_length});
         *bytes = s_read;
         *size = latest->blob_length;
     }
@@ -170,9 +171,9 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
         if (EMBED_CALL(query_name_is, WriterRecordsCtx, .name = QRY_RECORD_NAME(record), .length = record->name_length,
                        .text = args->name))
         {
-            // a record fits half a ring, whose bytes a size_t counts
+            // a record fits half a ring, whose bytes an embed_word counts
             memor.cpy(&(MemoriaCfg){
-                .dst = joined + put, .src = QRY_RECORD_BLOB(record), .bytes = (size_t)record->blob_length});
+                .dst = joined + put, .src = QRY_RECORD_BLOB(record), .bytes = (embed_word)record->blob_length});
             put += record->blob_length;
         }
     }
@@ -300,10 +301,10 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
 {
     // the list copied into a cell of its size, each name trimmed of the spaces about it and ended by a 0 in place. Also
     // a place for each line in a cell of their count
-    const size_t size = cellul.len(&(CatenaFinitaCfg){.src = args->list_entries, .cap = POOL_BYTES});
+    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->list_entries, .cap = POOL_BYTES});
     char *const names = g_platform_guard->temporary_buf_alloc(size + 1u, g_query_owner);
     unsigned int lines = 1u;
-    for (size_t at = 0u; at < size; at += 1u)
+    for (embed_word at = 0u; at < size; at += 1u)
     {
         lines += (args->list_entries[at] == '\n') ? 1u : 0u;
     }
@@ -322,14 +323,14 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
     char *line = names;
     while (*line != '\0')
     {
-        const size_t length = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = line, .set = "\r\n");
-        size_t first = 0u;
-        first = (size_t)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = line, .at = first,
-                                   .size = length, .set = " \t");
-        size_t last = length;
-        last = (size_t)(first + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = line + first,
-                                           .at = last - first, .set = " \t"));
-        const size_t gap = EMBED_CALL(text_set_table.over, TextSetCfg, .text = line + length, .set = "\r\n");
+        const embed_word length = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = line, .set = "\r\n");
+        embed_word first = 0u;
+        first = (embed_word)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = line, .at = first,
+                                       .size = length, .set = " \t");
+        embed_word last = length;
+        last = (embed_word)(first + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
+                                               .text = line + first, .at = last - first, .set = " \t"));
+        const embed_word gap = EMBED_CALL(text_set_table.over, TextSetCfg, .text = line + length, .set = "\r\n");
         if ((last > first) && ((last - first) <= QRY_NAME_MAX_LEN))
         {
             line[last] = '\0';

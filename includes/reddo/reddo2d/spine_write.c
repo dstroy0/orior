@@ -33,7 +33,7 @@ static void spine_changed(char *text, char from, char to)
     while (found != NULL)
     {
         // the text has REDDO2D_CHAIN_BYTES bytes, and each byte found lies inside it
-        const size_t left = REDDO2D_CHAIN_BYTES - (size_t)(found - text);
+        const embed_word left = REDDO2D_CHAIN_BYTES - (embed_word)(found - text);
         const char *const next =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = found, .cap = left, .byte = (uint8_t)from);
         found = (next != NULL) ? (text + (next - text)) : NULL;
@@ -101,7 +101,7 @@ static unsigned int spine_names_found(SpineWrite *write, int bone, SpineName *na
         {
             (void)spine_name_cut(spine_chain(write->skeleton, bone, at), names[at].links, names[at].name);
         }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = names, .bytes = (size_t)count * sizeof(SpineName));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = names, .bytes = (embed_word)count * sizeof(SpineName));
         if (statement_sorted(sorted, count, sizeof(SpineName), spine_name_order, owner) == REDDO2D_NONE)
         {
             return REDDO2D_NO_CELL;
@@ -448,7 +448,7 @@ unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args)
     // The names of the bones, the names of the `slot` records, and the room of their sort. The read holds the counts to
     // their bounds, and thus the bytes fit a size
     SpineName *const names = (SpineName *)g_platform_guard->temporary_buf_alloc(
-        (((size_t)bones + slots + most) * sizeof(SpineName)) + 8u, args->owner);
+        (((embed_word)bones + slots + most) * sizeof(SpineName)) + 8u, args->owner);
     if (names == NULL)
     {
         return REDDO2D_NO_CELL;

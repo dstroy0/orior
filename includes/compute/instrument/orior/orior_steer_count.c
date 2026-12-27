@@ -23,9 +23,10 @@
  *       takes one pointer to a const argument structure. This is the backend that it names, and
  *       every check that the contract states occurs here and not in the entry.
  */
-static size_t steer_sweep_probes(OriorProbe *probes, size_t wanted, const embed_u8 *corpus, size_t corpus_len,
-                                 const embed_u8 *needle, size_t needle_len, size_t max_length, embed_u8 *survivors,
-                                 size_t survivors_length, size_t sample_stride)
+static embed_word steer_sweep_probes(OriorProbe *probes, embed_word wanted, const embed_u8 *corpus,
+                                     embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                                     embed_word max_length, embed_u8 *survivors, embed_word survivors_length,
+                                     embed_word sample_stride)
 {
     if ((probes == NULL) || (corpus == NULL) || (needle == NULL) || (survivors == NULL) || (wanted == 0u) ||
         (wanted > ORIOR_STEER_ANCHORS) || (needle_len == 0u) || (needle_len > corpus_len) || (max_length == 0u))
@@ -33,19 +34,19 @@ static size_t steer_sweep_probes(OriorProbe *probes, size_t wanted, const embed_
         return 0u;
     }
 
-    const size_t alignments = (corpus_len - needle_len) + 1u;
+    const embed_word alignments = (corpus_len - needle_len) + 1u;
     if (survivors_length < alignments)
     {
         return 0u;
     }
 
-    const size_t stride = (sample_stride == 0u) ? 1u : sample_stride;
-    for (size_t at = 0u; at < alignments; at += 1u)
+    const embed_word stride = (sample_stride == 0u) ? 1u : sample_stride;
+    for (embed_word at = 0u; at < alignments; at += 1u)
     {
         survivors[at] = 1u;
     }
 
-    size_t placed = 0u;
+    embed_word placed = 0u;
 
     // THREE BOUNDED LOOPS INSIDE A BOUNDED DESCENT. Origins run to needle_len, steps run to
     // needle_len, lengths run to max_length, and the descent runs to `wanted`. Every bound is an
@@ -56,15 +57,15 @@ static size_t steer_sweep_probes(OriorProbe *probes, size_t wanted, const embed_
     while (going && (placed < wanted))
     {
         OriorProbe best = {0u, 1u, 1u};
-        size_t best_located = 0u;
+        embed_word best_located = 0u;
         int found = 0;
 
-        for (size_t origin = 0u; origin < needle_len; origin += 1u)
+        for (embed_word origin = 0u; origin < needle_len; origin += 1u)
         {
-            for (size_t length = 1u; length <= max_length; length += 1u)
+            for (embed_word length = 1u; length <= max_length; length += 1u)
             {
-                const size_t step_limit = (length == 1u) ? 2u : (needle_len + 1u);
-                for (size_t step = 1u; step < step_limit; step += 1u)
+                const embed_word step_limit = (length == 1u) ? 2u : (needle_len + 1u);
+                for (embed_word step = 1u; step < step_limit; step += 1u)
                 {
                     const OriorProbe candidate = {origin, step, length};
                     if (orior_steer_probe_fits(&candidate, needle_len) == 0)
@@ -72,7 +73,7 @@ static size_t steer_sweep_probes(OriorProbe *probes, size_t wanted, const embed_
                         continue;
                     }
 
-                    const size_t located =
+                    const embed_word located =
                         steer_truthy_after_probe(corpus, corpus_len, needle, needle_len, survivors, &candidate, stride);
                     if ((found == 0) || (located < best_located))
                     {
@@ -103,7 +104,7 @@ static size_t steer_sweep_probes(OriorProbe *probes, size_t wanted, const embed_
     return placed;
 }
 
-size_t orior_steer_sweep_probes(const OriorSteerSweep *args)
+embed_word orior_steer_sweep_probes(const OriorSteerSweep *args)
 {
     if (args == NULL)
     {
@@ -129,8 +130,8 @@ void orior_steer_probes_reset(void)
     s_steer_probes = 0u;
 }
 
-size_t orior_steer_count_with_probes(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle,
-                                     size_t needle_len, const OriorProbe *probes, size_t count)
+embed_word orior_steer_count_with_probes(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                                         embed_word needle_len, const OriorProbe *probes, embed_word count)
 {
     if ((corpus == NULL) || (needle == NULL) || (needle_len > corpus_len))
     {
@@ -156,7 +157,7 @@ size_t orior_steer_count_with_probes(const embed_u8 *corpus, size_t corpus_len, 
     // alignment loop, because a caller can give this public entry a probe that the sweep never
     // made. A probe that does not fit gets 0, the error that a null probe array with a count that
     // is not zero gets above.
-    for (size_t index = 0u; index < count; index += 1u)
+    for (embed_word index = 0u; index < count; index += 1u)
     {
         if (orior_steer_probe_fits(&probes[index], needle_len) == 0)
         {
@@ -164,16 +165,16 @@ size_t orior_steer_count_with_probes(const embed_u8 *corpus, size_t corpus_len, 
         }
     }
 
-    size_t found = 0u;
-    for (size_t at = 0u; (at + needle_len) <= corpus_len; at += 1u)
+    embed_word found = 0u;
+    for (embed_word at = 0u; (at + needle_len) <= corpus_len; at += 1u)
     {
-        size_t index = 0u;
+        embed_word index = 0u;
         while (index < count)
         {
             int agrees = 1;
-            for (size_t step = 0u; step < probes[index].length; step += 1u)
+            for (embed_word step = 0u; step < probes[index].length; step += 1u)
             {
-                const size_t offset = probes[index].origin + (step * probes[index].step);
+                const embed_word offset = probes[index].origin + (step * probes[index].step);
                 s_steer_probes += 1u;
                 if (corpus[at + offset] != needle[offset])
                 {
@@ -196,15 +197,15 @@ size_t orior_steer_count_with_probes(const embed_u8 *corpus, size_t corpus_len, 
     return found;
 }
 
-size_t orior_steer_count(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                         int steered)
+embed_word orior_steer_count(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                             embed_word needle_len, int steered)
 {
     if ((corpus == NULL) || (needle == NULL) || (needle_len > corpus_len))
     {
         return 0u;
     }
 
-    size_t found = 0u;
+    embed_word found = 0u;
 
     // An empty needle has no symbol to probe. The reference engine reports it at every alignment,
     // and this one answers the same. It does not invent a different answer to one question.
@@ -213,7 +214,7 @@ size_t orior_steer_count(const embed_u8 *corpus, size_t corpus_len, const embed_
         return corpus_len + 1u;
     }
 
-    size_t offsets[ORIOR_STEER_ANCHORS];
+    embed_word offsets[ORIOR_STEER_ANCHORS];
     // the placement that the search uses. The steered route probes where the engines that it
     // compares with do, and only the order of evaluation belongs to this file
     choose_offsets(offsets, ORIOR_STEER_ANCHORS, needle_len);
@@ -227,9 +228,9 @@ size_t orior_steer_count(const embed_u8 *corpus, size_t corpus_len, const embed_
         orior_steer_probe_order(offsets, ORIOR_STEER_ANCHORS, &census, needle, needle_len);
     }
 
-    for (size_t at = 0u; (at + needle_len) <= corpus_len; at += 1u)
+    for (embed_word at = 0u; (at + needle_len) <= corpus_len; at += 1u)
     {
-        size_t index = 0u;
+        embed_word index = 0u;
         while (index < ORIOR_STEER_ANCHORS)
         {
             s_steer_probes += 1u;

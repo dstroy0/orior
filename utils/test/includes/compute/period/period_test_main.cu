@@ -10,15 +10,15 @@ static void test_volume(SimResults *results, const char *name, const unsigned sh
                         const unsigned long long *extent, const unsigned long long *expected, int print)
 {
     const unsigned long long entries = period_agreement_entries(rank, extent);
-    const size_t entry_count = (size_t)((entries != 0ULL) ? entries : 1ULL);
+    const embed_word entry_count = (embed_word)((entries != 0ULL) ? entries : 1ULL);
     unsigned long long *const counts = (unsigned long long *)platform_cell_cleared(
         entry_count, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const reference = (unsigned long long *)platform_cell_cleared(
         entry_count, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMargin *const band = (PeriodMargin *)platform_cell_cleared(
-        (size_t)(TEST_DRAWS * rank), sizeof(PeriodMargin), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)(TEST_DRAWS * rank), sizeof(PeriodMargin), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMargin *const band_again = (PeriodMargin *)platform_cell_cleared(
-        (size_t)(TEST_DRAWS * rank), sizeof(PeriodMargin), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)(TEST_DRAWS * rank), sizeof(PeriodMargin), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PeriodMeasurement measurement;
     PeriodMeasurement measurement_again;
     EngineError error;
@@ -32,7 +32,7 @@ static void test_volume(SimResults *results, const char *name, const unsigned sh
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &measurement, .other = &measurement_again,
                               .bytes = sizeof(measurement)) == 0) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = band, .other = band_again,
-                              .bytes = (size_t)(TEST_DRAWS * rank) * sizeof(PeriodMargin)) == 0),
+                              .bytes = (embed_word)(TEST_DRAWS * rank) * sizeof(PeriodMargin)) == 0),
               name);
     sim_check(results, read && test_draws_and_given_top(volume, rank, extent, &measurement, band), name);
     if (read != 0)

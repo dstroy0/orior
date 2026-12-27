@@ -16,11 +16,11 @@
  *       tested. Three symbols carry almost the whole field and a long tail appears a handful of
  *       times each, the shape the missing term was written for.
  */
-void build_skewed_field(embed_u8 *corpus, size_t length)
+void build_skewed_field(embed_u8 *corpus, embed_word length)
 {
     embed_u32 state = 2463534242u;
 
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         state ^= state << 13;
         state ^= state >> 17;
@@ -48,22 +48,22 @@ void build_skewed_field(embed_u8 *corpus, size_t length)
 }
 
 /** @brief Orders offsets commonest symbol first, the ordering that must lose. */
-static void order_worst_first(size_t *offsets, size_t count, const OriorFieldCensus *census, const embed_u8 *needle,
-                              size_t needle_len)
+static void order_worst_first(embed_word *offsets, embed_word count, const OriorFieldCensus *census,
+                              const embed_u8 *needle, embed_word needle_len)
 {
-    for (size_t placed = 1u; placed < count; placed += 1u)
+    for (embed_word placed = 1u; placed < count; placed += 1u)
     {
-        const size_t moving_offset = offsets[placed];
+        const embed_word moving_offset = offsets[placed];
         if (moving_offset >= needle_len)
         {
             continue;
         }
         const embed_u64 moving = orior_steer_magnitude(census, needle[moving_offset]);
 
-        size_t at = placed;
+        embed_word at = placed;
         while (at > 0u)
         {
-            const size_t settled_offset = offsets[at - 1u];
+            const embed_word settled_offset = offsets[at - 1u];
             const embed_u64 settled =
                 (settled_offset < needle_len) ? orior_steer_magnitude(census, needle[settled_offset]) : 0u;
             if (settled <= moving)
@@ -77,10 +77,10 @@ static void order_worst_first(size_t *offsets, size_t count, const OriorFieldCen
     }
 }
 
-int check_counts_agree(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle)
+int check_counts_agree(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle)
 {
     int failed = 0;
-    const size_t lengths[] = {0u, 1u, 2u, 3u, 4u, 16u, 64u};
+    const embed_word lengths[] = {0u, 1u, 2u, 3u, 4u, 16u, 64u};
 
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -106,10 +106,10 @@ int check_counts_agree(const embed_u8 *corpus, size_t corpus_len, const embed_u8
 
     for (unsigned int which = 0u; which < 7u; which += 1u)
     {
-        const size_t needle_len = lengths[which];
-        const size_t want = orior_naive(corpus, corpus_len, needle, needle_len);
-        const size_t plain = orior_steer_count(corpus, corpus_len, needle, needle_len, 0);
-        const size_t steered = orior_steer_count(corpus, corpus_len, needle, needle_len, 1);
+        const embed_word needle_len = lengths[which];
+        const embed_word want = orior_naive(corpus, corpus_len, needle, needle_len);
+        const embed_word plain = orior_steer_count(corpus, corpus_len, needle, needle_len, 0);
+        const embed_word steered = orior_steer_count(corpus, corpus_len, needle, needle_len, 1);
 
         const int ok = (plain == want) && (steered == want);
         {
@@ -135,7 +135,7 @@ int check_counts_agree(const embed_u8 *corpus, size_t corpus_len, const embed_u8
     return failed;
 }
 
-int check_ordering_pays(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
+int check_ordering_pays(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len)
 {
     int failed = 0;
 
@@ -222,18 +222,18 @@ int check_ordering_pays(const embed_u8 *corpus, size_t corpus_len, const embed_u
     /* THE MEASUREMENT HAS TO BE ABLE TO FAIL. Ordering commonest first must cost more than the
      * spatial order it replaces. If it does not, the probe counter is not seeing the ordering and
      * the reduction reported above means nothing. */
-    size_t offsets[4] = {0u, 0u, 0u, 0u};
-    const size_t cell = needle_len / 4u;
-    for (size_t index = 0u; index < 4u; index += 1u)
+    embed_word offsets[4] = {0u, 0u, 0u, 0u};
+    const embed_word cell = needle_len / 4u;
+    for (embed_word index = 0u; index < 4u; index += 1u)
     {
         offsets[index] = (index * cell) + ((cell > 1u) ? ((index * 7u) % cell) : 0u);
     }
     order_worst_first(offsets, 4u, &census, needle, needle_len);
 
     embed_u64 worst_probes = 0u;
-    for (size_t at = 0u; (at + needle_len) <= corpus_len; at += 1u)
+    for (embed_word at = 0u; (at + needle_len) <= corpus_len; at += 1u)
     {
-        size_t index = 0u;
+        embed_word index = 0u;
         while (index < 4u)
         {
             worst_probes += 1u;
@@ -624,7 +624,8 @@ int check_exact_matches_double(void)
  * @note The ratio is thousandths by exact integer division, never a double, and the raw reads and
  *       the alignment count are both on the line so the division can be checked.
  */
-void print_route_row(const char *label, size_t probes, size_t count, embed_u64 reads, size_t alignments, int ok)
+void print_route_row(const char *label, embed_word probes, embed_word count, embed_u64 reads, embed_word alignments,
+                     int ok)
 {
     const embed_u64 thousandths = (alignments > 0u) ? ((reads * 1000u) / (embed_u64)alignments) : 0u;
 

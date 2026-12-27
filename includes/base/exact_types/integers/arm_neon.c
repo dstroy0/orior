@@ -48,10 +48,10 @@
  */
 static int neon_magnitude_equal(const embed_u32 *left, const embed_u32 *right)
 {
-    size_t at = (size_t)ORIOR_EXACT_LIMBS;
-    while (at >= (size_t)ORIOR_NEON_LANES)
+    embed_word at = (embed_word)ORIOR_EXACT_LIMBS;
+    while (at >= (embed_word)ORIOR_NEON_LANES)
     {
-        at -= (size_t)ORIOR_NEON_LANES;
+        at -= (embed_word)ORIOR_NEON_LANES;
         const uint32x4_t one = vld1q_u32(left + at);
         const uint32x4_t two = vld1q_u32(right + at);
         // The smallest lane of the comparison is zero exactly when one of the four differed.
@@ -83,15 +83,15 @@ static int neon_magnitude_equal(const embed_u32 *left, const embed_u32 *right)
  */
 static int neon_magnitude_compare(const embed_u32 *left, const embed_u32 *right)
 {
-    size_t at = (size_t)ORIOR_EXACT_LIMBS;
-    while (at >= (size_t)ORIOR_NEON_LANES)
+    embed_word at = (embed_word)ORIOR_EXACT_LIMBS;
+    while (at >= (embed_word)ORIOR_NEON_LANES)
     {
-        at -= (size_t)ORIOR_NEON_LANES;
+        at -= (embed_word)ORIOR_NEON_LANES;
         const uint32x4_t one = vld1q_u32(left + at);
         const uint32x4_t two = vld1q_u32(right + at);
         if (vminvq_u32(vceqq_u32(one, two)) == 0u)
         {
-            size_t back = at + (size_t)ORIOR_NEON_LANES;
+            embed_word back = at + (embed_word)ORIOR_NEON_LANES;
             while (back > at)
             {
                 back--;
@@ -160,8 +160,8 @@ static int arm_compare(const OriorExactInteger *left, const OriorExactInteger *r
  * @param[in] lag       The offset to test [BORROWS].
  * @return              How many positions agree with the place one lag above them.
  */
-static size_t arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
-                            const OriorExactInteger *lag)
+static embed_word arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, embed_word count,
+                                const OriorExactInteger *lag)
 {
     // The shared search, with only the equality test swapped. A time of it then measures the instruction
     // set, and not a second algorithm. This arm carried its own ordered search once, which measured

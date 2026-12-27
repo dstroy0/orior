@@ -5,10 +5,10 @@
 // with its grade off and on. The mass of each body must equal the count of the voxels that carry its peak as their
 // label. The signum of the bodies, the labels, the positive words and the level code must equal the signum of its
 // case, the answer that the device path gives
-#include "../../../../../../../src/cu/engine/engine.h"
-#include "../../../../../../../src/cu/engine/nbody/max_tree/max_tree.h"
 #include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/engine.h"
+#include "../../../../../../../src/cu/engine/nbody/max_tree/max_tree.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
@@ -117,7 +117,7 @@ struct ObjectsTestRun
 static long objects_test_run(const ObjectsTestCase *test_case, const unsigned int *residual, ObjectsTestRun *run)
 {
     const unsigned int voxels = test_case->depth * test_case->height * test_case->width;
-    const size_t bytes = (size_t)voxels * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int);
+    const embed_word bytes = (embed_word)voxels * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int);
     void *device = NULL;
     long found = -1L;
     if ((platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device)) &&
@@ -184,10 +184,11 @@ static int objects_test_signum(const ObjectsTestCase *test_case, const ObjectsTe
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = run->bodies, .bytes = (size_t)body_bytes);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + body_bytes, .src = run->labels, .bytes = (size_t)label_bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = run->bodies, .bytes = (embed_word)body_bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + body_bytes, .src = run->labels,
+               .bytes = (embed_word)label_bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + body_bytes + label_bytes, .src = run->words,
-               .bytes = (size_t)word_bytes);
+               .bytes = (embed_word)word_bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + body_bytes + label_bytes + word_bytes, .src = &run->level_code,
                .bytes = sizeof(run->level_code));
     EngineError error;
@@ -220,9 +221,9 @@ int program_main(int argc, char **argv)
     static const unsigned long long SIGNA[OBJECTS_TEST_CASES] = {0xa8963461d7a1b436ULL, 0xa8963461d7a1b436ULL,
                                                                  0x3514b3eb4b933759ULL, 0x3514b3eb4b933759ULL};
     const unsigned int place = platform_place_g_program_owner;
-    unsigned int *const residual = (unsigned int *)platform_cell_taken(
-        (unsigned long long)OBJECTS_TEST_VOXELS_MAX * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int), place,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned int *const residual = (unsigned int *)platform_cell_taken((unsigned long long)OBJECTS_TEST_VOXELS_MAX *
+                                                                           ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int),
+                                                                       place, PLATFORM_TIER_TEMPORARY);
     ObjectsTestRun *const run =
         (ObjectsTestRun *)platform_cell_taken(sizeof(ObjectsTestRun), place, PLATFORM_TIER_TEMPORARY);
     if ((residual == NULL) || (run == NULL))
@@ -232,9 +233,9 @@ int program_main(int argc, char **argv)
     // the cells of the tree, taken once for the largest case and a body at most at each voxel, before the cases run
     EngineError reserve_error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = sizeof(reserve_error), .val = 0);
-    unsigned int failed = objects_test_check(
-        max_tree_objects_reserve(OBJECTS_TEST_VOXELS_MAX, OBJECTS_TEST_VOXELS_MAX, &reserve_error),
-        "the max tree reserves its cells once");
+    unsigned int failed =
+        objects_test_check(max_tree_objects_reserve(OBJECTS_TEST_VOXELS_MAX, OBJECTS_TEST_VOXELS_MAX, &reserve_error),
+                           "the max tree reserves its cells once");
     for (unsigned int at = 0u; at < OBJECTS_TEST_CASES; at++)
     {
         const ObjectsTestCase *const test_case = &CASES[at];

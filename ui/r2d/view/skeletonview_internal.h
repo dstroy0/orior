@@ -668,11 +668,11 @@ typedef struct
 {
     Rect rect;
     const char *text;
-    size_t length;
+    embed_word length;
     float share;
     int held;
     const R2dSkeletonEditorShown *shown;
-    size_t word;
+    embed_word word;
     unsigned int field;
 } SkeletonviewSlider;
 // the share of the slider in the row `rect` at the place `x` across, from 0 to 1 (skeletonview_slider.c)

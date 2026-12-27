@@ -137,7 +137,7 @@ static void odd_test_count(unsigned long long bytes)
 static int odd_test_placed(const OddTestDevice *device, const unsigned short *volume, unsigned int voxels)
 {
     return (s_odd_counting != 0) ||
-           platform_device_crossed_into(device->volume, volume, (size_t)voxels * sizeof(unsigned short));
+           platform_device_crossed_into(device->volume, volume, (embed_word)voxels * sizeof(unsigned short));
 }
 
 typedef struct
@@ -208,7 +208,7 @@ static unsigned int odd_test_row(unsigned int order, unsigned int comb, const un
                     (((tap >= (2u * apart)) && ((tap - (2u * apart)) < taps)) ? row[tap - (2u * apart)] : 0ULL);
             }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row, .src = paired,
-                       .bytes = (size_t)wider * sizeof(unsigned long long));
+                       .bytes = (embed_word)wider * sizeof(unsigned long long));
             taps = wider;
         }
     }
@@ -254,7 +254,7 @@ static void odd_test_term(const unsigned int *extent, const unsigned int *orders
     {
         odd_test_axis(extent, axis, orders[axis], comb[axis], spaced[axis], host->along, host->across);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = host->along, .src = host->across,
-                   .bytes = (size_t)voxels * sizeof(unsigned long long));
+                   .bytes = (embed_word)voxels * sizeof(unsigned long long));
     }
 }
 
@@ -299,7 +299,7 @@ static unsigned long long odd_test_differ(const OddTestHost *host, unsigned int 
     {
         // the expected value's 64-bit two's complement
         const unsigned long long bits = (unsigned long long)host->expected[voxel];
-        const unsigned int *const limbs = &host->lanes[(size_t)voxel * ENGINE_RESIDUAL_LIMBS];
+        const unsigned int *const limbs = &host->lanes[(embed_word)voxel * ENGINE_RESIDUAL_LIMBS];
         const unsigned int extension = (host->expected[voxel] < 0LL) ? 0xFFFFFFFFu : 0u;
         // the low and high halves of the 64-bit pattern
         int same = (limbs[0] == (unsigned int)(bits & 0xFFFFFFFFULL)) && (limbs[1] == (unsigned int)(bits >> 32u));
@@ -316,7 +316,7 @@ static int odd_test_read(const unsigned int *device_lanes, unsigned int voxels, 
 {
     return (platform_device_waited()) &&
            (platform_device_crossed_out(host->lanes, device_lanes,
-                                        (size_t)voxels * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int)));
+                                        (embed_word)voxels * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int)));
 }
 
 // a set's spaced pairs into a request's, which fits ENGINE_SPACINGS spacings to the set's ODD_TEST_SPACINGS
@@ -512,7 +512,7 @@ static unsigned long long odd_test_inside_nonzero(const OddTestHost *host, unsig
         unsigned int bits = 0u;
         for (unsigned int limb = 0u; limb < ENGINE_RESIDUAL_LIMBS; limb += 1u)
         {
-            bits |= host->lanes[((size_t)voxel * ENGINE_RESIDUAL_LIMBS) + limb];
+            bits |= host->lanes[((embed_word)voxel * ENGINE_RESIDUAL_LIMBS) + limb];
         }
         nonzero += (bits != 0u) ? 1ULL : 0ULL;
     }
@@ -662,9 +662,9 @@ int program_main(int count, char **arguments)
     }
     s_odd_counting = 0;
     const int admitted = sim_job_submit(&results, "residual_odd_test", count, arguments, s_odd_counted);
-    const size_t lane_words = (size_t)ODD_TEST_VOXELS_MAX * ENGINE_RESIDUAL_LIMBS;
+    const embed_word lane_words = (embed_word)ODD_TEST_VOXELS_MAX * ENGINE_RESIDUAL_LIMBS;
     const int passed = (admitted != 0) && (host != NULL) &&
-                       (platform_device_room_taken((size_t)ODD_TEST_VOXELS_MAX * sizeof(unsigned short),
+                       (platform_device_room_taken((embed_word)ODD_TEST_VOXELS_MAX * sizeof(unsigned short),
                                                    platform_place_g_program_owner, 1, (void **)&device.volume)) &&
                        (platform_device_room_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                                    (void **)&device.key_out)) &&

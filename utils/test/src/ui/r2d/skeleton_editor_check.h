@@ -118,7 +118,7 @@ EMBED_UNUSED static void text_replaced(const R2dTextCfg *input)
 EMBED_UNUSED static void text_copied(const EachTextLengthCfg *args)
 {
     char *const out = (char *)args->context;
-    const size_t bytes = (args->length < (CHECK_COPY - 1u)) ? (size_t)args->length : (CHECK_COPY - 1u);
+    const embed_word bytes = (args->length < (CHECK_COPY - 1u)) ? (embed_word)args->length : (CHECK_COPY - 1u);
     memor.cpy(&(MemoriaCfg){.dst = out, .src = args->text, .bytes = bytes});
     out[bytes] = '\0';
 }
@@ -130,7 +130,7 @@ EMBED_UNUSED static int view_holds(const char *key, const char *line)
     char text[CHECK_COPY];
     memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
     return cellul.has(&(CatenaFinitaCfg){
         .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
 }

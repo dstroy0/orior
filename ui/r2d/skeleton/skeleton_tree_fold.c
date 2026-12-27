@@ -47,7 +47,7 @@ R2dSkeletonFolds r2d_skeleton_tree_fold_taken(const R2dSkeletonTreeFoldCfg *args
             count += fold_kept(&args->rows_read[at], state);
         }
         unsigned long long *const ids =
-            (count != 0u) ? g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(*ids), args->owner) : NULL;
+            (count != 0u) ? g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(*ids), args->owner) : NULL;
         unsigned int kept = 0u;
         for (unsigned int at = 0u; (ids != NULL) && (kept < count); at += 1u)
         {
@@ -90,7 +90,7 @@ void r2d_skeleton_tree_fold_put(const R2dSkeletonTreeFoldCfg *args)
             compositor_kept_digest, CompositorDigestCfg, .seed = above[depth] + row->kind, .bytes = row->name,
             .count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = REDDO2D_CHAIN_BYTES));
         // two skins can each have an attachment of one name under one `slot`
-        const size_t skin = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->skin, .cap = REDDO2D_CHAIN_BYTES);
+        const embed_word skin = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->skin, .cap = REDDO2D_CHAIN_BYTES);
         row->id = (skin != 0u) ? EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = row->id,
                                             .bytes = row->skin, .count = skin)
                                : row->id;

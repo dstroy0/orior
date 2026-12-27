@@ -9,13 +9,13 @@
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
-static inline int assemble_text_order(const char *left, const char *right, size_t cap)
+static inline int assemble_text_order(const char *left, const char *right, embed_word cap)
 {
-    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
-    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
-    const size_t shorter = (left_length < right_length) ? left_length : right_length;
-    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
-    const size_t differs =
+    const embed_word left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const embed_word right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const embed_word shorter = (left_length < right_length) ? left_length : right_length;
+    const embed_word reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const embed_word differs =
         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
     if (differs >= reach)
     {
@@ -303,23 +303,23 @@ int sass_assemble(const SassMachine *machine, const char *text, unsigned long lo
 
 // one line of a listing, taken from `text` into `line`, with `text` moved past it. The line has the spaces at both
 // ends cut, and the ';' that a listing ends an instruction with dropped. NULL where the text has no more lines
-static const char *sass_line_take(const char *text, char *line, size_t room)
+static const char *sass_line_take(const char *text, char *line, embed_word room)
 {
     if ((text == NULL) || (*text == '\0'))
     {
         return NULL;
     }
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n");
-    size_t line_length = length;
+    embed_word line_length = length;
     // a listing indents with spaces and a ruleset with tabs, and both end an instruction with a semicolon
     while ((line_length != 0u) && ((text[line_length - 1u] == ' ') || (text[line_length - 1u] == '\t') ||
                                    (text[line_length - 1u] == '\r') || (text[line_length - 1u] == ';')))
     {
         line_length -= 1u;
     }
-    const size_t first = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = line_length, .other = " \t");
-    const size_t taken = ((line_length - first) < (room - 1u)) ? (line_length - first) : (room - 1u);
+    const embed_word first = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = line_length, .other = " \t");
+    const embed_word taken = ((line_length - first) < (room - 1u)) ? (line_length - first) : (room - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = text + first, .bytes = taken);
     line[taken] = '\0';
     return text + length + ((text[length] == '\n') ? 1u : 0u);
@@ -328,7 +328,7 @@ static const char *sass_line_take(const char *text, char *line, size_t room)
 // what a line is: an instruction, a label, or neither
 static int sass_line_is_label(const char *line)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (length != 0u) && (line[length - 1u] == ':');
 }
 
@@ -342,16 +342,16 @@ static unsigned long long sass_label_address(const SassLabels *labels, const cha
 {
     const char *const open =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = operand, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '(');
-    const size_t length = (open != NULL) ? EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = open + 1,
-                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ")")
-                                         : 0u;
+    const embed_word length = (open != NULL) ? EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = open + 1,
+                                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ")")
+                                             : 0u;
     *known = 0;
     unsigned long long found = 0ULL;
     for (unsigned int at = 0u; (open != NULL) && (at < labels->count); at += 1u)
     {
         if ((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = labels->name[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) ==
              length) &&
-            (assemble_text_order(labels->name[at], open + 1, (size_t)(length)) == 0))
+            (assemble_text_order(labels->name[at], open + 1, (embed_word)(length)) == 0))
         {
             found = labels->address[at];
             *known = 1;
@@ -395,10 +395,9 @@ static unsigned int sass_line_stall(const SassMachine *machine, const SassInstru
         }
         const int leaves = ended || (!exits && sass_operation_control_or_wait(next.operation));
         const unsigned int needed =
-            leaves ? SASS_STALL_MAX_LEN
-                   : (sass_result_named(parts, &next)
-                          ? sass_pair_soonest(machine, parts->operation, next.operation)
-                          : 0u);
+            leaves
+                ? SASS_STALL_MAX_LEN
+                : (sass_result_named(parts, &next) ? sass_pair_soonest(machine, parts->operation, next.operation) : 0u);
         stall = ((needed > passed) && ((needed - passed) > stall)) ? (needed - passed) : stall;
         if (leaves)
         {
@@ -444,9 +443,9 @@ unsigned int sass_assemble_lines(const SassMachine *machine, const char *text, u
             {
                 VerbaLinea buffer_line = mmgr_line_over(s_labels.name[s_labels.count], SASS_LABEL_TOKEN);
                 mmgr_line_put_max(&buffer_line, line,
-                                  (size_t)((int)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line,
-                                                            .cap = PLATFORM_TEXT_TO_TERMINATOR) -
-                                                 1u)));
+                                  (embed_word)((int)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line,
+                                                                .cap = PLATFORM_TEXT_TO_TERMINATOR) -
+                                                     1u)));
                 (void)mmgr_line_finish(&buffer_line);
             }
             s_labels.address[s_labels.count] = address;

@@ -71,7 +71,7 @@ static int files_started(R2d *r2d, const char *full)
     {
         return files_refused(r2d, "window-notice.cannot-open-file", full);
     }
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = full, .cap = PATH_MAX_LEN);
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = full, .cap = PATH_MAX_LEN);
     const char *const name = full + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = full,
                                                .at = size, .size = size, .set = "/\\");
     return r2d_import_started(inside ? r2d->root : folder, inside ? relative : name) ||

@@ -113,7 +113,7 @@ static void text_copied(const EachTextLengthCfg *args)
 {
     // Explicit cast reads the context as the text of the check
     char *const out = (char *)args->context;
-    const size_t bytes = (args->length < 4095ULL) ? (size_t)args->length : 4095u;
+    const embed_word bytes = (args->length < 4095ULL) ? (embed_word)args->length : 4095u;
     memor.cpy(&(MemoriaCfg){.dst = out, .src = args->text, .bytes = bytes});
     out[bytes] = '\0';
 }
@@ -125,7 +125,7 @@ static int view_holds(const char *key, const char *lines)
     char text[4096];
     memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
     (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = lines, .cap = sizeof(text)});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = lines, .cap = sizeof(text)});
     return cellul.has(&(CatenaFinitaCfg){
         .src = text, .cap = sizeof(text), .other = lines, .other_cap = length + 1u, .other_len = length});
 }

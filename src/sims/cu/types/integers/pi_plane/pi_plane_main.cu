@@ -116,7 +116,7 @@ int program_main(int count, char **arguments)
     plane_shuffle(bits, bits_count, 0u, drawn);
     int drew = ok;
     char path[PLATFORM_PATH_BYTES];
-    for (size_t extent = 0u; drew && (extent < PLANE_EXTENTS); extent += 1u)
+    for (embed_word extent = 0u; drew && (extent < PLANE_EXTENTS); extent += 1u)
     {
         plane_path(path, directory, "/pi_", extents[extent].name, ".png");
         drew = plane_picture(extents[extent], bits, path);
@@ -142,7 +142,7 @@ int program_main(int count, char **arguments)
              !platform_device_room_taken(bits_count, platform_place_g_program_owner, 1, (void **)&device_bits), "bits");
     ok =
         ok && sim_status_check(&results,
-                               !platform_device_room_taken((size_t)bits_count * sizeof(unsigned int),
+                               !platform_device_room_taken((embed_word)bits_count * sizeof(unsigned int),
                                                            platform_place_g_program_owner, 1, (void **)&device_longest),
                                "the lags' longest runs");
     ok = ok && plane_lag_device(&results, bits, bits_count, device_bits, device_longest, longest);
@@ -152,14 +152,14 @@ int program_main(int count, char **arguments)
         longest[0] = 0u;
         sim_check(&results,
                   EMBED_CALL(memor.cmp, MemoriaCfg, .src = longest, .other = host_longest,
-                             .bytes = (size_t)bits_count * sizeof(unsigned int)) == 0,
+                             .bytes = (embed_word)bits_count * sizeof(unsigned int)) == 0,
                   "the device's longest run at every difference equals the host's, for pi");
     }
 
     PlaneSteps *const steps = &s_steps;
     plane_steps(steps);
     PlaneLine *const found = s_found;
-    for (size_t extent = 0u; ok && (extent < PLANE_EXTENTS); extent += 1u)
+    for (embed_word extent = 0u; ok && (extent < PLANE_EXTENTS); extent += 1u)
     {
         found[extent] = plane_longest_line(extents[extent], bits, steps);
     }
@@ -179,7 +179,7 @@ int program_main(int count, char **arguments)
         mmgr_line_put(line, "  the sparse ring: pi's longest line on the ring-filled disc is ");
         plane_line_print(line, radial);
         mmgr_line_put(line, ", every bit of it a ");
-        mmgr_line_decimal(line, bits[(size_t)radial.start], 1u);
+        mmgr_line_decimal(line, bits[(embed_word)radial.start], 1u);
         mmgr_line_put(line, "; the shuffle's is ");
         plane_line_print(line, drawn_line);
         mmgr_line_ch(line, '\n');
@@ -189,7 +189,7 @@ int program_main(int count, char **arguments)
     const unsigned int pi_lag_length = ok ? plane_lag_max(longest, bits_count, &pi_lag) : 0u;
 
     // the draws read so far, the length of every band
-    size_t band_count = 0u;
+    embed_word band_count = 0u;
     const PlaneExtent &dragon = extents[PLANE_WIDTHS + 4u];
     unsigned int *dragon_depth = NULL;
     if (ok)
@@ -204,7 +204,7 @@ int program_main(int count, char **arguments)
     long long sphere_radius = 0LL;
     PlaneSpherePoint *sphere_orders[2] = {NULL, NULL};
     PlaneExtent *const spheres = s_spheres;
-    size_t sphere_count = 0u;
+    embed_word sphere_count = 0u;
     if (ok)
     {
         sphere_count = plane_shell(bits_count, &sphere_radius, &sphere_orders[0]);
@@ -228,7 +228,7 @@ int program_main(int count, char **arguments)
         plane_shuffle(sphere_bits, sphere_count, 0u, sphere_drawn);
     }
     int sphere_drew = ok && (sphere_count > 0u);
-    for (size_t fill = 0u; sphere_drew && (fill < 2u); fill += 1u)
+    for (embed_word fill = 0u; sphere_drew && (fill < 2u); fill += 1u)
     {
         plane_path(path, directory, "/pi_", spheres[fill].name, ".png");
         sphere_drew = plane_picture(spheres[fill], sphere_bits, path);
@@ -239,7 +239,7 @@ int program_main(int count, char **arguments)
     ok = ok && sphere_drew;
     PlaneLine sphere_found[2];
     unsigned long long sphere_latitude[2] = {0ULL, 0ULL};
-    for (size_t fill = 0u; ok && (fill < 2u); fill += 1u)
+    for (embed_word fill = 0u; ok && (fill < 2u); fill += 1u)
     {
         sphere_found[fill] = plane_longest_line(spheres[fill], sphere_bits, steps);
         sphere_latitude[fill] = plane_latitude_spread(sphere_orders[fill], sphere_count, sphere_radius, sphere_bits);
@@ -251,7 +251,7 @@ int program_main(int count, char **arguments)
         shuffled = plane_lag_device(&results, drawn, bits_count, device_bits, device_longest, drawn_longest);
         unsigned int drawn_lag = 0u;
         bands[(PLANE_BAND_LAG * draws) + band_count] = plane_lag_max(drawn_longest, bits_count, &drawn_lag);
-        for (size_t extent = 0u; extent < PLANE_EXTENTS; extent += 1u)
+        for (embed_word extent = 0u; extent < PLANE_EXTENTS; extent += 1u)
         {
             // a draw that the device failed on reads no line, and its value stays out of the bands
             bands[((PLANE_BAND_LINES + extent) * draws) + band_count] =
@@ -266,7 +266,7 @@ int program_main(int count, char **arguments)
         bands[(PLANE_BAND_DEPTH * draws) + band_count] =
             plane_depth_spread(dragon, dragon_depth, drawn, depth_ones, depth_sizes);
         plane_shuffle(sphere_bits, sphere_count, draw, sphere_drawn);
-        for (size_t fill = 0u; fill < 2u; fill += 1u)
+        for (embed_word fill = 0u; fill < 2u; fill += 1u)
         {
             bands[((PLANE_BAND_SPHERE_LINES + fill) * draws) + band_count] =
                 plane_longest_line(spheres[fill], sphere_drawn, steps).length;
@@ -327,7 +327,7 @@ int program_main(int count, char **arguments)
         }
         mmgr_line_ch(line, '\n');
         sim_flush(&results);
-        for (size_t extent = 0u; extent < PLANE_EXTENTS; extent += 1u)
+        for (embed_word extent = 0u; extent < PLANE_EXTENTS; extent += 1u)
         {
             mmgr_line_put(line, "  ");
             mmgr_line_put(line, extents[extent].name);
@@ -379,7 +379,7 @@ int program_main(int count, char **arguments)
         mmgr_line_put(line, " points, containing pi's first ");
         mmgr_line_decimal(line, sphere_count, 1u);
         mmgr_line_put(line, " bits, seen from +z, -z, +x and -x\n");
-        for (size_t fill = 0u; fill < 2u; fill += 1u)
+        for (embed_word fill = 0u; fill < 2u; fill += 1u)
         {
             mmgr_line_put(line, "  ");
             mmgr_line_put(line, spheres[fill].name);
@@ -430,7 +430,7 @@ int program_main(int count, char **arguments)
     if (ok && (cells_path != NULL))
     {
         long long *under = NULL;
-        const size_t under_count = plane_path_cells(extents[PLANE_WIDTHS + 2u], cells_path, &under);
+        const embed_word under_count = plane_path_cells(extents[PLANE_WIDTHS + 2u], cells_path, &under);
         const unsigned long long ones = plane_ones_under(under, under_count, bits);
         unsigned long long *const path_band = (unsigned long long *)plane_taken(draws, sizeof(unsigned long long), 1);
         unsigned long long at_or_below = 0ULL;
@@ -470,11 +470,11 @@ int program_main(int count, char **arguments)
     plane_given(sphere_orders[1]);
     plane_given(sphere_orders[0]);
     plane_given(dragon_depth);
-    for (size_t fill = 0u; fill < 2u; fill += 1u)
+    for (embed_word fill = 0u; fill < 2u; fill += 1u)
     {
         plane_extent_given(&spheres[fill]);
     }
-    for (size_t extent = 0u; extent < PLANE_EXTENTS; extent += 1u)
+    for (embed_word extent = 0u; extent < PLANE_EXTENTS; extent += 1u)
     {
         plane_extent_given(&extents[extent]);
     }

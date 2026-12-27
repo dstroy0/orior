@@ -46,7 +46,7 @@ static int parquet_member_find(const ParquetFooter *footer, const char *member, 
                                unsigned int *leaf)
 {
     unsigned int group = 0u;
-    size_t at = 0u;
+    embed_word at = 0u;
     // the loop stops once the count passes the row groups; the count stays far below an unsigned int's ceiling.
     // Explicit cast reads the byte as its code point
     while (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)member[at]) &&
@@ -76,7 +76,8 @@ static int parquet_member_find(const ParquetFooter *footer, const char *member, 
 // the persistent tier
 static char *parquet_copy(const char *text)
 {
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
+    const embed_word size =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
     char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (copy != NULL)
     {
@@ -119,7 +120,7 @@ static int parquet_open(const EngineIngestTools *tools, const char *path, const 
     {
         ParquetBytes *const values = &resident->column.values;
         values->room = resident->footer->footer_bytes + 1ULL;
-        values->bytes = (unsigned char *)platform_cell_taken((size_t)values->room, platform_place_g_program_owner,
+        values->bytes = (unsigned char *)platform_cell_taken((embed_word)values->room, platform_place_g_program_owner,
                                                              PLATFORM_TIER_PERSISTENT);
         ok = PARQUET_CHECK(values->bytes != NULL, values, error, ENGINE_ERROR_RESOURCE);
         if (ok)
@@ -224,29 +225,23 @@ static int parquet_side_fill(EngineSideBytes *side, EngineError *error)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
     // the side goes back to the caller, which gives it back through its own release. No call holds that life: the
     // persistent tier
-    const size_t places = (size_t)leaves + 1u;
-    side->pixel_at = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_PERSISTENT);
-    side->pixel_stored = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_PERSISTENT);
-    side->byte_start = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_PERSISTENT);
-    side->bytes = (unsigned char *)platform_cell_taken((size_t)byte_total + 1u, platform_place_g_program_owner,
+    const embed_word places = (embed_word)leaves + 1u;
+    side->pixel_at = (unsigned long long *)platform_cell_cleared(
+        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->pixel_stored = (unsigned long long *)platform_cell_cleared(
+        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->byte_start = (unsigned long long *)platform_cell_cleared(
+        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->bytes = (unsigned char *)platform_cell_taken((embed_word)byte_total + 1u, platform_place_g_program_owner,
                                                        PLATFORM_TIER_PERSISTENT);
-    side->name_start = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_PERSISTENT);
+    side->name_start = (unsigned long long *)platform_cell_cleared(
+        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->names =
-        (char *)platform_cell_taken((size_t)named + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    side->member_crc = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_PERSISTENT);
-    side->member_bytes = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_PERSISTENT);
+        (char *)platform_cell_taken((embed_word)named + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->member_crc = (unsigned long long *)platform_cell_cleared(
+        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->member_bytes = (unsigned long long *)platform_cell_cleared(
+        places, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!PARQUET_CHECK((side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
                            (side->bytes != NULL) && (side->name_start != NULL) && (side->names != NULL) &&
                            (side->member_crc != NULL) && (side->member_bytes != NULL),
@@ -259,13 +254,13 @@ static int parquet_side_fill(EngineSideBytes *side, EngineError *error)
     unsigned long long name_at = 0ULL;
     for (unsigned long long leaf = 0ULL; leaf < leaves; leaf += 1ULL)
     {
-        const size_t name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = PARQUET_SIDE_NAMES[leaf],
-                                              .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        const embed_word name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = PARQUET_SIDE_NAMES[leaf],
+                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR);
         side->byte_start[leaf] = byte_at;
         if (sizes[leaf] != 0ULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes + byte_at, .src = parts[leaf],
-                       .bytes = (size_t)sizes[leaf]);
+                       .bytes = (embed_word)sizes[leaf]);
         }
         side->member_crc[leaf] = zip_crc32(side->bytes + byte_at, sizes[leaf]);
         side->member_bytes[leaf] = sizes[leaf];
@@ -308,9 +303,10 @@ long long parquet_read(const EngineArrayRead *request)
     const ParquetBytes *const values = &s_parquet_resident.column.values;
     if (values->count != 0ULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->out, .src = values->bytes, .bytes = (size_t)values->count);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->out, .src = values->bytes,
+                   .bytes = (embed_word)values->count);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out + values->count, .bytes = (size_t)(total - values->count),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out + values->count, .bytes = (embed_word)(total - values->count),
                .val = 0);
     const int sided = (request->side == NULL) || parquet_side_fill(request->side, error);
     parquet_resident_release();
@@ -324,9 +320,8 @@ unsigned int parquet_members(const EngineIngestTools *tools, const char *path, c
     EngineError probe;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &probe, .bytes = sizeof(probe), .val = 0);
     // the footer ends with this call: the temporary tier
-    ParquetFooter *const footer = (ParquetFooter *)platform_cell_taken(sizeof(ParquetFooter),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+    ParquetFooter *const footer = (ParquetFooter *)platform_cell_taken(
+        sizeof(ParquetFooter), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((footer == NULL) || !parquet_footer_read(tools, path, footer, &probe))
     {
         platform_cell_released(footer, platform_place_g_program_owner);
@@ -336,7 +331,7 @@ unsigned int parquet_members(const EngineIngestTools *tools, const char *path, c
     const unsigned int count = 1u + (footer->row_group_count * footer->leaf_count);
     // the list and its names go back to the caller, which gives them back. No call holds that life: the persistent
     // tier
-    char **const listed = (char **)platform_cell_cleared((size_t)count + 1u, sizeof(char *),
+    char **const listed = (char **)platform_cell_cleared((embed_word)count + 1u, sizeof(char *),
                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int ok = (listed != NULL);
     if (ok)
@@ -350,8 +345,8 @@ unsigned int parquet_members(const EngineIngestTools *tools, const char *path, c
         for (unsigned int leaf = 0u; ok && (leaf < footer->leaf_count); leaf += 1u)
         {
             // a row group's decimal, a slash, the leaf's path and its terminator
-            const size_t size = 12u + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = footer->leaf[leaf].path,
-                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR);
+            const embed_word size = 12u + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = footer->leaf[leaf].path,
+                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR);
             listed[at] = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
             ok = (listed[at] != NULL);
             if (ok)

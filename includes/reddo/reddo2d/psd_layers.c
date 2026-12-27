@@ -36,7 +36,7 @@ typedef struct
     unsigned int end;
 } PsdTag;
 
-static unsigned int psd_length(const char *text, size_t room)
+static unsigned int psd_length(const char *text, embed_word room)
 {
     // a name is under PSD_READ_NAME bytes
     return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = room);
@@ -571,7 +571,7 @@ static void psd_image_read(PsdRead *read, unsigned int record, Reddo2dPsdImage *
 // 1 where the two images take one file, or one placeholder of one `slot` in one skin
 static int psd_images_meet(const Reddo2dPsdImage *one, const Reddo2dPsdImage *other)
 {
-    const size_t room = REDDO2D_CHAIN_BYTES;
+    const embed_word room = REDDO2D_CHAIN_BYTES;
     // a disk can take two names that differ in case alone as one
     return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->path, .other = other->path, .cap = room, .ci = 1) ||
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->placeholder, .other = other->placeholder, .cap = room) &&

@@ -68,9 +68,9 @@ static void stretch_points(const RasterStretchedCfg *args, StretchWalk across, S
     for (int line = cut.y; line < (cut.y + cut.height); line += 1)
     {
         const embed_i64 row = stretch_middle(down, line - args->place.y) >> STRETCH_BITS;
-        const Color *const from = source->pixels + ((size_t)stretch_inside(row, source->height) * source->width);
+        const Color *const from = source->pixels + ((embed_word)stretch_inside(row, source->height) * source->width);
         // the cut is inside the target, and thus no place in it is negative
-        Color *const out = args->target->pixels + ((size_t)(unsigned int)line * args->target->width);
+        Color *const out = args->target->pixels + ((embed_word)(unsigned int)line * args->target->width);
         for (int column = cut.x; column < (cut.x + cut.width); column += 1)
         {
             const embed_i64 at = stretch_middle(across, column - args->place.x) >> STRETCH_BITS;
@@ -87,12 +87,13 @@ static void stretch_blends(const RasterStretchedCfg *args, StretchWalk across, S
     {
         const embed_i64 row_at = stretch_middle(down, line - args->place.y) - STRETCH_HALF;
         const embed_i64 row = row_at >> STRETCH_BITS;
-        const Color *const upper = source->pixels + ((size_t)stretch_inside(row, source->height) * source->width);
-        const Color *const lower = source->pixels + ((size_t)stretch_inside(row + 1, source->height) * source->width);
+        const Color *const upper = source->pixels + ((embed_word)stretch_inside(row, source->height) * source->width);
+        const Color *const lower =
+            source->pixels + ((embed_word)stretch_inside(row + 1, source->height) * source->width);
         // the mask leaves the share of the row below, 0 to 255
         const unsigned int row_share = (unsigned int)((row_at >> STRETCH_SHARE_BITS) & 0xff);
         // the cut is inside the target, and thus no place in it is negative
-        Color *const out = args->target->pixels + ((size_t)(unsigned int)line * args->target->width);
+        Color *const out = args->target->pixels + ((embed_word)(unsigned int)line * args->target->width);
         for (int column = cut.x; column < (cut.x + cut.width); column += 1)
         {
             const embed_i64 at = stretch_middle(across, column - args->place.x) - STRETCH_HALF;
@@ -128,12 +129,12 @@ static void stretch_copied(const RasterStretchedCfg *args, Rect cut)
     const unsigned int from_x = (unsigned int)((args->from_x / 65536) + (cut.x - args->place.x));
     const unsigned int from_y = (unsigned int)((args->from_y / 65536) + (cut.y - args->place.y));
     const unsigned int rows = (unsigned int)cut.height;
-    Color *const first = args->target->pixels + ((size_t)(unsigned int)cut.y * args->target->width) + cut.x;
+    Color *const first = args->target->pixels + ((embed_word)(unsigned int)cut.y * args->target->width) + cut.x;
     for (unsigned int line = 0u; line < rows; line += 1u)
     {
-        memor.cpy(&(MemoriaCfg){.dst = first + ((size_t)line * args->target->width),
-                                .src = source->pixels + ((size_t)(from_y + line) * source->width) + from_x,
-                                .bytes = (size_t)(unsigned int)cut.width * sizeof(Color)});
+        memor.cpy(&(MemoriaCfg){.dst = first + ((embed_word)line * args->target->width),
+                                .src = source->pixels + ((embed_word)(from_y + line) * source->width) + from_x,
+                                .bytes = (embed_word)(unsigned int)cut.width * sizeof(Color)});
     }
 }
 

@@ -45,7 +45,7 @@ int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
     const unsigned long long identity_limit = 0x7FFFFFFFFFFFFFFFULL;
     int ok = (truth->nodes < 0xFFFFFFFFULL) && (truth->edges < 0xFFFFFFFFULL);
     AnswerKeyNode *const nodes =
-        ok ? (AnswerKeyNode *)platform_cell_taken(((size_t)truth->nodes + 1u) * sizeof(AnswerKeyNode),
+        ok ? (AnswerKeyNode *)platform_cell_taken(((embed_word)truth->nodes + 1u) * sizeof(AnswerKeyNode),
                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     ok = ok && (nodes != NULL);
@@ -65,7 +65,7 @@ int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
         {
             // the sort of MMgr, a merge through a temporary cell of every element
             void *const sort_scratch =
-                platform_cell_taken((unsigned long long)((size_t)truth->nodes) * (sizeof(AnswerKeyNode)),
+                platform_cell_taken((unsigned long long)((embed_word)truth->nodes) * (sizeof(AnswerKeyNode)),
                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             if (sort_scratch == NULL)
             {
@@ -73,7 +73,7 @@ int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
                 platform_process_ended(1);
             }
             (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = nodes, .bytes = sizeof(AnswerKeyNode),
-                             .scratch = sort_scratch, .count = (size_t)truth->nodes, .order = answer_key_order);
+                             .scratch = sort_scratch, .count = (embed_word)truth->nodes, .order = answer_key_order);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
     }
@@ -85,23 +85,23 @@ int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
     key->edge_count = ok ? (unsigned int)truth->edges : 0u;
     // The key lasts past this call until release_answer_key. No call below the caller holds that life: the persistent
     // tier
-    key->node_identity = ok ? (long long *)platform_cell_taken(((size_t)key->node_count + 1u) * sizeof(long long),
+    key->node_identity = ok ? (long long *)platform_cell_taken(((embed_word)key->node_count + 1u) * sizeof(long long),
                                                                platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                             : NULL;
-    key->node_coordinates = ok ? (int *)platform_cell_taken(((size_t)key->node_count + 1u) * 4u * sizeof(int),
+    key->node_coordinates = ok ? (int *)platform_cell_taken(((embed_word)key->node_count + 1u) * 4u * sizeof(int),
                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                                : NULL;
-    key->edge_ends = ok ? (long long *)platform_cell_taken(((size_t)key->edge_count + 1u) * 2u * sizeof(long long),
+    key->edge_ends = ok ? (long long *)platform_cell_taken(((embed_word)key->edge_count + 1u) * 2u * sizeof(long long),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                         : NULL;
     ok = ok && (key->node_identity != NULL) && (key->node_coordinates != NULL) && (key->edge_ends != NULL);
     for (unsigned int node = 0u; ok && (node < key->node_count); node += 1u)
     {
         key->node_identity[node] = nodes[node].identity;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &key->node_coordinates[(size_t)node * 4u], .src = nodes[node].place,
-                   .bytes = sizeof(nodes[node].place));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &key->node_coordinates[(embed_word)node * 4u],
+                   .src = nodes[node].place, .bytes = sizeof(nodes[node].place));
     }
-    for (size_t end = 0u; ok && (end < (size_t)key->edge_count * 2u); end += 1u)
+    for (embed_word end = 0u; ok && (end < (embed_word)key->edge_count * 2u); end += 1u)
     {
         ok = (truth->edge_ends[end] <= identity_limit);
         key->edge_ends[end] = (long long)truth->edge_ends[end];

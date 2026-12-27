@@ -26,7 +26,7 @@ void kdm_free(KdmFile *file)
 int kdm_row_read(const char *line, KdmRow *row)
 {
     const char *field[6];
-    size_t length[6];
+    embed_word length[6];
     const char *at = line;
     unsigned int fields = 0u;
     while (fields < 6u)
@@ -52,18 +52,18 @@ int kdm_row_read(const char *line, KdmRow *row)
     // the call cuts each field to its length, which an int counts for a field that fits its room
     {
         VerbaLinea buffer_line = mmgr_line_over(row->operation, sizeof(row->operation));
-        mmgr_line_put_max(&buffer_line, field[0], (size_t)((int)length[0]));
+        mmgr_line_put_max(&buffer_line, field[0], (embed_word)((int)length[0]));
         (void)mmgr_line_finish(&buffer_line);
     }
     row->nodes = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = field[1], .end = NULL, .base = 10);
     {
         VerbaLinea buffer_line = mmgr_line_over(row->chain, sizeof(row->chain));
-        mmgr_line_put_max(&buffer_line, field[2], (size_t)((int)length[2]));
+        mmgr_line_put_max(&buffer_line, field[2], (embed_word)((int)length[2]));
         (void)mmgr_line_finish(&buffer_line);
     }
     {
         VerbaLinea buffer_line = mmgr_line_over(row->cost, sizeof(row->cost));
-        mmgr_line_put_max(&buffer_line, field[3], (size_t)((int)length[3]));
+        mmgr_line_put_max(&buffer_line, field[3], (embed_word)((int)length[3]));
         (void)mmgr_line_finish(&buffer_line);
     }
     row->runs = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = field[4], .end = NULL, .base = 10);
@@ -184,7 +184,7 @@ int kdm_pipes_replaced_by(KdmFile *file, const char *const *comment, unsigned in
 {
     // the lines put, made before the call touches the file: a blank line, the comment and the pipes
     const char **const put = (const char **)platform_cell_cleared(
-        (unsigned long long)((size_t)comments + count + 2u), (unsigned long long)(sizeof(char *)),
+        (unsigned long long)((embed_word)comments + count + 2u), (unsigned long long)(sizeof(char *)),
         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (put == NULL)
     {

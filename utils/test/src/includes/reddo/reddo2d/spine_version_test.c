@@ -77,7 +77,7 @@ static unsigned int fixture_imported(const char *json, const char *name, unsigne
 // whether the text of the last import holds the terminated `part`
 static int imported_has(const char *part)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_TEXT);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_TEXT);
     return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_text, .cap = CHECK_TEXT, .other = part, .other_len = length)
                ? 1
                : 0;
@@ -297,8 +297,8 @@ static int box_closed(const char *json, const char *tail)
     const unsigned int closed =
         EMBED_CALL(reddo2d_spine.boxed, Reddo2dSpineCfg, .text_out = &text, .owner = g_view_owner, .line_out = &line);
     text_kept(&text, s_text);
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_text, .cap = CHECK_TEXT);
-    const size_t bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tail, .cap = CHECK_TEXT);
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_text, .cap = CHECK_TEXT);
+    const embed_word bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tail, .cap = CHECK_TEXT);
     return (answer == REDDO2D_READ) && (closed == REDDO2D_READ) && (placed == 0u) && (size > bytes) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = &s_text[size - bytes], .other = tail, .cap = CHECK_TEXT);
 }

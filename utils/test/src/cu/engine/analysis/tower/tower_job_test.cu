@@ -5,8 +5,8 @@
 // with edges on two floors, and a lattice of ints goes through the take. A value at the limit must error both ways.
 // The lower as one job (tower_lower_job) gives the lanes back after the lift job, and lowers a changed crystal as
 // tower_lower lowers it
-#include "../../../../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/analysis/tower/tower.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
@@ -62,9 +62,9 @@ static long job_test_lifted(const unsigned short *lanes, const int *values, cons
     unsigned long long count = extent[0] * extent[1] * extent[2] * extent[3];
     const unsigned long long bytes = count * ((values != NULL) ? sizeof(int) : sizeof(unsigned short));
     void *device = NULL;
-    if ((!platform_device_room_taken((size_t)bytes, platform_place_g_program_owner, 1, (void **)&device)) ||
+    if ((!platform_device_room_taken((embed_word)bytes, platform_place_g_program_owner, 1, (void **)&device)) ||
         (!platform_device_crossed_into(device, (values != NULL) ? (const void *)values : (const void *)lanes,
-                                       (size_t)bytes)))
+                                       (embed_word)bytes)))
     {
         platform_device_given(device, platform_place_g_program_owner);
         return -1L;
@@ -88,7 +88,7 @@ static long job_test_lifted(const unsigned short *lanes, const int *values, cons
     const long lifted = tower_lift(&lift);
     if (lifted == 0L)
     {
-        (void)platform_device_crossed_out(out, coefficients, (size_t)count * sizeof(int));
+        (void)platform_device_crossed_out(out, coefficients, (embed_word)count * sizeof(int));
     }
     platform_device_given(device, platform_place_g_program_owner);
     return lifted;
@@ -150,10 +150,10 @@ static long job_test_lowered(const unsigned short *lanes, const unsigned long lo
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     long answer = -1L;
     if ((tower_capacity(extent, &coefficients, &error) == 0L) &&
-        (platform_device_crossed_into(coefficients, crystal, (size_t)count * sizeof(int))) &&
-        (platform_device_room_taken((size_t)count * sizeof(unsigned short), platform_place_g_program_owner, 1,
+        (platform_device_crossed_into(coefficients, crystal, (embed_word)count * sizeof(int))) &&
+        (platform_device_room_taken((embed_word)count * sizeof(unsigned short), platform_place_g_program_owner, 1,
                                     (void **)&device)) &&
-        (platform_device_crossed_into(device, lanes, (size_t)count * sizeof(unsigned short))))
+        (platform_device_crossed_into(device, lanes, (embed_word)count * sizeof(unsigned short))))
     {
         const unsigned short *device_rebuilt = NULL;
         TowerLowerRequest lower;

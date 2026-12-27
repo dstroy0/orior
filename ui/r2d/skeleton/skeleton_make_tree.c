@@ -81,7 +81,7 @@ void skeleton_make_tree_used(const void *call, const Reddo2dSkeleton *skeleton, 
         return;
     }
     Reddo2dTreeRow *const rows =
-        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(Reddo2dTreeRow), g_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc((embed_word)count * sizeof(Reddo2dTreeRow), g_skeleton_owner);
     if (rows == NULL)
     {
         // a larger cell holds no row yet

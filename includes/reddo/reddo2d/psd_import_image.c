@@ -100,7 +100,7 @@ static unsigned int psd_raster_taken(const PsdImport *import, unsigned long long
         return REDDO2D_RANGE;
     }
     // the pixels are REDDO2D_PNG_PIXELS at most, and so each side and the bytes fit their types
-    const size_t bytes = (size_t)(width * height) * sizeof(Color);
+    const embed_word bytes = (embed_word)(width * height) * sizeof(Color);
     raster->width = (unsigned int)width;
     raster->height = (unsigned int)height;
     raster->pixels = g_platform_guard->temporary_buf_alloc(bytes, import->args->owner);
@@ -148,7 +148,7 @@ static unsigned int psd_layer_read(const PsdImport *import, unsigned int at, Psd
     if (answer == REDDO2D_READ)
     {
         // the room is REDDO2D_FILE_BYTES at most, which a size holds
-        plane = g_platform_guard->temporary_buf_alloc((size_t)room, import->args->owner);
+        plane = g_platform_guard->temporary_buf_alloc((embed_word)room, import->args->owner);
         answer = (plane != NULL) ? REDDO2D_READ : REDDO2D_NO_CELL;
     }
     if (answer == REDDO2D_READ)
@@ -189,12 +189,12 @@ static void psd_sheet_blended(PsdSheet *to, const PsdSheet *from, Color light, u
     for (unsigned int row = 0u; row < met.height; row += 1u)
     {
         // the shared part is inside both places, and thus no difference is below 0
-        const size_t target = ((size_t)(met.top - to->place.top) + row) * to->raster.width;
-        const size_t source = ((size_t)(met.top - from->place.top) + row) * from->raster.width;
+        const embed_word target = ((embed_word)(met.top - to->place.top) + row) * to->raster.width;
+        const embed_word source = ((embed_word)(met.top - from->place.top) + row) * from->raster.width;
         EMBED_CALL(compositor_blend.row, CompositorBlendCfg,
-                   .target = to->raster.pixels + target + (size_t)(met.left - to->place.left),
-                   .source = from->raster.pixels + source + (size_t)(met.left - from->place.left), .count = met.width,
-                   .light = light, .dark = 0u, .mode = mode);
+                   .target = to->raster.pixels + target + (embed_word)(met.left - to->place.left),
+                   .source = from->raster.pixels + source + (embed_word)(met.left - from->place.left),
+                   .count = met.width, .light = light, .dark = 0u, .mode = mode);
     }
 }
 
@@ -353,17 +353,18 @@ static unsigned int psd_record_drawn(const PsdImport *import, unsigned int recor
 // the box of the pixels of `sheet` that are not clear, on the image of the file
 static PsdReadRect psd_pixels_box(const PsdSheet *sheet)
 {
-    const size_t bytes = (size_t)sheet->raster.width * sizeof(Color);
+    const embed_word bytes = (embed_word)sheet->raster.width * sizeof(Color);
     PsdReadRect box = {sheet->place.left, sheet->place.top, 0u, 0u};
     for (unsigned int row = 0u; row < sheet->raster.height; row += 1u)
     {
-        const Color *const line = sheet->raster.pixels + ((size_t)row * sheet->raster.width);
-        const size_t before = EMBED_CALL(memor.run, MemoriaCfg, .src = line, .val = 0, .bytes = bytes) / sizeof(Color);
+        const Color *const line = sheet->raster.pixels + ((embed_word)row * sheet->raster.width);
+        const embed_word before =
+            EMBED_CALL(memor.run, MemoriaCfg, .src = line, .val = 0, .bytes = bytes) / sizeof(Color);
         if (before == sheet->raster.width)
         {
             continue;
         }
-        const size_t after =
+        const embed_word after =
             EMBED_CALL(memor.run_last, MemoriaCfg, .src = line, .val = 0, .bytes = bytes) / sizeof(Color);
         // the counts are the width of the raster at most, which fits an int
         const PsdReadRect own = {sheet->place.left + (int)before, sheet->place.top + (int)row,

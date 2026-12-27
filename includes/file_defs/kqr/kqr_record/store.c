@@ -234,8 +234,8 @@ void kqr_path_add_by(KqrRecord *record, const KqrPath *path, Who who)
 // the text kqr_text_sliced writes: its bytes, the room they have, and the offset written to, the room once a write did
 // not fit
 static char *s_text_out;
-static size_t s_text_cap;
-static size_t s_text_at;
+static embed_word s_text_cap;
+static embed_word s_text_at;
 
 // `text` written after what the text contains
 static void text_put(const char *text)
@@ -245,7 +245,7 @@ static void text_put(const char *text)
 }
 
 // the `length` bytes at `text` written after what the text contains
-static void text_counted(const char *text, size_t length)
+static void text_counted(const char *text, embed_word length)
 {
     s_text_at = verba_textus.put_n(
         &(VerbaTextusCfg){.out = s_text_out, .cap = s_text_cap, .at = s_text_at, .text = text, .text_len = length});
@@ -283,20 +283,20 @@ static void text_numbered(const KqrRecord *record, unsigned long long number)
     while ((length != KREP_TEXT_NONE) && (offset < length))
     {
         const unsigned long long count = ((length - offset) < sizeof(piece)) ? (length - offset) : sizeof(piece);
-        // a piece is at max 256 bytes, which a size_t counts
-        text_counted(piece, (size_t)count);
+        // a piece is at max 256 bytes, which an embed_word counts
+        text_counted(piece, (embed_word)count);
         offset += count;
         length = (offset < length) ? krep_text_copied(&record->file, number, offset, piece, sizeof(piece)) : length;
     }
 }
 
-size_t kqr_text_rendered(const KqrRecord *record, char *out, size_t cap, size_t at, int named)
+embed_word kqr_text_rendered(const KqrRecord *record, char *out, embed_word cap, embed_word at, int named)
 {
     return kqr_text_sliced(record, out, cap, at, named, 0u, 0u);
 }
 
-size_t kqr_text_sliced(const KqrRecord *record, char *out, size_t cap, size_t at, int named, unsigned int from,
-                       unsigned int count)
+embed_word kqr_text_sliced(const KqrRecord *record, char *out, embed_word cap, embed_word at, int named,
+                           unsigned int from, unsigned int count)
 {
     static KqrQuery s_query;
     static KqrSample s_sample;

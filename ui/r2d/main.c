@@ -20,7 +20,7 @@ unsigned long long program_pool_bytes(int count, char **words)
 
 void r2d_said(const R2dCfg *args)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = ERR_MSG_MAX_LEN);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = ERR_MSG_MAX_LEN);
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = args->text, .length = length);
 }
 
@@ -36,7 +36,7 @@ int r2d_refused(const R2dCfg *args)
                       .values = (const char *const[]){(r2d->relative != NULL) ? r2d->relative : "", args->text},
                       .count = 2u});
     mmgr_line_ch(&said, '\n');
-    const size_t length = mmgr_line_finish(&said);
+    const embed_word length = mmgr_line_finish(&said);
     EMBED_CALL(r2d_said, R2dCfg, .text = text);
     EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = text, .length = length);
     args->r2d->owed = 1;

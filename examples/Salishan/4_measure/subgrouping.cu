@@ -49,11 +49,11 @@
 //   4. the device's sums of each run equal the host's;
 //   5. the records are written out.
 
+#include "../../../includes/base/error_frame/error_note.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../includes/base/error_frame/error_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
@@ -434,7 +434,7 @@ static int group_means(SimResults *job, const GroupGroups *groups, StageRational
         if (copied[group] != NULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copied[group], .src = groups->value[group],
-                       .bytes = (size_t)(groups->count[group] * sizeof(StageRational)));
+                       .bytes = (embed_word)(groups->count[group] * sizeof(StageRational)));
         }
         left[group] = groups->count[group];
         widths_room += groups->count[group];
@@ -605,7 +605,7 @@ int program_main(int count, char **arguments)
         return 2;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = table,
-               .bytes = (size_t)(language_count * language_count * sizeof(unsigned long long)), .val = 0xFF);
+               .bytes = (embed_word)(language_count * language_count * sizeof(unsigned long long)), .val = 0xFF);
     unsigned long long pair_count = 0ULL;
     unsigned long long widest = 1ULL;
     for (unsigned long long left = 0ULL; left < language_count; left += 1ULL)

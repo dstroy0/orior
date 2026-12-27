@@ -65,7 +65,7 @@ int tree_names_same(const char *one, const char *other)
            EMBED_FALSE;
 }
 
-size_t tree_names_length(const char *name)
+embed_word tree_names_length(const char *name)
 {
     return cellul.len(&(CatenaFinitaCfg){.src = name, .cap = REDDO2D_CHAIN_BYTES});
 }
@@ -82,12 +82,12 @@ static unsigned int names_scopes(unsigned int kinds)
 }
 
 unsigned int tree_names_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kinds, int whole,
-                              size_t *length_out)
+                              embed_word *length_out)
 {
     char front[REDDO2D_CHAIN_BYTES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = front, .src = name, .bytes = REDDO2D_CHAIN_BYTES);
     front[REDDO2D_CHAIN_BYTES - 1u] = '\0';
-    size_t length = tree_names_length(front);
+    embed_word length = tree_names_length(front);
     int asks = whole;
     unsigned int found = REDDO2D_NONE;
     while ((found == REDDO2D_NONE) && (length != 0u))
@@ -100,7 +100,7 @@ unsigned int tree_names_front(const Reddo2dSkeleton *skeleton, const char *name,
         found = (((kinds >> kind) & 1u) != 0u) ? place : REDDO2D_NONE;
         *length_out = length;
         const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = front, .cap = length, .byte = '.');
-        length = (dot != NULL) ? (size_t)(dot - front) : 0u;
+        length = (dot != NULL) ? (embed_word)(dot - front) : 0u;
         front[length] = '\0';
         asks = 1;
     }
@@ -541,7 +541,7 @@ void tree_names_line_put(const TreeNames *names, StatementLine line)
     for (unsigned int part = 0u; part < names->line.count; part += 1u)
     {
         const TreePart *const one = &names->line.part[part];
-        (void)mmgr_line_put_n(out, at, (size_t)(one->from - at));
+        (void)mmgr_line_put_n(out, at, (embed_word)(one->from - at));
         (void)mmgr_line_put_n(out, " ", (one->how == TREE_PART_ADDED) ? 1u : 0u);
         if (one->how == TREE_PART_TEXT)
         {
@@ -553,7 +553,7 @@ void tree_names_line_put(const TreeNames *names, StatementLine line)
         }
         at = one->to;
     }
-    (void)mmgr_line_put_n(out, at, (size_t)(line.text + line.length - at));
+    (void)mmgr_line_put_n(out, at, (embed_word)(line.text + line.length - at));
     mmgr_line_ch(out, '\n');
 }
 
@@ -729,7 +729,7 @@ int tree_names_read(const TreeNames *names, int copies)
 {
     const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
     // each thing has its name, and at most one more for its copy
-    const size_t room = (2u * (size_t)skeleton->count.names) + 1u;
+    const embed_word room = (2u * (embed_word)skeleton->count.names) + 1u;
     NamesCheck check = {.names = names, .named = *skeleton, .copy = copies ? NAMES_COPY : 0u};
     Reddo2dNameKey *const keys =
         g_platform_guard->temporary_buf_alloc(2u * room * sizeof(Reddo2dNameKey), names->args->owner);
@@ -756,7 +756,7 @@ int tree_names_chained(TreeNames *names, const char *const *links)
     {
         const Reddo2dBone *const bone = &skeleton->bones[at];
         const int rooted = bone->parent == REDDO2D_NONE;
-        const size_t front = rooted ? 0u : (tree_names_length(skeleton->bones[bone->parent].name) + 1u);
+        const embed_word front = rooted ? 0u : (tree_names_length(skeleton->bones[bone->parent].name) + 1u);
         const char *const link = (links[at] != NULL) ? links[at] : (bone->name + front);
         const char *const moved = names->moved[at];
         fits = tree_names_chain_put((rooted || (moved != NULL)) ? NULL : names->bone[bone->parent],
@@ -767,7 +767,7 @@ int tree_names_chained(TreeNames *names, const char *const *links)
     {
         const Reddo2dSlot *const slot = &skeleton->slots[at];
         const char *const given = links[REDDO2D_BONES + at];
-        const size_t front = tree_names_length(skeleton->bones[slot->bone].name) + 1u;
+        const embed_word front = tree_names_length(skeleton->bones[slot->bone].name) + 1u;
         const char *const link = (given != NULL) ? given : (slot->name + front);
         const char *const moved = names->moved[REDDO2D_BONES + at];
         fits = tree_names_chain_put((moved != NULL) ? NULL : names->bone[slot->bone], (moved != NULL) ? moved : link,
@@ -778,7 +778,7 @@ int tree_names_chained(TreeNames *names, const char *const *links)
     {
         const char *const name = skeleton->constraints[at].name;
         const char *const given = links[REDDO2D_BONES + REDDO2D_SLOTS + at];
-        size_t length = 0u;
+        embed_word length = 0u;
         const unsigned int place =
             tree_names_front(skeleton, name, (1u << REDDO2D_SKELETON_BONE) | (1u << REDDO2D_SKELETON_SLOT), 0, &length);
         const int free = place == REDDO2D_NONE;

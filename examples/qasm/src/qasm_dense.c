@@ -19,14 +19,14 @@ long qasm_dense_alloc(QasmDense *state, unsigned int qubits, EngineError *error)
         return QASM_ERROR;
     }
     const unsigned long long count = 1ULL << qubits;
-    // the count is at max 2^30. It fits in a size_t on every target the capacity test admits
-    const int fits = (count <= ((~(size_t)0) / sizeof(QasmNumber)));
+    // the count is at max 2^30. It fits in an embed_word on every target the capacity test admits
+    const int fits = (count <= ((~(embed_word)0) / sizeof(QasmNumber)));
     // The amplitudes last past this call until qasm_dense_release. No call below the caller holds that life: the
     // persistent tier
-    QasmNumber *const amplitudes = fits ? (QasmNumber *)platform_cell_taken((size_t)count * sizeof(QasmNumber),
-                                                                            platform_place_g_program_owner,
-                                                                            PLATFORM_TIER_PERSISTENT)
-                                        : NULL;
+    QasmNumber *const amplitudes =
+        fits ? (QasmNumber *)platform_cell_taken((embed_word)count * sizeof(QasmNumber), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_PERSISTENT)
+             : NULL;
     if (QASM_CHECK(amplitudes != NULL, state, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
@@ -317,7 +317,7 @@ long qasm_dense_seal(const QasmDense *state, unsigned char *signum, EngineError 
         return QASM_ERROR;
     }
     const unsigned long long count = 1ULL << state->qubits;
-    size_t total = 0u;
+    embed_word total = 0u;
     for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
         total += qasm_number_bytes(&state->amplitudes[index], NULL);
@@ -328,7 +328,7 @@ long qasm_dense_seal(const QasmDense *state, unsigned char *signum, EngineError 
     {
         return QASM_ERROR;
     }
-    size_t at = 0u;
+    embed_word at = 0u;
     for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
         at += qasm_number_bytes(&state->amplitudes[index], &bytes[at]);

@@ -42,31 +42,32 @@ _Static_assert(ORIOR_EXACT_BITS >= 256u, "the steering rule needs 143 bits; buil
 typedef char orior_steering_rule_fits_the_width[(ORIOR_EXACT_BITS >= 256u) ? 1 : -1];
 #endif
 
-void choose_offsets(size_t *offsets, size_t wanted, size_t needle_len);
+void choose_offsets(embed_word *offsets, embed_word wanted, embed_word needle_len);
 
-void orior_field_census(const embed_u8 *corpus, size_t corpus_len, OriorFieldCensus *census);
+void orior_field_census(const embed_u8 *corpus, embed_word corpus_len, OriorFieldCensus *census);
 
-void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCensus *census, const embed_u8 *needle,
-                             size_t needle_len);
+void orior_steer_probe_order(embed_word *offsets, embed_word count, const OriorFieldCensus *census,
+                             const embed_u8 *needle, embed_word needle_len);
 
 int orior_steer_prefers_free(const OriorFieldCensus *census);
 
-size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                          const embed_u8 *alive, size_t offset, size_t stride, const OriorField *any,
-                          unsigned int place);
+embed_word steer_truthy_after(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                              embed_word needle_len, const embed_u8 *alive, embed_word offset, embed_word stride,
+                              const OriorField *any, unsigned int place);
 
-size_t steer_truthy_total(const embed_u8 *alive, size_t alignments, size_t stride);
+embed_word steer_truthy_total(const embed_u8 *alive, embed_word alignments, embed_word stride);
 
-void steer_make_falsy(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                      embed_u8 *alive, size_t offset, const OriorField *any);
+void steer_make_falsy(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle, embed_word needle_len,
+                      embed_u8 *alive, embed_word offset, const OriorField *any);
 
-int orior_steer_probe_fits(const OriorProbe *probe, size_t needle_len);
+int orior_steer_probe_fits(const OriorProbe *probe, embed_word needle_len);
 
-size_t steer_truthy_after_probe(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                                const embed_u8 *alive, const OriorProbe *probe, size_t stride);
+embed_word steer_truthy_after_probe(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                                    embed_word needle_len, const embed_u8 *alive, const OriorProbe *probe,
+                                    embed_word stride);
 
-void steer_make_falsy_probe(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                            embed_u8 *alive, const OriorProbe *probe);
+void steer_make_falsy_probe(const embed_u8 *corpus, embed_word corpus_len, const embed_u8 *needle,
+                            embed_word needle_len, embed_u8 *alive, const OriorProbe *probe);
 
 const OriorSteerEngine *orior_steer_best_engine(void);
 

@@ -32,17 +32,17 @@ struct EngineResidualResident
     unsigned short *volume;
     unsigned int *residual;
     unsigned int *check;
-    size_t volume_voxels;
-    size_t residual_words;
-    size_t check_words;
+    embed_word volume_voxels;
+    embed_word residual_words;
+    embed_word check_words;
 };
 
 struct EngineResidualPlanesResident
 {
     unsigned int *planes;
     unsigned int *residual;
-    size_t plane_words;
-    size_t residual_words;
+    embed_word plane_words;
+    embed_word residual_words;
 };
 
 extern "C" long engine_iapx_load(const char *set, const char *sample, unsigned long long extent[4],

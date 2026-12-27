@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_residual.cu: the residual: keys, planes and their growth
+#include "../../../includes/compute/tessera/tessera_job.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/platform/platform_device.h"
 #include "engine_internal.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../../includes/compute/tessera/tessera_job.h"
 
 static EngineResidualResident s_residual_resident;
 
@@ -82,7 +82,7 @@ static void engine_residual_free(void)
 // persistent because the caller reads the residual after the call returns, until the next call or the release. A
 // buffer that contains `wanted` stays as it is. A buffer that contains less refuses the call, and the call takes
 // nothing again
-static int engine_residual_cell_reserve(void **buffer, size_t *buffer_size, size_t wanted, size_t unit,
+static int engine_residual_cell_reserve(void **buffer, embed_word *buffer_size, embed_word wanted, embed_word unit,
                                         EngineError *error)
 {
     if (wanted <= *buffer_size)
@@ -101,10 +101,10 @@ static int engine_residual_cell_reserve(void **buffer, size_t *buffer_size, size
 }
 
 // the lanes, the residual in `limbs` limbs a lane, and the check where the call proves the residual
-static int engine_residual_cells_reserve(size_t voxels, unsigned int limbs, int proving, EngineError *error)
+static int engine_residual_cells_reserve(embed_word voxels, unsigned int limbs, int proving, EngineError *error)
 {
     EngineResidualResident *const resident = &s_residual_resident;
-    const size_t words = voxels * limbs;
+    const embed_word words = voxels * limbs;
     return engine_residual_cell_reserve((void **)&resident->volume, &resident->volume_voxels, voxels,
                                         sizeof(unsigned short), error) &&
            engine_residual_cell_reserve((void **)&resident->residual, &resident->residual_words, words,
@@ -167,7 +167,7 @@ extern "C" long engine_residual_reserve(const EngineResidualRequest *request)
     const int reserved = ENGINE_CHECK((voxels != 0ULL) && (voxels <= (0xFFFFFFFFULL / ENGINE_RESIDUAL_LIMBS)),
                                       &request->depth, error, ENGINE_ERROR_REQUEST) &&
                          ENGINE_CHECK(limbs <= ENGINE_RESIDUAL_LIMBS, &request->limbs, error, ENGINE_ERROR_REQUEST) &&
-                         engine_residual_cells_reserve((size_t)voxels, limbs, proving, error);
+                         engine_residual_cells_reserve((embed_word)voxels, limbs, proving, error);
     return (reserved != 0) ? 0L : ENGINE_ERROR;
 }
 
@@ -264,7 +264,7 @@ extern "C" long engine_residual(const EngineResidualRequest *request, const unsi
     }
     EngineResidualResident *const resident = &s_residual_resident;
     int steps_succeeded =
-        engine_residual_cells_reserve((size_t)voxels, limbs, proving, error) &&
+        engine_residual_cells_reserve((embed_word)voxels, limbs, proving, error) &&
         ENGINE_CHECK(tessera_job_crossed_into(resident->volume, request->volume, voxels * sizeof(unsigned short)),
                      resident->volume, error, ENGINE_ERROR_RESOURCE);
     Atom atom;
@@ -329,7 +329,8 @@ extern "C" long engine_residual(const EngineResidualRequest *request, const unsi
 }
 
 // the words of the planes, or of their residual, grown as engine_residual_cell_reserve takes a buffer
-static int engine_residual_planes_grow(unsigned int **words, size_t *capacity, size_t wanted, EngineError *error)
+static int engine_residual_planes_grow(unsigned int **words, embed_word *capacity, embed_word wanted,
+                                       EngineError *error)
 {
     void *cell = *words;
     const int ok = engine_residual_cell_reserve(&cell, capacity, wanted, sizeof(unsigned int), error);
@@ -420,14 +421,14 @@ extern "C" long engine_residual_planes(const EngineResidualPlanesRequest *reques
                      ENGINE_ERROR_REQUEST) &&
         engine_residual_placed(request->smooth_orders, request->comb, &request->offset_halves, error);
     EngineResidualPlanesResident *const resident = &s_residual_planes_resident;
-    int ok =
-        valid &&
-        engine_residual_planes_grow(&resident->planes, &resident->plane_words, (size_t)(voxels * input_limbs), error) &&
-        engine_residual_planes_grow(&resident->residual, &resident->residual_words, (size_t)(voxels * residual_limbs),
-                                    error) &&
-        ENGINE_CHECK(tessera_job_crossed_into(resident->planes, request->planes,
-                                              (unsigned long long)voxels * input_limbs * sizeof(unsigned int)),
-                     resident->planes, error, ENGINE_ERROR_RESOURCE);
+    int ok = valid &&
+             engine_residual_planes_grow(&resident->planes, &resident->plane_words, (embed_word)(voxels * input_limbs),
+                                         error) &&
+             engine_residual_planes_grow(&resident->residual, &resident->residual_words,
+                                         (embed_word)(voxels * residual_limbs), error) &&
+             ENGINE_CHECK(tessera_job_crossed_into(resident->planes, request->planes,
+                                                   (unsigned long long)voxels * input_limbs * sizeof(unsigned int)),
+                          resident->planes, error, ENGINE_ERROR_RESOURCE);
     UnitSweepRequest sweep_request;
     engine_residual_planes_sweep_of(request, resident->planes, &sweep_request);
     // The check above holds the limbs at or below 2^32 / 32. They narrow to unsigned int exactly

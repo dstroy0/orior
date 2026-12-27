@@ -49,7 +49,7 @@ void r2d_skeleton_take_marked(const R2dSkeletonTakeCfg *args)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = sizeof(take->carried));
     // the room of one record for each key of the take, and one more so that an empty take has a cell too
     TakeFirst *const firsts =
-        g_platform_guard->temporary_buf_alloc(((size_t)take->count + 1u) * sizeof(TakeFirst), args->owner);
+        g_platform_guard->temporary_buf_alloc(((embed_word)take->count + 1u) * sizeof(TakeFirst), args->owner);
     if (firsts == NULL)
     {
         return;
@@ -133,7 +133,7 @@ void r2d_skeleton_take_kept(const R2dSkeletonTakeCfg *args)
 {
     const R2dSkeletonTake *const take = args->take_read;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->kept->entries, .src = take->entries,
-               .bytes = (size_t)take->count * sizeof(Reddo2dDopesheetEntry));
+               .bytes = (embed_word)take->count * sizeof(Reddo2dDopesheetEntry));
     args->kept->count = take->count;
     args->kept->length = take->length;
 }
@@ -143,7 +143,7 @@ void r2d_skeleton_take_restored(const R2dSkeletonTakeCfg *args)
     R2dSkeletonTake *const take = args->take;
     const R2dSkeletonTakeKept *const kept = args->kept_read;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = take->entries, .src = kept->entries,
-               .bytes = (size_t)kept->count * sizeof(Reddo2dDopesheetEntry));
+               .bytes = (embed_word)kept->count * sizeof(Reddo2dDopesheetEntry));
     take->count = kept->count;
     take->length = kept->length;
     take->wrapped = 0;

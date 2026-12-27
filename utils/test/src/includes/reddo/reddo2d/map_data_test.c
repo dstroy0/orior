@@ -43,7 +43,7 @@ static unsigned int length_of(const char *text)
 }
 
 // whether `count` bytes at `left` and `right` are the same
-static int same(const void *left, const void *right, size_t count)
+static int same(const void *left, const void *right, embed_word count)
 {
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = count) == 0;
 }
@@ -113,7 +113,7 @@ static unsigned int put(const char *text, const embed_u32 *gids, unsigned long l
 static int holds(const char *text, unsigned int layer, const embed_u32 *gids, unsigned int places)
 {
     return (found(text, layer) == REDDO2D_READ) && (read_back(text) == REDDO2D_READ) &&
-           ((s_data.columns * s_data.rows) == places) && same(s_gids, gids, (size_t)places * sizeof(embed_u32));
+           ((s_data.columns * s_data.rows) == places) && same(s_gids, gids, (embed_word)places * sizeof(embed_u32));
 }
 
 // Whether the layer `layer` of `text` has the `places` gids `before`, and a put of the gids `after` gives a text inside
@@ -122,7 +122,7 @@ static int holds(const char *text, unsigned int layer, const embed_u32 *gids, un
 static int changed(const char *text, unsigned int layer, const embed_u32 *before, const embed_u32 *after,
                    unsigned int places)
 {
-    const size_t in_use = mmgr_owner_in_use(g_view_owner);
+    const embed_word in_use = mmgr_owner_in_use(g_view_owner);
     const unsigned int length = length_of(text);
     int right = holds(text, layer, before, places);
     const Reddo2dMapData data = s_data;
@@ -132,7 +132,7 @@ static int changed(const char *text, unsigned int layer, const embed_u32 *before
     {
         VerbaLinea line = mmgr_line_over(s_text, sizeof(s_text));
         (void)mmgr_line_put_n(&line, text, data.from);
-        (void)mmgr_line_put_n(&line, s_out, (size_t)s_length);
+        (void)mmgr_line_put_n(&line, s_out, (embed_word)s_length);
         (void)mmgr_line_put_n(&line, text + data.to, length - data.to);
         right = (mmgr_line_finish(&line) != 0u) && holds(s_text, layer, after, places);
     }
@@ -148,7 +148,7 @@ static int whole_is(const char *start, const char *data, const char *end)
     mmgr_line_put(&line, start);
     mmgr_line_put(&line, data);
     mmgr_line_put(&line, end);
-    const size_t length = mmgr_line_finish(&line);
+    const embed_word length = mmgr_line_finish(&line);
     return (length != 0u) && same(s_text, s_out, length + 1u);
 }
 
@@ -192,7 +192,7 @@ static void base64_checked(void)
         mmgr_line_put(&line, ">\n   ");
         static char text[512];
         VerbaLinea whole = mmgr_line_over(text, sizeof(text));
-        const size_t written = mmgr_line_finish(&line);
+        const embed_word written = mmgr_line_finish(&line);
         mmgr_line_put(&whole, start);
         mmgr_line_put(&whole, "AQAAAAIAAAADAAAABAAAAA==\n  </data>" TMX_END);
         cli_check((written != 0u) && (mmgr_line_finish(&whole) != 0u) && changed(text, 0u, s_four, flipped, 4u) &&
@@ -225,7 +225,7 @@ static void escapes_checked(void)
               "a map with such a text reads");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &map, .owner = g_view_owner);
     cli_check(changed(lines, 0u, s_four, before, 4u), "a text of CSV of TMJ with an escape for its line end reads");
-    const size_t in_use = mmgr_owner_in_use(g_view_owner);
+    const embed_word in_use = mmgr_owner_in_use(g_view_owner);
     cli_check((found(broken, 0u) == REDDO2D_READ) && (read_back(broken) == REDDO2D_NUMBER) &&
                   (mmgr_owner_in_use(g_view_owner) == in_use),
               "an escape that is no digit of base64 is a refusal, with its cells back");
@@ -348,7 +348,7 @@ static void sizes_checked(void)
         {
             line = mmgr_line_over(s_text, sizeof(s_text));
             (void)mmgr_line_put_n(&line, text, s_data.from);
-            (void)mmgr_line_put_n(&line, s_out, (size_t)s_length);
+            (void)mmgr_line_put_n(&line, s_out, (embed_word)s_length);
             mmgr_line_put(&line, "</data></layer></map>");
             right = (mmgr_line_finish(&line) != 0u) && holds(s_text, 0u, gids, WIDE_PLACES);
         }
@@ -366,7 +366,7 @@ static void sizes_checked(void)
 // byte, and each cell must go back
 static int refused(const char *text, unsigned int refusal)
 {
-    const size_t in_use = mmgr_owner_in_use(g_view_owner);
+    const embed_word in_use = mmgr_owner_in_use(g_view_owner);
     const int right = (found(text, 0u) == REDDO2D_READ) && (read_back(text) == refusal) &&
                       (put(text, s_four, TEXT_BYTES) == refusal) && (s_length == 0ULL);
     return right && (mmgr_owner_in_use(g_view_owner) == in_use);
@@ -375,7 +375,7 @@ static int refused(const char *text, unsigned int refusal)
 // whether the layer 0 of `text` gives the answer `refusal` for the place of its data, and each cell goes back
 static int not_found(const char *text, unsigned int refusal)
 {
-    const size_t in_use = mmgr_owner_in_use(g_view_owner);
+    const embed_word in_use = mmgr_owner_in_use(g_view_owner);
     const unsigned int answer = found(text, 0u);
     return (answer == refusal) && (mmgr_owner_in_use(g_view_owner) == in_use);
 }
@@ -424,7 +424,7 @@ static void cuts_checked(void)
     static const char *const texts[3] = {TMX_LAYER "<data encoding=\"csv\">1,2,3,4</data>" TMX_END "\n",
                                          TMX_LAYER "<data><tile/></data>" TMX_END "\n",
                                          TMJ_LAYER "\"data\": [1, 2, 3, 4]" TMJ_END "\n"};
-    const size_t in_use = mmgr_owner_in_use(g_view_owner);
+    const embed_word in_use = mmgr_owner_in_use(g_view_owner);
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         const unsigned int length = length_of(texts[at]);

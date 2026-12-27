@@ -10,8 +10,8 @@
 // `path` with `suffix` after it into `out`, which has room for KSG_PATH_MAX_LEN: 1, or 0 where it does not fit
 static int ksg_named(const char *path, const char *suffix, char *out)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t more = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = suffix, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word more = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = suffix, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((length + more) >= KSG_PATH_MAX_LEN)
     {
         return 0;
@@ -110,8 +110,8 @@ KsgWriting *ksg_writing_opened(const char *path)
     mmgr_line_ch(&named, '.');
     mmgr_line_decimal(&named, platform_process_id(), 1u);
     mmgr_line_put(&named, ".writing");
-    // The writer holds four paths and a leaf's line, too large for a thread's stack, and so it takes a cell. A make that
-    // failed then leaves no handle to close, because the cell starts at zeros
+    // The writer holds four paths and a leaf's line, too large for a thread's stack, and so it takes a cell. A make
+    // that failed then leaves no handle to close, because the cell starts at zeros
     KsgWriting *const writing = (KsgWriting *)platform_cell_cleared(
         1u, sizeof(KsgWriting), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (writing == NULL)

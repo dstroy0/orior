@@ -99,7 +99,7 @@ struct R2dSkeletonExportCfg
     Reddo2dExportSettings *settings;
     unsigned int *rows_out;
     char *text_out;
-    size_t room;
+    embed_word room;
     const char *text;
     unsigned int length;
     unsigned int word;

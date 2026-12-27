@@ -21,7 +21,7 @@
 static void run_channel_halted(RunQuestion *const *questions, unsigned int first, unsigned int count);
 static void run_channel_panic_written(unsigned int questions, unsigned long long round, const InterfaceAnswer *answer,
                                       unsigned int answered, const char *carrying);
-static int run_channel_listed(const char *line, size_t length);
+static int run_channel_listed(const char *line, embed_word length);
 static int run_channel_write(const RunQuestion *question, const char *code_name, const char *cases_name);
 static void run_channel_read(RunQuestion *question, const QryRecord *answer);
 // The span of the lines of each question of `list`, a list of the airlock of `size` bytes, from `first` to `count`.
@@ -40,14 +40,14 @@ static int run_channel_recorded(RunQuestion *question);
 static void run_channel_stored(const RunQuestion *question);
 static void run_channel_list_line(unsigned int place, char *line);
 static unsigned long long run_channel_round_passed(void);
-static int run_channel_airlocked(unsigned int questions, char *refused, size_t room);
+static int run_channel_airlocked(unsigned int questions, char *refused, embed_word room);
 static void run_channel_started_refused(RunQuestion *question);
 static int run_channel_relisted(RunQuestion *const *questions, unsigned int first, unsigned int count, int alone);
 static void run_channel_check_traced(const RunQuestion *question, const char *message);
 static unsigned int run_channel_raised(RunQuestion *const *questions, unsigned int first, unsigned int count,
                                        int alone);
 static int run_channel_checked(RunQuestion *const *questions, unsigned int first, unsigned int count, int alone,
-                               char *refused, size_t room);
+                               char *refused, embed_word room);
 static void run_channel_output_passed(const InterfaceAnswer *answer);
 static void run_channel_traced(RunQuestion *const *questions, unsigned int count, const char *how);
 static int run_channel_carried(RunQuestion *question);
@@ -264,7 +264,7 @@ static int run_channel_standby_called(void)
         s_follower = standby->running;
         s_follower_answer = standby->answer;
         standby->running.started = 0;
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = standby->serial, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         (void)qry_member_append(QRY_STANDBY_CALLED, standby->serial, length, QRY_ORDINARY);
         (void)qry_member_settled();
@@ -567,11 +567,11 @@ static void run_channel_classes_read(void)
     {
         const char *const line = (const char *)(table + at);
         const char *const end =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (size_t)(size - at), .val = '\n');
-        const size_t length = (end != NULL) ? (size_t)(end - line) : (size_t)(size - at);
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (embed_word)(size - at), .val = '\n');
+        const embed_word length = (end != NULL) ? (embed_word)(end - line) : (embed_word)(size - at);
         at += (unsigned long long)length + 1ULL;
         char word[40];
-        const size_t copied = (length < (sizeof(word) - 1u)) ? length : (sizeof(word) - 1u);
+        const embed_word copied = (length < (sizeof(word) - 1u)) ? length : (sizeof(word) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = line, .bytes = copied);
         word[copied] = '\0';
         const char *read = word;
@@ -592,7 +592,7 @@ static int run_channel_class_faulted(const RunQuestion *question)
         return 0;
     }
     unsigned long long low = 0ULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = question->code + ((size_t)question->place * 16u),
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = question->code + ((embed_word)question->place * 16u),
                .bytes = sizeof(low));
     return s_class_faulted[low & RUN_CLASS_MASK] != 0u;
 }
@@ -1149,7 +1149,7 @@ int run_channel_open(const char *const *carrier, unsigned long long limit_micros
 }
 
 // `length` bytes of a line added to the end of the channel's list: 1, or 0 where the list has no room for them
-static int run_channel_listed(const char *line, size_t length)
+static int run_channel_listed(const char *line, embed_word length)
 {
     if ((s_channel.list_size + length) > sizeof(s_channel_list))
     {
@@ -1245,9 +1245,10 @@ static void run_channel_read(RunQuestion *question, const QryRecord *answer)
     // the first line, the answer. After it, in any order, come the lines that the carrier adds. They are the registers
     // that it read from the part, and the time that its launches took. The call reads that time wherever it is
     const unsigned char *const first_end =
-        (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes, .bytes = (size_t)size, .val = '\n');
-    const size_t first_length = (first_end != NULL) ? (size_t)(first_end - bytes) : (size_t)size;
-    const size_t copied = (first_length < (sizeof(s_answer_line) - 1u)) ? first_length : (sizeof(s_answer_line) - 1u);
+        (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes, .bytes = (embed_word)size, .val = '\n');
+    const embed_word first_length = (first_end != NULL) ? (embed_word)(first_end - bytes) : (embed_word)size;
+    const embed_word copied =
+        (first_length < (sizeof(s_answer_line) - 1u)) ? first_length : (sizeof(s_answer_line) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_answer_line, .src = bytes, .bytes = copied);
     s_answer_line[copied] = '\0';
     char timed_line[128] = "";
@@ -1359,7 +1360,7 @@ static void run_channel_dry_written(RunQuestion *question)
     char line[RUN_LINE_MAX_LEN];
     s_channel.dry_written += 1u;
     run_channel_named(s_channel.dry_written, 0, code_name, cases_name, answers_name);
-    const size_t line_length =
+    const embed_word line_length =
         run_channel_list_line_written(line, sizeof(line), code_name, cases_name, answers_name, question);
     const int written = run_channel_write(question, code_name, cases_name) && (line_length != 0u) &&
                         run_channel_listed(line, line_length);
@@ -1566,20 +1567,20 @@ int run_channel_record(const char *path, const char *member, const char *mode)
 // with its end kept. It is empty where the list holds no such line
 static void run_channel_list_line(unsigned int place, char *line)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     for (unsigned int seen = 0u; (seen < place) && (at < s_channel.list_size); seen += 1u)
     {
         const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s_channel_list + at,
                                                          .bytes = s_channel.list_size - at, .val = '\n');
-        at = (end != NULL) ? ((size_t)(end - s_channel_list) + 1u) : s_channel.list_size;
+        at = (end != NULL) ? ((embed_word)(end - s_channel_list) + 1u) : s_channel.list_size;
     }
     const char *const end = (at < s_channel.list_size)
                                 ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s_channel_list + at,
                                                            .bytes = s_channel.list_size - at, .val = '\n')
                                 : NULL;
-    size_t length = (at >= s_channel.list_size) ? 0u
-                    : (end != NULL)             ? ((size_t)(end - (s_channel_list + at)) + 1u)
-                                                : (s_channel.list_size - at);
+    embed_word length = (at >= s_channel.list_size) ? 0u
+                        : (end != NULL)             ? ((embed_word)(end - (s_channel_list + at)) + 1u)
+                                                    : (s_channel.list_size - at);
     length = (length < (RUN_LINE_MAX_LEN - 1u)) ? length : (RUN_LINE_MAX_LEN - 1u);
     if (length != 0u)
     {
@@ -1653,28 +1654,28 @@ static int run_channel_airlock_passed(unsigned int questions)
 {
     // the list renamed, a record at max as long as the list's room
     static char s_renamed[RUN_LIST_ROOM];
-    if ((s_channel.list_size + ((size_t)questions * sizeof(RUN_AIRLOCK_ANSWERS))) > sizeof(s_renamed))
+    if ((s_channel.list_size + ((embed_word)questions * sizeof(RUN_AIRLOCK_ANSWERS))) > sizeof(s_renamed))
     {
         return 0;
     }
     char *const renamed = s_renamed;
-    size_t length = 0u;
-    for (size_t at = 0u; at < s_channel.list_size;)
+    embed_word length = 0u;
+    for (embed_word at = 0u; at < s_channel.list_size;)
     {
         const char *const line = s_channel_list + at;
         const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
                                                          .bytes = s_channel.list_size - at, .val = '\n');
-        const size_t line_length = (end != NULL) ? (size_t)(end - line) : (s_channel.list_size - at);
+        const embed_word line_length = (end != NULL) ? (embed_word)(end - line) : (s_channel.list_size - at);
         at += line_length + 1u;
         // a line is `<code> <registers> <cases> <answers> <probe> <launches> <case bytes> <record bytes>`: the answers
         // are its fourth word
-        size_t fourth = 0u;
+        embed_word fourth = 0u;
         // each of the first three spaces, reached from the one before it
         for (unsigned int spaces = 0u; (fourth < line_length) && (spaces < 3u); spaces += 1u)
         {
             const char *const space = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line + fourth,
                                                                .bytes = line_length - fourth, .val = ' ');
-            fourth = (space != NULL) ? ((size_t)(space - line) + 1u) : line_length;
+            fourth = (space != NULL) ? ((embed_word)(space - line) + 1u) : line_length;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = renamed + length, .src = line, .bytes = fourth);
         length += fourth;
@@ -1748,7 +1749,7 @@ static int run_channel_airlock_passed(unsigned int questions)
 //
 // Else the return is 0, and the call reports `why` into `refused`, which has room for `room`. Nothing that the vendor
 // did not read goes to the part
-static int run_channel_airlocked(unsigned int questions, char *refused, size_t room)
+static int run_channel_airlocked(unsigned int questions, char *refused, embed_word room)
 {
     if (s_channel.pop_words != 0u)
     {
@@ -1790,7 +1791,7 @@ static int run_channel_relisted(RunQuestion *const *questions, unsigned int firs
         char answers_name[RUN_NAME_MAX_LEN];
         char line[RUN_LINE_MAX_LEN];
         run_channel_named(at, alone, code_name, cases_name, answers_name);
-        const size_t line_length =
+        const embed_word line_length =
             run_channel_list_line_written(line, sizeof(line), code_name, cases_name, answers_name, questions[at]);
         listed = (line_length != 0u) && run_channel_listed(line, line_length);
     }
@@ -1838,7 +1839,7 @@ static void run_channel_spans(const unsigned char *list, unsigned long long size
     mmgr_line_put_max(&stem_line, answers_name,
                       EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = answers_name,
                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "."));
-    const size_t stem_length = (size_t)mmgr_line_finish(&stem_line);
+    const embed_word stem_length = (embed_word)mmgr_line_finish(&stem_line);
     for (unsigned int at = first; at < count; at += 1u)
     {
         s_spans_from[at] = 0ULL;
@@ -1847,9 +1848,9 @@ static void run_channel_spans(const unsigned char *list, unsigned long long size
     for (unsigned long long walk = 0ULL; walk < size;)
     {
         const char *const line = (const char *)(list + walk);
-        const char *const end =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (size_t)(size - walk), .val = '\n');
-        const size_t length = (end != NULL) ? (size_t)(end - line) : (size_t)(size - walk);
+        const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
+                                                         .bytes = (embed_word)(size - walk), .val = '\n');
+        const embed_word length = (end != NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
         const unsigned long long begun = walk;
         walk += (unsigned long long)length + 1ULL;
         if ((length <= stem_length) ||
@@ -1863,13 +1864,13 @@ static void run_channel_spans(const unsigned char *list, unsigned long long size
         if (!alone)
         {
             char digits[24];
-            const size_t digits_length =
+            const embed_word digits_length =
                 (length - stem_length < (sizeof(digits) - 1u)) ? (length - stem_length) : (sizeof(digits) - 1u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = after, .bytes = digits_length);
             digits[digits_length] = '\0';
             const char *digits_end = NULL;
             place = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = &digits_end, .base = 10);
-            after += (digits_end != NULL) ? (size_t)(digits_end - digits) : 0u;
+            after += (digits_end != NULL) ? (embed_word)(digits_end - digits) : 0u;
             if ((digits_end == digits) || (place < first) || (place >= count))
             {
                 continue;
@@ -1915,7 +1916,7 @@ static unsigned int run_channel_raised(RunQuestion *const *questions, unsigned i
         mmgr_line_put_max(&stem_line, answers_name,
                           EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = answers_name,
                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "."));
-        const size_t stem_length = (size_t)mmgr_line_finish(&stem_line);
+        const embed_word stem_length = (embed_word)mmgr_line_finish(&stem_line);
         unsigned int clearing = 0u;
         int gated = 0;
         int cleared = 1;
@@ -1923,8 +1924,8 @@ static unsigned int run_channel_raised(RunQuestion *const *questions, unsigned i
         {
             const char *const line = (const char *)(gated_list + walk);
             const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
-                                                             .bytes = (size_t)(size - walk), .val = '\n');
-            const size_t length = (end != NULL) ? (size_t)(end - line) : (size_t)(size - walk);
+                                                             .bytes = (embed_word)(size - walk), .val = '\n');
+            const embed_word length = (end != NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
             walk += (unsigned long long)length + 1ULL;
             if ((length <= stem_length) ||
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = stem, .bytes = stem_length) != 0) ||
@@ -2062,14 +2063,14 @@ static void run_channel_admission_read(RunQuestion *const *questions, unsigned i
     }
     // the clear readings of the question by the cross, the lines of the read list that start with its stem. They are
     // of its probe place, or of every instruction of a question read whole, each `<operation> <low> <high>`
-    const size_t stem_length =
+    const embed_word stem_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = admission->stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     for (unsigned long long walk = s_spans_from[at]; walk < s_spans_to[at];)
     {
         const char *const line = (const char *)(read + walk);
-        const char *const end =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (size_t)(size - walk), .val = '\n');
-        const size_t length = (end != NULL) ? (size_t)(end - line) : (size_t)(size - walk);
+        const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
+                                                         .bytes = (embed_word)(size - walk), .val = '\n');
+        const embed_word length = (end != NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
         walk += (unsigned long long)length + 1ULL;
         admission->clear +=
             ((length > stem_length) &&
@@ -2092,14 +2093,15 @@ static unsigned int run_channel_encodings_ruled(const unsigned char *read, unsig
                                                 const char *stem, const char *identity, OverseerRuling *ruling,
                                                 unsigned int *taught)
 {
-    const size_t stem_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word stem_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     unsigned int ruled = 0u;
     for (unsigned long long walk = s_spans_from[at]; walk < s_spans_to[at];)
     {
         const char *const line = (const char *)(read + walk);
-        const char *const end =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (size_t)(size - walk), .val = '\n');
-        const size_t length = (end != NULL) ? (size_t)(end - line) : (size_t)(size - walk);
+        const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
+                                                         .bytes = (embed_word)(size - walk), .val = '\n');
+        const embed_word length = (end != NULL) ? (embed_word)(end - line) : (embed_word)(size - walk);
         walk += (unsigned long long)length + 1ULL;
         if ((length <= stem_length) ||
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = stem, .bytes = stem_length) != 0) ||
@@ -2315,7 +2317,7 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
 // The reads again end, because a count only rises, and at max to what a kernel allots a thread. The return is 1 where
 // the round can go to the carrier. It is 0 with the reason in `refused`, which has room for `room`
 static int run_channel_checked(RunQuestion *const *questions, unsigned int first, unsigned int count, int alone,
-                               char *refused, size_t room)
+                               char *refused, embed_word room)
 {
     for (;;)
     {

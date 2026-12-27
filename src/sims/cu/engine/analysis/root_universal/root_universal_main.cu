@@ -72,14 +72,14 @@ int program_main(int argc, char **argv)
     for (unsigned int at = 0u; at < ROOT_EDGES_MAX; at += 1u)
     {
         program.table[at] =
-            (unsigned int *)platform_cell_taken((size_t)ROOT_TABLE_CAPACITY * sizeof(unsigned int),
+            (unsigned int *)platform_cell_taken((embed_word)ROOT_TABLE_CAPACITY * sizeof(unsigned int),
                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = ok && (program.table[at] != NULL);
     }
     int *crystal[4];
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        crystal[at] = (int *)platform_cell_taken((size_t)lanes_max * sizeof(int), platform_place_g_program_owner,
+        crystal[at] = (int *)platform_cell_taken((embed_word)lanes_max * sizeof(int), platform_place_g_program_owner,
                                                  PLATFORM_TIER_TEMPORARY);
         ok = ok && (crystal[at] != NULL);
     }
@@ -117,7 +117,7 @@ int program_main(int argc, char **argv)
             ok = ok && root_crystal_trip(&results, here, program.edge, program.count, crystal[1], &bits, &exact);
             edged_exact += (exact != 0) ? 1ULL : 0ULL;
             changed += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = crystal[0], .other = crystal[1],
-                                   .bytes = (size_t)here->lanes * sizeof(int)) != 0)
+                                   .bytes = (embed_word)here->lanes * sizeof(int)) != 0)
                            ? 1ULL
                            : 0ULL;
             edge_count += program.count;
@@ -180,7 +180,7 @@ int program_main(int argc, char **argv)
         ok = ok && root_lift_crystal(&results, folded, &single, 1u, crystal[1]);
         ok = ok && root_lift_crystal(&results, folded, swapped, 2u, crystal[2]);
         ok = ok && root_lift_crystal(&results, folded, split, 2u, crystal[3]);
-        const size_t bytes = (size_t)folded->lanes * sizeof(int);
+        const embed_word bytes = (embed_word)folded->lanes * sizeof(int);
         folds += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = crystal[0], .other = crystal[1], .bytes = bytes) == 0)
                      ? 1ULL
                      : 0ULL;

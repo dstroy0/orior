@@ -49,7 +49,7 @@ void edit_part_led(const Reddo2dEditCfg *args, const EditPart *const parts[2], u
     // a statement after an open last line begins a line of its own, and the first part there ends that line
     const int open = (args->length != 0u) && (args->text[args->length - 1u] != '\n') && (one->at == args->length) &&
                      ((part == 0u) || (parts[0]->end != args->length));
-    (void)mmgr_line_put_n(args->out, args->text + from, (size_t)one->at - from);
+    (void)mmgr_line_put_n(args->out, args->text + from, (embed_word)one->at - from);
     (void)mmgr_line_put_n(args->out, "\n", open ? 1u : 0u);
 }
 
@@ -97,7 +97,7 @@ int edit_slot_shown_put(const Reddo2dEditCfg *args, const EditPart *part, const 
     VerbaLinea *const out = args->out;
     const StatementLine line = statement_line(args->text, args->length, part->at);
     const char *const front = args->text + part->at;
-    (void)mmgr_line_put_n(out, front, (size_t)(line.text - front));
+    (void)mmgr_line_put_n(out, front, (embed_word)(line.text - front));
     // a name with a blank stands in quotes
     char quoted[REDDO2D_CHAIN_BYTES + 3u];
     VerbaLinea value = mmgr_line_over(quoted, sizeof(quoted));

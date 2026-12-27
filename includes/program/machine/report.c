@@ -510,12 +510,12 @@ static void report_save_run(const ReportTextCfg *args)
     // the max retained located, the oldest's cell let go and its segment released
     if (anularis.seg_inflight(&(AnularisCfg){.ring = &s_errors_ring}) == REPORT_RETAIN_MAX)
     {
-        size_t front = 0u;
+        embed_word front = 0u;
         (void)anularis.seg_front(&(AnularisCfg){.ring = &s_errors_ring, .out_index = &front});
         (void)g_platform_guard->movable_buf_release(s_errors[front], g_machine_owner);
         anularis.seg_release(&(AnularisCfg){.ring = &s_errors_ring});
     }
-    size_t segment = 0u;
+    embed_word segment = 0u;
     (void)anularis.seg_next(&(AnularisCfg){.ring = &s_errors_ring, .out_index = &segment});
     s_errors[segment] = stored;
     anularis.seg_publish(&(AnularisCfg){.ring = &s_errors_ring});
@@ -547,11 +547,11 @@ static void report_recent_run(const ReportRootOutCfg *args)
     {
         return;
     }
-    size_t front = 0u;
+    embed_word front = 0u;
     (void)anularis.seg_front(&(AnularisCfg){.ring = &s_errors_ring, .out_index = &front});
-    const size_t count = anularis.seg_inflight(&(AnularisCfg){.ring = &s_errors_ring});
+    const embed_word count = anularis.seg_inflight(&(AnularisCfg){.ring = &s_errors_ring});
     char *const copied = g_platform_guard->temporary_buf_alloc(REPORT_ERROR, g_machine_owner);
-    for (size_t at = 0u; (copied != NULL) && (at < count); at += 1u)
+    for (embed_word at = 0u; (copied != NULL) && (at < count); at += 1u)
     {
         const CarcerMovableEntry *const stored = s_errors[MMGR_RING_WRAP(front + at, REPORT_RETAIN_RING)];
         const unsigned long long length =

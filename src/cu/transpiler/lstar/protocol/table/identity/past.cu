@@ -39,8 +39,8 @@ static int past_code_read(const char *engine, const char *number, unsigned int f
     {
         return 0;
     }
-    // the run's blob of a file is at max the buffer's bytes, which a size_t counts
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code->cell, .src = binary, .bytes = (size_t)size);
+    // the run's blob of a file is at max the buffer's bytes, which an embed_word counts
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code->cell, .src = binary, .bytes = (embed_word)size);
     *named = 0u;
     for (unsigned long long index = 0ULL; index < (code->count / 16ULL); index += 1ULL)
     {

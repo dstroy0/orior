@@ -447,7 +447,7 @@ int skeleton_act_ghosts_pixels(const SkeletonActCfg *args)
         const Reddo2dPoseBake *const bake = &args->owns->viewport->pose_sheet.pose_bake;
         // the pixels of a frame are inside its raster, whose sides are a few thousand
         *args->out = (R2dSkeletonGhostPixels){.pixels = bake->frame.pixels +
-                                                        ((size_t)bake->box[1] * bake->frame.width) + bake->box[0],
+                                                        ((embed_word)bake->box[1] * bake->frame.width) + bake->box[0],
                                               .pitch = bake->frame.width,
                                               .x = (int)bake->box[0],
                                               .y = (int)bake->box[1],
@@ -463,7 +463,7 @@ int skeleton_act_ghosts_pixels(const SkeletonActCfg *args)
     {
         held = EMBED_CALL(r2d_sheets.row, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
                           .page = frame->page, .x = frame->x, .y = frame->y + row, .width = frame->width,
-                          .row_out = args->plane + ((size_t)row * frame->width));
+                          .row_out = args->plane + ((embed_word)row * frame->width));
     }
     // the offsets and the sides of a frame are a few thousand pixels, far inside an int
     *args->out = (R2dSkeletonGhostPixels){.pixels = args->plane,
@@ -477,11 +477,11 @@ int skeleton_act_ghosts_pixels(const SkeletonActCfg *args)
 
 void skeleton_act_ghosts_drawn(const SkeletonActCfg *args)
 {
-    const size_t most = skeleton_work_ghosts_layer_laid(
+    const embed_word most = skeleton_work_ghosts_layer_laid(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .count = args->count});
     const unsigned int width = args->state->editor->head.width;
     // the plane of a ghost comes first, then the two rows of its edge
-    const size_t cells = most + (2u * (size_t)width);
+    const embed_word cells = most + (2u * (embed_word)width);
     Color *const plane = g_platform_guard->temporary_buf_alloc(cells * sizeof(Color), g_skeleton_owner);
     if (plane == NULL)
     {
@@ -490,7 +490,7 @@ void skeleton_act_ghosts_drawn(const SkeletonActCfg *args)
         return;
     }
     Color *const rows = plane + most;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = rows, .val = 0, .bytes = 2u * (size_t)width * sizeof(Color));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = rows, .val = 0, .bytes = 2u * (embed_word)width * sizeof(Color));
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const R2dSkeletonGhost *const ghost = &args->owns->ghost_list[at];

@@ -131,7 +131,7 @@ static int lz4_block(Lz4Walk *walk)
         if (literal_length != 0ULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->out + walk->written, .src = walk->in + at,
-                       .bytes = (size_t)literal_length);
+                       .bytes = (embed_word)literal_length);
         }
         at += literal_length;
         walk->written += literal_length;
@@ -164,7 +164,7 @@ static int lz4_block(Lz4Walk *walk)
         const unsigned char *const source = target - offset;
         if (offset >= match_length)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = (size_t)match_length);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = (embed_word)match_length);
         }
         else
         {
@@ -181,7 +181,7 @@ static long long lz4_error(const EngineBytesRequest *request, unsigned long long
 {
     if (touched != 0ULL)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (size_t)touched, .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->out, .bytes = (embed_word)touched, .val = 0);
     }
     return ENGINE_BYTES_ERROR;
 }
@@ -280,7 +280,7 @@ static int lz4_frame(Lz4Frames *frames)
             if (block_size != 0ULL)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->out + frames->written, .src = block,
-                           .bytes = (size_t)block_size);
+                           .bytes = (embed_word)block_size);
             }
             frames->written += block_size;
         }
@@ -549,7 +549,7 @@ long long lz4_block_replay(const Lz4ReplayRequest *request)
         if (ok && (literal_length != 0ULL))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at, .src = request->data + made,
-                       .bytes = (size_t)literal_length);
+                       .bytes = (embed_word)literal_length);
         }
         at += ok ? literal_length : 0ULL;
         made += ok ? literal_length : 0ULL;
@@ -644,7 +644,7 @@ static void lz4_fast_sequence(Lz4Fast *fast, unsigned long long anchor, unsigned
     if (fast->ok && (literal_length != 0ULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fast->out + fast->at, .src = fast->data + anchor,
-                   .bytes = (size_t)literal_length);
+                   .bytes = (embed_word)literal_length);
     }
     fast->at += fast->ok ? literal_length : 0ULL;
     if (fast->ok && !last)

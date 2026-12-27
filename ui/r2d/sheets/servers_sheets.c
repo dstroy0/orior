@@ -259,9 +259,9 @@ static void sheets_row_job(void *context)
     }
     job->answer = g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = place->made.pages[page],
-                            .offset = (((size_t)args->y * head->page_width[page]) + args->x) * sizeof(embed_u32),
+                            .offset = (((embed_word)args->y * head->page_width[page]) + args->x) * sizeof(embed_u32),
                             .dst = args->row_out,
-                            .bytes = (size_t)args->width * sizeof(embed_u32)});
+                            .bytes = (embed_word)args->width * sizeof(embed_u32)});
 }
 
 // the job of the bones of a frame: the run of its bones read from the cell of the bones
@@ -269,7 +269,7 @@ static void sheets_bones_job(void *context)
 {
     SheetsJob *const job = (SheetsJob *)context;
     const SheetsPlace *const place = sheets_read(job);
-    const size_t bytes = (place != NULL) ? (size_t)place->made.head.bones * sizeof(Reddo2dBakeBone) : 0u;
+    const embed_word bytes = (place != NULL) ? (embed_word)place->made.head.bones * sizeof(Reddo2dBakeBone) : 0u;
     job->answer =
         (place != NULL) && (place->made.bones != NULL) && (job->args->at < place->made.head.frames) &&
         g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -284,11 +284,11 @@ static void sheets_outlines_job(void *context)
     const SheetsPlace *const place = sheets_read(job);
     const CliServersSheetsCfg *const args = job->args;
     const R2dSheetHead *const head = (place != NULL) ? &place->made.head : NULL;
-    const size_t records = (head != NULL) ? (size_t)head->outlines * sizeof(Reddo2dBakeOutline) : 0u;
-    const size_t places = (head != NULL) ? (size_t)head->outline_room * 2u * sizeof(float) : 0u;
+    const embed_word records = (head != NULL) ? (embed_word)head->outlines * sizeof(Reddo2dBakeOutline) : 0u;
+    const embed_word places = (head != NULL) ? (embed_word)head->outline_room * 2u * sizeof(float) : 0u;
     const int found = (place != NULL) && (place->made.outlines != NULL) && (args->at < head->frames) &&
                       (head->outlines <= args->count) && (head->outline_room <= args->room);
-    const size_t offset = (size_t)args->at * (records + places);
+    const embed_word offset = (embed_word)args->at * (records + places);
     job->answer =
         found &&
         g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -309,7 +309,7 @@ static void sheets_image_job(void *context)
     {
         job->answer =
             g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->made.images,
-                                                                   .offset = (size_t)at * sizeof(Reddo2dBakeImage),
+                                                                   .offset = (embed_word)at * sizeof(Reddo2dBakeImage),
                                                                    .dst = image,
                                                                    .bytes = sizeof(Reddo2dBakeImage)}) &&
             (image->width != 0u) && (image->height != 0u) &&
@@ -329,7 +329,7 @@ static void sheets_images_job(void *context)
         g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->made.images,
                                                                .offset = 0u,
                                                                .dst = job->args->images_out,
-                                                               .bytes = (size_t)count * sizeof(Reddo2dBakeImage)});
+                                                               .bytes = (embed_word)count * sizeof(Reddo2dBakeImage)});
 }
 
 void r2d_sheets_key(const char *path, char *key_out)

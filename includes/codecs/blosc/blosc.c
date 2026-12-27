@@ -152,7 +152,7 @@ static void blosc_byte_unshuffle(const unsigned char *shuffled, unsigned char *o
     }
     const unsigned long long total_bytes = elements * element_bytes;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + total_bytes, .src = shuffled + total_bytes,
-               .bytes = (size_t)(bytes - total_bytes));
+               .bytes = (embed_word)(bytes - total_bytes));
 }
 
 static void blosc_bit_unshuffle(const unsigned char *shuffled, unsigned char *out, unsigned long long bytes,
@@ -161,7 +161,7 @@ static void blosc_bit_unshuffle(const unsigned char *shuffled, unsigned char *ou
     const unsigned long long elements = bytes / element_bytes;
     if ((elements % BLOSC_BIT_GROUP) != 0ULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = shuffled, .bytes = (size_t)bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = shuffled, .bytes = (embed_word)bytes);
         return;
     }
     const unsigned long long row_bytes = elements / BLOSC_BIT_GROUP;
@@ -185,7 +185,7 @@ static void blosc_bit_unshuffle(const unsigned char *shuffled, unsigned char *ou
     }
     const unsigned long long total_bytes = elements * element_bytes;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + total_bytes, .src = shuffled + total_bytes,
-               .bytes = (size_t)(bytes - total_bytes));
+               .bytes = (embed_word)(bytes - total_bytes));
 }
 
 static int blosc_stream(const BloscChunk *chunk, unsigned long long *at, unsigned char *target,
@@ -206,7 +206,7 @@ static int blosc_stream(const BloscChunk *chunk, unsigned long long *at, unsigne
     if (packed_bytes == stream_bytes)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = chunk->chunk + packed_from,
-                   .bytes = (size_t)stream_bytes);
+                   .bytes = (embed_word)stream_bytes);
         return 1;
     }
     const EngineBytesRequest inner = {chunk->chunk + packed_from, packed_bytes, target, stream_bytes};
@@ -299,7 +299,7 @@ long long blosc_decode(const BloscDecodeRequest *request)
     if ((flags & BLOSC_FLAG_COPIED) != 0u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes->out, .src = header + BLOSC_HEADER_BYTES,
-                   .bytes = (size_t)total_bytes);
+                   .bytes = (embed_word)total_bytes);
         return (long long)total_bytes;
     }
     const EngineBytesDecode stream_decode = request->decode[blosc_engine_codecs[head.codec]];
@@ -310,10 +310,10 @@ long long blosc_decode(const BloscDecodeRequest *request)
     }
     const unsigned int both_shuffles = BLOSC_FLAG_SHUFFLE | BLOSC_FLAG_BIT_SHUFFLE;
     const int shuffled = (flags & both_shuffles) != 0u;
-    unsigned char *const scratch = shuffled ? (unsigned char *)platform_cell_taken((size_t)block_bytes,
-                                                                                   platform_place_g_program_owner,
-                                                                                   PLATFORM_TIER_TEMPORARY)
-                                            : NULL;
+    unsigned char *const scratch =
+        shuffled ? (unsigned char *)platform_cell_taken((embed_word)block_bytes, platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY)
+                 : NULL;
     if (shuffled && (scratch == NULL))
     {
         return ENGINE_BYTES_ERROR;
@@ -328,7 +328,7 @@ long long blosc_decode(const BloscDecodeRequest *request)
     platform_cell_released(scratch, platform_place_g_program_owner);
     if (!decoded)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes->out, .bytes = (size_t)total_bytes, .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes->out, .bytes = (embed_word)total_bytes, .val = 0);
         return ENGINE_BYTES_ERROR;
     }
     return (long long)total_bytes;
@@ -341,7 +341,7 @@ static void blosc_match_copy(unsigned char *out, unsigned long long written, uns
     const unsigned char *const from = to - distance;
     if (distance >= length)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = (size_t)length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = (embed_word)length);
         return;
     }
     for (unsigned long long step = 0ULL; step < length; step += 1ULL)
@@ -372,7 +372,7 @@ long long blosclz_decode(const EngineBytesRequest *request)
             {
                 return ENGINE_BYTES_ERROR;
             }
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + written, .src = in + at, .bytes = (size_t)literal);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + written, .src = in + at, .bytes = (embed_word)literal);
             written += literal;
             at += literal;
             if (at >= in_bytes)
@@ -443,7 +443,7 @@ static void blosc_byte_shuffle(const unsigned char *in, unsigned char *shuffled,
     }
     const unsigned long long total_bytes = elements * element_bytes;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled + total_bytes, .src = in + total_bytes,
-               .bytes = (size_t)(bytes - total_bytes));
+               .bytes = (embed_word)(bytes - total_bytes));
 }
 
 // The forward bit shuffle of blosc_bit_unshuffle. The transpose of an 8 by 8 bit matrix is its own inverse, and so the
@@ -454,7 +454,7 @@ static void blosc_bit_shuffle(const unsigned char *in, unsigned char *shuffled, 
     const unsigned long long elements = bytes / element_bytes;
     if ((elements % BLOSC_BIT_GROUP) != 0ULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled, .src = in, .bytes = (size_t)bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled, .src = in, .bytes = (embed_word)bytes);
         return;
     }
     const unsigned long long row_bytes = elements / BLOSC_BIT_GROUP;
@@ -478,7 +478,7 @@ static void blosc_bit_shuffle(const unsigned char *in, unsigned char *shuffled, 
     }
     const unsigned long long total_bytes = elements * element_bytes;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shuffled + total_bytes, .src = in + total_bytes,
-               .bytes = (size_t)(bytes - total_bytes));
+               .bytes = (embed_word)(bytes - total_bytes));
 }
 
 // The record's bytes `count` from `from` put at `*at`, or counted alone where the record is NULL. 1, or 0 for no room
@@ -491,7 +491,7 @@ static int blosc_recorded(const BloscParseRequest *request, unsigned long long *
     }
     if ((request->record != NULL) && (count != 0ULL))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->record + *at, .src = from, .bytes = (size_t)count);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request->record + *at, .src = from, .bytes = (embed_word)count);
     }
     *at += count;
     return 1;
@@ -517,14 +517,14 @@ long long blosc_parse(const BloscParseRequest *request)
     // a stream decoded and coded again by the fast compressor, to hold against the chunk's own
     const int tried = !copied && (request->acceleration != 0u);
     // the plain block and its code again end with this call: cells of the temporary tier
-    unsigned char *const plain = tried ? (unsigned char *)platform_cell_taken((size_t)head.block_bytes + 1u,
-                                                                              platform_place_g_program_owner,
-                                                                              PLATFORM_TIER_TEMPORARY)
-                                       : NULL;
-    unsigned char *const again = tried ? (unsigned char *)platform_cell_taken((size_t)head.block_bytes + 1u,
-                                                                              platform_place_g_program_owner,
-                                                                              PLATFORM_TIER_TEMPORARY)
-                                       : NULL;
+    unsigned char *const plain =
+        tried ? (unsigned char *)platform_cell_taken((embed_word)head.block_bytes + 1u, platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY)
+              : NULL;
+    unsigned char *const again =
+        tried ? (unsigned char *)platform_cell_taken((embed_word)head.block_bytes + 1u, platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY)
+              : NULL;
     ok = ok && (!tried || ((plain != NULL) && (again != NULL)));
     unsigned long long covered = 0ULL;
     for (unsigned long long block = 0ULL; ok && (block < head.block_count); block += 1ULL)
@@ -556,7 +556,7 @@ long long blosc_parse(const BloscParseRequest *request)
                     same = (lz4_block_decode(&decode) == (long long)stream_bytes) &&
                            (lz4_block_fast(&fast) == (long long)packed) &&
                            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = again, .other = chunk + place,
-                                       .bytes = (size_t)packed) == 0);
+                                       .bytes = (embed_word)packed) == 0);
                 }
                 unsigned char word[4];
                 (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = word, .val = same ? request->acceleration : 0u,
@@ -597,14 +597,14 @@ long long blosc_replay(const BloscReplayRequest *request)
     {
         return ENGINE_BYTES_ERROR;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = (size_t)stated, .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = record, .bytes = (size_t)BLOSC_HEADER_BYTES);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = (embed_word)stated, .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = record, .bytes = (embed_word)BLOSC_HEADER_BYTES);
     if (((head.flags & BLOSC_FLAG_COPIED) != 0u) || (head.total_bytes == 0ULL))
     {
         if (head.total_bytes != 0ULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + BLOSC_HEADER_BYTES, .src = request->data,
-                       .bytes = (size_t)head.total_bytes);
+                       .bytes = (embed_word)head.total_bytes);
         }
         return (request->record_bytes == BLOSC_HEADER_BYTES) ? (long long)stated : ENGINE_BYTES_ERROR;
     }
@@ -613,12 +613,12 @@ long long blosc_replay(const BloscReplayRequest *request)
     if (ok)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + BLOSC_HEADER_BYTES, .src = record + BLOSC_HEADER_BYTES,
-                   .bytes = (size_t)(at - BLOSC_HEADER_BYTES));
+                   .bytes = (embed_word)(at - BLOSC_HEADER_BYTES));
     }
-    unsigned char *const shuffled = ok ? (unsigned char *)platform_cell_taken((size_t)head.block_bytes,
-                                                                              platform_place_g_program_owner,
-                                                                              PLATFORM_TIER_TEMPORARY)
-                                       : NULL;
+    unsigned char *const shuffled =
+        ok ? (unsigned char *)platform_cell_taken((embed_word)head.block_bytes, platform_place_g_program_owner,
+                                                  PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && (shuffled != NULL);
     for (unsigned long long block = 0ULL; ok && (block < head.block_count); block += 1ULL)
     {
@@ -650,7 +650,7 @@ long long blosc_replay(const BloscReplayRequest *request)
             if (ok)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + place, .src = record + at,
-                           .bytes = (size_t)BLOSC_START_BYTES);
+                           .bytes = (embed_word)BLOSC_START_BYTES);
             }
             at += BLOSC_START_BYTES;
             place += BLOSC_START_BYTES;
@@ -658,7 +658,7 @@ long long blosc_replay(const BloscReplayRequest *request)
             const unsigned char *const data = source + (stream * stream_bytes);
             if (ok && (packed == stream_bytes))
             {
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + place, .src = data, .bytes = (size_t)stream_bytes);
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + place, .src = data, .bytes = (embed_word)stream_bytes);
             }
             else if (ok)
             {

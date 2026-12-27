@@ -227,7 +227,7 @@ int identity_fixed(const char *engine, const char *answers, const char *ksc, con
     identity_code_begun(&kernel, PLATFORM_TIER_TEMPORARY);
     if (platform_array_counted(&kernel, 16ULL * places) && (places != 0u))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kernel.cell, .src = code, .bytes = 16u * (size_t)places);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kernel.cell, .src = code, .bytes = 16u * (embed_word)places);
     }
     record_open(ksc, "fixed");
     static RunQuestion s_question;

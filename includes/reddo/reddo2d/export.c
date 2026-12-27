@@ -155,7 +155,7 @@ unsigned int reddo2d_export_data(const Reddo2dExportCfg *args)
     if (warnings != NULL)
     {
         // the warnings are EXPORT_NOTES_BYTES at most, which a size holds
-        (void)mmgr_line_put_n(&args->notes_out->line, warnings, (size_t)platform_text_size(&notes));
+        (void)mmgr_line_put_n(&args->notes_out->line, warnings, (embed_word)platform_text_size(&notes));
     }
     platform_text_ended(&notes);
     platform_text_ended(&data);

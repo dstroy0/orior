@@ -112,12 +112,12 @@ static const SassRelated s_related[] = {
 
 // the next word of `*text` before the end of its line into `word`, `*text` moved past it. The return is its length, 0
 // where the line has no more words
-static size_t relation_word(const char **text, char *word, size_t room)
+static embed_word relation_word(const char **text, char *word, embed_word room)
 {
     const char *const start = *text + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = *text,
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
-    const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = start, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                     .other = " \n");
+    const embed_word length =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = start, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \n");
     VerbaLinea line = mmgr_line_over(word, room);
     mmgr_line_put_max(&line, start, length);
     (void)mmgr_line_finish(&line);
@@ -136,9 +136,9 @@ static const char *relation_line_read(const char *lines, SassRelationLine *read)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->guard, .src = read->relation, .bytes = sizeof(read->guard));
         (void)relation_word(&walk, read->relation, sizeof(read->relation));
     }
-    char *const ending = (char *)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = read->relation,
-                                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = RELATION_SIGNED,
-                                            .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
+    char *const ending =
+        (char *)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = read->relation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                           .other = RELATION_SIGNED, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
     if (ending != NULL)
     {
         *ending = '\0';
@@ -216,8 +216,8 @@ static int relation_line_put(const SassForm *form, const SassRelationLine *line,
     const char *walk = placed;
     while (*walk != '\0')
     {
-        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk,
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "{");
+        const embed_word length =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "{");
         mmgr_line_put_max(text, walk, length);
         walk += length;
         if (*walk == '{')
@@ -239,8 +239,8 @@ static int relation_line_put(const SassForm *form, const SassRelationLine *line,
 // The question `lines` written into `text` in the forms of `machine`, each line in the form at `number` of those that
 // fit it. The max count of forms that one line has goes through `count`, and `put` marks each form written. The return
 // is 1, or 0 where the part answered no form for a line, whose relation goes through `absent`
-static int relation_text(const SassMachine *machine, const char *lines, unsigned int number, char *text, size_t room,
-                         unsigned int *count, unsigned char *put, char *absent)
+static int relation_text(const SassMachine *machine, const char *lines, unsigned int number, char *text,
+                         embed_word room, unsigned int *count, unsigned char *put, char *absent)
 {
     VerbaLinea written = mmgr_line_over(text, room);
     *count = 0u;
@@ -267,7 +267,7 @@ static int relation_text(const SassMachine *machine, const char *lines, unsigned
 }
 
 // 1 where a form of `machine` names the encoding of `instruction`, with its text into `text` and its parts into `parts`
-static int relation_named(const SassMachine *machine, const SassInstruction *instruction, char *text, size_t room,
+static int relation_named(const SassMachine *machine, const SassInstruction *instruction, char *text, embed_word room,
                           SassInstructionParts *parts)
 {
     if (!sass_encoding_read(machine, instruction->low, instruction->high, instruction->address, text, room))

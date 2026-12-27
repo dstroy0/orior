@@ -153,7 +153,7 @@ static void qasm_lens_generator_bytes(const QasmLensState *table, unsigned int s
 {
     for (unsigned int image = 1u; image < size; image += 1u)
     {
-        const size_t generator = first_generator + (image - 1u);
+        const embed_word generator = first_generator + (image - 1u);
         unsigned char *const generator_bytes = &bytes[generator * QASM_LENS_GENERATOR_BYTES];
         for (unsigned int word = 0u; word < QASM_LENS_STATE_WORDS; word += 1u)
         {
@@ -200,10 +200,10 @@ long qasm_lens_read(const QasmLensRequest *request, QasmLensMeasurement *measure
     QasmLensState *const backward_table = (QasmLensState *)platform_cell_cleared(
         size, sizeof(QasmLensState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const generator_bytes =
-        (generators != 0u) ? (unsigned char *)platform_cell_cleared(generators, QASM_LENS_GENERATOR_BYTES,
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY)
-                           : NULL;
+        (generators != 0u)
+            ? (unsigned char *)platform_cell_cleared(generators, QASM_LENS_GENERATOR_BYTES,
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     QasmLensBasis *const basis = (QasmLensBasis *)platform_cell_cleared(
         1u, sizeof(QasmLensBasis), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!QASM_HAD((forward_table != NULL) && (backward_table != NULL) &&

@@ -54,7 +54,7 @@ static int ksg_random(unsigned char *bytes, unsigned long long size)
     unsigned long long got = 0ULL;
     while (got < size)
     {
-        const kernel_ssize read_now = kernel_read(source, bytes + got, (size_t)(size - got));
+        const kernel_ssize read_now = kernel_read(source, bytes + got, (embed_word)(size - got));
         if (read_now <= 0)
         {
             (void)kernel_close(source);
@@ -215,9 +215,10 @@ static int ksg_list_read(const char *path)
             whole ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = sizes, .width = MMGR_ENDIAN_64) : 0ULL;
         const unsigned long long signature_bytes =
             whole ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = sizes + 8u, .width = MMGR_ENDIAN_64) : 0ULL;
-        whole = whole && (key_bytes <= KSA_KEY_MAX) && (signature_bytes <= KSA_SIGNATURE_MAX) &&
-                (platform_file_read_items(approval->key, 1u, (size_t)key_bytes, file) == key_bytes) &&
-                (platform_file_read_items(approval->signature, 1u, (size_t)signature_bytes, file) == signature_bytes);
+        whole =
+            whole && (key_bytes <= KSA_KEY_MAX) && (signature_bytes <= KSA_SIGNATURE_MAX) &&
+            (platform_file_read_items(approval->key, 1u, (embed_word)key_bytes, file) == key_bytes) &&
+            (platform_file_read_items(approval->signature, 1u, (embed_word)signature_bytes, file) == signature_bytes);
         // the checks just above bound each count at max KSA_KEY_MAX or KSA_SIGNATURE_MAX
         approval->key_bytes = (unsigned int)key_bytes;
         approval->signature_bytes = (unsigned int)signature_bytes;

@@ -116,7 +116,7 @@ void test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts(v
     for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_payloads) / sizeof(s_payloads[0])); at += 1u)
     {
         const unsigned long long before = (unsigned long long)mmgr_buf_available(series);
-        void *const cell = g_platform_guard->persistent_buf_alloc((size_t)s_payloads[at], g_checks_owner);
+        void *const cell = g_platform_guard->persistent_buf_alloc((embed_word)s_payloads[at], g_checks_owner);
         TEST_ASSERT_NOT_NULL(cell);
         const unsigned long long after = (unsigned long long)mmgr_buf_available(series);
         g_platform_guard->buf_release(cell, g_checks_owner);
@@ -190,8 +190,8 @@ void test_a_cell_answers_the_owner_it_counts_to(void)
 
 void test_a_take_past_the_pool_is_refused_and_counts_nothing(void)
 {
-    // the pool's size is a size_t's on the machines this runs on
-    TEST_ASSERT_NULL(g_platform_guard->persistent_buf_alloc((size_t)POOL_BYTES, g_checks_owner));
+    // the pool's size is an embed_word's on the machines this runs on
+    TEST_ASSERT_NULL(g_platform_guard->persistent_buf_alloc((embed_word)POOL_BYTES, g_checks_owner));
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }
 
@@ -435,7 +435,7 @@ void test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes(void
 
 // What the mover reads before it sorts, into `text`, for the message of a case that waited for it in vain. The mover
 // sorts where the tier has fragmentation, and where the lanes open are few for the processors
-static void mover_state(char *text, size_t capacity, unsigned long long sorts_before)
+static void mover_state(char *text, embed_word capacity, unsigned long long sorts_before)
 {
     const SeriesCellularum *const pool = platform_pool_series();
     VerbaLinea line = mmgr_line_over(text, capacity);
@@ -482,7 +482,7 @@ void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
     TEST_ASSERT_FALSE_MESSAGE(g_platform_guard->movable_buf_write(
                                   &(CarcerMovableCfg){.cell = cell, .src = s_written, .bytes = CELL_BYTES + 1u}),
                               "a write past its end");
-    const size_t gap = g_platform_guard->buf_available();
+    const embed_word gap = g_platform_guard->buf_available();
     g_platform_guard->buf_release(hole, g_checks_owner);
     const unsigned long long began = clock_milliseconds();
     while ((g_platform_guard->buf_available() <= gap) && ((clock_milliseconds() - began) < PATIENCE_MS))

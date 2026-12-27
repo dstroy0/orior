@@ -46,7 +46,7 @@ static int command_job_served(const char *name)
 }
 
 // the flush of the job's line: the `size` bytes of `bytes` printed on the job's tab
-static int command_job_flushed(void *context, const char *bytes, size_t size)
+static int command_job_flushed(void *context, const char *bytes, embed_word size)
 {
     (void)context;
     terminal_tabs_print(&(TerminalTabsCfg){.number = s_command_job.number, .bytes = bytes, .length = size});

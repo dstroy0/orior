@@ -41,11 +41,11 @@ static void readers_run(void *context)
         if (s_readers.plain)
         {
             // capacity for the whole file from the system's allocator, outside the cells
-            unsigned char *capacity =
-                EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = corpus->paths[index],
-                           .size_pointer = &size)
-                    ? platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                    : NULL;
+            unsigned char *capacity = EMBED_CALL(path_size_internal.file_size, PathSizeCtx,
+                                                 .path = corpus->paths[index], .size_pointer = &size)
+                                          ? platform_cell_taken((embed_word)size + 1u, platform_place_g_program_owner,
+                                                                PLATFORM_TIER_TEMPORARY)
+                                          : NULL;
             if (capacity != NULL)
             {
                 (void)EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = corpus->paths[index],

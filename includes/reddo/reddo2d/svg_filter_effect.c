@@ -22,7 +22,7 @@ EMBED_INLINE embed_u32 effect_pixel(const SvgFilter *filter, const embed_u32 *pi
 {
     const int inside = (x >= 0) && (y >= 0) && (x < (int)filter->width) && (y < (int)filter->height);
     // a place inside the region is not negative
-    return inside ? pixels[((size_t)(unsigned int)y * filter->width) + (unsigned int)x] : 0u;
+    return inside ? pixels[((embed_word)(unsigned int)y * filter->width) + (unsigned int)x] : 0u;
 }
 
 // The pixels of a moved row whose places can lie past an edge, into `row`. `span` holds the first column, the one after
@@ -68,7 +68,7 @@ static void effect_moved(const SvgFilter *filter, const embed_u32 *from, embed_u
         const int near_y = y - whole_y;
         const int rows_inside = (near_y >= 1) && (near_y < (int)filter->height);
         // a row of the region is not negative
-        embed_u32 *const row = to + ((size_t)(unsigned int)y * filter->width);
+        embed_u32 *const row = to + ((embed_word)(unsigned int)y * filter->width);
         const int first = rows_inside ? inner_from : width;
         const int end = rows_inside ? inner_to : width;
         const embed_u32 shares[2] = {share_x, share_y};
@@ -79,7 +79,7 @@ static void effect_moved(const SvgFilter *filter, const embed_u32 *from, embed_u
             continue;
         }
         // each place of the two rows here lies inside the region
-        const embed_u32 *const near = from + ((size_t)(unsigned int)near_y * filter->width);
+        const embed_u32 *const near = from + ((embed_word)(unsigned int)near_y * filter->width);
         const embed_u32 *const above = near - filter->width;
         for (int x = first; x < end; x += 1)
         {
@@ -182,8 +182,8 @@ unsigned int svg_filter_moved(const SvgPrimitive *primitive)
 unsigned int svg_filter_flooded(const SvgPrimitive *primitive)
 {
     const embed_u32 color = effect_flood_color(primitive);
-    const size_t count = svg_filter_pixels(primitive->filter);
-    for (size_t at = 0u; at < count; at += 1u)
+    const embed_word count = svg_filter_pixels(primitive->filter);
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         primitive->out[at] = color;
     }
@@ -258,8 +258,8 @@ unsigned int svg_filter_matrixed(const SvgPrimitive *primitive)
 {
     float matrix[20];
     const unsigned int answer = effect_matrix_read(primitive, matrix);
-    const size_t count = svg_filter_pixels(primitive->filter);
-    for (size_t at = 0u; (answer == REDDO2D_READ) && (at < count); at += 1u)
+    const embed_word count = svg_filter_pixels(primitive->filter);
+    for (embed_word at = 0u; (answer == REDDO2D_READ) && (at < count); at += 1u)
     {
         const embed_u32 pixel = primitive->in[at];
         const float alpha = (float)(pixel >> 24u) / 255.0f;
@@ -302,8 +302,8 @@ unsigned int svg_filter_shadowed(const SvgPrimitive *primitive)
         return (answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer;
     }
     const embed_u32 color = effect_flood_color(primitive);
-    const size_t count = svg_filter_pixels(filter);
-    for (size_t at = 0u; at < count; at += 1u)
+    const embed_word count = svg_filter_pixels(filter);
+    for (embed_word at = 0u; at < count; at += 1u)
     {
         shade[at] = svg_pixel_scaled(color, primitive->in[at] >> 24u);
     }

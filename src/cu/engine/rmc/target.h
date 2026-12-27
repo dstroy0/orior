@@ -87,8 +87,8 @@ class Target
     ~Target();
 
     // a language lives in a cell of the pool, which `cell` is, and has no new of its own storage
-    static void *operator new(size_t bytes, void *cell);
-    static void *operator new(size_t bytes) = delete;
+    static void *operator new(embed_word bytes, void *cell);
+    static void *operator new(embed_word bytes) = delete;
 
     // the cell that goes back to the pool where the construction in it failed, or where the language goes back
     static void operator delete(void *cell, void *place);
@@ -117,7 +117,7 @@ class Target
 // in a cell of the pool of `bytes`. Two first calls each make one: the first to publish its language in the word wins,
 // and the other gives its own back through `given`. NULL where the pool holds no cell
 void *target_language_once(embed_atomic_word *word, unsigned long long bytes, void *(*made_in)(void *cell),
-                  void (*given)(void *made));
+                           void (*given)(void *made));
 
 // A ruleset read from outside the code generator, by the names that its .krs file gives. It is for a probe that
 // queries the target how it answers each form (the membership queries of the cell, engine_table.md item 11(f) 4). The

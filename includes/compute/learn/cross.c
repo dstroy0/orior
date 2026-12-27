@@ -55,7 +55,7 @@ EMBED_INLINE void query_list_by_name(const CrossCtx *args)
     while (at < size)
     {
         const unsigned char *const newline = (const unsigned char *)memor.chr(
-            &(MemoriaCfg){.src = args->list + at, .val = '\n', .bytes = (size_t)(size - at)});
+            &(MemoriaCfg){.src = args->list + at, .val = '\n', .bytes = (embed_word)(size - at)});
         const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - args->list) : size;
         // the line's words: its code first and its cases third
         const char *word_text[3] = {NULL, NULL, NULL};

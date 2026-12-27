@@ -133,7 +133,7 @@ static int ogg_packet_next(const OggCfg *args, OggWalk *walk, OggState *state, O
             if (length < 255u)
             {
                 const unsigned int left = walk->segments - walk->segment;
-                const size_t open =
+                const embed_word open =
                     EMBED_CALL(memor.run, MemoriaCfg, .src = walk->table + walk->segment, .val = 255u, .bytes = left);
                 const unsigned int held = (bytes < VORBIS_PACKET) ? bytes : VORBIS_PACKET;
                 EMBED_CALL(memor.set, MemoriaCfg, .dst = state->packet + held, .val = 0, .bytes = VORBIS_PAST);
@@ -279,7 +279,7 @@ unsigned int ogg_read(const OggCfg *args)
     vorbis_work_begun(setup, work);
     const unsigned long long before = ogg_span(args, state, walk).before;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->samples, .val = 0,
-               .bytes = (size_t)args->count * setup->channels * sizeof(embed_i16));
+               .bytes = (embed_word)args->count * setup->channels * sizeof(embed_i16));
     unsigned long long at = 0ULL;
     OggPacket packet;
     while (((at < before) || ((at - before) < args->count)) && ogg_packet_next(args, &walk, state, &packet))

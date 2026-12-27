@@ -208,7 +208,7 @@ EMBED_INLINE void pen_cog(const IconsCtx *args)
 // the shape named `name`, or NULL. The table is in the byte order of the names, and the search halves it
 EMBED_INLINE const IconShape *icons_shape(const IconsCtx *args)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = ICONS_NAME);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = ICONS_NAME);
     unsigned int low = 0u;
     unsigned int high = s_icons.shapes_count;
     while (low < high)
@@ -216,11 +216,11 @@ EMBED_INLINE const IconShape *icons_shape(const IconsCtx *args)
         const unsigned int middle = low + ((high - low) / 2u);
         // The compare goes to the end of the shorter name, its zero with it, since no zero stops it. The names differ
         // first at `apart`, and the bytes there give the order
-        const size_t other =
+        const embed_word other =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_icons.shapes[middle].name, .cap = ICONS_NAME);
-        const size_t reach = ((length < other) ? length : other) + 1u;
-        const size_t apart = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = args->name,
-                                        .other = s_icons.shapes[middle].name, .cap = reach);
+        const embed_word reach = ((length < other) ? length : other) + 1u;
+        const embed_word apart = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = args->name,
+                                            .other = s_icons.shapes[middle].name, .cap = reach);
         // Explicit casts read the two bytes as their code points
         const int order = (apart >= reach) ? 0
                                            : (int)(unsigned char)args->name[apart] -

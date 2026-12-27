@@ -88,9 +88,9 @@ static int press_taken(const char *key, unsigned int first, unsigned int last, P
     const unsigned int count = (last - first) + 1u;
     *part = (PressLines){.piece = {.line = first,
                                    .out = count,
-                                   // a text under REDDO2D_FILE_BYTES fits a size_t
-                                   .from = (size_t)from,
-                                   .bytes = (size_t)(platform_text_size(&s_press.text) - from)},
+                                   // a text under REDDO2D_FILE_BYTES fits an embed_word
+                                   .from = (embed_word)from,
+                                   .bytes = (embed_word)(platform_text_size(&s_press.text) - from)},
                          .now = count,
                          .after = count};
     const int whole =
@@ -103,7 +103,7 @@ static int press_taken(const char *key, unsigned int first, unsigned int last, P
 }
 
 // The `bytes` bytes from `from` on of the text of the press onto `out`: 1, or 0 where the pool has no room
-static int press_put(size_t from, size_t bytes, VerbaLinea *out)
+static int press_put(embed_word from, embed_word bytes, VerbaLinea *out)
 {
     char *const cell = g_platform_guard->temporary_buf_alloc(bytes + 1u, g_skeleton_owner);
     const int read = (cell != NULL) && platform_text_read(&s_press.text, from, cell, bytes);
@@ -148,8 +148,8 @@ static int press_pieces_put(const R2dSkeletonRun *run, const Reddo2dSkeletonPiec
         const Reddo2dSkeletonPiece from = changes ? own[next] : part->piece;
         Reddo2dSkeletonPiece piece = {.line = part->piece.line + moved,
                                       .out = part->now,
-                                      // a text under REDDO2D_FILE_BYTES fits a size_t
-                                      .from = (size_t)platform_text_size(text),
+                                      // a text under REDDO2D_FILE_BYTES fits an embed_word
+                                      .from = (embed_word)platform_text_size(text),
                                       .bytes = from.bytes};
         if (changes)
         {

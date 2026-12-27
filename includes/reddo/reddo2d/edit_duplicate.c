@@ -156,14 +156,14 @@ static int duplicate_named(DuplicateWalk *walk)
     char stem[REDDO2D_CHAIN_BYTES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stem, .src = skeleton->skins[walk->args->skin].name,
                .bytes = sizeof(stem));
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = sizeof(stem));
-    size_t at = 0u;
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = sizeof(stem));
+    embed_word at = 0u;
     // the walk jumps over each run of other bytes, then over each run of digits. The run that ends the name goes
     while (at < length)
     {
         at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = stem + at, .cap = length - at,
                          .other = DUPLICATE_DIGITS);
-        const size_t digits =
+        const embed_word digits =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = stem + at, .cap = length - at, .other = DUPLICATE_DIGITS);
         if (((at + digits) == length) && (at != 0u))
         {
@@ -225,8 +225,8 @@ static int duplicate_attachment_put(const DuplicateWalk *walk, const StatementLi
     mmgr_line_put(&named, "/");
     mmgr_line_put(&named, attachment->path);
     // the statement goes with the blanks before it, up to its type
-    (void)mmgr_line_put_n(out, args->text + line->at, (size_t)(line->text - (args->text + line->at)));
-    (void)mmgr_line_put_n(out, line->text, (size_t)(statement_word_end(end, words[1]) - line->text));
+    (void)mmgr_line_put_n(out, args->text + line->at, (embed_word)(line->text - (args->text + line->at)));
+    (void)mmgr_line_put_n(out, line->text, (embed_word)(statement_word_end(end, words[1]) - line->text));
     mmgr_line_ch(out, ' ');
     if (links)
     {
@@ -249,7 +249,7 @@ static int duplicate_attachment_put(const DuplicateWalk *walk, const StatementLi
         }
         const char *const from = statement_word_from(line->text, words[at]);
         mmgr_line_ch(out, ' ');
-        (void)mmgr_line_put_n(out, from, (size_t)(statement_word_end(end, words[at + 1u]) - from));
+        (void)mmgr_line_put_n(out, from, (embed_word)(statement_word_end(end, words[at + 1u]) - from));
     }
     if (renames)
     {
@@ -289,7 +289,7 @@ static int duplicate_block_put(DuplicateWalk *walk, unsigned int at, unsigned in
             const char *const past = statement_word_end(end, words[1]);
             mmgr_line_put(args->out, "skin ");
             statement_name_put(args->out, walk->name);
-            (void)mmgr_line_put_n(args->out, past, (size_t)(end - past));
+            (void)mmgr_line_put_n(args->out, past, (embed_word)(end - past));
             mmgr_line_ch(args->out, '\n');
             whole = 0;
             walk->added += 1u;
@@ -372,12 +372,12 @@ static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsign
     if ((open != NULL) && (close != NULL))
     {
         const char *const from = args->text + statement.at;
-        (void)mmgr_line_put_n(out, from, (size_t)(open - from) + 1u);
+        (void)mmgr_line_put_n(out, from, (embed_word)(open - from) + 1u);
         statement_name_put(out, key->name);
         mmgr_line_put(out, " skin ");
         statement_name_put(out, walk->name);
         edit_key_words_put(out, key);
-        (void)mmgr_line_put_n(out, close, (size_t)((statement.text + statement.length) - close));
+        (void)mmgr_line_put_n(out, close, (embed_word)((statement.text + statement.length) - close));
         mmgr_line_ch(out, '\n');
         walk->added += 1u;
     }
@@ -479,7 +479,7 @@ static int duplicate_spans_walked(DuplicateWalk *walk)
     const unsigned int before = duplicate_line(skeleton, walk->into, &last);
     const unsigned int place = (last != 0u) ? last : before;
     TreeSpans spans = {
-        .span = g_platform_guard->temporary_buf_alloc(((size_t)walk->count + 2u) * sizeof(TreeSpan), args->owner)};
+        .span = g_platform_guard->temporary_buf_alloc(((embed_word)walk->count + 2u) * sizeof(TreeSpan), args->owner)};
     if (spans.span == NULL)
     {
         return 0;

@@ -43,7 +43,7 @@ static int row_is(unsigned int at, const char *text, unsigned int times)
 }
 
 // the text `row <number>` into the `room` bytes at `text`
-static void numbered(char *text, size_t room, unsigned int number)
+static void numbered(char *text, embed_word room, unsigned int number)
 {
     VerbaLinea line = mmgr_line_over(text, room);
     mmgr_line_put(&line, "row ");

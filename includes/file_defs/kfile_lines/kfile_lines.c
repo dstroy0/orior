@@ -174,9 +174,9 @@ const char *kfile_lines_line(KfileLines *file, KfileLinesWalk *walk, unsigned in
     {
         return NULL;
     }
-    // a line shorter than KFILE_LINE_BYTES, which a size_t counts
+    // a line shorter than KFILE_LINE_BYTES, which an embed_word counts
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->line, .src = walk->window.text + walk->window.start[place],
-               .bytes = (size_t)length);
+               .bytes = (embed_word)length);
     walk->line[length] = '\0';
     return walk->line;
 }
@@ -202,7 +202,7 @@ int kfile_lines_replaced(KfileLines *file, unsigned int from, unsigned int to, c
     unsigned long long size = 0ULL;
     for (unsigned int line = 0u; line < count; line += 1u)
     {
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lines[line], .cap = KFILE_LINE_BYTES);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lines[line], .cap = KFILE_LINE_BYTES);
         if ((length >= KFILE_LINE_BYTES) ||
             (EMBED_CALL(memor.chr, MemoriaCfg, .src = lines[line], .bytes = length, .val = '\n') != NULL))
         {
@@ -220,7 +220,7 @@ int kfile_lines_replaced(KfileLines *file, unsigned int from, unsigned int to, c
     unsigned long long at = 0ULL;
     for (unsigned int line = 0u; line < count; line += 1u)
     {
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lines[line], .cap = KFILE_LINE_BYTES);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lines[line], .cap = KFILE_LINE_BYTES);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text + at, .src = lines[line], .bytes = length);
         text[at + length] = '\n';
         at += (unsigned long long)length + 1ULL;
@@ -284,7 +284,7 @@ int kfile_lines_who_at(KfileLines *file, unsigned int at, Who *who)
 
 // The who line of `who` into `line`, which has room for KFILE_WHO_LINE, `who -` where `has_who` is 0. No read of a who
 // line or of `who -` writes the record of no who, and the call then does not read it
-static void kfile_lines_who_written(const Who *who, int has_who, char *line, size_t room)
+static void kfile_lines_who_written(const Who *who, int has_who, char *line, embed_word room)
 {
     VerbaLinea buffer_line = mmgr_line_over(line, room);
     mmgr_line_put(&buffer_line, "who ");
@@ -418,7 +418,7 @@ int kfile_lines_cut(char *text, unsigned long long size, const char ***lines, un
         ends += 1u;
     }
     const char **const cut = (const char **)platform_cell_cleared(
-        (size_t)ends + 1u, sizeof(char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (embed_word)ends + 1u, sizeof(char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (cut == NULL)
     {
         return 0;
@@ -451,7 +451,7 @@ static void kfile_lines_token(const char *before, const char *lang, const char *
 int kfile_lines_block_lines(KfileLines *file, const char *lang, unsigned int from, unsigned int *first,
                             unsigned int *past)
 {
-    const size_t name = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lang, .cap = KLANG_NAME);
+    const embed_word name = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lang, .cap = KLANG_NAME);
     if ((name == 0u) || (name >= KLANG_NAME))
     {
         return 0;
@@ -502,10 +502,10 @@ typedef struct
 } KfileLinesKept;
 
 // the FNV-1a hash of the `length` bytes at `bytes`, each byte a step of the hash (krep_hash)
-static unsigned long long kfile_lines_hash(const char *bytes, size_t length)
+static unsigned long long kfile_lines_hash(const char *bytes, embed_word length)
 {
     unsigned long long hash = 0xcbf29ce484222325ULL;
-    for (size_t at = 0u; at < length; at += 1u)
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         hash = (hash ^ (unsigned char)bytes[at]) * 0x100000001b3ULL;
     }
@@ -627,7 +627,7 @@ int kfile_lines_written_by(KfileLines *file, unsigned int first, const char *con
             (wanted_has_who == in_force_has_who) && (!wanted_has_who || kfile_lines_who_equal(wanted, in_force));
         if (written && (line >= first) && !same)
         {
-            char *const record = whose + ((size_t)whose_count * KFILE_WHO_LINE);
+            char *const record = whose + ((embed_word)whose_count * KFILE_WHO_LINE);
             kfile_lines_who_written(&wanted, wanted_has_who, record, KFILE_WHO_LINE);
             whose_count += 1u;
             made[made_count] = record;
@@ -649,7 +649,7 @@ int kfile_lines_written_by(KfileLines *file, unsigned int first, const char *con
     return written;
 }
 
-int kfile_line_table_taken(KfileLineTable *table, unsigned int room, size_t bytes)
+int kfile_line_table_taken(KfileLineTable *table, unsigned int room, embed_word bytes)
 {
     kfile_line_table_free(table);
     if ((room == 0u) || (bytes == 0u))
@@ -680,13 +680,14 @@ int kfile_lines_table(KfileLines *file, KfileLineTable *table)
     }
     // the first walk counts the longest line, and the second copies each line into the table
     KfileLinesWalk walk = {0};
-    size_t longest = 0u;
+    embed_word longest = 0u;
     int read = 1;
     for (unsigned int at = 0u; read && (at < file->lines); at += 1u)
     {
         const char *const line = kfile_lines_line(file, &walk, at);
         read = line != NULL;
-        const size_t length = read ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = KFILE_LINE_BYTES) : 0u;
+        const embed_word length =
+            read ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = KFILE_LINE_BYTES) : 0u;
         longest = (length > longest) ? length : longest;
     }
     read = read && kfile_line_table_taken(table, file->lines, longest + 1u);
@@ -709,13 +710,13 @@ int kfile_line_table_add(KfileLineTable *table, const char *text)
     {
         return 0;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = table->bytes);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = table->bytes);
     if (length >= table->bytes)
     {
         return 0;
     }
     char *const record =
-        (char *)table->cell + ((size_t)table->room * sizeof(char *)) + ((size_t)table->lines * table->bytes);
+        (char *)table->cell + ((embed_word)table->room * sizeof(char *)) + ((embed_word)table->lines * table->bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record, .src = text, .bytes = length);
     record[length] = '\0';
     table->line[table->lines] = record;

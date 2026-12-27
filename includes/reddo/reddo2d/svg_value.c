@@ -167,7 +167,7 @@ static unsigned int svg_function_found(const char *name, unsigned int length)
 {
     unsigned int at = 0u;
     while ((at < SVG_FUNCTIONS) &&
-           !((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_functions[at].name, .cap = (size_t)length + 1u) ==
+           !((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_functions[at].name, .cap = (embed_word)length + 1u) ==
               length) &&
              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = s_functions[at].name, .bytes = length) == 0)))
     {
@@ -195,7 +195,7 @@ unsigned int reddo2d_svg_transform(const Reddo2dSvgValueCfg *args)
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = end - at, .byte = '(');
         const char *const close = (open == NULL) ? NULL
                                                  : EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = open,
-                                                              .cap = (size_t)((text + end) - open), .byte = ')');
+                                                              .cap = (embed_word)((text + end) - open), .byte = ')');
         if (close == NULL)
         {
             return REDDO2D_UNKNOWN;
@@ -203,7 +203,7 @@ unsigned int reddo2d_svg_transform(const Reddo2dSvgValueCfg *args)
         // the name ends at its first blank or at the bracket
         const unsigned int name_length =
             (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at,
-                                     .cap = (size_t)(open - (text + at)), .other = " \t\r\n");
+                                     .cap = (embed_word)(open - (text + at)), .other = " \t\r\n");
         const unsigned int function = svg_function_found(text + at, name_length);
         if (function == SVG_FUNCTIONS)
         {
@@ -266,7 +266,7 @@ unsigned int reddo2d_svg_length(const Reddo2dSvgValueCfg *args)
     for (unsigned int unit = 0u; unit < SVG_UNITS; unit += 1u)
     {
         const int named = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_units[unit].unit,
-                                      .cap = (size_t)unit_length + 1u) == unit_length) &&
+                                      .cap = (embed_word)unit_length + 1u) == unit_length) &&
                           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + stop, .other = s_units[unit].unit,
                                       .bytes = unit_length) == 0);
         if (named)

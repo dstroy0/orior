@@ -35,7 +35,7 @@
 #define CHANGE_KEY_ADDS 64u
 
 // the cell of `run` of `room` bytes, and the line `out` over it. 1, or 0 where the pool has no room
-static int change_begun(R2dSkeletonRun *run, size_t room, VerbaLinea *out)
+static int change_begun(R2dSkeletonRun *run, embed_word room, VerbaLinea *out)
 {
     run->cell = g_platform_guard->temporary_buf_alloc(room, run->owner);
     if (run->cell == NULL)
@@ -61,7 +61,7 @@ void r2d_skeleton_change_attachment(const Reddo2dSkeleton *skeleton, void *conte
     const int links = change->type == REDDO2D_ATTACHMENT_LINKEDMESH;
     VerbaLinea out;
     if ((links && (mesh == REDDO2D_NONE)) ||
-        !change_begun(&change->run, (size_t)change->run.length + CHANGE_ATTACHMENT_ADDS, &out))
+        !change_begun(&change->run, (embed_word)change->run.length + CHANGE_ATTACHMENT_ADDS, &out))
     {
         return;
     }
@@ -83,7 +83,7 @@ void r2d_skeleton_change_bones(const Reddo2dSkeleton *skeleton, void *context)
     Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), change->run.owner);
     VerbaLinea out;
     if ((pose != NULL) &&
-        change_begun(&change->run, (size_t)change->run.length + ((size_t)set->count * CHANGE_BONE_ADDS), &out))
+        change_begun(&change->run, (embed_word)change->run.length + ((embed_word)set->count * CHANGE_BONE_ADDS), &out))
     {
         unsigned int changed[REDDO2D_BONES] = {0u};
         pose->skeleton = skeleton;
@@ -129,7 +129,7 @@ void r2d_skeleton_change_order(const Reddo2dSkeleton *skeleton, void *context)
         ordered = constraint_order_moved(order, count, change->moved, change->before);
     }
     VerbaLinea out;
-    if (!ordered || !change_begun(&change->run, change->run.length + ((size_t)count * CHANGE_ORDER_ADDS), &out))
+    if (!ordered || !change_begun(&change->run, change->run.length + ((embed_word)count * CHANGE_ORDER_ADDS), &out))
     {
         return;
     }
@@ -175,7 +175,7 @@ void r2d_skeleton_change_cleaned(const Reddo2dSkeleton *skeleton, void *context)
 // The statements at the sorted lines `lines` of the run, `count` of them, each with its line end, in a temporary cell
 // of its owner. The bytes go into `bytes_out`. NULL where a line does not read or the pool has no cell
 static char *change_lines_taken(const R2dSkeletonRun *run, const unsigned int *lines, unsigned int count,
-                                size_t *bytes_out)
+                                embed_word *bytes_out)
 {
     // the statements grow through the reads, and thus they go onto the movable tier
     PlatformText said;
@@ -188,8 +188,8 @@ static char *change_lines_taken(const R2dSkeletonRun *run, const unsigned int *l
         mmgr_line_ch(&said.line, '\n');
     }
     read = read && (mmgr_line_ok(&said.line) != EMBED_FALSE);
-    // a text under REDDO2D_FILE_BYTES fits a size_t
-    const size_t bytes = read ? (size_t)platform_text_size(&said) : 0u;
+    // a text under REDDO2D_FILE_BYTES fits an embed_word
+    const embed_word bytes = read ? (embed_word)platform_text_size(&said) : 0u;
     char *cell = read ? g_platform_guard->temporary_buf_alloc(bytes + 1u, run->owner) : NULL;
     if ((cell != NULL) && !platform_text_read(&said, 0ULL, cell, bytes))
     {
@@ -207,7 +207,7 @@ static char *change_lines_taken(const R2dSkeletonRun *run, const unsigned int *l
 static void change_lined(R2dSkeletonRun *run, const unsigned int *lines, unsigned int count, const char *key_word,
                          const char *word, int attaches)
 {
-    size_t bytes = 0u;
+    embed_word bytes = 0u;
     char *const cell = change_lines_taken(run, lines, count, &bytes);
     if (cell == NULL)
     {
@@ -217,14 +217,14 @@ static void change_lined(R2dSkeletonRun *run, const unsigned int *lines, unsigne
     platform_text_begun(&out, REDDO2D_FILE_BYTES, platform_owner_place(run->owner), PLATFORM_TIER_MOVABLE);
     PlatformArray *const pieces =
         EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = run, .way = REDDO2D_PIECES_RENAME);
-    size_t from = 0u;
+    embed_word from = 0u;
     int put = 1;
     for (unsigned int at = 0u; put && (at < count); at += 1u)
     {
         // each statement of the cell has its line end
-        const size_t length =
+        const embed_word length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = cell + from, .cap = bytes - from, .other = "\n");
-        Reddo2dSkeletonPiece piece = {.line = lines[at], .out = 1u, .from = (size_t)platform_text_size(&out)};
+        Reddo2dSkeletonPiece piece = {.line = lines[at], .out = 1u, .from = (embed_word)platform_text_size(&out)};
         // a statement is under REDDO2D_FILE_BYTES, and its length fits an unsigned int
         const Reddo2dEditCfg keyed = {.text = cell + from,
                                       .length = (unsigned int)length,
@@ -234,7 +234,7 @@ static void change_lined(R2dSkeletonRun *run, const unsigned int *lines, unsigne
         // the edit of an attachment refuses each other statement before it writes
         put = (attaches && reddo2d_edit.attachment_keyed(&keyed)) || reddo2d_edit.keyed(&keyed);
         mmgr_line_ch(&out.line, '\n');
-        piece.bytes = (size_t)platform_text_size(&out) - piece.from;
+        piece.bytes = (embed_word)platform_text_size(&out) - piece.from;
         put = put && platform_array_appended(pieces, &piece);
         from += length + 1u;
     }
@@ -252,8 +252,8 @@ static void change_noded(const Reddo2dSkeleton *skeleton, R2dSkeletonChangeNodes
                          unsigned int (*line)(const Reddo2dSkeleton *skeleton, unsigned int node), const char *key_word,
                          const char *word)
 {
-    unsigned int *const lines =
-        g_platform_guard->temporary_buf_alloc(((size_t)change->count + 1u) * sizeof(unsigned int), change->run.owner);
+    unsigned int *const lines = g_platform_guard->temporary_buf_alloc(
+        ((embed_word)change->count + 1u) * sizeof(unsigned int), change->run.owner);
     if (lines == NULL)
     {
         return;
@@ -336,7 +336,7 @@ void r2d_skeleton_change_rate(const Reddo2dSkeleton *skeleton, void *context)
     R2dSkeletonChangeRate *const change = (R2dSkeletonChangeRate *)context;
     VerbaLinea out;
     // a number of one digit and its blank become up to ten bytes, and the statement `fps` adds one line
-    if (!change_begun(&change->run, ((size_t)change->run.length * 5u) + 64u, &out))
+    if (!change_begun(&change->run, ((embed_word)change->run.length * 5u) + 64u, &out))
     {
         return;
     }
@@ -376,7 +376,7 @@ void r2d_skeleton_change_block(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned long long breaks = run->total - 1ULL;
     const int open = length != 0ULL;
     (void)mmgr_line_put_n(&out, "\n", open ? 1u : 0u);
-    const size_t opened = out.at;
+    const embed_word opened = out.at;
     unsigned int before = 0u;
     const int made = EMBED_CALL(change->block_made, Reddo2dEditCfg, .skeleton_read = skeleton, .slot = change->slot,
                                 .value_word = change->word, .out = &out, .lines_out = &before);
@@ -411,7 +411,8 @@ void r2d_skeleton_change_images(const Reddo2dSkeleton *skeleton, void *context)
     // the bounds of the tables keep the count under 1024 images
     if ((change->count > REDDO2D_ATTACHMENTS) ||
         !change_begun(&change->run,
-                      (size_t)change->run.length + CHANGE_ATTACHMENT_ADDS + (change->count * CHANGE_IMAGE_ADDS), &out))
+                      (embed_word)change->run.length + CHANGE_ATTACHMENT_ADDS + (change->count * CHANGE_IMAGE_ADDS),
+                      &out))
     {
         return;
     }
@@ -433,7 +434,7 @@ void r2d_skeleton_change_head(const Reddo2dSkeleton *skeleton, void *context)
     (void)skeleton;
     VerbaLinea out;
     // the line of the statement `skeleton` can go with a new statement, and it is no longer than the text
-    if (!change_begun(&change->run, (size_t)change->run.length + CHANGE_HEAD_ADDS, &out))
+    if (!change_begun(&change->run, (embed_word)change->run.length + CHANGE_HEAD_ADDS, &out))
     {
         return;
     }
@@ -442,7 +443,7 @@ void r2d_skeleton_change_head(const Reddo2dSkeleton *skeleton, void *context)
                                 .length = change_length(&change->run), .key_word = change->key_word,
                                 .value_word = change->word, .out = &out, .lines_out = places);
     unsigned int breaks = 0u;
-    for (size_t at = 0u; at < out.at; at += 1u)
+    for (embed_word at = 0u; at < out.at; at += 1u)
     {
         // the jump ends on a line break, or past the end
         at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = out.out + at, .cap = out.at - at, .other = "\n");
@@ -460,7 +461,8 @@ void r2d_skeleton_change_tint(const Reddo2dSkeleton *skeleton, void *context)
     VerbaLinea out;
     if ((change->slot >= skeleton->count.slots) ||
         !change_begun(&change->run,
-                      (size_t)change->run.length + (((size_t)skeleton->count.keys + 1u) * CHANGE_TINT_ADDS), &out))
+                      (embed_word)change->run.length + (((embed_word)skeleton->count.keys + 1u) * CHANGE_TINT_ADDS),
+                      &out))
     {
         return;
     }
@@ -500,7 +502,7 @@ static void change_keyed(const Reddo2dSkeleton *skeleton, R2dSkeletonChangeKeys 
 {
     VerbaLinea out;
     if ((count != change->count) ||
-        !change_begun(&change->run, (size_t)change->run.length + ((size_t)count * CHANGE_KEY_ADDS), &out))
+        !change_begun(&change->run, (embed_word)change->run.length + ((embed_word)count * CHANGE_KEY_ADDS), &out))
     {
         return;
     }

@@ -120,11 +120,11 @@ struct CarrierReads
 struct CarrierPiece
 {
     const char *text;
-    size_t length;
+    embed_word length;
 };
 
 // the `length` bytes of `text` as a name, cut at the room
-static inline void carrier_named(CarrierName *name, const char *text, size_t length)
+static inline void carrier_named(CarrierName *name, const char *text, embed_word length)
 {
     VerbaLinea line = mmgr_line_over(name->text, sizeof(name->text));
     (void)mmgr_line_put_n(&line, text, length);
@@ -142,7 +142,7 @@ static inline int carrier_space(char character)
 // `piece` with the space at either end taken off
 static inline CarrierPiece carrier_trimmed(CarrierPiece piece)
 {
-    const size_t lead =
+    const embed_word lead =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = piece.text, .cap = piece.length, .other = CARRIER_SPACES);
     piece.text += lead;
     piece.length -= lead;
@@ -155,7 +155,7 @@ static inline CarrierPiece carrier_trimmed(CarrierPiece piece)
 
 // The next piece of `text` cut at `separator` from `*at` into `piece`, and `*at` past its separator. 0 where no piece
 // stays: a text that ends at a separator has no empty piece after it
-static inline int carrier_piece_next(CarrierPiece text, char separator, size_t *at, CarrierPiece *piece)
+static inline int carrier_piece_next(CarrierPiece text, char separator, embed_word *at, CarrierPiece *piece)
 {
     if (*at >= text.length)
     {
@@ -165,7 +165,7 @@ static inline int carrier_piece_next(CarrierPiece text, char separator, size_t *
     const char *const found = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text.text[*at],
                                                        .bytes = text.length - *at, .val = (uint8_t)separator);
     // a separator found lies within the text, past `*at`
-    const size_t end = (found != NULL) ? (size_t)(found - text.text) : text.length;
+    const embed_word end = (found != NULL) ? (embed_word)(found - text.text) : text.length;
     piece->text = &text.text[*at];
     piece->length = end - *at;
     *at = end + 1u;
@@ -176,7 +176,7 @@ static inline int carrier_piece_next(CarrierPiece text, char separator, size_t *
 static inline unsigned long long carrier_separators_counted(CarrierPiece text, char separator)
 {
     unsigned long long count = 0ULL;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < text.length)
     {
         // the separator is a char, and the call compares it as a byte
@@ -188,21 +188,21 @@ static inline unsigned long long carrier_separators_counted(CarrierPiece text, c
         }
         count += 1ULL;
         // a separator found lies within the text, past `at`
-        at = (size_t)(found - text.text) + 1u;
+        at = (embed_word)(found - text.text) + 1u;
     }
     return count;
 }
 
 // the place of the first space or tab of `piece`, or its length where it has none
-static inline size_t carrier_space_at(CarrierPiece piece)
+static inline embed_word carrier_space_at(CarrierPiece piece)
 {
     return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = piece.text, .cap = piece.length, .other = " \t");
 }
 
 // `piece` from `at` on
-static inline CarrierPiece carrier_after(CarrierPiece piece, size_t at)
+static inline CarrierPiece carrier_after(CarrierPiece piece, embed_word at)
 {
-    const size_t from = (at < piece.length) ? at : piece.length;
+    const embed_word from = (at < piece.length) ? at : piece.length;
     const CarrierPiece after = {&piece.text[from], piece.length - from};
     return after;
 }
@@ -259,8 +259,8 @@ struct CarrierCharacters
 
 static inline void carrier_characters(CarrierPiece piece, CarrierCharacters *characters)
 {
-    const size_t length = (piece.length < CARRIER_TEXT_MAX) ? piece.length : CARRIER_TEXT_MAX;
-    for (size_t at = 0u; at < length; at += 1u)
+    const embed_word length = (piece.length < CARRIER_TEXT_MAX) ? piece.length : CARRIER_TEXT_MAX;
+    for (embed_word at = 0u; at < length; at += 1u)
     {
         characters->character[at] = (unsigned char)piece.text[at];
     }
@@ -296,7 +296,7 @@ static inline unsigned int carrier_registers(CarrierPiece operand, int whole, Ca
          (count < room) && carrier_search(CARRIER_PATTERN_REGISTER, &characters, from, groups);)
     {
         const RegexpSpan span = whole ? groups[0] : groups[1];
-        carrier_named(&named[count], &operand.text[span.from], (size_t)(span.to - span.from));
+        carrier_named(&named[count], &operand.text[span.from], (embed_word)(span.to - span.from));
         count += 1u;
         // a match takes at least one character, and the next search starts past it
         from = (groups[0].to > groups[0].from) ? groups[0].to : (groups[0].from + 1ULL);
@@ -320,7 +320,7 @@ static inline CarrierLink carrier_link_read(CarrierPiece text)
     CarrierPiece rest = carrier_trimmed(text);
     if ((rest.length != 0u) && (rest.text[0] == '@'))
     {
-        const size_t space = carrier_space_at(rest);
+        const embed_word space = carrier_space_at(rest);
         const CarrierPiece guard = {rest.text, space};
         CarrierName guards[CARRIER_READS_MAX];
         const unsigned int count = carrier_registers(guard, 0, guards, CARRIER_READS_MAX);
@@ -332,16 +332,16 @@ static inline CarrierLink carrier_link_read(CarrierPiece text)
         }
         rest = carrier_trimmed(carrier_after(rest, space));
     }
-    const size_t space = carrier_space_at(rest);
+    const embed_word space = carrier_space_at(rest);
     rest = (space == rest.length) ? carrier_after(rest, rest.length) : carrier_after(rest, space);
-    for (size_t at = 0u; at < rest.length; at += 1u)
+    for (embed_word at = 0u; at < rest.length; at += 1u)
     {
         if (rest.text[at] == ';')
         {
             rest.length = at;
         }
     }
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece operand;
     for (unsigned int place = 0u; carrier_piece_next(rest, ',', &cut, &operand); place += 1u)
     {
@@ -353,12 +353,12 @@ static inline CarrierLink carrier_link_read(CarrierPiece text)
         {
             link.loads = 1;
             carrier_named(&link.address_register, &operand.text[groups[1].from],
-                          (size_t)(groups[1].to - groups[1].from));
+                          (embed_word)(groups[1].to - groups[1].from));
             link.offset = 0ULL;
             if (groups[4].set)
             {
                 CarrierName offset;
-                carrier_named(&offset, &operand.text[groups[4].from], (size_t)(groups[4].to - groups[4].from));
+                carrier_named(&offset, &operand.text[groups[4].from], (embed_word)(groups[4].to - groups[4].from));
                 // an offset written 0x... reads as hex, and one written bare as decimal
                 const int hex = (offset.text[0] == '0') && ((offset.text[1] == 'x') || (offset.text[1] == 'X'));
                 link.offset = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = hex ? &offset.text[2] : offset.text,
@@ -430,7 +430,7 @@ static inline int carrier_read(CarrierPiece text, CarrierLinks *links, long *cas
 {
     *cases_defined = -2;
     unsigned long long lines = 0ULL;
-    size_t at = 0u;
+    embed_word at = 0u;
     CarrierPiece line;
     while (carrier_piece_next(text, '\n', &at, &line))
     {
@@ -531,7 +531,7 @@ static inline long carrier_form_delta(const CarrierLinks *links, long cases_defi
     form_written.count = 0u;
     long max = -1;
     long line_at = at;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece form_line;
     while (carrier_piece_next(form_text, ';', &cut, &form_line))
     {
@@ -591,7 +591,7 @@ static inline void carrier_form_reads(const CarrierLinks *links, long cases_defi
     CarrierWritten form_written;
     form_written.count = 0u;
     long line_at = at;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece form_line;
     while (carrier_piece_next(form_text, ';', &cut, &form_line))
     {
@@ -637,7 +637,7 @@ static inline void carrier_form_reads(const CarrierLinks *links, long cases_defi
 // it
 static inline void carrier_literals(CarrierPiece form_text, CarrierNumbers *literals)
 {
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece form_line;
     while (carrier_piece_next(form_text, ';', &cut, &form_line))
     {
@@ -646,10 +646,10 @@ static inline void carrier_literals(CarrierPiece form_text, CarrierNumbers *lite
         {
             rest = carrier_trimmed(carrier_after(rest, carrier_space_at(rest) + 1u));
         }
-        const size_t space = carrier_space_at(rest);
+        const embed_word space = carrier_space_at(rest);
         const CarrierPiece operands =
             (space == rest.length) ? carrier_after(rest, rest.length) : carrier_after(rest, space);
-        size_t at = 0u;
+        embed_word at = 0u;
         CarrierPiece operand;
         while (carrier_piece_next(operands, ',', &at, &operand))
         {
@@ -662,7 +662,7 @@ static inline void carrier_literals(CarrierPiece form_text, CarrierNumbers *lite
             if ((regexp != NULL) && regexp_match_into(&match) && (groups[0].to == characters.length))
             {
                 CarrierName number;
-                carrier_named(&number, &operand.text[groups[1].from], (size_t)(groups[1].to - groups[1].from));
+                carrier_named(&number, &operand.text[groups[1].from], (embed_word)(groups[1].to - groups[1].from));
                 const int hex = (number.text[0] == '0') && ((number.text[1] == 'x') || (number.text[1] == 'X'));
                 carrier_number_added(literals, EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
                                                           .src = hex ? &number.text[2] : number.text, .end = NULL,
@@ -678,7 +678,7 @@ static inline void carrier_literals(CarrierPiece form_text, CarrierNumbers *lite
 static inline void carrier_form_product(CarrierPiece form_text, int *wide, CarrierName *product)
 {
     CarrierPiece last = {form_text.text, 0u};
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece form_line;
     while (carrier_piece_next(form_text, ';', &cut, &form_line))
     {
@@ -686,20 +686,20 @@ static inline void carrier_form_product(CarrierPiece form_text, int *wide, Carri
     }
     if ((last.length != 0u) && (last.text[0] == '@'))
     {
-        const size_t space = carrier_space_at(last);
+        const embed_word space = carrier_space_at(last);
         last = (space == last.length) ? carrier_after(last, last.length) : carrier_trimmed(carrier_after(last, space));
     }
-    const size_t space = carrier_space_at(last);
+    const embed_word space = carrier_space_at(last);
     const CarrierPiece operation = {last.text, space};
     const CarrierPiece operands =
         (space == last.length) ? carrier_after(last, last.length) : carrier_after(last, space);
-    size_t at = 0u;
+    embed_word at = 0u;
     CarrierPiece first_operand = {operands.text, 0u};
     const int has_operand = carrier_piece_next(operands, ',', &at, &first_operand);
     CarrierName first[CARRIER_READS_MAX];
     const unsigned int count = has_operand ? carrier_registers(first_operand, 1, first, CARRIER_READS_MAX) : 0u;
     int sixty_four = 0;
-    for (size_t place = 0u; (place + 3u) <= operation.length; place += 1u)
+    for (embed_word place = 0u; (place + 3u) <= operation.length; place += 1u)
     {
         sixty_four |=
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &operation.text[place], .other = ".64", .bytes = 3u) == 0) ? 1
@@ -710,7 +710,7 @@ static inline void carrier_form_product(CarrierPiece form_text, int *wide, Carri
     }
     *wide = sixty_four;
     int bracket = 0;
-    for (size_t place = 0u; place < first_operand.length; place += 1u)
+    for (embed_word place = 0u; place < first_operand.length; place += 1u)
     {
         bracket |= (first_operand.text[place] == '[') ? 1 : 0;
     }
@@ -729,7 +729,7 @@ static inline int carrier_form_carries(const CarrierLinks *links, long cases_def
     CarrierWritten form_written;
     form_written.count = 0u;
     long line_at = at;
-    size_t cut = 0u;
+    embed_word cut = 0u;
     CarrierPiece form_line;
     while (carrier_piece_next(form_text, ';', &cut, &form_line))
     {

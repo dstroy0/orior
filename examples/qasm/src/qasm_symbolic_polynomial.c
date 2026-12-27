@@ -8,7 +8,7 @@
 
 int qasm_symbolic_text_put(QasmText *builder, const char *piece)
 {
-    const size_t count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = piece, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = piece, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     if ((builder->fits != 0) && (count < (builder->capacity - builder->length)))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &builder->text[builder->length], .src = piece, .bytes = count);
@@ -72,11 +72,11 @@ long qasm_polynomial_alloc(long long low, unsigned long long count, QasmPolynomi
     {
         return 0L;
     }
-    // The count is within the exponent bound, below 2^31. It fits in a size_t. The coefficients last past this call
-    // with the polynomial, until the caller gives it back. No call below the caller holds that life: the persistent
-    // tier
+    // The count is within the exponent bound, below 2^31. It fits in an embed_word. The coefficients last past this
+    // call with the polynomial, until the caller gives it back. No call below the caller holds that life: the
+    // persistent tier
     QasmNumber *const coefficients = (QasmNumber *)platform_cell_taken(
-        (size_t)count * sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        (embed_word)count * sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (QASM_CHECK(coefficients != NULL, polynomial, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
@@ -113,9 +113,9 @@ void qasm_polynomial_trim(QasmPolynomial *polynomial)
     const unsigned int length = (last - first) + 1u;
     if (first > 0u)
     {
-        // an unsigned int count widens to size_t exactly
+        // an unsigned int count widens to embed_word exactly
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &polynomial->coefficients[0],
-                   .src = &polynomial->coefficients[first], .bytes = (size_t)length * sizeof(QasmNumber));
+                   .src = &polynomial->coefficients[first], .bytes = (embed_word)length * sizeof(QasmNumber));
     }
     // first is below the count, and low + first stays within the exponent bound the allocation checked
     polynomial->low += (int)first;
@@ -158,13 +158,13 @@ long qasm_polynomial_add(const QasmPolynomial *left, const QasmPolynomial *right
     for (unsigned int index = 0u; (status == 0L) && (index < left->count); index += 1u)
     {
         // the offset is the difference of two exponents, low the smaller. It is non-negative and below the count
-        QasmNumber *const at = &sum->coefficients[(size_t)((left->low - low) + index)];
+        QasmNumber *const at = &sum->coefficients[(embed_word)((left->low - low) + index)];
         status = qasm_number_add(at, &left->coefficients[index], at, error);
     }
     for (unsigned int index = 0u; (status == 0L) && (index < right->count); index += 1u)
     {
         // as above
-        QasmNumber *const at = &sum->coefficients[(size_t)((right->low - low) + index)];
+        QasmNumber *const at = &sum->coefficients[(embed_word)((right->low - low) + index)];
         status = qasm_number_add(at, &right->coefficients[index], at, error);
     }
     if (status == 0L)
@@ -199,8 +199,8 @@ long qasm_polynomial_multiply(const QasmPolynomial *left, const QasmPolynomial *
         for (unsigned int inner = 0u; (status == 0L) && (inner < right->count); inner += 1u)
         {
             QasmNumber term;
-            // outer widens to size_t exactly. The sum of the two indices cannot wrap an unsigned int
-            QasmNumber *const at = &product->coefficients[(size_t)outer + inner];
+            // outer widens to embed_word exactly. The sum of the two indices cannot wrap an unsigned int
+            QasmNumber *const at = &product->coefficients[(embed_word)outer + inner];
             status = qasm_number_multiply(&left->coefficients[outer], &right->coefficients[inner], &term, error);
             status = (status == 0L) ? qasm_number_add(at, &term, at, error) : status;
         }
@@ -251,8 +251,8 @@ long qasm_polynomial_divide(const QasmPolynomial *numerator, const QasmPolynomia
     status = (status == 0L) ? qasm_polynomial_alloc(0, quotient_count, quotient, error) : status;
     for (unsigned int index = 0u; (status == 0L) && (index < numerator->count); index += 1u)
     {
-        // the numerator's lowest power is non-negative, bounded above. It re-signs to size_t exactly
-        remainder->coefficients[(size_t)numerator->low + index] = numerator->coefficients[index];
+        // the numerator's lowest power is non-negative, bounded above. It re-signs to embed_word exactly
+        remainder->coefficients[(embed_word)numerator->low + index] = numerator->coefficients[index];
     }
     QasmNumber leading_inverse;
     status = (status == 0L) ? qasm_number_invert(&divisor->coefficients[divisor->count - 1u], &leading_inverse, error)
@@ -260,12 +260,12 @@ long qasm_polynomial_divide(const QasmPolynomial *numerator, const QasmPolynomia
     for (long long degree = numerator_degree; (status == 0L) && (degree >= divisor_degree); degree -= 1LL)
     {
         // a degree here is between the divisor's and the numerator's, both within the remainder's count
-        const size_t at = (size_t)degree;
+        const embed_word at = (embed_word)degree;
         if (!qasm_number_is_zero(&remainder->coefficients[at]))
         {
             QasmNumber coefficient;
             // the loop maintains the degree at or above the divisor's. The shift is non-negative
-            const size_t shift = (size_t)(degree - divisor_degree);
+            const embed_word shift = (embed_word)(degree - divisor_degree);
             status = qasm_number_multiply(&remainder->coefficients[at], &leading_inverse, &coefficient, error);
             status = (status == 0L) ? qasm_number_add(&quotient->coefficients[shift], &coefficient,
                                                       &quotient->coefficients[shift], error)
@@ -273,8 +273,8 @@ long qasm_polynomial_divide(const QasmPolynomial *numerator, const QasmPolynomia
             for (unsigned int index = 0u; (status == 0L) && (index < divisor->count); index += 1u)
             {
                 QasmNumber term;
-                // the divisor's lowest power is non-negative, bounded above. It re-signs to size_t exactly
-                QasmNumber *const target = &remainder->coefficients[(size_t)divisor->low + index + shift];
+                // the divisor's lowest power is non-negative, bounded above. It re-signs to embed_word exactly
+                QasmNumber *const target = &remainder->coefficients[(embed_word)divisor->low + index + shift];
                 status = qasm_number_multiply(&coefficient, &divisor->coefficients[index], &term, error);
                 status = (status == 0L) ? qasm_number_subtract(target, &term, target, error) : status;
             }

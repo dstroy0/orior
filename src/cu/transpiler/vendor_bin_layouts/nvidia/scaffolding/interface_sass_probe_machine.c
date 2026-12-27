@@ -46,7 +46,7 @@ void sass_machine_listing(SassMachine *machine, const SassListing *listing)
 static int sass_operation_root_same(const char *one, const char *other)
 {
     // the two names up to their points, alike in length and in every byte
-    const size_t length =
+    const embed_word length =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = one, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
     return (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = other, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = ".") == length) &&
@@ -322,7 +322,8 @@ static int sass_form_fields(SassForm *form, const char *architecture, const char
 // refusal with three definitions, and a form stored under any of them is a false branch
 static int sass_operation_named(const char *operation)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     return (length != 0u) && (operation[length - 1u] != '.') &&
            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "INVALID", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL) &&

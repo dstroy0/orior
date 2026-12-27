@@ -107,7 +107,7 @@ struct CycleRecord
 #define CYCLE_PROGRAM_CHECKINS_PER_WDT 4ULL
 
 // the stack a launch grew past `before` given back (cycle_launch.cu)
-int cycle_stack_return(size_t before, const void *evacaddr, EngineError *error);
+int cycle_stack_return(embed_word before, const void *evacaddr, EngineError *error);
 
 // 1 where the environment names `name` as 1, and the microseconds it names, else `otherwise`
 // (cycle_compile_toolchain.cu)

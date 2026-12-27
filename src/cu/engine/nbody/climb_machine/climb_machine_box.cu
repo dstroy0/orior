@@ -33,13 +33,13 @@ static int machine_box_piece_order(const void *left, const void *right)
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
-static int machine_box_merge(ClimbMachine *machine, const unsigned int *cell_raw, size_t cell_count)
+static int machine_box_merge(ClimbMachine *machine, const unsigned int *cell_raw, embed_word cell_count)
 {
-    size_t merged = 0u;
-    size_t widest = 0u;
-    for (size_t cell = 0u; cell < cell_count; cell += 1u)
+    embed_word merged = 0u;
+    embed_word widest = 0u;
+    for (embed_word cell = 0u; cell < cell_count; cell += 1u)
     {
-        const size_t size = (size_t)(machine->box_entry_first[cell + 1u] - machine->box_entry_first[cell]);
+        const embed_word size = (embed_word)(machine->box_entry_first[cell + 1u] - machine->box_entry_first[cell]);
         widest = (size > widest) ? size : widest;
     }
     MachineBoxPiece *const pieces = (MachineBoxPiece *)platform_cell_taken(
@@ -49,7 +49,7 @@ static int machine_box_merge(ClimbMachine *machine, const unsigned int *cell_raw
         return 0;
     }
     unsigned int from = 0u;
-    for (size_t cell = 0u; cell < cell_count; cell += 1u)
+    for (embed_word cell = 0u; cell < cell_count; cell += 1u)
     {
         const unsigned int end = machine->box_entry_first[cell + 1u];
         machine->box_entry_first[cell] = (unsigned int)merged;
@@ -64,7 +64,7 @@ static int machine_box_merge(ClimbMachine *machine, const unsigned int *cell_raw
             from = end;
             continue;
         }
-        size_t piece_count = 0u;
+        embed_word piece_count = 0u;
         unsigned int outside = 0u;
         for (unsigned int entry = from; entry < end; entry += 1u)
         {
@@ -83,7 +83,7 @@ static int machine_box_merge(ClimbMachine *machine, const unsigned int *cell_raw
                              .scratch = sort_room, .count = piece_count, .order = machine_box_piece_order);
             platform_cell_released(sort_room, platform_place_g_program_owner);
         }
-        for (size_t piece = 0u; piece < piece_count; piece += 1u)
+        for (embed_word piece = 0u; piece < piece_count; piece += 1u)
         {
             const int same = (piece != 0u) && (pieces[piece].target == pieces[piece - 1u].target);
             machine->box_target[merged - (same ? 1u : 0u)] = pieces[piece].target;
@@ -123,9 +123,9 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
         }
         boxed += pending_pair.earlier_leaves;
     }
-    const size_t capacity = (size_t)boxed + 1u;
+    const embed_word capacity = (embed_word)boxed + 1u;
     const unsigned long long cells = (unsigned long long)boxed * CLIMB_MACHINE_BOX_CELLS;
-    const size_t cell_count = (cells <= 0x7FFFFFFFULL) ? (size_t)cells : 0u;
+    const embed_word cell_count = (cells <= 0x7FFFFFFFULL) ? (embed_word)cells : 0u;
     // the machine keeps the boxes until the next box or its close, across calls: the persistent tier
     machine->box_earlier = (unsigned int *)platform_cell_taken(
         capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
@@ -260,7 +260,7 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
          tessera_job_crossed_out(cell_total, device_cell_total, counted_bytes) &&
          tessera_job_crossed_out(cell_raw, device_cell_raw, counted_bytes);
     unsigned long long entries = 0ULL;
-    for (size_t cell = 0u; ok && (cell < cell_count); cell += 1u)
+    for (embed_word cell = 0u; ok && (cell < cell_count); cell += 1u)
     {
         const unsigned int here = machine->box_entry_first[cell];
         machine->box_entry_first[cell] = (unsigned int)entries;
@@ -271,16 +271,16 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     {
         machine->box_entry_first[cell_count] = (unsigned int)entries;
     }
-    const size_t entry_count = ok ? (size_t)entries : 0u;
+    const embed_word entry_count = ok ? (embed_word)entries : 0u;
     // the machine keeps the entries of the boxes until the next box or its close, across calls: the persistent tier
-    machine->box_target = ok ? (unsigned int *)platform_cell_taken((entry_count + 1u) * sizeof(unsigned int),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_PERSISTENT)
-                             : NULL;
-    machine->box_count = ok ? (unsigned int *)platform_cell_taken((entry_count + 1u) * sizeof(unsigned int),
-                                                                  platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_PERSISTENT)
-                            : NULL;
+    machine->box_target =
+        ok ? (unsigned int *)platform_cell_taken((entry_count + 1u) * sizeof(unsigned int),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+           : NULL;
+    machine->box_count =
+        ok ? (unsigned int *)platform_cell_taken((entry_count + 1u) * sizeof(unsigned int),
+                                                 platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+           : NULL;
     const unsigned long long entry_words = ((unsigned long long)entry_count + 1ULL) * sizeof(unsigned int);
     void *target_cell = NULL;
     void *count_cell = NULL;
