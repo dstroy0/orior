@@ -184,7 +184,8 @@ static void setup_checked(void)
     const unsigned int length = body_read(s_head, s_body, whole);
     unsigned int given = 0u;
     const PiecesLines asked = {.text = whole, .length = length, .given = &given};
-    VerbaLinea out = mmgr_line_over(change, sizeof(change));
+    VerbaLinea out;
+    pieces_out_begun(&out, change, sizeof(change));
     VerbaLinea all = mmgr_line_over(text, sizeof(text));
     unsigned int line = 0u;
     unsigned int places[2] = {0u, 0u};

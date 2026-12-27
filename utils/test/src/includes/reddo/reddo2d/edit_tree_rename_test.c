@@ -155,7 +155,8 @@ static int renamed(const unsigned int *nodes, const char *const *names, unsigned
     static PlatformArray s_own;
     unsigned int given = 0u;
     const PiecesLines lines = {.text = s_text, .length = s_length, .given = &given};
-    VerbaLinea own = mmgr_line_over(s_asked, sizeof(s_asked));
+    VerbaLinea own;
+    pieces_out_begun(&own, s_asked, sizeof(s_asked));
     platform_array_begun(&s_own, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
                          PLATFORM_TIER_MOVABLE);
     cli_check(EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
@@ -297,7 +298,8 @@ static void long_checked(void)
     const char *const name = "tail";
     unsigned int places[2] = {0u, 0u};
     char change[256];
-    VerbaLinea out = mmgr_line_over(change, sizeof(change));
+    VerbaLinea out;
+    pieces_out_begun(&out, change, sizeof(change));
     PlatformArray *const pieces = pieces_begun();
     cli_check(ready &&
                   EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = &skeleton,

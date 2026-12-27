@@ -594,7 +594,7 @@ static void tree_opened(TreeDelete *tree, unsigned int at, unsigned int line, un
     args->places_out[1] = (to < args->length) ? next : 0u;
     tree->begun = 1;
     tree->put = to;
-    tree->piece = (Reddo2dSkeletonPiece){.line = line, .out = next - line, .from = args->out->at};
+    tree->piece = (Reddo2dSkeletonPiece){.line = line, .out = next - line, .from = statement_put_bytes(args->out)};
 }
 
 // 1 where the word `word` names a bone or a constraint that goes

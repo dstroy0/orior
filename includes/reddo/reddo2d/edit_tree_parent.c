@@ -230,7 +230,8 @@ int reddo2d_edit_tree_ordered(const Reddo2dEditTreeCfg *args)
     int ordered = (first != 0u) && tree_spans_read(&names->edit, &spans);
     if (ordered)
     {
-        Reddo2dSkeletonPiece piece = {.line = first, .out = (span.last - first) + 1u, .from = args->out->at};
+        Reddo2dSkeletonPiece piece = {
+            .line = first, .out = (span.last - first) + 1u, .from = statement_put_bytes(args->out)};
         parent_lines_ordered(args, spans.text, span, waits);
         g_platform_guard->buf_release(spans.text, args->owner);
         args->places_out[0] = first;

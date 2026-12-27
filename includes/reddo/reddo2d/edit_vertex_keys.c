@@ -263,9 +263,9 @@ static int carry_walked(const Reddo2dEditCfg *args, const EditKeysRun *run, cons
             number += 1u;
         }
         edit_text_put(args, (spans == NULL) ? put : at, at);
-        Reddo2dSkeletonPiece piece = {.line = change.line, .from = args->out->at};
+        Reddo2dSkeletonPiece piece = {.line = change.line, .from = statement_put_bytes(args->out)};
         at = carry_change_put(&own, run, change, at, &piece.out, &gone);
-        piece.bytes = args->out->at - piece.from;
+        piece.bytes = statement_put_bytes(args->out) - piece.from;
         fits = fits && ((args->pieces_out == NULL) || platform_array_appended(args->pieces_out, &piece));
         put = at;
         number += piece.out;

@@ -3,9 +3,11 @@
 // skeleton_run_test.c: the check of a change of the text of a skeleton as one run, and of the read of the skeleton,
 // with no editor
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_run.h"
 #include "../cli/cli_check.h"
+#include "skeleton_lines_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -122,12 +124,73 @@ static void splices_checked(void)
               "a run goes to the end of the text");
 }
 
+// the bones under the arm of the long skeleton, and the bytes of its text
+#define LONG_BONES 100u
+#define LONG_TEXT 8192u
+
+// the long skeleton into `text` with the name `arm` of its arm. The names and the keys of the hands go on from the arm
+static void long_made(char *text, const char *arm)
+{
+    VerbaLinea out = mmgr_line_over(text, LONG_TEXT);
+    mmgr_line_put(&out, "skeleton l\nbone root\nbone root.");
+    mmgr_line_put(&out, arm);
+    for (unsigned int at = 0u; at < LONG_BONES; at += 1u)
+    {
+        mmgr_line_put(&out, "\nbone root.");
+        mmgr_line_put(&out, arm);
+        mmgr_line_put(&out, ".hand");
+        mmgr_line_decimal(&out, at, 3u);
+        mmgr_line_put(&out, ((at % 3u) == 0u) ? " x 1\nevent step" : " x 2");
+        mmgr_line_decimal(&out, at, 3u);
+    }
+    mmgr_line_ch(&out, '\n');
+    (void)mmgr_line_finish(&out);
+}
+
+// Rename of the arm of the skeleton of the text at `context`: the new text goes there
+static void long_renamed(const Reddo2dSkeleton *skeleton, void *context)
+{
+    char *const text = (char *)context;
+    static char s_put[LONG_TEXT];
+    static const char *const s_names[1] = {"wing"};
+    const unsigned int nodes[1] = {REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 1u)};
+    R2dSkeletonRun run = {.key = text, .lines = text_lines, .owner = g_view_owner};
+    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    if (EMBED_CALL(r2d_skeleton_run.renamed, R2dSkeletonRunCfg, .run = &run, .skeleton_read = skeleton,
+                   .nodes_read = nodes, .names_read = s_names, .nodes = 1u))
+    {
+        lines_pieces_put(&run, text, &out);
+        (void)mmgr_line_finish(&out);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = text, .src = s_put, .cap = LONG_TEXT);
+    }
+    EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &run);
+    if (run.cell != NULL)
+    {
+        g_platform_guard->buf_release(run.cell, g_view_owner);
+    }
+}
+
+// a run whose lines take more bytes than the line of a text that grows holds before its flush
+static void long_checked(void)
+{
+    static char s_long[LONG_TEXT];
+    static char s_wanted[LONG_TEXT];
+    long_made(s_long, "arm");
+    long_made(s_wanted, "wing");
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_long, .cap = LONG_TEXT);
+    const int read = EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_long, .length = length,
+                                .use = long_renamed, .context = s_long, .owner = g_view_owner);
+    cli_check(read && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_long, .other = s_wanted, .cap = LONG_TEXT),
+              "a rename of many lines gives each of them its new name");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
     (void)pool_made(1u << 26u);
     reads_checked();
+    long_checked();
     ends_checked();
     runs_checked();
     splices_checked();

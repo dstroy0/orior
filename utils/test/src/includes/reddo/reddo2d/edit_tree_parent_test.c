@@ -160,7 +160,8 @@ static int stepped(const ParentStep *step, const char *const *names, unsigned in
     }
     EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose);
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
-    VerbaLinea out = mmgr_line_over(s_change, sizeof(s_change));
+    VerbaLinea out;
+    pieces_out_begun(&out, s_change, sizeof(s_change));
     VerbaLinea whole = mmgr_line_over(made, CHECK_TEXT);
     PlatformArray *const pieces = pieces_begun();
     if (!EMBED_CALL(step->edit, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton, .poses = &s_pose,
@@ -328,7 +329,8 @@ static void long_checked(void)
     unsigned int places[2] = {0u, 0u};
     char chain[1][REDDO2D_CHAIN_BYTES];
     char change[256];
-    VerbaLinea out = mmgr_line_over(change, sizeof(change));
+    VerbaLinea out;
+    pieces_out_begun(&out, change, sizeof(change));
     PlatformArray *const pieces = pieces_begun();
     cli_check(ready &&
                   EMBED_CALL(reddo2d_edit_tree.parented, Reddo2dEditTreeCfg, .skeleton_read = &skeleton,

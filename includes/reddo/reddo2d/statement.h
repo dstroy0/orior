@@ -93,6 +93,12 @@ unsigned int statement_words_split(const char *text, unsigned int length, Statem
 int statement_word_is(StatementWord word, const char *other);
 // whether the first word of the line `line` is the terminated `word`
 int statement_begins(StatementLine line, const char *word);
+// The bytes that `out` took from its first write on. A line of a text that grows passes its bytes on, and its `at` then
+// counts from 0 again. Thus a place in that text comes from here
+EMBED_INLINE size_t statement_put_bytes(const VerbaLinea *out)
+{
+    return out->flushed + out->at;
+}
 // The name `name` onto `out`, in double quotes where it is empty or a blank or a comma would split it
 void statement_name_put(VerbaLinea *out, const char *name);
 // The word read as a number into `value`: REDDO2D_READ, or REDDO2D_NUMBER

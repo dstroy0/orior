@@ -126,9 +126,9 @@ static int sequence_walked(const Reddo2dEditCfg *args, const unsigned int *lines
         {
             // the change starts at the first of the lines
             edit_text_put(&text, (passed == 0u) ? at : put, at);
-            Reddo2dSkeletonPiece piece = {.line = number, .out = 1u, .from = args->out->at};
+            Reddo2dSkeletonPiece piece = {.line = number, .out = 1u, .from = statement_put_bytes(args->out)};
             fits = (number != own) || sequence_statement_put(args, &line);
-            piece.bytes = args->out->at - piece.from;
+            piece.bytes = statement_put_bytes(args->out) - piece.from;
             fits = fits && ((args->pieces_out == NULL) || platform_array_appended(args->pieces_out, &piece));
             args->places_out[1] = ((spans != NULL) || (next < args->length)) ? (number + 1u) : 0u;
             put = next;

@@ -67,7 +67,8 @@ int program_main(int word_count, char **words)
     unsigned int line = 0u;
     unsigned int places[2] = {0u, 0u};
     const PiecesLines lines = {.text = s_rack, .length = length, .given = &given};
-    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    VerbaLinea out;
+    pieces_out_begun(&out, s_put, sizeof(s_put));
     VerbaLinea all = mmgr_line_over(s_made, sizeof(s_made));
     PlatformArray *const pieces = pieces_begun();
     Reddo2dEditCfg edit = {.poses = s_poses,

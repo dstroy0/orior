@@ -481,7 +481,8 @@ int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args)
     for (unsigned int at = 0u; written && (at < spans.count); at += 1u)
     {
         const TreeSpan span = spans.span[at];
-        Reddo2dSkeletonPiece piece = {.line = span.line, .out = (span.last - span.line) + 1u, .from = args->out->at};
+        Reddo2dSkeletonPiece piece = {
+            .line = span.line, .out = (span.last - span.line) + 1u, .from = statement_put_bytes(args->out)};
         Reddo2dEditCfg own = *args;
         own.text = spans.text + span.at;
         own.length = span.end - span.at;
@@ -490,7 +491,7 @@ int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args)
         written = (bone != REDDO2D_NONE)
                       ? edit_walk_statement(&own, &walk, &args->poses[1].bones[bone].local, args->changed_read[bone])
                       : compensate_attachment(&own, attachment);
-        piece.bytes = args->out->at - piece.from;
+        piece.bytes = statement_put_bytes(args->out) - piece.from;
         written = written && platform_array_appended(args->pieces_out, &piece);
     }
     if (written)

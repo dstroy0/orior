@@ -151,7 +151,8 @@ static int boned(const char *text, size_t length, const char *parent, const char
     unsigned int line = 0u;
     unsigned int given = 0u;
     PiecesLines lines = {.text = text, .length = length, .given = &given};
-    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    VerbaLinea out;
+    pieces_out_begun(&out, s_put, sizeof(s_put));
     PlatformArray *pieces = pieces_begun();
     // a text of the check is a few hundred bytes
     if (!text_read(text, (unsigned int)length) ||
@@ -166,7 +167,7 @@ static int boned(const char *text, size_t length, const char *parent, const char
     lines.text = s_named;
     lines.length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_named, .cap = sizeof(s_named));
     given = 0u;
-    out = mmgr_line_over(s_put, sizeof(s_put));
+    pieces_out_begun(&out, s_put, sizeof(s_put));
     pieces = pieces_begun();
     if (!text_read(s_named, (unsigned int)lines.length) ||
         !EMBED_CALL(reddo2d_edit_bone.named, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .bone = place_of(parent),

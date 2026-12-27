@@ -33,7 +33,7 @@ TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args)
 
 int tree_piece_ended(const Reddo2dEditTreeCfg *args, Reddo2dSkeletonPiece *piece)
 {
-    piece->bytes = args->out->at - piece->from;
+    piece->bytes = statement_put_bytes(args->out) - piece->from;
     return (args->pieces_out == NULL) || platform_array_appended(args->pieces_out, piece);
 }
 
@@ -54,7 +54,9 @@ void tree_names_opened(TreeNames *names, unsigned int at, unsigned int line, uns
     names->begun = 1;
     names->put = to;
     names->piece =
-        names->copies ? names->piece : (Reddo2dSkeletonPiece){.line = line, .out = next - line, .from = args->out->at};
+        names->copies
+            ? names->piece
+            : (Reddo2dSkeletonPiece){.line = line, .out = next - line, .from = statement_put_bytes(args->out)};
 }
 
 int tree_names_same(const char *one, const char *other)

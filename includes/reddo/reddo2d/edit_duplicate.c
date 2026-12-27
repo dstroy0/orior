@@ -161,7 +161,7 @@ static int duplicate_named(DuplicateWalk *walk)
 static void duplicate_piece_ended(DuplicateWalk *walk)
 {
     const Reddo2dEditCfg *const args = walk->args;
-    walk->piece.bytes = args->out->at - walk->piece.from;
+    walk->piece.bytes = statement_put_bytes(args->out) - walk->piece.from;
     walk->fits = walk->fits && ((args->pieces_out == NULL) || platform_array_appended(args->pieces_out, &walk->piece));
 }
 
@@ -184,7 +184,7 @@ static void duplicate_opened(DuplicateWalk *walk, unsigned int at, unsigned int 
     args->places_out[1] = ((args->lines != NULL) || (to < args->length)) ? next : 0u;
     walk->begun = 1;
     walk->put = to;
-    walk->piece = (Reddo2dSkeletonPiece){.line = line, .out = next - line, .from = args->out->at};
+    walk->piece = (Reddo2dSkeletonPiece){.line = line, .out = next - line, .from = statement_put_bytes(args->out)};
 }
 
 // The statement `line` of the attachment `attachment` for the new skin, from its `count` words at `words`. 1, or 0

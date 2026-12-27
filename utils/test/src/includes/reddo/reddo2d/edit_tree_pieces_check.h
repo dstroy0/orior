@@ -20,6 +20,36 @@
 #define LONG_KEYS 400u
 #define LONG_TEXT 32768u
 
+// the bytes that the line of an edit holds before each flush
+#define PIECES_STAGE 64u
+
+// the bytes of the text of the line on show after its stage
+static size_t s_out_left;
+
+// The flush of the line at `context`, which goes on in the next bytes of its text. 1, or 0 where the text is full
+static int pieces_out_passed(void *context, const char *bytes, size_t size)
+{
+    (void)bytes;
+    VerbaLinea *const line = (VerbaLinea *)context;
+    const size_t freed = line->capacity - size;
+    const size_t more = (s_out_left < size) ? s_out_left : size;
+    line->out += size;
+    line->capacity = freed + more;
+    s_out_left -= more;
+    return line->capacity > 1u;
+}
+
+// The line `out` over the `room` bytes at `text`, which passes its bytes on as the line of a text that grows does. An
+// edit that takes `at` of its line for a place in the text gives other pieces here. One line goes on at a time
+static inline void pieces_out_begun(VerbaLinea *out, char *text, size_t room)
+{
+    const size_t stage = (room < PIECES_STAGE) ? room : PIECES_STAGE;
+    *out = mmgr_line_over(text, stage);
+    out->flush = pieces_out_passed;
+    out->context = out;
+    s_out_left = room - stage;
+}
+
 // the pieces of the edit on show, begun with none
 static PlatformArray *pieces_begun(void)
 {
@@ -220,7 +250,8 @@ static inline void pieces_carried_by(int (*edit)(const Reddo2dEditCfg *args), co
     unsigned int given = 0u;
     const PiecesLines lines = {.text = args->text, .length = args->length, .given = &given};
     VerbaLinea whole = mmgr_line_over(s_whole, sizeof(s_whole));
-    VerbaLinea asked = mmgr_line_over(s_asked, sizeof(s_asked));
+    VerbaLinea asked;
+    pieces_out_begun(&asked, s_asked, sizeof(s_asked));
     PlatformArray *const pieces = pieces_begun();
     platform_array_begun(&s_own, sizeof(Reddo2dSkeletonPiece), platform_owner_place(g_view_owner),
                          PLATFORM_TIER_MOVABLE);

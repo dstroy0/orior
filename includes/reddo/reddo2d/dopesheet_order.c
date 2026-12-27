@@ -177,7 +177,7 @@ static int order_slots_put(const Reddo2dEditCfg *args, unsigned int first, unsig
         }
     }
     g_platform_guard->buf_release(spans.text, args->owner);
-    piece->bytes = args->out->at - piece->from;
+    piece->bytes = statement_put_bytes(args->out) - piece->from;
     return 1;
 }
 
@@ -215,7 +215,8 @@ int reddo2d_edit_slots_ordered(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    pieces[0] = (Reddo2dSkeletonPiece){.line = first, .out = (last - first) + 1u, .from = args->out->at};
+    pieces[0] =
+        (Reddo2dSkeletonPiece){.line = first, .out = (last - first) + 1u, .from = statement_put_bytes(args->out)};
     int made = order_slots_put(args, first, last, &pieces[0]);
     unsigned int put = 1u;
     // the first statement of a key takes the new moves, and each other one goes
@@ -225,12 +226,12 @@ int reddo2d_edit_slots_ordered(const Reddo2dEditCfg *args)
         for (unsigned int at = key.from; at < key.end; at += 1u)
         {
             const unsigned int line = skeleton->keys[at].line;
-            pieces[put] = (Reddo2dSkeletonPiece){.line = line, .out = 1u, .from = args->out->at};
+            pieces[put] = (Reddo2dSkeletonPiece){.line = line, .out = 1u, .from = statement_put_bytes(args->out)};
             if (line == key.first_line)
             {
                 order_key_put(&walk, &key);
             }
-            pieces[put].bytes = args->out->at - pieces[put].from;
+            pieces[put].bytes = statement_put_bytes(args->out) - pieces[put].from;
             put += 1u;
         }
     }

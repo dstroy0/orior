@@ -144,7 +144,8 @@ static unsigned int cleaned(unsigned long long animations)
     unsigned int given = 0u;
     const PiecesLines lines = {.text = s_text, .length = s_length, .given = &given};
     VerbaLinea out = mmgr_line_over(s_change, sizeof(s_change));
-    VerbaLinea own = mmgr_line_over(s_asked, sizeof(s_asked));
+    VerbaLinea own;
+    pieces_out_begun(&own, s_asked, sizeof(s_asked));
     const unsigned int gone = EMBED_CALL(reddo2d_dopesheet_clean.unused, Reddo2dDopesheetCfg,
                                          .skeleton_read = &s_skeleton, .animations_read = picks, .unused_out = s_keys);
     PlatformArray *const pieces = pieces_begun();
