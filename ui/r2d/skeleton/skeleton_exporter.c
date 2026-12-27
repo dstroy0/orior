@@ -1,20 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_exporter.c: the state machine of the Export dialog, the Texture Packer and the Texture Unpacker. It is idle,
+// skeleton_exporter.c: the state machine of the Export dialog, the Texture Packer, the Texture Unpacker and Import PSD.
+// It is idle,
 // it runs a task, or a task ended and the window did not take its end yet. A task is a job of the ring of
 // includes/base/job_ring. The window reads the answer after the ticket of that job ends.
 //
 // The rows and the values of the settings are in skeleton_export.c, and the pack and the unpack in skeleton_packer.c
 #include "skeleton_exporter.h"
 
+#include "../../../includes/base/arith/arith.h"
 #include "../../../includes/base/job_ring/job_ring.h"
 #include "../../../includes/base/job_ring/job_workers.h"
 #include "../../../includes/base/system_calls/system_calls.h"
 #include "../../../includes/base/ticket_order/ticket_order.h"
+#include "../../../includes/reddo/reddo2d/psd_layers.h"
 #include "../r2d.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_export.h"
+#include "skeleton_number.h"
 #include "skeleton_packer.h"
 #include "skeleton_text.h"
 #include "verba_scribo/verba_linea.h"
@@ -66,6 +70,8 @@ static const ExporterTask s_tasks[R2D_SKELETON_EXPORTER_TASKS] = {
                                              R2D_SKELETON_EXPORTER_UNPACKED},
     [R2D_SKELETON_EXPORTER_MEDIA_FOLDER] = {R2D_SKELETON_EXPORTER_EXPORTS, 1u, PICK_FOLDER,
                                             R2D_SKELETON_EXPORTER_MEDIA},
+    [R2D_SKELETON_EXPORTER_PSD] = {R2D_SKELETON_EXPORTER_PSDS, 0u, 0u, 0u},
+    [R2D_SKELETON_EXPORTER_PSD_FILE] = {R2D_SKELETON_EXPORTER_PSDS, 1u, PICK_FILE, R2D_SKELETON_EXPORTER_PSD_PATH},
 };
 
 // The state. First come the settings of each format, the format on show, and the skeleton with its view and its folder.
@@ -77,7 +83,7 @@ static const ExporterTask s_tasks[R2D_SKELETON_EXPORTER_TASKS] = {
 //
 // `packer` has the settings of the Texture Packer in its `packer`, and `packs` is 1 where Pack Settings shows them. The
 // texts are those from R2D_SKELETON_EXPORTER_INPUT on. The worker reads the copies in `run_packer`, `run_texts` and
-// `run_straight`, and `refused` is the path of its refusal
+// `run_straight`, and `refused` is the path of its refusal. `psd` has the settings of Import PSD
 typedef struct
 {
     Reddo2dExportSettings settings[REDDO2D_FORMATS];
@@ -85,6 +91,7 @@ typedef struct
     unsigned int packs;
     char texts[R2D_SKELETON_EXPORTER_TEXTS][REDDO2D_ART_PATH];
     unsigned int straight;
+    Reddo2dPsdSettings psd;
     Reddo2dPackSettings run_packer;
     char run_texts[R2D_SKELETON_EXPORTER_TEXTS][REDDO2D_ART_PATH];
     unsigned int run_straight;
@@ -96,6 +103,7 @@ typedef struct
     SkeletonTextCopy copy;
     void (*woken)(void);
     int (*opened)(const char *path, VerbaLinea *said);
+    int (*imported)(const char *path, const Reddo2dPsdSettings *settings);
     unsigned int task;
     Reddo2dExportSettings run;
     unsigned int animation;
@@ -226,10 +234,45 @@ static void exporter_defaults_put(unsigned int format, const char *output)
     exporter_output_put(settings);
 }
 
+// the scale and the padding of Import PSD put into their texts
+static void exporter_psd_put(void)
+{
+    EMBED_CALL(r2d_skeleton_number.put, R2dSkeletonNumberCfg, .number = s_exporter.psd.scale, .places = 1000.0,
+               .text_out = exporter_text(R2D_SKELETON_EXPORTER_PSD_SCALE));
+    // a padding is REDDO2D_PSD_PAD_MOST at most, which a float holds
+    EMBED_CALL(r2d_skeleton_number.put, R2dSkeletonNumberCfg, .number = (float)s_exporter.psd.pad, .places = 1.0,
+               .text_out = exporter_text(R2D_SKELETON_EXPORTER_PSD_PAD));
+}
+
+// The text of `args` as the scale or the padding of Import PSD, with math as in each number field. A text that does not
+// read, and a number out of its range, leave the setting as it is
+static void exporter_psd_typed(const R2dSkeletonExporterCfg *args)
+{
+    const int scales = args->at == R2D_SKELETON_EXPORTER_PSD_SCALE;
+    Reddo2dPsdSettings *const psd = &s_exporter.psd;
+    char act = '=';
+    float operand = 0.0f;
+    R2dSkeletonMath math;
+    if (!EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
+                    .math_out = &math, .act_out = &act, .number_out = &operand))
+    {
+        return;
+    }
+    const float number = EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act,
+                                    .number = scales ? psd->scale : (float)psd->pad, .operand = operand, .math = &math);
+    const int fits = scales ? ((number >= REDDO2D_PSD_SCALE_LEAST) && (number <= REDDO2D_PSD_SCALE_MOST))
+                            : ((number >= 0.0f) && (number <= REDDO2D_PSD_PAD_MOST));
+    psd->scale = (fits && scales) ? number : psd->scale;
+    // the padding is inside its range, and its rounded value fits an unsigned int
+    psd->pad = (fits && !scales) ? (unsigned int)arith_round_f32(number) : psd->pad;
+    exporter_psd_put();
+}
+
 void r2d_skeleton_exporter_begun(const R2dSkeletonExporterCfg *args)
 {
     s_exporter.woken = args->woken;
     s_exporter.opened = args->opened;
+    s_exporter.imported = args->imported;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_exporter.path, .src = args->path, .cap = PATH_MAX_LEN);
     if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = s_exporter.folder))
     {
@@ -244,6 +287,8 @@ void r2d_skeleton_exporter_begun(const R2dSkeletonExporterCfg *args)
     if (s_exporter.begun == 0u)
     {
         EMBED_CALL(reddo2d_export_settings.begun, Reddo2dExportSettingsCfg, .settings = &s_exporter.packer);
+        EMBED_CALL(reddo2d_psd_import.begun, Reddo2dPsdImportCfg, .settings = &s_exporter.psd);
+        exporter_psd_put();
     }
     s_exporter.begun = 1u;
     char *const name = exporter_text(R2D_SKELETON_EXPORTER_NAME);
@@ -260,6 +305,7 @@ void r2d_skeleton_exporter_shown(const R2dSkeletonExporterCfg *args)
         .packer = exporter_packer(),
         .packs = s_exporter.packs,
         .straight = s_exporter.straight,
+        .psd = s_exporter.psd,
         .dialog = s_tasks[s_exporter.task].dialog,
         .task = (exporter_state() != EXPORTER_IDLE) ? s_exporter.task : R2D_SKELETON_EXPORTER_NONE,
         .refusal = s_exporter.refusal,
@@ -331,7 +377,11 @@ void r2d_skeleton_exporter_typed(const R2dSkeletonExporterCfg *args)
                          .at = args->at, .text = args->text, .length = args->length);
         return;
     }
-    if ((args->at < R2D_SKELETON_EXPORTER_FIELDS) && (args->length < REDDO2D_ART_PATH))
+    if ((args->at == R2D_SKELETON_EXPORTER_PSD_SCALE) || (args->at == R2D_SKELETON_EXPORTER_PSD_PAD))
+    {
+        exporter_psd_typed(args);
+    }
+    else if ((args->at < R2D_SKELETON_EXPORTER_FIELDS) && (args->length < REDDO2D_ART_PATH))
     {
         char *const text = exporter_text(args->at);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = args->text, .bytes = args->length);
@@ -361,6 +411,12 @@ void r2d_skeleton_exporter_defaulted(const R2dSkeletonExporterCfg *args)
 void r2d_skeleton_exporter_packing(const R2dSkeletonExporterCfg *args)
 {
     s_exporter.packs = (args->at != 0u) ? 1u : 0u;
+}
+
+void r2d_skeleton_exporter_checked(const R2dSkeletonExporterCfg *args)
+{
+    unsigned int *const check = (args->at == 0u) ? &s_exporter.psd.trim : &s_exporter.psd.hidden;
+    *check ^= 1u;
 }
 
 void r2d_skeleton_exporter_straightened(const R2dSkeletonExporterCfg *args)
@@ -492,6 +548,11 @@ int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args)
         (args->at == R2D_SKELETON_EXPORTER_EXPORT) || (args->at >= R2D_SKELETON_EXPORTER_TASKS))
     {
         return 0;
+    }
+    if (args->at == R2D_SKELETON_EXPORTER_PSD)
+    {
+        const char *const path = exporter_text(R2D_SKELETON_EXPORTER_PSD_PATH);
+        return (path[0] != '\0') && (s_exporter.imported != NULL) && s_exporter.imported(path, &s_exporter.psd);
     }
     const int packs = args->at == R2D_SKELETON_EXPORTER_PACK;
     const int unpacks = args->at == R2D_SKELETON_EXPORTER_UNPACK;

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // r2d_import.c: Import Spine Skeleton with its picker, the open of a file, and the Help menu
 #include "r2d_parts.h"
+#include "skeleton/skeleton_number.h"
 
 // The commands of the Help menu of r2d. Keyboard Shortcuts opens Preferences at its shortcuts. Report Issue
 // opens the page of a new issue in the browser. Show Release Notes opens the notes of this release in the window of
@@ -236,6 +237,63 @@ int r2d_pick_asked(R2d *r2d, const char *command, unsigned int type)
     return 1;
 }
 
+// The import `command` run with the `count` words at `words`, R2D_IMPORT_WORDS at most. The first is the whole path of
+// the file, and it goes on as its path from the top of the tree. A file outside the tree is a refusal. 1, or 0 with the
+// reason shown
+#define R2D_IMPORT_WORDS 8u
+static int r2d_import_whole(R2d *r2d, const char *command, const char *const *words, unsigned int count)
+{
+    char relative[PATH_MAX_LEN] = {0};
+    char whole[PATH_MAX_LEN];
+    char top[PATH_MAX_LEN];
+    char reason[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    // the picker writes the separators of the system, and the compare of the two paths takes each byte as it is
+    const int full = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = words[0],
+                                .full = whole, .capacity = sizeof(whole));
+    const int topped = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = r2d->root,
+                                  .full = top, .capacity = sizeof(top));
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = topped ? top : r2d->root,
+               .path = full ? whole : words[0], .relative_out = relative);
+    // a path that does not fit leaves the text empty
+    if ((relative[0] == '\0') || !EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = r2d->root,
+                                             .relative = relative, .joined = whole, .err_msg = &why))
+    {
+        (void)mmgr_line_finish(&why);
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
+    }
+    const char *given[R2D_IMPORT_WORDS] = {relative};
+    for (unsigned int at = 1u; (at < count) && (at < R2D_IMPORT_WORDS); at += 1u)
+    {
+        given[at] = words[at];
+    }
+    return EMBED_CALL(r2d_import_run, R2dCfg, .r2d = r2d, .text = command, .words = given, .count = count) == 1;
+}
+
+int r2d_import_chosen(const char *path, const Reddo2dPsdSettings *settings)
+{
+    char scale[R2D_SKELETON_FIELD_BYTES];
+    char pad[R2D_SKELETON_FIELD_BYTES];
+    EMBED_CALL(r2d_skeleton_number.put, R2dSkeletonNumberCfg, .number = settings->scale, .places = 1000.0,
+               .text_out = scale);
+    // a padding is far inside a float
+    EMBED_CALL(r2d_skeleton_number.put, R2dSkeletonNumberCfg, .number = (float)settings->pad, .places = 1.0,
+               .text_out = pad);
+    const char *words[R2D_IMPORT_WORDS] = {path, "--scale", scale, "--pad", pad};
+    unsigned int count = 5u;
+    if (settings->trim == 0u)
+    {
+        words[count] = "--no-trim";
+        count += 1u;
+    }
+    if (settings->hidden == 0u)
+    {
+        words[count] = "--hidden";
+        count += 1u;
+    }
+    return r2d_import_whole(r2d_state(), "import-psd", words, count);
+}
+
 void r2d_import_ticked(const R2dCfg *args)
 {
     if (!s_pick.open || !ticket_order_done(&s_pick_workers.jobs, s_pick.ticket))
@@ -254,37 +312,12 @@ void r2d_import_ticked(const R2dCfg *args)
         }
         return;
     }
-    char relative[PATH_MAX_LEN] = {0};
-    char whole[PATH_MAX_LEN];
-    char reason[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
-    const int chosen = s_pick.chosen;
-    if (chosen)
-    {
-        // the picker writes the separators of the system, and the compare of the two paths takes each byte as it is
-        char top[PATH_MAX_LEN];
-        const int full = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = s_pick.path,
-                                    .full = whole, .capacity = sizeof(whole));
-        const int topped = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
-                                      .path = args->r2d->root, .full = top, .capacity = sizeof(top));
-        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = topped ? top : args->r2d->root,
-                   .path = full ? whole : s_pick.path, .relative_out = relative);
-    }
+    const char *const words[1u] = {s_pick.path};
     s_pick.open = 0;
-    if (!chosen)
+    if (s_pick.chosen)
     {
-        return;
+        (void)r2d_import_whole(args->r2d, s_pick.command, words, 1u);
     }
-    // a path that does not fit leaves the text empty
-    if ((relative[0] == '\0') || !EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->r2d->root,
-                                             .relative = relative, .joined = whole, .err_msg = &why))
-    {
-        (void)mmgr_line_finish(&why);
-        (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = args->r2d, .text = reason);
-        return;
-    }
-    const char *const words[1u] = {relative};
-    (void)EMBED_CALL(r2d_import_run, R2dCfg, .r2d = args->r2d, .text = s_pick.command, .words = words, .count = 1u);
 }
 
 int r2d_import_run(const R2dCfg *args)

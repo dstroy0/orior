@@ -1,11 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeletonview_texture.c: the floating Texture Packer and Texture Unpacker panes of the skeleton view, as the two
-// dialogs of Spine (skeletonview_panes.c). A row has a label, a field, and a button that opens a picker of the system.
+// skeletonview_texture.c: the floating Texture Packer, Texture Unpacker and Import PSD panes of the skeleton view, as
+// the dialogs of Spine (skeletonview_panes.c). A row has a label, a field, and a button that opens a picker of the
+// system.
 //
 // The packer takes a folder of images, the folder of the output and the name of the atlas. Its foot has Settings, which
 // opens the Pack Settings pane over the settings of this packer, and Pack. The unpacker takes the file of an atlas and
-// the folder of the output. Its foot has the check Unpremultiply alpha, and Unpack. A refusal shows under the foot
+// the folder of the output. Its foot has the check Unpremultiply alpha, and Unpack. A refusal shows under the foot.
+//
+// Import PSD takes the file, the scale and the padding. Its foot has the checks Trim whitespace and Ignore hidden
+// layers, and Import
 #include "skeletonview_internal.h"
 
 // the width of the pane, of the label of a row and of a button of the foot, in pixels of the page
@@ -22,12 +26,12 @@ typedef struct
     unsigned int task;
 } TextureRow;
 
-// a pane: its rows and their count, the word at the left of its foot, its button, the task of the button and its dialog
+// a pane: its rows and their count, the options of its foot, its button, the task of the button and its dialog
 typedef struct
 {
     TextureRow rows[R2D_SKELETONVIEW_TEXTURE_ROWS];
     unsigned int count;
-    const char *option;
+    const char *options[R2D_SKELETONVIEW_TEXTURE_OPTIONS];
     const char *button;
     unsigned int task;
     unsigned int dialog;
@@ -38,7 +42,7 @@ static const TexturePane s_packer_pane = {
      {"Output folder", R2D_SKELETON_EXPORTER_PACKED, R2D_SKELETON_EXPORTER_PACK_OUTPUT},
      {"Atlas name", R2D_SKELETON_EXPORTER_NAME, R2D_SKELETON_EXPORTER_NONE}},
     3u,
-    "Settings",
+    {"Settings", NULL},
     "Pack",
     R2D_SKELETON_EXPORTER_PACK,
     R2D_SKELETON_EXPORTER_PACKS};
@@ -47,15 +51,26 @@ static const TexturePane s_unpacker_pane = {
     {{"Atlas file", R2D_SKELETON_EXPORTER_ATLAS, R2D_SKELETON_EXPORTER_UNPACK_ATLAS},
      {"Output folder", R2D_SKELETON_EXPORTER_UNPACKED, R2D_SKELETON_EXPORTER_UNPACK_OUTPUT}},
     2u,
-    "Unpremultiply alpha",
+    {"Unpremultiply alpha", NULL},
     "Unpack",
     R2D_SKELETON_EXPORTER_UNPACK,
     R2D_SKELETON_EXPORTER_UNPACKS};
 
-// the record of the pane `pane`, that of the packer or of the unpacker
+static const TexturePane s_psd_pane = {{{"PSD file", R2D_SKELETON_EXPORTER_PSD_PATH, R2D_SKELETON_EXPORTER_PSD_FILE},
+                                        {"Scale", R2D_SKELETON_EXPORTER_PSD_SCALE, R2D_SKELETON_EXPORTER_NONE},
+                                        {"Padding", R2D_SKELETON_EXPORTER_PSD_PAD, R2D_SKELETON_EXPORTER_NONE}},
+                                       3u,
+                                       {"Trim whitespace", "Ignore hidden layers"},
+                                       "Import",
+                                       R2D_SKELETON_EXPORTER_PSD,
+                                       R2D_SKELETON_EXPORTER_PSDS};
+
+// the record of the pane `pane`
 static const TexturePane *texture_pane(unsigned int pane)
 {
-    return (pane == R2D_SKELETON_PANE_PACKER) ? &s_packer_pane : &s_unpacker_pane;
+    return (pane == R2D_SKELETON_PANE_PACKER) ? &s_packer_pane
+           : (pane == R2D_SKELETON_PANE_PSD)  ? &s_psd_pane
+                                              : &s_unpacker_pane;
 }
 
 // the content of the pane `pane` laid out
@@ -86,7 +101,12 @@ static void texture_laid(const SkeletonviewCtx *args, unsigned int pane)
             (Rect){content.x + content.width - high, y, picks ? high : 0, picks ? high : 0};
     }
     const int foot = content.y + ((int)own->count * step);
-    parts[R2D_SKELETONVIEW_TEXTURE_OPTION] = (Rect){content.x, foot, option, high};
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_TEXTURE_OPTIONS; at += 1u)
+    {
+        const int has = own->options[at] != NULL;
+        parts[R2D_SKELETONVIEW_TEXTURE_OPTION + at] =
+            (Rect){content.x + ((int)at * option), foot, has ? (option - gap) : 0, has ? high : 0};
+    }
     parts[R2D_SKELETONVIEW_TEXTURE_RUN] = (Rect){content.x + content.width - button, foot, button, high};
 }
 
@@ -102,6 +122,10 @@ static unsigned int texture_press(const SkeletonviewCtx *args, unsigned int pane
     else if ((part == R2D_SKELETONVIEW_TEXTURE_OPTION) && (pane == R2D_SKELETON_PANE_PACKER))
     {
         EMBED_CALL(skeletonview_pack_turned, SkeletonviewCtx, .shown = args->shown, .at = 1u);
+    }
+    else if ((part >= R2D_SKELETONVIEW_TEXTURE_OPTION) && (pane == R2D_SKELETON_PANE_PSD))
+    {
+        EMBED_CALL(r2d_skeleton_exporter.checked, R2dSkeletonExporterCfg, .at = part - R2D_SKELETONVIEW_TEXTURE_OPTION);
     }
     else if (part == R2D_SKELETONVIEW_TEXTURE_OPTION)
     {
@@ -144,9 +168,16 @@ static void texture_draw(const SkeletonviewCtx *args, unsigned int pane)
         }
     }
     const int set = args->shown->panes.pane[R2D_SKELETON_PANE_PACK].open && (exporter->packs == 1u);
-    const int on = (pane == R2D_SKELETON_PANE_PACKER) ? set : (exporter->straight != 0u);
-    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = parts[R2D_SKELETONVIEW_TEXTURE_OPTION],
-               .text = own->option, .lit = on ? 1ULL : 0ULL);
+    const int psd = pane == R2D_SKELETON_PANE_PSD;
+    const int first = (pane == R2D_SKELETON_PANE_PACKER) ? set : (exporter->straight != 0u);
+    const int on[R2D_SKELETONVIEW_TEXTURE_OPTIONS] = {psd ? (exporter->psd.trim != 0u) : first,
+                                                      exporter->psd.hidden != 0u};
+    for (unsigned int at = 0u; (at < R2D_SKELETONVIEW_TEXTURE_OPTIONS) && (own->options[at] != NULL); at += 1u)
+    {
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work,
+                   .rect = parts[R2D_SKELETONVIEW_TEXTURE_OPTION + at], .text = own->options[at],
+                   .lit = on[at] ? 1ULL : 0ULL);
+    }
     const Rect run = parts[R2D_SKELETONVIEW_TEXTURE_RUN];
     EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = run, .text = own->button,
                .lit = (exporter->task == own->task) ? 1ULL : 0ULL);
@@ -183,4 +214,19 @@ unsigned int skeletonview_unpacker_press(const SkeletonviewCtx *args)
 void skeletonview_unpacker_draw(const SkeletonviewCtx *args)
 {
     texture_draw(args, R2D_SKELETON_PANE_UNPACKER);
+}
+
+void skeletonview_psd_laid(const SkeletonviewCtx *args)
+{
+    texture_laid(args, R2D_SKELETON_PANE_PSD);
+}
+
+unsigned int skeletonview_psd_press(const SkeletonviewCtx *args)
+{
+    return texture_press(args, R2D_SKELETON_PANE_PSD);
+}
+
+void skeletonview_psd_draw(const SkeletonviewCtx *args)
+{
+    texture_draw(args, R2D_SKELETON_PANE_PSD);
 }

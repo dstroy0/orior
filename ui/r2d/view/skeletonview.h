@@ -432,13 +432,14 @@
 #define R2D_SKELETONVIEW_PACK_DEFAULTS (R2D_SKELETONVIEW_PACK_ROW + R2D_SKELETON_EXPORT_SHOWN)
 #define R2D_SKELETONVIEW_PACK_BUTTONS 3u
 #define R2D_SKELETONVIEW_PACK_PARTS (R2D_SKELETONVIEW_PACK_DEFAULTS + R2D_SKELETONVIEW_PACK_BUTTONS)
-// The parts of the Texture Packer pane and of the Texture Unpacker pane: the fields, their pickers, and the foot. The
-// foot has Settings or Unpremultiply alpha, then Pack or Unpack
+// The parts of the Texture Packer pane, of the Texture Unpacker pane and of the Import PSD pane. They are the fields,
+// their pickers, the options, and the button that runs the work
 #define R2D_SKELETONVIEW_TEXTURE_ROWS 3u
 #define R2D_SKELETONVIEW_TEXTURE_ROW 3u
 #define R2D_SKELETONVIEW_TEXTURE_BROWSE (R2D_SKELETONVIEW_TEXTURE_ROW + R2D_SKELETONVIEW_TEXTURE_ROWS)
 #define R2D_SKELETONVIEW_TEXTURE_OPTION (R2D_SKELETONVIEW_TEXTURE_BROWSE + R2D_SKELETONVIEW_TEXTURE_ROWS)
-#define R2D_SKELETONVIEW_TEXTURE_RUN (R2D_SKELETONVIEW_TEXTURE_OPTION + 1u)
+#define R2D_SKELETONVIEW_TEXTURE_OPTIONS 2u
+#define R2D_SKELETONVIEW_TEXTURE_RUN (R2D_SKELETONVIEW_TEXTURE_OPTION + R2D_SKELETONVIEW_TEXTURE_OPTIONS)
 #define R2D_SKELETONVIEW_TEXTURE_PARTS (R2D_SKELETONVIEW_TEXTURE_RUN + 1u)
 // from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
 #define R2D_SKELETONVIEW_TAGS 0x1800000u

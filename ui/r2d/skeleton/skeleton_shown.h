@@ -176,7 +176,8 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 #define R2D_SKELETON_PANE_UNPACKER 14u
 #define R2D_SKELETON_PANE_AUDIO 15u
 #define R2D_SKELETON_PANE_PROBLEMS 16u
-#define R2D_SKELETON_PANES 17u
+#define R2D_SKELETON_PANE_PSD 17u
+#define R2D_SKELETON_PANES 18u
 
 // A floating pane: whether it is open, whether a drag gave it a place, and that place from the top left of the view
 typedef struct

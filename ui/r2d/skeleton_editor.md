@@ -1132,6 +1132,10 @@ The tags of Spine in the names of the layers and the groups work here too, such 
 goes into the image of that layer. Two layers with one name and no tag are a refusal, as each image needs a name of its
 own.
 
+The command opens the pane Import PSD, with the file, the scale, the padding, `Trim whitespace` and `Ignore hidden
+layers`. The scale and the padding take math, as each number field does. Import makes the skeleton, and it opens in a
+window of its own.
+
 The file needs 8 bits for each channel, in RGB or in gray. At the command line, `imp r2d import-psd <psd>` takes
 `--scale <number>`, `--pad <pixels>`, `--no-trim`, and `--hidden` for the layers that do not show. An image has a padding
 of 1 pixel where no option gives another.

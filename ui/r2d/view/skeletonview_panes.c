@@ -71,6 +71,8 @@ static const SkeletonviewPane s_view_panes[R2D_SKELETON_PANES] = {
      R2D_SKELETONVIEW_AUDIO_VOLUME, 1u},
     {"Problems", R2D_SKELETONVIEW_PROBLEMS_PARTS, 1, skeletonview_problems_laid, skeletonview_problems_press, NULL,
      skeletonview_problems_wheel, NULL, skeletonview_problems_draw, 0u, 0u},
+    {"Import PSD", R2D_SKELETONVIEW_TEXTURE_PARTS, 0, skeletonview_psd_laid, skeletonview_psd_press, NULL, NULL, NULL,
+     skeletonview_psd_draw, 0u, 0u},
 };
 _Static_assert((R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
                    (R2D_SKELETONVIEW_WEIGHTS_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&

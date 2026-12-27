@@ -340,7 +340,7 @@ static int r2d_run(R2d *r2d)
     if (!r2d->game)
     {
         EMBED_CALL(r2d_skeleton_exporter.begun, R2dSkeletonExporterCfg, .path = r2d->path, .woken = r2d_export_woken,
-                   .opened = r2d_export_opened);
+                   .opened = r2d_export_opened, .imported = r2d_import_chosen);
     }
     // with no worker, the window draws its frames at the inputs alone
     (void)r2d_pacer_begun();
@@ -1350,7 +1350,8 @@ int r2d_command_run(const R2dCfg *args)
         return helped;
     }
     const unsigned int pane = r2d_panes_place(name);
-    if ((pane < R2D_SKELETON_PANES) && !r2d->game)
+    // Import PSD with the paths of its files imports them, and with none it opens its pane
+    if ((pane < R2D_SKELETON_PANES) && !r2d->game && (args->count == 0u))
     {
         EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = pane);
         return 1;

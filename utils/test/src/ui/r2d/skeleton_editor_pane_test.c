@@ -658,6 +658,57 @@ static void textures_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_UNPACKER);
 }
 
+// the import that the pane asks for, kept for the check
+static char s_psd_path[REDDO2D_ART_PATH];
+static Reddo2dPsdSettings s_psd_settings;
+static unsigned int s_psd_imports;
+
+static int psd_kept(const char *path, const Reddo2dPsdSettings *settings)
+{
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_psd_path, .src = path, .cap = sizeof(s_psd_path));
+    s_psd_settings = *settings;
+    s_psd_imports += 1u;
+    return 1;
+}
+
+// `text` typed into the field `row` of Import PSD, and Enter
+static void psd_typed(Work *work, const WindowFrame *frame, unsigned int row, const char *text)
+{
+    (void)pressed(work, frame, R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_PSD) + R2D_SKELETONVIEW_TEXTURE_ROW + row);
+    (void)field_typed(work, frame, text);
+    (void)key_typed(work, frame, "Enter");
+}
+
+// The Import PSD pane: its file, its scale, its padding and its checks go to the import
+static void psds_checked(Work *work, const WindowFrame *frame)
+{
+    const unsigned int psd = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_PSD);
+    char path[PATH_MAX_LEN];
+    texture_path("skel/moved.skeleton", path);
+    EMBED_CALL(r2d_skeleton_exporter.begun, R2dSkeletonExporterCfg, .path = path, .imported = psd_kept);
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PSD);
+    (void)pressed(work, frame, psd + R2D_SKELETONVIEW_TEXTURE_RUN);
+    const Reddo2dPsdSettings begun = shown_read().exporter.psd;
+    cli_check((s_psd_imports == 0u) && (begun.scale == 1.0f) && (begun.pad == 1u) && (begun.trim == 1u) &&
+                  (begun.hidden == 1u),
+              "Import does nothing with no file, and the pane begins with the settings of an import");
+    texture_typed(work, frame, R2D_SKELETON_PANE_PSD, 0u, "skel/hero.psd");
+    psd_typed(work, frame, 1u, "1/4");
+    psd_typed(work, frame, 2u, "v+2");
+    psd_typed(work, frame, 1u, "0");
+    psd_typed(work, frame, 2u, "(3");
+    (void)pressed(work, frame, psd + R2D_SKELETONVIEW_TEXTURE_OPTION);
+    (void)pressed(work, frame, psd + R2D_SKELETONVIEW_TEXTURE_OPTION + 1u);
+    (void)pressed(work, frame, psd + R2D_SKELETONVIEW_TEXTURE_RUN);
+    texture_path("skel/hero.psd", path);
+    cli_check((s_psd_imports == 1u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_psd_path, .other = path, .cap = sizeof(s_psd_path)) &&
+                  (s_psd_settings.scale == 0.25f) && (s_psd_settings.pad == 3u) && (s_psd_settings.trim == 0u) &&
+                  (s_psd_settings.hidden == 0u),
+              "Import takes the file with its scale, its padding and its checks, and a number that is odd stays out");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PSD);
+}
+
 // 1 where the last draw of the preview panel ends inside ten seconds with a frame. Each read of the editor starts a
 // draw that is due, and the second read shows whether one runs
 static int export_previewed(void)
@@ -896,6 +947,7 @@ static void export_checked(Work *work, const WindowFrame *frame)
     (void)pressed(work, frame, run + 1u);
     cli_check(!shown_read().panes.pane[R2D_SKELETON_PANE_EXPORT].open, "Cancel closes the pane");
     textures_checked(work, frame);
+    psds_checked(work, frame);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 

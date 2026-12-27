@@ -26,6 +26,7 @@
 #include "../../includes/program/command_line/command_line_base.h"
 #include "../../includes/program/command_line/commands.h"
 #include "../../includes/program/machine/reach.h"
+#include "../../includes/reddo/reddo2d/psd_import.h"
 #include "../../includes/text/messages/messages.h"
 #include "../../includes/text/text.h"
 #include "../../includes/window/block.h"
@@ -313,6 +314,9 @@ int r2d_import_files(const R2dCfg *args);
 // options after them are `--scale <number>`, `--pad <pixels>`, `--no-trim`, and `--hidden` for the layers that do not
 // show. The answer is that of the call above
 int r2d_import_psds(const R2dCfg *args);
+// The PSD file at the whole path `path` imported with `settings`, for the pane Import PSD. A file outside the tree is a
+// refusal. 1, or 0 with each reason shown (r2d_import.c)
+int r2d_import_chosen(const char *path, const Reddo2dPsdSettings *settings);
 // The file `text`, a path from the top of the tree, opened. A game or a skeleton opens in an r2d of its own, and
 // another file opens in the window of tab. Tab starts where no window of it is open on the tree. 1, or 0 with the
 // reason shown (r2d.c)

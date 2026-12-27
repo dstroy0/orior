@@ -8,6 +8,7 @@
 #define R2D_SKELETON_EXPORTER_H
 #include "../../../includes/reddo/reddo2d/export.h"
 #include "../../../includes/reddo/reddo2d/export_settings.h"
+#include "../../../includes/reddo/reddo2d/psd_import.h"
 #include "skeleton_export.h"
 #include "skeleton_export_preview.h"
 #include "verba_scribo/verba_linea.h"
@@ -29,17 +30,22 @@
 #define R2D_SKELETON_EXPORTER_UNPACK_OUTPUT 12u
 // the picker of the folder of Images or of Audio (skeleton_editor.h)
 #define R2D_SKELETON_EXPORTER_MEDIA_FOLDER 13u
-#define R2D_SKELETON_EXPORTER_TASKS 14u
+// Import of the Import PSD pane, and the picker of its file
+#define R2D_SKELETON_EXPORTER_PSD 14u
+#define R2D_SKELETON_EXPORTER_PSD_FILE 15u
+#define R2D_SKELETON_EXPORTER_TASKS 16u
 
-// the dialogs: Export, Pack Settings, the Texture Packer and the Texture Unpacker
+// the dialogs: Export, Pack Settings, the Texture Packer, the Texture Unpacker and Import PSD
 #define R2D_SKELETON_EXPORTER_EXPORTS 0u
 #define R2D_SKELETON_EXPORTER_SETTINGS 1u
 #define R2D_SKELETON_EXPORTER_PACKS 2u
 #define R2D_SKELETON_EXPORTER_UNPACKS 3u
+#define R2D_SKELETON_EXPORTER_PSDS 4u
 
 // The texts of the dialogs that no row has, past the rows. First is the output folder of Export. Then come the input
 // folder, the output folder and the name of the atlas of the packer. Then come the atlas and the output folder of the
-// unpacker. Last is the folder that a person chose for Images or for Audio, empty until then
+// unpacker. Then comes the folder that a person chose for Images or for Audio, empty until then. Last are the file, the
+// scale and the padding of Import PSD
 #define R2D_SKELETON_EXPORTER_OUTPUT R2D_SKELETON_EXPORT_ROWS
 #define R2D_SKELETON_EXPORTER_INPUT (R2D_SKELETON_EXPORTER_OUTPUT + 1u)
 #define R2D_SKELETON_EXPORTER_PACKED (R2D_SKELETON_EXPORTER_OUTPUT + 2u)
@@ -47,13 +53,17 @@
 #define R2D_SKELETON_EXPORTER_ATLAS (R2D_SKELETON_EXPORTER_OUTPUT + 4u)
 #define R2D_SKELETON_EXPORTER_UNPACKED (R2D_SKELETON_EXPORTER_OUTPUT + 5u)
 #define R2D_SKELETON_EXPORTER_MEDIA (R2D_SKELETON_EXPORTER_OUTPUT + 6u)
-#define R2D_SKELETON_EXPORTER_FIELDS (R2D_SKELETON_EXPORTER_OUTPUT + 7u)
+#define R2D_SKELETON_EXPORTER_PSD_PATH (R2D_SKELETON_EXPORTER_OUTPUT + 7u)
+#define R2D_SKELETON_EXPORTER_PSD_SCALE (R2D_SKELETON_EXPORTER_OUTPUT + 8u)
+#define R2D_SKELETON_EXPORTER_PSD_PAD (R2D_SKELETON_EXPORTER_OUTPUT + 9u)
+#define R2D_SKELETON_EXPORTER_FIELDS (R2D_SKELETON_EXPORTER_OUTPUT + 10u)
 #define R2D_SKELETON_EXPORTER_TEXTS (R2D_SKELETON_EXPORTER_FIELDS - R2D_SKELETON_EXPORTER_INPUT)
 
 // The dialogs on show. First are the settings of the format of Export. `packer` has the settings that Pack Settings
 // shows, and `packs` is 1 where they are those of the Texture Packer. Then come the texts from
-// R2D_SKELETON_EXPORTER_INPUT on, and whether Unpremultiply alpha is on. Next are the task that runs, the dialog of the
-// last task and its refusal, empty for none. Last are the warnings of the last export, and the preview panel
+// R2D_SKELETON_EXPORTER_INPUT on, whether Unpremultiply alpha is on, and the settings of Import PSD. Next are the task
+// that runs, the dialog of the last task and its refusal, empty for none. Last are the warnings of the last export, and
+// the preview panel
 typedef struct
 {
     const Reddo2dExportSettings *settings;
@@ -61,6 +71,7 @@ typedef struct
     unsigned int packs;
     const char *texts[R2D_SKELETON_EXPORTER_TEXTS];
     unsigned int straight;
+    Reddo2dPsdSettings psd;
     unsigned int task;
     unsigned int dialog;
     const char *refusal;
@@ -76,7 +87,10 @@ typedef struct R2dSkeletonExporterCfg R2dSkeletonExporterCfg;
 // end of a task, and wakes the window.
 //
 // `opened` opens the folder at a path in the program of the system. It answers 1, or 0 with the reason on `said`. It
-// runs on the window thread at the end of an export with Open after export. With no such call, no folder opens
+// runs on the window thread at the end of an export with Open after export. With no such call, no folder opens.
+//
+// `imported` imports the PSD file at a whole path with its settings, and shows each refusal on its own. It answers 1,
+// or 0 for a refusal
 void r2d_skeleton_exporter_begun(const R2dSkeletonExporterCfg *args);
 // the dialog put into `shown_out`
 void r2d_skeleton_exporter_shown(const R2dSkeletonExporterCfg *args);
@@ -100,8 +114,11 @@ void r2d_skeleton_exporter_packing(const R2dSkeletonExporterCfg *args);
 // Unpremultiply alpha of the Texture Unpacker turned
 void r2d_skeleton_exporter_straightened(const R2dSkeletonExporterCfg *args);
 // The task `at` given to the worker: Pack, Unpack, or a picker of the system. 1, or 0 while a task runs and where no
-// worker starts. Pack and Unpack answer 0 too where a text that they need is empty
+// worker starts. Pack and Unpack answer 0 too where a text that they need is empty. Import of Import PSD runs inside
+// this call, as it opens the window of the skeleton
 int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args);
+// Trim whitespace of Import PSD turned for an `at` of 0, and Ignore hidden layers for 1
+void r2d_skeleton_exporter_checked(const R2dSkeletonExporterCfg *args);
 // The export of the format on show, or that of the last export where `again` is 1. It takes a copy of the
 // skeleton `skeleton_read`. The current animation is `animation`, and the current skins are `skin` with the `pins`
 // skins at `pins_read`.
@@ -125,6 +142,7 @@ struct R2dSkeletonExporterCfg
     const char *path;
     void (*woken)(void);
     int (*opened)(const char *path, VerbaLinea *said);
+    int (*imported)(const char *path, const Reddo2dPsdSettings *settings);
     unsigned int at;
     unsigned int word;
     float share;
@@ -159,9 +177,10 @@ typedef struct
     void (*ended)(const R2dSkeletonExporterCfg *args);
     void (*chose)(const R2dSkeletonExporterCfg *args);
     void (*slid)(const R2dSkeletonExporterCfg *args);
+    void (*checked)(const R2dSkeletonExporterCfg *args);
 } R2dSkeletonExporterNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonExporterNs, begun, shown, formatted, pressed, text, typed, defaulted, packing,
-                   straightened, asked, started, cropped, ticked, ended, chose, slid);
+                   straightened, asked, started, cropped, ticked, ended, chose, slid, checked);
 EMBED_TABLE_STORAGE R2dSkeletonExporterNs r2d_skeleton_exporter EMBED_UNUSED = {
     .begun = r2d_skeleton_exporter_begun,
     .shown = r2d_skeleton_exporter_shown,
@@ -179,6 +198,7 @@ EMBED_TABLE_STORAGE R2dSkeletonExporterNs r2d_skeleton_exporter EMBED_UNUSED = {
     .ended = r2d_skeleton_exporter_ended,
     .chose = r2d_skeleton_exporter_chose,
     .slid = r2d_skeleton_exporter_slid,
+    .checked = r2d_skeleton_exporter_checked,
 };
 
 #endif

@@ -833,13 +833,16 @@ void skeletonview_pack_turned(const SkeletonviewCtx *args);
 void skeletonview_typed_draw(const SkeletonviewCtx *args);
 // The refusal of the last task in the row under the row `rect`, where it is of the dialog `at`
 void skeletonview_refusal_draw(const SkeletonviewCtx *args);
-// the Texture Packer pane and the Texture Unpacker pane (skeletonview_texture.c)
+// the Texture Packer pane, the Texture Unpacker pane and the Import PSD pane (skeletonview_texture.c)
 void skeletonview_packer_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_packer_press(const SkeletonviewCtx *args);
 void skeletonview_packer_draw(const SkeletonviewCtx *args);
 void skeletonview_unpacker_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_unpacker_press(const SkeletonviewCtx *args);
 void skeletonview_unpacker_draw(const SkeletonviewCtx *args);
+void skeletonview_psd_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_psd_press(const SkeletonviewCtx *args);
+void skeletonview_psd_draw(const SkeletonviewCtx *args);
 // The open Timeline pane laid out in `laid_out` (skeletonview_timeline.c). Then come a press on its part `at`, and a
 // press of the right button. The wheel, a drag that the press holds, and the draw follow
 void skeletonview_timeline_laid(const SkeletonviewCtx *args);
