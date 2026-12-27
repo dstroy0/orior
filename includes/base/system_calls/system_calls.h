@@ -569,9 +569,13 @@ int system_calls_wake_wait_seen_for(const WakeCtx *args);
 // The path is empty where the record lost changes
 typedef void (*ChangeFn)(const EachPathTypeCfg *args);
 
+// Whether the watch goes into the folder `path`, from the top of the tree `root`. The program that starts the watch
+// gives this. A start asks first for the top, whose path is empty, and a 0 there refuses the watch
+typedef int (*WatchFolderFn)(const PathRootCtx *args);
+
 // the folder `root` and all under it, watched by the system (platform/windows_watch.c, platform/posix_watch.c). The
-// call passes each change to `emit` on an own thread of the watch, as it happens. The return is 1, or 0 where the
-// system cannot watch it, as off Windows
+// call passes each change to `emit` on an own thread of the watch, as it happens. Linux watches each folder by itself,
+// and it asks `folder_watched` for each one. The return is 1, or 0 where the system cannot watch it
 int command_line_watch_system_start(const RootContextCtx *args);
 // the watch stopped, with its thread waited for
 void watch_system_stop(void);
@@ -1068,6 +1072,7 @@ struct RootContextCtx
     const char *root;
     void *context;
     ChangeFn emit;
+    WatchFolderFn folder_watched;
 };
 
 struct SizeTextCtx

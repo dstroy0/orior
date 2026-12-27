@@ -486,6 +486,33 @@ void cli_watch_stop(void)
     EMBED_ATOMIC_STORE(&s_watching.running, 0u);
 }
 
+// Whether the system's watch goes into the folder `path` of the tree `root`. It goes into a folder that a walk goes
+// into and that git does not ignore. The top comes first, and the call then lists the tree
+static int cli_watch_folder(const PathRootCtx *args)
+{
+    if (args->path[0] == '\0')
+    {
+        EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = args->root);
+        return 1;
+    }
+    const int git = tree_git();
+    if (EMBED_CALL(files_git.path_skip, FilesGitCfg, .path = args->path, .git = git))
+    {
+        return 0;
+    }
+    if (!git || EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = args->path))
+    {
+        return 1;
+    }
+    // a folder that the tree does not contain: an empty one, one made after the list, or one that git ignores
+    char inside[PATH_MAX_LEN];
+    VerbaLinea line = {inside, sizeof(inside), 0ULL};
+    mmgr_line_put(&line, args->path);
+    mmgr_line_put(&line, "/.");
+    return (mmgr_line_finish(&line) != 0ULL) &&
+           EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = args->root, .path = inside);
+}
+
 void cli_watch_start(const CliWatchCfg *args)
 {
     CliWatchTake take = args->take;
@@ -504,7 +531,7 @@ void cli_watch_start(const CliWatchCfg *args)
     EMBED_ATOMIC_STORE(&s_watching.polling, 0u);
     EMBED_ATOMIC_STORE(&s_watching.running, 1u);
     if (!EMBED_CALL(root_context_internal.watch_system_start, RootContextCtx, .root = args->root,
-                    .emit = cli_watch_change, .context = NULL))
+                    .emit = cli_watch_change, .folder_watched = cli_watch_folder, .context = NULL))
     {
         s_watching.poller = (Thread){cli_watch_poll, s_watching.root};
         const int polling = EMBED_CALL(cli_watch_internal.first_read_state, CliWatchCtx, .root = args->root) &&

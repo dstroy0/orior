@@ -261,7 +261,7 @@ static void platform_pool_movable_ready(void)
 }
 
 // the run of the mover on the option that the pool gave it already. The pool starts it again after it refuses to
-// empty
+// empty, and after it compacts
 static void platform_mover_resumed(void *context)
 {
     mmgr_movable_run(context);
@@ -385,9 +385,18 @@ void platform_pool_compacted(void)
     {
         return;
     }
-    while (mmgr_movable_buf_move(&platform_site_platform_pool_ctx))
+    // The mover ends first. A sort beside these moves can finish after the caller gives cells back. The mover then
+    // records those holes as holes that no sort can fill, and sorts no more. It starts again with no such record
+    SeriesCellularum *const record = &platform_site_platform_pool_ctx;
+    const int ran = s_mover_run != NULL;
+    platform_mover_ended();
+    while (mmgr_movable_buf_move(record))
     {
         platform_thread_yield();
+    }
+    if (ran)
+    {
+        (void)platform_mover_started(platform_mover_resumed, record);
     }
 }
 

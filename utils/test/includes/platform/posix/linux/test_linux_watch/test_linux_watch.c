@@ -25,10 +25,18 @@ static void change_seen(const EachPathTypeCfg *args)
     (void)args;
 }
 
+// each folder of the case watched
+static int folder_watched(const PathRootCtx *args)
+{
+    (void)args;
+    return 1;
+}
+
 // the watch started on `root`: what the call returns
 static int watched(const char *root)
 {
-    return command_line_watch_system_start(&(RootContextCtx){.root = root, .context = NULL, .emit = change_seen});
+    return command_line_watch_system_start(
+        &(RootContextCtx){.root = root, .context = NULL, .emit = change_seen, .folder_watched = folder_watched});
 }
 
 void test_a_watch_starts_on_a_tree_and_refuses_an_empty_root_or_one_past_a_paths_room(void)

@@ -415,7 +415,9 @@ void test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes(void
         }
     }
     const unsigned long long before = (unsigned long long)mmgr_series_cellularum_persistent_end(pool);
+    const unsigned long long sorts = platform_pool_sorts();
     pool_compacted();
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE(sorts, platform_pool_sorts(), "a sort of the mover beside the compaction");
     const unsigned long long after = (unsigned long long)mmgr_series_cellularum_persistent_end(pool);
     // the end of the tier comes down by more than the bytes of the cells that stay
     TEST_ASSERT_TRUE((before - after) > left);
@@ -433,12 +435,14 @@ void test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes(void
 
 // What the mover reads before it sorts, into `text`, for the message of a case that waited for it in vain. The mover
 // sorts where the tier has fragmentation, and where the lanes open are few for the processors
-static void mover_state(char *text, size_t capacity)
+static void mover_state(char *text, size_t capacity, unsigned long long sorts_before)
 {
     const SeriesCellularum *const pool = platform_pool_series();
     VerbaLinea line = mmgr_line_over(text, capacity);
     mmgr_line_put(&line, "sorts ");
     mmgr_line_decimal(&line, platform_pool_sorts(), 1u);
+    mmgr_line_put(&line, ", before the case ");
+    mmgr_line_decimal(&line, sorts_before, 1u);
     mmgr_line_put(&line, ", fragmentation ");
     mmgr_line_decimal(&line, mmgr_series_cellularum_fragmentation(pool), 1u);
     mmgr_line_put(&line, ", end ");
@@ -463,6 +467,7 @@ void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
     static unsigned char s_written[CELL_BYTES];
     static unsigned char s_read[CELL_BYTES];
     static Wake s_wake = WAKE_INIT;
+    const unsigned long long sorts_before = platform_pool_sorts();
     void *const hole = g_platform_guard->persistent_buf_alloc(HOLE_BYTES, g_checks_owner);
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(CELL_BYTES, g_checks_owner);
     TEST_ASSERT_NOT_NULL(hole);
@@ -485,7 +490,7 @@ void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_wake, .milliseconds_u64 = 50ULL);
     }
     char state[160];
-    mover_state(state, sizeof(state));
+    mover_state(state, sizeof(state), sorts_before);
     TEST_ASSERT_GREATER_THAN_UINT64_MESSAGE(gap, g_platform_guard->buf_available(), state);
     TEST_ASSERT_TRUE(
         g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = cell, .dst = s_read, .bytes = CELL_BYTES}));

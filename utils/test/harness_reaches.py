@@ -4,9 +4,10 @@
 
     harness.py source reaches [--program NAME]
 
-No source of includes calls a program: a program gives includes what it needs through a call. The command reads the
-symbols of the two archives that a build of impero and of the window leaves. It lists each name that a source of
-includes takes from a source of ui, and exits 1 where it finds one.
+No source of includes calls a program: a program gives includes what it needs through a call. The command builds the
+archive of impero and the archive of the window, and reads their symbols. It lists each name that a source of
+includes takes from a source of ui, and exits 1 where it finds one. The archives have the platform's sources of this
+system alone.
 
 The data that comes with a program is no source of ui. The bundler writes it for each program, and includes reads it by
 one name in all of them.
@@ -19,6 +20,7 @@ import os
 import re
 import subprocess
 
+import harness_cli
 import harness_window
 from utils.tools import toolchain_where  # noqa: E402
 
@@ -55,10 +57,11 @@ def cmd_source_reaches(a):
     names = names_of_programs()
     folder = os.path.dirname(harness_window.program())
     archives = [os.path.join(folder, "lib%s.a" % names[one]) for one in ("gui", "cli")]
-    lacks = [path for path in archives if not os.path.isfile(path)]
-    if lacks:
-        print("no %s: harness.py build cli, then build gui" % ", ".join(os.path.relpath(path, ROOT) for path in lacks))
-        return 1
+    for part in ("library", "window-library"):
+        code = harness_cli.streamed([harness_cli.bash(), harness_cli.CLI_BUILD, part])
+        if code != 0:
+            print("source reaches: the build of the %s ended with %d" % (part, code))
+            return 1
     home, needs = {}, {}
     for archive in archives:
         for member, name in symbols([archive], "--defined-only"):
@@ -104,6 +107,6 @@ def program_reaches(name, folder, home, needs):
 
 
 def register(source):
-    p = source.add_parser("reaches", help="each name that a source of includes takes from a program, from the built archives")
+    p = source.add_parser("reaches", help="each name that a source of includes takes from a program, from the two archives, which it builds")
     p.add_argument("--program", help="the sources of ui that this program takes, in place of the check")
     p.set_defaults(fn=cmd_source_reaches)

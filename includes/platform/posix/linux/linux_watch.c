@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_watch.c: the changes of the tree as Linux reports them through inotify. The watch puts a watch on each folder
-// of the tree that git does not ignore. It knows each folder by its closest parent and its own name alone. A thread of
+// of the tree that the program names. It knows each folder by its closest parent and its own name alone. A thread of
 // the watch waits on the answer of the system and on its stop together.
 //
 // The watch reads the folder of git for its index, HEAD, refs and rules and no further. The watch walks a new folder by
@@ -12,8 +12,6 @@
 #include "../../../base/pool/pool.h"
 #include "../../../base/system_calls/query_calls.h"
 #include "../../../base/system_calls/system_calls.h"
-#include "../../../develop/files/files_calls.h"
-#include "../../../develop/symbols/symbols_calls.h"
 #include "../../../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -51,6 +49,7 @@ typedef struct
     char *names;
     unsigned int names_used;
     int refused;
+    WatchFolderFn folder_watched;
     ChangeFn emit;
     void *context;
     Thread thread;
@@ -157,7 +156,7 @@ EMBED_INLINE unsigned int inotify_watch(const PosixWatchCtx *args)
 }
 
 // whether the watch goes into the folder at `path` from the top of the tree. In the own folder of git, it goes in only
-// for the index, HEAD, refs and rules. Else it goes into a folder that a walk goes into and that git does not ignore
+// for the index, HEAD, refs and rules. The program answers for each other folder
 EMBED_INLINE int inotify_goes_into(const PosixWatchCtx *args)
 {
     const char *path = args->path;
@@ -168,22 +167,7 @@ EMBED_INLINE int inotify_goes_into(const PosixWatchCtx *args)
     {
         return 1;
     }
-    const int git = tree_git();
-    if (EMBED_CALL(files_git.path_skip, FilesGitCfg, .path = path, .git = git))
-    {
-        return 0;
-    }
-    if (!git || EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = path))
-    {
-        return 1;
-    }
-    // a folder that the tree does not contain: an empty one, one made after the list, or one that git ignores
-    char inside[PATH_MAX_LEN];
-    VerbaLinea line = {inside, sizeof(inside), 0ULL};
-    mmgr_line_put(&line, path);
-    mmgr_line_put(&line, "/.");
-    return (mmgr_line_finish(&line) != 0ULL) &&
-           EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = s_watch.root, .path = inside);
+    return EMBED_CALL(s_watch.folder_watched, PathRootCtx, .root = s_watch.root, .path = path);
 }
 
 // A walk of folders: those still to look in, each by its number, and the folder looked in. Also whether the walk
@@ -421,7 +405,11 @@ int command_line_watch_system_start(const RootContextCtx *args)
         return 0;
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_watch.root, .src = root, .cap = PATH_MAX_LEN});
-    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = root);
+    if (!EMBED_CALL(args->folder_watched, PathRootCtx, .root = s_watch.root, .path = ""))
+    {
+        return 0;
+    }
+    s_watch.folder_watched = args->folder_watched;
     // the folders and their names are the tables of the reader thread. Thus they stay fixed outside the pool, where
     // they punch no hole in the persistent tier
     static InotifyFolder s_folders[INOTIFY_FOLDERS];

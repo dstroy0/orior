@@ -19,17 +19,21 @@ on:
     branches: [main]
     paths:
       - "ui/**"
+      - "includes/**"
       - "src/cu/**"
       - "utils/test/**"
       - ".github/workflows/ui.yml"
       - "!ui/**/*.md"
+      - "!includes/**/*.md"
   pull_request:
     paths:
       - "ui/**"
+      - "includes/**"
       - "src/cu/**"
       - "utils/test/**"
       - ".github/workflows/ui.yml"
       - "!ui/**/*.md"
+      - "!includes/**/*.md"
   workflow_dispatch:
 
 permissions:
@@ -80,6 +84,9 @@ jobs:
         if: runner.os == 'Linux'
         run: python utils/test/harness.py services up
 
+      - name: The messages of each program
+        run: python utils/test/harness.py source messages
+
       - name: The command line's checks
         run: python utils/test/harness.py cli test
 
@@ -123,6 +130,10 @@ jobs:
 
       - name: The window's build
         run: bash ui/cli/build.sh window
+
+      # each system builds its own sources of the platform, and so each one reads the archives that it builds
+      - name: No source of includes calls a program
+        run: python utils/test/harness.py source reaches
 
       - name: The window's checks
         if: runner.os == 'Linux'
