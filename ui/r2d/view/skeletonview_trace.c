@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_trace.c: the settings of Trace of Edit Mesh, as Spine names them. They float under the words of Edit
-// Mesh while Trace is on. Detail, Concavity, Refinement, Alpha threshold and Padding each have a slider, and Refresh
-// comes after them. A drag of a slider makes the hull again at each move
+// Mesh while Trace is on, and at the top of the viewport for several meshes. Detail, Concavity, Refinement, Alpha
+// threshold and Padding each have a slider, and Refresh comes after them. A drag of a slider makes the hull again at
+// each move
 #include "skeletonview_internal.h"
 
 // the width of the settings in pixels at the scale 1
@@ -18,12 +19,12 @@ void skeletonview_trace_laid(const SkeletonviewCtx *args)
 {
     SkeletonviewLaid *const laid = args->laid_out;
     const R2dSkeletonMeshShown *const mesh = &args->shown->mesh;
-    const int tracing = (mesh->editing != 0u) && (mesh->tracing != 0u);
+    const int tracing = mesh->tracing != 0u;
     const int asked = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = TRACE_WIDTH);
     const int wide = (asked < laid->viewport.width) ? asked : laid->viewport.width;
     const int high = tracing ? laid->modes[0].height : 0;
-    // the tools and the options of Edit Mesh take two rows
-    const int top = laid->modes[0].y + (2 * high);
+    // the tools and the options of Edit Mesh take two rows, and several meshes have none
+    const int top = laid->modes[0].y + ((mesh->editing != 0u) ? (2 * high) : 0);
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_TRACE_PARTS; at += 1u)
     {
         // a part is one of 6, far inside an int
@@ -36,7 +37,7 @@ void skeletonview_trace_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const R2dSkeletonMeshShown *const mesh = &args->shown->mesh;
-    if ((mesh->editing == 0u) || (mesh->tracing == 0u))
+    if (mesh->tracing == 0u)
     {
         return;
     }

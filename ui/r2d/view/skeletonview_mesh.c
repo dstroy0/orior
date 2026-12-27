@@ -64,11 +64,7 @@ void skeletonview_mesh_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const R2dSkeletonMeshShown *const mesh = &args->shown->mesh;
-    if (mesh->editing == 0u)
-    {
-        return;
-    }
-    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_MESH_TOOL_WORDS; at += 1u)
+    for (unsigned int at = 0u; (mesh->editing != 0u) && (at < R2D_SKELETONVIEW_MESH_TOOL_WORDS); at += 1u)
     {
         const int option = at >= R2D_SKELETON_MESH_TOOLS;
         const int traces = (at == R2D_SKELETON_MESH_TRACE) && (mesh->tracing != 0u);

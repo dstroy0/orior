@@ -1438,6 +1438,95 @@ static void weights_checked(Raster *raster, Work *work, const WindowFrame *frame
     cli_check(!pane_shown(R2D_SKELETON_PANE_WEIGHTS), "the close mark closes the pane");
 }
 
+// a press on the word `word` of a mesh in the properties, in the order of the words of a mesh, and the release
+static unsigned int meshes_word_pressed(Work *work, const WindowFrame *frame, unsigned int word)
+{
+    // the words of an attachment stand before those of a mesh where the skins are not on show alone
+    const unsigned int first = (shown_read().properties == R2D_SKELETON_PROPERTIES_ATTACHMENT) ? 2u : 0u;
+    // the answer of a press is one of WORK_*, not negative
+    const unsigned int answer = (unsigned int)pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES + first + word);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    return answer;
+}
+
+// 1 where the row of the tree with the attachment `name` is a mesh with Wireframe as `wireframe`
+static int meshes_wired(const char *name, unsigned int wireframe)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    const unsigned int row = tree_row_found(REDDO2D_TREE_ATTACHMENT, name);
+    return (row < shown.rows) && (shown.tree[row].mesh == R2D_SKELETON_MESH_ON) &&
+           (shown.tree[row].wireframe == wireframe);
+}
+
+// The words of a mesh with two attachments in the selection, as Spine 4.3 has them. Mesh turns both regions into
+// meshes, and Trace makes the hull of both from their images. Each is one step of undo
+static void meshes_several_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_shapes[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"8\">"
+                                   "<g id=\"box\"><rect width=\"8\" height=\"8\" fill=\"#0000ff\"/></g>"
+                                   "<g id=\"cone\"><path d=\"M12 0 L20 8 L12 8 Z\" fill=\"#00ff00\"/></g></svg>";
+    static const char s_pair[] = "skeleton pair\n"
+                                 "x -8\ny -8\nsize 24 16\nfps 2\nimages pair.svg\n"
+                                 "bone root\n"
+                                 "slot root.left attachment box\n"
+                                 "slot root.right attachment cone\n"
+                                 "skin default\n"
+                                 "attachment root.left.box region path box\n"
+                                 "attachment root.right.cone region path cone x 10\n"
+                                 "end\n";
+    file_written("skel/pair.svg", s_shapes);
+    file_written("skel/pair.skeleton", s_pair);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/pair.skeleton", key_text);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/pair.skeleton", .joined = path);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked(path, s_pair, 1ULL);
+    (void)editor_stepped(key, path);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    (void)weights_row_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "box", 0u);
+    (void)weights_row_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "cone", MOD_CONTROL);
+    cli_check((slot_picks() == 3ULL) && (meshes_word_pressed(work, frame, 0u) == WORK_EDITED) &&
+                  view_holds(key, "attachment root.left.box mesh path box") &&
+                  view_holds(key, "attachment root.right.cone mesh path cone") && (slot_picks() == 3ULL),
+              "Mesh turns both regions into meshes, and both stay the selection");
+    text_undone(key);
+    cli_check(view_holds(key, s_pair), "one undo gives both regions back");
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)weights_row_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "box", 0u);
+    (void)weights_row_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "cone", MOD_CONTROL);
+    (void)meshes_word_pressed(work, frame, 0u);
+    cli_check((meshes_word_pressed(work, frame, 1u) == WORK_EDITED) && meshes_wired("box", 1u) &&
+                  meshes_wired("cone", 1u),
+              "Wireframe goes to both");
+    text_undone(key);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    cli_check(meshes_wired("box", 0u) && meshes_wired("cone", 0u) && (shown_read().mesh.several != 0u),
+              "one undo takes Wireframe back from both");
+    static const char s_corners[] = "uvs 0 0 1 0 1 1 0 1\n";
+    const int boxes = view_holds(key, s_corners);
+    cli_check(boxes && (meshes_word_pressed(work, frame, 2u) == WORK_EDITED) && (shown_read().mesh.tracing != 0u) &&
+                  (shown_read().mesh.editing == 0u) && (slot_picks() == 3ULL),
+              "Trace stands in the place of Edit Mesh, and it shows its settings");
+    cli_check(view_holds(key, "mesh path box width 8 height 8 hull 4\n") &&
+                  view_holds(key, "mesh path cone width 8 height 8 hull 18\n"),
+              "each mesh takes the hull of its own image");
+    (void)EMBED_CALL(r2d_skeleton_mesh.traced, R2dSkeletonEditorCfg, .key = key, .at = 4u, .place = 0.125f);
+    (void)EMBED_CALL(r2d_skeleton_mesh.valued, R2dSkeletonEditorCfg, .key = key, .place = 0.25f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check((shown_read().mesh.trace[4] == 8u) && view_holds(key, "mesh path cone width 8 height 8 hull 4\n") &&
+                  (slot_picks() == 3ULL),
+              "a drag of Padding makes the hulls again");
+    text_undone(key);
+    cli_check(view_holds(key, "mesh path cone width 8 height 8 hull 18\n"), "one undo takes the whole drag back");
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)weights_row_pressed(work, frame, REDDO2D_TREE_ATTACHMENT, "box", 0u);
+    cli_check((shown_read().mesh.several == 0u) && (shown_read().mesh.tracing == 0u),
+              "with one mesh as the selection the settings go");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The free-form deform of Spine. In animate mode a drag of a vertex of a mesh is a change that no key holds. The
 // viewport shows the image on the new vertices. The vertex shows in pink. K keys the deform. A tool on the whole mesh
 // moves each vertex, and a `boundingbox` takes a deform as a mesh does
@@ -1635,5 +1724,6 @@ int program_main(int word_count, char **words)
     mesh_deform_checked(&room.raster, &room.work, &room.frame, room.palette);
     deform_paste_checked(&room.work, &room.frame);
     weights_checked(&room.raster, &room.work, &room.frame, room.palette);
+    meshes_several_checked(&room.work, &room.frame);
     return room_ended(&room);
 }

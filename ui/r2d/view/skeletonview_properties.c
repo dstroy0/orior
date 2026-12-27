@@ -70,6 +70,8 @@ static const char *const s_property_words[PROPERTIES_SETS][PROPERTIES_SET_WORDS]
 // the last words of a clip, in the order of R2D_SKELETON_SHAPE_* from R2D_SKELETON_SHAPE_INVERSE on
 #define PROPERTIES_CLIP_WORDS 2u
 static const char *const s_clip_words[PROPERTIES_CLIP_WORDS] = {"Inverse", "Convex"};
+// the word of several meshes in the place of Edit Mesh
+static const char s_trace_word[] = "Trace";
 static const char *const s_linked_words[PROPERTIES_LINKED_WORDS] = {"New Linked Mesh", "Inherit timelines"};
 static const unsigned int s_property_counts[PROPERTIES_SETS] = {
     0u, PROPERTIES_PATH_WORDS,      1u, 1u, 1u, 1u, 0u, 2u, 1u, 1u, 0u, 1u, 1u,
@@ -186,7 +188,11 @@ static const char *properties_word(const R2dSkeletonEditorShown *shown, unsigned
     const unsigned int first = properties_mesh_first(set);
     const int linked = (properties_meshed(set) != 0u) && (shown->mesh_offered == R2D_SKELETON_MESH_LINKED) &&
                        (at >= first) && ((at - first) < PROPERTIES_LINKED_WORDS);
-    return linked ? s_linked_words[at - first] : s_property_words[set][at];
+    // several meshes have Trace in the place of Edit Mesh, as in Spine
+    const int traces = (properties_meshed(set) != 0u) && !linked && (shown->mesh.several != 0u) &&
+                       (at == (first + PROPERTIES_MESH_EDIT));
+    const char *const own = traces ? s_trace_word : s_property_words[set][at];
+    return linked ? s_linked_words[at - first] : own;
 }
 
 void skeletonview_properties_laid(const SkeletonviewCtx *args)
@@ -326,7 +332,7 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
         const unsigned int meshes = properties_mesh_first(set);
         on[meshes + PROPERTIES_MESH_TURN] = (shown->mesh_offered == R2D_SKELETON_MESH_ON) ? 1u : 0u;
         on[meshes + PROPERTIES_MESH_WIREFRAME] = shown->mesh_wireframe;
-        on[meshes + PROPERTIES_MESH_EDIT] = shown->mesh.editing;
+        on[meshes + PROPERTIES_MESH_EDIT] = (shown->mesh.several != 0u) ? shown->mesh.tracing : shown->mesh.editing;
     }
     // the set has at most PROPERTIES_SET_WORDS words, and `Export` has the place after them
     const unsigned int parent = properties_own(shown) % R2D_SKELETONVIEW_PROPERTY_WORDS;
@@ -350,6 +356,12 @@ static unsigned int properties_mesh_press(const SkeletonviewCtx *args, unsigned 
         return EMBED_CALL(r2d_skeleton_mesh.inherited, R2dSkeletonEditorCfg, .key = key) ? WORK_EDITED : WORK_TAKEN;
     }
     const int links = linked || (word == PROPERTIES_MESH_LINK);
+    if (!links && (word == PROPERTIES_MESH_EDIT) && (args->shown->mesh.several != 0u))
+    {
+        return EMBED_CALL(r2d_skeleton_mesh.picked, R2dSkeletonEditorCfg, .key = key, .at = R2D_SKELETON_MESH_TRACE)
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
+    }
     if (!links && (word == PROPERTIES_MESH_EDIT))
     {
         EMBED_CALL(r2d_skeleton_mesh.edited, R2dSkeletonEditorCfg, .key = key);

@@ -98,12 +98,87 @@ unsigned int skeleton_act_mesh_line_changed(const SkeletonActCfg *args)
     return skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &read.run});
 }
 
+// the row of the tree that has the attachment `attachment`, the count of the rows for none
+static unsigned int meshes_row(const SkeletonActCfg *args, unsigned int attachment)
+{
+    const SkeletonTree *const tree = args->state->tree;
+    unsigned int found = tree->rows;
+    for (unsigned int row = 0u; (found == tree->rows) && (row < tree->rows); row += 1u)
+    {
+        found =
+            ((tree->tree[row].kind == REDDO2D_TREE_ATTACHMENT) && (tree->tree_places[row] == attachment)) ? row : found;
+    }
+    return found;
+}
+
+// 1 where the change of `args` works on the row `row` as on the picked row `first`. Wireframe and Inherit timelines
+// give all of them the state that the picked one takes, and one that has it already stays
+static int mesh_row_alike(const SkeletonActCfg *args, const R2dSkeletonTreeRow *first, const R2dSkeletonTreeRow *row)
+{
+    const int wires = args->change == R2D_SKELETON_MESH_WIRES;
+    const int inherits = args->change == R2D_SKELETON_MESH_INHERITS;
+    return (row->mesh == first->mesh) && (!wires || (row->wireframe == first->wireframe)) &&
+           (!inherits || (row->inherits == first->inherits));
+}
+
+unsigned int skeleton_act_meshes_changed(const SkeletonActCfg *args, SkeletonMeshEach each)
+{
+    const char *const key = args->state->editor->key;
+    const unsigned int picked = args->state->picked->attachment_row;
+    const R2dSkeletonTreeRow first = args->state->tree->tree[picked];
+    const int held = skeleton_read_picks_held(&(SkeletonReadCfg){.state = args->state});
+    // the changes move the lines and the cursor, and thus the walk takes the attachments of the selection first
+    unsigned int attachments[REDDO2D_SLOTS + 1u];
+    attachments[0] = args->state->tree->tree_places[picked];
+    unsigned int count = 1u;
+    for (unsigned int at = 0u; at < args->state->viewport->outline_count; at += 1u)
+    {
+        const Reddo2dBakeOutline *const outline = &args->state->viewport->outlines[at];
+        const int takes = (outline->attachment != REDDO2D_NONE) && (outline->attachment != attachments[0]) &&
+                          skeleton_read_slot_picked(&(SkeletonReadCfg){.state = args->state, .slot = outline->slot});
+        attachments[count] = outline->attachment;
+        count += takes ? 1u : 0u;
+    }
+    int changed = 0;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int row = meshes_row(args, attachments[at]);
+        if ((row >= args->state->tree->rows) || !mesh_row_alike(args, &first, &args->state->tree->tree[row]))
+        {
+            continue;
+        }
+        SkeletonActCfg own = *args;
+        own.key = key;
+        own.at = attachments[at];
+        own.line = args->state->tree->tree[row].line;
+        own.drag = changed ? R2D_TEXT_JOINED : ((args->drag == R2D_TEXT_ALONE) ? R2D_TEXT_BEGUN : args->drag);
+        if (each(&own) != 0u)
+        {
+            changed = 1;
+            job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
+        }
+    }
+    const unsigned int row = meshes_row(args, attachments[0]);
+    if (!changed || (row >= args->state->tree->rows))
+    {
+        return 0u;
+    }
+    const unsigned int line = args->state->tree->tree[row].line;
+    args->owns->picks->pick_cursor = held ? ((unsigned long long)line - 1ULL) : args->owns->picks->pick_cursor;
+    skeleton_work_cursor_placed(&(SkeletonWorkCfg){.state = args->state, .key = key, .line_u64 = line});
+    return line;
+}
+
 int skeleton_act_mesh_changed(const SkeletonActCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     if (skeleton_read_mesh_offered(&(SkeletonReadCfg){.state = args->state}) != R2D_SKELETON_MESH_ON)
     {
         return 0;
+    }
+    if (!args->state->mesh_edit->on && skeleton_read_mesh_several(&(SkeletonReadCfg){.state = args->state}))
+    {
+        return skeleton_act_meshes_changed(args, skeleton_act_mesh_line_changed) != 0u;
     }
     R2dSkeletonTreeRow *const row = &args->owns->tree->tree[args->state->picked->attachment_row];
     const unsigned int line = skeleton_act_mesh_line_changed(&(SkeletonActCfg){.state = args->state,
@@ -215,6 +290,22 @@ void skeleton_act_mesh_pose_begun(const SkeletonActCfg *args)
         .key = key, .use = skeleton_text_use, .context = &(SkeletonTextUse){skeleton_act_pose_kept_used, &own, NULL}});
 }
 
+// the change `change` of the statement of the mesh at `line`, whose line stays. That line, 0 where the text did not
+// change
+static unsigned int mesh_head_put(const SkeletonActCfg *args)
+{
+    R2dSkeletonVertexRead read = {.called = skeleton_call_mesh_head_put_used,
+                                  .call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
+                                  .line = args->line,
+                                  .at = args->change};
+    skeleton_work_vertices_write_emptied(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
+    skeleton_act_vertices_each(&(SkeletonActCfg){.state = args->state, .key = args->key, .read_vertex_read = &read});
+    return skeleton_work_vertices_replaced(
+               &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .key = args->key, .drag = args->drag})
+               ? args->line
+               : 0u;
+}
+
 int skeleton_act_mesh_head_changed(const SkeletonActCfg *args)
 {
     const unsigned int offered =
@@ -223,14 +314,14 @@ int skeleton_act_mesh_head_changed(const SkeletonActCfg *args)
     {
         return 0;
     }
-    R2dSkeletonVertexRead read = {.called = skeleton_call_mesh_head_put_used,
-                                  .call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                  .line = args->state->tree->tree[args->state->picked->attachment_row].line,
-                                  .at = args->change};
-    skeleton_work_vertices_write_emptied(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    skeleton_act_vertices_each(&(SkeletonActCfg){.state = args->state, .key = args->key, .read_vertex_read = &read});
-    if (!skeleton_work_vertices_replaced(
-            &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .key = args->key, .drag = R2D_TEXT_ALONE}))
+    if (skeleton_read_mesh_several(&(SkeletonReadCfg){.state = args->state}))
+    {
+        return skeleton_act_meshes_changed(args, mesh_head_put) != 0u;
+    }
+    SkeletonActCfg own = *args;
+    own.line = args->state->tree->tree[args->state->picked->attachment_row].line;
+    own.drag = R2D_TEXT_ALONE;
+    if (mesh_head_put(&own) == 0u)
     {
         return 0;
     }

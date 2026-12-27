@@ -158,9 +158,18 @@ void skeleton_act_mesh_change_run_used(const void *call, const Reddo2dSkeleton *
 // is as for skeleton_editor_mesh_changed, and the pick stays. The new line of the statement, or 0 where the change
 // refuses
 unsigned int skeleton_act_mesh_line_changed(const SkeletonActCfg *args);
+// The change of one attachment of the selection. `at` is its place in the skeleton, `line` the line of its statement,
+// and `drag` the step of undo. The answer is its new line, 0 where the text did not change
+typedef unsigned int (*SkeletonMeshEach)(const SkeletonActCfg *args);
+// `each` done for the picked attachment and for each other attachment of the selection of its kind, a region or a mesh.
+// The changes are one step of undo, and the selection stays. The answer is the line of the picked attachment, 0 where
+// the text did not change
+unsigned int skeleton_act_meshes_changed(const SkeletonActCfg *args, SkeletonMeshEach each);
 // The change `change` of the mesh written into the text of the view on show. `args` has the values that the change
 // takes. The change works on `mesh_read` of `args`, or on the mesh of the text where that is NULL. `drag` is the step
-// of undo of the write. The mesh of the edit mode is then the new mesh. 1, or 0 where the change refuses
+// of undo of the write. The mesh of the edit mode is then the new mesh. 1, or 0 where the change refuses.
+//
+// Outside of the edit mode, the change goes to each mesh of the selection
 //
 int skeleton_act_mesh_changed(const SkeletonActCfg *args);
 // The text of the read with the corners of the image in place of its mesh, given to the pose bake

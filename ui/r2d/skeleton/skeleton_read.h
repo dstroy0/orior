@@ -355,6 +355,11 @@ unsigned int skeleton_read_mesh_offered(const SkeletonReadCfg *args);
 // The size of the image of `attachment` from the last bake of the file into `size_out`, 0 by 0 where the store has none
 //
 void skeleton_read_mesh_image_read(const SkeletonReadCfg *args);
+// 1 where the selection has more than one attachment, in setup mode. The words of a mesh then work on each of them of
+// the kind of the picked one
+int skeleton_read_mesh_several(const SkeletonReadCfg *args);
+// 1 where Trace works on several meshes of the selection, with no Edit Mesh
+int skeleton_read_mesh_tracing(const SkeletonReadCfg *args);
 // 1 while Edit Mesh is on for the picked mesh
 unsigned int skeleton_read_mesh_editing(const SkeletonReadCfg *args);
 // 1 where the viewport shows the whole image with no deformation: Deformed is off, or New is on

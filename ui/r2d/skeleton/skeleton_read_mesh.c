@@ -29,6 +29,19 @@ void skeleton_read_mesh_image_read(const SkeletonReadCfg *args)
     args->size_out[1] = found ? (float)image.height : 0.0f;
 }
 
+int skeleton_read_mesh_several(const SkeletonReadCfg *args)
+{
+    const R2dSkeletonBitsCfg slots = {.bits_read = args->state->picks->slot_picks, .words = R2D_SKELETON_SLOT_WORDS};
+    return (skeleton_read_mesh_offered(args) != R2D_SKELETON_MESH_NONE) && skeleton_read_picks_held(args) &&
+           r2d_skeleton_bits.any(&slots) && !r2d_skeleton_bits.single(&slots);
+}
+
+int skeleton_read_mesh_tracing(const SkeletonReadCfg *args)
+{
+    return (skeleton_read_mesh_offered(args) == R2D_SKELETON_MESH_ON) && skeleton_read_mesh_several(args) &&
+           (skeleton_read_mesh_editing(args) == 0u);
+}
+
 unsigned int skeleton_read_mesh_editing(const SkeletonReadCfg *args)
 {
     return (args->state->mesh_edit->on && (skeleton_read_mesh_offered(args) == R2D_SKELETON_MESH_ON)) ? 1u : 0u;

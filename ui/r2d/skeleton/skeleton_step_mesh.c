@@ -35,6 +35,21 @@ unsigned int skeleton_step_mesh_linked_called(const SkeletonStepCfg *args)
     return line;
 }
 
+// Mesh of the attachment at `line`: a region becomes a mesh, and a mesh a region. Its new line, 0 where nothing changed
+static unsigned int mesh_turned_put(const SkeletonActCfg *args)
+{
+    MeshRead read = {.line = args->line};
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = args->key,
+        .use = skeleton_text_use,
+        .context = &(SkeletonTextUse){skeleton_call_mesh_change_made_used,
+                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
+        .run = &read.run,
+        .lined = 1});
+    read.run.drag = args->drag;
+    return skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = &read.run});
+}
+
 unsigned int skeleton_step_mesh_turned_called(const SkeletonStepCfg *args)
 {
     const unsigned int offered = skeleton_read_mesh_offered(&(SkeletonReadCfg){.state = args->state});
@@ -43,16 +58,14 @@ unsigned int skeleton_step_mesh_turned_called(const SkeletonStepCfg *args)
     {
         return 0u;
     }
-    MeshRead read = {.line = args->state->tree->tree[args->state->picked->attachment_row].line};
-    skeleton_text_used(&(SkeletonTextCfg){
-        .key = args->args->key,
-        .use = skeleton_text_use,
-        .context = &(SkeletonTextUse){skeleton_call_mesh_change_made_used,
-                                      &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
-        .run = &read.run,
-        .lined = 1});
-    const unsigned int line =
-        skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
+    const SkeletonActCfg own = {.state = args->state,
+                                .owns = args->owns,
+                                .key = args->args->key,
+                                .line = args->state->tree->tree[args->state->picked->attachment_row].line,
+                                .drag = R2D_TEXT_ALONE};
+    const unsigned int line = skeleton_read_mesh_several(&(SkeletonReadCfg){.state = args->state})
+                                  ? skeleton_act_meshes_changed(&own, mesh_turned_put)
+                                  : mesh_turned_put(&own);
     if (line != 0u)
     {
         // The rows take their new lines and Mesh its new state before the next bake. A new mesh is the selection of the
@@ -86,6 +99,10 @@ int skeleton_step_mesh_left(const SkeletonStepCfg *args)
     // a press on another row, a move of the cursor and animate mode each end the edit mode
     const int left =
         args->owns->mesh_edit->on && (skeleton_read_mesh_editing(&(SkeletonReadCfg){.state = args->state}) == 0u);
+    // the settings of Trace go with a selection of several meshes
+    args->owns->mesh_edit->tracing =
+        args->owns->mesh_edit->tracing &&
+        (args->owns->mesh_edit->on || skeleton_read_mesh_tracing(&(SkeletonReadCfg){.state = args->state}));
     if (left)
     {
         skeleton_step_mesh_ended(&(SkeletonStepCfg){.state = args->state, .owns = args->owns});
@@ -154,6 +171,11 @@ int skeleton_step_mesh_drawn_closed(const SkeletonStepCfg *args)
 int skeleton_step_mesh_picked_called(const SkeletonStepCfg *args)
 {
     SkeletonMeshEdit *const edit = args->owns->mesh_edit;
+    if (!edit->on && (args->args->at == R2D_SKELETON_MESH_TRACE) &&
+        skeleton_read_mesh_tracing(&(SkeletonReadCfg){.state = args->state}))
+    {
+        return skeleton_step_mesh_trace_turned(&(SkeletonStepCfg){.state = args->state, .owns = args->owns});
+    }
     if ((skeleton_read_mesh_editing(&(SkeletonReadCfg){.state = args->state}) == 0u) ||
         (args->args->at >= R2D_SKELETON_MESH_WORDS))
     {
@@ -430,10 +452,16 @@ int skeleton_step_mesh_dragged(const SkeletonStepCfg *args)
 void skeleton_step_mesh_shown(const SkeletonStepCfg *args)
 {
     const SkeletonMeshEdit *const edit = args->owns->mesh_edit;
-    *args->shown_out =
-        (R2dSkeletonMeshShown){.editing = skeleton_read_mesh_editing(&(SkeletonReadCfg){.state = args->state})};
+    *args->shown_out = (R2dSkeletonMeshShown){
+        .editing = skeleton_read_mesh_editing(&(SkeletonReadCfg){.state = args->state}),
+        .several = skeleton_read_mesh_tracing(&(SkeletonReadCfg){.state = args->state}) ? 1u : 0u};
     if (args->shown_out->editing == 0u)
     {
+        if (args->shown_out->several != 0u)
+        {
+            skeleton_step_mesh_trace_shown(
+                &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .shown_out = args->shown_out});
+        }
         return;
     }
     args->shown_out->tool = edit->drawing ? R2D_SKELETON_MESH_NEW : edit->tool;
@@ -473,8 +501,9 @@ int skeleton_step_mesh_trace_turned(const SkeletonStepCfg *args)
 int skeleton_step_mesh_traced_called(const SkeletonStepCfg *args)
 {
     SkeletonMeshEdit *const edit = args->owns->mesh_edit;
-    if ((skeleton_read_mesh_editing(&(SkeletonReadCfg){.state = args->state}) == 0u) || !edit->tracing ||
-        (args->args->at > R2D_SKELETON_TRACE_SETTINGS))
+    if (((skeleton_read_mesh_editing(&(SkeletonReadCfg){.state = args->state}) == 0u) &&
+         !skeleton_read_mesh_tracing(&(SkeletonReadCfg){.state = args->state})) ||
+        !edit->tracing || (args->args->at > R2D_SKELETON_TRACE_SETTINGS))
     {
         return 0;
     }

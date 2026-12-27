@@ -291,6 +291,10 @@ tries for the least area.
 A pixel with an alpha under Alpha threshold does not count. Padding adds space around the image
 in pixels. Each change of a setting makes the hull again, and Refresh makes another hull with the same settings.
 
+With several attachments in the selection, Mesh, Wireframe, Freeze and Reset work on each of them as one step of undo, as
+in Spine 4.3. Trace then stands in the place of Edit Mesh. It makes the hull of each mesh from its own image, and its
+settings float at the top of the viewport.
+
 With Modify, a press on an edge of the hull or on a manual edge selects its two vertices. Shift also selects each next
 edge in a line with it, as the edge loop selection of Spine does. Ctrl adds them to the selection.
 

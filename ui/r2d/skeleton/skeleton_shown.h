@@ -655,6 +655,8 @@ typedef struct
 typedef struct
 {
     unsigned int editing;
+    // 1 where Trace works on several meshes of the selection
+    unsigned int several;
     unsigned int tool;
     unsigned int options;
     unsigned int open;

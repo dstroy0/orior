@@ -467,10 +467,30 @@ void skeleton_step_line_chosen(const SkeletonStepCfg *args)
         &(SkeletonActCfg){.state = args->state, .owns = args->owns, .line = args->line, .adds = args->adds});
 }
 
+// the hull of the mesh at `line` made again from its image. Its new line, 0 where nothing changed
+static unsigned int trace_put(const SkeletonActCfg *args)
+{
+    Raster image = {0};
+    EMBED_CALL(reddo2d_bake.image, Reddo2dBakeCfg, .pose_bake = &args->owns->viewport->pose_sheet.pose_bake,
+               .attachment = args->at, .image_out = &image);
+    const Reddo2dEditCfg edits = {
+        .image_read = &image, .trace_read = &args->state->mesh_edit->trace, .owner = g_skeleton_owner};
+    SkeletonActCfg own = *args;
+    own.change_out = reddo2d_edit_mesh.traced;
+    own.args_read = &edits;
+    return skeleton_act_mesh_line_changed(&own);
+}
+
 int skeleton_step_trace_made(const SkeletonStepCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     SkeletonMeshEdit *const edit = args->owns->mesh_edit;
+    const int several = skeleton_read_mesh_tracing(&(SkeletonReadCfg){.state = args->state});
+    if (several && (args->drag != R2D_TEXT_JOINED))
+    {
+        // an open pose bake can come from a text where the meshes are regions still, and it then has no image of them
+        skeleton_edit_pose_sheet_ended(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
+    }
     if (args->owns->viewport->pose_sheet.pose_bake.cell == NULL)
     {
         // with Deformed on, the viewport shows the frame of the store, and no pose bake is open
@@ -480,6 +500,11 @@ int skeleton_step_trace_made(const SkeletonStepCfg *args)
     if (args->owns->viewport->pose_sheet.pose_bake.cell == NULL)
     {
         return 0;
+    }
+    if (several)
+    {
+        return skeleton_act_meshes_changed(
+                   &(SkeletonActCfg){.state = args->state, .owns = args->owns, .drag = args->drag}, trace_put) != 0u;
     }
     Raster image = {0};
     EMBED_CALL(reddo2d_bake.image, Reddo2dBakeCfg, .pose_bake = &args->owns->viewport->pose_sheet.pose_bake,
