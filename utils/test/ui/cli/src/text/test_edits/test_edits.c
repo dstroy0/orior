@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_edits.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/text/edits.c
+// includes/text/edits.c
 //
 // Its cases come from the first suites test_servers, test_shape and test_view_edits.
 //

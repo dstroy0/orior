@@ -3,9 +3,9 @@
 // keyed.c: texts stored by a key, every store's entries in the modules' shared cells. Each entry holds its key, the
 // text beside it, and its text, each ended by a 0. They go one after another in a movable cell of its own. The entries
 // themselves go in pages, each a movable cell. The call finds an entry by its key's hash and then its key
-#include "../../../../includes/text/keyed.h"
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "keyed.h"
+#include "../base/callback_cfg/callback_cfg.h"
+#include "messages/messages.h"
 
 // the bytes of a text that crosses from one cell to another at a time
 #define KEYED_WINDOW 1024u

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // typed.c: the bytes typed into a box, in one movable cell taken once at the box's max. The call writes the bytes and
 // their end in place as they change
-#include "../../../../includes/text/typed.h"
+#include "typed.h"
 
-#include "../../../../includes/text/text.h"
+#include "text.h"
 
 // the max bytes a character takes, which an erase reads back over
 #define TYPED_CHARACTER_MAX 4ULL

@@ -47,7 +47,7 @@ library_sources_found() {
                   "$TOP/includes/program/machine" "$TOP/includes/develop/runner" "$TOP/includes/develop/runs" \
                   "$TOP/includes/develop/sea" "$TOP/includes/develop/servers" "$TOP/includes/compute/tessera_service" \
                   "$TOP/includes/text" "$TOP/includes/network/tls" "$TOP/includes/network/comms" \
-                  "$TOP/includes/develop/toolchains" "$TOP/includes/develop/tools" \
+                  "$TOP/includes/develop/terminal" "$TOP/includes/develop/toolchains" "$TOP/includes/develop/tools" \
                   -name '*.c' -not -path '*/regexp/platform/*' | sort)
     # the calls into the system, from the folders of the platform. They are the files of each
     # system, but not those of the probe, tessera_run and the window, which other programs link. The client of X11, the
