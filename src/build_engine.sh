@@ -68,7 +68,7 @@ MODULES=(engine/formats/stack ../includes/formats/stack ../includes/file_defs/kr
          ../includes/compute/instrument/noise_detector engine/runtime/schedule cu/engine/runtime/schedule
          engine/compiler/keymath cu/engine/analysis/keymath engine/compiler/key_schedule
          cu/engine/analysis/key_schedule engine/compiler/cycle cu/engine/analysis/cycle
-         engine/compiler/codegen cu/engine/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq engine/runtime/radix_keys
+         engine/compiler/codegen cu/transpiler/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq engine/runtime/radix_keys
          engine/analysis/unit_sweep cu/engine/analysis/unit_sweep engine/runtime/obsignatio
          ../includes/codecs/obsignatio ../includes/compute/entry engine/analysis/residual
          cu/engine/analysis/residual

@@ -6,7 +6,7 @@
 // The lane as PTX, a language of the register lane (code_generator.h). Its ruleset is ptx.krs, nvJitLink assembles it,
 // and the code queries its header from NVRTC
 
-#include "../../../../engine/rmc/code_generator.h"
+#include "../../../rmc/code_generator.h"
 
 // the PTX code generator a process owns, the one code_generator() keeps for ptx.krs, its ruleset read at its first
 // call to ruleset(). EMBED_NULL where the pool holds no cell

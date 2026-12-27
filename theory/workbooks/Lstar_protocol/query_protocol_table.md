@@ -172,7 +172,7 @@ It is one job of the catalog. First it writes the bridge over the two rulesets (
 
 **The record, checked.** `utils/test/src/cu/types/file_defs/kqr/kqr_check.c`, built and run by `chain_check.sh`: R read whole and written whole, an ask it holds not put again (Q9).
 
-**The relations, checked.** `utils/test/src/cu/engine/rmc/ruleset_read_test.cu`, run by `ruleset_read_test.sh`: every target's files and the map between cu's and sass's (Q19).
+**The relations, checked.** `utils/test/src/cu/transpiler/rmc/ruleset_read_test.cu`, run by `ruleset_read_test.sh`: every target's files and the map between cu's and sass's (Q19).
 
 **The part, asked.** `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/`: the SASS probe (`interface_sass_probe_*.c`, `interface_sass_probe.h`), its runs (`interface_sass_*.sh`) and their records (`interface_sass_*.md`) (Q16, Q17). The probe goes through the toolkit and is scaffolding, an answer key and never the run channel.
 

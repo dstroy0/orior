@@ -1252,7 +1252,7 @@ From the build plan ([build_plan.md](build_plan.md)):
      - It reads the block back when a launch ends, and checks the seal before the next launch. Then it seals and sends it again.
      - A fault stays sealed on the copy of the host.
    - **Still owed for stage 1:** a forced yield, `CYCLE_RECORD_TTL=1` on the eleven record tests, the same as the interpreter. The eleventh, the lane test, comes with `ENGINE_RECORD_LANE`.
-11. **The emitter over any ruleset.** The lane of a record program, written directly as NVIDIA PTX (`src/cu/engine/rmc/`, which we still build).
+11. **The emitter over any ruleset.** The lane of a record program, written directly as NVIDIA PTX (`src/cu/transpiler/rmc/`, which we still build).
     - The own rules of PTX are data: its carry chains, its register classes and its calling convention, the construction set.
     - When this works, we split it into functionals, and add intel, amd, arm, riscv, vhdl and the rest.
     - That proves it a universal compiler where it knows the hardware ruleset.
@@ -1449,7 +1449,7 @@ From the build plan ([build_plan.md](build_plan.md)):
           - The first two files are `ptx.krs` and `c.krs`.
           - Ruled out: JSON, YAML, TOML and S-expressions, and `.reg`, the extension of the Windows registry.
         - **Stage 2a, the ruleset as data** (built and proved). There are n rulesets, each a `.krs` file whose first line is `krs 1`.
-          - A process reads them once, from `src/cu/transpiler/lstar/protocol/table/` or from the folder that `CYCLE_RULESETS` names (`src/cu/engine/rmc/target_parse.cu`).
+          - A process reads them once, from `src/cu/transpiler/lstar/protocol/table/` or from the folder that `CYCLE_RULESETS` names (`src/cu/transpiler/rmc/target_parse.cu`).
           - `CYCLE_RULESETS` names a folder, as `CYCLE_CACHE` does.
           - The six switches stay `CYCLE_RECORD_CHECK`, `CYCLE_RECORD_INTERPRET`, `CYCLE_RECORD_LTO`, `CYCLE_RECORD_NVRTC`, `CYCLE_RECORD_REPORT` and `CYCLE_RECORD_TTL`.
           - The entry types:
@@ -1469,7 +1469,7 @@ From the build plan ([build_plan.md](build_plan.md)):
           - **Stage 2c, the C source as a ruleset** (built and proved with 2a). `c.krs` holds 83 forms in 161 lines, with toolchain `nvrtc` and header `prelude` (the prelude of the operator block, `s_cycle_prelude`, `target.h`).
             - One reader serves n rulesets, through a schema that each language reads against.
             - When the reader refuses `c.krs`, a program that the PTX does not hold stays on the interpreter, with the reason "its C ruleset, c.krs, was refused". Rule (i) retains the PTX.
-            - `utils/test/src/cu/engine/rmc/ruleset_read_test.cu` reads every ruleset against its schema. It holds the files of each against each other for absurd relations (`ruleset_core_relation.h`).
+            - `utils/test/src/cu/transpiler/rmc/ruleset_read_test.cu` reads every ruleset against its schema. It holds the files of each against each other for absurd relations (`ruleset_core_relation.h`).
             - The emitter writes through the ruleset. A byte-for-byte match of a separate C printf is theory.
             - 2a and 2c are proved together on the device (the proof, below).
           - **SASS** (built). `sass.krs` is NVIDIA SASS for sm_86, the machine code that the device runs, read back by the probes of the cell. It holds 9 banks, 12 fixed registers, 69 forms and 2 constructs in 301 lines.
@@ -1496,7 +1496,7 @@ From the build plan ([build_plan.md](build_plan.md)):
           - `container_layout.{h,c}` holds the layout of a container as rows in a file: the offsets, widths, tags and names that a format uses. The emitter carries none of them.
           - `container_write.{h,c}` is one emitter for every container. It reads a layout file and writes what that layout describes. It carries over, as it is, what it does not understand.
           - `nvidia/elf64_nvidia.tsv` is one such layout, beside the cubin writer that reads it.
-          - The code generation is `src/cu/engine/rmc/`, and the rulesets are in `src/cu/transpiler/lstar/protocol/table/`. The emitter reads no device and loads no library.
+          - The code generation is `src/cu/transpiler/rmc/`, and the rulesets are in `src/cu/transpiler/lstar/protocol/table/`. The emitter reads no device and loads no library.
           - The `cycle/` runtime names the target through a `CycleTarget` from `cycle_target`: the hash of the operator block, the compute capability of the device, the version of NVRTC and the prelude.
           - It compiles, links, caches and launches what the emitter writes.
           - Every build of the engine compiles the emitter with it: `build_engine.sh`, `build_driver.sh`, `examples/qasm/build.sh`, `src/sims/run.sh` and the scripts of the twelve record and residual tests.
@@ -1510,7 +1510,7 @@ From the build plan ([build_plan.md](build_plan.md)):
             - both had 0 failed: guide 12, coherence 21, boundary 59, gaussian 16, bitwise 25, divide 20, order 18, table 16, tower 210, speed 12 and lane 17 checks.
             - The emitter moves with no change to a byte of what it writes.
           - **The build check** (Measured). `examples/qasm/test/run.sh` checks qasm: `qasm_test`, its exact test 39 checks and its self test 44 checks, 0 failed.
-          - **In the build of the driver.** The `FUNCTIONALS` of `examples/cell_tracking/build_driver.sh` names `../includes/file_defs/krep` and `cu/engine/rmc`, with no emit entry and no `base/` path.
+          - **In the build of the driver.** The `FUNCTIONALS` of `examples/cell_tracking/build_driver.sh` names `../includes/file_defs/krep` and `cu/transpiler/rmc`, with no emit entry and no `base/` path.
         - **The code generator and its language classes** (built). The code generator is a base class, `CodeGenerator` (`code_generator.h`, the register lane that names no language).
           - Each language inherits it and names its ruleset: `PtxTarget` (`ptx_target.h`, `ptx.krs`), `CTarget` (`c_target.h`, `c.krs`) and `VhdlTarget` (`vhdl_target.h`, `vhdl.krs`).
           - The `cycle/` module is in functional chunks, the split that the first statement of item 11 asks for.
@@ -1621,7 +1621,7 @@ From the build plan ([build_plan.md](build_plan.md)):
        - **Built and measured.** A ruleset entry may be a construct, `construct <name> <parameters>` through `end`. Each line is a form of the same ruleset.
          - `{p}` is a parameter, and `{bank:n}` is the n-th scratch register of a bank, fresh for each use.
          - The emitter expands a construct wherever its name is, recursively. Its scratch comes from the own temporaries of the step.
-         - `utils/test/src/cu/engine/rmc/rulesets/flagless/{ptx,c}.krs` is `ptx.krs` with no condition code.
+         - `utils/test/src/cu/transpiler/rmc/rulesets/flagless/{ptx,c}.krs` is `ptx.krs` with no condition code.
          - Its 13 carry and borrow forms are constructs on a `%carry` register: the shape of RISC-V, which has no carry flag.
          - **Measured**, each a tessera job under `CYCLE_RECORD_CHECK=1`: the eleven record tests on the own rulesets of the engine, with the caches seeded from those of 2b.
          - As PTX, 11 of 11 at 0 failed, 203 read from the cache and 0 written anew. As C source, 11 of 11, 196 read from the cache and 0 written anew.

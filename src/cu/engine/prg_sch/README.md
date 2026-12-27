@@ -174,7 +174,7 @@ The text of the lane comes from a **ruleset**, one for each of the first two way
 `../../transpiler/lstar/protocol/table/ptx.krs` for PTX and `../../transpiler/lstar/protocol/table/c.krs` for C source. A
 process reads them once from that folder, or from the folder that `$CYCLE_RULESETS` names. The code generator decides what each step does, and the ruleset decides how the target writes it.
 
-Its base class, `Target` (`src/cu/engine/rmc/target.h`, `src/cu/engine/rmc/target_*.cu`), reads and writes rulesets and names no language. Each language
+Its base class, `Target` (`src/cu/transpiler/rmc/target.h`, `src/cu/transpiler/rmc/target_*.cu`), reads and writes rulesets and names no language. Each language
 is a class that inherits it, in files of its own: `PtxTarget` (`ptx_target.{h,cu}`) and `CTarget`
 (`c_target.{h,cu}`). The record machine picks the language.
 
@@ -193,7 +193,7 @@ A ruleset is a text file whose first line is `krs 1`, and every other line is on
   parameter. `{bank:n}` stands for scratch register n of one of the banks of the ruleset, and any other word for
   itself. Each write of the form puts the lines of its construct in its place, and each scratch register is a fresh
   one. In PTX that is one of the step's own temporaries, 64-bit temporaries or predicates, declared with them. A ruleset may give a
-  form as a form or as a construct, and never as both. `utils/test/src/cu/engine/rmc/rulesets/flagless/ptx.krs` gives the carry chains and the
+  form as a form or as a construct, and never as both. `utils/test/src/cu/transpiler/rmc/rulesets/flagless/ptx.krs` gives the carry chains and the
   product this way, with no instruction that sets or reads the condition code.
 
 A line that begins with `#` is a comment. The code generator lists every form, bank and register it needs, with the

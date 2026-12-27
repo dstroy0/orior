@@ -14,7 +14,7 @@ build_stamp casmi_check
 
 SOURCE="$TOP/src/cu"
 CYCLE="$SOURCE/engine/analysis/cycle"
-CODEGEN="$SOURCE/engine/rmc"
+CODEGEN="$SOURCE/transpiler/rmc"
 PARSER="$TOP/includes/text/parsers"
 KEYMATH="$SOURCE/engine/analysis/keymath"
 KEY_SCHEDULE="$SOURCE/engine/analysis/key_schedule"

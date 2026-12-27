@@ -9,8 +9,8 @@ set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../../.." && pwd)"
-CODEGEN="$TOP/src/cu/engine/rmc"
-CODEGEN_CU="$TOP/src/cu/engine/rmc"
+CODEGEN="$TOP/src/cu/transpiler/rmc"
+CODEGEN_CU="$TOP/src/cu/transpiler/rmc"
 CODEGEN_CU_2="$TOP/includes/text/parsers"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/ui/cli/toolchain_where.sh"

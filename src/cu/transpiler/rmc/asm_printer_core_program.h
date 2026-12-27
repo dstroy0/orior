@@ -137,7 +137,7 @@ CODEGEN_CORE int asm_printer_core_tables(AsmPrinterCoreBuild *build)
         asm_printer_core_index_bits((unsigned long long)build->parts * ASM_PRINTER_PART_ROWS);
     const unsigned int word_bits = asm_printer_core_index_bits(build->words);
     const unsigned int character_bits = asm_printer_core_index_bits(build->characters);
-    const unsigned int rows[ASM_PRINTER_TABLES] = {1u << part_bits,   1u << word_bits,        1u << word_bits,
+    const unsigned int rows[ASM_PRINTER_TABLES] = {1u << part_bits,      1u << word_bits,        1u << word_bits,
                                                    1u << character_bits, ASM_PRINTER_POWER_ROWS, ASM_PRINTER_BYTE_ROWS};
     for (unsigned int table = 0u; table < ASM_PRINTER_TABLES; table += 1u)
     {
@@ -332,7 +332,8 @@ CODEGEN_CORE int asm_printer_core_ruleset_build(AsmPrinterCoreBuild *build)
         }
         build->part_lanes[part] = lanes;
     }
-    if ((build->characters >= (1u << ASM_PRINTER_TABLE_BITS_MAX)) || (build->words > (1u << ASM_PRINTER_TABLE_BITS_MAX)) ||
+    if ((build->characters >= (1u << ASM_PRINTER_TABLE_BITS_MAX)) ||
+        (build->words > (1u << ASM_PRINTER_TABLE_BITS_MAX)) ||
         (((unsigned long long)build->parts * ASM_PRINTER_PART_ROWS) > (1ULL << ASM_PRINTER_TABLE_BITS_MAX)))
     {
         return asm_printer_core_ended(build, ASM_PRINTER_CORE_TABLES);

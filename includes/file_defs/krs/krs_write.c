@@ -64,7 +64,7 @@
 #include "krs_write/head.h"
 #include "krs_write/krs_write_internal.h"
 
-#include "../../../src/cu/engine/rmc/word_web.h"
+#include "../../../src/cu/transpiler/rmc/word_web.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_scribo.h"

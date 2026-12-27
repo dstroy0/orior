@@ -20,7 +20,7 @@ if [ -z "$PROGRAM" ] || [ -z "$SOURCE" ]; then
 fi
 ENGINE="$TOP/src/cu/engine"
 CYCLE="$ENGINE/analysis/cycle"
-CODEGEN="$ENGINE/rmc"
+CODEGEN="$TOP/src/cu/transpiler/rmc"
 PARSERS="$TOP/includes/text/parsers"
 KEYMATH="$ENGINE/analysis/keymath"
 KEY_SCHEDULE="$ENGINE/analysis/key_schedule"

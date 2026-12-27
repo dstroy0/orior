@@ -10,7 +10,7 @@
 // lane itself needs a split, at each error and each return. The call scheduled() also splits it by the construction set
 // of a target
 
-#include "../engine/rmc/code_generator.h"
+#include "../transpiler/rmc/code_generator.h"
 
 class VhdlTarget : public CodeGenerator
 {

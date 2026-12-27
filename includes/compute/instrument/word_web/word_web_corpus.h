@@ -8,8 +8,8 @@
 // affix shows there. A context edge joins two forms of one group, such as a section of a story or the members of a
 // file.
 //
-// The compiler's word web (src/cu/engine/rmc/word_web.h) is a different thing. It holds operations as trees, and this
-// web holds a corpus as a graph.
+// The compiler's word web (src/cu/transpiler/rmc/word_web.h) is a different thing. It holds operations as trees, and
+// this web holds a corpus as a graph.
 //
 // The web counts an edge once for each group that joins its two forms. Two forms that share two content words have an
 // edge of 2. The counts are exact integers. The profile of the web is those counts over their sum, kept as two

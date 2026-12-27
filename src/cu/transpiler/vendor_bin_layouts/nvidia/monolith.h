@@ -5,7 +5,7 @@
 
 // What the monolith (monolith.cu) and its runner agree on: the arrangement of a costed chain, and where the count of
 // each section goes. It is C, and both read it.
-#include "../../../engine/rmc/precepts.h"
+#include "../../rmc/precepts.h"
 
 // the steps in one turn of a costed chain, unrolled; a run is `turns` of them
 #define MONOLITH_BLOCK 100u

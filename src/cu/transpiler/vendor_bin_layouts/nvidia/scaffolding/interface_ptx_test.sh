@@ -10,8 +10,8 @@ TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEST_CU="$TEST"
 TOP="$(cd "$TEST/../../../../../.." && pwd)"
 INTERFACE="$TOP/src/cu/transpiler/lstar/interface"
-CODEGEN="$TOP/src/cu/engine/rmc"
-CODEGEN_CU="$TOP/src/cu/engine/rmc"
+CODEGEN="$TOP/src/cu/transpiler/rmc"
+CODEGEN_CU="$TOP/src/cu/transpiler/rmc"
 CODEGEN_CU_2="$TOP/includes/text/parsers"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/ui/cli/toolchain_where.sh"
@@ -106,8 +106,8 @@ STATUS=$?
 echo "  interface ptx test exit $STATUS"
 
 # Again, in a ruleset whose carry chains and product are constructs of more basic forms. No instruction of it sets or
-# reads the condition code (utils/test/src/cu/engine/rmc/rulesets/flagless)
-FLAGLESS="$TEST/../../../../../../utils/test/src/cu/engine/rmc/rulesets/flagless"
+# reads the condition code (utils/test/src/cu/transpiler/rmc/rulesets/flagless)
+FLAGLESS="$TEST/../../../../../../utils/test/src/cu/transpiler/rmc/rulesets/flagless"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) FLAGLESS="$(cygpath -m "$FLAGLESS")" ;;
     *) ;;

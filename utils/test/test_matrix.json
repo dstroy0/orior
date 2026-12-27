@@ -127,7 +127,7 @@
     },
     "codegen_device": {
       "desc": "The compiler on the device held to the compiler on the host: layout, each language's instructions as the lane runs and scheduled into states, and the text, byte for byte; then the bootstrap in PTX, C and VHDL.",
-      "script": "utils/test/src/cu/engine/rmc/codegen_test.sh",
+      "script": "utils/test/src/cu/transpiler/rmc/codegen_test.sh",
       "src": [
         "+<../includes/base/exact_types/integers/*>",
         "+<../includes/codecs/crc/*>",
@@ -135,32 +135,32 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<cu/engine/rmc/*>"
+        "+<cu/transpiler/rmc/*>"
       ],
       "tests": [
-        "src/cu/engine/rmc"
+        "src/cu/transpiler/rmc"
       ]
     },
     "web_check": {
       "desc": "The alphabet web and the word web read once each and held to what a tree is: a node reaches only nodes below it, a node's children are as many as its precept takes, and a leaf is an operand the word reads.",
-      "script": "utils/test/src/cu/engine/rmc/web_check.sh",
+      "script": "utils/test/src/cu/transpiler/rmc/web_check.sh",
       "src": [
         "+<../includes/text/parsers/*>",
-        "+<cu/engine/rmc/*>"
+        "+<cu/transpiler/rmc/*>"
       ],
       "tests": [
-        "src/cu/engine/rmc"
+        "src/cu/transpiler/rmc"
       ]
     },
     "ruleset_read": {
       "desc": "Every ruleset read against its code generator's schema, and sass.krs's forms held to the machine code the cell's probes read back.",
-      "script": "utils/test/src/cu/engine/rmc/ruleset_read_test.sh",
+      "script": "utils/test/src/cu/transpiler/rmc/ruleset_read_test.sh",
       "src": [
         "+<../includes/text/parsers/*>",
-        "+<cu/engine/rmc/*>"
+        "+<cu/transpiler/rmc/*>"
       ],
       "tests": [
-        "src/cu/engine/rmc"
+        "src/cu/transpiler/rmc"
       ]
     },
     "concept_product": {

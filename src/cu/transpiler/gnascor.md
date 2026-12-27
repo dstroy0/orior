@@ -316,7 +316,7 @@ Each word is a row of a language table in `src/lng`: `transpiler_lng.tsv`, `gnas
 
 Each word is a morpheme, as a Chinese morpheme is. It carries what the thing is, and what it does where a word can say it. It also carries what else the thing holds: its width, its sign, its space, the condition of the operation. A name is those morphemes in a compound, and in a compound they carry the whole intent of the author. A reader who has the morphemes reads the name back into all that the author meant by it.
 
-Words of three types name each form that the code generator writes (`src/cu/engine/rmc/machine_ir_types.h`). A reader reads a name off the matrices below, as a mnemonic off a pair.
+Words of three types name each form that the code generator writes (`src/cu/transpiler/rmc/machine_ir_types.h`). A reader reads a name off the matrices below, as a mnemonic off a pair.
 - A thing word names what a form acts on. That is a register's class, a space of memory, a part of a word, or a piece of the text around a lane.
 - A doing word names what the form does to it: a verb, or a comparison where the form sets a flag.
 - A gluing word joins a name to another thing or to a condition.

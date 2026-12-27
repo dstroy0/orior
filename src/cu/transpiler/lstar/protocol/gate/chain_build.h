@@ -15,7 +15,7 @@
 // target about it. A chain that passes is a candidate that the target can or cannot write.
 
 #include "../../../../../../includes/compute/transpiler/transpiler_chain_build/transpiler_chain_build_calls.h"
-#include "../../../../engine/rmc/precept_value.h"
+#include "../../../rmc/precept_value.h"
 #include "../counterexample/ladder.h"
 
 #ifdef __cplusplus
@@ -23,10 +23,10 @@ extern "C"
 {
 #endif
 
-// The same, with `swept` to tell whether the call puts an arrangement with words past the cases before it keeps it. A
-// set built with no sweep holds every arrangement that fits the cases, and nothing shows which of those is the
-// relation. That is a reading of how much the own cases of the ladder decide, and it is not a set to derive from
-unsigned int chain_build_cases(ChainSet *set, const LadderQuestion *cases, unsigned int count, int swept);
+    // The same, with `swept` to tell whether the call puts an arrangement with words past the cases before it keeps it.
+    // A set built with no sweep holds every arrangement that fits the cases, and nothing shows which of those is the
+    // relation. That is a reading of how much the own cases of the ladder decide, and it is not a set to derive from
+    unsigned int chain_build_cases(ChainSet *set, const LadderQuestion *cases, unsigned int count, int swept);
 
 #ifdef __cplusplus
 }

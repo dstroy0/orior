@@ -7,7 +7,7 @@
 // and its header is the prelude. It arranges the file and its signs in the shared memory of the thread block. A
 // program whose PTX needs too large a local frame runs from a small one as C (rule (i), cycle_compile_*.cu)
 
-#include "../engine/rmc/code_generator.h"
+#include "../transpiler/rmc/code_generator.h"
 
 // the C source's code generator a process retains, the one code_generator() keeps for c.krs, its ruleset read at its
 // first call to ruleset(). EMBED_NULL where the pool holds no cell

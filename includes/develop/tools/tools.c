@@ -121,7 +121,7 @@ static const char *const s_interface[] = {"src/cu/transpiler/lstar/interface/lst
                                           EMBED_NULL};
 
 // the code generator, compiled as C++, and the sources every reader of it skips
-static const char *const s_codegen[] = {"src/cu/engine/rmc/*.cu", "includes/file_defs/krs/ruleset_flat/*.cu",
+static const char *const s_codegen[] = {"src/cu/transpiler/rmc/*.cu", "includes/file_defs/krs/ruleset_flat/*.cu",
                                         EMBED_NULL};
 
 static const char *const s_codegen_skipped[] = {"asm_printer_", "codegen", EMBED_NULL};
@@ -270,7 +270,7 @@ static const char *const s_krs_write[] = {"includes/file_defs/krs/krs_write.c", 
                                           "includes/file_defs/vendor_writer_run.c", EMBED_NULL};
 
 // the word web and the precepts the words go over
-static const char *const s_rmc[] = {"src/cu/engine/rmc", EMBED_NULL};
+static const char *const s_rmc[] = {"src/cu/transpiler/rmc", EMBED_NULL};
 
 static const char *const s_gsm_write[] = {"includes/file_defs/gsm/gsm_write.c",
                                           "includes/file_defs/vendor_writer_run.c", EMBED_NULL};
@@ -296,7 +296,7 @@ static const char *const s_regexp_c[] = {"includes/text/regexp/regexp_atoms.c",
 
 static const char *const s_klq_write[] = {"includes/file_defs/klq/klq_write/klq_write.cu", EMBED_NULL};
 
-static const char *const s_klq_includes[] = {"src/cu/engine", "src/cu/engine/rmc", "includes/text/parsers",
+static const char *const s_klq_includes[] = {"src/cu/engine", "src/cu/transpiler/rmc", "includes/text/parsers",
                                              "src/cu/transpiler/lstar/protocol", EMBED_NULL};
 
 static const char *const s_klq_write_headers[] = {"src/cu/transpiler/lstar/protocol",
@@ -331,7 +331,7 @@ static const char *const s_klq_identity_cxx[] = {"src/cu/transpiler/lstar/protoc
                                                  "includes/file_defs/klq/query_trace.cu", EMBED_NULL};
 
 static const char *const s_klq_identity_includes[] = {"src/cu/engine",
-                                                      "src/cu/engine/rmc",
+                                                      "src/cu/transpiler/rmc",
                                                       "includes/text/parsers",
                                                       "src/cu/transpiler/lstar/protocol",
                                                       "src/cu/transpiler/lstar/protocol/table",
@@ -400,7 +400,7 @@ static const char *const s_stick_engine_tool[] = {
 static const char *const s_stick_engine_includes[] = {"src/cu/engine",
                                                       "src/cu/engine/includes/codecs/crc",
                                                       "src/cu/engine/analysis/cycle",
-                                                      "src/cu/engine/rmc",
+                                                      "src/cu/transpiler/rmc",
                                                       "includes/text/parsers",
                                                       "src/cu/engine/analysis/keymath",
                                                       "src/cu/engine/analysis/key_schedule",

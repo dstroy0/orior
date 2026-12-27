@@ -87,7 +87,7 @@ set(FETCHCONTENT_SOURCE_DIR_EMBEDDED_TYPES "${ORIOR_DEPS}/embedded_types")
 set(ORIOR_CU_MMGR_DEFINES ${ORIOR_CU_DEFINES})
 list(FILTER ORIOR_CU_MMGR_DEFINES INCLUDE REGEX "^MMGR_")
 add_compile_definitions(${ORIOR_CU_MMGR_DEFINES})
-add_subdirectory("${ORIOR_DEPS}/mmgr" deps/mmgr)
+add_subdirectory("${ORIOR_DEPS}/mmgr" deps/mmgr EXCLUDE_FROM_ALL)
 get_property(ORIOR_CU_MMGR_MODULES GLOBAL PROPERTY MMGR_TARGETS_device)
 
 # A suite is a folder test_<source> that holds test_<source>.cu, which includes the source's wrapper, and the generated unity_runner.cu

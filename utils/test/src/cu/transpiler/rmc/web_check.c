@@ -5,9 +5,9 @@
 // children must be as many as its precept takes; and a leaf must be an operand the word actually reads. None of this
 // needs a device or a target: the webs are the compiler's own and are the same on every part
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../src/cu/engine/rmc/precept_value.h"
-#include "../../../../../../src/cu/engine/rmc/tree_number.h"
-#include "../../../../../../src/cu/engine/rmc/word_web.h"
+#include "../../../../../../src/cu/transpiler/rmc/precept_value.h"
+#include "../../../../../../src/cu/transpiler/rmc/tree_number.h"
+#include "../../../../../../src/cu/transpiler/rmc/word_web.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

@@ -65,7 +65,7 @@ MODULES=(../includes/formats/stack ../includes/file_defs/krep
          ../includes/codecs/kcr cu/engine/analysis/tower
          ../includes/compute/instrument/entropy_history cu/engine/analysis/keymath
          cu/engine/analysis/key_schedule
-         cu/engine/analysis/cycle cu/engine/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat
+         cu/engine/analysis/cycle cu/transpiler/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat
          ../includes/file_defs/klq cu/engine/runtime/radix_keys cu/engine/analysis/unit_sweep
          ../includes/codecs/obsignatio ../includes/compute/entry
          cu/engine/analysis/residual cu/engine/nbody/max_tree

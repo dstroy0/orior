@@ -8,7 +8,7 @@
 // The reader reads a .cu file against cu.krs form by form, and writes each form at once in another ruleset of the same
 // schema
 
-#include "../../../../engine/rmc/code_generator.h"
+#include "../../../rmc/code_generator.h"
 
 // the CUDA source's code generator a process retains, the one code_generator() keeps for cu.krs, its ruleset read
 // at its first call to ruleset(). EMBED_NULL where the pool holds no cell

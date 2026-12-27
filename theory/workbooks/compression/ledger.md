@@ -2190,7 +2190,7 @@ The checks passed. The suites of ksg and of the writer of qry passed with 0 fail
 
 Three files under includes/ still read headers under src/. The user chose to move them to the layer that uses them.
 
-The two readers of the rulesets, codegen_reader.cu and target_parse.cu, read the internal headers of the code generator. Only the engine, the sims and their checks build them. They moved into src/cu/engine/rmc beside those headers. Each build that read them from includes/text/parsers already read every .cu of rmc. The 39 such builds and two more drop the old path, and the sims name the new one.
+The two readers of the rulesets, codegen_reader.cu and target_parse.cu, read the internal headers of the code generator. Only the engine, the sims and their checks build them. They moved into src/cu/transpiler/rmc beside those headers. Each build that read them from includes/text/parsers already read every .cu of rmc. The 39 such builds and two more drop the old path, and the sims name the new one.
 
 The third file, form_text.c, is part of the writer of the machine file, a tool of the CLI. The question to the user named it a file of one check. That was wrong. Its sibling files reach the transpiler through the call headers under includes/, and form_text.c now does the same. The declaration of sass_constant_offset_read moved into the call header of the assembler. RUN_COUNT_PLACE moved into a new call header of the run channel.
 
@@ -2295,7 +2295,7 @@ The end now takes whether the shard is whole. A shard that fails partway takes i
 
 Plain arto writes no seal for each of the three. A zarr store with one chunk cut to 100 bytes stops the shard partway. A trace of its file calls shows the shard and its seal made beside their places and then taken away. No file stays beside a place. The recheck gives 28 of 28 files. The 56 seals of the whole crystals equal those of the ksg tool, and each holds under ksg check.
 
-Two failures on the way go into the record. The move of target_parse.cu into src/cu/engine/rmc (ce9b9695e) kept its climb to the tree at two folders. From rmc the climb takes four. Each read of a ruleset failed until the fix, and the host pass of clang could not see it. The construction set of the VHDL target found it.
+Two failures on the way go into the record. The move of target_parse.cu into src/cu/transpiler/rmc (ce9b9695e) kept its climb to the tree at two folders. From rmc the climb takes four. Each read of a ruleset failed until the fix, and the host pass of clang could not see it. The construction set of the VHDL target found it.
 
 A run of record_vhdl_test.sh on the Pi then started four runs of Yosys at once. They took about 6.1 GB of 8 GB, and the kernel stopped the processes of the desktop. The VHDL checks stay with the session that works through the tiers of memory.
 

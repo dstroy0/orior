@@ -49,7 +49,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "engine")):
+while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "cu", "engine")):
     ROOT = os.path.dirname(ROOT)
 THEORY = os.path.join(ROOT, "theory")
 READ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "claims_read.tsv")
@@ -310,6 +310,10 @@ def main():
     args = parser.parse_args()
 
     pages = surfaces(args.surface)
+    if not pages:
+        # a check that reads no page is never a pass
+        print("claims: no page read under %s" % ROOT)
+        return 1
     claims = index(set(pages))
     silenced = read_rows()
     findings = {"taken back": [], "both": [], "nowhere": [], "supported": []}

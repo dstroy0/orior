@@ -33,7 +33,7 @@ extern "C"
 
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../engine/rmc/word_web.h"
+#include "../../../rmc/word_web.h"
 #include "sass_target.h"
 #include "target.h"
 

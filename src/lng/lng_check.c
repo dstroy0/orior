@@ -10,7 +10,7 @@
 #include "../../includes/base/error_frame/error_note.h"
 #include "lng_internal.h"
 
-#define LNG_SCHEMA "src/cu/engine/rmc/machine_ir_types.h"
+#define LNG_SCHEMA "src/cu/transpiler/rmc/machine_ir_types.h"
 #define LNG_GNASCOR "src/cu/transpiler/gnascor.md"
 #define LNG_FORMS "src/cu/transpiler/lstar/protocol/table/cu.krs"
 #define LNG_LADDER "includes/compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"

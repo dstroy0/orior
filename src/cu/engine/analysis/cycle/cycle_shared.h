@@ -22,9 +22,9 @@
 
 // the code generator, which writes the lane of a program as PTX or C source for the target named here. Then the launch
 // that it reads. Then its assembly printer, which the device runs to write the text of the lane again
-#include "../../../engine/rmc/asm_printer.h"
-#include "../../../engine/rmc/code_generator.h"
-#include "../../../engine/rmc/codegen_device.h"
+#include "../../../transpiler/rmc/asm_printer.h"
+#include "../../../transpiler/rmc/code_generator.h"
+#include "../../../transpiler/rmc/codegen_device.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

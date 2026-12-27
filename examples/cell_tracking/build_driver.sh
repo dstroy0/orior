@@ -68,7 +68,7 @@ FUNCTIONALS=(cell_tracking/src/run_cfg ../includes/formats/cfg_json cell_trackin
              ../includes/compute/instrument/noise_detector cu/engine/runtime/schedule
              cu/engine/analysis/keymath
              cu/engine/analysis/key_schedule cu/engine/analysis/cycle
-             cu/engine/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
+             cu/transpiler/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
              cu/engine/runtime/radix_keys cu/engine/analysis/unit_sweep
              ../includes/codecs/obsignatio ../includes/compute/entry
              cu/engine/analysis/residual

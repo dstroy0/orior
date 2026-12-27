@@ -12,6 +12,7 @@
 #define PLATFORM_DEVICE_H
 
 #include "embed_compiler_directives.h"
+#include "embed_types.h"
 
 // The bytes of the pool of the device where the program declares none. A program that needs more defines
 // device_pool_bytes(), as it defines program_pool_bytes for the pool of the host
@@ -726,7 +727,7 @@ static inline int platform_device_parameters_launched(PlatformDeviceKernelHandle
                                                       PlatformDeviceDims threads, unsigned int shared_bytes,
                                                       Parameters... parameters)
 {
-    void *slots[EMBED_SIZEOF...(Parameters) + 1u] = {((void *)&parameters)...};
+    void *slots[sizeof...(Parameters) + 1u] = {((void *)&parameters)...};
     return platform_device_kernel_launched(handle, blocks, threads, shared_bytes, slots);
 }
 
@@ -739,7 +740,7 @@ template <typename... Parameters> struct PlatformDeviceKernelLaunch<void (*)(Par
     static int launched(PlatformDeviceKernelHandle *handle, Blocks blocks, Threads threads, unsigned int shared_bytes,
                         Arguments &&...arguments)
     {
-        static_assert(EMBED_SIZEOF...(Parameters) == EMBED_SIZEOF...(Arguments),
+        static_assert(sizeof...(Parameters) == sizeof...(Arguments),
                       "platform_device.h: a launch gives each parameter of its kernel one argument");
         return platform_device_parameters_launched<Parameters...>(
             handle, platform_device_dims(blocks), platform_device_dims(threads), shared_bytes,

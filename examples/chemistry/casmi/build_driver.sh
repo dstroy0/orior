@@ -60,7 +60,7 @@ MODULES=(../includes/formats/cfg_json ../includes/formats/stack ../includes/file
          ../includes/codecs/kcr cu/engine/analysis/tower
          ../includes/compute/instrument/entropy_history ../includes/compute/instrument/noise_detector cu/engine/runtime/schedule
          cu/engine/analysis/keymath cu/engine/analysis/key_schedule cu/engine/analysis/cycle
-         cu/engine/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
+         cu/transpiler/rmc ../includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
          cu/engine/runtime/radix_keys cu/engine/analysis/unit_sweep
          ../includes/codecs/obsignatio ../includes/compute/entry
          cu/engine/analysis/residual cu/engine/nbody/max_tree cu/engine/nbody/flatten cu/engine/analysis/golden_bands

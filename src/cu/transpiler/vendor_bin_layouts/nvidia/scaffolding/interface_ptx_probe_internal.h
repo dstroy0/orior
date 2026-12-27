@@ -26,7 +26,7 @@
 // error that the next allocation gives, "after <code> <name>", and exits 3. One that the toolchain fails prints
 // "errored" and its log, and exits 4. Exit 2 where the probe could not query at all
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../engine/rmc/machine_ir_builder.h"
+#include "../../../rmc/machine_ir_builder.h"
 #include "../cubin_safe.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
