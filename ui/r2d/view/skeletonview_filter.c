@@ -16,21 +16,21 @@
 static const char *const s_filter_words[R2D_SKELETONVIEW_FILTER_WORDS] = {
     "Rotate", "Translate",    "X",    "Y",       "Scale",  "X",      "Y",      "Shear", "X",
     "Y",      "Current tool", "RGBA", "RGB",     "Alpha",  "Attach", "Deform", "Event", "Draw order",
-    "IK",     "Transform",    "Path", "Physics", "Filter", "Reset"};
+    "IK",     "Transform",    "Path", "Physics", "Slider", "Filter", "Reset"};
 
 _Static_assert((R2D_SKELETONVIEW_FILTER_WORDS == R2D_SKELETON_FILTERS + 2u) &&
                    (R2D_SKELETONVIEW_PLOT_HANDLES + (4u * R2D_SKELETON_GRAPH_KEYS) <= R2D_SKELETONVIEW_FILTER),
                "the menu holds each filter of the editor, then Filter and Reset, apart from the handles of the plot");
 
 // the rows and the columns of the menu
-#define FILTER_ROWS 10
+#define FILTER_ROWS 11
 #define FILTER_COLUMNS 3
 
 // the row and the column of each word of the menu
 static const unsigned char s_filter_cells[R2D_SKELETONVIEW_FILTER_WORDS][2] = {
-    {0u, 0u}, {1u, 0u}, {1u, 1u}, {1u, 2u}, {2u, 0u}, {2u, 1u}, {2u, 2u}, {3u, 0u},
-    {3u, 1u}, {3u, 2u}, {0u, 1u}, {4u, 0u}, {4u, 1u}, {4u, 2u}, {5u, 0u}, {6u, 0u},
-    {7u, 0u}, {8u, 0u}, {5u, 1u}, {6u, 1u}, {7u, 1u}, {8u, 1u}, {9u, 0u}, {9u, 1u}};
+    {0u, 0u}, {1u, 0u}, {1u, 1u}, {1u, 2u}, {2u, 0u}, {2u, 1u},  {2u, 2u}, {3u, 0u}, {3u, 1u},
+    {3u, 2u}, {0u, 1u}, {4u, 0u}, {4u, 1u}, {4u, 2u}, {5u, 0u},  {6u, 0u}, {7u, 0u}, {8u, 0u},
+    {5u, 1u}, {6u, 1u}, {7u, 1u}, {8u, 1u}, {9u, 1u}, {10u, 0u}, {10u, 1u}};
 
 void skeletonview_filter_laid(const SkeletonviewCtx *args)
 {

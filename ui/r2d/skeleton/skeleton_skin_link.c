@@ -10,8 +10,8 @@
 #include "../../../includes/reddo/reddo2d/tree.h"
 
 // the lists of a skin for each kind of a constraint, in the order of REDDO2D_CONSTRAINT_*
-static const char *const s_link_keys[] = {"ik", "transform", "path", "physics"};
-_Static_assert((sizeof(s_link_keys) / sizeof(s_link_keys[0])) == (REDDO2D_CONSTRAINT_PHYSICS + 1u),
+static const char *const s_link_keys[] = {"ik", "transform", "path", "physics", "slider"};
+_Static_assert((sizeof(s_link_keys) / sizeof(s_link_keys[0])) == REDDO2D_CONSTRAINT_KINDS,
                "s_link_keys must hold a list for each kind of a constraint");
 
 // The new statements of a press: the run that they go to, their text, and a piece for each of them with their count.

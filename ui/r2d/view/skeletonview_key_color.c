@@ -25,6 +25,7 @@ Color skeletonview_key_color(const Palette *palette, unsigned int type)
         [R2D_SKELETON_KEY_TRANSFORM] = palette->terminal[10],
         [R2D_SKELETON_KEY_PATH] = palette->terminal[11],
         [R2D_SKELETON_KEY_PHYSICS] = palette->terminal[14],
+        [R2D_SKELETON_KEY_SLIDER] = palette->mark[6],
         [R2D_SKELETON_KEY_MIXED] = palette->text,
     };
     return colors[(type < R2D_SKELETON_KEY_TYPES) ? type : R2D_SKELETON_KEY_MIXED];

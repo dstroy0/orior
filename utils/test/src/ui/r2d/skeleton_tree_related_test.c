@@ -22,14 +22,17 @@ int r2d_refused(const R2dCfg *args)
 #define SLOT(at_) REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, at_)
 #define ITEM(at_) REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, at_)
 #define RULE(at_) REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, at_)
+#define PLAY(at_) REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, at_)
 #define ROOM 4u
 
 // the bones 1 and 2 are the arm and the goal, and the mesh 0 has the linked mesh 1
 static const char s_text[] =
     "skeleton o\nimages art\nbone root\nbone root.arm x 4 length 4\nbone root.goal x 8 skin true\nslot root.arm.cloth\n"
-    "ik reach target root.goal bones root.arm\nskin default\nattachment root.arm.cloth.sheet mesh hull 3\n"
+    "ik reach target root.goal bones root.arm\n"
+    "slider lift animation wag bone root\nskin default\nattachment root.arm.cloth.sheet mesh hull 3\n"
     "uvs 0 0 1 0 1 1\ntriangles 0 1 2\nvertices 0 0 4 0 4 4\nend\n"
-    "attachment root.arm.cloth.copy linkedmesh parent sheet\nend\nskin red bones root.goal\nend\n";
+    "attachment root.arm.cloth.copy linkedmesh parent sheet\nend\nskin red bones root.goal\nend\n"
+    "animation wag\nend\n";
 
 static unsigned int s_nodes[ROOM];
 
@@ -62,7 +65,14 @@ static void nodes_used(const Reddo2dSkeleton *skeleton, void *context)
               "a mesh gives its linked mesh and its slot");
     cli_check((found(skeleton, ITEM(1u), R2D_SKELETON_RELATED_MESH, &types) == 1u) && (s_nodes[0] == ITEM(0u)),
               "a linked mesh gives its source");
-    cli_check((found(skeleton, BONE(0u), ik, &types) == 0u) && (types == 0u), "a bone with no use gives none");
+    const unsigned int slider = R2D_SKELETON_RELATED_CONSTRAINT + REDDO2D_CONSTRAINT_SLIDER;
+    cli_check((found(skeleton, BONE(0u), slider, &types) == 1u) && (s_nodes[0] == RULE(1u)),
+              "a bone gives the slider that reads it");
+    cli_check((found(skeleton, PLAY(0u), slider, &types) == 1u) && (s_nodes[0] == RULE(1u)),
+              "an animation gives the slider that applies it");
+    cli_check((found(skeleton, RULE(1u), R2D_SKELETON_RELATED_BONE, &types) == 1u) && (s_nodes[0] == BONE(0u)),
+              "a slider gives its bone");
+    cli_check(found(skeleton, BONE(0u), ik, &types) == 0u, "a bone gives no constraint that does not use it");
     const unsigned int both[2] = {BONE(1u), BONE(2u)};
     R2dSkeletonTreeRelated read = {.from = both, .from_count = 2u, .type = ik, .nodes = s_nodes, .room = ROOM};
     r2d_skeleton_tree_related.found(skeleton, &read);

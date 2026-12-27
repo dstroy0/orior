@@ -33,7 +33,8 @@ typedef struct R2dSkeletonFilterRowCfg R2dSkeletonFilterRowCfg;
 #define R2D_SKELETON_FILTER_TRANSFORM 19u
 #define R2D_SKELETON_FILTER_PATH 20u
 #define R2D_SKELETON_FILTER_PHYSICS 21u
-#define R2D_SKELETON_FILTERS 22u
+#define R2D_SKELETON_FILTER_SLIDER 22u
+#define R2D_SKELETON_FILTERS 23u
 #define R2D_SKELETON_FILTER_ALL ((1u << R2D_SKELETON_FILTERS) - 1u)
 
 // The filters of one view: 1 while they are on, and the bits of the filters in the mask. Then comes the tool of the

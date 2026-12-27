@@ -18,14 +18,15 @@
 #define SPINE_GROUP_SLOTS 1u
 #define SPINE_GROUP_IK 2u
 #define SPINE_GROUP_PHYSICS 5u
-#define SPINE_GROUP_ATTACHMENTS 6u
-#define SPINE_GROUP_ORDER 7u
-#define SPINE_GROUP_EVENTS 8u
-#define SPINE_GROUPS 9u
+#define SPINE_GROUP_SLIDER 6u
+#define SPINE_GROUP_ATTACHMENTS 7u
+#define SPINE_GROUP_ORDER 8u
+#define SPINE_GROUP_EVENTS 9u
+#define SPINE_GROUPS 10u
 
 // the type of the timelines of each group in the ruleset
-static const char *const s_groups[SPINE_GROUPS] = {"bone",    "slot",       "ik",        "transform", "path",
-                                                   "physics", "attachment", "draworder", "event"};
+static const char *const s_groups[SPINE_GROUPS] = {"bone",    "slot",   "ik",         "transform", "path",
+                                                   "physics", "slider", "attachment", "draworder", "event"};
 
 // the numbers of a curve, and the most that two curves of one shape differ by, in parts of the step
 #define SPINE_CURVE_NUMBERS 4u

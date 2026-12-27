@@ -27,7 +27,7 @@ typedef struct R2dSkeletonConstraintRuleCfg R2dSkeletonConstraintRuleCfg;
 #define R2D_SKELETON_CONSTRAINT_CHOICES 4u
 
 // the timelines of a constraint, from `mix` on, each with a bit
-#define R2D_CONSTRAINT_TIMELINES (REDDO2D_TIMELINE_RESET - REDDO2D_TIMELINE_MIX + 1u)
+#define R2D_CONSTRAINT_TIMELINES (REDDO2D_TIMELINE_TIME - REDDO2D_TIMELINE_MIX + 1u)
 #define R2D_CONSTRAINT_BIT(timeline_) (1u << ((timeline_) - REDDO2D_TIMELINE_MIX))
 // the most values of a key of a constraint, and the decimals of a number on show
 #define R2D_CONSTRAINT_AMOUNTS 6u
@@ -54,6 +54,21 @@ typedef struct R2dSkeletonConstraintRuleCfg R2dSkeletonConstraintRuleCfg;
 #define R2D_CONSTRAINT_LINKED 64u
 #define R2D_CONSTRAINT_MODAL 128u
 #define R2D_CONSTRAINT_BESIDE 256u
+// What is special to a row of a slider. It shows for a slider with no bone alone, or for one with a bone alone. Its
+// number is a count of frames, and the statement has seconds. It has the first words of `property`, or the words after
+// them.
+//
+// A change of it keeps the end of the range of the property. Last, it shows that end, and its key in the statement is
+// `scale`
+#define R2D_CONSTRAINT_FREED 512u
+#define R2D_CONSTRAINT_BONED 1024u
+#define R2D_CONSTRAINT_FRAMED 2048u
+#define R2D_CONSTRAINT_PROPERTY 4096u
+#define R2D_CONSTRAINT_LATER 8192u
+#define R2D_CONSTRAINT_RANGED 16384u
+#define R2D_CONSTRAINT_REACH 32768u
+// the words of `property` in each of its two rows
+#define R2D_CONSTRAINT_PROPERTY_WORDS 3u
 
 // the bytes of the word of a value in a statement, with its end
 #define R2D_CONSTRAINT_WORD_BYTES 24u
@@ -98,6 +113,8 @@ typedef struct
     double match[R2D_CONSTRAINT_AMOUNTS];
     unsigned long long physics;
     unsigned long long reset;
+    // the frames of a second
+    double fps;
 } R2dSkeletonConstraintRead;
 
 // A row of the properties of a constraint on show: its label, its type and its text. `lit` is 1 for a check that is on,
@@ -142,7 +159,11 @@ R2dSkeletonConstraintRead r2d_skeleton_constraint_rule_read(const R2dSkeletonCon
 // The scale of `rule` from the text to the show. The spacing and the position of a path are a share of its length in
 // the modes with a percent
 double r2d_skeleton_constraint_rule_scale(const R2dSkeletonConstraintRuleCfg *args);
-// the number `value` on show inside the bounds of `rule`, as the value of the text
+// The number on show of `rule`. It is the value of the text times the scale. For the end of the range of a slider
+// it is the value of the property that gives the last frame
+double r2d_skeleton_constraint_rule_number(const R2dSkeletonConstraintRuleCfg *args);
+// The number `value` on show inside the bounds of `rule`, as the value of the text. The end of the range of a slider
+// gives the seconds of each unit of the property
 double r2d_skeleton_constraint_rule_bounded(const R2dSkeletonConstraintRuleCfg *args);
 // 1 where `rule` takes no change. In setup mode, with `setup` 1, a key button alone takes none. In animate mode a rule
 // takes a change where it has a timeline and `animates` is 1
@@ -158,7 +179,7 @@ int r2d_skeleton_constraint_rule_valued(const R2dSkeletonConstraintRuleCfg *args
 int r2d_skeleton_constraint_rule_worded(const R2dSkeletonConstraintRuleCfg *args);
 // The value of each rule of `rules_read` into `values_out`, with `value` at the rule `at` and, with `links` 1, at each
 // weight. The answer has a bit for each rule that the statement takes. A mix of y that the statement leaves out follows
-// the mix of x. Thus a new mix of x takes the mix of y too
+// the mix of x. Thus a new mix of x takes the mix of y too. A new range of a slider takes its `scale` too
 unsigned int r2d_skeleton_constraint_rule_linked(const R2dSkeletonConstraintRuleCfg *args);
 // the offset that Match gives `rule`, with the decimals on show, into `values_out`. 0 for a rule with no offset
 int r2d_skeleton_constraint_rule_offset(const R2dSkeletonConstraintRuleCfg *args);
@@ -223,6 +244,7 @@ typedef struct
     unsigned int (*first)(const R2dSkeletonConstraintRuleCfg *args);
     R2dSkeletonConstraintRead (*read)(const R2dSkeletonConstraintRuleCfg *args);
     double (*scale)(const R2dSkeletonConstraintRuleCfg *args);
+    double (*number)(const R2dSkeletonConstraintRuleCfg *args);
     double (*bounded)(const R2dSkeletonConstraintRuleCfg *args);
     int (*locked)(const R2dSkeletonConstraintRuleCfg *args);
     unsigned int (*state)(const R2dSkeletonConstraintRuleCfg *args);
@@ -237,13 +259,14 @@ typedef struct
     void (*amounts)(const R2dSkeletonConstraintRuleCfg *args);
     unsigned int (*pasted)(const R2dSkeletonConstraintRuleCfg *args);
 } R2dSkeletonConstraintRuleNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonConstraintRuleNs, ruled, first, read, scale, bounded, locked, state, words, valued,
-                   worded, linked, offset, global_word, posed, rowed, amounts, pasted);
+EMBED_TABLE_LAYOUT(R2dSkeletonConstraintRuleNs, ruled, first, read, scale, number, bounded, locked, state, words,
+                   valued, worded, linked, offset, global_word, posed, rowed, amounts, pasted);
 EMBED_TABLE_STORAGE R2dSkeletonConstraintRuleNs r2d_skeleton_constraint_rule EMBED_UNUSED = {
     .ruled = r2d_skeleton_constraint_rule_ruled,
     .first = r2d_skeleton_constraint_rule_first,
     .read = r2d_skeleton_constraint_rule_read,
     .scale = r2d_skeleton_constraint_rule_scale,
+    .number = r2d_skeleton_constraint_rule_number,
     .bounded = r2d_skeleton_constraint_rule_bounded,
     .locked = r2d_skeleton_constraint_rule_locked,
     .state = r2d_skeleton_constraint_rule_state,

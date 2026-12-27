@@ -128,8 +128,8 @@ The first statement is `skeleton` and the name of the skeleton. These statements
 ## Skins and attachments
 
 A skin block begins with `skin`, its name and its keys, and ends with `end`. The key `bones` names the bones of the
-skin, and the keys `ik`, `transform`, `path` and `physics` name the constraints of the skin. Each takes the words after
-it up to the next key. `export false` keeps the skin and its attachments out of an export of data.
+skin, and the keys `ik`, `transform`, `path`, `physics` and `slider` name the constraints of the skin. Each takes the
+words after it up to the next key. `export false` keeps the skin and its attachments out of an export of data.
 
 A pose has one skin, as in the runtimes of Spine. A bone with `skin true` is active only where that skin names it. The
 skin makes the parents of each bone that it names active too, and each bone with `skin false` is active. A constraint
@@ -255,8 +255,8 @@ round pen of that width.
 
 ## Constraints
 
-A constraint is `ik`, `transform`, `path` or `physics`, its chain, and its keys. Each kind takes `order`, the place of
-the constraint in the order of the pose, and `skin`, a truth. `bones` takes the words after it up to the next key.
+A constraint is `ik`, `transform`, `path`, `physics` or `slider`, its chain, and its keys. Each kind takes `order`, the
+place of the constraint in the order of the pose, and `skin`, a truth. `bones` takes the words after it up to the next key.
 
 | Kind | Keys |
 |---|---|
@@ -264,6 +264,7 @@ the constraint in the order of the pose, and `skin`, a truth. `bones` takes the 
 | `transform` | `bones`, `target`, `rotation`, `x`, `y`, `scaleX`, `scaleY`, `shearY`, `mixRotate`, `mixX`, `mixY`, `mixScaleX`, `mixScaleY`, `mixShearY`, `local`, `relative` |
 | `path` | `bones`, `target` (a `slot`), `positionMode`, `spacingMode`, `rotateMode`, `rotation`, `position`, `spacing`, `mixRotate`, `mixX`, `mixY` |
 | `physics` | `bone`, `x`, `y`, `rotate`, `scaleX`, `shearX`, `limit`, `fps`, `inertia`, `strength`, `damping`, `mass`, `wind`, `gravity`, `mix`, and the same seven with `Global` after them |
+| `slider` | `animation`, `time`, `mix`, `loop`, `additive`, `bone`, `property`, `local`, `from`, `to`, `scale`, `max` |
 
 `positionMode` is `fixed` or `percent`. `spacingMode` is `length`, `fixed`, `percent` or `proportional`. `rotateMode` is
 `tangent`, `chain` or `chainScale`. A value that a constraint leaves out takes the value that Spine gives it.
@@ -272,6 +273,21 @@ A physics constraint gives its bone springs, as Spine gives them. `x` and `y` fo
 and `shearX` follow the turn of its tip, and `scaleX` follows the stretch of its tip. Each is a weight from 0 to 1,
 and a weight of 0 has no spring. The springs step `fps` times each second. The state of the springs lasts from one
 frame to the next, and it comes to rest at the start of each play.
+
+A slider applies an `animation` to the pose, as in Spine 4.3. It has its place in the order of the constraints, and thus
+it changes the pose that the constraints before it made. `mix` goes from 0 to 1. With `additive true` the values of
+the animation add to the pose. With `loop true` a time past the end goes again from the start.
+
+`time` gives the time in the animation, in seconds. A slider with a `bone` takes its time from one property of that
+bone. `property` is `rotate`, `x`, `y`, `scaleX`, `scaleY` or `shearY`. With `local true` the value comes from the
+bone in its parent, and otherwise from the bone in the world. The time is `to` plus `scale` seconds for each unit of
+the value past `from`. `max` is the end of the range of the time that the editor of Spine shows, and the pose does not
+read it.
+
+```
+slider blink animation eyes.close bone face.knob property x local true from 0 to 0 scale 0.02
+slider breathe animation chest loop true additive true mix 0.5
+```
 
 ## Events
 
@@ -325,8 +341,8 @@ to key:
 | `rgb` | 3 |
 | `rgba2` | 7, the four of the color then the three of the dark color |
 | `rgb2` | 6 |
-| `mix` | 2 for an ik (the mix and the softness), 6 for a transform, 3 for a path, 1 for a physics constraint |
-| `position`, `spacing`, and the values of a physics constraint | 1 |
+| `mix` | 2 for an ik (the mix and the softness), 6 for a transform, 3 for a path, 1 for a physics constraint or a slider |
+| `position`, `spacing`, the values of a physics constraint, and the `time` of a slider | 1 |
 | `deform` | 1, from 0 at the key to 1 at the next key |
 
 The states of the handles of a key come last, as Spine names them, each at most once and in this order:
@@ -372,6 +388,7 @@ scale multiplies it. A timeline holds the setup pose before its first key.
 | a `path` | `mix` | mixRotate, mixX and mixY |
 | a `physics` | `inertia`, `strength`, `damping`, `mass`, `wind`, `gravity`, `mix` | one value |
 | a `physics` | `reset` | none |
+| a `slider` | `time`, `mix` | one value |
 
 A key of `deform` moves the mesh, the path, the `boundingbox` or the clip of one skin, as in Spine. `skin` is `default` where it is absent, and it
 comes before `offset`. A linked mesh with `timelines true` moves with the keys of its parent, and one with

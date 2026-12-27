@@ -3,7 +3,7 @@
 // skeleton_tree_related.c: the nodes that a node of the tree belongs to or uses
 #include "skeleton_tree_related.h"
 
-_Static_assert((R2D_SKELETON_RELATED_CONSTRAINT + REDDO2D_CONSTRAINT_PHYSICS + 1u) == R2D_SKELETON_RELATED_SKIN,
+_Static_assert((R2D_SKELETON_RELATED_CONSTRAINT + REDDO2D_CONSTRAINT_KINDS) == R2D_SKELETON_RELATED_SKIN,
                "skeleton_tree_related.c: each kind of constraint has a type of related nodes");
 
 static void related_put(R2dSkeletonTreeRelated *read, unsigned int type, unsigned int node)
@@ -28,9 +28,10 @@ static void related_users_put(const Reddo2dSkeleton *skeleton, unsigned int node
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
         const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
-        // the target of a path constraint is a `slot`, and that of the others is a bone
+        // the target of a path constraint is a `slot`, that of a slider is an animation, and that of the others is a
+        // bone
         const int fits = (constraint->kind == REDDO2D_CONSTRAINT_PATH) != bone;
-        int uses = fits && (constraint->kind != REDDO2D_CONSTRAINT_PHYSICS) &&
+        int uses = fits && (constraint->kind < REDDO2D_CONSTRAINT_PHYSICS) &&
                    (REDDO2D_SKELETON_INDEX(constraint->target) == REDDO2D_SKELETON_INDEX(node));
         for (unsigned int link = 0u; bone && (link < constraint->links); link += 1u)
         {
@@ -62,7 +63,22 @@ static void related_skins_put(const Reddo2dSkeleton *skeleton, unsigned int node
     }
 }
 
-// the bones that the constraint `at` moves, and its target
+// the sliders that apply the animation `node`
+static void related_sliders_put(const Reddo2dSkeleton *skeleton, unsigned int node, R2dSkeletonTreeRelated *read)
+{
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
+        if ((constraint->kind == REDDO2D_CONSTRAINT_SLIDER) &&
+            (REDDO2D_SKELETON_INDEX(constraint->target) == REDDO2D_SKELETON_INDEX(node)))
+        {
+            related_put(read, R2D_SKELETON_RELATED_CONSTRAINT + REDDO2D_CONSTRAINT_SLIDER,
+                        REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, at));
+        }
+    }
+}
+
+// the bones that the constraint `at` moves or reads, and its target
 static void related_constraint_put(const Reddo2dSkeleton *skeleton, unsigned int at, R2dSkeletonTreeRelated *read)
 {
     const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
@@ -71,7 +87,8 @@ static void related_constraint_put(const Reddo2dSkeleton *skeleton, unsigned int
         const unsigned int bone = REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]);
         related_put(read, R2D_SKELETON_RELATED_BONE, REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, bone));
     }
-    if (constraint->kind == REDDO2D_CONSTRAINT_PHYSICS)
+    // a physics constraint has no target, and that of a slider is an animation
+    if (constraint->kind >= REDDO2D_CONSTRAINT_PHYSICS)
     {
         return;
     }
@@ -124,6 +141,10 @@ static void related_node_put(const Reddo2dSkeleton *skeleton, unsigned int node,
     {
         related_constraint_put(skeleton, at, read);
         related_skins_put(skeleton, node, read);
+    }
+    else if ((kind == REDDO2D_SKELETON_ANIMATION) && (at < skeleton->count.animations))
+    {
+        related_sliders_put(skeleton, node, read);
     }
     else if (((kind == REDDO2D_NODE_ATTACHMENT) || (kind == REDDO2D_NODE_PLACEHOLDER)) &&
              (at < skeleton->count.attachments))

@@ -250,7 +250,7 @@ static unsigned int skeleton_top_read(SkeletonRead *read, const StatementWord *w
                                       unsigned int next)
 {
     static const char *const heads[] = {"skeleton", "x", "y", "size", "fps", "images", "audio", "referenceScale"};
-    static const char *const constraints[] = {"ik", "transform", "path", "physics"};
+    static const char *const constraints[REDDO2D_CONSTRAINT_KINDS] = {"ik", "transform", "path", "physics", "slider"};
     if (!read->headed && !statement_word_is(words[0], "skeleton"))
     {
         return REDDO2D_NO_HEAD;
@@ -262,7 +262,7 @@ static unsigned int skeleton_top_read(SkeletonRead *read, const StatementWord *w
             return ((at == 0u) && read->headed) ? REDDO2D_TWICE : skeleton_head_read(read, words, count);
         }
     }
-    for (unsigned int kind = 0u; kind < 4u; kind += 1u)
+    for (unsigned int kind = 0u; kind < REDDO2D_CONSTRAINT_KINDS; kind += 1u)
     {
         if (statement_word_is(words[0], constraints[kind]))
         {

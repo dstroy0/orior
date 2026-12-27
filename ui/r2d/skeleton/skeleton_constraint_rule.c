@@ -11,6 +11,7 @@
 #include "skeleton_physics.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 // a weight of the text times this is the weight on show, and the greatest number of a field with no bound of its own
 #define CONSTRAINT_WHOLE 100.0
@@ -139,20 +140,45 @@ static const R2dSkeletonConstraintRule s_physics_rows[] = {
     {"Deterministic", R2D_SKELETON_CONSTRAINT_SWITCH, R2D_SKELETON_PHYSICS_DETERMINISTIC, NULL, 1.0, 0.0, 1.0, 1.0, 0.0,
      REDDO2D_NONE, R2D_CONSTRAINT_BESIDE}};
 
+// A slider with no bone shows its frame. One with a bone shows the property of the bone, and the range of the property
+// that gives the range of the frames
+static const R2dSkeletonConstraintRule s_slider_rows[] = {
+    CONSTRAINT_NAMED("Animation", R2D_CONSTRAINT_TARGET, 0u),
+    CONSTRAINT_CHECKED("Loop", REDDO2D_SLIDER_LOOP, "loop", 0.0, REDDO2D_NONE, 0u),
+    CONSTRAINT_CHECKED("Additive", REDDO2D_SLIDER_ADDITIVE, "additive", 0.0, REDDO2D_NONE, R2D_CONSTRAINT_BESIDE),
+    {"Frame", R2D_SKELETON_CONSTRAINT_NUMBER, REDDO2D_SLIDER_TIME, "time", 1.0, -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0,
+     0.0, REDDO2D_TIMELINE_TIME, R2D_CONSTRAINT_BUTTON | R2D_CONSTRAINT_FREED | R2D_CONSTRAINT_FRAMED},
+    CONSTRAINT_NAMED("Bone", R2D_CONSTRAINT_BONES, 0u),
+    CONSTRAINT_CHECKED("Local", REDDO2D_SLIDER_LOCAL, "local", 0.0, REDDO2D_NONE, R2D_CONSTRAINT_BONED),
+    {"", R2D_SKELETON_CONSTRAINT_WORDS, REDDO2D_SLIDER_PROPERTY, "property", 1.0, 0.0, 5.0, 1.0, 0.0, REDDO2D_NONE,
+     R2D_CONSTRAINT_BONED | R2D_CONSTRAINT_PROPERTY},
+    {"", R2D_SKELETON_CONSTRAINT_WORDS, REDDO2D_SLIDER_PROPERTY, "property", 1.0, 0.0, 5.0, 1.0, 0.0, REDDO2D_NONE,
+     R2D_CONSTRAINT_BONED | R2D_CONSTRAINT_PROPERTY | R2D_CONSTRAINT_LATER},
+    CONSTRAINT_NUMBER("From", REDDO2D_SLIDER_FROM, "from", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 0.0, REDDO2D_NONE,
+                      R2D_CONSTRAINT_BONED | R2D_CONSTRAINT_RANGED),
+    CONSTRAINT_NUMBER("", REDDO2D_SLIDER_SCALE, "scale", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 1.0, REDDO2D_NONE,
+                      R2D_CONSTRAINT_BONED | R2D_CONSTRAINT_REACH | R2D_CONSTRAINT_BESIDE),
+    CONSTRAINT_NUMBER("To", REDDO2D_SLIDER_TO, "to", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 0.0, REDDO2D_NONE,
+                      R2D_CONSTRAINT_BONED | R2D_CONSTRAINT_RANGED | R2D_CONSTRAINT_FRAMED),
+    CONSTRAINT_NUMBER("", REDDO2D_SLIDER_MAX, "max", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 0.0, REDDO2D_NONE,
+                      R2D_CONSTRAINT_BONED | R2D_CONSTRAINT_RANGED | R2D_CONSTRAINT_FRAMED | R2D_CONSTRAINT_BESIDE),
+    CONSTRAINT_WEIGHT("Mix", REDDO2D_SLIDER_MIX, "mix", 0.0, 100.0, 1.0, REDDO2D_TIMELINE_MIX, R2D_CONSTRAINT_BUTTON)};
+
 #define CONSTRAINT_COUNT(rows_) ((unsigned int)(sizeof(rows_) / sizeof((rows_)[0])))
 _Static_assert((CONSTRAINT_COUNT(s_transform_rows) <= R2D_SKELETON_CONSTRAINT_ROWS) &&
                    (CONSTRAINT_COUNT(s_physics_rows) <= R2D_SKELETON_CONSTRAINT_ROWS),
                "skeleton_constraint_rule.c: the rows of each kind fit the record on show");
 
 // the rows of each kind of constraint, and their count, in the order of REDDO2D_CONSTRAINT_*
-static const R2dSkeletonConstraintRule *const s_constraint_rows[4] = {s_ik_rows, s_transform_rows, s_path_rows,
-                                                                      s_physics_rows};
-static const unsigned int s_constraint_counts[4] = {CONSTRAINT_COUNT(s_ik_rows), CONSTRAINT_COUNT(s_transform_rows),
-                                                    CONSTRAINT_COUNT(s_path_rows), CONSTRAINT_COUNT(s_physics_rows)};
+static const R2dSkeletonConstraintRule *const s_constraint_rows[REDDO2D_CONSTRAINT_KINDS] = {
+    s_ik_rows, s_transform_rows, s_path_rows, s_physics_rows, s_slider_rows};
+static const unsigned int s_constraint_counts[REDDO2D_CONSTRAINT_KINDS] = {
+    CONSTRAINT_COUNT(s_ik_rows), CONSTRAINT_COUNT(s_transform_rows), CONSTRAINT_COUNT(s_path_rows),
+    CONSTRAINT_COUNT(s_physics_rows), CONSTRAINT_COUNT(s_slider_rows)};
 // the first value of the mix of each kind, and the count of its values
-static const unsigned int s_mix_first[4] = {REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX_ROTATE, REDDO2D_PATH_MIX_ROTATE,
-                                            REDDO2D_PHYSICS_MIX};
-static const unsigned int s_mix_count[4] = {5u, 6u, 3u, 1u};
+static const unsigned int s_mix_first[REDDO2D_CONSTRAINT_KINDS] = {
+    REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX_ROTATE, REDDO2D_PATH_MIX_ROTATE, REDDO2D_PHYSICS_MIX, REDDO2D_SLIDER_MIX};
+static const unsigned int s_mix_count[REDDO2D_CONSTRAINT_KINDS] = {5u, 6u, 3u, 1u, 1u};
 // the keys of the checks Global of a physics constraint, from its inertia on
 static const char *const s_global_words[7] = {"inertiaGlobal", "strengthGlobal", "dampingGlobal", "massGlobal",
                                               "windGlobal",    "gravityGlobal",  "mixGlobal"};
@@ -166,13 +192,22 @@ static const char *const s_spacing_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"le
                                                                              "proportional"};
 static const char *const s_position_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"fixed", "percent", NULL, NULL};
 static const char *const s_rotate_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"tangent", "chain", "chainScale", NULL};
+// the properties of the bone of a slider in two rows, by the places of REDDO2D_PROPERTY_*
+static const char *const s_property_names[2][R2D_SKELETON_CONSTRAINT_CHOICES] = {
+    {"Rotate", "Translate X", "Translate Y", NULL}, {"Scale X", "Scale Y", "Shear Y", NULL}};
+static const char *const s_property_words[2][R2D_SKELETON_CONSTRAINT_CHOICES] = {{"rotate", "x", "y", NULL},
+                                                                                 {"scaleX", "scaleY", "shearY", NULL}};
+_Static_assert((REDDO2D_PROPERTY_ROTATE == 0u) && (REDDO2D_PROPERTY_SCALE_X == R2D_CONSTRAINT_PROPERTY_WORDS) &&
+                   (REDDO2D_PROPERTY_SHEAR_Y == 5u),
+               "skeleton_constraint_rule.c: the words of a property stand in the order of their codes");
 
 unsigned int r2d_skeleton_constraint_rule_first(const R2dSkeletonConstraintRuleCfg *args)
 {
     const unsigned int sprung = REDDO2D_PHYSICS_INERTIA + (args->timeline - REDDO2D_TIMELINE_INERTIA);
     const unsigned int placed =
         (args->timeline == REDDO2D_TIMELINE_POSITION) ? REDDO2D_PATH_POSITION : REDDO2D_PATH_SPACING;
-    const unsigned int alone = (args->timeline < REDDO2D_TIMELINE_INERTIA) ? placed : sprung;
+    const unsigned int other = (args->timeline < REDDO2D_TIMELINE_INERTIA) ? placed : sprung;
+    const unsigned int alone = (args->timeline == REDDO2D_TIMELINE_TIME) ? REDDO2D_SLIDER_TIME : other;
     const int mixed = args->timeline == REDDO2D_TIMELINE_MIX;
     // a reset has no value
     *args->count_out = mixed ? s_mix_count[args->kind] : (unsigned int)(args->timeline != REDDO2D_TIMELINE_RESET);
@@ -243,8 +278,10 @@ static void constraint_named(const Reddo2dSkeleton *skeleton, const Reddo2dConst
     const char *const target = constraint->target_name;
     const char *const dot =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = target, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
+    // the name of an animation is no chain, and shows whole
+    const int whole = (dot == NULL) || (constraint->kind == REDDO2D_CONSTRAINT_SLIDER);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->names[R2D_CONSTRAINT_TARGET],
-               .src = (dot != NULL) ? (dot + 1) : target, .cap = REDDO2D_CHAIN_BYTES);
+               .src = whole ? target : (dot + 1), .cap = REDDO2D_CHAIN_BYTES);
 }
 
 // The first key of the animation of `args` and the count of its keys into `keys_out`, both 0 for no animation
@@ -290,7 +327,8 @@ R2dSkeletonConstraintRead r2d_skeleton_constraint_rule_read(const R2dSkeletonCon
                                       .found = 1,
                                       .kind = constraint->kind,
                                       .line = constraint->line,
-                                      .links = constraint->links};
+                                      .links = constraint->links,
+                                      .fps = skeleton->fps};
     for (unsigned int value = 0u; value < REDDO2D_CONSTRAINT_VALUES; value += 1u)
     {
         read.values[value] =
@@ -302,6 +340,10 @@ R2dSkeletonConstraintRead r2d_skeleton_constraint_rule_read(const R2dSkeletonCon
     if (constraint->kind == REDDO2D_CONSTRAINT_PATH)
     {
         read.target_line = skeleton->slots[target].line;
+    }
+    else if (constraint->kind == REDDO2D_CONSTRAINT_SLIDER)
+    {
+        read.target_line = skeleton->animations[target].line;
     }
     else if (constraint->kind != REDDO2D_CONSTRAINT_PHYSICS)
     {
@@ -325,7 +367,9 @@ unsigned int r2d_skeleton_constraint_rule_ruled(const R2dSkeletonConstraintRuleC
     {
         const R2dSkeletonConstraintRule *const rule = &s_constraint_rows[read->kind][at];
         const int hidden = (((rule->flags & R2D_CONSTRAINT_PAIR) != 0u) && !pair) ||
-                           (((rule->flags & R2D_CONSTRAINT_ALONE) != 0u) && pair);
+                           (((rule->flags & R2D_CONSTRAINT_ALONE) != 0u) && pair) ||
+                           (((rule->flags & R2D_CONSTRAINT_FREED) != 0u) && (read->links != 0u)) ||
+                           (((rule->flags & R2D_CONSTRAINT_BONED) != 0u) && (read->links == 0u));
         args->rules_out[count] = rule;
         count += hidden ? 0u : 1u;
     }
@@ -339,14 +383,42 @@ double r2d_skeleton_constraint_rule_scale(const R2dSkeletonConstraintRuleCfg *ar
     const int spaced = (rule->value == REDDO2D_PATH_SPACING) && (values[REDDO2D_PATH_SPACING_MODE] >= 2.0);
     const int placed = (rule->value == REDDO2D_PATH_POSITION) && (values[REDDO2D_PATH_POSITION_MODE] == 1.0);
     const int shared = ((rule->flags & R2D_CONSTRAINT_MODAL) != 0u) && (spaced || placed);
-    return shared ? CONSTRAINT_WHOLE : rule->scale;
+    const double frames = ((rule->flags & R2D_CONSTRAINT_FRAMED) != 0u) ? args->read_from->fps : rule->scale;
+    return shared ? CONSTRAINT_WHOLE : frames;
+}
+
+// the value of the property that gives the last frame of the range of the slider with the values `values`
+static double slider_reach(const double *values)
+{
+    const double scale = values[REDDO2D_SLIDER_SCALE];
+    const double seconds = values[REDDO2D_SLIDER_MAX] - values[REDDO2D_SLIDER_TO];
+    return values[REDDO2D_SLIDER_FROM] + ((scale != 0.0) ? (seconds / scale) : 0.0);
+}
+
+// The seconds of each unit of the property of the slider with the values `values`, where the value `reach` gives its
+// last frame. A range with no width keeps the seconds of `values`
+static double slider_scaled(const double *values, double reach)
+{
+    const double wide = reach - values[REDDO2D_SLIDER_FROM];
+    const double seconds = values[REDDO2D_SLIDER_MAX] - values[REDDO2D_SLIDER_TO];
+    return ((wide != 0.0) && (seconds != 0.0)) ? (seconds / wide) : values[REDDO2D_SLIDER_SCALE];
+}
+
+double r2d_skeleton_constraint_rule_number(const R2dSkeletonConstraintRuleCfg *args)
+{
+    const double *const values = args->read_from->values;
+    return ((args->rule->flags & R2D_CONSTRAINT_REACH) != 0u)
+               ? slider_reach(values)
+               : (values[args->rule->value] * r2d_skeleton_constraint_rule_scale(args));
 }
 
 double r2d_skeleton_constraint_rule_bounded(const R2dSkeletonConstraintRuleCfg *args)
 {
     const R2dSkeletonConstraintRule *const rule = args->rule;
     const double over = (args->value < rule->least) ? rule->least : args->value;
-    return ((over > rule->most) ? rule->most : over) / r2d_skeleton_constraint_rule_scale(args);
+    const double bounded = (over > rule->most) ? rule->most : over;
+    return ((rule->flags & R2D_CONSTRAINT_REACH) != 0u) ? slider_scaled(args->read_from->values, bounded)
+                                                        : (bounded / r2d_skeleton_constraint_rule_scale(args));
 }
 
 int r2d_skeleton_constraint_rule_locked(const R2dSkeletonConstraintRuleCfg *args)
@@ -378,6 +450,11 @@ unsigned int r2d_skeleton_constraint_rule_state(const R2dSkeletonConstraintRuleC
 
 const char *const *r2d_skeleton_constraint_rule_words(const R2dSkeletonConstraintRuleCfg *args)
 {
+    if ((args->rule->flags & R2D_CONSTRAINT_PROPERTY) != 0u)
+    {
+        const unsigned int row = ((args->rule->flags & R2D_CONSTRAINT_LATER) != 0u) ? 1u : 0u;
+        return args->text ? s_property_words[row] : s_property_names[row];
+    }
     if (args->rule->value == REDDO2D_PATH_SPACING_MODE)
     {
         return args->text ? s_spacing_words : s_spacing_names;
@@ -403,6 +480,14 @@ int r2d_skeleton_constraint_rule_worded(const R2dSkeletonConstraintRuleCfg *args
     {
         statement_value_put(&line, args->value);
     }
+    else if ((rule->flags & R2D_CONSTRAINT_PROPERTY) != 0u)
+    {
+        // the value is one of REDDO2D_PROPERTY_*, and either row can write it
+        const unsigned int property = (unsigned int)args->value;
+        mmgr_line_put(
+            &line,
+            s_property_words[property / R2D_CONSTRAINT_PROPERTY_WORDS][property % R2D_CONSTRAINT_PROPERTY_WORDS]);
+    }
     else if (rule->type == R2D_SKELETON_CONSTRAINT_WORDS)
     {
         const R2dSkeletonConstraintRuleCfg words = {.rule = rule, .text = 1};
@@ -427,6 +512,20 @@ unsigned int r2d_skeleton_constraint_rule_linked(const R2dSkeletonConstraintRule
         args->values_out[row] = takes ? args->value : args->read_from->values[other->value];
         puts |= takes ? (1u << row) : 0u;
         puts |= (takes && ((other->flags & R2D_CONSTRAINT_LEADS) != 0u)) ? (1u << (row + 1u)) : 0u;
+    }
+    if ((args->rules_read[args->at]->flags & R2D_CONSTRAINT_RANGED) != 0u)
+    {
+        // the value that gives the last frame stays, and thus the seconds of each unit change
+        double values[REDDO2D_CONSTRAINT_VALUES];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = args->read_from->values, .bytes = sizeof(values));
+        values[args->rules_read[args->at]->value] = args->value;
+        const double scale = slider_scaled(values, slider_reach(args->read_from->values));
+        for (unsigned int row = 0u; row < args->rules; row += 1u)
+        {
+            const int reaches = (args->rules_read[row]->flags & R2D_CONSTRAINT_REACH) != 0u;
+            args->values_out[row] = reaches ? scale : args->values_out[row];
+            puts |= reaches ? (1u << row) : 0u;
+        }
     }
     return puts;
 }
@@ -500,14 +599,18 @@ static R2dSkeletonConstraintRow rule_row(const R2dSkeletonConstraintRuleCfg *arg
     }
     if (named && args->setup)
     {
-        const int clears = (rule->value == R2D_CONSTRAINT_CHILD) && (read->links == 2u);
+        const int boned = (read->kind == REDDO2D_CONSTRAINT_SLIDER) && (rule->value == R2D_CONSTRAINT_BONES);
+        const int clears =
+            ((rule->value == R2D_CONSTRAINT_CHILD) && (read->links == 2u)) || (boned && (read->links == 1u));
         row.edits = clears ? 2u : 1u;
         // the pencil of the mode on now is lit
         row.lit = (rule->value == args->named) ? 1u : 0u;
     }
     if (rule->type == R2D_SKELETON_CONSTRAINT_WORDS)
     {
-        row.lit = (unsigned int)read->values[rule->value];
+        const unsigned int first = ((rule->flags & R2D_CONSTRAINT_LATER) != 0u) ? R2D_CONSTRAINT_PROPERTY_WORDS : 0u;
+        // a value of the row before it wraps past each word, and lights none
+        row.lit = (unsigned int)read->values[rule->value] - first;
         own.text = 0;
         row.words = r2d_skeleton_constraint_rule_words(&own);
     }

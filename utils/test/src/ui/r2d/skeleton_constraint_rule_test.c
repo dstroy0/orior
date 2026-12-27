@@ -29,6 +29,8 @@ int r2d_refused(const R2dCfg *args)
 #define CHECK_TRANSFORM 1u
 #define CHECK_PATH 2u
 #define CHECK_PHYSICS 3u
+#define CHECK_SLIDER 4u
+#define CHECK_REACHED 5u
 static double s_cell[CHECK_CELL_DOUBLES];
 static Reddo2dSkeleton s_skeleton;
 static Reddo2dPose s_pose;
@@ -43,6 +45,8 @@ static const char s_text[] = "skeleton limb\n"
                              "transform follow bones root.leg target hand mixRotate 0 mixX 0 mixScaleX 0 mixShearY 0\n"
                              "path ride bones root.leg target root.rail mixRotate 0 mixX 0\n"
                              "physics swing bone root.leg\n"
+                             "slider glide animation sway time 0.3\n"
+                             "slider lean animation sway bone hand property scaleX from 2 to 0.5 scale 0.25 max 1\n"
                              "animation sway\n"
                              "time 0\n"
                              "reach.mix(0 0)\n"
@@ -222,6 +226,65 @@ static void links_checked(void)
               "Match gives the way from the target to the bone, and a mix has no offset");
 }
 
+// the number on show of `rule`, and the value of the text that the number `value` gives it
+static double number_shown(const R2dSkeletonConstraintRule *rule, const R2dSkeletonConstraintRead *read)
+{
+    return EMBED_CALL(r2d_skeleton_constraint_rule.number, R2dSkeletonConstraintRuleCfg, .rule = rule,
+                      .read_from = read);
+}
+static double value_typed(const R2dSkeletonConstraintRule *rule, const R2dSkeletonConstraintRead *read, double value)
+{
+    return EMBED_CALL(r2d_skeleton_constraint_rule.bounded, R2dSkeletonConstraintRuleCfg, .rule = rule,
+                      .read_from = read, .value = value);
+}
+
+// The rows of a slider. The one with a bone goes from 0.5 to 1 second, which is 2 units of its property after 2
+static void slider_checked(void)
+{
+    const R2dSkeletonConstraintRead free = constraint_at(CHECK_SLIDER, 0, 0u);
+    const R2dSkeletonConstraintRule *const time = rule_found(&free, "time");
+    cli_check(word_is(free.names[R2D_CONSTRAINT_TARGET], "sway") && (rule_found(&free, "from") == NULL) &&
+                  (free.target_line == s_skeleton.animations[0].line) && (time != NULL),
+              "a slider with no bone has its animation and its frame, and no range");
+    cli_check((time != NULL) && (arith_abs(number_shown(time, &free) - 3.0) < 0.001) &&
+                  (arith_abs(value_typed(time, &free, 5.0) - 0.5) < 0.001),
+              "the time of the text shows as a count of frames");
+    const R2dSkeletonConstraintRead lean = constraint_at(CHECK_REACHED, 0, 0u);
+    const R2dSkeletonConstraintRule *const reach = rule_found(&lean, "scale");
+    const R2dSkeletonConstraintRule *const from = rule_found(&lean, "from");
+    const int ranged = (reach != NULL) && (from != NULL) && (rule_found(&lean, "time") == NULL) &&
+                       word_is(lean.names[R2D_CONSTRAINT_BONES], "hand");
+    cli_check(ranged, "a slider with a bone has its bone and its range, and no frame");
+    if (!ranged)
+    {
+        return;
+    }
+    cli_check((arith_abs(number_shown(reach, &lean) - 4.0) < 0.001) &&
+                  (arith_abs(value_typed(reach, &lean, 3.0) - 0.5) < 0.001) && (value_typed(reach, &lean, 2.0) == 0.25),
+              "the end of the range gives the seconds of a unit, and a range with no width keeps them");
+    char word[R2D_CONSTRAINT_WORD_BYTES];
+    (void)EMBED_CALL(r2d_skeleton_constraint_rule.worded, R2dSkeletonConstraintRuleCfg,
+                     .rule = rule_found(&lean, "property"), .value = (double)REDDO2D_PROPERTY_SCALE_Y,
+                     .text_out = word);
+    cli_check(word_is(word, "scaleY"), "each row of the properties writes the word of any property");
+    const unsigned int count = EMBED_CALL(r2d_skeleton_constraint_rule.ruled, R2dSkeletonConstraintRuleCfg,
+                                          .read_from = &lean, .rules_out = s_rules);
+    unsigned int at = 0u;
+    unsigned int end = 0u;
+    for (unsigned int row = 0u; row < count; row += 1u)
+    {
+        at = (s_rules[row] == from) ? row : at;
+        end = (s_rules[row] == reach) ? row : end;
+    }
+    double values[R2D_SKELETON_CONSTRAINT_ROWS] = {0.0};
+    const unsigned int puts =
+        EMBED_CALL(r2d_skeleton_constraint_rule.linked, R2dSkeletonConstraintRuleCfg, .rules_read = s_rules,
+                   .rules = count, .read_from = &lean, .at = at, .value = 3.0, .values_out = values);
+    cli_check((((puts >> at) & 1u) != 0u) && (((puts >> end) & 1u) != 0u) && (values[at] == 3.0) &&
+                  (arith_abs(values[end] - 0.5) < 0.001),
+              "a new start of the range keeps its end");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -235,6 +298,7 @@ int program_main(int word_count, char **words)
         states_checked();
         values_checked();
         links_checked();
+        slider_checked();
         unsigned int count = 0u;
         const unsigned int mass =
             EMBED_CALL(r2d_skeleton_constraint_rule.first, R2dSkeletonConstraintRuleCfg,

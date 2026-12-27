@@ -88,15 +88,22 @@ static void choose_name_turned(const Reddo2dSkeleton *skeleton, const R2dSkeleto
     read->list->count -= 1u;
 }
 
-// The bone or the `slot` of the press put into the read, by the mode. 1 where the constraint can take it
+// The bone, the `slot` or the animation of the press put into the read, by the mode. 1 where the constraint can take it
 static int choose_pressed(const Reddo2dSkeleton *skeleton, R2dSkeletonChooseRead *read)
 {
     const int slots = (read->kind == REDDO2D_CONSTRAINT_PATH) &&
                       ((read->mode == R2D_SKELETON_CHOOSE_NEW) || (read->mode == R2D_SKELETON_CHOOSE_TARGET));
-    const unsigned int found = choose_line_found(skeleton, read->line, slots);
+    const int slider = read->kind == REDDO2D_CONSTRAINT_SLIDER;
+    const int animations =
+        slider && ((read->mode == R2D_SKELETON_CHOOSE_NEW) || (read->mode == R2D_SKELETON_CHOOSE_TARGET));
+    const unsigned int found =
+        animations ? EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                .kind = REDDO2D_SKELETON_ANIMATION, .line = read->line)
+                   : choose_line_found(skeleton, read->line, slots);
     if (read->mode == R2D_SKELETON_CHOOSE_CLEARED)
     {
-        read->count = 1u;
+        // a slider clears its one bone, and an ik its second bone
+        read->count = slider ? 0u : 1u;
         return 1;
     }
     if (found == REDDO2D_NONE)
@@ -131,7 +138,7 @@ static int choose_pressed(const Reddo2dSkeleton *skeleton, R2dSkeletonChooseRead
 static int choose_grown(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, R2dSkeletonChooseRead *read)
 {
     const int targets = (read->mode == R2D_SKELETON_CHOOSE_NEW) || (read->mode == R2D_SKELETON_CHOOSE_TARGET);
-    if (!targets || (read->kind == REDDO2D_CONSTRAINT_PATH))
+    if (!targets || (read->kind == REDDO2D_CONSTRAINT_PATH) || (read->kind == REDDO2D_CONSTRAINT_SLIDER))
     {
         return 0;
     }
@@ -262,7 +269,10 @@ void r2d_skeleton_choose_made(const Reddo2dSkeleton *skeleton, void *context)
     R2dSkeletonChooseRead *const read = (R2dSkeletonChooseRead *)context;
     const int news = read->mode == R2D_SKELETON_CHOOSE_NEW;
     read->target = REDDO2D_NONE;
-    if (!(news ? choose_names_read(skeleton, read) : choose_constraint_read(skeleton, read)) || (read->count == 0u))
+    const int found = news ? choose_names_read(skeleton, read) : choose_constraint_read(skeleton, read);
+    // a slider can have no bone, and each other kind has one at least
+    const int slider = read->kind == REDDO2D_CONSTRAINT_SLIDER;
+    if (!found || (!slider && (read->count == 0u)))
     {
         return;
     }
@@ -277,7 +287,7 @@ void r2d_skeleton_choose_made(const Reddo2dSkeleton *skeleton, void *context)
         read->bones[0] = read->bones[read->single];
         read->count = 1u;
     }
-    if ((physics || choose_pressed(skeleton, read)) && (read->count != 0u))
+    if ((physics || choose_pressed(skeleton, read)) && (slider || (read->count != 0u)))
     {
         choose_statement_put(skeleton, read);
     }

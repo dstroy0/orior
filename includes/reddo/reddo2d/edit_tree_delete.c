@@ -161,9 +161,13 @@ static int tree_constraint_lost(const TreeDelete *tree, const Reddo2dConstraint 
         const unsigned int bone = REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + at]);
         bones = bones || (tree->gone.bone[bone] == 0u);
     }
-    // a physics constraint has no target
+    // a physics constraint has no target, and the target of a slider is its animation
     const unsigned int target = constraint->target;
     const unsigned int index = (target != REDDO2D_NONE) ? REDDO2D_SKELETON_INDEX(target) : 0u;
+    if (constraint->kind == REDDO2D_CONSTRAINT_SLIDER)
+    {
+        return (tree->gone.animation[index] != 0u) || ((constraint->links != 0u) && !bones);
+    }
     const int slotted = REDDO2D_SKELETON_KIND(target) == REDDO2D_SKELETON_SLOT;
     const int lost = (target != REDDO2D_NONE) && ((slotted ? tree->gone.slot[index] : tree->gone.bone[index]) != 0u);
     return lost || !bones;
@@ -619,7 +623,7 @@ static int tree_word_lost(const TreeDelete *tree, StatementWord word)
 // The words of a skin that stay, a 1 for each. A key with no name left goes
 static void tree_skin_kept(const TreeDelete *tree, const StatementWord *words, unsigned int count, unsigned char *kept)
 {
-    static const char *const s_keys[] = {"bones", "ik", "transform", "path", "physics"};
+    static const char *const s_keys[] = {"bones", "ik", "transform", "path", "physics", "slider"};
     unsigned int key = 0u;
     for (unsigned int at = 2u; at < count; at += 1u)
     {

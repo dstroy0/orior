@@ -28,7 +28,7 @@
 
 // the icons of the buttons and the titles of the panes, in the order of R2D_SKELETON_TREE_DUPLICATE
 static const char *const s_tree_icons[R2D_SKELETONVIEW_TREE_BUTTON_COUNT + R2D_SKELETON_RELATED_TYPES] = {
-    "copy", "pencil", "trash", "slot", "bone_bone", "bone_ik", "move", "path", "spring", "skin", "link"};
+    "copy", "pencil", "trash", "slot", "bone_bone", "bone_ik", "move", "path", "spring", "slider", "skin", "link"};
 static const char *const s_tree_titles[R2D_SKELETON_TREE_ACTIONS] = {"", "Duplicate", "Rename", "Delete"};
 // the words of the parts as Spine names them, the options in the order of R2D_SKELETON_TREE_OPTIONS
 static const char *const s_tree_words[R2D_SKELETONVIEW_TREE_EDIT_PARTS] = {"",

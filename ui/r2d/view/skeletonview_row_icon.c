@@ -10,10 +10,11 @@
 #include "skeletonview_internal.h"
 
 // the icon of each kind of constraint, in the order of REDDO2D_CONSTRAINT_*
-#define ROW_ICON_KINDS 4u
-static const char *const s_row_icons[ROW_ICON_KINDS] = {"bone_ik", "move", "path", "spring"};
+#define ROW_ICON_KINDS REDDO2D_CONSTRAINT_KINDS
+static const char *const s_row_icons[ROW_ICON_KINDS] = {"bone_ik", "move", "path", "spring", "slider"};
 _Static_assert((REDDO2D_CONSTRAINT_IK == 0u) && (REDDO2D_CONSTRAINT_TRANSFORM == 1u) &&
-                   (REDDO2D_CONSTRAINT_PATH == 2u) && (REDDO2D_CONSTRAINT_PHYSICS == 3u),
+                   (REDDO2D_CONSTRAINT_PATH == 2u) && (REDDO2D_CONSTRAINT_PHYSICS == 3u) &&
+                   (REDDO2D_CONSTRAINT_SLIDER == 4u),
                "skeletonview_row_icon.c: the icons stand in the order of the kinds");
 
 // the icon of each type of key, NULL for keys of several types
@@ -26,7 +27,8 @@ static const char *const s_key_icons[R2D_SKELETON_KEY_TYPES] = {
     [R2D_SKELETON_KEY_ALPHA] = "colors",    [R2D_SKELETON_KEY_EVENT] = "review",
     [R2D_SKELETON_KEY_DRAWORDER] = "stage", [R2D_SKELETON_KEY_IK] = "bone_ik",
     [R2D_SKELETON_KEY_TRANSFORM] = "move",  [R2D_SKELETON_KEY_PATH] = "path",
-    [R2D_SKELETON_KEY_PHYSICS] = "spring",  [R2D_SKELETON_KEY_MIXED] = NULL};
+    [R2D_SKELETON_KEY_PHYSICS] = "spring",  [R2D_SKELETON_KEY_SLIDER] = "slider",
+    [R2D_SKELETON_KEY_MIXED] = NULL};
 
 // The icon `name` in the color `color` at `x` of the row. The answer is the place after it
 static int row_icon_put(const SkeletonviewCtx *args, int x, const char *name, Color color)

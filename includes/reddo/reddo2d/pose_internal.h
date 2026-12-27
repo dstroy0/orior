@@ -3,7 +3,8 @@
 // pose_internal.h: what the sources of the pose share. That is the matrix of one bone from its applied values, as
 // Bone.updateWorldTransform of the runtimes of Spine gives it. Then it is the applied values of one bone from its
 // matrix, as Bone.updateAppliedTransform gives them, and the apply of one constraint. The sources of the pose and its
-// tools alone include this (pose.c, pose_animation.c, pose_constraint.c, pose_path.c, pose_physics.c, pose_track.c,
+// tools alone include this (pose.c, pose_animation.c, pose_constraint.c, pose_path.c, pose_physics.c, pose_slider.c,
+// pose_track.c,
 // edit.c, edit_chain.c, edit_vertex.c, edit_knot.c, edit_vertex_write.c)
 #ifndef REDDO2D_POSE_INTERNAL_H
 #define REDDO2D_POSE_INTERNAL_H
@@ -68,6 +69,25 @@ EMBED_INLINE PoseMatrix pose_parent(const Reddo2dPose *pose, unsigned int bone)
         .a = parent->a, .b = parent->b, .c = parent->c, .d = parent->d, .x = parent->world_x, .y = parent->world_y};
 }
 
+// How the keys of an animation go onto a pose. A play puts them whole, with `alpha` 1. A slider mixes them by its
+// `alpha`, or adds their change with `adds` 1. `moved` is NULL for a play, whose keys go onto the local values of the
+// bones. For a slider, they go onto the applied values, and each such bone takes a 1 in `moved`
+typedef struct
+{
+    float alpha;
+    unsigned int adds;
+    unsigned char *moved;
+} PoseMix;
+
+// The keys of the animation `animation` of `args` at the time `time` put on its pose, as `mix` says
+// (pose_animation.c)
+void pose_animation_put(const Reddo2dPoseCfg *args, const PoseMix *mix);
+// The slider `constraint` of the skeleton of the pose applied: its animation at its time goes onto the pose. Each bone
+// that it moves, and each bone under one, has its matrix after it, and takes a 1 in `moved` (pose_slider.c)
+void pose_slider_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);
+// The `slot` records, the draw order and the values of the constraints as they were before the first slider of the last
+// world. With no slider since, the pose stays as it is (pose_slider.c)
+void pose_slid_undone(Reddo2dPose *pose);
 // The attachment of the `slot` `slot` named `name` in the first skin of the pose that has it, then in the skin
 // `default`. The answer is its place in the table of the skeleton, REDDO2D_NONE where no skin has it or the name is
 // empty

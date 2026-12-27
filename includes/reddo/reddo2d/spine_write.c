@@ -229,7 +229,7 @@ static void spine_slots_put(SpineWrite *write)
 // The constraints of the kind `kind`, whose record in the ruleset has the word of the kind
 static void spine_constraints_put(SpineWrite *write, unsigned int kind)
 {
-    static const char *const s_records[] = {"ik", "transform", "path", "physics"};
+    static const char *const s_records[REDDO2D_CONSTRAINT_KINDS] = {"ik", "transform", "path", "physics", "slider"};
     const Reddo2dSkeleton *const skeleton = write->skeleton;
     unsigned int record = REDDO2D_NONE;
     SpineSource source = {.given = 0u};
@@ -521,7 +521,7 @@ unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args)
         spine_head_put(&write);
         spine_bones_put(&write);
         spine_slots_put(&write);
-        for (unsigned int kind = 0u; kind <= REDDO2D_CONSTRAINT_PHYSICS; kind += 1u)
+        for (unsigned int kind = 0u; kind < REDDO2D_CONSTRAINT_KINDS; kind += 1u)
         {
             spine_constraints_put(&write, kind);
         }

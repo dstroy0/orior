@@ -100,6 +100,8 @@ typedef struct
 #define REDDO2D_CONSTRAINT_TRANSFORM 1u
 #define REDDO2D_CONSTRAINT_PATH 2u
 #define REDDO2D_CONSTRAINT_PHYSICS 3u
+#define REDDO2D_CONSTRAINT_SLIDER 4u
+#define REDDO2D_CONSTRAINT_KINDS 5u
 #define REDDO2D_CONSTRAINT_ORDER 0u
 #define REDDO2D_CONSTRAINT_SKIN 1u
 
@@ -156,6 +158,28 @@ typedef struct
 #define REDDO2D_PHYSICS_MIX 15u
 #define REDDO2D_PHYSICS_INERTIA_GLOBAL 16u
 #define REDDO2D_CONSTRAINT_VALUES 23u
+
+// The values of a `slider`. Its target is the animation that it applies, at the second REDDO2D_SLIDER_TIME. A slider
+// with a bone takes the time from a property of that bone. The value REDDO2D_SLIDER_FROM of the property gives the
+// second REDDO2D_SLIDER_TO, and each unit past it gives REDDO2D_SLIDER_SCALE seconds. REDDO2D_SLIDER_MAX is the last
+// second of the range, which the editor alone reads. The codes of the property stand in the order of their words in
+// skeleton_format.md
+#define REDDO2D_SLIDER_TIME 2u
+#define REDDO2D_SLIDER_MIX 3u
+#define REDDO2D_SLIDER_LOOP 4u
+#define REDDO2D_SLIDER_ADDITIVE 5u
+#define REDDO2D_SLIDER_LOCAL 6u
+#define REDDO2D_SLIDER_PROPERTY 7u
+#define REDDO2D_SLIDER_FROM 8u
+#define REDDO2D_SLIDER_TO 9u
+#define REDDO2D_SLIDER_SCALE 10u
+#define REDDO2D_SLIDER_MAX 11u
+#define REDDO2D_PROPERTY_ROTATE 0u
+#define REDDO2D_PROPERTY_X 1u
+#define REDDO2D_PROPERTY_Y 2u
+#define REDDO2D_PROPERTY_SCALE_X 3u
+#define REDDO2D_PROPERTY_SCALE_Y 4u
+#define REDDO2D_PROPERTY_SHEAR_Y 5u
 
 // The types of an attachment, and its values. `color` is 0xRRGGBBAA. `hull` is the count of the vertices of the hull
 // of a mesh, and `timelines` is whether a linked mesh takes the deform keys of its parent. A skin placeholder of a
@@ -246,9 +270,10 @@ typedef struct
 #define REDDO2D_TIMELINE_WIND 25u
 #define REDDO2D_TIMELINE_GRAVITY 26u
 #define REDDO2D_TIMELINE_RESET 27u
-#define REDDO2D_TIMELINE_DEFORM 28u
-#define REDDO2D_TIMELINE_SEQUENCE 29u
-#define REDDO2D_TIMELINE_EVENT 30u
+#define REDDO2D_TIMELINE_TIME 28u
+#define REDDO2D_TIMELINE_DEFORM 29u
+#define REDDO2D_TIMELINE_SEQUENCE 30u
+#define REDDO2D_TIMELINE_EVENT 31u
 #define REDDO2D_KEY_VALUES 6u
 // whether a key of the timeline `line_` names an attachment of a skin
 #define REDDO2D_TIMELINE_ATTACHED(line_)                                                                               \
@@ -331,7 +356,8 @@ typedef struct
 } Reddo2dSkin;
 
 // A constraint: its kind, its chain, and the chain of its target with the place of the target. Then its bones in the
-// table of links, its given values, and its line
+// table of links, its given values, and its line. The target of a slider is an animation, and its bone, where it has
+// one, is the bone that it reads
 typedef struct
 {
     unsigned int kind;

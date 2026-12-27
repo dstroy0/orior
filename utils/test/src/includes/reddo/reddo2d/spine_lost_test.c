@@ -198,6 +198,26 @@ static void versions_checked(void)
     }
 }
 
+// a slider, its key and its place in a skin stay out of an export in an older version, with one warning
+static void slider_checked(void)
+{
+    static const char s_slid[] = "skeleton slid\nsize 8 8\nbone root\n"
+                                 "slider glide animation turn skin true\n"
+                                 "skin red slider glide\nend\n"
+                                 "animation turn\ntime 0\nroot.rotate(deg 5)\nend\n"
+                                 "animation drive\ntime 0\nglide.time(0.5)\nend\n";
+    cli_check((exported(s_slid, sizeof(s_slid) - 1u, 0u, "slid") == REDDO2D_UNKNOWN) && (s_line == 4u),
+              "the newest version refuses a slider at its line");
+    answer_checked(exported(s_slid, sizeof(s_slid) - 1u, CHECK_41, "slid"), "slid");
+    const int noted = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_notes, .other = CHECK_NOTE("4", "slider"),
+                                 .cap = sizeof(s_notes));
+    cli_check(noted, noted ? "a slider gives its warning" : s_notes);
+    const unsigned long long size = file_read("slid/slid.json");
+    cli_check((size != 0ULL) && text_has(s_file, sizeof(s_file), "\"turn\"") &&
+                  !text_has(s_file, sizeof(s_file), "glide"),
+              "the file has the animations, and nothing of the slider");
+}
+
 // A sample of an older version of Spine: its path under build/spine_samples, the place of its version and its name.
 // `near` is 1 where a curve moves a value by less than a hundredth. A float does not hold each part of such a step, and
 // the last digit of a handle can then differ from trip to trip
@@ -312,6 +332,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     cli_check_folder("spine_lost", s_root);
     versions_checked();
+    slider_checked();
     meshes_checked();
     turns_checked();
     samples_checked();

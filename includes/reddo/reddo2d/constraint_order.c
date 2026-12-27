@@ -46,13 +46,28 @@ void constraint_order_read(const Reddo2dSkeleton *skeleton, unsigned int *order_
     }
 }
 
-// 1 where the constraint `other` moves the bone `bone` or a bone over it
+// 1 where the animation of the slider `slider` has a key of the record at the place `place`
+static int constraint_keys(const Reddo2dSkeleton *skeleton, const Reddo2dConstraint *slider, unsigned int place)
+{
+    const Reddo2dAnimation *const animation = &skeleton->animations[REDDO2D_SKELETON_INDEX(slider->target)];
+    int keyed = 0;
+    for (unsigned int at = 0u; at < animation->keys; at += 1u)
+    {
+        keyed |= skeleton->keys[animation->first_key + at].target == place;
+    }
+    return keyed;
+}
+
+// 1 where the constraint `other` moves the bone `bone` or a bone over it. A slider moves the bones that its animation
+// has keys of, and it reads its own bone alone
 static int constraint_moves(const Reddo2dSkeleton *skeleton, const Reddo2dConstraint *other, unsigned int bone)
 {
+    const int slider = other->kind == REDDO2D_CONSTRAINT_SLIDER;
     int moves = 0;
     while ((bone != REDDO2D_NONE) && !moves)
     {
-        for (unsigned int link = 0u; link < other->links; link += 1u)
+        moves = slider && constraint_keys(skeleton, other, REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, bone));
+        for (unsigned int link = 0u; !slider && (link < other->links); link += 1u)
         {
             moves |= REDDO2D_SKELETON_INDEX(skeleton->links[other->first_link + link]) == bone;
         }
@@ -61,11 +76,22 @@ static int constraint_moves(const Reddo2dSkeleton *skeleton, const Reddo2dConstr
     return moves;
 }
 
-// 1 where the constraint `one` goes after `other`
-static int constraint_waits(const Reddo2dSkeleton *skeleton, const Reddo2dConstraint *one,
-                            const Reddo2dConstraint *other)
+// 1 where the constraint at the place `at` goes after `other`
+static int constraint_waits(const Reddo2dSkeleton *skeleton, unsigned int at, const Reddo2dConstraint *other)
 {
+    const Reddo2dConstraint *const one = &skeleton->constraints[at];
     unsigned int target = REDDO2D_NONE;
+    if ((other->kind == REDDO2D_CONSTRAINT_SLIDER) &&
+        constraint_keys(skeleton, other, REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, at)))
+    {
+        // the slider gives the constraint its values
+        return 1;
+    }
+    if (one->kind == REDDO2D_CONSTRAINT_SLIDER)
+    {
+        const int reads = one->links != 0u;
+        return reads && constraint_moves(skeleton, other, REDDO2D_SKELETON_INDEX(skeleton->links[one->first_link]));
+    }
     if (one->kind != REDDO2D_CONSTRAINT_PHYSICS)
     {
         const unsigned int place = REDDO2D_SKELETON_INDEX(one->target);
@@ -92,8 +118,7 @@ void constraint_order_settled(const Reddo2dSkeleton *skeleton, unsigned int *ord
     {
         for (unsigned int other = 0u; other < count; other += 1u)
         {
-            const int after = (other != at) && constraint_waits(skeleton, &skeleton->constraints[now[at]],
-                                                                &skeleton->constraints[now[other]]);
+            const int after = (other != at) && constraint_waits(skeleton, now[at], &skeleton->constraints[now[other]]);
             // a truth is 1 or 0
             waits[at] |= (unsigned long long)after << other;
         }

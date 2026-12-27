@@ -27,8 +27,9 @@ typedef struct R2dSkeletonKeyTypeCfg R2dSkeletonKeyTypeCfg;
 #define R2D_SKELETON_KEY_TRANSFORM 14u
 #define R2D_SKELETON_KEY_PATH 15u
 #define R2D_SKELETON_KEY_PHYSICS 16u
-#define R2D_SKELETON_KEY_MIXED 17u
-#define R2D_SKELETON_KEY_TYPES 18u
+#define R2D_SKELETON_KEY_SLIDER 17u
+#define R2D_SKELETON_KEY_MIXED 18u
+#define R2D_SKELETON_KEY_TYPES 19u
 
 // The type of a key of the timeline `timeline` of `target`, a place of the table of names of `skeleton_read`. A mix key
 // has the type of its constraint. R2D_SKELETON_KEY_MIXED for a timeline past the last one

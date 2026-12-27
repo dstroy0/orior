@@ -84,6 +84,29 @@ static int block_skin_taken(Reddo2dSkeleton *skeleton, unsigned int skin)
     return 1;
 }
 
+// 1 where a slider of the skeleton applies the animation `animation`
+static int block_animation_used(const Reddo2dSkeleton *skeleton, unsigned int animation)
+{
+    int used = 0;
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        used |= skeleton->constraints[at].target == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, animation);
+    }
+    return used;
+}
+
+// The target of each slider whose animation is at the place `from` or after it moved by `added` places
+static void block_sliders_moved(Reddo2dSkeleton *skeleton, unsigned int from, unsigned int added)
+{
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        Reddo2dConstraint *const own = &skeleton->constraints[at];
+        const int moves = (own->kind == REDDO2D_CONSTRAINT_SLIDER) && (REDDO2D_SKELETON_INDEX(own->target) >= from);
+        // the sum wraps back where `added` stands for a count below 0
+        own->target += moves ? added : 0u;
+    }
+}
+
 // the animation `animation` taken with its keys
 static void block_animation_taken(Reddo2dSkeleton *skeleton, unsigned int animation)
 {
@@ -113,7 +136,12 @@ int skeleton_put_block_taken(Reddo2dSkeleton *skeleton, unsigned int place)
     }
     if (REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_ANIMATION)
     {
+        if (block_animation_used(skeleton, index))
+        {
+            return 0;
+        }
         block_animation_taken(skeleton, index);
+        block_sliders_moved(skeleton, index, 0u - 1u);
     }
     block_name_taken(skeleton, place);
     return 1;
@@ -229,6 +257,7 @@ static unsigned int block_animation_put(const Reddo2dSkeletonCfg *args, Reddo2dS
     come->from = 0u;
     come->to = 0u;
     skeleton->animations[place] = *come;
+    block_sliders_moved(skeleton, place, 1u);
     for (unsigned int at = place + 1u; at < skeleton->count.animations; at += 1u)
     {
         skeleton->animations[at].first_key += (skeleton->animations[at].keys != 0u) ? come->keys : 0u;

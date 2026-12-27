@@ -127,13 +127,17 @@ static void tree_noted(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *fr
     {
         const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
         const int pathed = constraint->kind == REDDO2D_CONSTRAINT_PATH;
-        const int targets = (constraint->kind != REDDO2D_CONSTRAINT_PHYSICS) && (pathed != bone) &&
-                            (REDDO2D_SKELETON_INDEX(constraint->target) == from->place);
-        int moves = 0;
+        // the target of a slider is an animation, and the bone that it reads has the annotation of a target
+        const int slider = constraint->kind == REDDO2D_CONSTRAINT_SLIDER;
+        const int aimed = !slider && (constraint->kind != REDDO2D_CONSTRAINT_PHYSICS) && (pathed != bone) &&
+                          (REDDO2D_SKELETON_INDEX(constraint->target) == from->place);
+        int linked = 0;
         for (unsigned int link = 0u; bone && (link < constraint->links); link += 1u)
         {
-            moves |= REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]) == from->place;
+            linked |= REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]) == from->place;
         }
+        const int moves = linked && !slider;
+        const int targets = aimed || (linked && slider);
         if ((moves || targets) && (row->note_count < R2D_SKELETON_NOTES))
         {
             row->notes[row->note_count] = at | (moves ? 0u : R2D_SKELETON_NOTE_TARGET);

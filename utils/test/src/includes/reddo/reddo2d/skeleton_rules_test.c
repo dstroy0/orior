@@ -35,7 +35,8 @@ static const StatementKey s_slot_keys[] = {{"attachment", 0u, STATEMENT_NAME, 0u
                                            {"visible", REDDO2D_SLOT_VISIBLE, STATEMENT_TRUTH, 0u}};
 static const StatementKey s_skin_keys[] = {{"bones", 0u, STATEMENT_LIST, 0u},     {"ik", 0u, STATEMENT_LIST, 0u},
                                            {"transform", 0u, STATEMENT_LIST, 0u}, {"path", 0u, STATEMENT_LIST, 0u},
-                                           {"physics", 0u, STATEMENT_LIST, 0u},   {"export", 0u, STATEMENT_TRUTH, 0u}};
+                                           {"physics", 0u, STATEMENT_LIST, 0u},   {"slider", 0u, STATEMENT_LIST, 0u},
+                                           {"export", 0u, STATEMENT_TRUTH, 0u}};
 static const StatementKey s_ik_keys[] = {{"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
                                          {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
                                          {"bones", 0u, STATEMENT_LIST, 0u},
@@ -103,6 +104,21 @@ static const StatementKey s_physics_keys[] = {
     {"windGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 4u, STATEMENT_TRUTH, 0u},
     {"gravityGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 5u, STATEMENT_TRUTH, 0u},
     {"mixGlobal", REDDO2D_PHYSICS_INERTIA_GLOBAL + 6u, STATEMENT_TRUTH, 0u}};
+static const StatementKey s_slider_keys[] = {
+    {"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
+    {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},
+    {"animation", 0u, STATEMENT_NAME, 0u},
+    {"bone", 0u, STATEMENT_LIST, 0u},
+    {"time", REDDO2D_SLIDER_TIME, STATEMENT_NUMBER, 0u},
+    {"mix", REDDO2D_SLIDER_MIX, STATEMENT_NUMBER, 0u},
+    {"loop", REDDO2D_SLIDER_LOOP, STATEMENT_TRUTH, 0u},
+    {"additive", REDDO2D_SLIDER_ADDITIVE, STATEMENT_TRUTH, 0u},
+    {"local", REDDO2D_SLIDER_LOCAL, STATEMENT_TRUTH, 0u},
+    {"property", REDDO2D_SLIDER_PROPERTY, STATEMENT_WORD, SKELETON_WORDS_PROPERTY},
+    {"from", REDDO2D_SLIDER_FROM, STATEMENT_NUMBER, 0u},
+    {"to", REDDO2D_SLIDER_TO, STATEMENT_NUMBER, 0u},
+    {"scale", REDDO2D_SLIDER_SCALE, STATEMENT_NUMBER, 0u},
+    {"max", REDDO2D_SLIDER_MAX, STATEMENT_NUMBER, 0u}};
 static const StatementKey s_event_keys[] = {
     {"int", REDDO2D_EVENT_INT, STATEMENT_NUMBER, 0u},       {"float", REDDO2D_EVENT_FLOAT, STATEMENT_NUMBER, 0u},
     {"volume", REDDO2D_EVENT_VOLUME, STATEMENT_NUMBER, 0u}, {"balance", REDDO2D_EVENT_BALANCE, STATEMENT_NUMBER, 0u},
@@ -179,6 +195,7 @@ static const char *const s_direction[] = {"forward", "reverse", "pingpong"};
 static const char *const s_curve[] = {"linear", "stepped", "bezier"};
 static const char *const s_sequence[] = {"hold",        "once",        "loop",           "pingpong",
                                          "onceReverse", "loopReverse", "pingpongReverse"};
+static const char *const s_property[] = {"rotate", "x", "y", "scaleX", "scaleY", "shearY"};
 
 // the values of a record that gives none, by their places
 static const double s_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0,         1.0, 0.0, 0.0,
@@ -237,9 +254,9 @@ static void keys_checked(unsigned int record, const StatementKey *expected, unsi
 static void words_checked(void)
 {
     static const StatementWords s_expected[SKELETON_WORDS_TABLES] = {
-        CHECK_WORDS(s_inherit), CHECK_WORDS(s_blend),   CHECK_WORDS(s_position), CHECK_WORDS(s_spacing),
-        CHECK_WORDS(s_rotate),  CHECK_WORDS(s_type),    CHECK_WORDS(s_shape),    CHECK_WORDS(s_direction),
-        CHECK_WORDS(s_curve),   CHECK_WORDS(s_sequence)};
+        CHECK_WORDS(s_inherit), CHECK_WORDS(s_blend),    CHECK_WORDS(s_position), CHECK_WORDS(s_spacing),
+        CHECK_WORDS(s_rotate),  CHECK_WORDS(s_type),     CHECK_WORDS(s_shape),    CHECK_WORDS(s_direction),
+        CHECK_WORDS(s_curve),   CHECK_WORDS(s_sequence), CHECK_WORDS(s_property)};
     for (unsigned int table = 0u; table < SKELETON_WORDS_TABLES; table += 1u)
     {
         const StatementWords *const words = &skeleton_words()[table];
@@ -319,7 +336,7 @@ static void records_checked(void)
 // each timeline of the read in the timelines of a kind of record, and no other timeline
 static void timelines_checked(void)
 {
-    static const char *const s_kinds[] = {"bone", "slot", "ik", "transform", "path", "physics"};
+    static const char *const s_kinds[] = {"bone", "slot", "ik", "transform", "path", "physics", "slider"};
     int known = 1;
     for (unsigned int timeline = 0u; timeline < REDDO2D_TIMELINE_EVENT; timeline += 1u)
     {
@@ -360,6 +377,7 @@ int program_main(int word_count, char **words)
     keys_checked(SKELETON_RULES_IK + 1u, CHECK_KEYS(s_transform_keys), "the keys of a transform");
     keys_checked(SKELETON_RULES_IK + 2u, CHECK_KEYS(s_path_keys), "the keys of a path constraint");
     keys_checked(SKELETON_RULES_IK + 3u, CHECK_KEYS(s_physics_keys), "the keys of a physics");
+    keys_checked(SKELETON_RULES_IK + REDDO2D_CONSTRAINT_SLIDER, CHECK_KEYS(s_slider_keys), "the keys of a slider");
     keys_checked(SKELETON_RULES_EVENT, CHECK_KEYS(s_event_keys), "the keys of an event");
     // the last key of an event is its audio, which a key in an animation does not take
     keys_checked(SKELETON_RULES_KEYED, s_event_keys, 5u, "the keys of an event in an animation");

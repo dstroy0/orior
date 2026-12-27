@@ -87,8 +87,33 @@ unsigned int skeleton_step_choose_put(const SkeletonStepCfg *args)
     return line;
 }
 
+// New Slider: a slider constraint of the picked animation, with no press on a target
+static unsigned int choose_slider_made(const SkeletonStepCfg *args)
+{
+    const unsigned int row =
+        skeleton_call_animation_row_led(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
+    if (row >= args->state->tree->rows)
+    {
+        return 0u;
+    }
+    args->owns->choose->mode = R2D_SKELETON_CHOOSE_NEW;
+    args->owns->choose->kind = REDDO2D_CONSTRAINT_SLIDER;
+    args->owns->choose->list.count = 0u;
+    R2dSkeletonChooseRead read =
+        skeleton_work_choose_read_begun(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
+    read.line = args->state->tree->tree[row].line;
+    const unsigned int line = skeleton_step_choose_put(
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .key = args->args->key, .read_out = &read});
+    args->owns->choose->mode = R2D_SKELETON_CHOOSE_NONE;
+    return line;
+}
+
 unsigned int skeleton_step_choose_begun_called(const SkeletonStepCfg *args)
 {
+    if (args->args->at == REDDO2D_CONSTRAINT_SLIDER)
+    {
+        return choose_slider_made(args);
+    }
     const int again =
         (args->owns->choose->mode == R2D_SKELETON_CHOOSE_NEW) && (args->owns->choose->kind == args->args->at);
     args->owns->choose->mode = R2D_SKELETON_CHOOSE_NONE;

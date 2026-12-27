@@ -7,7 +7,7 @@
 // A bone holds its local values, which the setup and the keys put. The world copies them to the applied values, and
 // its matrix comes from those. A constraint changes the applied values, and the bones under it take their matrices
 // again. The pose holds no cell: its tables are at the bounds of a skeleton (pose.c, pose_animation.c,
-// pose_constraint.c, pose_path.c, pose_physics.c, pose_skin.c, pose_track.c).
+// pose_constraint.c, pose_path.c, pose_physics.c, pose_skin.c, pose_slider.c, pose_track.c).
 //
 // The skin of the pose chooses its skin bones and its skin constraints, as in Spine. A bone or a constraint that is not
 // active moves nothing. A `slot` of a bone that is not active shows no attachment after the world
@@ -71,6 +71,15 @@ typedef struct
     unsigned int sequence;
 } Reddo2dPoseSlot;
 
+// what a slider can change in a pose beside its bones: the `slot` records, the draw order and the values of the
+// constraints
+typedef struct
+{
+    Reddo2dPoseSlot slots[REDDO2D_SLOTS];
+    unsigned int order[REDDO2D_SLOTS];
+    float constraint[REDDO2D_CONSTRAINTS][REDDO2D_CONSTRAINT_VALUES];
+} Reddo2dPoseUnslid;
+
 // The modes of the physics of a world, the words of Physics of Spine. With `none`, a physics constraint moves nothing.
 // With `reset`, each physics constraint comes to rest, then takes an update. With `update`, its springs step by the
 // time since the update before. With `pose`, its bone takes the offsets of the last update, and no spring steps
@@ -132,8 +141,11 @@ typedef struct
 // setup sorts once.
 //
 // Then come a bit for each bone and a bit for each constraint, 1 where it is active in the skin. The setup finds them.
-// Last is the count of the matrices of bones that the last world worked out. A bone that a constraint moves counts
-// again, and so does each bone under it
+// Then comes the count of the matrices of bones that the last world worked out. A bone that a constraint moves counts
+// again, and so does each bone under it.
+//
+// A slider changes the `slot` records, the draw order and the values of the constraints in the world. `slid` is 1 after
+// such a world. The three tables of `unslid` are those of before it, and the next world begins with them again
 typedef struct
 {
     const Reddo2dSkeleton *skeleton;
@@ -153,6 +165,8 @@ typedef struct
     unsigned long long bones_active[REDDO2D_POSE_BONE_WORDS];
     unsigned long long constraints_active[REDDO2D_POSE_CONSTRAINT_WORDS];
     unsigned int transforms;
+    unsigned int slid;
+    Reddo2dPoseUnslid unslid;
 } Reddo2dPose;
 _Static_assert((REDDO2D_BONES % 64u) == 0u, "pose.h: the bits of the bones fill whole words");
 

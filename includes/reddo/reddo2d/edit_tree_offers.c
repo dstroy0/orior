@@ -191,7 +191,8 @@ static unsigned int offers_current(const Reddo2dSkeleton *skeleton, unsigned int
 static int offers_joined(const Reddo2dSkeleton *skeleton, const OffersCopies *copies, unsigned int constraint)
 {
     const Reddo2dConstraint *const one = &skeleton->constraints[constraint];
-    int joined = 1;
+    // a slider with no bone joins no copy
+    int joined = one->links != 0u;
     for (unsigned int link = 0u; link < one->links; link += 1u)
     {
         joined = joined && copies->bone[REDDO2D_SKELETON_INDEX(skeleton->links[one->first_link + link])];

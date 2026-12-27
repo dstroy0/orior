@@ -9,7 +9,7 @@
 #include "dopesheet_internal.h"
 
 // The timelines of a constraint, from `mix` on. Their groups come after those of the events (dopesheet_event.c)
-#define CONSTRAINT_TIMELINES 10u
+#define CONSTRAINT_TIMELINES 11u
 #define CONSTRAINT_GROUPS                                                                                              \
     (REDDO2D_KEY_GROUPS + (3u * REDDO2D_BONES * REDDO2D_TOOLS) + (7u * REDDO2D_SLOTS) + REDDO2D_BONES + 1u +           \
      REDDO2D_EVENTS)
@@ -17,7 +17,8 @@ _Static_assert((REDDO2D_TIMELINE_POSITION == (REDDO2D_TIMELINE_MIX + 1u)) &&
                    (REDDO2D_TIMELINE_SPACING == (REDDO2D_TIMELINE_MIX + 2u)) &&
                    (REDDO2D_TIMELINE_INERTIA == (REDDO2D_TIMELINE_MIX + 3u)) &&
                    (REDDO2D_TIMELINE_GRAVITY == (REDDO2D_TIMELINE_MIX + 8u)) &&
-                   (REDDO2D_TIMELINE_RESET == (REDDO2D_TIMELINE_MIX + 9u)),
+                   (REDDO2D_TIMELINE_RESET == (REDDO2D_TIMELINE_MIX + 9u)) &&
+                   (REDDO2D_TIMELINE_TIME == (REDDO2D_TIMELINE_MIX + 10u)),
                "dopesheet_constraint.c: the timelines of a constraint stand in one run");
 _Static_assert((CONSTRAINT_GROUPS + (REDDO2D_CONSTRAINTS * CONSTRAINT_TIMELINES)) <=
                    (REDDO2D_KEY_GROUPS + (REDDO2D_BONES * REDDO2D_TOOLS) + 8192u),
@@ -25,14 +26,15 @@ _Static_assert((CONSTRAINT_GROUPS + (REDDO2D_CONSTRAINTS * CONSTRAINT_TIMELINES)
 
 // the words of a key of each timeline after the name of its constraint
 static const char *const s_constraint_verbs[CONSTRAINT_TIMELINES] = {
-    ".mix(",     ".position(", ".spacing(", ".inertia(", ".strength(",
-    ".damping(", ".mass(",     ".wind(",    ".gravity(", ".reset("};
+    ".mix(",  ".position(", ".spacing(", ".inertia(", ".strength(", ".damping(",
+    ".mass(", ".wind(",     ".gravity(", ".reset(",   ".time("};
 // The values of a mix of each kind of constraint, and those of them with a curve. The bend, the compress and the
 // stretch of an `ik` are truths, which go in steps
-static const unsigned int s_mix_values[4] = {5u, 6u, 3u, 1u};
-static const unsigned int s_mix_curves[4] = {2u, 6u, 3u, 1u};
+static const unsigned int s_mix_values[REDDO2D_CONSTRAINT_KINDS] = {5u, 6u, 3u, 1u, 1u};
+static const unsigned int s_mix_curves[REDDO2D_CONSTRAINT_KINDS] = {2u, 6u, 3u, 1u, 1u};
 _Static_assert((REDDO2D_CONSTRAINT_IK == 0u) && (REDDO2D_CONSTRAINT_TRANSFORM == 1u) &&
-                   (REDDO2D_CONSTRAINT_PATH == 2u) && (REDDO2D_CONSTRAINT_PHYSICS == 3u),
+                   (REDDO2D_CONSTRAINT_PATH == 2u) && (REDDO2D_CONSTRAINT_PHYSICS == 3u) &&
+                   (REDDO2D_CONSTRAINT_SLIDER == 4u),
                "dopesheet_constraint.c: the counts go by the kinds of a constraint");
 
 // whether the constraint of the kind `kind` has the timeline `timeline`
@@ -41,7 +43,8 @@ static int constraint_timed(unsigned int kind, unsigned int timeline)
     const int placed = (timeline == REDDO2D_TIMELINE_POSITION) || (timeline == REDDO2D_TIMELINE_SPACING);
     const int sprung = (timeline >= REDDO2D_TIMELINE_INERTIA) && (timeline <= REDDO2D_TIMELINE_RESET);
     return (timeline == REDDO2D_TIMELINE_MIX) || (placed && (kind == REDDO2D_CONSTRAINT_PATH)) ||
-           (sprung && (kind == REDDO2D_CONSTRAINT_PHYSICS));
+           (sprung && (kind == REDDO2D_CONSTRAINT_PHYSICS)) ||
+           ((timeline == REDDO2D_TIMELINE_TIME) && (kind == REDDO2D_CONSTRAINT_SLIDER));
 }
 
 // the count of the values of the key of the put

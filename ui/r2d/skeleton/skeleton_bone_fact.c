@@ -31,7 +31,9 @@ void r2d_skeleton_bone_fact_read(const R2dSkeletonBoneFactCfg *args)
     {
         const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
         const int chained = constraint->kind == REDDO2D_CONSTRAINT_IK;
-        for (unsigned int link = 0u; link < constraint->links; link += 1u)
+        // a slider reads its bone, and does not move it
+        const unsigned int links = (constraint->kind == REDDO2D_CONSTRAINT_SLIDER) ? 0u : constraint->links;
+        for (unsigned int link = 0u; link < links; link += 1u)
         {
             const unsigned int bone = REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]);
             if (bone < skeleton->count.bones)

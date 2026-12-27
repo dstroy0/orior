@@ -286,11 +286,13 @@ static void names_constraint_put(TreeNames *names, StatementLine line, const Sta
     {
         const int listed = statement_word_is(words[at], "bones") || statement_word_is(words[at], "bone");
         const unsigned int values = listed ? links : 1u;
-        const int naming = listed || statement_word_is(words[at], "target");
+        const int naming =
+            listed || statement_word_is(words[at], "target") || statement_word_is(words[at], "animation");
         for (unsigned int value = 1u; naming && (value <= values) && ((at + value) < count); value += 1u)
         {
             (void)names_word_named(names, line, words[at + value],
-                                   (1u << REDDO2D_SKELETON_BONE) | (1u << REDDO2D_SKELETON_SLOT));
+                                   (1u << REDDO2D_SKELETON_BONE) | (1u << REDDO2D_SKELETON_SLOT) |
+                                       (1u << REDDO2D_SKELETON_ANIMATION));
         }
         at += values + 1u;
     }
@@ -299,7 +301,7 @@ static void names_constraint_put(TreeNames *names, StatementLine line, const Sta
 // the changes of the names in the lists of a skin
 static void names_skin_put(TreeNames *names, StatementLine line, const StatementWord *words, unsigned int count)
 {
-    static const char *const s_keys[] = {"bones", "ik", "transform", "path", "physics"};
+    static const char *const s_keys[] = {"bones", "ik", "transform", "path", "physics", "slider"};
     (void)names_word_named(names, line, words[1], 1u << REDDO2D_SKELETON_SKIN);
     for (unsigned int at = 2u; at < count; at += 1u)
     {
@@ -446,7 +448,8 @@ static void names_statement_put(TreeNames *names, StatementLine line, unsigned i
         }
     }
     else if (statement_word_is(words[0], "ik") || statement_word_is(words[0], "transform") ||
-             statement_word_is(words[0], "path") || statement_word_is(words[0], "physics"))
+             statement_word_is(words[0], "path") || statement_word_is(words[0], "physics") ||
+             statement_word_is(words[0], "slider"))
     {
         names_constraint_put(names, line, words, count);
     }

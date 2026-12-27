@@ -117,6 +117,22 @@ row gravityGlobal gravityGlobal truth default false
 row mixGlobal mixGlobal truth default false
 row bone bone bones
 
+record slider at slider
+row order order number default 0
+row skin skin truth default false
+row time time number default 0
+row mix mix number default 1
+row loop loop truth default false
+row additive additive truth default false
+row local local truth default false
+row property property word default rotate
+row from from number default 0
+row to to number default 0
+row scale scale number default 1
+row max max number default 0
+row bone bone bones
+row animation animation animation
+
 record event at event
 row int int number default 0
 row float float number default 0
@@ -140,6 +156,7 @@ row ik ik names
 row transform transform names
 row path path names
 row physics physics names
+row slider slider names
 
 record animation at animation
 row start start number default 0
@@ -407,6 +424,12 @@ timeline mix mix curves 1
 row value 0 number
 timeline reset reset curves 0
 
+record timelines at slider
+timeline time time curves 1
+row value 0 number
+timeline mix mix curves 1
+row value 0 number
+
 # The word that goes before the values of a timeline in its brackets, by its place in `record words at unit`. A timeline
 # with no line here has none
 record units at bone
@@ -483,6 +506,14 @@ code pingpong 3
 code onceReverse 4
 code loopReverse 5
 code pingpongReverse 6
+
+record words at property
+code rotate 0
+code x 1
+code y 2
+code scaleX 3
+code scaleY 4
+code shearY 5
 
 record words at unit
 code px 0

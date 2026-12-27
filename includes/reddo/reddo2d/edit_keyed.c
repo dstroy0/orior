@@ -15,8 +15,8 @@
 #include "statement.h"
 
 // the keys of a skin, each the key of a list
-#define KEYED_SKIN_KEYS 5u
-static const char *const s_skin_keys[KEYED_SKIN_KEYS] = {"bones", "ik", "transform", "path", "physics"};
+#define KEYED_SKIN_KEYS 6u
+static const char *const s_skin_keys[KEYED_SKIN_KEYS] = {"bones", "ik", "transform", "path", "physics", "slider"};
 
 // The statement of the `count` words at `words` onto `out`, with `value_word` for the key `key_word` from the word
 // `first` on. A key can stand at each `step` words from there. A `value_word` of NULL takes the key and its value

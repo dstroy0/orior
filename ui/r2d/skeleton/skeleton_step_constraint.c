@@ -148,10 +148,9 @@ int skeleton_step_constraint_typed(const SkeletonStepCfg *args)
         return 0;
     }
     const R2dSkeletonConstraintRule *const rule = args->owns->constraint->rows[args->at];
-    const double scale = EMBED_CALL(r2d_skeleton_constraint_rule.scale, R2dSkeletonConstraintRuleCfg, .rule = rule,
-                                    .read_from = &args->owns->constraint->read);
     // a value of a constraint is far inside the range of a float
-    const float held = (float)(args->owns->constraint->read.values[rule->value] * scale);
+    const float held = (float)EMBED_CALL(r2d_skeleton_constraint_rule.number, R2dSkeletonConstraintRuleCfg,
+                                         .rule = rule, .read_from = &args->owns->constraint->read);
     const double number = (double)EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act,
                                              .number = held, .operand = operand);
     return skeleton_step_constraint_put(&(SkeletonStepCfg){
@@ -179,10 +178,9 @@ int skeleton_step_constraint_stepped(const SkeletonStepCfg *args)
         return 0;
     }
     const R2dSkeletonConstraintRule *const rule = args->owns->constraint->rows[args->at];
-    const double scale = EMBED_CALL(r2d_skeleton_constraint_rule.scale, R2dSkeletonConstraintRuleCfg, .rule = rule,
-                                    .read_from = &args->owns->constraint->read);
-    const double number =
-        (args->owns->constraint->read.values[rule->value] * scale) + ((double)args->steps * rule->step);
+    const double number = EMBED_CALL(r2d_skeleton_constraint_rule.number, R2dSkeletonConstraintRuleCfg, .rule = rule,
+                                     .read_from = &args->owns->constraint->read) +
+                          ((double)args->steps * rule->step);
     return skeleton_step_constraint_put(&(SkeletonStepCfg){
         .state = args->state,
         .owns = args->owns,
@@ -288,9 +286,11 @@ int skeleton_step_constraint_pressed_called(const SkeletonStepCfg *args)
         (EMBED_CALL(r2d_skeleton_constraint_rule.words, R2dSkeletonConstraintRuleCfg, .rule = rule,
                     .text = 1)[args->args->to] != NULL))
     {
+        // the words of the second row of a property come after those of the first
+        const unsigned int first = ((rule->flags & R2D_CONSTRAINT_LATER) != 0u) ? R2D_CONSTRAINT_PROPERTY_WORDS : 0u;
         // a place of a word is a small whole number
         return skeleton_step_constraint_put(&(SkeletonStepCfg){
-            .state = args->state, .owns = args->owns, .at = args->args->at, .value = (double)args->args->to});
+            .state = args->state, .owns = args->owns, .at = args->args->at, .value = (double)(first + args->args->to)});
     }
     return (rule->type == R2D_SKELETON_CONSTRAINT_CHECK) &&
            skeleton_step_constraint_put(

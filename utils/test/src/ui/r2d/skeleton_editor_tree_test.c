@@ -456,7 +456,7 @@ static void clean_up_checked(Work *work, const WindowFrame *frame, const char *k
     arm_undone(work, frame, key);
     arm_undone(work, frame, key);
     cli_check((shown_read().exports == R2D_SKELETON_EXPORT_ON) &&
-                  (pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES + 2u) == (int)WORK_EDITED) &&
+                  (pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES + 3u) == (int)WORK_EDITED) &&
                   view_holds(key, "animation wave export false\n") &&
                   view_holds(key, "animation swing export false\n") &&
                   (shown_read().exports == R2D_SKELETON_EXPORT_OFF),
@@ -1298,6 +1298,109 @@ static void choose_checked(Raster *raster, Work *work, const WindowFrame *frame,
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the row after the row `label` typed, which has no label of its own
+static int constraint_next_typed(Work *work, const WindowFrame *frame, const char *label, const char *text)
+{
+    const unsigned int row = constraint_row(label) + 1u;
+    (void)pressed(work, frame, R2D_SKELETONVIEW_CONSTRAINT + (row * R2D_SKELETONVIEW_CONSTRAINT_PARTS));
+    (void)field_typed(work, frame, text);
+    return key_typed(work, frame, "Enter");
+}
+
+// 1 where the row after the row `label` shows `text`
+static int constraint_next_shows(const char *label, const char *text)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    const unsigned int at = constraint_row(label) + 1u;
+    return (at < shown.constraint.rows) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.constraint.row[at].text,
+                                                      .other = text, .cap = REDDO2D_CHAIN_BYTES);
+}
+
+// New Slider of an animation, and the properties of the slider, as Spine 4.3 gives them. A slider with a bone has the
+// range of a property in place of its frame
+static void slider_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_lever[] = "skeleton lever\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 10\n"
+                                  "bone root\n"
+                                  "bone root.knob x 2 length 4\n"
+                                  "animation turn\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "time 1\n"
+                                  "root.rotate(deg 90)\n"
+                                  "end\n"
+                                  "animation rest\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "end\n";
+    file_written("skel/lever.skeleton", s_lever);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/lever.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/lever.skeleton", s_lever, 1ULL);
+    (void)editor_stepped(key, "skel/lever.skeleton");
+    (void)row_pressed(work, frame, REDDO2D_TREE_ANIMATION, "turn");
+    drawn(raster, work, frame, palette);
+    cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_ANIMATION) &&
+                  (pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES + 2u) == (int)WORK_EDITED) &&
+                  view_holds(key, "\nslider slider animation turn\nanimation turn\n"),
+              "New Slider puts a slider of the animation before it");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    drawn(raster, work, frame, palette);
+    cli_check(constraint_shows("Animation", "turn") && constraint_shows("Bone", "") && constraint_shows("Frame", "0") &&
+                  constraint_shows("Mix", "100") && (constraint_row("From") == shown_read().constraint.rows),
+              "the new slider is the selection, and shows its frame and its mix");
+    cli_check((constraint_typed(work, frame, "Frame", "5") == (int)WORK_EDITED) &&
+                  view_holds(key, "slider slider animation turn time 0.5\n") && constraint_shows("Frame", "5"),
+              "the frame goes into the statement as seconds");
+    arm_undone(work, frame, key);
+    cli_check((constraint_pressed(work, frame, "Loop", 0u) == (int)WORK_EDITED) &&
+                  view_holds(key, "slider slider animation turn loop true\n"),
+              "Loop turns on");
+    arm_undone(work, frame, key);
+    cli_check((constraint_pressed(work, frame, "Bone", R2D_SKELETONVIEW_CONSTRAINT_PENCIL) == (int)WORK_TAKEN) &&
+                  (row_pressed(work, frame, REDDO2D_TREE_BONE, "knob") == (int)WORK_EDITED) &&
+                  view_holds(key, "slider slider animation turn bone root.knob max 1\n") &&
+                  constraint_shows("Bone", "knob"),
+              "the pencil of Bone takes a bone, and the range ends at the last frame");
+    drawn(raster, work, frame, palette);
+    cli_check((constraint_row("Frame") == shown_read().constraint.rows) && constraint_next_shows("From", "1") &&
+                  constraint_next_shows("To", "10"),
+              "a slider with a bone shows the range of the property and of the frames, and no frame");
+    cli_check((constraint_next_typed(work, frame, "From", "100") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.knob max 1 scale 0.01\n") && constraint_next_shows("From", "100"),
+              "the end of the range writes the seconds of a unit");
+    drawn(raster, work, frame, palette);
+    cli_check((constraint_typed(work, frame, "From", "50") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.knob max 1 scale 0.02 from 50\n") && constraint_next_shows("From", "100"),
+              "a new start of the range keeps its end");
+    arm_undone(work, frame, key);
+    cli_check(view_holds(key, "bone root.knob max 1 scale 0.01\n"), "one undo takes both values back");
+    drawn(raster, work, frame, palette);
+    const unsigned int scales = R2D_SKELETONVIEW_CONSTRAINT +
+                                ((constraint_row("From") - 1u) * R2D_SKELETONVIEW_CONSTRAINT_PARTS) +
+                                R2D_SKELETONVIEW_CONSTRAINT_CHOICE;
+    cli_check((pressed(work, frame, scales + 1u) == (int)WORK_EDITED) && view_holds(key, " property scaleY\n") &&
+                  (shown_read().constraint.row[constraint_row("From") - 1u].lit == 1u),
+              "a press on Scale Y sets the property");
+    arm_undone(work, frame, key);
+    drawn(raster, work, frame, palette);
+    cli_check((constraint_pressed(work, frame, "Animation", R2D_SKELETONVIEW_CONSTRAINT_PENCIL) == (int)WORK_TAKEN) &&
+                  (row_pressed(work, frame, REDDO2D_TREE_ANIMATION, "rest") == (int)WORK_EDITED) &&
+                  view_holds(key, "slider slider animation rest bone root.knob max 1 scale 0.01\n") &&
+                  constraint_shows("Animation", "rest"),
+              "the pencil of Animation takes another animation");
+    drawn(raster, work, frame, palette);
+    cli_check((constraint_pressed(work, frame, "Bone", R2D_SKELETONVIEW_CONSTRAINT_CLEAR) == (int)WORK_EDITED) &&
+                  view_holds(key, "slider slider animation rest max 1 scale 0.01\n") && constraint_shows("Frame", "0"),
+              "the button next to Bone takes the bone out, and the frame shows again");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // Copy and paste of the settings between two constraints of a kind, as Spine has them: the bones, the target and the
 // order stay. In animate mode a paste is a change that K keys. A constraint of another kind takes nothing
 static void settings_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
@@ -1853,6 +1956,7 @@ int program_main(int word_count, char **words)
     rows_checked(&room.work, &room.frame);
     folders_checked(&room.raster, &room.work, &room.frame, room.palette);
     choose_checked(&room.raster, &room.work, &room.frame, room.palette);
+    slider_checked(&room.raster, &room.work, &room.frame, room.palette);
     settings_checked(&room.raster, &room.work, &room.frame, room.palette);
     notes_checked(&room.raster, &room.work, &room.frame, room.palette);
     warnings_checked(&room.raster, &room.work, &room.frame, room.palette);

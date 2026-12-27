@@ -47,14 +47,44 @@ static float pose_share(const PoseTimeline *timeline, unsigned int at, double ti
 }
 
 // A step of a timeline at one time. It holds the timeline and its key at or before the time. Then come the share of
-// the way to the next key, and the time
+// the way to the next key, and the time. `mix` says how the values go onto the pose
 typedef struct
 {
     const PoseTimeline *timeline;
     unsigned int at;
     float share;
     double time;
+    const PoseMix *mix;
 } PoseStep;
+
+// The value `current` of the pose taken to the value `whole` by the alpha of the step. With `adds`, the change `change`
+// of the key goes onto it by the alpha, as an additive slider of Spine adds it
+static float pose_mixed(const PoseStep *step, float current, float whole, float change)
+{
+    const PoseMix *const mix = step->mix;
+    if ((mix->alpha == 1.0f) && (mix->adds == 0u))
+    {
+        return whole;
+    }
+    return current + (((mix->adds != 0u) ? change : (whole - current)) * mix->alpha);
+}
+
+// The scale `current` of the pose taken to the scale `whole` by the alpha of the step, with the sign of `whole`. An
+// additive slider adds the difference of `whole` from the scale `setup` of the setup pose
+static float pose_mixed_scale(const PoseStep *step, float current, float whole, float setup)
+{
+    const PoseMix *const mix = step->mix;
+    if ((mix->alpha == 1.0f) && (mix->adds == 0u))
+    {
+        return whole;
+    }
+    if (mix->adds != 0u)
+    {
+        return current + ((whole - setup) * mix->alpha);
+    }
+    const float base = (whole < 0.0f) ? -arith_abs_f32(current) : arith_abs_f32(current);
+    return base + ((whole - base) * mix->alpha);
+}
 
 // The value at the step from `from` at its key to `to` at the next key, through the curve `curve` of the key. A
 // bezier of its own goes through its handles, and each other curve goes by the share. At the key itself the value is
@@ -98,7 +128,10 @@ static void pose_color_between(const PoseStep *step, unsigned int value, unsigne
     {
         const float one = (float)((from >> (24u - (8u * channel))) & 0xffu) / 255.0f;
         const float other = (float)((to >> (24u - (8u * channel))) & 0xffu) / 255.0f;
-        channels[channel] = pose_stepped(step, curve + channel, one, other);
+        const float whole = pose_stepped(step, curve + channel, one, other);
+        // a color mixes with no add, as in Spine
+        const float alpha = step->mix->alpha;
+        channels[channel] = (alpha == 1.0f) ? whole : (channels[channel] + ((whole - channels[channel]) * alpha));
     }
 }
 
@@ -107,7 +140,8 @@ static void pose_bone_put(Reddo2dPose *pose, const PoseStep *step)
 {
     const Reddo2dKey *const key = &step->timeline->keys[step->at];
     const unsigned int index = REDDO2D_SKELETON_INDEX(key->target);
-    Reddo2dPoseValues *const bone = &pose->bones[index].local;
+    Reddo2dPoseBone *const posed = &pose->bones[index];
+    Reddo2dPoseValues *const bone = (step->mix->moved != NULL) ? &posed->applied : &posed->local;
     const double *const setup = pose->skeleton->bones[index].value;
     const float first = pose_between(step, 0u, 0u);
     const float second = pose_between(step, 1u, 1u);
@@ -116,32 +150,46 @@ static void pose_bone_put(Reddo2dPose *pose, const PoseStep *step)
         (line == REDDO2D_TIMELINE_TRANSLATE) || (line == REDDO2D_TIMELINE_SCALE) || (line == REDDO2D_TIMELINE_SHEAR);
     // the second value of a pair, or the one value of a timeline of y
     const float y_value = both ? second : first;
+    if (step->mix->moved != NULL)
+    {
+        step->mix->moved[index] = 1u;
+    }
     switch (line)
     {
     case REDDO2D_TIMELINE_ROTATE:
-        bone->rotation = (float)setup[REDDO2D_BONE_ROTATION] + first;
+        bone->rotation = pose_mixed(step, bone->rotation, (float)setup[REDDO2D_BONE_ROTATION] + first, first);
         break;
     case REDDO2D_TIMELINE_TRANSLATE:
     case REDDO2D_TIMELINE_TRANSLATE_X:
     case REDDO2D_TIMELINE_TRANSLATE_Y:
-        bone->x = (line != REDDO2D_TIMELINE_TRANSLATE_Y) ? ((float)setup[REDDO2D_BONE_X] + first) : bone->x;
-        bone->y = (line != REDDO2D_TIMELINE_TRANSLATE_X) ? ((float)setup[REDDO2D_BONE_Y] + y_value) : bone->y;
+        bone->x = (line != REDDO2D_TIMELINE_TRANSLATE_Y)
+                      ? pose_mixed(step, bone->x, (float)setup[REDDO2D_BONE_X] + first, first)
+                      : bone->x;
+        bone->y = (line != REDDO2D_TIMELINE_TRANSLATE_X)
+                      ? pose_mixed(step, bone->y, (float)setup[REDDO2D_BONE_Y] + y_value, y_value)
+                      : bone->y;
         break;
     case REDDO2D_TIMELINE_SCALE:
     case REDDO2D_TIMELINE_SCALE_X:
     case REDDO2D_TIMELINE_SCALE_Y:
-        bone->scale_x =
-            (line != REDDO2D_TIMELINE_SCALE_Y) ? ((float)setup[REDDO2D_BONE_SCALE_X] * first) : bone->scale_x;
-        bone->scale_y =
-            (line != REDDO2D_TIMELINE_SCALE_X) ? ((float)setup[REDDO2D_BONE_SCALE_Y] * y_value) : bone->scale_y;
+        bone->scale_x = (line != REDDO2D_TIMELINE_SCALE_Y)
+                            ? pose_mixed_scale(step, bone->scale_x, (float)setup[REDDO2D_BONE_SCALE_X] * first,
+                                               (float)setup[REDDO2D_BONE_SCALE_X])
+                            : bone->scale_x;
+        bone->scale_y = (line != REDDO2D_TIMELINE_SCALE_X)
+                            ? pose_mixed_scale(step, bone->scale_y, (float)setup[REDDO2D_BONE_SCALE_Y] * y_value,
+                                               (float)setup[REDDO2D_BONE_SCALE_Y])
+                            : bone->scale_y;
         break;
     case REDDO2D_TIMELINE_SHEAR:
     case REDDO2D_TIMELINE_SHEAR_X:
     case REDDO2D_TIMELINE_SHEAR_Y:
-        bone->shear_x =
-            (line != REDDO2D_TIMELINE_SHEAR_Y) ? ((float)setup[REDDO2D_BONE_SHEAR_X] + first) : bone->shear_x;
-        bone->shear_y =
-            (line != REDDO2D_TIMELINE_SHEAR_X) ? ((float)setup[REDDO2D_BONE_SHEAR_Y] + y_value) : bone->shear_y;
+        bone->shear_x = (line != REDDO2D_TIMELINE_SHEAR_Y)
+                            ? pose_mixed(step, bone->shear_x, (float)setup[REDDO2D_BONE_SHEAR_X] + first, first)
+                            : bone->shear_x;
+        bone->shear_y = (line != REDDO2D_TIMELINE_SHEAR_X)
+                            ? pose_mixed(step, bone->shear_y, (float)setup[REDDO2D_BONE_SHEAR_Y] + y_value, y_value)
+                            : bone->shear_y;
         break;
     default:
         // an inherit is a code below 5, and goes in steps
@@ -211,9 +259,12 @@ static void pose_slot_put(Reddo2dPose *pose, const PoseStep *step)
     case REDDO2D_TIMELINE_RGBA2:
         pose_color_between(step, 0u, 4u, 0u, slot->color);
         break;
-    case REDDO2D_TIMELINE_ALPHA:
-        slot->color[3] = pose_between(step, 0u, 0u);
+    case REDDO2D_TIMELINE_ALPHA: {
+        const float whole = pose_between(step, 0u, 0u);
+        const float alpha = step->mix->alpha;
+        slot->color[3] = (alpha == 1.0f) ? whole : (slot->color[3] + ((whole - slot->color[3]) * alpha));
         break;
+    }
     default:
         pose_color_between(step, 0u, 3u, 0u, slot->color);
         break;
@@ -233,24 +284,39 @@ static void pose_constraint_put(Reddo2dPose *pose, const PoseStep *step)
     const unsigned int index = REDDO2D_SKELETON_INDEX(key->target);
     const unsigned int kind = pose->skeleton->constraints[index].kind;
     float *const values = pose->constraint[index];
-    static const unsigned int first[] = {REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX_ROTATE, REDDO2D_PATH_MIX_ROTATE,
-                                         REDDO2D_PHYSICS_MIX};
-    static const unsigned int count[] = {5u, 6u, 3u, 1u};
+    static const unsigned int first[REDDO2D_CONSTRAINT_KINDS] = {
+        REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX_ROTATE, REDDO2D_PATH_MIX_ROTATE, REDDO2D_PHYSICS_MIX, REDDO2D_SLIDER_MIX};
+    static const unsigned int count[REDDO2D_CONSTRAINT_KINDS] = {5u, 6u, 3u, 1u, 1u};
+    // the values that an additive slider of Spine adds to. Each other value mixes
+    const int adding = ((key->timeline == REDDO2D_TIMELINE_MIX) &&
+                        ((kind == REDDO2D_CONSTRAINT_TRANSFORM) || (kind == REDDO2D_CONSTRAINT_SLIDER))) ||
+                       (key->timeline == REDDO2D_TIMELINE_POSITION) || (key->timeline == REDDO2D_TIMELINE_WIND) ||
+                       (key->timeline == REDDO2D_TIMELINE_GRAVITY);
+    const PoseMix plain = {.alpha = step->mix->alpha, .adds = adding ? step->mix->adds : 0u};
+    PoseStep put = *step;
+    put.mix = &plain;
     if (key->timeline == REDDO2D_TIMELINE_MIX)
     {
         for (unsigned int value = 0u; value < count[kind]; value += 1u)
         {
             // the bend, the compress and the stretch of an ik go in steps
             const int stepped = (kind == REDDO2D_CONSTRAINT_IK) && (value >= 2u);
-            values[first[kind] + value] = stepped ? (float)key->value[value] : pose_between(step, value, value);
+            const float whole = stepped ? (float)key->value[value] : pose_between(step, value, value);
+            const unsigned int at = first[kind] + value;
+            values[at] = stepped ? whole : pose_mixed(&put, values[at], whole, whole);
         }
         return;
     }
     const unsigned int place = (key->timeline == REDDO2D_TIMELINE_POSITION) ? REDDO2D_PATH_POSITION
+                               : (key->timeline == REDDO2D_TIMELINE_TIME)   ? REDDO2D_SLIDER_TIME
                                : (key->timeline == REDDO2D_TIMELINE_SPACING)
                                    ? REDDO2D_PATH_SPACING
                                    : (REDDO2D_PHYSICS_INERTIA + (key->timeline - REDDO2D_TIMELINE_INERTIA));
-    values[place] = (key->timeline == REDDO2D_TIMELINE_RESET) ? values[place] : pose_between(step, 0u, 0u);
+    if (key->timeline != REDDO2D_TIMELINE_RESET)
+    {
+        const float whole = pose_between(step, 0u, 0u);
+        values[place] = pose_mixed(&put, values[place], whole, whole);
+    }
 }
 
 // The draw order at the keys of one time, from `first` to `end`, as DrawOrderTimeline of Spine gives it. Each key
@@ -293,6 +359,14 @@ static void pose_orders_put(Reddo2dPose *pose, const Reddo2dKey *keys, unsigned 
 
 void reddo2d_pose_animated(const Reddo2dPoseCfg *args)
 {
+    static const PoseMix s_whole = {.alpha = 1.0f};
+    // the keys go onto the values that the sliders of the last world did not change
+    pose_slid_undone(args->pose);
+    pose_animation_put(args, &s_whole);
+}
+
+void pose_animation_put(const Reddo2dPoseCfg *args, const PoseMix *mix)
+{
     Reddo2dPose *const pose = args->pose;
     const Reddo2dSkeleton *const skeleton = pose->skeleton;
     const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
@@ -319,7 +393,7 @@ void reddo2d_pose_animated(const Reddo2dPoseCfg *args)
         const int holds = (args->stepped != 0u) && (key != REDDO2D_NONE) && (line != REDDO2D_TIMELINE_SEQUENCE);
         const double time = holds ? keys[key].time : args->time;
         const float share = (key == REDDO2D_NONE) ? 0.0f : pose_share(&timeline, key, time);
-        const PoseStep step = {&timeline, key, share, time};
+        const PoseStep step = {&timeline, key, share, time, mix};
         const unsigned int kind = REDDO2D_SKELETON_KIND(keys[at].target);
         if (line == REDDO2D_TIMELINE_DRAWORDER)
         {

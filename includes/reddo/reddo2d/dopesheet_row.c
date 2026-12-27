@@ -35,15 +35,17 @@ static const char *const s_words[REDDO2D_TIMELINE_EVENT + 1u] = {
     [REDDO2D_TIMELINE_WIND] = "Wind",
     [REDDO2D_TIMELINE_GRAVITY] = "Gravity",
     [REDDO2D_TIMELINE_RESET] = "Reset",
+    [REDDO2D_TIMELINE_TIME] = "Frame",
     [REDDO2D_TIMELINE_DEFORM] = "Deform",
     [REDDO2D_TIMELINE_SEQUENCE] = "Sequence",
     [REDDO2D_TIMELINE_EVENT] = "Event",
 };
 
 // the words of the mix of each kind of constraint, in the order of REDDO2D_CONSTRAINT_*
-static const char *const s_mix_words[4] = {"IK", "Transform", "Mix", "Mix"};
+static const char *const s_mix_words[REDDO2D_CONSTRAINT_KINDS] = {"IK", "Transform", "Mix", "Mix", "Mix"};
 _Static_assert((REDDO2D_CONSTRAINT_IK == 0u) && (REDDO2D_CONSTRAINT_TRANSFORM == 1u) &&
-                   (REDDO2D_CONSTRAINT_PATH == 2u) && (REDDO2D_CONSTRAINT_PHYSICS == 3u),
+                   (REDDO2D_CONSTRAINT_PATH == 2u) && (REDDO2D_CONSTRAINT_PHYSICS == 3u) &&
+                   (REDDO2D_CONSTRAINT_SLIDER == 4u),
                "the words of the mix keep the order of the kinds of constraint");
 
 // the word of the timeline of the row `row`
@@ -52,8 +54,8 @@ static const char *row_word(const Reddo2dSkeleton *skeleton, const Reddo2dDopesh
     const unsigned int index = REDDO2D_SKELETON_INDEX(row->target);
     if ((row->timeline == REDDO2D_TIMELINE_MIX) && (index < skeleton->count.constraints))
     {
-        // a kind of constraint is less than 4, and the mask keeps it inside the table
-        return s_mix_words[skeleton->constraints[index].kind & 3u];
+        // the read gives each constraint a kind of the table
+        return s_mix_words[skeleton->constraints[index].kind];
     }
     return (row->timeline <= REDDO2D_TIMELINE_EVENT) ? s_words[row->timeline] : "";
 }

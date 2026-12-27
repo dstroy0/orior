@@ -41,13 +41,25 @@ static unsigned long long warning_skin_read(const Reddo2dSkeleton *skeleton, uns
     return constraints;
 }
 
-// the bone of the target of `constraint`, or REDDO2D_NONE for a physics constraint
+// the count of the bones that `constraint` moves by its links. The bone of a slider is one that it reads
+static unsigned int warning_links(const Reddo2dConstraint *constraint)
+{
+    return (constraint->kind == REDDO2D_CONSTRAINT_SLIDER) ? 0u : constraint->links;
+}
+
+// The bone of the target of `constraint`, or the bone that a slider reads. REDDO2D_NONE for a physics constraint, and
+// for a slider with no bone
 static unsigned int warning_target(const Reddo2dSkeleton *skeleton, const Reddo2dConstraint *constraint)
 {
     const unsigned int target = REDDO2D_SKELETON_INDEX(constraint->target);
     if (constraint->kind == REDDO2D_CONSTRAINT_PHYSICS)
     {
         return REDDO2D_NONE;
+    }
+    if (constraint->kind == REDDO2D_CONSTRAINT_SLIDER)
+    {
+        return (constraint->links != 0u) ? REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link])
+                                         : REDDO2D_NONE;
     }
     return (constraint->kind == REDDO2D_CONSTRAINT_PATH) ? skeleton->slots[target].bone : target;
 }
@@ -113,7 +125,7 @@ void reddo2d_warning_read(const Reddo2dWarningCfg *args)
             const unsigned int target = warning_target(skeleton, constraint);
             const unsigned long long aimed = (target != REDDO2D_NONE) ? warning_has(own, target) : 0ULL;
             unsigned long long moved = 0ULL;
-            for (unsigned int link = 0u; link < constraint->links; link += 1u)
+            for (unsigned int link = 0u; link < warning_links(constraint); link += 1u)
             {
                 moved |= warning_has(own, REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]));
             }
@@ -124,8 +136,8 @@ void reddo2d_warning_read(const Reddo2dWarningCfg *args)
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
         const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
-        unsigned long long every = (unsigned long long)(constraint->links != 0u);
-        for (unsigned int link = 0u; link < constraint->links; link += 1u)
+        unsigned long long every = (unsigned long long)(warning_links(constraint) != 0u);
+        for (unsigned int link = 0u; link < warning_links(constraint); link += 1u)
         {
             every &=
                 warning_has(warnings->skinned, REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]));

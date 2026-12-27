@@ -45,7 +45,8 @@
 // the words of an animation
 #define PROPERTIES_ANIMATION_CLEAN 0u
 #define PROPERTIES_ANIMATION_LAYERED 1u
-#define PROPERTIES_ANIMATION_WORDS 2u
+#define PROPERTIES_ANIMATION_SLIDER 2u
+#define PROPERTIES_ANIMATION_WORDS 3u
 static const char *const s_property_words[PROPERTIES_SETS][PROPERTIES_SET_WORDS] = {
     {"", "", "", "", "", "", "", ""},
     {"Edit Path", "Closed", "Constant Speed", "", "", "", "", ""},
@@ -61,7 +62,7 @@ static const char *const s_property_words[PROPERTIES_SETS][PROPERTIES_SET_WORDS]
     {"Mesh", "Wireframe", "Edit Mesh", "Freeze", "Reset", "New Linked Mesh", "", ""},
     {"New Event", "", "", "", "", "", "", ""},
     {"Reset", "", "", "", "", "", "", ""},
-    {"Clean Up", "Layered", "", "", "", "", "", ""},
+    {"Clean Up", "Layered", "New Slider", "", "", "", "", ""},
     {"New Animation", "", "", "", "", "", "", ""},
     {"Refresh", "Browse", "", "", "", "", "", ""},
     {"New Event", "", "", "", "", "", "", ""},
@@ -436,6 +437,17 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     {
         EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
+    }
+    if ((set == R2D_SKELETON_PROPERTIES_ANIMATION) &&
+        (index == (R2D_SKELETONVIEW_PROPERTIES + PROPERTIES_ANIMATION_SLIDER)))
+    {
+        const unsigned int slider = EMBED_CALL(r2d_skeleton_choose.begun, R2dSkeletonEditorCfg, .key = args->shown->key,
+                                               .at = REDDO2D_CONSTRAINT_SLIDER);
+        if (slider != 0u)
+        {
+            EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = args->shown->key, .line = slider);
+        }
+        return (slider != 0u) ? WORK_EDITED : WORK_TAKEN;
     }
     if (set == R2D_SKELETON_PROPERTIES_ANIMATION)
     {

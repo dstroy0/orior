@@ -9,7 +9,7 @@
 #include "skeleton_internal.h"
 
 // The rows of the timelines, in the order of their verbs' bytes, which the check of the rows holds
-#define SKELETON_TIMELINES 30u
+#define SKELETON_TIMELINES 31u
 static const Reddo2dVerbRow s_timelines[SKELETON_TIMELINES] = {{"alpha", REDDO2D_TIMELINE_ALPHA},
                                                                {"attachment", REDDO2D_TIMELINE_ATTACHMENT},
                                                                {"damping", REDDO2D_TIMELINE_DAMPING},
@@ -36,6 +36,7 @@ static const Reddo2dVerbRow s_timelines[SKELETON_TIMELINES] = {{"alpha", REDDO2D
                                                                {"sheary", REDDO2D_TIMELINE_SHEAR_Y},
                                                                {"spacing", REDDO2D_TIMELINE_SPACING},
                                                                {"strength", REDDO2D_TIMELINE_STRENGTH},
+                                                               {"time", REDDO2D_TIMELINE_TIME},
                                                                {"translate", REDDO2D_TIMELINE_TRANSLATE},
                                                                {"translatex", REDDO2D_TIMELINE_TRANSLATE_X},
                                                                {"translatey", REDDO2D_TIMELINE_TRANSLATE_Y},
@@ -74,6 +75,7 @@ typedef struct
 #define SKELETON_TRANSFORM_BIT (1u << REDDO2D_CONSTRAINT_TRANSFORM)
 #define SKELETON_PATH_BIT (1u << REDDO2D_CONSTRAINT_PATH)
 #define SKELETON_PHYSICS_BIT (1u << REDDO2D_CONSTRAINT_PHYSICS)
+#define SKELETON_SLIDER_BIT (1u << REDDO2D_CONSTRAINT_SLIDER)
 
 // the rules of the timelines, in the order of their codes
 static const SkeletonTimeline s_rules[REDDO2D_TIMELINE_EVENT] = {
@@ -95,7 +97,8 @@ static const SkeletonTimeline s_rules[REDDO2D_TIMELINE_EVENT] = {
     {REDDO2D_SKELETON_SLOT, 0u, SKELETON_RGBA2, REDDO2D_UNIT_NONE},
     {REDDO2D_SKELETON_SLOT, 0u, SKELETON_RGB2, REDDO2D_UNIT_NONE},
     {REDDO2D_SKELETON_SLOT, 0u, SKELETON_ORDER, REDDO2D_UNIT_NONE},
-    {REDDO2D_SKELETON_CONSTRAINT, SKELETON_IK_BIT | SKELETON_TRANSFORM_BIT | SKELETON_PATH_BIT | SKELETON_PHYSICS_BIT,
+    {REDDO2D_SKELETON_CONSTRAINT,
+     SKELETON_IK_BIT | SKELETON_TRANSFORM_BIT | SKELETON_PATH_BIT | SKELETON_PHYSICS_BIT | SKELETON_SLIDER_BIT,
      SKELETON_MIXES, REDDO2D_UNIT_NONE},
     {REDDO2D_SKELETON_CONSTRAINT, SKELETON_PATH_BIT, SKELETON_ONE, REDDO2D_UNIT_NONE},
     {REDDO2D_SKELETON_CONSTRAINT, SKELETON_PATH_BIT, SKELETON_ONE, REDDO2D_UNIT_NONE},
@@ -106,14 +109,15 @@ static const SkeletonTimeline s_rules[REDDO2D_TIMELINE_EVENT] = {
     {REDDO2D_SKELETON_CONSTRAINT, SKELETON_PHYSICS_BIT, SKELETON_ONE, REDDO2D_UNIT_NONE},
     {REDDO2D_SKELETON_CONSTRAINT, SKELETON_PHYSICS_BIT, SKELETON_ONE, REDDO2D_UNIT_NONE},
     {REDDO2D_SKELETON_CONSTRAINT, SKELETON_PHYSICS_BIT, SKELETON_NOTHING, REDDO2D_UNIT_NONE},
+    {REDDO2D_SKELETON_CONSTRAINT, SKELETON_SLIDER_BIT, SKELETON_ONE, REDDO2D_UNIT_NONE},
     {REDDO2D_SKELETON_SLOT, 0u, SKELETON_DEFORM, REDDO2D_UNIT_NONE},
     {REDDO2D_SKELETON_SLOT, 0u, SKELETON_SEQUENCE, REDDO2D_UNIT_NONE}};
 
 // The mixes of each kind of constraint: the place of the first in the row of the constraint, and their count. A key of
 // a mix gives them in that order, and a mix that it leaves out takes the value of the constraint
-static const unsigned int s_mix_first[] = {REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX_ROTATE, REDDO2D_PATH_MIX_ROTATE,
-                                           REDDO2D_PHYSICS_MIX};
-static const unsigned int s_mix_count[] = {5u, 6u, 3u, 1u};
+static const unsigned int s_mix_first[REDDO2D_CONSTRAINT_KINDS] = {
+    REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX_ROTATE, REDDO2D_PATH_MIX_ROTATE, REDDO2D_PHYSICS_MIX, REDDO2D_SLIDER_MIX};
+static const unsigned int s_mix_count[REDDO2D_CONSTRAINT_KINDS] = {5u, 6u, 3u, 1u, 1u};
 
 // a word of the arguments of a chain as a word of a statement
 static StatementWord skeleton_argument(const Reddo2dChain *chain, unsigned int at)

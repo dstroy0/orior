@@ -129,9 +129,8 @@ void skeleton_call_constraint_followed(const SkeletonCallCfg *args)
     {
         const R2dSkeletonConstraintRule *const rule = args->owns->constraint->rows[at];
         // a value of a constraint is far inside the range of a float
-        const float number = (float)(read->values[rule->value] *
-                                     EMBED_CALL(r2d_skeleton_constraint_rule.scale, R2dSkeletonConstraintRuleCfg,
-                                                .rule = rule, .read_from = &args->owns->constraint->read));
+        const float number = (float)EMBED_CALL(r2d_skeleton_constraint_rule.number, R2dSkeletonConstraintRuleCfg,
+                                               .rule = rule, .read_from = read);
         EMBED_CALL(r2d_skeleton_number.put, R2dSkeletonNumberCfg, .number = number, .places = R2D_CONSTRAINT_PLACES,
                    .text_out = args->owns->constraint->texts[at]);
     }

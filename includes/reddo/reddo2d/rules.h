@@ -97,7 +97,8 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 #define REDDO2D_RULE_ABSOLUTE 0u
 #define REDDO2D_RULE_SHARE 1u
 
-// The kinds of a row, in the order of their words: number, truth, word, text, color, dark, bone, slot, bones and names
+// The kinds of a row, in the order of their words: number, truth, word, text, color, dark, bone, slot, bones, names and
+// animation
 #define REDDO2D_RULE_NUMBER 0u
 #define REDDO2D_RULE_TRUTH 1u
 #define REDDO2D_RULE_WORD 2u
@@ -108,6 +109,7 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 #define REDDO2D_RULE_SLOT 7u
 #define REDDO2D_RULE_BONES 8u
 #define REDDO2D_RULE_NAMES 9u
+#define REDDO2D_RULE_ANIMATION 10u
 
 // What changes its sign: nothing, the value of a row, or the numbers at the odd places of a list
 #define REDDO2D_RULE_KEPT 0u

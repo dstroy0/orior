@@ -338,7 +338,7 @@ static void spine_write_number_put(SpineWrite *write, const Reddo2dRule *rule, u
 // The names of the links of `source` under the key of `rule`, as an array. A record with no such link puts none
 static void spine_write_links_put(SpineWrite *write, const Reddo2dRule *rule, const SpineSource *source)
 {
-    static const char *const s_kinds[] = {"ik", "transform", "path", "physics"};
+    static const char *const s_kinds[REDDO2D_CONSTRAINT_KINDS] = {"ik", "transform", "path", "physics", "slider"};
     const Reddo2dSkeleton *const skeleton = write->skeleton;
     for (unsigned int list = 0u; list < SPINE_WRITE_LINKS; list += 1u)
     {

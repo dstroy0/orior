@@ -172,7 +172,8 @@ static void copy_constraint_marked(TreeCopies *copies, unsigned int at)
         const unsigned int bone = REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]);
         copies->bone[bone] = (skeleton->bones[bone].parent != REDDO2D_NONE) ? 1u : 0u;
     }
-    if (constraint->target != REDDO2D_NONE)
+    // a copy of a slider applies the same animation
+    if ((constraint->target != REDDO2D_NONE) && (constraint->kind != REDDO2D_CONSTRAINT_SLIDER))
     {
         const unsigned int target = REDDO2D_SKELETON_INDEX(constraint->target);
         if (REDDO2D_SKELETON_KIND(constraint->target) == REDDO2D_SKELETON_SLOT)

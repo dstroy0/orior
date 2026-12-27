@@ -30,6 +30,17 @@ int reddo2d_exported_attachment(const Reddo2dExportedCfg *args)
     return kept;
 }
 
+// 1 where a slider of `skeleton` applies the animation `animation`
+static int exported_slid(const Reddo2dSkeleton *skeleton, unsigned int animation)
+{
+    int slid = 0;
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        slid |= skeleton->constraints[at].target == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, animation);
+    }
+    return slid;
+}
+
 // the new place of each record of `skeleton` into `places`
 static void exported_placed(const Reddo2dSkeleton *skeleton, ExportedPlaces *places)
 {
@@ -51,7 +62,8 @@ static void exported_placed(const Reddo2dSkeleton *skeleton, ExportedPlaces *pla
     next = 0u;
     for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
     {
-        const int kept = skeleton->animations[at].exported != 0u;
+        // a slider applies its animation, and thus that animation goes out with it
+        const int kept = (skeleton->animations[at].exported != 0u) || exported_slid(skeleton, at);
         places->animations[at] = kept ? next : REDDO2D_NONE;
         next += kept ? 1u : 0u;
     }
@@ -186,5 +198,13 @@ void reddo2d_exported_filtered(const Reddo2dExportedCfg *args)
         name[0] = named ? name[0] : '\0';
     }
     exported_records_closed(skeleton, &places);
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        Reddo2dConstraint *const own = &skeleton->constraints[at];
+        const unsigned int target = REDDO2D_SKELETON_INDEX(own->target);
+        own->target = (own->kind == REDDO2D_CONSTRAINT_SLIDER)
+                          ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, places.animations[target])
+                          : own->target;
+    }
     exported_names_closed(skeleton, &places);
 }

@@ -7,14 +7,14 @@
 #include "../../../includes/reddo/reddo2d/edit_tree.h"
 
 // The types of the nodes that a selected node belongs to or uses. First come the `slot` and the bones.
-// The four kinds of constraints follow, in the order of REDDO2D_CONSTRAINT_*. Last come the skins, and the source or
+// The five kinds of constraints follow, in the order of REDDO2D_CONSTRAINT_*. Last come the skins, and the source or
 // the linked meshes of a mesh
 #define R2D_SKELETON_RELATED_SLOT 0u
 #define R2D_SKELETON_RELATED_BONE 1u
 #define R2D_SKELETON_RELATED_CONSTRAINT 2u
-#define R2D_SKELETON_RELATED_SKIN 6u
-#define R2D_SKELETON_RELATED_MESH 7u
-#define R2D_SKELETON_RELATED_TYPES 8u
+#define R2D_SKELETON_RELATED_SKIN 7u
+#define R2D_SKELETON_RELATED_MESH 8u
+#define R2D_SKELETON_RELATED_TYPES 9u
 
 // The find of the nodes that the `from_count` nodes at `from` belong to or use, and a bit for each type of them. The
 // nodes of the type `type` go into `nodes`, which has room for `room` of them. REDDO2D_NONE collects no node

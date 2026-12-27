@@ -397,17 +397,28 @@ static unsigned int put_names_lost(const SkeletonPut *put, Reddo2dNameKey *lost)
 }
 
 // The links of the constraints that go out into `ends_out`, from the first to past the last. The links of the
-// constraints are in the order of their lines, and those of a run lie together. With no such constraint the run is
-// empty, before the links of the next constraint or after those of the last one
+// constraints are in the order of their lines, and those of a run lie together. A slider with no bone has no links, and
+// thus the find passes it. With no link that goes, the run is empty. It is then before the links of the
+// next constraint, or after those of the last one
 static void put_links_found(const SkeletonPut *put, unsigned int *ends_out)
 {
     const Reddo2dConstraint *const constraints = put->skeleton->constraints;
     const SkeletonPutTable *const table = &put->tables[SKELETON_PUT_CONSTRAINTS];
     const unsigned int past = table->first + table->gone;
-    const Reddo2dConstraint *const last = (past != 0u) ? &constraints[past - 1u] : NULL;
-    const unsigned int end = (last != NULL) ? (last->first_link + last->links) : 0u;
-    ends_out[0] = (table->first < *table->count) ? constraints[table->first].first_link : end;
-    ends_out[1] = (table->gone != 0u) ? end : ends_out[0];
+    unsigned int before = 0u;
+    unsigned int from = REDDO2D_NONE;
+    unsigned int to = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < *table->count; at += 1u)
+    {
+        const Reddo2dConstraint *const own = &constraints[at];
+        const int linked = own->links != 0u;
+        const unsigned int end = own->first_link + own->links;
+        before = (linked && (at < table->first)) ? end : before;
+        from = (linked && (at >= table->first) && (from == REDDO2D_NONE)) ? own->first_link : from;
+        to = (linked && (at >= table->first) && (at < past)) ? end : to;
+    }
+    ends_out[0] = (from != REDDO2D_NONE) ? from : before;
+    ends_out[1] = (to != REDDO2D_NONE) ? to : ends_out[0];
 }
 
 // the records of `bytes` bytes at `table` from the place `end` to before `count`, moved by `added` places

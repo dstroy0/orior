@@ -370,6 +370,19 @@ In setup mode a change writes the statement of the constraint, and a value at it
 mode a value with a timeline takes a change that no key holds. Its key button, `K` and Auto Key key each value of the
 timeline. The wheel moves the rows where the Inspector has no room for them.
 
+A slider constraint applies an animation to the pose, as in Spine 4.3. New Slider stands in the Inspector for an
+animation, and puts a slider of it after the last constraint. The slider shows its animation, Loop, Additive, its bone
+and Mix.
+
+- With no bone it shows Frame, the frame of the animation that it applies.
+- With a bone it shows Local, the property of the bone, From and To. From has the two ends of the range of the property,
+  and To has the first and the last frame that they give. A new end of a range keeps the other three.
+- The pencil of Animation takes another animation from the tree. The pencil of Bone takes a bone, and the button next to
+  it takes the bone out.
+- Frame and Mix have a key button in animate mode.
+
+A bone that a slider reads has a crosshair in the tree, as a target has.
+
 Reset brings the selected physics constraints to rest in the viewport and in the Preview. Reset All does so for each
 physics constraint. The key button of each of the two puts a `reset` key.
 
@@ -530,6 +543,7 @@ press selects those nodes:
 - the `slot` of an attachment, and the bone of a `slot`
 - the constraints of a bone or a `slot`, with a button for each kind, and the skins that name a bone or a constraint
 - the bones and the target of a constraint
+- the slider constraints of an animation
 - the source of a linked mesh, and the linked meshes of a mesh.
 
 - **Duplicate** (`edit_tree_duplicate.c`): a copy takes the name of its source and the first number from 2 that no other
@@ -618,7 +632,7 @@ statement after the statement of the `slot`, and the cursor goes to it. The new 
 
 With a skin active, a press on a bone or a constraint in the tree picks it. A press on a bone in the viewport picks it
 too. Add to Skin of Spine then stands under the tree. Add to Skin puts the chain at the end of a list of the active
-skin: `bones`, or `ik`, `transform`, `path` or `physics` for a constraint. The bone or the constraint takes `skin true`.
+skin: `bones`, or `ik`, `transform`, `path`, `physics` or `slider` for a constraint. The bone or the constraint takes `skin true`.
 Both writes undo as one step.
 
 Add to Skin then stays lit. Each press on a bone or a constraint in the tree, and on a bone in the viewport, adds it too.
@@ -828,7 +842,7 @@ stays. Select selects each bone on show, and the cursor goes to the statement of
 
 The filter button of the Graph opens a menu of the filters of Spine. The first four are Rotate, Translate, Scale and
 Shear, each with its X and its Y. The others are Current tool, RGBA, RGB, Alpha, Attach, Deform, Event, Draw order, IK,
-Transform, Path and Physics.
+Transform, Path, Physics and Slider.
 
 A press on a filter shows its curves alone, and Ctrl or Shift adds the filter or takes it away. Current tool shows the
 bone transform of the tool of the main toolbar. Reset puts back each filter. Filter in the menu, or a right press on

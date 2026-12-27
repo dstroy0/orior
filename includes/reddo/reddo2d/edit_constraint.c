@@ -10,15 +10,20 @@
 //
 // An ik has one bone, or a bone and its child. A physics constraint has one bone and no target. The target of a path
 // constraint is a `slot`, and that of another kind is a bone. A bone of a constraint is never its target, and the
-// target is not under a bone of an ik or of a transform constraint
+// target is not under a bone of an ik or of a transform constraint.
+//
+// The target of a slider is an animation, in its key `animation`. It has no bone, or one bone that gives its time. A
+// first bone takes `max` too, the last second of the animation, where the statement has none
 #include "edit_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
 
 // the words of the kinds, in the order of REDDO2D_CONSTRAINT_*
-static const char *const s_constraint_kinds[4] = {"ik", "transform", "path", "physics"};
+static const char *const s_constraint_kinds[REDDO2D_CONSTRAINT_KINDS] = {"ik", "transform", "path", "physics",
+                                                                         "slider"};
 _Static_assert((REDDO2D_CONSTRAINT_IK == 0u) && (REDDO2D_CONSTRAINT_TRANSFORM == 1u) &&
-                   (REDDO2D_CONSTRAINT_PATH == 2u) && (REDDO2D_CONSTRAINT_PHYSICS == 3u),
+                   (REDDO2D_CONSTRAINT_PATH == 2u) && (REDDO2D_CONSTRAINT_PHYSICS == 3u) &&
+                   (REDDO2D_CONSTRAINT_SLIDER == 4u),
                "edit_constraint.c: the words of the kinds stand in the order of their codes");
 
 // 1 where the bone `bone` is `over` or is under it
@@ -37,6 +42,11 @@ int reddo2d_edit_constraint_allowed(const Reddo2dEditCfg *args)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const unsigned int kind = args->kind;
     const unsigned int count = args->count;
+    if (kind == REDDO2D_CONSTRAINT_SLIDER)
+    {
+        return (count <= 1u) && (args->target < skeleton->count.animations) &&
+               ((count == 0u) || (args->bones[0] < skeleton->count.bones));
+    }
     if ((kind > REDDO2D_CONSTRAINT_PHYSICS) || (count == 0u))
     {
         return 0;
@@ -75,6 +85,11 @@ static void constraint_target_put(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     mmgr_line_ch(args->out, ' ');
+    if (args->kind == REDDO2D_CONSTRAINT_SLIDER)
+    {
+        statement_name_put(args->out, skeleton->animations[args->target].name);
+        return;
+    }
     statement_name_put(args->out, (args->kind == REDDO2D_CONSTRAINT_PATH) ? skeleton->slots[args->target].name
                                                                           : skeleton->bones[args->target].name);
 }
@@ -88,14 +103,18 @@ int reddo2d_edit_constraint_made(const Reddo2dEditCfg *args)
         return 0;
     }
     const int physics = args->kind == REDDO2D_CONSTRAINT_PHYSICS;
+    const int slider = args->kind == REDDO2D_CONSTRAINT_SLIDER;
     mmgr_line_put(args->out, s_constraint_kinds[args->kind]);
     mmgr_line_ch(args->out, ' ');
     mmgr_line_put(args->out, name);
-    mmgr_line_put(args->out, physics ? " bone" : " bones");
-    constraint_bones_put(args);
+    if (args->count != 0u)
+    {
+        mmgr_line_put(args->out, (physics || slider) ? " bone" : " bones");
+        constraint_bones_put(args);
+    }
     if (!physics)
     {
-        mmgr_line_put(args->out, " target");
+        mmgr_line_put(args->out, slider ? " animation" : " target");
         constraint_target_put(args);
     }
     double greatest = 0.0;
@@ -223,14 +242,15 @@ int reddo2d_edit_constraint_named(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    const unsigned int links = skeleton->constraints[args->constraint].links;
+    const Reddo2dConstraint *const constraint = &skeleton->constraints[args->constraint];
+    const unsigned int links = constraint->links;
     const char *from = args->text;
     const char *const end = args->text + args->length;
     // each key but the list of the bones has one word after it
     for (unsigned int at = 2u; at < count;)
     {
         const int bones = statement_word_is(words[at], "bones") || statement_word_is(words[at], "bone");
-        const int target = statement_word_is(words[at], "target");
+        const int target = statement_word_is(words[at], "target") || statement_word_is(words[at], "animation");
         const unsigned int values = bones ? links : 1u;
         if ((at + values) >= count)
         {
@@ -238,7 +258,9 @@ int reddo2d_edit_constraint_named(const Reddo2dEditCfg *args)
         }
         if (bones || target)
         {
-            const char *const key_end = statement_word_end(end, words[at]);
+            // a list with no bone left goes with its key
+            const int goes = bones && (args->count == 0u);
+            const char *const key_end = statement_word_end(end, words[goes ? (at - 1u) : at]);
             (void)mmgr_line_put_n(args->out, from, (size_t)(key_end - from));
             from = statement_word_end(end, words[at + values]);
             if (bones)
@@ -253,5 +275,15 @@ int reddo2d_edit_constraint_named(const Reddo2dEditCfg *args)
         at += values + 1u;
     }
     (void)mmgr_line_put_n(args->out, from, (size_t)(end - from));
+    if ((links == 0u) && (args->count != 0u))
+    {
+        mmgr_line_put(args->out, " bone");
+        constraint_bones_put(args);
+        if (constraint->value[REDDO2D_SLIDER_MAX] == 0.0)
+        {
+            mmgr_line_put(args->out, " max ");
+            statement_value_put(args->out, skeleton->animations[args->target].duration);
+        }
+    }
     return mmgr_line_ok(args->out) ? 1 : 0;
 }

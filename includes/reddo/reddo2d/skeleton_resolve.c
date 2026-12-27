@@ -111,7 +111,9 @@ static unsigned int skeleton_constraints_resolved(Reddo2dSkeleton *skeleton, con
         Reddo2dConstraint *const constraint = &skeleton->constraints[at];
         *line_out = constraint->line;
         const unsigned int kind = constraint->kind;
-        const int bones_fit = (constraint->links != 0u) &&
+        const int slider = kind == REDDO2D_CONSTRAINT_SLIDER;
+        // a slider has one bone at most, and each other kind has a bone at least
+        const int bones_fit = (slider || (constraint->links != 0u)) && (!slider || (constraint->links <= 1u)) &&
                               ((kind != REDDO2D_CONSTRAINT_IK) || (constraint->links <= 2u)) &&
                               ((kind != REDDO2D_CONSTRAINT_PHYSICS) || (constraint->links == 1u));
         const int target_fits = (kind == REDDO2D_CONSTRAINT_PHYSICS) == (constraint->target_name[0] == '\0');
@@ -121,8 +123,8 @@ static unsigned int skeleton_constraints_resolved(Reddo2dSkeleton *skeleton, con
         }
         unsigned int answer = skeleton_links_found(skeleton, text, constraint->first_link, constraint->links,
                                                    1u << REDDO2D_SKELETON_BONE);
-        const unsigned int target_kind =
-            (kind == REDDO2D_CONSTRAINT_PATH) ? REDDO2D_SKELETON_SLOT : REDDO2D_SKELETON_BONE;
+        const unsigned int aimed = slider ? REDDO2D_SKELETON_ANIMATION : REDDO2D_SKELETON_BONE;
+        const unsigned int target_kind = (kind == REDDO2D_CONSTRAINT_PATH) ? REDDO2D_SKELETON_SLOT : aimed;
         constraint->target =
             (kind == REDDO2D_CONSTRAINT_PHYSICS) ? REDDO2D_NONE : skeleton_place(skeleton, constraint->target_name);
         if ((answer == REDDO2D_READ) && (kind != REDDO2D_CONSTRAINT_PHYSICS) &&

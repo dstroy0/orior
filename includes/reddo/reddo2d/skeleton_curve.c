@@ -11,11 +11,11 @@
 #define SKELETON_CURVE_MIX 0xFFu
 static const unsigned char s_curve_counts[REDDO2D_TIMELINE_EVENT] = {
     1u, 2u, 1u, 1u, 2u, 1u, 1u, 2u, 1u, 1u, 0u, 0u, 4u, 3u, 1u, 7u, 6u, 0u, SKELETON_CURVE_MIX,
-    1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 0u, 1u, 0u};
+    1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 0u, 1u, 1u, 0u};
 
 // The curves of the mixes of each kind of constraint. The bend, the compress and the stretch of an ik go in steps.
 // Thus an ik has two curves
-static const unsigned char s_curve_mixes[] = {2u, 6u, 3u, 1u};
+static const unsigned char s_curve_mixes[REDDO2D_CONSTRAINT_KINDS] = {2u, 6u, 3u, 1u, 1u};
 
 // The place of each curve of a timeline of a bone in the values of the bone, in the order of the timelines
 static const unsigned char s_curve_bone[REDDO2D_TIMELINE_INHERIT][2] = {{REDDO2D_BONE_ROTATION, REDDO2D_BONE_ROTATION},
@@ -30,8 +30,8 @@ static const unsigned char s_curve_bone[REDDO2D_TIMELINE_INHERIT][2] = {{REDDO2D
                                                                         {REDDO2D_BONE_SHEAR_Y, REDDO2D_BONE_SHEAR_Y}};
 
 // the place of the first mix of each kind of constraint in its values, the mixes of a kind in sequence after it
-static const unsigned char s_curve_mix_first[] = {REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX_ROTATE, REDDO2D_PATH_MIX_ROTATE,
-                                                  REDDO2D_PHYSICS_MIX};
+static const unsigned char s_curve_mix_first[REDDO2D_CONSTRAINT_KINDS] = {
+    REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX_ROTATE, REDDO2D_PATH_MIX_ROTATE, REDDO2D_PHYSICS_MIX, REDDO2D_SLIDER_MIX};
 
 // The `count` channels of the color `packed` into `values`, each from 0 to 1. A dark color sits in the low 24 bits
 static void skeleton_channels(double packed, unsigned int count, float *values)
@@ -194,7 +194,8 @@ void reddo2d_skeleton_rested(const Reddo2dSkeletonCfg *args)
     float values[REDDO2D_CURVES] = {0.0f};
     const int color = (timeline >= REDDO2D_TIMELINE_RGBA) && (timeline <= REDDO2D_TIMELINE_RGB2);
     const int mixed = timeline == REDDO2D_TIMELINE_MIX;
-    const int held = (timeline >= REDDO2D_TIMELINE_POSITION) && (timeline <= REDDO2D_TIMELINE_GRAVITY);
+    const int timed = timeline == REDDO2D_TIMELINE_TIME;
+    const int held = timed || ((timeline >= REDDO2D_TIMELINE_POSITION) && (timeline <= REDDO2D_TIMELINE_GRAVITY));
     if (timeline < REDDO2D_TIMELINE_INHERIT)
     {
         skeleton_bone_rested(&skeleton->bones[index], timeline, args->setup, values);
@@ -211,8 +212,9 @@ void reddo2d_skeleton_rested(const Reddo2dSkeletonCfg *args)
         const double *const from = (args->setup != 0) ? skeleton->constraints[index].value
                                                       : skeleton_rules(SKELETON_RULES_IK + kind)->defaults;
         // The place of the first curve. That is the first mix of the kind, or the place or the spacing of a path.
-        // Else it is a value of the physics, in the order of its timelines
+        // Else it is the time of a slider, or a value of the physics in the order of its timelines
         const unsigned int first = mixed                                     ? s_curve_mix_first[kind]
+                                   : timed                                   ? REDDO2D_SLIDER_TIME
                                    : (timeline == REDDO2D_TIMELINE_POSITION) ? REDDO2D_PATH_POSITION
                                    : (timeline == REDDO2D_TIMELINE_SPACING)
                                        ? REDDO2D_PATH_SPACING

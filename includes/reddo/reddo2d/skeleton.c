@@ -27,7 +27,7 @@ static void skeleton_line_counted(const StatementWord *words, unsigned int count
     const StatementWord first = words[0];
     const int path = statement_word_is(first, "path");
     const int linked = path || statement_word_is(first, "ik") || statement_word_is(first, "transform") ||
-                       statement_word_is(first, "physics");
+                       statement_word_is(first, "physics") || statement_word_is(first, "slider");
     // the texts of a record lie in its line, after its first word
     const int texted = path || statement_word_is(first, "event") || statement_word_is(first, "attachment");
     const StatementWord last = words[count - 1u];

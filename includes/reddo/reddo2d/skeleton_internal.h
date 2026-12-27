@@ -24,7 +24,8 @@ _Static_assert(REDDO2D_CONSTRAINT_VALUES <= 32u, "the values of a record must fi
 #define SKELETON_WORDS_DIRECTION 7u
 #define SKELETON_WORDS_CURVE 8u
 #define SKELETON_WORDS_SEQUENCE 9u
-#define SKELETON_WORDS_TABLES 10u
+#define SKELETON_WORDS_PROPERTY 10u
+#define SKELETON_WORDS_TABLES 11u
 
 // The records of the ruleset of a skeleton (rulesets/skeleton.rrs). The constraints stand in the order of their kinds,
 // and the types of an attachment from SKELETON_RULES_REGION in the order of their codes. SKELETON_RULES_KEYED is the
@@ -32,14 +33,14 @@ _Static_assert(REDDO2D_CONSTRAINT_VALUES <= 32u, "the values of a record must fi
 #define SKELETON_RULES_BONE 0u
 #define SKELETON_RULES_SLOT 1u
 #define SKELETON_RULES_IK 2u
-#define SKELETON_RULES_EVENT 6u
-#define SKELETON_RULES_KEYED 7u
-#define SKELETON_RULES_SKIN 8u
-#define SKELETON_RULES_TAG 9u
-#define SKELETON_RULES_PAINT 10u
-#define SKELETON_RULES_ATTACHMENT 11u
-#define SKELETON_RULES_REGION 12u
-#define SKELETON_RULES 19u
+#define SKELETON_RULES_EVENT (SKELETON_RULES_IK + REDDO2D_CONSTRAINT_KINDS)
+#define SKELETON_RULES_KEYED 8u
+#define SKELETON_RULES_SKIN 9u
+#define SKELETON_RULES_TAG 10u
+#define SKELETON_RULES_PAINT 11u
+#define SKELETON_RULES_ATTACHMENT 12u
+#define SKELETON_RULES_REGION 13u
+#define SKELETON_RULES 20u
 _Static_assert(REDDO2D_CONSTRAINT_VALUES <= REDDO2D_RULE_VALUES, "the values of a record must fit those of a ruleset");
 
 // The rules of a record, in the tables of the ruleset (rules.h). First are its keys with their count, and then the

@@ -16,7 +16,7 @@ _Static_assert(R2D_SKELETON_FILTERS <= 32u, "the bits of the filters must fit in
 _Static_assert((REDDO2D_TOOL_ROTATE == 0u) && (REDDO2D_TOOL_TRANSLATE == 1u) && (REDDO2D_TOOL_SCALE == 2u) &&
                    (REDDO2D_TOOL_SHEAR == 3u) && (REDDO2D_CONSTRAINT_IK == 0u) &&
                    (REDDO2D_CONSTRAINT_TRANSFORM == 1u) && (REDDO2D_CONSTRAINT_PATH == 2u) &&
-                   (REDDO2D_CONSTRAINT_PHYSICS == 3u),
+                   (REDDO2D_CONSTRAINT_PHYSICS == 3u) && (REDDO2D_CONSTRAINT_SLIDER == 4u),
                "the tables of the tools and of the kinds of constraint keep their order");
 
 // The bits of each filter of the menu. Translate, Scale and Shear hold the bits of their X and of their Y
@@ -43,6 +43,7 @@ static const unsigned int s_filter_bits[R2D_SKELETON_FILTERS] = {
     FILTER_BIT(TRANSFORM),
     FILTER_BIT(PATH),
     FILTER_BIT(PHYSICS),
+    FILTER_BIT(SLIDER),
 };
 
 // The bit of the first curve of each timeline and of each curve after it. 0 shows the curve at all times. A mix
@@ -74,14 +75,15 @@ static const unsigned int s_filter_curve[FILTER_TIMELINES][2] = {
     [REDDO2D_TIMELINE_WIND] = {FILTER_BIT(PHYSICS), FILTER_BIT(PHYSICS)},
     [REDDO2D_TIMELINE_GRAVITY] = {FILTER_BIT(PHYSICS), FILTER_BIT(PHYSICS)},
     [REDDO2D_TIMELINE_RESET] = {FILTER_BIT(PHYSICS), FILTER_BIT(PHYSICS)},
+    [REDDO2D_TIMELINE_TIME] = {FILTER_BIT(SLIDER), FILTER_BIT(SLIDER)},
     [REDDO2D_TIMELINE_DEFORM] = {FILTER_BIT(DEFORM), FILTER_BIT(DEFORM)},
     [REDDO2D_TIMELINE_SEQUENCE] = {FILTER_BIT(ATTACH), FILTER_BIT(ATTACH)},
     [REDDO2D_TIMELINE_EVENT] = {FILTER_BIT(EVENT), FILTER_BIT(EVENT)},
 };
 
 // the bit of a mix for each kind of constraint, in the order of REDDO2D_CONSTRAINT_*
-static const unsigned int s_filter_mix[4] = {FILTER_BIT(IK), FILTER_BIT(TRANSFORM), FILTER_BIT(PATH),
-                                             FILTER_BIT(PHYSICS)};
+static const unsigned int s_filter_mix[REDDO2D_CONSTRAINT_KINDS] = {
+    FILTER_BIT(IK), FILTER_BIT(TRANSFORM), FILTER_BIT(PATH), FILTER_BIT(PHYSICS), FILTER_BIT(SLIDER)};
 
 // The bits of the bone transform of each tool, in the order of REDDO2D_TOOL_*, then the Pose tool. The Pose tool turns
 // and translates
@@ -102,8 +104,8 @@ int r2d_skeleton_filter_row_passed(const R2dSkeletonFilterRowCfg *args)
     const unsigned int index = REDDO2D_SKELETON_INDEX(sheet->target);
     const int constraint =
         (REDDO2D_SKELETON_KIND(sheet->target) == REDDO2D_SKELETON_CONSTRAINT) && (index < skeleton->count.constraints);
-    // a kind of constraint is less than 4, and the mask keeps it inside the table
-    const unsigned int mix = constraint ? s_filter_mix[skeleton->constraints[index].kind & 3u] : 0u;
+    // the read gives a kind under REDDO2D_CONSTRAINT_KINDS
+    const unsigned int mix = constraint ? s_filter_mix[skeleton->constraints[index].kind] : 0u;
     const unsigned int bit =
         (timeline == REDDO2D_TIMELINE_MIX) ? mix : s_filter_curve[timeline][(unsigned int)(args->value != 0u)];
     const unsigned int mask = args->filter.mask;
