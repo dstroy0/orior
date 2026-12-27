@@ -16,8 +16,8 @@
 // the bytes of the data at most
 #define EXPORT_DATA_BYTES (256ULL << 20u)
 // the rulesets of the versions of Spine that the export writes, in the order of their places in the settings
-static const char *const s_rulesets[] = {"spine4_2", "spine4_1", "spine4_0", "spine3_8",
-                                         "spine3_7", "spine3_6", "spine3_5"};
+static const char *const s_rulesets[] = {"spine4_3", "spine4_2", "spine4_1", "spine4_0",
+                                         "spine3_8", "spine3_7", "spine3_6", "spine3_5"};
 _Static_assert((sizeof(s_rulesets) / sizeof(s_rulesets[0])) == REDDO2D_EXPORT_VERSIONS,
                "export.c: each version of the settings must have its ruleset");
 // the bytes of the warnings of an export at most

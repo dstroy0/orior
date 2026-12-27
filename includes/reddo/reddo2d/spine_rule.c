@@ -134,8 +134,7 @@ unsigned int spine_rule_put(SpineImport *import, unsigned int node, const Reddo2
 {
     const unsigned int found = spine_ruled_member(import, node, rule);
     const embed_bool negated = rule->negate == REDDO2D_RULE_NEGATED;
-    if (((found == 0u) && (rule->given == 0u)) ||
-        ((found != 0u) && (import->tokens[found].type == CFG_JSON_NULL)))
+    if (((found == 0u) && (rule->given == 0u)) || ((found != 0u) && (import->tokens[found].type == CFG_JSON_NULL)))
     {
         return REDDO2D_READ;
     }

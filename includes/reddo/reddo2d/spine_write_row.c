@@ -122,11 +122,19 @@ void spine_write_member(SpineWrite *write, const char *name, unsigned int length
     }
 }
 
-// the length of the terminated word `word` of a ruleset or of a name
-static unsigned int spine_write_length(const char *word)
+unsigned int spine_write_length(const char *word)
 {
     // a name is below REDDO2D_CHAIN_BYTES bytes
     return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = REDDO2D_CHAIN_BYTES);
+}
+
+SpineWriteText spine_write_named(const char *key, const char *name)
+{
+    // a name is below REDDO2D_CHAIN_BYTES bytes
+    return (SpineWriteText){
+        .key = key,
+        .text = name,
+        .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES)};
 }
 
 void spine_write_opened(SpineWrite *write, const char *name, char bracket)

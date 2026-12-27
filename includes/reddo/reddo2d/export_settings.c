@@ -79,7 +79,7 @@ static const char *const s_classes[REDDO2D_FORMATS] = {"export-json", "export-bi
 static const char *const s_short_classes[] = {"json", "binary"};
 
 static const char *const s_data_formats[] = {"JSON", "JavaScript", "Minimal"};
-static const char *const s_versions[REDDO2D_EXPORT_VERSIONS] = {"4.2", "4.1", "4.0", "3.8", "3.7", "3.6", "3.5"};
+static const char *const s_versions[REDDO2D_EXPORT_VERSIONS] = {"4.3", "4.2", "4.1", "4.0", "3.8", "3.7", "3.6", "3.5"};
 static const char *const s_pack_sources[] = {"attachments", "imagefolders"};
 static const char *const s_pack_targets[] = {"single", "perskeleton"};
 static const char *const s_export_types[] = {"animation", "pose"};

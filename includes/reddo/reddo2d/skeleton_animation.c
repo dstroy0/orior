@@ -606,7 +606,7 @@ int skeleton_timelines_sorted(void)
 
 const char *reddo2d_skeleton_timeline(const Reddo2dSkeletonCfg *args)
 {
-    const char *word = "event";
+    const char *word = (args->timeline == REDDO2D_TIMELINE_FOLDER) ? "folder" : "event";
     for (unsigned int at = 0u; at < SKELETON_TIMELINES; at += 1u)
     {
         word = (s_timelines[at].code == args->timeline) ? s_timelines[at].verb : word;

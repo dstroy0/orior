@@ -43,7 +43,8 @@ typedef struct
 } SpinePack;
 
 // A record whose bytes go out. `rows` is its rows of the JSON, and `node` is its object. `name` is the node of its name
-// where a member of that name holds it, and 0 for none. `first` is whether it is the first of its list.
+// where a member of that name holds it, and 0 for none. `first` is whether it is the first of its list. An attachment
+// has the node of the name of its `slot` in `above` and that of its skin in `skin`, 0 for another record.
 //
 // A key has the values of its event where it leaves them out. `keyed` is whether it is a key. `base` is the event with
 // its rows `base_rows`, 0 for none. `past` is the key before it in its timeline, 0 for none, and `curves` is the count
@@ -59,6 +60,8 @@ typedef struct
     SpineRules base_rows;
     unsigned int past;
     unsigned int curves;
+    unsigned int above;
+    unsigned int skin;
 } SpinePackItem;
 
 // the refusal `answer` kept where `refused` holds and no refusal came before it
@@ -77,6 +80,9 @@ SpineRules spine_pack_rules(const SpinePack *pack, unsigned int record);
 unsigned int spine_pack_curve(const SpinePack *pack, unsigned int node);
 // the bytes of the fields `fields` of the record `item`
 void spine_pack_fields(SpinePack *pack, SpineRules fields, SpinePackItem *item);
+// The place of the name at the node `node` among the records of the list `list`, a record of the ruleset. A name that
+// the list does not have is REDDO2D_NAME_UNKNOWN
+unsigned int spine_pack_placed(SpinePack *pack, const char *list, unsigned int node);
 // the count of the timelines of the animation `node` (spine_pack_key.c)
 unsigned int spine_pack_timelines_counted(const SpinePack *pack, unsigned int node);
 // the bytes of the timelines of the animation `node`, in the order of the groups of the ruleset

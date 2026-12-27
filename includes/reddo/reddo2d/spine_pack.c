@@ -173,9 +173,9 @@ static unsigned int pack_strings_sorted(SpinePack *pack)
     return REDDO2D_READ;
 }
 
-// The attachments of the object `node` of a skin: the count of its `slot` records, and then each with the count of its
-// attachments
-static void pack_attachments(SpinePack *pack, unsigned int node)
+// The attachments of the object `node` of the skin of the name at the node `skin`. They are the count of its `slot`
+// records, and then each with the count of its attachments
+static void pack_attachments(SpinePack *pack, unsigned int node, unsigned int skin)
 {
     const SpineRules heads = spine_pack_rules(pack, spine_pack_record(pack, "attachment", ""));
     const SpineRules first = spine_record_rules(&pack->json, spine_ruled(&pack->json, "attachment", NULL));
@@ -186,11 +186,13 @@ static void pack_attachments(SpinePack *pack, unsigned int node)
     unsigned int slot = node + 1u;
     SpinePackItem item;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+    item.skin = skin;
     for (unsigned int at = 0u; (pack->answer == REDDO2D_READ) && (at < slots); at += 1u)
     {
         const unsigned int held = slot + 1u;
         const unsigned int attachments = spine_count(&pack->json, held);
         item.name = slot;
+        item.above = slot;
         spine_pack_fields(pack, (SpineRules){&heads.rows[0], 1u}, &item);
         spine_pack_varint(pack, attachments);
         unsigned int key = held + 1u;
@@ -227,7 +229,8 @@ static void pack_skins(SpinePack *pack, const SpinePackList *list, SpineRules fi
         const unsigned int named = spine_ruled_member(&pack->json, first, &rows.rows[at]);
         spine_pack_refused(pack, spine_count(&pack->json, named) != 0u, REDDO2D_UNKNOWN);
     }
-    pack_attachments(pack, (first != 0u) ? pack_attachments_found(pack, first) : 0u);
+    pack_attachments(pack, (first != 0u) ? pack_attachments_found(pack, first) : 0u,
+                     spine_ruled_member(&pack->json, first, spine_rule_found(rows, "chain")));
     spine_pack_varint(pack, count - ((first != 0u) ? 1u : 0u));
     unsigned int element = list->node + 1u;
     for (unsigned int at = 0u; (pack->answer == REDDO2D_READ) && (at < count); at += 1u)
@@ -239,7 +242,7 @@ static void pack_skins(SpinePack *pack, const SpinePackList *list, SpineRules fi
         if (item.node != first)
         {
             spine_pack_fields(pack, fields, &item);
-            pack_attachments(pack, pack_attachments_found(pack, item.node));
+            pack_attachments(pack, pack_attachments_found(pack, item.node), item.name);
         }
     }
 }
@@ -263,7 +266,26 @@ static void pack_records(SpinePack *pack, const SpinePackList *list, SpineRules 
         if (animated)
         {
             spine_pack_timelines(pack, item.node);
+            spine_pack_fields(pack, spine_pack_rules(pack, spine_pack_record(pack, "animation", "last")), &item);
         }
+    }
+}
+
+// The bytes of each constraint that stand after the animations, from version 4.3. The list has no count there
+static void pack_last(SpinePack *pack)
+{
+    const SpineRules fields = spine_pack_rules(pack, spine_pack_record(pack, "constraint", "last"));
+    const unsigned int record = spine_ruled(&pack->json, "constraint", NULL);
+    const SpinePackList list = {record, spine_record_member(&pack->json, 0u, record)};
+    unsigned int element = list.node + 1u;
+    for (unsigned int at = 0u; (fields.count != 0u) && (at < spine_count(&pack->json, list.node)); at += 1u)
+    {
+        SpinePackItem item;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+        item.rows = spine_record_rules(&pack->json, record);
+        item.node = pack_entry(pack, &list, &element, &item.name);
+        pack->flags = 0u;
+        spine_pack_fields(pack, fields, &item);
     }
 }
 
@@ -297,6 +319,7 @@ static void pack_file(SpinePack *pack)
             pack_records(pack, &list, fields, spine_same(name, "animation"));
         }
     }
+    pack_last(pack);
 }
 
 // The JSON of `pack` as the binary onto `text_out`, through the passes. The answer is REDDO2D_READ, or a refusal

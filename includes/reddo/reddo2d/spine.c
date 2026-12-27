@@ -82,7 +82,7 @@ static embed_bool spine_constraints_listed(const SpineImport *import)
 }
 
 // The kind of the constraint `node` of a list of each kind into `kind`. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN
-// for a kind that the format does not hold, a slider among them
+// for a kind that the format does not hold
 static unsigned int spine_kind_read(SpineImport *import, unsigned int node, unsigned int *kind)
 {
     char type[REDDO2D_CHAIN_BYTES];
@@ -90,7 +90,7 @@ static unsigned int spine_kind_read(SpineImport *import, unsigned int node, unsi
     const unsigned int answer =
         spine_text(import, spine_key_member(import, node, rules, "type"), NULL, SPINE_NAME, type, REDDO2D_CHAIN_BYTES);
     *kind = REDDO2D_NONE;
-    for (unsigned int at = 0u; at <= REDDO2D_CONSTRAINT_PHYSICS; at += 1u)
+    for (unsigned int at = 0u; at < SPINE_ROWS(spine_kind_words); at += 1u)
     {
         *kind = (spine_ruled(import, spine_kind_words[at], type) != REDDO2D_NONE) ? at : *kind;
     }

@@ -16,7 +16,8 @@
 
 // The lists of the names of a file, in the order of these numbers. A record of the file names another by its place in
 // one of them. SPINE_LIST_STRINGS is the table of texts of version 3.8 and later. SPINE_LIST_KINDS holds the kind of
-// each constraint of version 4.3, and SPINE_LIST_AUDIO the audio of each event
+// each constraint of version 4.3, and SPINE_LIST_AUDIO the audio of each event. SPINE_LIST_DRIVEN holds the name of the
+// animation of each slider, which the file gives after the animations
 #define SPINE_LIST_STRINGS 0u
 #define SPINE_LIST_BONES 1u
 #define SPINE_LIST_SLOTS 2u
@@ -29,7 +30,10 @@
 #define SPINE_LIST_SKINS 9u
 #define SPINE_LIST_EVENTS 10u
 #define SPINE_LIST_AUDIO 11u
-#define SPINE_LISTS 12u
+#define SPINE_LIST_SLIDER 12u
+#define SPINE_LIST_ANIMATIONS 13u
+#define SPINE_LIST_DRIVEN 14u
+#define SPINE_LISTS 15u
 
 // the place of the text `default`, the name that the file does not hold of its first skin
 #define SPINE_PLACE_DEFAULT REDDO2D_NONE
@@ -41,7 +45,10 @@
 // `places` is one cell that holds the lists, each from its place in `starts` with its count in `counts`. An element is
 // the place of a text in the file. `used` is the count of the elements of every list. `images` is the place of the text
 // `images` of the head, 0 where it has none. `answer` is REDDO2D_READ up to the first refusal, and after a refusal each
-// read gives 0. `refused_at` is the place of the next byte at that refusal
+// read gives 0. `refused_at` is the place of the next byte at that refusal.
+//
+// `sliders` is the count of the sliders so far. `driven` is the place in `places` of the list SPINE_LIST_DRIVEN of the
+// pass before, REDDO2D_NONE in the first pass
 typedef struct
 {
     const unsigned char *bytes;
@@ -56,6 +63,8 @@ typedef struct
     unsigned int counts[SPINE_LISTS];
     unsigned int used;
     unsigned int images;
+    unsigned int sliders;
+    unsigned int driven;
     unsigned int answer;
     unsigned int refused_at;
 } SpineBinary;

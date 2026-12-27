@@ -38,16 +38,26 @@ static embed_bool binary_flagged(const SpineBinary *binary)
     return binary->version >= SPINE_VERSION(4u, 2u);
 }
 
-// A sequence of images refused, as the format does not hold it. Version 4.1 gives a truth for it, and a later version
-// a flag
-static void binary_sequence_refused(SpineBinary *binary, unsigned int flags)
+// The sequence of images of an attachment. It has the count of the images and the number of the first. Then come the
+// digits of a number and the image of the setup pose. Version 4.1 gives a truth for a sequence, and a later version a
+// flag
+static void binary_sequence_put(SpineBinary *binary, unsigned int flags)
 {
     embed_bool given = binary_flagged(binary) && ((flags & SPINE_FLAG_SEQUENCE) != 0u);
     if (binary->version == SPINE_VERSION(4u, 1u))
     {
         given = spine_binary_truth(binary);
     }
-    spine_binary_refused(binary, given, REDDO2D_UNKNOWN);
+    static const char *const s_numbers[] = {"count", "start", "digits", "setup"};
+    if (given)
+    {
+        spine_binary_opened(binary, "sequence", '{');
+        for (unsigned int at = 0u; at < SPINE_ROWS(s_numbers); at += 1u)
+        {
+            spine_binary_number_put(binary, s_numbers[at], (double)spine_binary_count(binary));
+        }
+        spine_binary_closed(binary, '}');
+    }
 }
 
 // The path and the color of an image, which the versions from 4.2 give by their flags
@@ -170,7 +180,7 @@ static void binary_region_put(SpineBinary *binary, unsigned int flags)
     if (flagged)
     {
         binary_tint_put(binary, flags);
-        binary_sequence_refused(binary, flags);
+        binary_sequence_put(binary, flags);
     }
     if (!flagged || ((flags & SPINE_FLAG_LAST) != 0u))
     {
@@ -185,7 +195,7 @@ static void binary_region_put(SpineBinary *binary, unsigned int flags)
     if (!flagged)
     {
         binary_tint_put(binary, flags);
-        binary_sequence_refused(binary, flags);
+        binary_sequence_put(binary, flags);
     }
 }
 
@@ -197,13 +207,13 @@ static void binary_mesh_early_put(SpineBinary *binary)
     binary_places_put(binary, "triangles", spine_binary_count(binary));
     binary_vertices_put(binary, count, spine_binary_truth(binary));
     spine_binary_number_put(binary, "hull", (double)spine_binary_count(binary));
-    binary_sequence_refused(binary, 0u);
+    binary_sequence_put(binary, 0u);
 }
 
 // The members of a mesh from version 4.2. The hull and the vertices give the count of the triangles
 static void binary_mesh_late_put(SpineBinary *binary, unsigned int flags)
 {
-    binary_sequence_refused(binary, flags);
+    binary_sequence_put(binary, flags);
     const unsigned int hull = spine_binary_count(binary);
     spine_binary_number_put(binary, "hull", (double)hull);
     const unsigned int count = binary_vertices_count(binary);
@@ -250,7 +260,7 @@ static void binary_linkedmesh_put(SpineBinary *binary, unsigned int flags)
     binary_tint_put(binary, flags);
     if (flagged)
     {
-        binary_sequence_refused(binary, flags);
+        binary_sequence_put(binary, flags);
     }
     if (late)
     {
@@ -269,7 +279,7 @@ static void binary_linkedmesh_put(SpineBinary *binary, unsigned int flags)
                           EMBED_TRUE);
     if (!flagged)
     {
-        binary_sequence_refused(binary, flags);
+        binary_sequence_put(binary, flags);
     }
     binary_size_put(binary);
 }
@@ -398,7 +408,8 @@ static const struct
 } s_kinds[] = {{"ik", SPINE_LIST_IK},
                {"transform", SPINE_LIST_TRANSFORM},
                {"path", SPINE_LIST_PATH},
-               {"physics", SPINE_LIST_PHYSICS}};
+               {"physics", SPINE_LIST_PHYSICS},
+               {"slider", SPINE_LIST_SLIDER}};
 
 // The constraints of a skin of version 4.3. The file gives one list of them, and the JSON gives a list for each kind.
 // Thus the read takes the list again for each kind
@@ -431,7 +442,8 @@ static void binary_active_put(SpineBinary *binary)
         binary_constraints_put(binary);
         return;
     }
-    const unsigned int kinds = SPINE_ROWS(s_kinds) - ((binary->version >= SPINE_VERSION(4u, 2u)) ? 0u : 1u);
+    // a slider comes with version 4.3, and a physics constraint with version 4.2
+    const unsigned int kinds = SPINE_ROWS(s_kinds) - ((binary->version >= SPINE_VERSION(4u, 2u)) ? 1u : 2u);
     for (unsigned int kind = 0u; kind < kinds; kind += 1u)
     {
         binary_names_put(binary, s_kinds[kind].word, s_kinds[kind].list);

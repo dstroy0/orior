@@ -27,11 +27,11 @@ static unsigned int s_line;
 static unsigned int s_step;
 
 // the places of the versions in the settings
-#define CHECK_41 1u
-#define CHECK_40 2u
-#define CHECK_38 3u
-#define CHECK_37 4u
-#define CHECK_35 6u
+#define CHECK_41 2u
+#define CHECK_40 3u
+#define CHECK_38 4u
+#define CHECK_37 5u
+#define CHECK_35 7u
 
 // A skeleton with things that older versions do not hold: a softness, physics, two mixes of a transform, and a skin
 // with a bone. It has a key of the red, green and blue of a `slot` too. The curve of `arm` has one shape for its two
@@ -147,7 +147,7 @@ typedef struct
 static void versions_checked(void)
 {
     static const CheckVersion s_versions[] = {
-        {0u, "new", {"\"spine\":\"4.2\"", "\"physics\":[", "\"softness\":5", "\"rgb\":["}, ""},
+        {0u, "new", {"\"spine\":\"4.3\"", "\"type\":\"physics\"", "\"softness\":5", "\"rgb\":["}, ""},
         {CHECK_41,
          "41",
          {"\"spine\":\"4.1\"", "\"softness\":5", "\"rgb\":[", "\"mixY\":0.25"},
@@ -206,8 +206,8 @@ static void slider_checked(void)
                                  "skin red slider glide\nend\n"
                                  "animation turn\ntime 0\nroot.rotate(deg 5)\nend\n"
                                  "animation drive\ntime 0\nglide.time(0.5)\nend\n";
-    cli_check((exported(s_slid, sizeof(s_slid) - 1u, 0u, "slid") == REDDO2D_UNKNOWN) && (s_line == 4u),
-              "the newest version refuses a slider at its line");
+    cli_check((exported(s_slid, sizeof(s_slid) - 1u, 0u, "slid") == REDDO2D_READ) && (s_notes[0] == '\0'),
+              "the newest version holds a slider at its line");
     answer_checked(exported(s_slid, sizeof(s_slid) - 1u, CHECK_41, "slid"), "slid");
     const int noted = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_notes, .other = CHECK_NOTE("4", "slider"),
                                  .cap = sizeof(s_notes));
@@ -224,8 +224,8 @@ static void maps_checked(void)
     static const char s_mapped[] = "skeleton mapped\nsize 8 8\nbone root\nbone root.lead\nbone root.follow\n"
                                    "transform dial bones root.follow target root.lead local true localTarget false "
                                    "clamp true rotate.x \"0 0 9 1\"\n";
-    cli_check((exported(s_mapped, sizeof(s_mapped) - 1u, 0u, "mapped") == REDDO2D_UNKNOWN) && (s_line == 6u),
-              "the newest version refuses a map at its line");
+    cli_check((exported(s_mapped, sizeof(s_mapped) - 1u, 0u, "mapped") == REDDO2D_READ) && (s_notes[0] == '\0'),
+              "the newest version holds a map at its line");
     answer_checked(exported(s_mapped, sizeof(s_mapped) - 1u, CHECK_41, "mapped"), "mapped");
     cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("6", "properties")), "a map gives its warning");
     cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("6", "clamp")), "the clamp gives its warning");
@@ -259,8 +259,8 @@ static void across_checked(void)
                                    "triangles 0 1 2\nvertices 0 0 4 0 4 4\nend\n"
                                    "attachment root.b.n linkedmesh parent m slot root.a path face width 8 height 4\n"
                                    "end\n";
-    cli_check((exported(s_across, sizeof(s_across) - 1u, 0u, "across") == REDDO2D_UNKNOWN) && (s_line == 12u),
-              "the newest version refuses a linked mesh whose mesh is in another `slot`");
+    cli_check((exported(s_across, sizeof(s_across) - 1u, 0u, "across") == REDDO2D_READ) && (s_notes[0] == '\0'),
+              "the newest version holds a linked mesh whose mesh is in another `slot`");
     answer_checked(exported(s_across, sizeof(s_across) - 1u, CHECK_41, "across"), "across");
     const unsigned long long size = file_read("across/across.json");
     cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("12", "slot")) && (size != 0ULL) &&
@@ -275,8 +275,8 @@ static void folder_checked(void)
     static const char s_hair[] =
         "skeleton folder\nsize 8 8\nbone root\nslot root.a\nslot root.b\nanimation go\ntime 0\n"
         "root.a.draworder(1)\ndraworder root.b root.a\nend\n";
-    cli_check((exported(s_hair, sizeof(s_hair) - 1u, 0u, "folder") == REDDO2D_UNKNOWN) && (s_line == 9u),
-              "the newest version refuses a key of a folder of the draw order");
+    cli_check((exported(s_hair, sizeof(s_hair) - 1u, 0u, "folder") == REDDO2D_READ) && (s_notes[0] == '\0'),
+              "the newest version holds a key of a folder of the draw order");
     answer_checked(exported(s_hair, sizeof(s_hair) - 1u, CHECK_41, "folder"), "folder");
     const unsigned long long size = file_read("folder/folder.json");
     cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("9", "folder")) && (size != 0ULL) &&

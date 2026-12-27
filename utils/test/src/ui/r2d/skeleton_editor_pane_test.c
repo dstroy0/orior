@@ -813,7 +813,8 @@ static void export_checked(Work *work, const WindowFrame *frame)
               "Defaults of the packer puts back its settings alone");
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PACK);
     cli_check(shown_read().exporter.warnings_count == 0u, "the newest version holds each thing of the skeleton");
-    // the version 3.8 stands three words after the newest one
+    // the version 3.8 stands four words after the newest one
+    (void)pressed(work, frame, export_row("Version"));
     (void)pressed(work, frame, export_row("Version"));
     (void)pressed(work, frame, export_row("Version"));
     (void)pressed(work, frame, export_row("Version"));

@@ -43,7 +43,7 @@ static const ExportRow s_rows[] = {
      .form = R2D_SKELETON_EXPORT_CHOICE,
      .formats = EXPORT_BIT(REDDO2D_FORMAT_JSON),
      .place = EXPORT_AT(version),
-     .words = {"4.2", "4.1", "4.0", "3.8", "3.7", "3.6", "3.5"}},
+     .words = {"4.3", "4.2", "4.1", "4.0", "3.8", "3.7", "3.6", "3.5"}},
     {.label = "Nonessential data", .line = "Output", .formats = EXPORT_DATA, .place = EXPORT_AT(nonessential)},
     {.label = "Animation clean up", .line = "Output", .formats = EXPORT_DATA, .place = EXPORT_AT(clean)},
     {.label = "Warnings", .line = "Output", .formats = EXPORT_DATA, .place = EXPORT_AT(warnings)},

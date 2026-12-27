@@ -11,6 +11,7 @@
 // The ruleset of the version gives each group of timelines, each timeline and each value of its keys (spine_rule.c). A
 // key holds the place of the rule of its timeline, and the rows after that rule are its values
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "draw_order.h"
 #include "spine_internal.h"
 
 // The degrees of a round, and the most rounds between two keys. Last is the part of a round that the runtimes of Spine
@@ -36,7 +37,8 @@ static const SpineTargets s_targets[] = {{"bone", SPINE_BONES, 0u},
                                          {"ik", SPINE_CONSTRAINTS, REDDO2D_CONSTRAINT_IK},
                                          {"transform", SPINE_CONSTRAINTS, REDDO2D_CONSTRAINT_TRANSFORM},
                                          {"path", SPINE_CONSTRAINTS, REDDO2D_CONSTRAINT_PATH},
-                                         {"physics", SPINE_CONSTRAINTS, REDDO2D_CONSTRAINT_PHYSICS}};
+                                         {"physics", SPINE_CONSTRAINTS, REDDO2D_CONSTRAINT_PHYSICS},
+                                         {"slider", SPINE_CONSTRAINTS, REDDO2D_CONSTRAINT_SLIDER}};
 
 // the rows of the values of the key `key`, after the rule of its timeline
 static SpineRules spine_key_rules(const SpineImport *import, const SpineKey *key)
@@ -98,6 +100,10 @@ static double spine_turn(double before, double angle)
 static unsigned int spine_keys_added(SpineImport *import, unsigned int array, const SpineKey *model)
 {
     const embed_bool wound = spine_wound(import, model);
+    // the seconds of an image of a sequence key are its third value
+    const embed_bool images = model->timeline == REDDO2D_TIMELINE_SEQUENCE;
+    const Reddo2dRule *const delayed = images ? spine_rule_found(spine_key_rules(import, model), "2") : NULL;
+    double delay = 0.0;
     double turn = 0.0;
     const unsigned int count = spine_count(import, array);
     unsigned int element = array + 1u;
@@ -119,6 +125,10 @@ static unsigned int spine_keys_added(SpineImport *import, unsigned int array, co
             turn = spine_turn(angle[0], next[0]);
         }
         key.turns[1] = turn;
+        answer = (answer == REDDO2D_READ)
+                     ? spine_number(import, spine_ruled_member(import, element, delayed), NULL, &delay)
+                     : answer;
+        key.delay = delay;
         answer = (answer == REDDO2D_READ) ? spine_key_added(import, &key) : answer;
         element = import->tokens[element].next;
     }
@@ -143,10 +153,9 @@ static SpineKey spine_timeline_found(const SpineImport *import, unsigned int rec
         }
         open = spine_same(rule->member, member);
         key.rule = open ? at : key.rule;
-        for (unsigned int timeline = 0u; open && (timeline <= REDDO2D_TIMELINE_EVENT); timeline += 1u)
+        for (unsigned int timeline = 0u; open && (timeline < REDDO2D_TIMELINES); timeline += 1u)
         {
-            const char *const verb =
-                EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = timeline);
+            const char *const verb = EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = timeline);
             key.timeline = spine_same(verb, rule->key) ? timeline : key.timeline;
         }
     }
@@ -204,15 +213,41 @@ static unsigned int spine_records_walked(SpineImport *import, unsigned int group
     return answer;
 }
 
-// The deform keys of the object `group` of skins, each an object of `slot` records, each an object of meshes. Where the
-// record `record` of the ruleset gives the deform no name, each mesh is a list of keys. Else each is an object of its
-// timelines, and a timeline other than the deform is REDDO2D_UNKNOWN. The answer is REDDO2D_READ, or a refusal
-static unsigned int spine_deforms_walked(SpineImport *import, unsigned int group, unsigned int record)
+// The keys of the attachment at the member `key`, with the other values of `model`. The record `record` of the ruleset
+// has the timelines of an attachment. Where it gives the deform no name, the attachment is a list of the keys of that
+// one. Else it is an object of its timelines. The answer is REDDO2D_READ, or a refusal
+static unsigned int spine_attachment_walked(SpineImport *import, unsigned int key, unsigned int record,
+                                            const SpineKey *model)
 {
     // the deform is the first timeline of its record
     const Reddo2dRule *const rule = &import->rules->rules[import->rules->records[record].first_rule];
-    const embed_bool timed = rule->member[0] != '\0';
-    SpineKey model = spine_timeline_found(import, record, rule->member);
+    const unsigned int timelines = key + 1u;
+    if (rule->member[0] == '\0')
+    {
+        return spine_keys_added(import, timelines, model);
+    }
+    unsigned int name = timelines + 1u;
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < spine_count(import, timelines)); at += 1u)
+    {
+        SpineKey own;
+        import->node = name;
+        answer = spine_timeline_named(import, name, record, &own);
+        own.data = model->data;
+        own.target = model->target;
+        own.skin = model->skin;
+        answer = (answer == REDDO2D_READ) ? spine_keys_added(import, name + 1u, &own) : answer;
+        name = import->tokens[name + 1u].next;
+    }
+    return answer;
+}
+
+// The keys of the object `group` of skins, each an object of `slot` records, each an object of attachments. The answer
+// is REDDO2D_READ, or a refusal
+static unsigned int spine_deforms_walked(SpineImport *import, unsigned int group, unsigned int record)
+{
+    const Reddo2dRule *const first = &import->rules->rules[import->rules->records[record].first_rule];
+    SpineKey model = spine_timeline_found(import, record, first->member);
     unsigned int skin = group + 1u;
     unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < spine_count(import, group)); at += 1u)
@@ -229,14 +264,10 @@ static unsigned int spine_deforms_walked(SpineImport *import, unsigned int group
             for (unsigned int mesh_at = 0u; (answer == REDDO2D_READ) && (mesh_at < spine_count(import, meshes));
                  mesh_at += 1u)
             {
-                const unsigned int deform = timed ? spine_ruled_member(import, mesh + 1u, rule) : (mesh + 1u);
-                import->node = mesh;
-                answer = (timed && (spine_count(import, mesh + 1u) != ((deform != 0u) ? 1u : 0u))) ? REDDO2D_UNKNOWN
-                                                                                                   : REDDO2D_READ;
                 model.data = mesh;
                 model.target = place;
                 model.skin = skin;
-                answer = (answer == REDDO2D_READ) ? spine_keys_added(import, deform, &model) : answer;
+                answer = spine_attachment_walked(import, mesh, record, &model);
                 mesh = import->tokens[mesh + 1u].next;
             }
             slot = import->tokens[meshes].next;
@@ -270,10 +301,39 @@ static unsigned int spine_orders_walked(SpineImport *import, unsigned int array,
         for (unsigned int offset_at = 0u; (answer == REDDO2D_READ) && (offset_at < count); offset_at += 1u)
         {
             key.data = offset;
-            answer = spine_record_named(import, spine_ruled_member(import, offset, target), NULL, SPINE_SLOTS,
-                                        &key.target);
+            answer =
+                spine_record_named(import, spine_ruled_member(import, offset, target), NULL, SPINE_SLOTS, &key.target);
             answer = (answer == REDDO2D_READ) ? spine_key_added(import, &key) : answer;
             offset = import->tokens[offset].next;
+        }
+        element = import->tokens[element].next;
+    }
+    return answer;
+}
+
+// The keys of the folders of the draw order of the array `array`, by the record `record` of the ruleset. Each element
+// is a folder, with its slots and its keys. The answer is REDDO2D_READ, or a refusal
+static unsigned int spine_folders_walked(SpineImport *import, unsigned int array, unsigned int record)
+{
+    const Reddo2dRule *const rule = &import->rules->rules[import->rules->records[record].first_rule];
+    const unsigned int folder = spine_ruled(import, "folder", NULL);
+    const SpineRules rules = spine_record_rules(import, folder);
+    SpineKey key = spine_timeline_found(import, record, rule->member);
+    unsigned int element = array + 1u;
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < spine_count(import, array)); at += 1u)
+    {
+        const unsigned int keys = spine_record_member(import, element, folder);
+        key.data = spine_key_member(import, element, rules, "slots");
+        unsigned int each = keys + 1u;
+        // a folder with no `slot` moves nothing, and the format has no key for it
+        for (unsigned int key_at = 0u;
+             (answer == REDDO2D_READ) && (spine_count(import, key.data) != 0u) && (key_at < spine_count(import, keys));
+             key_at += 1u)
+        {
+            key.node = each;
+            answer = spine_key_added(import, &key);
+            each = import->tokens[each].next;
         }
         element = import->tokens[element].next;
     }
@@ -292,6 +352,10 @@ static unsigned int spine_group_walked(SpineImport *import, unsigned int group, 
     if (spine_same(type, "draworder"))
     {
         return spine_orders_walked(import, group, record);
+    }
+    if (spine_same(type, "folder"))
+    {
+        return spine_folders_walked(import, group, record);
     }
     if (spine_same(type, "event"))
     {
@@ -538,22 +602,59 @@ static unsigned int spine_curve_put(SpineImport *import, const SpineKey *key)
     return answer;
 }
 
-// The words of the deform key `key` in its brackets: its mesh, its skin and its offset. The answer is REDDO2D_READ, or
-// a refusal
-static unsigned int spine_deform_put(SpineImport *import, const SpineKey *key)
+// The words of the key `key` of an attachment that a sequence key and a deform key share: the attachment and its skin.
+// The answer is REDDO2D_READ, or a refusal
+static unsigned int spine_attached_put(SpineImport *import, const SpineKey *key)
 {
     char text[REDDO2D_CHAIN_BYTES];
-    double offset = 0.0;
     unsigned int answer = spine_text(import, key->data, NULL, SPINE_NAME, text, REDDO2D_CHAIN_BYTES);
     spine_word_put(import->out, text);
-    answer = (answer == REDDO2D_READ) ? spine_text(import, key->skin, NULL, SPINE_NAME, text, REDDO2D_CHAIN_BYTES)
-                                      : answer;
+    answer =
+        (answer == REDDO2D_READ) ? spine_text(import, key->skin, NULL, SPINE_NAME, text, REDDO2D_CHAIN_BYTES) : answer;
     // a key with no skin takes the skin `default`
     if (!spine_same(text, "default"))
     {
         mmgr_line_put(import->out, " skin");
         spine_word_put(import->out, text);
     }
+    return answer;
+}
+
+// The words of the sequence key `key` in its brackets, after its attachment. They are its mode, the place of its image
+// and the seconds of each image. The answer is REDDO2D_READ, or a refusal
+static unsigned int spine_sequence_put(SpineImport *import, const SpineKey *key)
+{
+    const SpineRules rules = spine_key_rules(import, key);
+    const Reddo2dRule *const mode = spine_rule_found(rules, "0");
+    char text[REDDO2D_CHAIN_BYTES];
+    double index = 0.0;
+    unsigned int answer = spine_attached_put(import, key);
+    answer = (answer == REDDO2D_READ) ? spine_text(import, spine_ruled_member(import, key->node, mode), NULL,
+                                                   SPINE_NAME, text, REDDO2D_CHAIN_BYTES)
+                                      : answer;
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    spine_word_put(import->out, ((text[0] == '\0') && (mode != NULL)) ? mode->fallback_word : text);
+    answer = spine_number(import, spine_key_member(import, key->node, rules, "1"), NULL, &index);
+    if ((index != 0.0) || (key->delay != 0.0))
+    {
+        spine_number_put(import->out, index);
+    }
+    if (key->delay != 0.0)
+    {
+        spine_number_put(import->out, key->delay);
+    }
+    return answer;
+}
+
+// The words of the deform key `key` in its brackets, after its attachment: its offset. The answer is REDDO2D_READ, or a
+// refusal
+static unsigned int spine_deform_put(SpineImport *import, const SpineKey *key)
+{
+    double offset = 0.0;
+    unsigned int answer = spine_attached_put(import, key);
     const unsigned int found = spine_key_member(import, key->node, spine_key_rules(import, key), "0");
     answer = (answer == REDDO2D_READ) ? spine_number(import, found, NULL, &offset) : answer;
     mmgr_line_put(import->out, (offset != 0.0) ? " offset" : "");
@@ -572,6 +673,10 @@ static unsigned int spine_words_put(SpineImport *import, const SpineKey *key)
     if (key->timeline == REDDO2D_TIMELINE_DEFORM)
     {
         return spine_deform_put(import, key);
+    }
+    if (key->timeline == REDDO2D_TIMELINE_SEQUENCE)
+    {
+        return spine_sequence_put(import, key);
     }
     if (key->timeline == REDDO2D_TIMELINE_DRAWORDER)
     {
@@ -628,10 +733,70 @@ static unsigned int spine_offsets_put(SpineImport *import, const SpineKey *key)
     }
     // the offset is whole and from 0 to REDDO2D_FILE_BYTES where the answer is REDDO2D_READ
     const unsigned int flip = ((((unsigned int)offset) & 1u) == 0u) ? 1u : 0u;
-    return (answer == REDDO2D_READ)
-               ? spine_list_put(import, "vertices", vertices, 0u, spine_count(import, vertices), flip,
-                                (list != NULL) ? list->scale : 1.0)
-               : answer;
+    return (answer == REDDO2D_READ) ? spine_list_put(import, "vertices", vertices, 0u, spine_count(import, vertices),
+                                                     flip, (list != NULL) ? list->scale : 1.0)
+                                    : answer;
+}
+
+// The key `key` of a folder of the draw order on a line of its own, as each `slot` of the folder in its order. Spine
+// gives the slots in the order of the setup pose, and the moves of some of them. The answer is REDDO2D_READ, a refusal
+// of a read, REDDO2D_TWICE for more slots than the skeleton has, or REDDO2D_NAME_UNKNOWN for a move of another `slot`
+static unsigned int spine_folder_put(SpineImport *import, const SpineKey *key)
+{
+    const Reddo2dRule *const offsets = &import->rules->rules[key->rule];
+    const SpineRules rules = spine_key_rules(import, key);
+    const unsigned int count = spine_count(import, key->data);
+    unsigned int slots[REDDO2D_SLOTS];
+    unsigned int order[REDDO2D_SLOTS];
+    long long places[REDDO2D_SLOTS];
+    unsigned int element = key->data + 1u;
+    unsigned int answer = (count > REDDO2D_SLOTS) ? REDDO2D_TWICE : REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < count); at += 1u)
+    {
+        answer = spine_record_named(import, element, NULL, SPINE_SLOTS, &slots[at]);
+        places[at] = DRAW_ORDER_UNMOVED;
+        element = import->tokens[element].next;
+    }
+    const unsigned int moves = spine_ruled_member(import, key->node, offsets);
+    element = moves + 1u;
+    for (unsigned int move = 0u; (answer == REDDO2D_READ) && (move < spine_count(import, moves)); move += 1u)
+    {
+        unsigned int slot = 0u;
+        double offset = 0.0;
+        answer =
+            spine_record_named(import, spine_key_member(import, element, rules, "target"), NULL, SPINE_SLOTS, &slot);
+        answer = (answer == REDDO2D_READ)
+                     ? spine_number(import, spine_key_member(import, element, rules, "0"), NULL, &offset)
+                     : answer;
+        unsigned int own = 0u;
+        while ((answer == REDDO2D_READ) && (own < count) && (slots[own] != slot))
+        {
+            own += 1u;
+        }
+        import->node = element;
+        answer = ((answer == REDDO2D_READ) && (own == count)) ? REDDO2D_NAME_UNKNOWN : answer;
+        // the bound comes first, and thus the cast holds the offset
+        answer = ((answer == REDDO2D_READ) && ((offset < -(double)REDDO2D_SLOTS) || (offset > (double)REDDO2D_SLOTS)))
+                     ? REDDO2D_RANGE
+                     : answer;
+        if (answer == REDDO2D_READ)
+        {
+            places[own] = (long long)own + (long long)offset;
+        }
+        element = import->tokens[element].next;
+    }
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    draw_order_made(places, count, order);
+    mmgr_line_put(import->out, "draworder");
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        spine_word_put(import->out, import->records[SPINE_SLOTS][slots[order[at]]].chain);
+    }
+    mmgr_line_ch(import->out, '\n');
+    return REDDO2D_READ;
 }
 
 // The key `key` on a line of its own. The answer is REDDO2D_READ, or a refusal
@@ -640,11 +805,15 @@ static unsigned int spine_key_put(SpineImport *import, const SpineKey *key)
     static const char *const s_event_own[] = {"target"};
     const SpineRules rules = spine_key_rules(import, key);
     import->node = key->node;
+    if (key->timeline == REDDO2D_TIMELINE_FOLDER)
+    {
+        return spine_folder_put(import, key);
+    }
     if (key->timeline == REDDO2D_TIMELINE_EVENT)
     {
         char name[REDDO2D_CHAIN_BYTES];
-        unsigned int answer = spine_text(import, spine_key_member(import, key->node, rules, "target"), NULL,
-                                         SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
+        unsigned int answer = spine_text(import, spine_key_member(import, key->node, rules, "target"), NULL, SPINE_NAME,
+                                         name, REDDO2D_CHAIN_BYTES);
         mmgr_line_put(import->out, "event");
         spine_word_put(import->out, name);
         answer = (answer == REDDO2D_READ)
@@ -654,7 +823,7 @@ static unsigned int spine_key_put(SpineImport *import, const SpineKey *key)
         return answer;
     }
     const unsigned int table = (key->timeline < REDDO2D_TIMELINE_ATTACHMENT) ? SPINE_BONES
-                               : ((key->timeline >= REDDO2D_TIMELINE_MIX) && (key->timeline <= REDDO2D_TIMELINE_RESET))
+                               : ((key->timeline >= REDDO2D_TIMELINE_MIX) && (key->timeline <= REDDO2D_TIMELINE_TIME))
                                    ? SPINE_CONSTRAINTS
                                    : SPINE_SLOTS;
     const SpineRecord *const record = &import->records[table][key->target];

@@ -79,8 +79,8 @@ static void version_checked(void)
     static const char s_old[] = "{\"class\":\"export-json\",\"version\":\"3.8.99\",\"warnings\":false}";
     static const char s_late[] = "{\"class\":\"export-json\",\"version\":\"4.9.01\"}";
     static const char s_before[] = "{\"class\":\"export-json\",\"version\":\"2.1.27\"}";
-    cli_check((settings_read(s_old, &s_settings) == REDDO2D_READ) && (s_settings.version == 3u) &&
-                  (s_settings.warnings == 0u) && (again() != 0) && (s_again.version == 3u),
+    cli_check((settings_read(s_old, &s_settings) == REDDO2D_READ) && (s_settings.version == 4u) &&
+                  (s_settings.warnings == 0u) && (again() != 0) && (s_again.version == 4u),
               "a version reads by its first two numbers, and is written back");
     cli_check((settings_read(s_late, &s_settings) == REDDO2D_READ) && (s_settings.version == 0u),
               "a version after the newest one is the newest one");

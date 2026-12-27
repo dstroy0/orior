@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// spine_binary_animation.c: the animations of the binary of Spine. A timeline is a list of keys, and a static table gives
-// the shape of the keys of each. A curve goes from a key to the next key. Up to version 3.8 the curve comes after its
-// key. From version 4.0 it comes after the values of the next key, and it has 4 numbers for each value of a key
+// spine_binary_animation.c: the animations of the binary of Spine. A timeline is a list of keys, and a static table
+// gives the shape of the keys of each. A curve goes from a key to the next key. Up to version 3.8 the curve comes after
+// its key. From version 4.0 it comes after the values of the next key, and it has 4 numbers for each value of a key
 #include "memoria_operor/memoria_operor.h"
 #include "spine_binary_internal.h"
 
@@ -14,9 +14,9 @@
 #define SPINE_CURVE_STEPPED 1u
 #define SPINE_CURVE_BEZIER 2u
 
-// The shapes of a key. A key holds numbers, a color with its dark color, or one byte as a part of 1. It can hold the name
-// of an attachment, the code of an inherit, or nothing but its time. The last shape is the key of an ik. A key of the
-// first three shapes and of the last has a curve
+// The shapes of a key. A key holds numbers, a color with its dark color, or one byte as a part of 1. It can hold the
+// name of an attachment, the code of an inherit, or nothing but its time. The last shape is the key of an ik. A key of
+// the first three shapes and of the last has a curve
 #define SPINE_KEY_NUMBERS 0u
 #define SPINE_KEY_COLOR 1u
 #define SPINE_KEY_PART 2u
@@ -26,8 +26,8 @@
 #define SPINE_KEY_IK 6u
 
 // A timeline. It holds its word in the JSON, NULL for a number that no timeline has. It holds the shape of its keys and
-// the count of the values of a key. Then come the members of the JSON that take the values. For a color they are the color and the dark
-// color, whose digits of hex are twice the count of the values
+// the count of the values of a key. Then come the members of the JSON that take the values. For a color they are the
+// color and the dark color, whose digits of hex are twice the count of the values
 typedef struct
 {
     const char *word;
@@ -40,41 +40,34 @@ static const SpineBinaryRow s_bones_early[] = {{"rotate", SPINE_KEY_NUMBERS, 1u,
                                                {"translate", SPINE_KEY_NUMBERS, 2u, {"x", "y"}},
                                                {"scale", SPINE_KEY_NUMBERS, 2u, {"x", "y"}},
                                                {"shear", SPINE_KEY_NUMBERS, 2u, {"x", "y"}}};
-static const SpineBinaryRow s_bones[] = {{"rotate", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                         {"translate", SPINE_KEY_NUMBERS, 2u, {"x", "y"}},
-                                         {"translatex", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                         {"translatey", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                         {"scale", SPINE_KEY_NUMBERS, 2u, {"x", "y"}},
-                                         {"scalex", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                         {"scaley", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                         {"shear", SPINE_KEY_NUMBERS, 2u, {"x", "y"}},
-                                         {"shearx", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                         {"sheary", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                         {"inherit", SPINE_KEY_INHERIT, 0u, {NULL}}};
+static const SpineBinaryRow s_bones[] = {
+    {"rotate", SPINE_KEY_NUMBERS, 1u, {"value"}},     {"translate", SPINE_KEY_NUMBERS, 2u, {"x", "y"}},
+    {"translatex", SPINE_KEY_NUMBERS, 1u, {"value"}}, {"translatey", SPINE_KEY_NUMBERS, 1u, {"value"}},
+    {"scale", SPINE_KEY_NUMBERS, 2u, {"x", "y"}},     {"scalex", SPINE_KEY_NUMBERS, 1u, {"value"}},
+    {"scaley", SPINE_KEY_NUMBERS, 1u, {"value"}},     {"shear", SPINE_KEY_NUMBERS, 2u, {"x", "y"}},
+    {"shearx", SPINE_KEY_NUMBERS, 1u, {"value"}},     {"sheary", SPINE_KEY_NUMBERS, 1u, {"value"}},
+    {"inherit", SPINE_KEY_INHERIT, 0u, {NULL}}};
 static const SpineBinaryRow s_slots_early[] = {{"attachment", SPINE_KEY_NAME, 0u, {NULL}},
                                                {"color", SPINE_KEY_COLOR, 4u, {"color"}},
                                                {"twoColor", SPINE_KEY_COLOR, 7u, {"light", "dark"}}};
-static const SpineBinaryRow s_slots[] = {{"attachment", SPINE_KEY_NAME, 0u, {NULL}},
-                                         {"rgba", SPINE_KEY_COLOR, 4u, {"color"}},
-                                         {"rgb", SPINE_KEY_COLOR, 3u, {"color"}},
-                                         {"rgba2", SPINE_KEY_COLOR, 7u, {"light", "dark"}},
-                                         {"rgb2", SPINE_KEY_COLOR, 6u, {"light", "dark"}},
-                                         {"alpha", SPINE_KEY_PART, 1u, {"value"}}};
+static const SpineBinaryRow s_slots[] = {
+    {"attachment", SPINE_KEY_NAME, 0u, {NULL}},       {"rgba", SPINE_KEY_COLOR, 4u, {"color"}},
+    {"rgb", SPINE_KEY_COLOR, 3u, {"color"}},          {"rgba2", SPINE_KEY_COLOR, 7u, {"light", "dark"}},
+    {"rgb2", SPINE_KEY_COLOR, 6u, {"light", "dark"}}, {"alpha", SPINE_KEY_PART, 1u, {"value"}}};
 static const SpineBinaryRow s_paths_early[] = {{"position", SPINE_KEY_NUMBERS, 1u, {"position"}},
                                                {"spacing", SPINE_KEY_NUMBERS, 1u, {"spacing"}},
                                                {"mix", SPINE_KEY_NUMBERS, 2u, {"rotateMix", "translateMix"}}};
 static const SpineBinaryRow s_paths[] = {{"position", SPINE_KEY_NUMBERS, 1u, {"value"}},
                                          {"spacing", SPINE_KEY_NUMBERS, 1u, {"value"}},
                                          {"mix", SPINE_KEY_NUMBERS, 3u, {"mixRotate", "mixX", "mixY"}}};
-static const SpineBinaryRow s_physics[] = {{"inertia", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                           {"strength", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                           {"damping", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                           {NULL, SPINE_KEY_TIME, 0u, {NULL}},
-                                           {"mass", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                           {"wind", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                           {"gravity", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                           {"mix", SPINE_KEY_NUMBERS, 1u, {"value"}},
-                                           {"reset", SPINE_KEY_TIME, 0u, {NULL}}};
+static const SpineBinaryRow s_physics[] = {
+    {"inertia", SPINE_KEY_NUMBERS, 1u, {"value"}}, {"strength", SPINE_KEY_NUMBERS, 1u, {"value"}},
+    {"damping", SPINE_KEY_NUMBERS, 1u, {"value"}}, {NULL, SPINE_KEY_TIME, 0u, {NULL}},
+    {"mass", SPINE_KEY_NUMBERS, 1u, {"value"}},    {"wind", SPINE_KEY_NUMBERS, 1u, {"value"}},
+    {"gravity", SPINE_KEY_NUMBERS, 1u, {"value"}}, {"mix", SPINE_KEY_NUMBERS, 1u, {"value"}},
+    {"reset", SPINE_KEY_TIME, 0u, {NULL}}};
+static const SpineBinaryRow s_sliders[] = {{"time", SPINE_KEY_NUMBERS, 1u, {"value"}},
+                                           {"mix", SPINE_KEY_NUMBERS, 1u, {"value"}}};
 
 // the keys of an ik, and of a transform up to version 3.8 and from version 4.0
 static const SpineBinaryRow s_ik = {"ik", SPINE_KEY_IK, 2u, {"mix", "softness"}};
@@ -159,8 +152,8 @@ static void binary_ik_read(SpineBinary *binary, SpineBinaryKey *key)
     key->positive = (flags & 8u) != 0u;
     key->compress = (flags & 16u) != 0u;
     key->stretch = (flags & 32u) != 0u;
-    key->curve = ((flags & 64u) != 0u) ? SPINE_CURVE_STEPPED
-                                       : (((flags & 128u) != 0u) ? SPINE_CURVE_BEZIER : SPINE_CURVE_NONE);
+    key->curve =
+        ((flags & 64u) != 0u) ? SPINE_CURVE_STEPPED : (((flags & 128u) != 0u) ? SPINE_CURVE_BEZIER : SPINE_CURVE_NONE);
 }
 
 // The next key of the shape of `row` into `key`
@@ -181,8 +174,7 @@ static void binary_key_read(SpineBinary *binary, const SpineBinaryRow *row, Spin
             key->values[at] = spine_binary_float(binary);
         }
         break;
-    case SPINE_KEY_COLOR:
-    {
+    case SPINE_KEY_COLOR: {
         const embed_bool dark = row->members[1] != NULL;
         key->colors[0] = binary_bytes(binary, row->count - (dark ? 3u : 0u));
         // up to version 3.8 a dark color takes 4 bytes, and its first byte is 0
@@ -215,8 +207,7 @@ static void binary_key_put(SpineBinary *binary, const SpineBinaryRow *row, const
     }
     switch (row->shape)
     {
-    case SPINE_KEY_COLOR:
-    {
+    case SPINE_KEY_COLOR: {
         const embed_bool dark = row->members[1] != NULL;
         const unsigned int digits = 2u * (row->count - (dark ? 3u : 0u));
         // a color always goes out, and so its other value is never its own
@@ -252,8 +243,8 @@ static void binary_key_put(SpineBinary *binary, const SpineBinaryRow *row, const
     }
 }
 
-// The curve of the type `type` of a key of `count` values. Version 3.8 gives the first number of a curve as `curve`, and
-// the other three as `c2`, `c3` and `c4`
+// The curve of the type `type` of a key of `count` values. Version 3.8 gives the first number of a curve as `curve`,
+// and the other three as `c2`, `c3` and `c4`
 static void binary_curve_put(SpineBinary *binary, unsigned int type, unsigned int count)
 {
     static const char *const s_parts[] = {"curve", "c2", "c3", "c4"};
@@ -315,8 +306,8 @@ static void binary_keys_put(SpineBinary *binary, const SpineBinaryRow *row, unsi
     }
 }
 
-// The timelines of the group `group`, each record of it with its timelines. From version 4.0 a timeline with curves gives
-// the count of its curves too. A physics constraint gives its place plus 1, and 0 is every one of them
+// The timelines of the group `group`, each record of it with its timelines. From version 4.0 a timeline with curves
+// gives the count of its curves too. A physics constraint gives its place plus 1, and 0 is every one of them
 static void binary_group_put(SpineBinary *binary, const SpineBinaryGroup *group)
 {
     const unsigned int records = spine_binary_count(binary);
@@ -405,8 +396,27 @@ static void binary_deforms_put(SpineBinary *binary, unsigned int count)
     }
 }
 
+// The `count` keys of a sequence. A key gives its mode in the 4 low bits of an int, the place of its image above them,
+// and the seconds of each image
+static void binary_sequences_put(SpineBinary *binary, unsigned int count)
+{
+    static const char *const s_modes[] = {"hold",        "once",        "loop",           "pingpong",
+                                          "onceReverse", "loopReverse", "pingpongReverse"};
+    spine_binary_refused(binary, count == 0u, REDDO2D_RANGE);
+    for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
+    {
+        spine_binary_opened(binary, NULL, '{');
+        spine_binary_float_put(binary, "time", 0.0);
+        const unsigned int joined = spine_binary_word(binary);
+        spine_binary_code_put(binary, "mode", s_modes, SPINE_ROWS(s_modes), joined & 0xfu);
+        spine_binary_number_put(binary, "index", (double)(joined >> 4u));
+        spine_binary_number_put(binary, "delay", spine_binary_float(binary));
+        spine_binary_closed(binary, '}');
+    }
+}
+
 // The timelines of the attachments of each skin. Up to version 4.0 each is a deform. From version 4.1 each gives its
-// type, and the images of a sequence are REDDO2D_UNKNOWN
+// type, a deform or a sequence
 static void binary_attachments_put(SpineBinary *binary)
 {
     const embed_bool typed = binary->version >= SPINE_VERSION(4u, 1u);
@@ -425,17 +435,26 @@ static void binary_attachments_put(SpineBinary *binary)
             for (unsigned int mesh = 0u; (binary->answer == REDDO2D_READ) && (mesh < meshes); mesh += 1u)
             {
                 spine_binary_opened_at(binary, spine_binary_reference(binary), typed ? '{' : '[');
-                spine_binary_refused(binary, typed && (spine_binary_byte(binary) != 0u), REDDO2D_UNKNOWN);
+                const unsigned int type = typed ? spine_binary_byte(binary) : 0u;
+                const embed_bool images = type == 1u;
+                spine_binary_refused(binary, type > 1u, REDDO2D_UNKNOWN);
                 const unsigned int keys = spine_binary_count(binary);
-                if (binary_late(binary))
+                if (binary_late(binary) && !images)
                 {
                     (void)spine_binary_count(binary);
                 }
                 if (typed)
                 {
-                    spine_binary_opened(binary, "deform", '[');
+                    spine_binary_opened(binary, images ? "sequence" : "deform", '[');
                 }
-                binary_deforms_put(binary, keys);
+                if (images)
+                {
+                    binary_sequences_put(binary, keys);
+                }
+                else
+                {
+                    binary_deforms_put(binary, keys);
+                }
                 spine_binary_closed(binary, ']');
                 if (typed)
                 {
@@ -476,6 +495,61 @@ static void binary_orders_put(SpineBinary *binary)
     spine_binary_closed(binary, ']');
 }
 
+// The next `count` keys of a folder of the draw order. `slots` is the names of its `slots_count` slots, and a key moves
+// a `slot` by its place among them
+static void binary_folder_keys_put(SpineBinary *binary, const unsigned int *slots, unsigned int slots_count,
+                                   unsigned int count)
+{
+    spine_binary_opened(binary, "keys", '[');
+    for (unsigned int key = 0u; (binary->answer == REDDO2D_READ) && (key < count); key += 1u)
+    {
+        spine_binary_opened(binary, NULL, '{');
+        spine_binary_float_put(binary, "time", 0.0);
+        const unsigned int moved = spine_binary_count(binary);
+        spine_binary_opened(binary, "offsets", '[');
+        for (unsigned int move = 0u; (binary->answer == REDDO2D_READ) && (move < moved); move += 1u)
+        {
+            const unsigned int place = spine_binary_count(binary);
+            spine_binary_refused(binary, place >= slots_count, REDDO2D_RANGE);
+            spine_binary_opened(binary, NULL, '{');
+            spine_binary_text_put(binary, "slot", (binary->answer == REDDO2D_READ) ? slots[place] : 0u);
+            // the bits of the unsigned int are the bits of the int of two's complement that the file holds
+            const embed_i32 offset = (embed_i32)spine_binary_count(binary);
+            spine_binary_number_put(binary, "offset", (double)offset);
+            spine_binary_closed(binary, '}');
+        }
+        spine_binary_closed(binary, ']');
+        spine_binary_closed(binary, '}');
+    }
+    spine_binary_closed(binary, ']');
+}
+
+// The folders of the draw order, each with its slots and its keys
+static void binary_folders_put(SpineBinary *binary)
+{
+    const unsigned int folders = spine_binary_count(binary);
+    spine_binary_opened(binary, "drawOrderFolder", '[');
+    for (unsigned int folder = 0u; (binary->answer == REDDO2D_READ) && (folder < folders); folder += 1u)
+    {
+        unsigned int slots[REDDO2D_SLOTS] = {0u};
+        const unsigned int count = spine_binary_count(binary);
+        spine_binary_refused(binary, count > REDDO2D_SLOTS, REDDO2D_RANGE);
+        spine_binary_opened(binary, NULL, '{');
+        spine_binary_opened(binary, "slots", '[');
+        for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
+        {
+            const unsigned int slot = spine_binary_count(binary);
+            slots[at] = spine_binary_found(binary, SPINE_LIST_SLOTS, slot);
+            spine_binary_text_put(binary, NULL, slots[at]);
+        }
+        spine_binary_closed(binary, ']');
+        const unsigned int keys = spine_binary_count(binary);
+        binary_folder_keys_put(binary, slots, count, keys);
+        spine_binary_closed(binary, '}');
+    }
+    spine_binary_closed(binary, ']');
+}
+
 // The keys of the events. Up to version 4.1 a truth gives whether a key has a text, and from version 4.2 a text of the
 // count 0 is no text. A key of an event with an audio gives its volume and its balance
 static void binary_events_put(SpineBinary *binary)
@@ -506,8 +580,7 @@ static void binary_events_put(SpineBinary *binary)
     spine_binary_closed(binary, ']');
 }
 
-// The timelines of one animation, in the order of the file. The keys of a slider and the draw order of a folder are
-// REDDO2D_UNKNOWN, as the format does not hold them
+// The timelines of one animation, in the order of the file
 static void binary_animation_put(SpineBinary *binary)
 {
     const embed_bool late = binary_late(binary);
@@ -523,6 +596,7 @@ static void binary_animation_put(SpineBinary *binary)
                                     late ? SPINE_ROWS(s_paths) : SPINE_ROWS(s_paths_early)};
     const SpineBinaryGroup physics = {"physics", shared ? SPINE_LIST_CONSTRAINTS : SPINE_LIST_PHYSICS, s_physics,
                                       SPINE_ROWS(s_physics)};
+    const SpineBinaryGroup sliders = {"slider", SPINE_LIST_CONSTRAINTS, s_sliders, SPINE_ROWS(s_sliders)};
     if (late)
     {
         // the count of the timelines, which the groups give again
@@ -540,13 +614,13 @@ static void binary_animation_put(SpineBinary *binary)
     }
     if (shared)
     {
-        spine_binary_refused(binary, spine_binary_count(binary) != 0u, REDDO2D_UNKNOWN);
+        binary_group_put(binary, &sliders);
     }
     binary_attachments_put(binary);
     binary_orders_put(binary);
     if (shared)
     {
-        spine_binary_refused(binary, spine_binary_count(binary) != 0u, REDDO2D_UNKNOWN);
+        binary_folders_put(binary);
     }
     binary_events_put(binary);
     if (shared && binary->extra)
@@ -559,12 +633,23 @@ static void binary_animation_put(SpineBinary *binary)
 void spine_binary_animations_put(SpineBinary *binary)
 {
     const unsigned int count = spine_binary_count(binary);
+    spine_binary_grown(binary, SPINE_LIST_ANIMATIONS, count);
     spine_binary_opened(binary, "animations", '{');
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
-        spine_binary_opened_at(binary, spine_binary_text(binary), '{');
+        const unsigned int name = spine_binary_text(binary);
+        spine_binary_listed(binary, SPINE_LIST_ANIMATIONS, at, name);
+        spine_binary_opened_at(binary, name, '{');
         binary_animation_put(binary);
         spine_binary_closed(binary, '}');
     }
     spine_binary_closed(binary, '}');
+    // the animation of each slider, in the order of the constraints
+    spine_binary_grown(binary, SPINE_LIST_DRIVEN, binary->sliders);
+    for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < binary->sliders); at += 1u)
+    {
+        const unsigned int animation = spine_binary_count(binary);
+        spine_binary_listed(binary, SPINE_LIST_DRIVEN, at,
+                            spine_binary_found(binary, SPINE_LIST_ANIMATIONS, animation));
+    }
 }

@@ -10,6 +10,7 @@
 // A version before 4.0 has one curve for each key, as parts of the step. A key whose values move by one such curve
 // keeps it. A key whose values have curves that differ has none in such a version
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "draw_order.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_write_internal.h"
 
@@ -126,16 +127,6 @@ static int spine_sorted_order(const void *left, const void *right)
     return (order != 0) ? order : spine_order(one->place, other->place);
 }
 
-// The terminated `name` under the key `key`
-static SpineWriteText spine_key_named(const char *key, const char *name)
-{
-    // a name is below REDDO2D_CHAIN_BYTES bytes
-    return (SpineWriteText){
-        .key = key,
-        .text = name,
-        .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES)};
-}
-
 // the rows of the record `key` of the ruleset that `source` has. A key has its time there
 static void spine_key_rows_put(SpineWrite *write, const SpineSource *source)
 {
@@ -219,7 +210,7 @@ static void spine_shares_put(SpineWrite *write, unsigned int record, unsigned in
                                  .key = "1") != REDDO2D_NONE;
     if (apart)
     {
-        const SpineWriteText name = spine_key_named("", member);
+        const SpineWriteText name = spine_write_named("", member);
         const SpineSource source = {.value = shares, .given = (1u << SPINE_CURVE_NUMBERS) - 1u};
         spine_write_member(write, name.text, name.length);
         spine_write_number(write, shares[0]);
@@ -283,8 +274,8 @@ static void spine_curve_put(SpineWrite *write, const Reddo2dKey *key, const Redd
     const char *const member = write->rules->rules[rule].member;
     if (curve == REDDO2D_CURVE_STEPPED)
     {
-        const SpineWriteText name = spine_key_named("", member);
-        const SpineWriteText stepped = spine_key_named("", skeleton_words()[SKELETON_WORDS_CURVE].words[curve]);
+        const SpineWriteText name = spine_write_named("", member);
+        const SpineWriteText stepped = spine_write_named("", skeleton_words()[SKELETON_WORDS_CURVE].words[curve]);
         spine_write_member(write, name.text, name.length);
         spine_write_string(write, stepped.text, stepped.length);
         return;
@@ -329,15 +320,15 @@ static SpineSource spine_key_source(const SpineWrite *write, const Reddo2dKey *k
     switch (key->timeline)
     {
     case REDDO2D_TIMELINE_ATTACHMENT:
-        source.texts[0] = spine_key_named("0", key->name);
+        source.texts[0] = spine_write_named("0", key->name);
         break;
     case REDDO2D_TIMELINE_INHERIT:
         // the read of the skeleton gives each code from its table
         source.texts[0] =
-            spine_key_named("0", skeleton_words()[SKELETON_WORDS_INHERIT].words[(unsigned int)key->value[0]]);
+            spine_write_named("0", skeleton_words()[SKELETON_WORDS_INHERIT].words[(unsigned int)key->value[0]]);
         break;
     case REDDO2D_TIMELINE_SEQUENCE:
-        source.texts[0] = spine_key_named(
+        source.texts[0] = spine_write_named(
             "0", skeleton_words()[SKELETON_WORDS_SEQUENCE].words[(unsigned int)key->value[REDDO2D_SEQUENCE_MODE]]);
         break;
     case REDDO2D_TIMELINE_DEFORM:
@@ -351,7 +342,7 @@ static SpineSource spine_key_source(const SpineWrite *write, const Reddo2dKey *k
     case REDDO2D_TIMELINE_EVENT:
         source.keys = skeleton_record_keys(REDDO2D_SKELETON_EVENT, 0u, &source.keys_count);
         source.given = key->given;
-        source.texts[0] = spine_key_named("target", skeleton->events[REDDO2D_SKELETON_INDEX(key->target)].name);
+        source.texts[0] = spine_write_named("target", skeleton->events[REDDO2D_SKELETON_INDEX(key->target)].name);
         source.texts[1] =
             (SpineWriteText){.key = "string", .text = skeleton->strings + key->text[0], .length = key->text[1]};
         break;
@@ -499,7 +490,9 @@ static void spine_attached_put(SpineWrite *write, SpineRun run)
     spine_write_closed(write, '}');
 }
 
-// The keys of the draw order. The keys of one time are one key of Spine, with a place for each `slot` that moves
+// The keys of the draw order. The keys of one time are one key of Spine, with a place for each `slot` that has a key. A
+// `slot` with a move of 0 stays where it is, and one with no key can move. A time whose moves are all 0 has the order
+// of the setup pose, and Spine gives it no place
 static void spine_orders_put(SpineWrite *write, SpineRun run)
 {
     unsigned int rows = 0u;
@@ -511,31 +504,34 @@ static void spine_orders_put(SpineWrite *write, SpineRun run)
     for (unsigned int at = 0u; at < run.count;)
     {
         const double time = run.keys[at].key->time;
-        int open = 0;
+        unsigned int end = at;
+        int moved = 0;
+        for (; (end < run.count) && (run.keys[end].key->time == time); end += 1u)
+        {
+            moved = moved || (run.keys[end].key->value[0] != 0.0);
+        }
         spine_write_opened(write, NULL, '{');
         spine_time_put(write, time);
-        for (; (at < run.count) && (run.keys[at].key->time == time); at += 1u)
+        if (moved)
+        {
+            spine_write_opened(write, write->rules->rules[timeline].member, '[');
+        }
+        for (; at < end; at += 1u)
         {
             const Reddo2dKey *const key = run.keys[at].key;
-            // a `slot` that moves by 0 stands where it is, and Spine gives it no place
-            if (key->value[0] == 0.0)
+            if (!moved)
             {
                 continue;
-            }
-            if (!open)
-            {
-                spine_write_opened(write, write->rules->rules[timeline].member, '[');
-                open = 1;
             }
             const SpineSource source = {
                 .value = key->value,
                 .given = 0xffffffffu,
-                .texts = {spine_key_named("target", write->slots[REDDO2D_SKELETON_INDEX(key->target)].name)}};
+                .texts = {spine_write_named("target", write->slots[REDDO2D_SKELETON_INDEX(key->target)].name)}};
             spine_write_opened(write, NULL, '{');
             spine_write_rows(write, timeline + 1u, rows, &source);
             spine_write_closed(write, '}');
         }
-        if (open)
+        if (moved)
         {
             spine_write_closed(write, ']');
         }
@@ -543,10 +539,115 @@ static void spine_orders_put(SpineWrite *write, SpineRun run)
     }
 }
 
+// The count of the keys at the start of `run` that are of the folder of its first key
+static unsigned int spine_folder_shared(SpineRun run)
+{
+    unsigned int count = 1u;
+    while ((count < run.count) && (draw_order_folder_order(run.keys[0].key, run.keys[count].key) == 0))
+    {
+        count += 1u;
+    }
+    return count;
+}
+
+// The key `key` of a folder of the draw order, with a place for each `slot` that moves among the `count` slots of the
+// folder. `slots` has them in the order of the setup pose. `timeline` and `rows` are the rows of the key
+static void spine_folder_key_put(SpineWrite *write, const Reddo2dKey *key, const unsigned int *slots,
+                                 unsigned int count, unsigned int timeline, unsigned int rows)
+{
+    unsigned int order[REDDO2D_SLOTS];
+    long long places[REDDO2D_SLOTS];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        // a `slot` of the key is one byte of its name, and the folder has each of them
+        const unsigned int slot = (unsigned char)key->name[at];
+        order[at] = 0u;
+        for (unsigned int own = 0u; own < count; own += 1u)
+        {
+            order[at] = (slots[own] == slot) ? own : order[at];
+        }
+    }
+    const unsigned int moves = draw_order_moves(order, count, places);
+    spine_write_opened(write, NULL, '{');
+    spine_time_put(write, key->time);
+    if (moves != 0u)
+    {
+        spine_write_opened(write, write->rules->rules[timeline].member, '[');
+    }
+    for (unsigned int own = 0u; own < count; own += 1u)
+    {
+        if (places[own] == DRAW_ORDER_UNMOVED)
+        {
+            continue;
+        }
+        const double offset = (double)(places[own] - (long long)own);
+        const SpineSource source = {.value = &offset,
+                                    .given = 0xffffffffu,
+                                    .texts = {spine_write_named("target", write->slots[slots[own]].name)}};
+        spine_write_opened(write, NULL, '{');
+        spine_write_rows(write, timeline + 1u, rows, &source);
+        spine_write_closed(write, '}');
+    }
+    if (moves != 0u)
+    {
+        spine_write_closed(write, ']');
+    }
+    spine_write_closed(write, '}');
+}
+
+// The keys of the folders of the draw order. Each folder has its slots in the order of the setup pose, and its keys
+static void spine_folders_put(SpineWrite *write, SpineRun run)
+{
+    unsigned int rows = 0u;
+    const unsigned int timeline = spine_timeline_found(write, SPINE_GROUP_FOLDERS, run.keys[0].key, &rows);
+    const unsigned int record = spine_write_record(write, "folder", NULL, NULL);
+    if ((timeline == REDDO2D_NONE) || (record == REDDO2D_NONE))
+    {
+        return;
+    }
+    const Reddo2dRuleRecord *const folder = &write->rules->records[record];
+    for (unsigned int at = 0u; (write->answer == REDDO2D_READ) && (at < run.count);)
+    {
+        const SpineRun rest = {run.keys + at, run.count - at};
+        const unsigned int shared = spine_folder_shared(rest);
+        const Reddo2dKey *const first = rest.keys[0].key;
+        unsigned char inside[REDDO2D_SLOTS] = {0u};
+        unsigned int slots[REDDO2D_SLOTS];
+        unsigned int count = 0u;
+        for (unsigned int slot = 0u; slot < (unsigned int)first->value[REDDO2D_FOLDER_COUNT]; slot += 1u)
+        {
+            inside[(unsigned char)first->name[slot]] = 1u;
+        }
+        spine_write_opened(write, NULL, '{');
+        // the slots are the first row of the record
+        spine_write_opened(write, write->rules->rules[folder->first_rule].member, '[');
+        for (unsigned int slot = 0u; slot < write->skeleton->count.slots; slot += 1u)
+        {
+            if (inside[slot] != 0u)
+            {
+                const char *const name = write->slots[slot].name;
+                spine_write_member(write, NULL, 0u);
+                spine_write_string(write, name, spine_write_length(name));
+                slots[count] = slot;
+                count += 1u;
+            }
+        }
+        spine_write_closed(write, ']');
+        spine_write_opened(write, folder->at, '[');
+        for (unsigned int key = 0u; key < shared; key += 1u)
+        {
+            spine_folder_key_put(write, rest.keys[key].key, slots, count, timeline, rows);
+        }
+        spine_write_closed(write, ']');
+        spine_write_closed(write, '}');
+        at += shared;
+    }
+}
+
 // The keys of the run `run`, all of the group `group`, as the member of the group
 static void spine_group_put(SpineWrite *write, unsigned int group, SpineRun run)
 {
-    const int listed = (group == SPINE_GROUP_ORDER) || (group == SPINE_GROUP_EVENTS);
+    const int listed = (group == SPINE_GROUP_ORDER) || (group == SPINE_GROUP_EVENTS) || (group == SPINE_GROUP_FOLDERS);
     // a loss of the whole group stands at its first key
     write->line = run.keys[0].key->line;
     const unsigned int record = spine_write_record(write, "timelines", NULL, s_groups[group]);
@@ -558,6 +659,10 @@ static void spine_group_put(SpineWrite *write, unsigned int group, SpineRun run)
     if (group == SPINE_GROUP_ORDER)
     {
         spine_orders_put(write, run);
+    }
+    else if (group == SPINE_GROUP_FOLDERS)
+    {
+        spine_folders_put(write, run);
     }
     else if (group == SPINE_GROUP_EVENTS)
     {

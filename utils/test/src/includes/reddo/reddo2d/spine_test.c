@@ -49,7 +49,17 @@ static const CheckSample s_samples[] = {
     {"raptor", "raptor-pro.json", "raptor.atlas", "raptor.png", "raptor"},
     {"owl", "owl-pro.json", "owl.atlas", "owl.png", "owl"},
     {"mix-and-match", "mix-and-match-pro.json", "mix-and-match.atlas", "mix-and-match.png", "mix-and-match"},
-    {"stretchyman", "stretchyman-pro.json", "stretchyman.atlas", "stretchyman.png", "stretchyman"}};
+    {"stretchyman", "stretchyman-pro.json", "stretchyman.atlas", "stretchyman.png", "stretchyman"},
+    {"4.3/spineboy", "spineboy-pro.json", "spineboy.atlas", "spineboy.png", "spineboy43"},
+    {"4.3/alien", "alien-pro.json", "alien.atlas", "alien.png", "alien43"},
+    {"4.3/cloud-pot", "cloud-pot.json", "cloud-pot.atlas", "cloud-pot.png", "cloud-pot43"},
+    {"4.3/coin", "coin-pro.json", "coin.atlas", "coin.png", "coin43"},
+    {"4.3/goblins", "goblins-pro.json", "goblins.atlas", "goblins.png", "goblins43"},
+    {"4.3/mix-and-match", "mix-and-match-pro.json", "mix-and-match.atlas", "mix-and-match.png", "mix-and-match43"},
+    {"4.3/owl", "owl-pro.json", "owl.atlas", "owl.png", "owl43"},
+    {"4.3/raptor", "raptor-pro.json", "raptor.atlas", "raptor.png", "raptor43"},
+    {"4.3/stretchyman", "stretchyman-pro.json", "stretchyman.atlas", "stretchyman.png", "stretchyman43"},
+    {"4.3/vine", "vine-pro.json", "vine.atlas", "vine.png", "vine43"}};
 
 // A skeleton of the shape of version 3.8. It has skins in a list and a curve as parts of the step. It has a `slot` with
 // the name of a child bone of its bone
@@ -812,19 +822,19 @@ static void refusals_checked(void)
               "two bones of one name are a refusal");
     cli_check(fixture_imported("{\"skeleton\":{\"spine\":\"4.2.11\"},\"bones\":[{\"name\":\"root\"}],"
                                "\"slots\":[{\"name\":\"a\",\"bone\":\"root\"}],\"skins\":[{\"name\":\"default\","
-                               "\"attachments\":{\"a\":{\"r\":{\"sequence\":{\"count\":2}}}}}]}",
-                               "sequence", &line) == REDDO2D_UNKNOWN,
-              "a sequence of images, which the format does not hold, is a refusal");
+                               "\"attachments\":{\"a\":{\"r\":{\"sequence\":{\"count\":-2}}}}}]}",
+                               "sequence", &line) == REDDO2D_RANGE,
+              "a sequence of images with a count below 0 is a refusal");
     cli_check(fixture_imported("{\"skeleton\":{\"spine\":\"4.3.01\"},\"bones\":[{\"name\":\"root\"}],"
-                               "\"constraints\":[{\"type\":\"slider\",\"name\":\"s\"}]}",
+                               "\"constraints\":[{\"type\":\"spring\",\"name\":\"s\"}]}",
                                "slider", &line) == REDDO2D_UNKNOWN,
-              "a slider, which the format does not hold, is a refusal");
+              "a constraint of a type that the format does not hold is a refusal");
     cli_check(fixture_imported("{\"skeleton\":{\"spine\":\"4.3.01\"},\"bones\":[{\"name\":\"root\"},"
                                "{\"name\":\"a\",\"parent\":\"root\"}],\"constraints\":[{\"type\":\"transform\","
                                "\"name\":\"t\",\"bones\":[\"a\"],\"source\":\"root\","
-                               "\"properties\":{\"rotate\":{\"to\":{\"x\":{}}}}}]}",
+                               "\"properties\":{\"rotate\":{\"to\":{\"z\":{}}}}}]}",
                                "cross", &line) == REDDO2D_UNKNOWN,
-              "a transform that maps one property onto another is a refusal");
+              "a transform that maps a property onto none that the format holds is a refusal");
 }
 
 // The image of an attachment of Spine goes into the text as the part of its file

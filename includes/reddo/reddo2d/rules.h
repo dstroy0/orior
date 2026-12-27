@@ -17,7 +17,7 @@
 // - `skip <member>` for a member that changes nothing, and `refuse <member>` for one that reddo2d does not hold.
 //
 // A format with a binary has its bytes in records of the name `bytes`, and `at` is then the name of the record whose
-// bytes they are. The statements of such a record are these, and the ruleset of Spine 4.2 gives what each word means:
+// bytes they are. The statements of such a record are these, and the ruleset of Spine 4.3 gives what each word means:
 // - `field <member> <form>` with `when <bits>`, `with <member>`, `in <record>`, `default <value>`, `first false`,
 //   `apart true`, `vertices <number>`, `hull <number>`, `more <number>` and `part <number>`.
 // - `flag <member> <bits> <test>`, `code <word> <number>` and `keys <member> <number>`.
@@ -82,6 +82,13 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 #define REDDO2D_FIELD_STRINGS 27u
 #define REDDO2D_FIELD_TIMELINES 28u
 #define REDDO2D_FIELD_NONESSENTIAL 29u
+#define REDDO2D_FIELD_TYPED 30u
+#define REDDO2D_FIELD_GATHERED 31u
+#define REDDO2D_FIELD_MAPS 32u
+#define REDDO2D_FIELD_SCALED 33u
+#define REDDO2D_FIELD_SKINNED 34u
+#define REDDO2D_FIELD_OWN 35u
+#define REDDO2D_FIELD_FOLLOWERS 36u
 
 // the tests of a flag, which are the kinds of its rule, in the order of their words
 #define REDDO2D_TEST_TRUE 0u
@@ -92,6 +99,8 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 #define REDDO2D_TEST_CODE 5u
 #define REDDO2D_TEST_STEPPED 6u
 #define REDDO2D_TEST_BEZIER 7u
+#define REDDO2D_TEST_FALSE 8u
+#define REDDO2D_TEST_SIZE 9u
 
 // the forms of a curve, which are the kinds of its rule
 #define REDDO2D_RULE_ABSOLUTE 0u

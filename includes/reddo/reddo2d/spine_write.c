@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // spine_write.c: the walk of a skeleton for its export to Spine. It gives each bone and each `slot` its name first.
-// Then it writes the head, the bones, the `slot` records, the constraints of each kind, the skins and the events. Each
-// record of the skeleton becomes a source, and the rows of the ruleset take its values (spine_write_row.c). The
-// animations come last (spine_write_animation.c)
+// Then it writes the head, the bones, the `slot` records, the constraints (spine_write_constraint.c), the skins and the
+// events. Each record of the skeleton becomes a source, and the rows of the ruleset take its values
+// (spine_write_row.c). The animations come last (spine_write_animation.c)
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "pose_internal.h"
@@ -19,16 +19,6 @@ static const StatementKey s_head_keys[SPINE_HEAD_VALUES] = {
 
 // each value of a row given
 #define SPINE_GIVEN_EACH 0xffffffffu
-
-// The text of the terminated `name` under the key `key`
-static SpineWriteText spine_named(const char *key, const char *name)
-{
-    // a name is below REDDO2D_CHAIN_BYTES bytes
-    return (SpineWriteText){
-        .key = key,
-        .text = name,
-        .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES)};
-}
 
 // The text at the place and the length `text` of the text of the skeleton under the key `key`
 static SpineWriteText spine_placed(const SpineWrite *write, const char *key, const unsigned int *text)
@@ -161,9 +151,9 @@ static void spine_head_put(SpineWrite *write)
                                 .keys_count = SPINE_HEAD_VALUES,
                                 .value = values,
                                 .given = SPINE_GIVEN_EACH,
-                                .texts = {spine_named("version", write->rules->version),
-                                          spine_named("images", skeleton->images),
-                                          spine_named("audio", skeleton->audio)}};
+                                .texts = {spine_write_named("version", write->rules->version),
+                                          spine_write_named("images", skeleton->images),
+                                          spine_write_named("audio", skeleton->audio)}};
     spine_write_opened(write, write->rules->records[record].at, '{');
     spine_write_record_put(write, record, &source);
     spine_write_closed(write, '}');
@@ -188,9 +178,9 @@ static void spine_bones_put(SpineWrite *write)
         write->line = bone->line;
         source.value = bone->value;
         source.given = bone->given;
-        source.texts[0] = spine_named("chain", write->bones[at].name);
-        source.texts[1] = spine_named("parent", rooted ? "" : write->bones[bone->parent].name);
-        source.texts[2] = spine_named("icon", bone->icon);
+        source.texts[0] = spine_write_named("chain", write->bones[at].name);
+        source.texts[1] = spine_write_named("parent", rooted ? "" : write->bones[bone->parent].name);
+        source.texts[2] = spine_write_named("icon", bone->icon);
         spine_write_opened(write, NULL, '{');
         spine_write_record_put(write, record, &source);
         spine_write_closed(write, '}');
@@ -216,88 +206,14 @@ static void spine_slots_put(SpineWrite *write)
         write->line = slot->line;
         source.value = slot->value;
         source.given = slot->given;
-        source.texts[0] = spine_named("chain", write->slots[at].name);
-        source.texts[1] = spine_named("bone", write->bones[slot->bone].name);
-        source.texts[2] = spine_named("attachment", slot->attachment);
+        source.texts[0] = spine_write_named("chain", write->slots[at].name);
+        source.texts[1] = spine_write_named("bone", write->bones[slot->bone].name);
+        source.texts[2] = spine_write_named("attachment", slot->attachment);
         spine_write_opened(write, NULL, '{');
         spine_write_record_put(write, record, &source);
         spine_write_closed(write, '}');
     }
     spine_write_closed(write, ']');
-}
-
-// The scale of y of the ik with the values `values` and the given keys `given`, in the key that the record `record`
-// has. From version 4.3 that is `scaleY`. A version before it has `uniform`, and the volume then stays in `scaleY`
-static void spine_ik_scaled(const SpineWrite *write, unsigned int record, double *values, unsigned int *given)
-{
-    const unsigned int scale_bit = 1u << REDDO2D_IK_SCALE_Y;
-    const unsigned int uniform_bit = 1u << REDDO2D_IK_UNIFORM;
-    // the mode is a small whole number
-    const unsigned int mode = (unsigned int)values[REDDO2D_IK_SCALE_Y];
-    const int ruled = EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = write->rules, .record = record,
-                                 .key = "scaleY") != REDDO2D_NONE;
-    const int scaled = ruled || (mode == REDDO2D_SCALE_VOLUME);
-    const unsigned int bit = scaled ? scale_bit : uniform_bit;
-    values[REDDO2D_IK_UNIFORM] = (mode == REDDO2D_SCALE_UNIFORM) ? 1.0 : 0.0;
-    *given = (*given & ~(scale_bit | uniform_bit)) | ((mode != REDDO2D_SCALE_NONE) ? bit : 0u);
-}
-
-// The constraints of the kind `kind`, whose record in the ruleset has the word of the kind
-static void spine_constraints_put(SpineWrite *write, unsigned int kind)
-{
-    static const char *const s_records[REDDO2D_CONSTRAINT_KINDS] = {"ik", "transform", "path", "physics", "slider"};
-    const Reddo2dSkeleton *const skeleton = write->skeleton;
-    unsigned int record = REDDO2D_NONE;
-    SpineSource source = {.given = 0u};
-    source.keys = skeleton_record_keys(REDDO2D_SKELETON_CONSTRAINT, kind, &source.keys_count);
-    for (unsigned int at = 0u; (write->answer == REDDO2D_READ) && (at < skeleton->count.constraints); at += 1u)
-    {
-        const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
-        if (constraint->kind != kind)
-        {
-            continue;
-        }
-        write->line = constraint->line;
-        if (record == REDDO2D_NONE)
-        {
-            record = spine_write_record(write, s_records[kind], NULL, NULL);
-            if (record == REDDO2D_NONE)
-            {
-                return;
-            }
-            spine_write_opened(write, write->rules->records[record].at, '[');
-        }
-        const unsigned int *const links = &skeleton->links[constraint->first_link];
-        const unsigned int target =
-            (constraint->target == REDDO2D_NONE) ? 0u : REDDO2D_SKELETON_INDEX(constraint->target);
-        const SpineName *const targets = (kind == REDDO2D_CONSTRAINT_PATH) ? write->slots : write->bones;
-        const int physics = kind == REDDO2D_CONSTRAINT_PHYSICS;
-        double values[REDDO2D_CONSTRAINT_VALUES];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = constraint->value, .bytes = sizeof(values));
-        source.value = values;
-        source.given = constraint->given;
-        if (kind == REDDO2D_CONSTRAINT_IK)
-        {
-            spine_ik_scaled(write, record, values, &source.given);
-        }
-        source.texts[0] = spine_named("chain", constraint->name);
-        source.texts[1] =
-            spine_named(physics ? "bone" : "target",
-                        physics ? write->bones[REDDO2D_SKELETON_INDEX(links[0])].name : targets[target].name);
-        source.links[0] = (SpineWriteLinks){.key = "bones", .links = links, .count = constraint->links};
-        spine_write_opened(write, NULL, '{');
-        spine_write_record_put(write, record, &source);
-        spine_write_closed(write, '}');
-        // the maps of a transform are no keys of its record
-        if (constraint->maps != 0u)
-        {
-            spine_write_lost(write, "transform", "properties");
-        }
-    }
-    if (record != REDDO2D_NONE)
-    {
-        spine_write_closed(write, ']');
-    }
 }
 
 // The numbers of the list of `count` numbers from `first` under the key `key`
@@ -376,10 +292,10 @@ static void spine_attachment_put(SpineWrite *write, const Reddo2dAttachment *att
                           .given = attachment->given,
                           .extra_key = "count",
                           .extra = (double)attachment->vertices,
-                          .texts = {spine_named("type", word), spine_named(imaged ? "path" : "end", linked),
+                          .texts = {spine_write_named("type", word), spine_write_named(imaged ? "path" : "end", linked),
                                     spine_placed(write, "parent", &attachment->text[2u * REDDO2D_LINKED_PARENT]),
                                     spine_placed(write, "skin", &attachment->text[2u * REDDO2D_LINKED_SKIN]),
-                                    spine_named("slot", across)},
+                                    spine_write_named("slot", across)},
                           .weighted = (attachment->weighted != 0u) ? attachment : NULL,
                           .held = (attachment->shapes != 0u) ? "shape" : (sequence ? "sequence" : NULL)};
     source.keys = skeleton_attachment_keys(type, &source.keys_count);
@@ -444,12 +360,13 @@ static void spine_skins_put(SpineWrite *write)
         const unsigned int *const links = &skeleton->links[skeleton->skins[skin].first_link];
         const unsigned int count = skeleton->skins[skin].links;
         write->line = skeleton->skins[skin].line;
-        const SpineSource source = {.texts = {spine_named("chain", skeleton->skins[skin].name)},
+        const SpineSource source = {.texts = {spine_write_named("chain", skeleton->skins[skin].name)},
                                     .links = {{"bones", links, count},
                                               {"ik", links, count},
                                               {"transform", links, count},
                                               {"path", links, count},
-                                              {"physics", links, count}}};
+                                              {"physics", links, count},
+                                              {"slider", links, count}}};
         spine_write_opened(write, listed ? NULL : skeleton->skins[skin].name, '{');
         if (listed)
         {
@@ -561,10 +478,7 @@ unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args)
         spine_head_put(&write);
         spine_bones_put(&write);
         spine_slots_put(&write);
-        for (unsigned int kind = 0u; kind < REDDO2D_CONSTRAINT_KINDS; kind += 1u)
-        {
-            spine_constraints_put(&write, kind);
-        }
+        spine_write_constraints(&write);
         spine_skins_put(&write);
         spine_events_put(&write);
         spine_write_animations(&write, args->owner);

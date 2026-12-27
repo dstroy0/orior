@@ -225,8 +225,8 @@ static void rulesets_checked(void)
     cli_check((fixture_imported(CHECK_ORDER("3.8.99"), "order", &line) == REDDO2D_READ) &&
                   imported_has("low.draworder(1)") && notes_are(""),
               "version 3.8 has a second name for the draw order");
-    cli_check((fixture_imported(CHECK_ORDER("4.2.11"), "order", &line) == REDDO2D_READ) &&
-                  !imported_has("draworder") && !notes_are(""),
+    cli_check((fixture_imported(CHECK_ORDER("4.2.11"), "order", &line) == REDDO2D_READ) && !imported_has("draworder") &&
+                  !notes_are(""),
               "version 4.2 does not have that name, and the import notes it");
 }
 
@@ -237,7 +237,8 @@ static void versions_checked(void)
     cli_check((fixture_imported(s_spine50, "late", &line) == REDDO2D_READ) &&
                   imported_has("bone root.arm x 2.5 skin true visible false\n"),
               "a version after 4.3 reads as 4.3, a number and a truth in quotes read, and a bone keeps visible");
-    cli_check(imported_has("mixX 0 mixY 1 "), "a transform that maps y and not x has a mix of y of 1");
+    cli_check(imported_has("mixX 0 mixScaleX 0 "),
+              "a transform that maps y and not x has the mix of x for y, which is 0, as the runtimes of Spine have it");
     cli_check(fixture_imported("{\"skeleton\":{\"spine\":\"3.4.02\"},\"bones\":[{\"name\":\"root\"}]}", "before",
                                &line) == REDDO2D_UNKNOWN,
               "a version before 3.5 is not in the import");

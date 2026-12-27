@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// spine_pack_test.c: the check of the export to the binary `.skel` of Spine 4.2. A skeleton goes out as the JSON and as
-// the binary, and the import of each gives a text. The text of the binary goes out again, and the two binaries are the
-// same bytes.
+// spine_pack_test.c: the check of the export to the binaries `.skel` of Spine 4.2 and 4.3. A skeleton goes out as the
+// JSON and as the binary, and the import of each gives a text. The text of the binary goes out again, and the two
+// binaries are the same bytes.
 //
 // The binary gives each value, and the JSON leaves out a default. Thus the text of the binary goes out as the JSON too.
 // The import of that JSON gives the text of the first JSON, but for the keys of the events. Such a key takes a value
@@ -14,7 +14,7 @@
 // The skeleton with each kind of record and each sample make that trip (spine_write_check.h). Each row of the JSON in
 // the ruleset has a field or a flag in the bytes of its record. The files go into build/reddo2d_test/spine_pack.
 //
-// The import does not take a sequence of images, and thus its bytes have a check of their own
+// The images of a sequence and a key of one have a check of their bytes of their own
 #include "../../../../../../includes/reddo/reddo2d/rules.h"
 #include "../../../../../../includes/reddo/reddo2d/statement.h"
 #include "spine_write_check.h"
@@ -131,8 +131,7 @@ static void trips_checked(PlatformText *from, const char *name)
         answers[2] = (answers[2] == REDDO2D_READ) ? shown : answers[2];
         platform_text_ended(&json);
     }
-    const int whole =
-        (answers[0] == REDDO2D_READ) && (answers[1] == REDDO2D_READ) && (answers[2] == REDDO2D_READ);
+    const int whole = (answers[0] == REDDO2D_READ) && (answers[1] == REDDO2D_READ) && (answers[2] == REDDO2D_READ);
     trip_checked(whole, name, " goes out and comes back, with the answers", answers);
     trip_checked(whole && lines_same(&texts[1], &texts[5]), name, ": the JSON and the binary give one text", answers);
     trip_checked(whole && texts_same(&texts[2], &texts[4]), name, ": the two binaries are the same bytes", answers);
@@ -142,20 +141,22 @@ static void trips_checked(PlatformText *from, const char *name)
     }
 }
 
-static void whole_checked(void)
+// the trips of the skeleton `skeleton` as `name`
+static void whole_checked(const char *skeleton, const char *name)
 {
     PlatformText from;
     platform_text_begun(&from, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    mmgr_line_put(&from.line, s_skeleton);
-    trips_checked(&from, "whole");
+    mmgr_line_put(&from.line, skeleton);
+    trips_checked(&from, name);
     platform_text_ended(&from);
 }
 
-static void samples_checked(void)
+// the trips of each of the `count` samples `samples` that is there
+static void samples_checked(const CheckSample *samples, unsigned int count)
 {
-    for (unsigned int at = 0u; at < (sizeof(s_samples) / sizeof(s_samples[0])); at += 1u)
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const CheckSample *const sample = &s_samples[at];
+        const CheckSample *const sample = &samples[at];
         char path[PATH_MAX_LEN];
         VerbaLinea line = mmgr_line_over(path, sizeof(path));
         mmgr_line_put(&line, "../spine_samples/");
@@ -173,9 +174,9 @@ static void samples_checked(void)
         platform_text_begun(&from, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
         unsigned int refused = 0u;
         // a file of the check is below CHECK_FILE bytes
-        const unsigned int answer = EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = s_file,
-                                               .length = (unsigned int)size, .name = sample->name, .text_out = &from,
-                                               .owner = g_view_owner, .line_out = &refused);
+        const unsigned int answer =
+            EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = s_file, .length = (unsigned int)size,
+                       .name = sample->name, .text_out = &from, .owner = g_view_owner, .line_out = &refused);
         cli_check(answer == REDDO2D_READ, sample->name);
         if (answer == REDDO2D_READ)
         {
@@ -237,9 +238,9 @@ static int lines_held(PlatformText *one, PlatformText *other)
     }
     (void)lines_taken(one, lines);
     (void)lines_taken(other, lines + count);
-    int same = (statement_sorted(lines, count, sizeof(StatementLine), line_order, g_view_owner) != REDDO2D_NONE) &&
-               (statement_sorted(lines + count, count, sizeof(StatementLine), line_order, g_view_owner) !=
-                REDDO2D_NONE);
+    int same =
+        (statement_sorted(lines, count, sizeof(StatementLine), line_order, g_view_owner) != REDDO2D_NONE) &&
+        (statement_sorted(lines + count, count, sizeof(StatementLine), line_order, g_view_owner) != REDDO2D_NONE);
     for (unsigned int at = 0u; same && (at < count); at += 1u)
     {
         same = line_order(&lines[at], &lines[count + at]) == 0;
@@ -255,17 +256,33 @@ typedef struct
     const char *name;
 } CheckBinary;
 
-// the import of each binary sample and the import of its export give the same lines
-static void binaries_checked(void)
+static const CheckBinary s_binaries[] = {{"../spine_samples/4.2/spineboy/spineboy-pro.skel", "spineboy42-skel"},
+                                         {"../spine_samples/raptor/raptor-pro.skel", "raptor-skel"},
+                                         {"../spine_samples/owl/owl-pro.skel", "owl-skel"},
+                                         {"../spine_samples/stretchyman/stretchyman-pro.skel", "stretchyman-skel"}};
+
+// the binary samples of version 4.3
+static const CheckBinary s_late_binaries[] = {
+    {"../spine_samples/4.3/spineboy/spineboy-pro.skel", "spineboy43-skel"},
+    {"../spine_samples/4.3/alien/alien-pro.skel", "alien43-skel"},
+    {"../spine_samples/4.3/cloud-pot/cloud-pot.skel", "cloud-pot43-skel"},
+    {"../spine_samples/4.3/coin/coin-pro.skel", "coin43-skel"},
+    {"../spine_samples/4.3/goblins/goblins-pro.skel", "goblins43-skel"},
+    {"../spine_samples/4.3/mix-and-match/mix-and-match-pro.skel", "mix-and-match43-skel"},
+    {"../spine_samples/4.3/owl/owl-pro.skel", "owl43-skel"},
+    {"../spine_samples/4.3/raptor/raptor-pro.skel", "raptor43-skel"},
+    {"../spine_samples/4.3/stretchyman/stretchyman-pro.skel", "stretchyman43-skel"},
+    {"../spine_samples/4.3/tank/tank-pro.skel", "tank43-skel"},
+    {"../spine_samples/4.3/vine/vine-pro.skel", "vine43-skel"},
+    {"../spine_samples/4.3/dragon/dragon-ess.skel", "dragon43-skel"}};
+
+// the import of each of the `count` binary samples `binaries` and the import of its export give the same lines
+static void binaries_checked(const CheckBinary *binaries, unsigned int count)
 {
-    static const CheckBinary s_binaries[] = {{"../spine_samples/4.2/spineboy/spineboy-pro.skel", "spineboy42-skel"},
-                                             {"../spine_samples/raptor/raptor-pro.skel", "raptor-skel"},
-                                             {"../spine_samples/owl/owl-pro.skel", "owl-skel"},
-                                             {"../spine_samples/stretchyman/stretchyman-pro.skel", "stretchyman-skel"}};
-    for (unsigned int at = 0u; at < (sizeof(s_binaries) / sizeof(s_binaries[0])); at += 1u)
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
         unsigned long long size = 0ULL;
-        if (!platform_file_read(s_binaries[at].path, s_file, sizeof(s_file) - 1u, &size))
+        if (!platform_file_read(binaries[at].path, s_file, sizeof(s_file) - 1u, &size))
         {
             continue;
         }
@@ -277,13 +294,15 @@ static void binaries_checked(void)
         unsigned int line = 0u;
         unsigned int answers[3] = {REDDO2D_UNREAD, REDDO2D_UNREAD, REDDO2D_READ};
         // a file of the check is below CHECK_FILE bytes
-        answers[0] = EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = s_file, .length = (unsigned int)size,
-                                .name = s_binaries[at].name, .text_out = &texts[0], .owner = g_view_owner,
-                                .line_out = &line);
-        answers[1] = (answers[0] == REDDO2D_READ)
-                         ? tripped(&texts[0], 1, &texts[1], &texts[2], s_binaries[at].name, "")
-                         : answers[1];
-        trip_checked((answers[1] == REDDO2D_READ) && lines_held(&texts[0], &texts[2]), s_binaries[at].name,
+        answers[0] =
+            EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = s_file, .length = (unsigned int)size,
+                       .name = binaries[at].name, .text_out = &texts[0], .owner = g_view_owner, .line_out = &line);
+        char path[PATH_MAX_LEN];
+        path_marked(binaries[at].name, "-first", ".skeleton", path);
+        (void)platform_file_written(path, platform_text_bytes(&texts[0]), platform_text_size(&texts[0]));
+        answers[1] = (answers[0] == REDDO2D_READ) ? tripped(&texts[0], 1, &texts[1], &texts[2], binaries[at].name, "")
+                                                  : answers[1];
+        trip_checked((answers[1] == REDDO2D_READ) && lines_held(&texts[0], &texts[2]), binaries[at].name,
                      ": the sample and its export give the same lines", answers);
         for (unsigned int text = 0u; text < 3u; text += 1u)
         {
@@ -299,13 +318,35 @@ static int member_held(unsigned int first, unsigned int count, const char *membe
     for (unsigned int at = first; at < (first + count); at += 1u)
     {
         const Reddo2dRule *const rule = &s_rules.rules[at];
-        const int joined = (rule->kind == REDDO2D_FIELD_JOINED) &&
-                           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rule->other, .other = member,
-                                      .cap = REDDO2D_RULE_BYTES);
+        const int joined =
+            (rule->kind == REDDO2D_FIELD_JOINED) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rule->other, .other = member, .cap = REDDO2D_RULE_BYTES);
         held = held || joined ||
                EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rule->member, .other = member, .cap = REDDO2D_RULE_BYTES);
     }
     return held;
+}
+
+// Whether the bytes of the row `rule` of the record `rows` stand apart from the fields of its record `held`. One field
+// gathers the lists of names of a skin. The record `constraint` has the type, the name and the animation of each kind
+static int apart_held(const Reddo2dRuleRecord *rows, unsigned int held, const Reddo2dRule *rule)
+{
+    const Reddo2dRuleRecord *const bytes = &s_rules.records[held];
+    int gathered = 0;
+    for (unsigned int at = bytes->first_rule; at < (bytes->first_rule + bytes->rules); at += 1u)
+    {
+        gathered = gathered || ((s_rules.rules[at].statement == REDDO2D_RULE_FIELD) &&
+                                (s_rules.rules[at].kind == REDDO2D_FIELD_GATHERED));
+    }
+    const unsigned int one = EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = &s_rules,
+                                        .name = "constraint", .at = NULL, .type = NULL);
+    const int listed = (one != REDDO2D_NONE) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rows->at,
+                                                           .other = s_rules.records[one].at, .cap = REDDO2D_RULE_BYTES);
+    const int driven =
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rule->member, .other = "animation", .cap = REDDO2D_RULE_BYTES);
+    return (gathered && (rule->kind == REDDO2D_RULE_NAMES)) ||
+           (listed &&
+            (driven || member_held(s_rules.records[one].first_rule, s_rules.records[one].rules, rule->member)));
 }
 
 // Each row and each list of a record of the JSON has a field or a flag in the bytes of that record. The names above
@@ -315,12 +356,21 @@ static void rows_checked(void)
     for (unsigned int record = 0u; record < s_rules.records_count; record += 1u)
     {
         const Reddo2dRuleRecord *const rows = &s_rules.records[record];
-        const int bytes = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rows->name, .other = "bytes",
-                                     .cap = REDDO2D_RULE_BYTES);
+        const int bytes =
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rows->name, .other = "bytes", .cap = REDDO2D_RULE_BYTES);
         const int key =
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rows->name, .other = "key", .cap = REDDO2D_RULE_BYTES);
-        const int order =
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rows->type, .other = "draworder", .cap = REDDO2D_RULE_BYTES);
+        // the walks of the draw order, of its folders and of the maps of a transform take their members themselves
+        static const char *const s_walked[] = {"draworder", "folder", "properties", "map"};
+        int order = 0;
+        for (unsigned int at = 0u; at < (sizeof(s_walked) / sizeof(s_walked[0])); at += 1u)
+        {
+            order = order ||
+                    EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rows->type, .other = s_walked[at],
+                               .cap = REDDO2D_RULE_BYTES) ||
+                    EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rows->name, .other = s_walked[at],
+                               .cap = REDDO2D_RULE_BYTES);
+        }
         if (bytes || key || order || (rows->rules == 0u))
         {
             continue;
@@ -334,7 +384,7 @@ static void rows_checked(void)
             const Reddo2dRule *const rule = &s_rules.rules[at];
             const int counted =
                 EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rule->key, .other = "count", .cap = REDDO2D_RULE_BYTES);
-            const int taken = (rule->statement <= REDDO2D_RULE_TIMELINE) && !counted;
+            const int taken = (rule->statement <= REDDO2D_RULE_TIMELINE) && !counted && !apart_held(rows, held, rule);
             whole = !taken || member_held(s_rules.records[held].first_rule, s_rules.records[held].rules, rule->member);
             missed = whole ? missed : rule->member;
         }
@@ -461,13 +511,23 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     cli_check_folder("spine_pack", s_root);
-    rules_begun();
+    rules_begun(CHECK_SPINE);
     rows_checked();
-    whole_checked();
+    whole_checked(s_skeleton, "whole");
     sequence_checked();
     refusals_checked();
     essential_checked();
-    samples_checked();
-    binaries_checked();
+    samples_checked(s_samples, sizeof(s_samples) / sizeof(s_samples[0]));
+    binaries_checked(s_binaries, sizeof(s_binaries) / sizeof(s_binaries[0]));
+    rules_begun(CHECK_SPINE_LATE);
+    rows_checked();
+    whole_checked(s_skeleton, "whole43");
+    whole_checked(s_late, "late");
+    sequence_checked();
+    refusals_checked();
+    essential_checked();
+    samples_checked(s_late_samples, sizeof(s_late_samples) / sizeof(s_late_samples[0]));
+    binaries_checked(s_binaries, sizeof(s_binaries) / sizeof(s_binaries[0]));
+    binaries_checked(s_late_binaries, sizeof(s_late_binaries) / sizeof(s_late_binaries[0]));
     return cli_on_check();
 }

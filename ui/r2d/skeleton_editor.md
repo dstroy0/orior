@@ -1302,7 +1302,7 @@ Spine loads here, and a file from here loads in Spine.
 and the extension. These are the settings:
 
 - Format is the JSON itself, JavaScript, or Minimal with no quotes where none are necessary.
-- Version is the version of Spine that reads the file, from 4.2 down to 3.5. Warnings shows each thing of the skeleton
+- Version is the version of Spine that reads the file, from 4.3 down to 3.5. Warnings shows each thing of the skeleton
   that this version does not hold, with its line.
 - Nonessential data has the values that only the editor of Spine reads. Animation clean up takes out the keys that
   change nothing, and the text of the skeleton stays as it is.

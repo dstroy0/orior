@@ -22,8 +22,9 @@ static const char s_number_begins[] = "-.0123456789";
 #define SPINE_NUMBER_LARGE 1.0e8
 #define SPINE_NUMBER_SMALL 1.0e-4
 
-// the decimals of a number that the write gives with no exponent
+// the decimals of a number that the write gives with no exponent, and the size below which its decimals are all 0
 #define SPINE_NUMBER_DECIMALS 12u
+#define SPINE_NUMBER_LEAST 5.0e-13
 
 unsigned int spine_member(const SpineImport *import, unsigned int node, const char *name)
 {
@@ -151,8 +152,9 @@ unsigned int spine_record_named(SpineImport *import, unsigned int node, const ch
 
 void spine_number_put(VerbaLinea *out, double number)
 {
-    // a sum with 0 gives a zero with no sign
-    const double kept = number + 0.0;
+    const double own = (number < 0.0) ? -number : number;
+    // a sum with 0 gives a zero with no sign, and a number below the last decimal is 0
+    const double kept = (own < SPINE_NUMBER_LEAST) ? 0.0 : (number + 0.0);
     const double size = (kept < 0.0) ? -kept : kept;
     mmgr_line_ch(out, ' ');
     if ((size != 0.0) && ((size < SPINE_NUMBER_SMALL) || (size >= SPINE_NUMBER_LARGE)))

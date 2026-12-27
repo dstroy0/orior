@@ -11,7 +11,7 @@
 
 // the most texts, lists of links and lists of numbers of one source
 #define SPINE_WRITE_TEXTS 5u
-#define SPINE_WRITE_LINKS 5u
+#define SPINE_WRITE_LINKS 6u
 #define SPINE_WRITE_LISTS 4u
 
 // The name of a bone or a `slot` in Spine. `links` is the count of the last links of the chain that it takes, and
@@ -117,6 +117,10 @@ typedef struct
     const char *held;
 } SpineSource;
 
+// the length of the terminated word `word` of a ruleset or of a name
+unsigned int spine_write_length(const char *word);
+// the text of the terminated `name` under the key `key`
+SpineWriteText spine_write_named(const char *key, const char *name);
 // the refusal `answer` kept where `refused` holds and no refusal came before it
 void spine_write_refused(SpineWrite *write, int refused, unsigned int answer);
 // The thing `word` of the record `table` left out, with one note at the line of the record that the write is at. An
@@ -148,6 +152,8 @@ void spine_write_record_put(SpineWrite *write, unsigned int record, const SpineS
 void spine_write_rows(SpineWrite *write, unsigned int first, unsigned int count, const SpineSource *source);
 // 1 where the curve `channel` of the timeline whose rows begin at `first`, `count` of them, changes its sign
 int spine_write_flipped(const SpineWrite *write, unsigned int first, unsigned int count, unsigned int channel);
+// the constraints of the skeleton (spine_write_constraint.c)
+void spine_write_constraints(SpineWrite *write);
 // The animations of the skeleton. The order of the keys takes one cell from `owner` (spine_write_animation.c)
 void spine_write_animations(SpineWrite *write, const CellOwner *owner);
 

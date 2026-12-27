@@ -364,6 +364,7 @@ void statement_float_put(VerbaLinea *out, double value)
 {
     char digits[STATEMENT_FLOAT_BYTES];
     int whole = 0;
+    double read = 0.0;
     for (unsigned int count = STATEMENT_FLOAT_LEAST; !whole && (count <= STATEMENT_FLOAT_MOST); count += 1u)
     {
         VerbaLinea line = mmgr_line_over(digits, sizeof(digits));
@@ -372,9 +373,11 @@ void statement_float_put(VerbaLinea *out, double value)
         (void)mmgr_line_finish(&line);
         const char *end = NULL;
         // Spine holds each number as a float, and so the narrow of the read is the test of the digits
-        whole = (float)EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end) == (float)value;
+        read = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end);
+        whole = (float)read == (float)value;
     }
-    mmgr_line_put(out, digits);
+    // a value below the last digit is 0
+    mmgr_line_put(out, (read == 0.0) ? "0" : digits);
 }
 
 void statement_value_put(VerbaLinea *out, double value)

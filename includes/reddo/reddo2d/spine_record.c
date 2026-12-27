@@ -5,8 +5,8 @@
 // reddo2d.
 //
 // A constraint takes each value that Spine gives it, and each default of Spine that the format does not share. From
-// version 4.3, a transform gives its mixes through a map of properties. The format holds a map of each property to
-// itself. That map has an offset of 0, a scale of 1 and no clamp
+// version 4.3, a transform gives its mixes through a map of properties, and a slider is a constraint too. A map of each
+// property to itself, with an offset of 0, a scale of 1 and no clamp, is a transform with no `map`
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "spine_internal.h"
 
@@ -14,16 +14,16 @@
 static const char *const s_head_own[] = {"version", "x", "bottom", "width", "height"};
 static const char *const s_bone_own[] = {"chain", "parent"};
 static const char *const s_slot_own[] = {"chain", "bone"};
-static const char *const s_constraint_own[] = {"chain",     "type", "order", "clamp",     "localTarget",
-                                               "mixRotate", "mixX", "mixY",  "mixScaleX", "mixScaleY",
-                                               "mixShearY"};
-// the count of the keys of s_constraint_own before the mixes, which a transform with no map of properties has on its
-// line
-#define SPINE_CONSTRAINT_OWN 5u
+static const char *const s_constraint_own[] = {"chain", "type", "order"};
+static const char *const s_transform_own[] = {"chain", "type", "order",     "localTarget", "mixRotate",
+                                              "mixX",  "mixY", "mixScaleX", "mixScaleY",   "mixShearY"};
+static const char *const s_slider_own[] = {"chain", "type",  "order", "property", "from",
+                                           "to",    "scale", "max",   "local",    "time"};
 
-// The properties of the map of a transform at most. SPINE_PROPERTY_Y is the place of y among them, after x
+// the properties of the map of a transform at most, the numbers of a map, and the bytes of their text at most
 #define SPINE_PROPERTIES 6u
-#define SPINE_PROPERTY_Y 2u
+#define SPINE_MAP_NUMBERS 4u
+#define SPINE_MAP_BYTES 160u
 
 // The head: the name, the box round the setup pose, and the keys after it. Spine puts the box from its y up, and the
 // format from its y down.
@@ -115,91 +115,167 @@ static unsigned int spine_property_found(SpineRules properties, const char *name
     return found;
 }
 
-// Whether the number of the key `key` of the object `node` is absent or the default of its row among `map`. The answer
-// goes into `held`, and the answer is REDDO2D_READ, or REDDO2D_NUMBER
-static unsigned int spine_number_held(SpineImport *import, unsigned int node, SpineRules map, const char *key,
-                                      embed_bool *held)
+// The number of the key `key` of the object `node` into `value`, or the default of its row among `map`. The answer is
+// REDDO2D_READ, or REDDO2D_NUMBER
+static unsigned int spine_map_number(SpineImport *import, unsigned int node, SpineRules map, const char *key,
+                                     double *value)
 {
     const Reddo2dRule *const rule = spine_rule_found(map, key);
-    if (rule == NULL)
-    {
-        return REDDO2D_READ;
-    }
-    double read_value = rule->fallback;
-    const unsigned int answer = spine_number(import, spine_ruled_member(import, node, rule), NULL, &read_value);
-    *held = *held && (read_value == rule->fallback);
-    return answer;
+    *value = (rule != NULL) ? rule->fallback : 0.0;
+    return spine_number(import, spine_ruled_member(import, node, rule), NULL, value);
 }
 
-// The properties of the transform `node` that map to themselves, as bits in the order of the record `record` of the
-// ruleset, into `mapped`. `rules` holds the rows of the transform. The answer is REDDO2D_READ, a refusal of a read, or
-// REDDO2D_UNKNOWN for a map to another property, an offset, a scale or a clamp
-static unsigned int spine_properties_mapped(SpineImport *import, unsigned int node, SpineRules rules,
-                                            unsigned int record, unsigned int *mapped)
+// The sign in reddo2d of the property at the place `at` of `named`, 1 past the last one
+static double spine_property_sign(SpineRules named, unsigned int at)
+{
+    return ((at < named.count) && (named.rows[at].negate == REDDO2D_RULE_NEGATED)) ? -1.0 : 1.0;
+}
+
+// The map of the property `from` to the property `to` put on the line as its key and its four numbers in quotes. They
+// are the offset of the first, then the offset, the most and the scale of the second. Each takes the sign of its
+// property
+static void spine_map_put(SpineImport *import, SpineRules named, unsigned int from, unsigned int to,
+                          const double *numbers)
+{
+    const double first = spine_property_sign(named, from);
+    const double second = spine_property_sign(named, to);
+    const double signs[SPINE_MAP_NUMBERS] = {first, second, second, first * second};
+    char text[SPINE_MAP_BYTES];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    for (unsigned int at = 0u; at < SPINE_MAP_NUMBERS; at += 1u)
+    {
+        // a sum with 0 takes the sign off a 0
+        spine_number_put(&line, (signs[at] * numbers[at]) + 0.0);
+    }
+    (void)mmgr_line_finish(&line);
+    mmgr_line_ch(import->out, ' ');
+    mmgr_line_put(import->out, named.rows[from].member);
+    mmgr_line_ch(import->out, '.');
+    mmgr_line_put(import->out, named.rows[to].member);
+    // each number has a space before it, and the first one follows the quote
+    mmgr_line_put(import->out, " \"");
+    mmgr_line_put(import->out, text + 1);
+    mmgr_line_ch(import->out, '"');
+}
+
+// The maps of the transform `node` by the record `record` of the ruleset. The properties that a map gives go into
+// `mapped`, as bits in the order of that record. `plain` gets whether each map takes a property to itself, with no
+// offset and a scale of 1. With `puts`, each map goes on the line. The answer is REDDO2D_READ, a refusal of a read, or
+// REDDO2D_UNKNOWN for a property that the ruleset does not have
+static unsigned int spine_maps_walked(SpineImport *import, unsigned int node, unsigned int record, embed_bool puts,
+                                      unsigned int *mapped, embed_bool *plain)
 {
     const unsigned int properties = spine_record_member(import, node, record);
     const SpineRules named = spine_record_rules(import, record);
     const unsigned int map_record = spine_ruled(import, "map", NULL);
     const SpineRules map = spine_record_rules(import, map_record);
-    embed_bool clamp = EMBED_FALSE;
-    unsigned int answer = spine_truth(import, spine_key_member(import, node, rules, "clamp"), NULL, &clamp);
-    embed_bool held = !clamp;
-    embed_bool local[2] = {EMBED_FALSE, EMBED_FALSE};
-    answer = (answer == REDDO2D_READ)
-                 ? spine_truth(import, spine_key_member(import, node, rules, "local"), NULL, &local[0])
-                 : answer;
-    answer = (answer == REDDO2D_READ)
-                 ? spine_truth(import, spine_key_member(import, node, rules, "localTarget"), NULL, &local[1])
-                 : answer;
-    held = held && (local[0] == local[1]);
-    *mapped = 0u;
+    unsigned int answer = REDDO2D_READ;
     unsigned int key = properties + 1u;
+    *mapped = 0u;
+    *plain = EMBED_TRUE;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < spine_count(import, properties)); at += 1u)
     {
-        char from_property[REDDO2D_CHAIN_BYTES];
-        answer = spine_text(import, key, NULL, SPINE_NAME, from_property, REDDO2D_CHAIN_BYTES);
-        answer = (answer == REDDO2D_READ) ? spine_number_held(import, key + 1u, map, "offset", &held) : answer;
-        const unsigned int to_array = spine_record_member(import, key + 1u, map_record);
-        unsigned int target = to_array + 1u;
-        for (unsigned int target_at = 0u; (answer == REDDO2D_READ) && (target_at < spine_count(import, to_array));
+        char name[REDDO2D_CHAIN_BYTES];
+        double numbers[SPINE_MAP_NUMBERS] = {0.0};
+        answer = spine_text(import, key, NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
+        const unsigned int from = spine_property_found(named, name);
+        answer = (answer == REDDO2D_READ) ? spine_map_number(import, key + 1u, map, "offset", &numbers[0]) : answer;
+        const unsigned int targets = spine_record_member(import, key + 1u, map_record);
+        unsigned int target = targets + 1u;
+        for (unsigned int target_at = 0u; (answer == REDDO2D_READ) && (target_at < spine_count(import, targets));
              target_at += 1u)
         {
-            char name[REDDO2D_CHAIN_BYTES];
+            static const char *const s_numbers[SPINE_MAP_NUMBERS] = {NULL, "offset", "max", "scale"};
             answer = spine_text(import, target, NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
-            held = held && spine_same(name, from_property);
-            answer = (answer == REDDO2D_READ) ? spine_number_held(import, target + 1u, map, "offset", &held) : answer;
-            answer = (answer == REDDO2D_READ) ? spine_number_held(import, target + 1u, map, "scale", &held) : answer;
-            const unsigned int property = spine_property_found(named, name);
-            *mapped |= (property < SPINE_PROPERTIES) ? (1u << property) : 0u;
+            const unsigned int to = spine_property_found(named, name);
+            for (unsigned int number = 1u; (answer == REDDO2D_READ) && (number < SPINE_MAP_NUMBERS); number += 1u)
+            {
+                answer = spine_map_number(import, target + 1u, map, s_numbers[number], &numbers[number]);
+            }
+            const embed_bool known = (from != SPINE_PROPERTIES) && (to != SPINE_PROPERTIES);
+            import->node = known ? import->node : target;
+            answer = ((answer == REDDO2D_READ) && !known) ? REDDO2D_UNKNOWN : answer;
+            if (answer == REDDO2D_READ)
+            {
+                *mapped |= 1u << to;
+                *plain = *plain && (from == to) && (numbers[0] == 0.0) && (numbers[1] == 0.0) && (numbers[3] == 1.0);
+            }
+            if ((answer == REDDO2D_READ) && puts)
+            {
+                spine_map_put(import, named, from, to, numbers);
+            }
             target = import->tokens[target + 1u].next;
         }
         key = import->tokens[key + 1u].next;
     }
-    return ((answer == REDDO2D_READ) && !held) ? REDDO2D_UNKNOWN : answer;
+    return answer;
 }
 
-// The mixes of the transform `record` by the map of its properties, and the mixes that act into its `mapped`. `rules`
-// holds the rows of the transform, and `properties` is the record of the map. A property that the map leaves out has a
-// mix of 0. Where the map has y and not x, there is no mix of x to take. A mix of y that is not there is then 1. The
-// answer is REDDO2D_READ, or a refusal
-static unsigned int spine_transform_mixes_put(SpineImport *import, SpineRecord *record, SpineRules rules,
-                                              unsigned int properties)
+// The mixes and the maps of the transform `record`, and the mixes that act into its `mapped`. `rules` holds the rows of
+// the transform, and `properties` is the record of the maps. A property that no map gives has a mix of 0, and the mix
+// of y then takes that 0 where it is not there. The answer is REDDO2D_READ, or a refusal
+static unsigned int spine_transform_maps_put(SpineImport *import, SpineRecord *record, SpineRules rules,
+                                             unsigned int properties)
 {
     const SpineRules named = spine_record_rules(import, properties);
-    unsigned int answer = spine_properties_mapped(import, record->node, rules, properties, &record->mapped);
-    const unsigned int mapped = record->mapped;
+    const unsigned int node = record->node;
+    embed_bool plain = EMBED_TRUE;
+    embed_bool truths[3] = {EMBED_FALSE, EMBED_FALSE, EMBED_FALSE};
+    static const char *const s_truths[3] = {"clamp", "local", "localTarget"};
+    unsigned int answer = spine_maps_walked(import, node, properties, EMBED_FALSE, &record->mapped, &plain);
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < SPINE_ROWS(truths)); at += 1u)
+    {
+        answer = spine_truth(import, spine_key_member(import, node, rules, s_truths[at]), NULL, &truths[at]);
+    }
+    // `localTarget` of reddo2d takes the value of `local` where it is not there, and that of Spine is false
+    if ((answer == REDDO2D_READ) && (truths[1] != truths[2]))
+    {
+        mmgr_line_put(import->out, truths[2] ? " localTarget true" : " localTarget false");
+    }
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < named.count) && (at < SPINE_PROPERTIES); at += 1u)
     {
         const Reddo2dRule *const rule = spine_rule_found(rules, named.rows[at].key);
-        const embed_bool acts = ((mapped >> at) & 1u) != 0u;
-        const embed_bool alone = acts && (at == SPINE_PROPERTY_Y) && (((mapped >> (at - 1u)) & 1u) == 0u);
+        const embed_bool acts = ((record->mapped >> at) & 1u) != 0u;
         // a mix that does not act has no member, and it goes out as 0
         Reddo2dRule row = (acts && (rule != NULL)) ? *rule : named.rows[at];
         row.member[0] = acts ? row.member[0] : '\0';
-        // The format takes the mix of x for a mix of y that is not there. Thus a mix of y alone always goes out
-        row.given = (!acts || alone) ? 1u : row.given;
-        row.fallback = alone ? 1.0 : row.fallback;
-        answer = spine_rule_put(import, record->node, &row);
+        row.negate = acts ? row.negate : 0u;
+        row.given = acts ? row.given : 1u;
+        answer = spine_rule_put(import, node, &row);
+    }
+    // a map of each property to itself is what a transform with no map does
+    return ((answer == REDDO2D_READ) && (truths[0] || !plain))
+               ? spine_maps_walked(import, node, properties, EMBED_TRUE, &record->mapped, &plain)
+               : answer;
+}
+
+// The keys of the slider at the node `node` that its bone decides. `rules` holds its rows. A slider with a bone has the
+// property that it reads, whose sign its `from` and its `scale` take. A slider with none has its time. The answer is
+// REDDO2D_READ, or a refusal
+static unsigned int spine_slider_put(SpineImport *import, unsigned int node, SpineRules rules)
+{
+    static const char *const s_bone[] = {"property", "from", "to", "scale", "max", "local"};
+    const SpineRules named = spine_record_rules(import, spine_ruled(import, "properties", NULL));
+    if (spine_key_member(import, node, rules, "bone") == 0u)
+    {
+        const Reddo2dRule *const time = spine_rule_found(rules, "time");
+        return (time != NULL) ? spine_rule_put(import, node, time) : REDDO2D_READ;
+    }
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int answer = spine_text(import, spine_key_member(import, node, rules, "property"), NULL, SPINE_NAME, name,
+                                     REDDO2D_CHAIN_BYTES);
+    const unsigned int property = spine_property_found(named, name);
+    answer = ((answer == REDDO2D_READ) && (property == SPINE_PROPERTIES)) ? REDDO2D_UNKNOWN : answer;
+    const embed_bool negated = spine_property_sign(named, property) < 0.0;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < SPINE_ROWS(s_bone)); at += 1u)
+    {
+        const Reddo2dRule *const rule = spine_rule_found(rules, s_bone[at]);
+        const embed_bool turns = negated && (spine_same(s_bone[at], "from") || spine_same(s_bone[at], "scale"));
+        Reddo2dRule row = (rule != NULL) ? *rule : (Reddo2dRule){0};
+        row.negate = turns ? REDDO2D_RULE_NEGATED : row.negate;
+        // the format has a scale of 1 where the text has none, and a turn of it is another number
+        row.given = (turns && (row.fallback != 0.0)) ? 1u : row.given;
+        answer = (rule != NULL) ? spine_rule_put(import, node, &row) : answer;
     }
     return answer;
 }
@@ -223,10 +299,14 @@ static unsigned int spine_constraint_written(SpineImport *import, SpineRecord *r
         (record->kind == REDDO2D_CONSTRAINT_TRANSFORM) ? spine_ruled(import, "properties", NULL) : REDDO2D_NONE;
     const embed_bool mapped = properties != REDDO2D_NONE;
     record->mapped = (1u << SPINE_PROPERTIES) - 1u;
-    answer = spine_rules_put(import, node, rules, s_constraint_own,
-                             mapped ? SPINE_ROWS(s_constraint_own) : SPINE_CONSTRAINT_OWN);
-    answer = ((answer == REDDO2D_READ) && mapped) ? spine_transform_mixes_put(import, record, rules, properties)
-                                                  : answer;
+    const embed_bool slides = record->kind == REDDO2D_CONSTRAINT_SLIDER;
+    const char *const *const own = mapped ? s_transform_own : (slides ? s_slider_own : s_constraint_own);
+    const unsigned int own_count =
+        mapped ? SPINE_ROWS(s_transform_own) : (slides ? SPINE_ROWS(s_slider_own) : SPINE_ROWS(s_constraint_own));
+    answer = spine_rules_put(import, node, rules, own, own_count);
+    answer =
+        ((answer == REDDO2D_READ) && mapped) ? spine_transform_maps_put(import, record, rules, properties) : answer;
+    answer = ((answer == REDDO2D_READ) && slides) ? spine_slider_put(import, node, rules) : answer;
     mmgr_line_ch(import->out, '\n');
     return answer;
 }
@@ -241,7 +321,8 @@ static unsigned int spine_constraints_written(SpineImport *import)
     {
         SpineRecord *const record = &records[import->orders[SPINE_CONSTRAINTS][at]];
         const SpineRules rules = spine_record_rules(import, spine_ruled(import, spine_kind_words[record->kind], NULL));
-        const Reddo2dRule *const ordered = spine_rule_found(rules, "order");
+        const Reddo2dRule *const named = spine_rule_found(rules, "order");
+        const Reddo2dRule *const ordered = ((named != NULL) && (named->statement == REDDO2D_RULE_ROW)) ? named : NULL;
         // a place below REDDO2D_CONSTRAINTS is a whole number that a double holds exactly
         double order = (ordered == NULL) ? (double)at : ordered->fallback;
         answer = spine_number(import, spine_ruled_member(import, record->node, ordered), NULL, &order);

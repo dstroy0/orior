@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// spine_write_check.h: what the checks of the two exports to Spine share. It holds the ruleset of Spine 4.2, the
-// samples, a skeleton with each kind of record, and the read of a skeleton. The JSON is in spine_write_test.c, and the
-// binary in spine_pack_test.c
+// spine_write_check.h: what the checks of the two exports to Spine share. It holds the rulesets of Spine 4.2 and 4.3,
+// the samples, a skeleton with each kind of record, and the read of a skeleton. The JSON is in spine_write_test.c, and
+// the binary in spine_pack_test.c
 #ifndef REDDO2D_SPINE_WRITE_CHECK_H
 #define REDDO2D_SPINE_WRITE_CHECK_H
 #include "../../../../../../includes/platform/platform.h"
@@ -10,12 +10,13 @@
 #include "../../../../../../includes/reddo/reddo2d/spine_write.h"
 #include "../../../ui/cli/cli_check.h"
 
-// the ruleset of Spine 4.2, from the folder that the checks run in
+// the rulesets of Spine 4.2 and 4.3, from the folder that the checks run in
 #define CHECK_SPINE "../../includes/reddo/reddo2d/rulesets/spine4_2.rrs"
+#define CHECK_SPINE_LATE "../../includes/reddo/reddo2d/rulesets/spine4_3.rrs"
 
 // the most bytes of the ruleset, of the cell of its tables, of a file, and of a text of an import
-#define CHECK_RULES_BYTES 32768u
-#define CHECK_CELL_BYTES 262144u
+#define CHECK_RULES_BYTES 65536u
+#define CHECK_CELL_BYTES 1048576u
 #define CHECK_FILE (4u << 20u)
 #define CHECK_TEXT (64ULL << 20u)
 
@@ -40,6 +41,20 @@ static const CheckSample s_samples[] = {{"3.5/spineboy", "spineboy.json", "spine
                                         {"owl", "owl-pro.json", "owl"},
                                         {"mix-and-match", "mix-and-match-pro.json", "mix-and-match"},
                                         {"stretchyman", "stretchyman-pro.json", "stretchyman"}};
+
+// the samples of version 4.3, which go out by its ruleset alone
+static const CheckSample s_late_samples[] = {{"4.3/spineboy", "spineboy-pro.json", "spineboy43"},
+                                             {"4.3/alien", "alien-pro.json", "alien43"},
+                                             {"4.3/cloud-pot", "cloud-pot.json", "cloud-pot43"},
+                                             {"4.3/coin", "coin-pro.json", "coin43"},
+                                             {"4.3/goblins", "goblins-pro.json", "goblins43"},
+                                             {"4.3/mix-and-match", "mix-and-match-pro.json", "mix-and-match43"},
+                                             {"4.3/owl", "owl-pro.json", "owl43"},
+                                             {"4.3/raptor", "raptor-pro.json", "raptor43"},
+                                             {"4.3/stretchyman", "stretchyman-pro.json", "stretchyman43"},
+                                             {"4.3/tank", "tank-pro.json", "tank43"},
+                                             {"4.3/vine", "vine-pro.json", "vine43"},
+                                             {"4.3/dragon", "dragon-ess.json", "dragon43"}};
 
 // A skeleton with each kind of record. Two bones and two `slot` records have the link `hand`. One `time` gives a curve
 // that its keys share, and one key gives a curve of its own
@@ -95,6 +110,7 @@ static const char s_skeleton[] = "skeleton whole\n"
                                  "root.left.hand.glove.attachment(glove)\n"
                                  "root.left.hand.glove.rgba(ff0000ff)\n"
                                  "root.left.hand.glove.draworder(1)\n"
+                                 "root.mask.draworder(0)\n"
                                  "root.right.hand.glove.deform(net offset 1)\n"
                                  "vertices 2 3\n"
                                  "reach.mix(1 0 false false false)\n"
@@ -110,6 +126,71 @@ static const char s_skeleton[] = "skeleton whole\n"
                                  "reach.mix(0.5 2 true false false)\n"
                                  "sway.reset\n"
                                  "end\n";
+
+// A skeleton with the things that version 4.3 has and version 4.2 does not have. They are maps of a transform, a scale
+// of y and sliders. It has a clip, a linked mesh in another `slot` and a folder of the draw order too. Last is a
+// sequence of images with its key
+static const char s_late[] =
+    "skeleton late\n"
+    "x -10\n"
+    "y -25\n"
+    "size 20 30\n"
+    "fps 24\n"
+    "bone root\n"
+    "bone root.a x 2 y 3 rotation 10\n"
+    "bone root.b x 5\n"
+    "bone root.c y 6\n"
+    "slot root.body attachment sheet\n"
+    "slot root.hair/x\n"
+    "slot root.hair/y attachment walk\n"
+    "slot root.mask\n"
+    "ik reach order 2 bones root.a target root.c scaleY volume\n"
+    "transform cross order 0 bones root.b target root.c rotation 5 clamp true mixScaleX 0.5"
+    " rotate.y \"10 5 -20 0.5\" x.scaleX \"0 1 3 0.01\" x.rotate \"0 0 90 2\"\n"
+    "transform plain order 1 bones root.b target root.a local true localTarget false"
+    " mixScaleX 0 mixScaleY 0\n"
+    "transform same order 3 bones root.b target root.a local true mixX 0.5 mixY 0.25\n"
+    "physics sway order 6 bone root.b rotate 1 scaleX 0.5 inertia 0.5 damping 0.85"
+    " scaleY uniform\n"
+    "slider turn order 4 bone root.c animation move property rotate from 5 to 0.25"
+    " scale -0.01 max 2 local true\n"
+    "slider glide order 5 animation move time 0.25 loop true additive true mix 0.5\n"
+    "slider rise order 7 bone root.c animation drive property scaleX from 1 scale 2 skin true\n"
+    "skin default\n"
+    "attachment root.body.sheet mesh width 4 height 4 hull 3\n"
+    "uvs 0 0 1 0 1 1\n"
+    "triangles 0 1 2\n"
+    "vertices 0 0 4 0 4 4\n"
+    "end\n"
+    "attachment root.hair/x.copy linkedmesh parent sheet slot root.body path sheet\n"
+    "attachment root.hair/y.walk region path walk- width 8 height 4 count 3 start 2 digits 2"
+    " setup 1\n"
+    "attachment root.mask.cut clipping end root.hair/y inverse true convex true\n"
+    "vertices 0 0 4 0 4 4\n"
+    "end\n"
+    "end\n"
+    "skin red slider rise\n"
+    "end\n"
+    "animation move\n"
+    "time 0\n"
+    "root.a.rotate(deg 0)\n"
+    "root.body.draworder(1)\n"
+    "time 1\n"
+    "root.a.rotate(deg 40)\n"
+    "end\n"
+    "animation drive\n"
+    "time 0\n"
+    "cross.mix(1 0 0.5 0.25 0 0)\n"
+    "glide.time(0.5) curve bezier 0.1 0.5 0.4 1\n"
+    "turn.mix(0.5)\n"
+    "root.hair/y.sequence(walk loop 1 0.25)\n"
+    "draworder root.mask root.hair/x root.hair/y\n"
+    "draworder root.hair/y root.hair/x\n"
+    "time 0.5\n"
+    "glide.time(1)\n"
+    "root.hair/y.sequence(walk hold 2 0.25)\n"
+    "draworder root.hair/x root.hair/y\n"
+    "end\n";
 
 // the path of the file of the name `name`, the mark `mark` and the end `end` in the folder of the check into `path`
 static void path_marked(const char *name, const char *mark, const char *end, char *path)
@@ -158,12 +239,12 @@ static int texts_same(PlatformText *one, PlatformText *other)
                        .bytes = (size_t)size) == 0);
 }
 
-// the ruleset of Spine 4.2 read into s_rules
-static void rules_begun(void)
+// the ruleset of the file `path` read into s_rules
+static void rules_begun(const char *path)
 {
     unsigned long long size = 0ULL;
     unsigned int line = 0u;
-    const int read = platform_file_read(CHECK_SPINE, s_rules_text, sizeof(s_rules_text), &size);
+    const int read = platform_file_read(path, s_rules_text, sizeof(s_rules_text), &size);
     // the read takes CHECK_RULES_BYTES bytes at most, which an unsigned int holds
     const unsigned int length = (unsigned int)size;
     unsigned int answer = read ? EMBED_CALL(reddo2d_rules.counted, Reddo2dRulesCfg, .text = s_rules_text,
@@ -177,7 +258,7 @@ static void rules_begun(void)
         answer = EMBED_CALL(reddo2d_rules.read, Reddo2dRulesCfg, .text = s_rules_text, .length = length,
                             .rules = &s_rules, .line_out = &line);
     }
-    cli_check(fits && (answer == REDDO2D_READ), "the ruleset of Spine 4.2 reads");
+    cli_check(fits && (answer == REDDO2D_READ), path);
 }
 
 #endif

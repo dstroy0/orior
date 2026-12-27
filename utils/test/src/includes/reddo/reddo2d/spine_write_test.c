@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// spine_write_test.c: the check of the export to Spine by the ruleset of Spine 4.2. A skeleton goes out as a JSON, and
-// the import gives its text back. That text goes out again, and the two files of JSON are the same bytes. So are the
-// two texts of the import.
+// spine_write_test.c: the check of the export to Spine by the rulesets of Spine 4.2 and 4.3. A skeleton goes out as a
+// JSON, and the import gives its text back. That text goes out again, and the two files of JSON are the same bytes. So
+// are the two texts of the import.
 //
 // The skeleton of the check has each kind of record. Its JSON holds the signs, the names and the curves of Spine. Each
 // sample of Spine under build/spine_samples makes the same two trips. The second text has as many lines as the first
@@ -27,7 +27,36 @@ static const char *const s_parts[] = {
     "\"translate\":[{\"curve\":[0.125,0,0.375,10,0.125,0,0.375,-20]},{\"time\":0.5,\"x\":10,\"y\":-20}]",
     "\"rotate\":[{\"curve\":[0.1,0,0.4,-20]},{\"time\":0.5,\"value\":-40}]",
     "\"drawOrder\":[{\"offsets\":[{\"slot\":",
+    "{\"slot\":\"mask\",\"offset\":0}",
     "\"events\":[{\"name\":\"step\",\"float\":0.5}]"};
+
+// The parts of the JSON of the skeleton of version 4.3
+static const char *const s_late_parts[] = {
+    "\"spine\":\"4.3\"",
+    "\"constraints\":[{\"type\":\"transform\",\"name\":\"cross\",\"bones\":[\"b\"],\"source\":\"c\"",
+    "\"rotate\":{\"offset\":-10,\"to\":{\"y\":{\"offset\":-5,\"max\":20,\"scale\":0.5}}}",
+    "\"x\":{\"to\":{\"scaleX\":{\"offset\":1,\"max\":3,\"scale\":0.01},\"rotate\":{\"max\":-90,\"scale\":-2}}}",
+    "\"localSource\":true,\"mixScaleX\":0,\"properties\":{\"rotate\":{\"to\":{\"rotate\":{}}},\"x\":{\"to\":{\"x\":{}}}"
+    ","
+    "\"y\":{\"to\":{\"y\":{}}},\"shearY\":{\"to\":{\"shearY\":{}}}}",
+    "\"localSource\":true,\"localTarget\":true,\"mixX\":0.5,\"mixY\":0.25",
+    "\"scaleY\":\"volume\"",
+    "\"scaleY\":\"uniform\"",
+    "{\"type\":\"slider\",\"name\":\"turn\",\"bone\":\"c\",\"property\":\"rotate\",\"from\":-5,\"to\":0.25,\"scale\":0."
+    "01,"
+    "\"max\":2,\"local\":true,\"animation\":\"move\"}",
+    "{\"type\":\"slider\",\"name\":\"glide\",\"additive\":true,\"loop\":true,\"mix\":0.5,\"time\":0.25,\"animation\":"
+    "\"move\"}",
+    "\"slider\":[\"rise\"]",
+    "\"source\":\"sheet\",\"slot\":\"body\"",
+    "\"convex\":true,\"inverse\":true",
+    "\"sequence\":{\"count\":3,\"start\":2,\"digits\":2,\"setup\":1}",
+    "\"slider\":{\"turn\":{\"mix\":[{\"value\":0.5}]},\"glide\":{\"time\":[{\"value\":0.5,\"curve\":[0.1,0.5,0.4,1]},{"
+    "\"time\":0.5}]}}",
+    "\"drawOrderFolder\":[{\"slots\":[\"hair/x\",\"hair/"
+    "y\",\"mask\"],\"keys\":[{\"offsets\":[{\"slot\":\"mask\",\"offset\":-2}]}]},"
+    "{\"slots\":[\"hair/x\",\"hair/y\"],\"keys\":[{\"offsets\":[{\"slot\":\"hair/"
+    "y\",\"offset\":-1}]},{\"time\":0.5}]}]"};
 
 // the format of the exports of the check, and whether they leave out the nonessential values
 static unsigned int s_data_format;
@@ -256,32 +285,34 @@ static void trips_checked(PlatformText *from, const char *name, PlatformText *js
     platform_text_ended(&texts[0]);
 }
 
-static void whole_checked(void)
+// The skeleton `skeleton` of the name `name` exported, with the `count` parts `parts` that its JSON has
+static void whole_checked(const char *skeleton, const char *name, const char *const *parts, unsigned int count)
 {
     PlatformText from;
     PlatformText json;
     platform_text_begun(&from, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     platform_text_begun(&json, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    mmgr_line_put(&from.line, s_skeleton);
-    trips_checked(&from, "whole", &json, 0);
+    mmgr_line_put(&from.line, skeleton);
+    trips_checked(&from, name, &json, 0);
     const char *const bytes = platform_text_bytes(&json);
     const size_t size = (size_t)platform_text_size(&json);
-    for (unsigned int at = 0u; at < (sizeof(s_parts) / sizeof(s_parts[0])); at += 1u)
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_parts[at], .cap = 512u);
-        cli_check((size != 0u) && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = bytes, .cap = size,
-                                             .other = s_parts[at], .other_len = length),
-                  s_parts[at]);
+        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = parts[at], .cap = 512u);
+        cli_check((size != 0u) && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = bytes, .cap = size, .other = parts[at],
+                                             .other_len = length),
+                  parts[at]);
     }
     platform_text_ended(&json);
     platform_text_ended(&from);
 }
 
-static void samples_checked(void)
+// the trips of each of the `count` samples `samples` that is there
+static void samples_checked(const CheckSample *samples, unsigned int count)
 {
-    for (unsigned int at = 0u; at < (sizeof(s_samples) / sizeof(s_samples[0])); at += 1u)
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const CheckSample *const sample = &s_samples[at];
+        const CheckSample *const sample = &samples[at];
         char path[PATH_MAX_LEN];
         VerbaLinea line = mmgr_line_over(path, sizeof(path));
         mmgr_line_put(&line, "../spine_samples/");
@@ -301,9 +332,9 @@ static void samples_checked(void)
         platform_text_begun(&json, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
         unsigned int refused = 0u;
         // a file of the check is below CHECK_FILE bytes
-        const unsigned int answer = EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = s_file,
-                                               .length = (unsigned int)size, .name = sample->name, .text_out = &from,
-                                               .owner = g_view_owner, .line_out = &refused);
+        const unsigned int answer =
+            EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = s_file, .length = (unsigned int)size,
+                       .name = sample->name, .text_out = &from, .owner = g_view_owner, .line_out = &refused);
         cli_check(answer == REDDO2D_READ, sample->name);
         if (answer == REDDO2D_READ)
         {
@@ -396,12 +427,16 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     cli_check_folder("spine_write", s_root);
-    rules_begun();
-    whole_checked();
+    rules_begun(CHECK_SPINE);
+    whole_checked(s_skeleton, "whole", s_parts, sizeof(s_parts) / sizeof(s_parts[0]));
     formats_checked();
     forms_checked();
-    samples_checked();
+    samples_checked(s_samples, sizeof(s_samples) / sizeof(s_samples[0]));
     refusals_checked();
     paths_checked();
+    rules_begun(CHECK_SPINE_LATE);
+    whole_checked(s_skeleton, "whole43", NULL, 0u);
+    whole_checked(s_late, "late", s_late_parts, sizeof(s_late_parts) / sizeof(s_late_parts[0]));
+    samples_checked(s_late_samples, sizeof(s_late_samples) / sizeof(s_late_samples[0]));
     return cli_on_check();
 }

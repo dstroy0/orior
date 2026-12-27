@@ -66,11 +66,17 @@ unsigned int spine_pack_timelines_counted(const SpinePack *pack, unsigned int no
     unsigned int count = 0u;
     for (unsigned int record = 0u; record < pack->json.rules->records_count; record += 1u)
     {
-        if (spine_same(pack->json.rules->records[record].name, "timelines"))
+        if (spine_same(pack->json.rules->records[record].type, "folder"))
+        {
+            // each folder of the draw order is a timeline
+            const embed_bool rows = spine_same(pack->json.rules->records[record].name, "timelines");
+            count += rows ? spine_count(&pack->json, spine_record_member(&pack->json, node, record)) : 0u;
+        }
+        else if (spine_same(pack->json.rules->records[record].name, "timelines"))
         {
             const SpinePackGroup group = pack_group_found(pack, record);
-            count += pack_group_counted(pack, &group, spine_record_member(&pack->json, node, record),
-                                        group.heads.count);
+            count +=
+                pack_group_counted(pack, &group, spine_record_member(&pack->json, node, record), group.heads.count);
         }
     }
     return count;
@@ -240,6 +246,81 @@ static void pack_level(SpinePack *pack, const SpinePackGroup *group, unsigned in
     }
 }
 
+// The place of the `slot` at the node `slot` among the names of the array `slots`. One that they do not have is
+// REDDO2D_NAME_UNKNOWN
+static unsigned int pack_folder_place(SpinePack *pack, unsigned int slots, unsigned int slot)
+{
+    const unsigned int count = spine_count(&pack->json, slots);
+    const unsigned int own = spine_pack_placed(pack, "slot", slot);
+    unsigned int element = slots + 1u;
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int at = 0u; (found == REDDO2D_NONE) && (at < count); at += 1u)
+    {
+        found = (spine_pack_placed(pack, "slot", element) == own) ? at : REDDO2D_NONE;
+        element = pack->json.tokens[element].next;
+    }
+    spine_pack_refused(pack, found == REDDO2D_NONE, REDDO2D_NAME_UNKNOWN);
+    return found;
+}
+
+// The keys of a folder of the draw order at the array `keys`, after their count. `slots` is the names of its slots, and
+// `rows` is the rows of a key. The fields of the group `group` have the time of a key third, and then the places that a
+// `slot` moves
+static void pack_folder_keys(SpinePack *pack, const SpinePackGroup *group, SpineRules rows, unsigned int slots,
+                             unsigned int keys)
+{
+    const char *const offsets = pack->json.rules->rules[pack->json.rules->records[group->rows].first_rule].member;
+    SpinePackItem item;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+    item.rows = rows;
+    spine_pack_varint(pack, spine_count(&pack->json, keys));
+    unsigned int key = keys + 1u;
+    for (unsigned int at = 0u; (pack->answer == REDDO2D_READ) && (at < spine_count(&pack->json, keys)); at += 1u)
+    {
+        const unsigned int moves = spine_member(&pack->json, key, offsets);
+        item.node = key;
+        spine_pack_fields(pack, (SpineRules){&group->keys.rows[2], 1u}, &item);
+        spine_pack_varint(pack, spine_count(&pack->json, moves));
+        unsigned int move = moves + 1u;
+        for (unsigned int each = 0u; (pack->answer == REDDO2D_READ) && (each < spine_count(&pack->json, moves));
+             each += 1u)
+        {
+            const unsigned int slot = spine_key_member(&pack->json, move, rows, "target");
+            spine_pack_varint(pack, pack_folder_place(pack, slots, slot));
+            item.node = move;
+            spine_pack_fields(pack, (SpineRules){&group->keys.rows[3], 1u}, &item);
+            move = pack->json.tokens[move].next;
+        }
+        key = pack->json.tokens[key].next;
+    }
+}
+
+// The folders of the draw order of the array `array`, after their count. Each has its slots, the second field of the
+// group `group`, and then its keys
+static void pack_folders(SpinePack *pack, const SpinePackGroup *group, unsigned int array)
+{
+    const unsigned int record = spine_ruled(&pack->json, "folder", NULL);
+    const SpineRules named = spine_record_rules(&pack->json, record);
+    unsigned int curves = 0u;
+    const SpineRules rows = pack_rows_found(pack, group, 0u, &curves);
+    const unsigned int count = spine_count(&pack->json, array);
+    spine_pack_varint(pack, count);
+    spine_pack_refused(pack, (count != 0u) && ((group->keys.count != 4u) || (record == REDDO2D_NONE)), REDDO2D_UNKNOWN);
+    SpinePackItem item;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &item, .val = 0u, .bytes = sizeof(item));
+    item.rows = named;
+    pack->flags = 0u;
+    unsigned int folder = array + 1u;
+    for (unsigned int at = 0u; (pack->answer == REDDO2D_READ) && (at < count); at += 1u)
+    {
+        item.node = folder;
+        spine_pack_fields(pack, (SpineRules){&group->keys.rows[1], 1u}, &item);
+        pack_folder_keys(pack, group, rows, spine_key_member(&pack->json, folder, named, "slots"),
+                         spine_record_member(&pack->json, folder, record));
+        folder = pack->json.tokens[folder].next;
+    }
+}
+
 void spine_pack_timelines(SpinePack *pack, unsigned int node)
 {
     const Reddo2dRules *const rules = pack->json.rules;
@@ -259,7 +340,11 @@ void spine_pack_timelines(SpinePack *pack, unsigned int node)
         }
         const SpinePackGroup group = pack_group_found(pack, record);
         const unsigned int held = spine_record_member(&pack->json, node, record);
-        if (group.heads.count != 0u)
+        if (spine_same(bytes->type, "folder"))
+        {
+            pack_folders(pack, &group, held);
+        }
+        else if (group.heads.count != 0u)
         {
             pack_level(pack, &group, held, 0u);
         }

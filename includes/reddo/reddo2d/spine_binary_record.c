@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // spine_binary_record.c: the bones, the `slot` records, the constraints and the events of the binary of Spine. Up to
 // version 4.1 each value of a constraint is there. From version 4.2 a byte of flags gives which values are there. A
-// value that is not there is 0 where the text does not say another. Up to version 4.2 each kind of constraint has a list
-// of its own. From version 4.3 one list holds them all, each with its kind
+// value that is not there is 0 where the text does not say another. Up to version 4.2 each kind of constraint has a
+// list of its own. From version 4.3 one list holds them all, each with its kind
 #include "spine_binary_internal.h"
 
 // the words of the codes of the file, each at the place of its code
@@ -26,7 +26,7 @@ static const char *const s_mixes[] = {"mixRotate", "mixX", "mixY", "mixScaleX", 
 #define SPINE_KIND_PATH 1u
 #define SPINE_KIND_TRANSFORM 2u
 #define SPINE_KIND_PHYSICS 3u
-#define SPINE_KINDS 4u
+#define SPINE_KINDS 5u
 
 // The bones of the file
 static void binary_bones_put(SpineBinary *binary)
@@ -332,6 +332,23 @@ static void binary_path_put(SpineBinary *binary)
     binary_flagged_put(binary, early ? s_mixes_early : s_mixes, early ? 2u : 3u, 7u, EMBED_TRUE);
 }
 
+// The mass of the inverse `inverse` of the file, with the fewest decimals that give the same inverse as a float
+static double binary_mass(double inverse)
+{
+    const double whole = 1.0 / inverse;
+    double mass = whole;
+    embed_bool found = EMBED_FALSE;
+    for (double places = 1.0; !found && (places <= 1000000.0) && (whole < 1000000.0) && (whole > 0.0); places *= 10.0)
+    {
+        // the product is below 1e12, which a long long holds
+        const double kept = (double)(long long)((whole * places) + 0.5) / places;
+        // Spine holds the mass and its inverse as floats
+        found = (kept != 0.0) && ((float)(1.0 / kept) == (float)inverse);
+        mass = found ? kept : mass;
+    }
+    return mass;
+}
+
 // The members of a physics constraint after its name and its order
 static void binary_physics_put(SpineBinary *binary)
 {
@@ -376,7 +393,7 @@ static void binary_physics_put(SpineBinary *binary)
     spine_binary_refused(binary, inverse == 0.0, REDDO2D_RANGE);
     if ((inverse != 0.0) && (inverse != 1.0))
     {
-        spine_binary_number_put(binary, "mass", 1.0 / inverse);
+        spine_binary_number_put(binary, "mass", binary_mass(inverse));
     }
     spine_binary_float_put(binary, "wind", 0.0);
     spine_binary_float_put(binary, "gravity", 0.0);
@@ -391,6 +408,45 @@ static void binary_physics_put(SpineBinary *binary)
     }
 }
 
+// The members of a slider after its name. The file gives the name of its animation after the animations. A slider with
+// a bone has no time. The most of its time is in that place where the file has the data of the editor of Spine
+static void binary_slider_put(SpineBinary *binary)
+{
+    const unsigned int flags = spine_binary_byte(binary);
+    const embed_bool boned = (flags & 64u) != 0u;
+    spine_binary_mark_put(binary, "skin", (flags & 1u) != 0u, EMBED_FALSE);
+    spine_binary_mark_put(binary, "loop", (flags & 2u) != 0u, EMBED_FALSE);
+    spine_binary_mark_put(binary, "additive", (flags & 4u) != 0u, EMBED_FALSE);
+    if ((flags & 8u) != 0u)
+    {
+        spine_binary_float_put(binary, (boned && binary->extra) ? "max" : "time", 0.0);
+    }
+    if ((flags & 16u) == 0u)
+    {
+        spine_binary_number_put(binary, "mix", 0.0);
+    }
+    else if ((flags & 32u) != 0u)
+    {
+        spine_binary_float_put(binary, "mix", 1.0);
+    }
+    if (boned)
+    {
+        spine_binary_mark_put(binary, "local", (flags & 128u) != 0u, EMBED_FALSE);
+        const unsigned int bone = spine_binary_count(binary);
+        spine_binary_text_put(binary, "bone", spine_binary_found(binary, SPINE_LIST_BONES, bone));
+        spine_binary_float_put(binary, "from", 0.0);
+        spine_binary_code_put(binary, "property", s_properties, SPINE_ROWS(s_properties), spine_binary_byte(binary));
+        spine_binary_float_put(binary, "to", 0.0);
+        spine_binary_float_put(binary, "scale", 1.0);
+    }
+    if ((binary->driven != REDDO2D_NONE) && (binary->answer == REDDO2D_READ))
+    {
+        // the first pass read each slider, and thus its list has this one
+        spine_binary_text_put(binary, "animation", binary->places[binary->driven + binary->sliders]);
+    }
+    binary->sliders += 1u;
+}
+
 // A kind of constraint: the member of the JSON that holds its list, the list of its names, and the write of its members
 typedef struct
 {
@@ -403,7 +459,8 @@ typedef struct
 static const SpineBinaryKind s_kinds[SPINE_KINDS] = {{"ik", SPINE_LIST_IK, binary_ik_put},
                                                      {"path", SPINE_LIST_PATH, binary_path_put},
                                                      {"transform", SPINE_LIST_TRANSFORM, binary_transform_put},
-                                                     {"physics", SPINE_LIST_PHYSICS, binary_physics_put}};
+                                                     {"physics", SPINE_LIST_PHYSICS, binary_physics_put},
+                                                     {"slider", SPINE_LIST_SLIDER, binary_slider_put}};
 
 // The list of the constraints of the kind `kind`, up to version 4.2
 static void binary_constraints_put(SpineBinary *binary, const SpineBinaryKind *kind)
@@ -424,7 +481,7 @@ static void binary_constraints_put(SpineBinary *binary, const SpineBinaryKind *k
     spine_binary_closed(binary, ']');
 }
 
-// The one list of the constraints of version 4.3. A slider is REDDO2D_UNKNOWN, as the format does not hold it
+// The one list of the constraints of version 4.3
 static void binary_constraints_late_put(SpineBinary *binary)
 {
     const unsigned int count = spine_binary_count(binary);

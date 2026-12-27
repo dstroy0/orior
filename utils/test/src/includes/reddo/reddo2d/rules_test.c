@@ -57,10 +57,9 @@ static unsigned int record_of(const char *name, const char *at, const char *type
 // the rule of the key `key` in the record `record`, NULL for none
 static const Reddo2dRule *rule_of(unsigned int record, const char *key)
 {
-    const unsigned int at =
-        (record == REDDO2D_NONE)
-            ? REDDO2D_NONE
-            : EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = &s_rules, .record = record, .key = key);
+    const unsigned int at = (record == REDDO2D_NONE) ? REDDO2D_NONE
+                                                     : EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg,
+                                                                  .rules_read = &s_rules, .record = record, .key = key);
     return (at == REDDO2D_NONE) ? NULL : &s_rules.rules[at];
 }
 
@@ -126,10 +125,10 @@ static void bundled_checked(void)
     unsigned int line = 1u;
     const unsigned int answer = EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = "spine4_2", .rules = &rules,
                                            .owner = g_view_owner, .cell_out = &cell, .line_out = &line);
-    cli_check((answer == REDDO2D_READ) && (cell != NULL) && (line == 0u) && same(rules.version, "4.2") &&
-                  (EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = &rules, .name = "bone") !=
-                   REDDO2D_NONE),
-              "a ruleset of the program reads into a cell of its own");
+    cli_check(
+        (answer == REDDO2D_READ) && (cell != NULL) && (line == 0u) && same(rules.version, "4.2") &&
+            (EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = &rules, .name = "bone") != REDDO2D_NONE),
+        "a ruleset of the program reads into a cell of its own");
     if (cell != NULL)
     {
         g_platform_guard->buf_release(cell, g_view_owner);
@@ -143,10 +142,9 @@ static void bundled_checked(void)
 static int timeline_known(const char *verb)
 {
     int known = 0;
-    for (unsigned int timeline = 0u; timeline <= REDDO2D_TIMELINE_EVENT; timeline += 1u)
+    for (unsigned int timeline = 0u; timeline < REDDO2D_TIMELINES; timeline += 1u)
     {
-        known = known ||
-                same(verb, EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = timeline));
+        known = known || same(verb, EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = timeline));
     }
     return known;
 }
@@ -159,8 +157,8 @@ static void version_checked(const char *name, const char *version, unsigned int 
     unsigned int line = 0u;
     const unsigned int answer = EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = name, .rules = &rules,
                                            .owner = g_view_owner, .cell_out = &cell, .line_out = &line);
-    static const char *const s_records[] = {"head", "bone", "slot", "ik", "transform", "path", "event", "skin",
-                                            "attachment", "animation", "key", "timelines"};
+    static const char *const s_records[] = {"head",  "bone", "slot",       "ik",        "transform", "path",
+                                            "event", "skin", "attachment", "animation", "key",       "timelines"};
     int whole = (answer == REDDO2D_READ) && same(rules.version, version);
     for (unsigned int at = 0u; whole && (at < (sizeof(s_records) / sizeof(s_records[0]))); at += 1u)
     {

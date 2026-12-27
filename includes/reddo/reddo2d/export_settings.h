@@ -66,8 +66,8 @@ typedef struct Reddo2dExportSettingsCfg Reddo2dExportSettingsCfg;
 #define REDDO2D_PACK_SKELETONS 1u
 
 // The versions of Spine that the export writes as a JSON, from the newest one. The place of a version is its
-// number: 4.2, 4.1, 4.0, 3.8, 3.7, 3.6 and 3.5
-#define REDDO2D_EXPORT_VERSIONS 7u
+// number: 4.3, 4.2, 4.1, 4.0, 3.8, 3.7, 3.6 and 3.5
+#define REDDO2D_EXPORT_VERSIONS 8u
 
 // The settings of an export. A format reads its own members alone, and the others keep their defaults. The numbers are
 // those of Spine: a scale in percent, a range in frames with -1 for none, and a pause in seconds.

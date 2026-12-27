@@ -159,8 +159,8 @@ static int spine_unknown_place_order(const void *left, const void *right)
 // the walk of the members of the file and of each of its records
 static void spine_members_all(SpineImport *import)
 {
-    static const char *const s_records[] = {"head", "bone",    "slot", "ik",    "transform",
-                                            "path", "physics", "skin", "event", "animation"};
+    static const char *const s_records[] = {"head",    "bone",   "slot", "ik",    "transform", "path",
+                                            "physics", "slider", "skin", "event", "animation"};
     SpineMembers file = {{NULL, 0u}, {NULL}, 0u};
     spine_members_gathered(import, s_records, SPINE_ROWS(s_records), &file);
     import->unknown_count = 0u;

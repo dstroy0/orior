@@ -100,8 +100,7 @@ int spine_pack_order(const void *left, const void *right)
         return (one->list < other->list) ? -1 : 1;
     }
     const unsigned int least = (one->length < other->length) ? one->length : other->length;
-    const embed_iword order =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->text, .other = other->text, .bytes = least);
+    const embed_iword order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->text, .other = other->text, .bytes = least);
     if (order != 0)
     {
         return (order < 0) ? -1 : 1;
@@ -192,8 +191,8 @@ static embed_bool pack_truth(SpinePack *pack, const SpinePackItem *item, const c
 
 // The color `member` of `item`, of `digits` hex digits. One that is not there is the default of `field`, else the
 // default of its row, else each bit set. `field` is NULL for a flag
-static unsigned int pack_color(SpinePack *pack, const SpinePackItem *item, const char *member,
-                               const Reddo2dRule *field, unsigned int digits)
+static unsigned int pack_color(SpinePack *pack, const SpinePackItem *item, const char *member, const Reddo2dRule *field,
+                               unsigned int digits)
 {
     const unsigned int found = pack_member(pack, item->node, member);
     const Reddo2dRule *const row = pack_row(item->rows, member);
@@ -216,17 +215,10 @@ static unsigned int pack_color(SpinePack *pack, const SpinePackItem *item, const
     return (pack->answer == REDDO2D_READ) ? (unsigned int)value : 0u;
 }
 
-// The code of the word `member` of `item` among the lines of `code` after the place `at` of `fields`. A word that is
-// not there is the default of its row, and one with no code is REDDO2D_UNKNOWN
-static unsigned int pack_code(SpinePack *pack, const SpinePackItem *item, SpineRules fields, unsigned int at)
+// The number of the word `word` among the lines of `code` after the place `at` of `fields`. A word with no code is
+// REDDO2D_UNKNOWN
+static unsigned int pack_word_code(SpinePack *pack, SpineRules fields, unsigned int at, const char *word)
 {
-    char text[REDDO2D_CHAIN_BYTES];
-    const char *const member = fields.rows[at].member;
-    const unsigned int found = pack_member(pack, item->node, member);
-    const Reddo2dRule *const row = pack_row(item->rows, member);
-    const unsigned int answer = spine_text(&pack->json, found, NULL, SPINE_NAME, text, REDDO2D_CHAIN_BYTES);
-    spine_pack_refused(pack, answer != REDDO2D_READ, answer);
-    const char *const word = ((found == 0u) && (row != NULL)) ? row->fallback_word : text;
     for (unsigned int next = at + 1u; (next < fields.count) && (fields.rows[next].statement == REDDO2D_RULE_CODE);
          next += 1u)
     {
@@ -237,6 +229,18 @@ static unsigned int pack_code(SpinePack *pack, const SpinePackItem *item, SpineR
     }
     spine_pack_refused(pack, EMBED_TRUE, REDDO2D_UNKNOWN);
     return 0u;
+}
+
+// The code of the word `member` of `item`, as above. A word that is not there is the default of its row
+static unsigned int pack_code(SpinePack *pack, const SpinePackItem *item, const char *member, SpineRules fields,
+                              unsigned int at)
+{
+    char text[REDDO2D_CHAIN_BYTES];
+    const unsigned int found = pack_member(pack, item->node, member);
+    const Reddo2dRule *const row = pack_row(item->rows, member);
+    const unsigned int answer = spine_text(&pack->json, found, NULL, SPINE_NAME, text, REDDO2D_CHAIN_BYTES);
+    spine_pack_refused(pack, answer != REDDO2D_READ, answer);
+    return pack_word_code(pack, fields, at, ((found == 0u) && (row != NULL)) ? row->fallback_word : text);
 }
 
 // The text at the node `node` as its count plus 1 and its bytes. A node of 0 is the count `none` alone
@@ -308,10 +312,9 @@ static unsigned int pack_place(SpinePack *pack, SpinePackItem *item, const Reddo
     const char *const fallback = (row != NULL) ? row->fallback_word : "";
     const char *const text = (node != 0u) ? (pack->json.text + token->start) : fallback;
     // a name of the JSON and a word of the ruleset are far inside an unsigned int
-    const unsigned int length =
-        (node != 0u)
-            ? (unsigned int)(token->end - token->start)
-            : (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fallback, .cap = REDDO2D_RULE_BYTES);
+    const unsigned int length = (node != 0u) ? (unsigned int)(token->end - token->start)
+                                             : (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fallback,
+                                                                        .cap = REDDO2D_RULE_BYTES);
     const unsigned int list = spine_pack_record(pack, field->other, "");
     const unsigned int found = spine_pack_found(pack->names, pack->names_count, text, length, list);
     spine_pack_refused(pack, found == REDDO2D_NONE, REDDO2D_NAME_UNKNOWN);
@@ -325,6 +328,156 @@ static unsigned int pack_place(SpinePack *pack, SpinePackItem *item, const Reddo
         item->base_rows = spine_record_rules(&pack->json, spine_ruled(&pack->json, field->other, NULL));
     }
     return pack->names[found].place;
+}
+
+unsigned int spine_pack_placed(SpinePack *pack, const char *list, unsigned int node)
+{
+    const CfgJsonToken *const token = &pack->json.tokens[node];
+    // a name of the JSON is far inside an unsigned int
+    const unsigned int found =
+        spine_pack_found(pack->names, pack->names_count, pack->json.text + token->start,
+                         (unsigned int)(token->end - token->start), spine_pack_record(pack, list, ""));
+    spine_pack_refused(pack, found == REDDO2D_NONE, REDDO2D_NAME_UNKNOWN);
+    return (found == REDDO2D_NONE) ? 0u : pack->names[found].place;
+}
+
+// The places of each name of the lists of names of `item`, as one list with its count
+static void pack_gathered(SpinePack *pack, const SpinePackItem *item, const Reddo2dRule *field)
+{
+    unsigned int count = 0u;
+    for (unsigned int pass = 0u; pass < 2u; pass += 1u)
+    {
+        for (unsigned int at = 0u; (pack->answer == REDDO2D_READ) && (at < item->rows.count); at += 1u)
+        {
+            const Reddo2dRule *const row = &item->rows.rows[at];
+            const embed_bool names = (row->statement == REDDO2D_RULE_ROW) && (row->kind == REDDO2D_RULE_NAMES);
+            const unsigned int array = names ? pack_member(pack, item->node, row->member) : 0u;
+            unsigned int element = array + 1u;
+            count += (pass == 0u) ? spine_count(&pack->json, array) : 0u;
+            for (unsigned int name = 0u; (pass != 0u) && (name < spine_count(&pack->json, array)); name += 1u)
+            {
+                spine_pack_varint(pack, spine_pack_placed(pack, field->other, element));
+                element = pack->json.tokens[element].next;
+            }
+        }
+        if (pass == 0u)
+        {
+            spine_pack_varint(pack, count);
+        }
+    }
+}
+
+// whether the names at the nodes `one` and `other` are the same bytes
+static embed_bool pack_named_same(const SpinePack *pack, unsigned int one, unsigned int other)
+{
+    const CfgJsonToken *const left = &pack->json.tokens[one];
+    const CfgJsonToken *const right = &pack->json.tokens[other];
+    const size_t length = left->end - left->start;
+    return (length == (right->end - right->start)) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = pack->json.text + left->start,
+                       .other = pack->json.text + right->start, .bytes = length) == 0);
+}
+
+// Whether the attachment `node` is a linked mesh of the mesh `item` that moves with its keys. `rows` is the rows of a
+// linked mesh, and the mesh stands in another `slot` than the linked one
+static embed_bool pack_follows(SpinePack *pack, const SpinePackItem *item, SpineRules rows, unsigned int node)
+{
+    const unsigned int slot = spine_key_member(&pack->json, node, rows, "slot");
+    const unsigned int source = spine_key_member(&pack->json, node, rows, "parent");
+    const unsigned int skin = spine_key_member(&pack->json, node, rows, "skin");
+    const Reddo2dRule *const skinned = spine_rule_found(rows, "skin");
+    embed_bool moves = EMBED_TRUE;
+    const unsigned int answer =
+        spine_truth(&pack->json, spine_key_member(&pack->json, node, rows, "timelines"), NULL, &moves);
+    spine_pack_refused(pack, answer != REDDO2D_READ, answer);
+    const embed_bool same_skin =
+        (skin != 0u) ? pack_named_same(pack, skin, item->skin)
+                     : ((skinned != NULL) &&
+                        (cfg_json_names(pack->json.text, &pack->json.tokens[item->skin], skinned->fallback_word) != 0));
+    return moves && (slot != 0u) && (source != 0u) && pack_named_same(pack, slot, item->above) &&
+           pack_named_same(pack, source, item->name) && same_skin;
+}
+
+// The places of the `slot` records with a linked mesh of the mesh `item` that moves with its keys, after their count.
+// Each `slot` goes out once, in the order of the skins
+static void pack_followers(SpinePack *pack, const SpinePackItem *item, const Reddo2dRule *field)
+{
+    const SpineRules rows = spine_record_rules(&pack->json, spine_ruled(&pack->json, "attachment", "linkedmesh"));
+    const unsigned int attachment = spine_ruled(&pack->json, "attachment", NULL);
+    const unsigned int skins = spine_record_member(&pack->json, 0u, spine_ruled(&pack->json, "skin", NULL));
+    unsigned int found[REDDO2D_SLOTS];
+    unsigned int count = 0u;
+    unsigned int skin = skins + 1u;
+    for (unsigned int at = 0u; at < spine_count(&pack->json, skins); at += 1u)
+    {
+        const unsigned int held = spine_record_member(&pack->json, skin, attachment);
+        unsigned int slot = held + 1u;
+        for (unsigned int slot_at = 0u; slot_at < spine_count(&pack->json, held); slot_at += 1u)
+        {
+            unsigned int key = slot + 2u;
+            embed_bool follows = EMBED_FALSE;
+            for (unsigned int each = 0u; each < spine_count(&pack->json, slot + 1u); each += 1u)
+            {
+                follows = follows || pack_follows(pack, item, rows, key + 1u);
+                key = pack->json.tokens[key + 1u].next;
+            }
+            const unsigned int place = follows ? spine_pack_placed(pack, field->other, slot) : REDDO2D_NONE;
+            embed_bool again = !follows;
+            for (unsigned int before = 0u; !again && (before < count); before += 1u)
+            {
+                again = found[before] == place;
+            }
+            if (!again && (count < REDDO2D_SLOTS))
+            {
+                found[count] = place;
+                count += 1u;
+            }
+            slot = pack->json.tokens[slot + 1u].next;
+        }
+        skin = pack->json.tokens[skin].next;
+    }
+    spine_pack_varint(pack, count);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        spine_pack_varint(pack, found[at]);
+    }
+}
+
+// The maps of a transform at the node `node`, an object by the first property of each. The codes of the properties are
+// the lines after the place `at` of `fields`
+static void pack_maps(SpinePack *pack, SpineRules fields, unsigned int at, unsigned int node)
+{
+    static const char *const s_numbers[] = {"offset", "max", "scale"};
+    const unsigned int record = spine_ruled(&pack->json, "map", NULL);
+    SpinePackItem map;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &map, .val = 0u, .bytes = sizeof(map));
+    map.rows = spine_record_rules(&pack->json, record);
+    unsigned int key = node + 1u;
+    for (unsigned int from = 0u; (pack->answer == REDDO2D_READ) && (from < spine_count(&pack->json, node)); from += 1u)
+    {
+        char name[REDDO2D_CHAIN_BYTES];
+        unsigned int answer = spine_text(&pack->json, key, NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
+        spine_pack_refused(pack, answer != REDDO2D_READ, answer);
+        const unsigned int targets = spine_record_member(&pack->json, key + 1u, record);
+        map.node = key + 1u;
+        spine_pack_byte(pack, pack_word_code(pack, fields, at, name));
+        pack_float(pack, pack_number(pack, &map, s_numbers[0]));
+        spine_pack_byte(pack, spine_count(&pack->json, targets));
+        unsigned int target = targets + 1u;
+        for (unsigned int to = 0u; (pack->answer == REDDO2D_READ) && (to < spine_count(&pack->json, targets)); to += 1u)
+        {
+            answer = spine_text(&pack->json, target, NULL, SPINE_NAME, name, REDDO2D_CHAIN_BYTES);
+            spine_pack_refused(pack, answer != REDDO2D_READ, answer);
+            map.node = target + 1u;
+            spine_pack_byte(pack, pack_word_code(pack, fields, at, name));
+            for (unsigned int number = 0u; number < SPINE_ROWS(s_numbers); number += 1u)
+            {
+                pack_float(pack, pack_number(pack, &map, s_numbers[number]));
+            }
+            target = pack->json.tokens[target + 1u].next;
+        }
+        key = pack->json.tokens[key + 1u].next;
+    }
 }
 
 // the places of the names of the array `array`, after their count
@@ -382,9 +535,10 @@ static embed_bool pack_weighted(SpinePack *pack, const SpinePackItem *item, unsi
     return (double)spine_count(&pack->json, array) != (2.0 * pack_vertices_count(pack, item));
 }
 
-// The vertices of `item` from the array `array`: their count, and then each. A list whose numbers do not come out at
-// its end is REDDO2D_RANGE
-static void pack_vertices(SpinePack *pack, const SpinePackItem *item, unsigned int array)
+// The vertices of `item` from the array `array`: their count, and then each. Where `counted` holds, the count of the
+// counts and the places of a list with weights comes between them. A list whose numbers do not come out at its end is
+// REDDO2D_RANGE
+static void pack_vertices(SpinePack *pack, const SpinePackItem *item, unsigned int array, embed_bool counted)
 {
     const unsigned int count = pack_whole(pack, pack_vertices_count(pack, item));
     spine_pack_varint(pack, count);
@@ -394,6 +548,12 @@ static void pack_vertices(SpinePack *pack, const SpinePackItem *item, unsigned i
         return;
     }
     const unsigned int numbers = spine_count(&pack->json, array);
+    if (counted)
+    {
+        // each vertex has a count, and each bone has a place and SPINE_WEIGHT_NUMBERS numbers
+        spine_pack_refused(pack, numbers < count, REDDO2D_RANGE);
+        spine_pack_varint(pack, (numbers < count) ? 0u : (count + ((numbers - count) / (SPINE_WEIGHT_NUMBERS + 1u))));
+    }
     unsigned int element = array + 1u;
     unsigned int taken = 0u;
     for (unsigned int at = 0u; (pack->answer == REDDO2D_READ) && (at < count); at += 1u)
@@ -426,8 +586,7 @@ static void pack_list_checked(SpinePack *pack, const SpinePackItem *item, const 
     }
     const Reddo2dRule *const hull = spine_rule_found(item->rows, "hull");
     const double edge = (hull != NULL) ? pack_number(pack, item, hull->member) : 0.0;
-    const double held =
-        (pack_vertices_count(pack, item) * field->vertices) + (edge * field->hull) + field->more;
+    const double held = (pack_vertices_count(pack, item) * field->vertices) + (edge * field->hull) + field->more;
     spine_pack_refused(pack, ((double)spine_count(&pack->json, array) * field->part) != held, REDDO2D_RANGE);
 }
 
@@ -485,6 +644,20 @@ static void pack_nested(SpinePack *pack, const Reddo2dRule *field, unsigned int 
     }
 }
 
+// The bytes of the record `item` by the word at the node `node`, which is its type. The rows of the JSON and the record
+// `bytes` both have that word as their name
+static void pack_typed(SpinePack *pack, const SpinePackItem *item, unsigned int node)
+{
+    char word[REDDO2D_CHAIN_BYTES];
+    const unsigned int answer = spine_text(&pack->json, node, NULL, SPINE_NAME, word, REDDO2D_CHAIN_BYTES);
+    spine_pack_refused(pack, answer != REDDO2D_READ, answer);
+    const SpineRules fields = spine_pack_rules(pack, spine_pack_record(pack, word, word));
+    spine_pack_refused(pack, fields.count == 0u, REDDO2D_UNKNOWN);
+    SpinePackItem typed = *item;
+    typed.rows = spine_record_rules(&pack->json, spine_ruled(&pack->json, word, NULL));
+    spine_pack_fields(pack, fields, &typed);
+}
+
 // the bits of the flag at the place `at` of `fields` for the record `item`
 static unsigned int pack_flag(SpinePack *pack, const SpinePackItem *item, SpineRules fields, unsigned int at)
 {
@@ -503,11 +676,10 @@ static unsigned int pack_flag(SpinePack *pack, const SpinePackItem *item, SpineR
     case REDDO2D_TEST_NONZERO:
         set = pack_number(pack, item, flag->member) != 0.0;
         break;
-    case REDDO2D_TEST_OTHER:
-    {
+    case REDDO2D_TEST_OTHER: {
         const embed_bool colored = (row != NULL) && (row->kind == REDDO2D_RULE_COLOR);
-        const double value = colored ? (double)pack_color(pack, item, flag->member, NULL, 8u)
-                                     : pack_number(pack, item, flag->member);
+        const double value =
+            colored ? (double)pack_color(pack, item, flag->member, NULL, 8u) : pack_number(pack, item, flag->member);
         set = value != ((row != NULL) ? row->fallback : 0.0);
         break;
     }
@@ -515,7 +687,12 @@ static unsigned int pack_flag(SpinePack *pack, const SpinePackItem *item, SpineR
         set = pack_weighted(pack, item, found);
         break;
     case REDDO2D_TEST_CODE:
-        return flag->bits * pack_code(pack, item, fields, at);
+        return flag->bits * pack_code(pack, item, flag->member, fields, at);
+    case REDDO2D_TEST_FALSE:
+        set = !pack_truth(pack, item, flag->member);
+        break;
+    case REDDO2D_TEST_SIZE:
+        return flag->bits * spine_count(&pack->json, found);
     case REDDO2D_TEST_STEPPED:
         set = spine_pack_curve(pack, item->past) == SPINE_CURVE_STEPPED;
         break;
@@ -542,8 +719,7 @@ static void pack_scalar(SpinePack *pack, const SpinePackItem *item, const Reddo2
     case REDDO2D_FIELD_COUNT:
         spine_pack_varint(pack, pack_whole(pack, value));
         break;
-    case REDDO2D_FIELD_SIGNED:
-    {
+    case REDDO2D_FIELD_SIGNED: {
         const unsigned int bits = pack_whole(pack, value);
         // the sign goes to the low bit, and the bits of a number below 0 turn round
         spine_pack_varint(pack, (bits << 1u) ^ (0u - (bits >> 31u)));
@@ -556,8 +732,7 @@ static void pack_scalar(SpinePack *pack, const SpinePackItem *item, const Reddo2
         spine_pack_refused(pack, value == 0.0, REDDO2D_RANGE);
         pack_float(pack, (value != 0.0) ? (1.0 / value) : 0.0);
         break;
-    default:
-    {
+    default: {
         const double whole = (field->kind == REDDO2D_FIELD_PART) ? arith_floor((value * 255.0) + 0.5) : value;
         const unsigned int byte = pack_whole(pack, whole);
         spine_pack_refused(pack, byte > 0xffu, REDDO2D_RANGE);
@@ -590,11 +765,32 @@ static void pack_field(SpinePack *pack, SpineRules fields, unsigned int at, Spin
         }
         break;
     case REDDO2D_FIELD_CODE:
-        spine_pack_varint(pack, pack_code(pack, item, fields, at));
+        spine_pack_varint(pack, pack_code(pack, item, field->member, fields, at));
         break;
-    case REDDO2D_FIELD_JOINED:
-    {
-        const unsigned int code = pack_code(pack, item, fields, at);
+    case REDDO2D_FIELD_SCALED: {
+        // the mode 0 is the number itself, and the file has the sum of another mode and the number below 0
+        const double mode = (double)pack_code(pack, item, field->other, fields, at);
+        const double number = pack_number(pack, item, field->member);
+        pack_float(pack, (mode != 0.0) ? (-mode - number) : number);
+        break;
+    }
+    case REDDO2D_FIELD_TYPED:
+        pack_typed(pack, item, found);
+        break;
+    case REDDO2D_FIELD_GATHERED:
+        pack_gathered(pack, item, field);
+        break;
+    case REDDO2D_FIELD_MAPS:
+        pack_maps(pack, fields, at, found);
+        break;
+    case REDDO2D_FIELD_OWN:
+        spine_pack_varint(pack, spine_pack_placed(pack, field->other, (found != 0u) ? found : item->above));
+        break;
+    case REDDO2D_FIELD_FOLLOWERS:
+        pack_followers(pack, item, field);
+        break;
+    case REDDO2D_FIELD_JOINED: {
+        const unsigned int code = pack_code(pack, item, field->member, fields, at);
         const unsigned int joined = pack_whole(pack, pack_number(pack, item, field->other));
         // the code takes the 4 low bits
         spine_pack_refused(pack, joined > (0xffffffffu >> 4u), REDDO2D_RANGE);
@@ -613,8 +809,7 @@ static void pack_field(SpinePack *pack, SpineRules fields, unsigned int at, Spin
     case REDDO2D_FIELD_RGB:
         pack_bytes(pack, pack_color(pack, item, field->member, field, 6u), 3u);
         break;
-    case REDDO2D_FIELD_PLACE:
-    {
+    case REDDO2D_FIELD_PLACE: {
         const unsigned int place = pack_place(pack, item, field, found, pack_row(item->rows, field->member));
         spine_pack_varint(pack, pack_whole(pack, (double)place + field->more));
         break;
@@ -636,7 +831,8 @@ static void pack_field(SpinePack *pack, SpineRules fields, unsigned int at, Spin
         pack_numbers(pack, found, field->kind == REDDO2D_FIELD_FLOATS);
         break;
     case REDDO2D_FIELD_VERTICES:
-        pack_vertices(pack, item, found);
+    case REDDO2D_FIELD_SKINNED:
+        pack_vertices(pack, item, found, field->kind == REDDO2D_FIELD_SKINNED);
         break;
     case REDDO2D_FIELD_RECORD:
     case REDDO2D_FIELD_RECORDS:
@@ -679,7 +875,8 @@ void spine_pack_fields(SpinePack *pack, SpineRules fields, SpinePackItem *item)
             pack->flags = 0u;
             while ((at < fields.count) && (fields.rows[at].statement != REDDO2D_RULE_FIELD))
             {
-                const embed_bool flag = fields.rows[at].statement == REDDO2D_RULE_FLAG;
+                const embed_bool out = pack->essential && (fields.rows[at].nonessential != 0u);
+                const embed_bool flag = (fields.rows[at].statement == REDDO2D_RULE_FLAG) && !out;
                 pack->flags |= flag ? pack_flag(pack, item, fields, at) : 0u;
                 at += 1u;
             }

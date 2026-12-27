@@ -8,6 +8,9 @@
 #include "spine_binary_internal.h"
 #include "statement.h"
 
+// the size below which the 12 decimals of a number are all 0
+#define SPINE_BINARY_LEAST 5.0e-13
+
 // the bytes of the hash at the start of a file of version 4.0 and later
 #define SPINE_HASH_BYTES 8u
 
@@ -268,7 +271,9 @@ void spine_binary_color_put(SpineBinary *binary, const char *name, unsigned int 
 
 void spine_binary_float_put(SpineBinary *binary, const char *name, double fallback)
 {
-    const double value = spine_binary_float(binary);
+    const double read = spine_binary_float(binary);
+    // the digits of a number below the last decimal are 0
+    const double value = ((read > -SPINE_BINARY_LEAST) && (read < SPINE_BINARY_LEAST)) ? 0.0 : read;
     if (value != fallback)
     {
         spine_binary_number_put(binary, name, value);
@@ -463,8 +468,9 @@ unsigned int spine_binary_written(const Reddo2dSpineCfg *args, PlatformText *jso
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = places, .val = 0u, .bytes = room);
     unsigned int answer = REDDO2D_READ;
-    // A linked mesh names its skin by the place of that skin, which can come later in the file. The first pass fills
-    // the lists, and the second pass writes the JSON again with every name
+    unsigned int driven = REDDO2D_NONE;
+    // A linked mesh names its skin by the place of that skin, which can come later in the file. The animation of a
+    // slider comes later too. The first pass fills the lists, and the second pass writes the JSON again with every name
     for (unsigned int pass = 0u; (answer == REDDO2D_READ) && (pass < SPINE_PASSES); pass += 1u)
     {
         platform_text_cut(json, 0ULL);
@@ -476,6 +482,7 @@ unsigned int spine_binary_written(const Reddo2dSpineCfg *args, PlatformText *jso
         binary.out = &json->line;
         binary.first = EMBED_TRUE;
         binary.places = places;
+        binary.driven = driven;
         binary.answer = REDDO2D_READ;
         spine_binary_opened(&binary, NULL, '{');
         binary_head_put(&binary);
@@ -484,6 +491,7 @@ unsigned int spine_binary_written(const Reddo2dSpineCfg *args, PlatformText *jso
         spine_binary_events_put(&binary);
         spine_binary_animations_put(&binary);
         spine_binary_closed(&binary, '}');
+        driven = binary.starts[SPINE_LIST_DRIVEN];
         answer = binary.answer;
         if ((answer != REDDO2D_READ) && (args->byte_out != NULL))
         {

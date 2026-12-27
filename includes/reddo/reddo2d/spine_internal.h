@@ -48,18 +48,21 @@ typedef struct
 
 // A key of an animation. It holds its time, its place in the walk of the timelines, and its timeline as skeleton.h
 // numbers it. Then come its node in the JSON and the node of the next key of its timeline. A node of its own data
-// follows: the name of a mesh, or an offset of the draw order. Then comes its target, a place in the table of the
-// records of its timeline.
+// follows. That is the name of an attachment, an offset of the draw order, or the slots of a folder. Then comes its
+// target, a place in the table of the records of its timeline.
 //
 // Then comes the node of the skin of a deform key. Each node is 0 where the key has none. Last are the place of the
 // rule of its timeline in the ruleset, and the count of the rows after that rule.
 //
 // `turns` is the degrees that the angle of the key and that of the next key take on. A version before 4.0 turns the
-// shorter way round between two keys, and reddo2d turns by the difference of their angles
+// shorter way round between two keys, and reddo2d turns by the difference of their angles.
+//
+// `delay` is the seconds of an image of a sequence key. A key that gives none has those of the key before it
 typedef struct
 {
     double time;
     double turns[2];
+    double delay;
     unsigned int walk;
     unsigned int timeline;
     unsigned int node;
@@ -89,11 +92,11 @@ typedef struct
 #define SPINE_MEMBERS_BONE 2u
 #define SPINE_MEMBERS_SLOT 3u
 #define SPINE_MEMBERS_CONSTRAINT 4u
-#define SPINE_MEMBERS_EVENT 8u
-#define SPINE_MEMBERS_SKIN 9u
-#define SPINE_MEMBERS_ATTACHMENT 10u
-#define SPINE_MEMBERS_ANIMATION 17u
-#define SPINE_MEMBERS_EVENT_KEY 18u
+#define SPINE_MEMBERS_EVENT (SPINE_MEMBERS_CONSTRAINT + REDDO2D_CONSTRAINT_KINDS)
+#define SPINE_MEMBERS_SKIN (SPINE_MEMBERS_EVENT + 1u)
+#define SPINE_MEMBERS_ATTACHMENT (SPINE_MEMBERS_SKIN + 1u)
+#define SPINE_MEMBERS_ANIMATION (SPINE_MEMBERS_ATTACHMENT + 7u)
+#define SPINE_MEMBERS_EVENT_KEY (SPINE_MEMBERS_ANIMATION + 1u)
 
 // An import. It holds the text of the JSON with its tokens, and whether a binary gave that text. Then come the line of
 // the text that it writes, the version of the shape that it reads, and the version that the file gives. A version of a
@@ -130,7 +133,7 @@ typedef struct
 } SpineImport;
 
 // the words of the kinds of a constraint, in the order of skeleton.h. Each is the name of its record in the ruleset
-static const char *const spine_kind_words[REDDO2D_CONSTRAINT_PHYSICS + 1u] = {"ik", "transform", "path", "physics"};
+static const char *const spine_kind_words[REDDO2D_CONSTRAINT_KINDS] = {"ik", "transform", "path", "physics", "slider"};
 
 // the rules of a record of the ruleset, but the timelines and their rows
 typedef struct
