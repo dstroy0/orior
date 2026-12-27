@@ -87,7 +87,7 @@ library_sources_found() {
     for source in "$TOP/includes/codecs/inflate"/*.c; do
         LIBRARY_SOURCES+=("$source")
     done
-    LIBRARY_SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/formats/jpeg/jpeg.c" "$TOP/includes/formats/jpeg/jpeg_write.c" "$TOP/includes/codecs/zip/zip_crc.c")
+    LIBRARY_SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/formats/png/png_write.c" "$TOP/includes/formats/ico/ico_write.c" "$TOP/includes/formats/jpeg/jpeg.c" "$TOP/includes/formats/jpeg/jpeg_write.c" "$TOP/includes/codecs/zip/zip_crc.c")
     # the ZIP archive that a package of a project goes into
     LIBRARY_SOURCES+=("$TOP/includes/codecs/zip/zip_write.c")
     # the files that an animation goes into, a frame at a time
@@ -244,5 +244,5 @@ library_bundled() {
     local bundler="$1" into="$2" commands="$3" notes="$4"
     shift 4
     bundled_into "$bundler" "$into" "$TOP/includes/develop/toolchains/toolchains.json" "$commands" "$notes" \
-        "$TOP/includes/reddo/reddo2d/rulesets" "$TOP/includes/text/messages/catalogs" "$@"
+        --files rulesets .rrs "$TOP/includes/reddo/reddo2d/rulesets" "$TOP/includes/text/messages/catalogs" "$@"
 }

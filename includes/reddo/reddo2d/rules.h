@@ -27,6 +27,7 @@
 #ifndef REDDO2D_RULES_H
 #define REDDO2D_RULES_H
 #include "../../platform/platform.h"
+#include "../../program/bundle/bundled_file.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "reddo2d.h"
@@ -225,15 +226,9 @@ typedef struct
     const char **members;
 } Reddo2dRules;
 
-// A ruleset that comes with the program: the name of its file without `.rrs`, and its text of `size` bytes. The table
-// holds them in the order of their names (library_bundle.c writes them)
-typedef struct
-{
-    const char *name;
-    const unsigned char *text;
-    unsigned long long size;
-} Reddo2dRulesetBundled;
-const Reddo2dRulesetBundled *bundled_rulesets(void);
+// The rulesets that come with the program, the `.rrs` files of the folder rulesets (bundled_file.h). The build of the
+// program gives that folder to the bundler
+const BundledFile *bundled_rulesets(void);
 unsigned int bundled_rulesets_count(void);
 
 // The room of the tables of the `length` bytes at `text` into `rules`, whose tables stay empty. The answer is

@@ -6,8 +6,8 @@
 #include "includes/formats/jpeg/jpeg.h"
 #include "includes/formats/jpeg/jpeg_write.h"
 #include "includes/formats/mov/mov.h"
+#include "includes/formats/png/png_write.h"
 #include "includes/platform/owners.h"
-#include "includes/reddo/reddo2d/png_write.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -105,14 +105,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/formats/mov/test_mov/test_mov.c");
-  run_test(test_a_raw_file_holds_each_pixel_from_its_alpha_to_its_blue, "test_a_raw_file_holds_each_pixel_from_its_alpha_to_its_blue", 214);
-  run_test(test_a_jpeg_file_holds_a_whole_image_in_each_frame, "test_a_jpeg_file_holds_a_whole_image_in_each_frame", 225);
-  run_test(test_a_png_file_names_its_encoding, "test_a_png_file_names_its_encoding", 242);
-  run_test(test_a_file_that_plays_once_has_no_loop, "test_a_file_that_plays_once_has_no_loop", 249);
-  run_test(test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run,
-           "test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run", 272);
-  run_test(test_a_value_outside_its_range_and_a_small_room_refuse,
-           "test_a_value_outside_its_range_and_a_small_room_refuse", 324);
+  run_test(test_a_raw_file_holds_each_pixel_from_its_alpha_to_its_blue, "test_a_raw_file_holds_each_pixel_from_its_alpha_to_its_blue", 212);
+  run_test(test_a_jpeg_file_holds_a_whole_image_in_each_frame, "test_a_jpeg_file_holds_a_whole_image_in_each_frame", 223);
+  run_test(test_a_png_file_names_its_encoding, "test_a_png_file_names_its_encoding", 240);
+  run_test(test_a_file_that_plays_once_has_no_loop, "test_a_file_that_plays_once_has_no_loop", 247);
+  run_test(test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run, "test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run", 270);
+  run_test(test_a_value_outside_its_range_and_a_small_room_refuse, "test_a_value_outside_its_range_and_a_small_room_refuse", 322);
 
   return UNITY_END();
 }

@@ -795,6 +795,8 @@ def cmd_pointer(a):
 
 
 GUI_CHECKS = os.path.join(ROOT, "utils", "test", "src", "ui", "gui", "gui_test.sh")
+# the program that writes the icon file of reddo
+REDDO_ICON_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo", "icon", "icon_test.sh")
 
 
 def cmd_check(a):
@@ -815,26 +817,28 @@ def cmd_check(a):
 
 
 def cmd_icon(a):
-    """The icon files of the programs. The run builds utils/test/src/ui/gui/icon_file.c as it builds a check, and runs
-    it. Each file goes beside the .rc that names it. A build on Windows compiles that .rc into its program. The file
-    orior.ico is the icon of tab. The file reddo.ico is the icon of r2d and of reddo2d."""
+    """The icon files of the programs. Each run builds the program that writes one, as it builds a check, and runs it. Each
+    file goes beside the .rc that names it. A build on Windows compiles that .rc into its program. The file orior.ico is
+    the icon of tab, from icon_file.c. The file reddo.ico is the icon of r2d and of reddo2d, from reddo_icon_file.c."""
     import harness_cli
     import shutil
 
-    icons = (("orior.ico", ("ui", "gui", "src")), ("reddo.ico", ("includes", "reddo", "icon")))
-    written = [os.path.join(ROOT, "build", "gui_test", name) for name, _ in icons]
+    icons = (("orior.ico", ("ui", "gui", "src"), "gui_test", GUI_CHECKS, "icon_file"),
+             ("reddo.ico", ("includes", "reddo", "icon"), "icon_test", REDDO_ICON_CHECKS, "reddo_icon_file"))
+    written = [os.path.join(ROOT, "build", folder, name) for name, _, folder, _, _ in icons]
     for path in written:
         if os.path.exists(path):
             os.remove(path)
-    code = harness_cli.streamed([harness_cli.bash(), GUI_CHECKS, "icon_file"])
-    if code:
-        return code
+    for _, _, _, script, program in icons:
+        code = harness_cli.streamed([harness_cli.bash(), script, program])
+        if code:
+            return code
     # The script prints the exit of the program and does not return it. An absent file is thus the failure
     absent = [os.path.basename(path) for path in written if not os.path.exists(path)]
     if absent:
         print("icon: not written: %s" % ", ".join(absent), flush=True)
         return 1
-    for path, (name, folder) in zip(written, icons):
+    for path, (name, folder, _, _, _) in zip(written, icons):
         retained = os.path.join(ROOT, *folder, name)
         shutil.copyfile(path, retained)
         print("icon: %s, %d bytes" % (os.path.relpath(retained, ROOT), os.path.getsize(retained)), flush=True)

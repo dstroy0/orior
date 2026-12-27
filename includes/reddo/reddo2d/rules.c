@@ -705,8 +705,8 @@ unsigned int reddo2d_rules_timeline(const Reddo2dRulesCfg *args)
 
 unsigned int reddo2d_rules_bundled(const Reddo2dRulesCfg *args)
 {
-    const Reddo2dRulesetBundled *const rulesets = bundled_rulesets();
-    const Reddo2dRulesetBundled *found = EMBED_NULL;
+    const BundledFile *const rulesets = bundled_rulesets();
+    const BundledFile *found = EMBED_NULL;
     *args->cell_out = EMBED_NULL;
     *args->line_out = 0u;
     for (unsigned int at = 0u; (found == EMBED_NULL) && (at < bundled_rulesets_count()); at += 1u)

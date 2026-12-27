@@ -3,18 +3,18 @@
 // library_bundle.c: the program that builds into a program what the code of includes reads. It writes one C file. That
 // is first the list of the toolchains, the bytes of toolchains.json as bundled_toolchains_json. Then come the menus and
 // the words of the program, the bytes of its commands.json as bundled_commands_json. Then come the notes of the
-// release, the bytes of release_notes.md as bundled_release_notes. Then come the rulesets of reddo, the bytes of each
-// `.rrs` file of their folder, with the table bundled_rulesets of their names.
+// release, the bytes of release_notes.md as bundled_release_notes. Then comes a table for each `--files`: the bytes of
+// each file of its folder with its end (bundled_file.h).
 //
 // Last come the message catalogs, one for each locale's file in the first messages' folder, with the table
 // bundled_messages of their tags. A later messages' folder, as the folder of a program of its own, joins its members to
 // the catalog of each locale.
 //
-// Run it as `library_bundle <toolchains.json> <commands.json> <release_notes.md> <rulesets> <messages>... <out.c>`
+// Run it as `library_bundle <toolchains.json> <commands.json> <release_notes.md> [--files <name> <end> <folder>]...
+// <messages>... <out.c>`. The name of a table is a word of C, as `rulesets`, and its end has the dot, as `.rrs`
 #include "../../base/callback_cfg/callback_cfg.h"
 #include "../../base/sort/sort.h"
 #include "../../base/system_calls/command_line_base.h"
-#include "../../reddo/reddo2d/rules.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
 #include "bundle.h"
@@ -22,6 +22,7 @@
 typedef struct
 {
     const char *folder;
+    const char *end;
     const char *id;
     const char *name;
     const char *written;
@@ -67,65 +68,74 @@ static int bundle_locale_order(const void *one, const void *other)
                       .other_pointer = (const char *)other);
 }
 
-// The rulesets of reddo found: the name of the file of each without .rrs, and how many. The bound is the rulesets that
-// one bundle holds at max
-#define BUNDLE_RULESETS 64u
+// The files of a table found: the name of each without its end, and how many. The bounds are the files that one table
+// holds at max, and the bytes of a name
+#define BUNDLE_FILES 64u
+#define BUNDLE_FILE_NAME 64u
 typedef struct
 {
-    char name[BUNDLE_RULESETS][REDDO2D_RULE_BYTES];
+    char name[BUNDLE_FILES][BUNDLE_FILE_NAME];
     unsigned int count;
     int refused;
-} BundleRulesets;
+    const char *end;
+} BundleFiles;
 
-// Each file of the folder of the rulesets that ends in .rrs taken as a ruleset. A name past its bound, or a ruleset
-// past the table's, stops the build
-static void bundle_ruleset_each(const EachNameIsFolderCfg *args)
+// Each file of the folder that ends in the end of the table taken. A name past its bound, or a file past the table,
+// stops the build
+static void bundle_file_each(const EachNameIsFolderCfg *args)
 {
-    BundleRulesets *const rulesets = args->context;
+    BundleFiles *const files = args->context;
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
-    if (args->is_folder || (length <= 4ULL) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 4ULL, .other = ".rrs", .cap = 5ULL}))
+    const unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = files->end, .cap = BUNDLE_FILE_NAME});
+    if (args->is_folder || (length <= end) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - end, .other = files->end, .cap = end + 1ULL}))
     {
         return;
     }
-    if (((length - 4ULL) >= REDDO2D_RULE_BYTES) || (rulesets->count >= BUNDLE_RULESETS))
+    if (((length - end) >= BUNDLE_FILE_NAME) || (files->count >= BUNDLE_FILES))
     {
-        rulesets->refused = 1;
+        files->refused = 1;
         return;
     }
-    memor.cpy(&(MemoriaCfg){.dst = rulesets->name[rulesets->count], .src = args->name, .bytes = length - 4ULL});
-    rulesets->name[rulesets->count][length - 4ULL] = '\0';
-    rulesets->count += 1u;
+    memor.cpy(&(MemoriaCfg){.dst = files->name[files->count], .src = args->name, .bytes = length - end});
+    files->name[files->count][length - end] = '\0';
+    files->count += 1u;
 }
 
-// Each ruleset of the folder `folder` bundled on the end of the file at `written`, as the array bundled_ruleset_ and
-// its place. Then the table bundled_rulesets of their names, in the order of the names, and its count. 1, or 0 where a
-// ruleset does not read or does not fit, or the folder holds none
-EMBED_INLINE int bundle_rulesets(const LibraryBundleCtx *args)
+// Each file of the folder `folder` that ends in `end` bundled on the end of the file at `written`, as the array
+// bundled_`name`_ and its place. Then the table `name` of them, in the order of their names, with its two calls. 1, or
+// 0 where a file does not read or does not fit, or the folder holds none
+EMBED_INLINE int bundle_files(const LibraryBundleCtx *args)
 {
-    static BundleRulesets s_rulesets;
+    static BundleFiles s_files;
+    memor.set(&(MemoriaCfg){.dst = &s_files, .val = 0, .bytes = EMBED_SIZEOF(s_files)});
+    s_files.end = args->end;
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
-               .each = bundle_ruleset_each, .context_bytess = &s_rulesets);
-    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_rulesets.name, .count = s_rulesets.count,
-               .size = REDDO2D_RULE_BYTES, .order = bundle_locale_order);
-    if (s_rulesets.refused || (s_rulesets.count == 0u))
+               .each = bundle_file_each, .context_bytess = &s_files);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_files.name, .count = s_files.count, .size = BUNDLE_FILE_NAME,
+               .order = bundle_locale_order);
+    if (s_files.refused || (s_files.count == 0u))
     {
         return 0;
     }
-    char table[(BUNDLE_RULESETS + 4u) * (REDDO2D_RULE_BYTES + BUNDLE_ARRAY_MORE)];
+    char table[(BUNDLE_FILES + 4u) * (BUNDLE_FILE_NAME + BUNDLE_ARRAY_MORE)];
     VerbaLinea out = mmgr_line_over(table, EMBED_SIZEOF(table));
-    mmgr_line_put(&out, "\nstatic const Reddo2dRulesetBundled s_rulesets[] = {\n");
-    for (unsigned int at = 0u; at < s_rulesets.count; at += 1u)
+    mmgr_line_put(&out, "\nstatic const BundledFile s_");
+    mmgr_line_put(&out, args->name);
+    mmgr_line_put(&out, "[] = {\n");
+    for (unsigned int at = 0u; at < s_files.count; at += 1u)
     {
         char path[PATH_MAX_LEN];
         VerbaLinea path_line = mmgr_line_over(path, EMBED_SIZEOF(path));
         mmgr_line_put(&path_line, args->folder);
         mmgr_line_ch(&path_line, '/');
-        mmgr_line_put(&path_line, s_rulesets.name[at]);
-        mmgr_line_put(&path_line, ".rrs");
+        mmgr_line_put(&path_line, s_files.name[at]);
+        mmgr_line_put(&path_line, args->end);
         char name[NAME_MAX_LEN];
         VerbaLinea name_line = mmgr_line_over(name, EMBED_SIZEOF(name));
-        mmgr_line_put(&name_line, "bundled_ruleset_");
+        mmgr_line_put(&name_line, "bundled_");
+        mmgr_line_put(&name_line, args->name);
+        mmgr_line_ch(&name_line, '_');
         mmgr_line_decimal(&name_line, at, 1u);
         unsigned long long size = 0ULL;
         const unsigned char *const bytes =
@@ -141,16 +151,21 @@ EMBED_INLINE int bundle_rulesets(const LibraryBundleCtx *args)
             return 0;
         }
         mmgr_line_put(&out, "    {\"");
-        mmgr_line_put(&out, s_rulesets.name[at]);
+        mmgr_line_put(&out, s_files.name[at]);
         mmgr_line_put(&out, "\", s_");
         mmgr_line_put(&out, name);
         mmgr_line_put(&out, ", ");
         mmgr_line_decimal(&out, size, 1u);
         mmgr_line_put(&out, "ull},\n");
     }
-    mmgr_line_put(&out, "};\n\nconst Reddo2dRulesetBundled *bundled_rulesets(void)\n{\n    return s_rulesets;\n}\n\n"
-                        "unsigned int bundled_rulesets_count(void)\n{\n    return ");
-    mmgr_line_decimal(&out, s_rulesets.count, 1u);
+    mmgr_line_put(&out, "};\n\nconst BundledFile *bundled_");
+    mmgr_line_put(&out, args->name);
+    mmgr_line_put(&out, "(void)\n{\n    return s_");
+    mmgr_line_put(&out, args->name);
+    mmgr_line_put(&out, ";\n}\n\nunsigned int bundled_");
+    mmgr_line_put(&out, args->name);
+    mmgr_line_put(&out, "_count(void)\n{\n    return ");
+    mmgr_line_decimal(&out, s_files.count, 1u);
     mmgr_line_put(&out, "u;\n}\n\n");
     return EMBED_CALL(bundle_appended, BundleCfg, .out = &out, .written = args->written, .fresh = 0);
 }
@@ -324,31 +339,43 @@ int program_main(int count, char **words)
         "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR "
         "LicenseRef-Educational\n"
         "// what the code of includes reads from the program that holds it: the toolchains, the commands, the notes of "
-        "the\n// release, the rulesets and the messages. program/bundle/library_bundle.c writes it as the program is "
+        "the\n// release, the tables of files and the messages. program/bundle/library_bundle.c writes it as the "
+        "program is "
         "built\n"
         "#include \"../../../includes/develop/toolchains/toolchains.h\"\n"
         "#include \"../../../includes/program/command_line/commands.h\"\n"
-        "#include \"../../../includes/reddo/reddo2d/rules.h\"\n"
+        "#include \"../../../includes/program/bundle/bundled_file.h\"\n"
         "#include \"../../../includes/text/messages/messages.h\"\n\n";
     (void)pool_made(POOL_BYTES);
-    // the words of the folders of the messages, one or more, are between the folder of the rulesets and the output
-    if ((count < 7) || (count > (int)(6u + BUNDLE_FOLDERS)))
+    // the tables of files come after the notes, each with its word and three more
+    unsigned int messages = 4u;
+    // Explicit casts read the count of the words, which is not below 0
+    while (((messages + 3u) < (unsigned int)count) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = words[messages], .other = "--files", .cap = 8ULL}))
+    {
+        messages += 4u;
+    }
+    // the words of the folders of the messages, one or more, are between the tables and the output
+    if (((unsigned int)count < (messages + 2u)) || ((unsigned int)count > (messages + 1u + BUNDLE_FOLDERS)))
     {
         return 2;
     }
-    // the count of the words is at least 7, as tested
-    const unsigned int folders_count = (unsigned int)count - 6u;
+    const unsigned int folders_count = (unsigned int)count - messages - 1u;
     const char *const written = words[count - 1];
-    const int done = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = written, .bytes = s_head,
-                                .size = EMBED_SIZEOF(s_head) - 1ULL, .fresh = 1) &&
-                     EMBED_CALL(bundle_file, BundleCfg, .path_read = words[1], .name = "bundled_toolchains_json",
-                                .written = written) &&
-                     EMBED_CALL(bundle_file, BundleCfg, .path_read = words[2], .name = "bundled_commands_json",
-                                .written = written) &&
-                     EMBED_CALL(bundle_file, BundleCfg, .path_read = words[3], .name = "bundled_release_notes",
-                                .written = written) &&
-                     EMBED_CALL(bundle_rulesets, LibraryBundleCtx, .folder = words[4], .written = written) &&
-                     EMBED_CALL(bundle_messages, LibraryBundleCtx, .folders = words + 5, .folders_count = folders_count,
-                                .written = written);
+    int done =
+        EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = written, .bytes = s_head,
+                   .size = EMBED_SIZEOF(s_head) - 1ULL, .fresh = 1) &&
+        EMBED_CALL(bundle_file, BundleCfg, .path_read = words[1], .name = "bundled_toolchains_json",
+                   .written = written) &&
+        EMBED_CALL(bundle_file, BundleCfg, .path_read = words[2], .name = "bundled_commands_json",
+                   .written = written) &&
+        EMBED_CALL(bundle_file, BundleCfg, .path_read = words[3], .name = "bundled_release_notes", .written = written);
+    for (unsigned int at = 4u; done && (at < messages); at += 4u)
+    {
+        done = EMBED_CALL(bundle_files, LibraryBundleCtx, .name = words[at + 1u], .end = words[at + 2u],
+                          .folder = words[at + 3u], .written = written);
+    }
+    done = done && EMBED_CALL(bundle_messages, LibraryBundleCtx, .folders = words + messages,
+                              .folders_count = folders_count, .written = written);
     return done ? 0 : 1;
 }

@@ -9,8 +9,8 @@
 #include "includes/formats/jpeg/jpeg.h"
 #include "includes/formats/jpeg/jpeg_write.h"
 #include "includes/formats/mov/mov.h"
+#include "includes/formats/png/png_write.h"
 #include "includes/platform/owners.h"
-#include "includes/reddo/reddo2d/png_write.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define WIDTH 62u
@@ -117,9 +117,9 @@ static unsigned int data_put(unsigned int encoding)
     }
     else
     {
-        TEST_ASSERT_EQUAL_UINT(REDDO2D_READ, EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = WIDTH,
-                                                        .height = HEIGHT, .raster = &s_raster, .out = out, .room = room,
-                                                        .size_out = &bytes, .owner = g_checks_owner));
+        TEST_ASSERT_EQUAL_UINT(PNG_WRITTEN,
+                               EMBED_CALL(formats_png_write.written, PngWriteCfg, .width = WIDTH, .height = HEIGHT,
+                                          .raster = &s_raster, .out = out, .room = room, .size_out = &bytes));
     }
     // a frame of the suite is far below 4 GiB
     return (unsigned int)bytes;

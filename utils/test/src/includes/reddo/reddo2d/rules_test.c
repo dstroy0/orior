@@ -112,7 +112,7 @@ static void bundled_checked(void)
 {
     unsigned long long size = 0ULL;
     const int read = platform_file_read(CHECK_SPINE, s_text, EMBED_SIZEOF(s_text), &size);
-    const Reddo2dRulesetBundled *found = EMBED_NULL;
+    const BundledFile *found = EMBED_NULL;
     for (unsigned int at = 0u; at < bundled_rulesets_count(); at += 1u)
     {
         found = same(bundled_rulesets()[at].name, "spine4_2") ? &bundled_rulesets()[at] : found;
