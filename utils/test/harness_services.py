@@ -54,6 +54,8 @@ SERVICES_BUILD = findroot.at("build", "services")
 STATE = os.path.join(SERVICES_BUILD, "state.json")
 NETWORK = "orior-svc"
 READY_SECONDS = 180
+# the seconds before each new run of a service whose image the registry refused for now
+REGISTRY_PAUSES_S = (2, 5, 10, 20)
 SSH_USER = "tester"
 REMOTE_FILE = findroot.at("build", "harness", "remote_tests.json")
 # The folder in the imp service where the folder of this machine's imp shows. A build writes a new file in place of
@@ -283,7 +285,13 @@ def started(name, state):
     if now != "running":
         if now != "none":
             docker(["rm", "-f", container], capture_output=True)
-        made = docker(run_words(name, state), capture_output=True, text=True, errors="replace")
+        # A registry that has too many requests refuses the image and gives a time to come back after. Docker retains the
+        # layers that it has, and the next run takes the rest
+        for pause in (*REGISTRY_PAUSES_S, None):
+            made = docker(run_words(name, state), capture_output=True, text=True, errors="replace")
+            if (made.returncode == 0) or ("retry-after" not in made.stderr) or (pause is None):
+                break
+            time.sleep(pause)
         if made.returncode != 0:
             # each line of docker's answer: its last line is often its own hint to read --help, and the reason is above
             print("  %s: did not start:" % name)
