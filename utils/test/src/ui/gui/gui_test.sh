@@ -99,6 +99,7 @@ PROGRAM_BUNDLE=()
 BUNDLED_PROGRAM="$TOP/ui/${ORIOR_CHECKS_PROGRAM:-}"
 if [ -n "${ORIOR_CHECKS_PROGRAM:-}" ] && [ -f "$BUNDLED_PROGRAM/commands.json" ]; then
     source "$TOP/includes/program/build_parts/library.sh"
+    LIBRARY_FILES=(--files rulesets .rrs "$TOP/includes/reddo/reddo2d/rulesets")
     PROGRAM_BUNDLE=("$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.c")
     library_bundled "$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/bundle/$(bin_named library_bundle)$SUFFIX" \
         "${PROGRAM_BUNDLE[0]}" "$BUNDLED_PROGRAM/commands.json" "$TOP/ui/release_notes.md" \

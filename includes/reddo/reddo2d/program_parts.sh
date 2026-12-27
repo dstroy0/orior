@@ -8,6 +8,8 @@
 # build/cli/<target>/reddo/library.a, and the programs of reddo share it. An owner of a program comes after the owners of
 # includes, and thus each object of the library serves each program (platform_places.h).
 source "$TOP/includes/program/build_parts/library.sh"
+# the rulesets of reddo2d, which each program that links reddo bundles
+LIBRARY_FILES=(--files rulesets .rrs "$TOP/includes/reddo/reddo2d/rulesets")
 source "$TOP/includes/program/build_parts/lto_words.sh"
 source "$TOP/includes/program/build_parts/compile_objects.sh"
 source "$TOP/includes/reddo/reddo2d/pool_words.sh"

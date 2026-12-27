@@ -28,6 +28,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
 
 source "$TOP/includes/program/build_parts/library.sh"
+# the rulesets of reddo2d, which each program that links reddo bundles
+LIBRARY_FILES=(--files rulesets .rrs "$TOP/includes/reddo/reddo2d/rulesets")
 CLI_NAME="$(bin_named cli)"
 BUNDLE_NAME="$(bin_named plugins_bundle)"
 LIBRARY_BUNDLE_NAME="$(bin_named library_bundle)"
