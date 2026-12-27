@@ -236,11 +236,11 @@ bundled_into() {
 }
 
 # What the code of includes reads from a program, into the C file `into`. That is the catalog `commands` of its
-# commands, the notes `notes` of its release, and the messages of each folder after them. The bundler `bundler` is
-# that of library_bundle.c
+# commands, the notes `notes` of its release, and the messages of each folder after them, which join those of includes.
+# The bundler `bundler` is that of library_bundle.c
 library_bundled() {
     local bundler="$1" into="$2" commands="$3" notes="$4"
     shift 4
     bundled_into "$bundler" "$into" "$TOP/includes/develop/toolchains/toolchains.json" "$commands" "$notes" \
-        "$TOP/includes/reddo/reddo2d/rulesets" "$@"
+        "$TOP/includes/reddo/reddo2d/rulesets" "$TOP/includes/text/messages/catalogs" "$@"
 }

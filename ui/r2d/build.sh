@@ -67,7 +67,7 @@ HOST_SUFFIX=""
 case "$HOST" in *windows*) HOST_SUFFIX=".exe" ;; *) ;; esac
 CLI="$TOP/ui/cli"
 library_bundled "$TOP/build/cli/$HOST/bundle/$BUNDLE_NAME$HOST_SUFFIX" "$OUT/r2d_bundled.c" "$HERE/commands.json" \
-    "$CLI/release_notes.md" "$CLI/messages" "$HERE/messages" ||
+    "$CLI/release_notes.md" "$HERE/messages" ||
     { echo "  build failed: the bundler did not write r2d_bundled.c"; exit 1; }
 # on Windows the program holds the icon of reddo, which the shell shows for its file and in the taskbar
 case "$TARGET" in

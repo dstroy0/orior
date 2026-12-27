@@ -40,8 +40,8 @@ the C sources by the compiler and the tools of the linker.
 
     Run `harness.py source byte-loops [folder]...` to list each loop that steps one byte at a time over a text. The
     list goes to build/harness/out/byte_loops.tsv.
-    Run `harness.py source messages` to check each message ID that the code names against the catalogs of
-    ui/cli/messages. The list goes to build/harness/out/messages.txt.
+    Run `harness.py source messages` to check each message ID that the code names against the catalogs that it reads.
+    The list goes to build/harness/out/messages.txt.
 
 Logs and listings go under build/ and build/harness/out."""
 
@@ -878,7 +878,10 @@ def byte_loop_plain(text):
     return ""
 
 
-MESSAGES = os.path.join(ROOT, "ui", "cli", "messages")
+# The catalogs of the messages. The first is that of the code of includes, which each program joins with its own. Each
+# other has the folders of its program. An empty text is a program with no catalog of its own
+MESSAGES_SHARED = "includes/text/messages/catalogs"
+MESSAGES_PROGRAMS = (("ui/cli/messages", ("ui/cli", "ui/gui", "ui/query")), ("ui/r2d/messages", ("ui/r2d",)), ("", ("ui/reddo2d",)))
 # The ID of a command_line_message call, or the expression of the id of a MessageCfg. A choice between two IDs has each of
 # its literals read as an ID
 MESSAGE_NAMED = re.compile(r'command_line_message\(\s*"([^"]+)"|MessageCfg\)\{\s*\.id = ([^,]+),', re.S)
@@ -896,60 +899,88 @@ def message_catalog(path):
         return json.load(catalog).get("messages", {})
 
 
-def cmd_source_messages(a):
-    """The check of each ID that the C under ui and includes names, and the texts of ui/cli/commands.json, against
-    ui/cli/messages/en.json.
+def messages_named(tops):
+    """What the code and the commands.json under the folders `tops` name. That is each ID with the first file that names
+    it, and each string literal of the code."""
+    named = {}
+    literals = set()
+    for top in tops:
+        for folder, folders, names in os.walk(os.path.join(ROOT, *top.split("/"))):
+            folders[:] = [name for name in folders if os.path.join(folder, name) != os.path.join(ROOT, "includes", "mmgr")]
+            for name in names:
+                if not (name.endswith((".c", ".h")) or name == "commands.json"):
+                    continue
+                path = os.path.join(folder, name)
+                with open(path, encoding="utf-8", errors="replace") as source:
+                    text = source.read()
+                if name == "commands.json":
+                    # each text member is an ID that the read of the commands takes the text of
+                    for found in COMMANDS_TEXT.finditer(text):
+                        named.setdefault(found.group(1), findroot.rel(path))
+                    continue
+                for found in MESSAGE_NAMED.finditer(text):
+                    for ident in [found.group(1)] if found.group(1) else MESSAGE_LITERAL.findall(found.group(2)):
+                        named.setdefault(ident, findroot.rel(path))
+                literals.update(MESSAGE_LITERAL.findall(text))
+    return named, literals
 
-    `absent`: the code names the ID, and English does not hold it.
-    `unused`: English holds the ID, and no code names it.
+
+def messages_translated(folder, english):
+    """The faults of the translations in the catalogs of `folder`, against the messages `english` of the same folder."""
+    lines = []
+    full = os.path.join(ROOT, *folder.split("/"))
+    for name in sorted(os.listdir(full)):
+        if not name.endswith(".json") or name == "en.json":
+            continue
+        for ident, text in sorted(message_catalog(os.path.join(full, name)).items()):
+            if ident not in english:
+                lines.append("foreign\t%s/%s\t%s" % (folder, name, ident))
+            elif set(MESSAGE_VALUE.findall(text)) != set(MESSAGE_VALUE.findall(english[ident])):
+                lines.append("differs\t%s/%s\t%s" % (folder, name, ident))
+    return lines
+
+
+def cmd_source_messages(a):
+    """The check of each ID that the code names. An ID of includes must be in the catalog of includes. An ID of a
+    program must be in that catalog or in the program's own.
+
+    `absent`: the code names the ID, and no catalog that it reads holds it.
+    `twice`: the catalog of a program holds an ID that the catalog of includes holds.
+    `unused`: a catalog holds the ID, and no code that reads the catalog names it.
     `foreign`: a translation holds an ID that English does not hold.
     `differs`: the names in braces of a translation are not those of English.
 
     The listing goes to build/harness/out/messages.txt. The answer is 1 for any fault but `unused`."""
     os.makedirs(OUT, exist_ok=True)
-    english = message_catalog(os.path.join(MESSAGES, "en.json"))
-    named = {}
-    literals = set()
-    for top in ("ui", "includes"):
-        for folder, folders, names in os.walk(os.path.join(ROOT, top)):
-            folders[:] = [name for name in folders if os.path.join(folder, name) != os.path.join(ROOT, "includes", "mmgr")]
-            for name in names:
-                if not name.endswith((".c", ".h")):
-                    continue
-                path = os.path.join(folder, name)
-                with open(path, encoding="utf-8", errors="replace") as source:
-                    text = source.read()
-                for found in MESSAGE_NAMED.finditer(text):
-                    for ident in [found.group(1)] if found.group(1) else MESSAGE_LITERAL.findall(found.group(2)):
-                        named.setdefault(ident, findroot.rel(path))
-                literals.update(MESSAGE_LITERAL.findall(text))
-    # each label, title, input, hint and scheme label of commands.json is an ID that the commands' read takes the text of
-    with open(os.path.join(ROOT, "ui", "cli", "commands.json"), encoding="utf-8") as commands:
-        for found in COMMANDS_TEXT.finditer(commands.read()):
-            named.setdefault(found.group(1), "ui/cli/commands.json")
-    absent = sorted(ident for ident in named if ident not in english)
-    # a literal that is an ID of English counts as a use, as a field of a call can carry the ID to its message
-    unused = sorted(ident for ident in english if ident not in named and ident not in literals)
-    lines = ["absent\t%s\t%s" % (ident, named[ident]) for ident in absent]
-    lines += ["unused\t%s" % ident for ident in unused]
-    failed = len(absent)
-    for name in sorted(os.listdir(MESSAGES)):
-        if not name.endswith(".json") or name == "en.json":
-            continue
-        for ident, text in sorted(message_catalog(os.path.join(MESSAGES, name)).items()):
-            if ident not in english:
-                lines.append("foreign\t%s\t%s" % (name, ident))
-                failed += 1
-            elif set(MESSAGE_VALUE.findall(text)) != set(MESSAGE_VALUE.findall(english[ident])):
-                lines.append("differs\t%s\t%s" % (name, ident))
-                failed += 1
+    shared = message_catalog(os.path.join(ROOT, *MESSAGES_SHARED.split("/"), "en.json"))
+    named, used = messages_named(["includes"])
+    count = len(named)
+    lines = ["absent\t%s\t%s" % (ident, named[ident]) for ident in sorted(named) if ident not in shared]
+    used |= set(named)
+    lines += messages_translated(MESSAGES_SHARED, shared)
+    unused = []
+    total = len(shared)
+    for folder, tops in MESSAGES_PROGRAMS:
+        english = message_catalog(os.path.join(ROOT, *folder.split("/"), "en.json")) if folder else {}
+        named, literals = messages_named(tops)
+        count += len(named)
+        total += len(english)
+        lines += ["absent\t%s\t%s" % (ident, named[ident]) for ident in sorted(named) if ident not in english and ident not in shared]
+        lines += ["twice\t%s\t%s" % (folder, ident) for ident in sorted(english) if ident in shared]
+        # a literal that is an ID counts as a use, as a field of a call can carry the ID to its message
+        literals |= set(named)
+        unused += ["unused\t%s\t%s" % (folder, ident) for ident in sorted(english) if ident not in literals]
+        used |= literals
+        if folder:
+            lines += messages_translated(folder, english)
+    unused += ["unused\t%s\t%s" % (MESSAGES_SHARED, ident) for ident in sorted(shared) if ident not in used]
     with open(os.path.join(OUT, "messages.txt"), "w", encoding="utf-8", newline="\n") as out:
-        out.write("".join(line + "\n" for line in lines))
-    print("messages: %d IDs in English, %d named in the code, %d absent, %d unused, %d at fault in the translations"
-          % (len(english), len(named), len(absent), len(unused), failed - len(absent)))
-    for line in lines[:40]:
+        out.write("".join(line + "\n" for line in lines + unused))
+    print("messages: %d IDs in English, %d of includes, %d named in the code, %d faults, %d unused"
+          % (total, len(shared), count, len(lines), len(unused)))
+    for line in (lines + unused)[:40]:
         print("  " + line)
-    return 1 if failed else 0
+    return 1 if lines else 0
 
 
 def cmd_source_byte_loops(a):
@@ -1074,7 +1105,7 @@ def register(sub):
     p.add_argument("folders", nargs="*", default=["ui", "includes"], help="the folders or sources read, from the top of the tree")
     p.add_argument("--skip", nargs="*", default=["includes/mmgr"], help="the folders under them left out")
     p.set_defaults(fn=cmd_source_byte_loops)
-    p = source.add_parser("messages", help="each message ID that the code names checked against ui/cli/messages, to build/harness/out/messages.txt")
+    p = source.add_parser("messages", help="each message ID that the code names checked against the catalogs that it reads, to build/harness/out/messages.txt")
     p.set_defaults(fn=cmd_source_messages)
     p = source.add_parser("analyze", help="the clang static analyzer over the sources or folders named, its findings under build/harness/out")
     p.add_argument("sources", nargs="+", help="C sources or folders, from the top of the tree")
