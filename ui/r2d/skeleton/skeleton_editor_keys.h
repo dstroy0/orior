@@ -75,6 +75,10 @@ int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args);
 // show are those of the curves of the Graph, or of the rows of the Dopesheet. The keys are one step of undo. 1 where
 // the text changed
 int r2d_skeleton_key_shown(const R2dSkeletonEditorCfg *args);
+// Key Shown Hold of Spine: the keys of Key shown, where a new key can have the values of the key before it. The curve
+// from that key is then linear, and thus the value holds between the two. All of it is one step of undo. 1 where the
+// text changed
+int r2d_skeleton_key_shown_hold(const R2dSkeletonEditorCfg *args);
 // The key button of the mesh, the path, the `boundingbox` or the clip of the row `at` of the tree used, as Spine keys a
 // deform. Its change that no key holds takes the key, else its vertices at the frame on show. Its `slot` must show it
 // there. 1 where the text changed (skeleton_editor.c)
@@ -93,8 +97,9 @@ typedef struct
     int (*deformed)(const R2dSkeletonEditorCfg *args);
     int (*boned)(const R2dSkeletonEditorCfg *args);
     int (*constrained)(const R2dSkeletonEditorCfg *args);
+    int (*shown_hold)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonKeyNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonKeyNs, automatic, set, changes, shown, deformed, boned, constrained);
+EMBED_TABLE_LAYOUT(R2dSkeletonKeyNs, automatic, set, changes, shown, deformed, boned, constrained, shown_hold);
 EMBED_TABLE_STORAGE R2dSkeletonKeyNs r2d_skeleton_key EMBED_UNUSED = {
     .automatic = r2d_skeleton_key_automatic,
     .set = r2d_skeleton_key_set,
@@ -103,6 +108,7 @@ EMBED_TABLE_STORAGE R2dSkeletonKeyNs r2d_skeleton_key EMBED_UNUSED = {
     .deformed = r2d_skeleton_key_deformed,
     .boned = r2d_skeleton_key_boned,
     .constrained = r2d_skeleton_key_constrained,
+    .shown_hold = r2d_skeleton_key_shown_hold,
 };
 
 // The view `at` put on show at the foot, R2D_SKELETON_EDITOR_DOPESHEET or R2D_SKELETON_EDITOR_GRAPH. The Graph reads

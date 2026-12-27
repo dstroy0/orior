@@ -369,6 +369,9 @@ int reddo2d_dopesheet_adjusted(const Reddo2dDopesheetCfg *args);
 // the timeline of its named key. `key_kept` gives 1 for a named key, and it gets `kept_context` first. The first key
 // of a timeline has no key before it. A named key of the draw order gives each key of the time before.
 //
+// With `unchanged` at 1, a key goes into the answer only where the pose does not change from it to its named key. The
+// keys of the draw order then give none.
+//
 // The lines go into `lines_out`, at most `keys_room`, in the order of the table of keys. The answer is their count
 // (dopesheet_previous.c)
 unsigned int reddo2d_dopesheet_previous(const Reddo2dDopesheetCfg *args);
@@ -429,6 +432,7 @@ struct Reddo2dDopesheetCfg
     const Reddo2dDopesheetEntry *pasted;
     int (*key_kept)(const void *context, const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
     const void *kept_context;
+    unsigned int unchanged;
     // two keys in the order of their times (dopesheet_clean.c)
     const Reddo2dKey *from_read;
     const Reddo2dKey *to_read;

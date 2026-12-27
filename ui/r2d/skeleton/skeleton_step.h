@@ -585,6 +585,8 @@ int skeleton_step_keys_put(const SkeletonStepCfg *args);
 // Key shown of Spine, with the step of undo `drag`. Each tool of a bone whose timeline has a key on show at the foot
 // takes a key at the frame on show. 1 where the text changed
 int skeleton_step_key_shown(const SkeletonStepCfg *args);
+// the work of `r2d_skeleton_key_shown_hold` (skeleton_editor.h)
+int skeleton_step_key_shown_hold(const SkeletonStepCfg *args);
 // the position handle under the press moved to `x`, `y` of `args`. 1 where the text or the pose changed
 int skeleton_step_position_dragged(const SkeletonStepCfg *args);
 // the physics of the constraint `constraint` at rest in the viewport and in the Preview, with a new pose

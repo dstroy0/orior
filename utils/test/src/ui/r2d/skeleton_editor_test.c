@@ -1121,6 +1121,32 @@ static void lock_checked(Work *work, const WindowFrame *frame, const char *key)
               "a second press on the lock unlocks the Graph, which follows the cursor on the bone");
 }
 
+// Key Shown Hold with a stepped curve from the first key of rotate. The new key at frame 1 has the value of that key,
+// and the curve between the two is then linear. With a linear curve the new key has a value of its own, and the first
+// key stays. One undo takes back each
+static void key_shown_hold_checked(const char *key)
+{
+    static const char s_stepped[] = " curve stepped";
+    const Position end = {13ULL, 6ULL};
+    cli_check((EMBED_CALL(r2d_skeleton_key.shown_hold, R2dSkeletonEditorCfg, .key = key) == 1) &&
+                  view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 0.5\nroot.rotate(deg 90)\ntime 1\n"),
+              "Key Shown Hold with another value is Key shown");
+    text_undone(key);
+    text_replaced(
+        &(R2dTextCfg){.key = key, .text = s_stepped, .length = EMBED_SIZEOF(s_stepped) - 1u, .from = end, .to = end});
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 1u);
+    cli_check((EMBED_CALL(r2d_skeleton_key.shown_hold, R2dSkeletonEditorCfg, .key = key) == 1) &&
+                  view_holds(key, "time 0 curve stepped\nroot.rotate(deg 0) curve linear\ntime 0.5"),
+              "Key Shown Hold with the value of the key before it makes the curve from that key linear");
+    text_undone(key);
+    cli_check(view_holds(key, "time 0 curve stepped\nroot.rotate(deg 0)\ntime 1\n"),
+              "one undo takes back Key Shown Hold");
+    text_undone(key);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 1u);
+}
+
 // Key shown in the bar of the Graph, then Ctrl+Shift+L. At frame 1 each keys the rotate of the bone on show, half way
 // along its curve, as one step of undo. One undo takes back each
 static void key_shown_checked(Work *work, const WindowFrame *frame, const char *key)
@@ -1137,6 +1163,7 @@ static void key_shown_checked(Work *work, const WindowFrame *frame, const char *
                   view_holds(key, "time 0.5\nroot.rotate(deg 90)\ntime 1\n"),
               "Ctrl+Shift+L keys the curve on show");
     cli_check(undone(work, frame, key), "one undo takes back Ctrl+Shift+L");
+    key_shown_hold_checked(key);
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
 }
 

@@ -2592,6 +2592,12 @@ int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args)
     return skeleton_step_key_changes_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
 }
 
+int r2d_skeleton_key_shown_hold(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    return skeleton_step_key_shown_hold(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own});
+}
+
 int r2d_skeleton_key_shown(const R2dSkeletonEditorCfg *args)
 {
     return skeleton_move_key_shown_called(&(SkeletonMoveCfg){.state = &s_state, .owns = &s_own, .args = args});

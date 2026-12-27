@@ -1011,6 +1011,9 @@ Key shown, in the bar of the Graph, or Ctrl+Shift+L, keys what the Graph or the 
 on show takes a key of the tool of that key, with its values at the frame on show. Thus the keys hold the pose of that
 frame. A key of a slot or of a constraint keys nothing. One undo takes back all of the keys.
 
+Key Shown Hold of the menu Skeleton does the same. Where a new key has the values of the key before it, the curve from
+that key to the new one is then linear. Thus the value holds between the two. The command has no hotkey at the start.
+
 Scale X Flip and Scale Y Flip of the menu Skeleton give the scale of each selected bone or attachment the other sign.
 Preferences gives them keys.
 

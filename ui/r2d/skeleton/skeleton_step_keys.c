@@ -873,6 +873,79 @@ int skeleton_step_key_shown(const SkeletonStepCfg *args)
                                                                         .drag = args->drag});
 }
 
+// The keys that a hold names, by the sorted lines of their statements
+typedef struct
+{
+    const unsigned int *lines;
+    unsigned int count;
+} HoldKeys;
+
+// 1 where the lines of the HoldKeys at `context` have the line of `key`
+static int hold_named(const void *context, const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
+{
+    (void)skeleton;
+    const HoldKeys *const keys = (const HoldKeys *)context;
+    return EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = keys->lines, .count = keys->count,
+                      .bytes = EMBED_SIZEOF(unsigned int), .name = key->line);
+}
+
+// The lines of the keys before the keys of the HoldKeys at `context`, each with the values of the key after it, into
+// `keys_under`. Their count goes into the HoldKeys, and its lines are then theirs
+static void hold_read(const void *call, const Reddo2dSkeleton *skeleton, void *context)
+{
+    const SkeletonStepCfg *const args = (const SkeletonStepCfg *)call;
+    HoldKeys *const keys = (HoldKeys *)context;
+    const unsigned int animation =
+        skeleton_read_animation_found(&(SkeletonReadCfg){.state = args->state, .skeleton = skeleton});
+    const unsigned int count =
+        (animation != REDDO2D_NONE)
+            ? EMBED_CALL(reddo2d_dopesheet.previous, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
+                         .animation = animation, .key_kept = hold_named, .kept_context = keys, .unchanged = 1u,
+                         .lines_out = args->owns->keys_under, .keys_room = R2D_SKELETON_EDITOR_SHEET_KEYS)
+            : 0u;
+    *keys = (HoldKeys){args->owns->keys_under,
+                       EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = args->owns->keys_under,
+                                  .count = count, .owner = g_skeleton_owner)};
+}
+
+int skeleton_step_key_shown_hold(const SkeletonStepCfg *args)
+{
+    if (!skeleton_step_key_shown(&(SkeletonStepCfg){.state = args->state, .owns = args->owns, .drag = R2D_TEXT_BEGUN}))
+    {
+        return 0;
+    }
+    R2dSkeletonTake *const take = args->owns->keys_take;
+    unsigned int placed = 0u;
+    for (unsigned int at = 0u; at < take->count; at += 1u)
+    {
+        // the room of the lines is that of a take, and a key that is not new leaves its place to the next one
+        args->owns->pose_shown[placed] = take->entries[at].line;
+        placed += (unsigned int)((take->entries[at].placed != 0u) && (take->entries[at].line != REDDO2D_NONE));
+    }
+    HoldKeys keys = {args->owns->pose_shown,
+                     EMBED_CALL(r2d_skeleton_sorted.lines, R2dSkeletonSortedCfg, .dst = args->owns->pose_shown,
+                                .count = placed, .owner = g_skeleton_owner)};
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->state->editor->key,
+                                          .use = skeleton_text_use,
+                                          .context = &(SkeletonTextUse){hold_read, args, &keys}});
+    if ((keys.count != 0u) && skeleton_call_keys_picked(&(SkeletonCallCfg){
+                                  .state = args->state, .owns = args->owns, .kept = hold_named, .context = &keys}))
+    {
+        for (unsigned int at = 0u; at < take->count; at += 1u)
+        {
+            // a key with no curve refuses one
+            (void)EMBED_CALL(reddo2d_dopesheet.curved, Reddo2dDopesheetCfg, .entries = take->entries,
+                             .entries_count = take->count, .entry = at, .curve = REDDO2D_CURVE_LINEAR);
+        }
+        (void)skeleton_step_keys_written(&(SkeletonStepCfg){.state = args->state,
+                                                            .owns = args->owns,
+                                                            .write = REDDO2D_DOPESHEET_MOVED,
+                                                            .shift = 0.0,
+                                                            .drag = R2D_TEXT_JOINED});
+    }
+    return 1;
+}
+
 int skeleton_step_sheet_followed(const SkeletonStepCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;

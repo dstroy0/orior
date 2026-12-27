@@ -149,6 +149,7 @@
     "menu.skeleton.set-parent": "Set Parent",
     "menu.skeleton.key-edited": "Key Edited",
     "menu.skeleton.key-shown": "Key Shown",
+    "menu.skeleton.key-shown-hold": "Key Shown Hold",
     "menu.skeleton.previous-selection": "Previous selection",
     "menu.skeleton.next-selection": "Next selection",
     "menu.skeleton.row-before": "Row before",

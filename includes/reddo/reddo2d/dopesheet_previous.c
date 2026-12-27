@@ -54,12 +54,15 @@ unsigned int reddo2d_dopesheet_previous(const Reddo2dDopesheetCfg *args)
         int before = 0;
         if (keys[at].timeline == REDDO2D_TIMELINE_DRAWORDER)
         {
-            before = previous_order_named(args, at, ended);
+            before = (args->unchanged == 0u) && previous_order_named(args, at, ended);
         }
         else
         {
             const unsigned int next = previous_next(keys, at, ended);
-            before = (next < ended) && previous_named(args, next);
+            before = (next < ended) && previous_named(args, next) &&
+                     ((args->unchanged == 0u) || !EMBED_CALL(reddo2d_dopesheet_clean.joined, Reddo2dDopesheetCfg,
+                                                             .skeleton_read = args->skeleton_read,
+                                                             .from_read = &keys[at], .to_read = &keys[next]));
         }
         // a key that goes into no answer leaves its place to the next key
         args->lines_out[count] = keys[at].line;

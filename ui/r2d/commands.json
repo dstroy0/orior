@@ -193,6 +193,7 @@
         "-",
         { "label": "menu.skeleton.key-edited", "command": "key-edited", "keys": "K" },
         { "label": "menu.skeleton.key-shown", "command": "key-shown", "keys": "Ctrl+Shift+L" },
+        { "label": "menu.skeleton.key-shown-hold", "command": "key-shown-hold" },
         { "label": "menu.skeleton.key-tool", "command": "key-tool", "keys": "L" },
         { "label": "menu.skeleton.key-transforms", "command": "key-transforms", "keys": "Ctrl+L" },
         { "label": "menu.skeleton.key-constrained", "command": "key-constrained" },
