@@ -20,7 +20,6 @@
 #define CELLS_NODES_LINE 16u
 #define CELLS_TEXT_MORE 4096ULL
 #define CELLS_READS 4u
-#define CELLS_STOP_MS 2000ULL
 #define CELLS_MESSAGE_NODES 8u
 #define CELLS_MESSAGE_TEXT 64ULL
 
@@ -244,6 +243,11 @@ void cli_notebook_model_received(const KernelRecvCfg *args)
     {
         return;
     }
+    cli_notebook_model_woken();
+}
+
+void cli_notebook_model_woken(void)
+{
     if (s_woken != NULL)
     {
         s_woken();
@@ -273,7 +277,8 @@ CliNotebookModel *cli_notebook_model_of(const CliNotebookModelCtx *args)
                                                                      .offset = CLI_NOTEBOOK_MODEL_AT(at),
                                                                      .dst = &model,
                                                                      .bytes = sizeof(CliNotebookModel *)});
-        if (cellul.eq(&(CatenaFinitaCfg){.src = model->key, .other = args->key, .cap = PATH_MAX_LEN}))
+        if (!model->closing &&
+            cellul.eq(&(CatenaFinitaCfg){.src = model->key, .other = args->key, .cap = PATH_MAX_LEN}))
         {
             return model;
         }
@@ -1134,8 +1139,8 @@ EMBED_INLINE unsigned int tree_read(const NotebookCellsCtx *args)
     return root;
 }
 
-// the model's cells and every text it stored let go, its cells released, its place among the models taken out
-EMBED_INLINE void model_released(const NotebookCellsCtx *args)
+// the model's cells and every text it stored let go, and its cells released
+EMBED_INLINE void model_emptied(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
     EMBED_CALL(messages_dropped, NotebookCellsCtx, .model = model);
@@ -1157,6 +1162,20 @@ EMBED_INLINE void model_released(const NotebookCellsCtx *args)
         }
     }
     g_platform_guard->buf_release(model->json.node, g_notebook_open_owner);
+    model->json.node = NULL;
+    model->cells = 0u;
+    model->cells_cell = NULL;
+    model->outputs_cell = NULL;
+    model->text_cell = NULL;
+    model->gone_cell = NULL;
+    model->ring_cell = NULL;
+    model->ring_used = 0ULL;
+}
+
+void cli_notebook_model_forgotten(const CliNotebookModelCtx *args)
+{
+    CliNotebookModel *const model = args->model;
+    EMBED_CALL(messages_dropped, NotebookCellsCtx, .model = model);
     unsigned int place = s_models;
     for (unsigned int at = 0u; at < s_models; at += 1u)
     {
@@ -1263,7 +1282,8 @@ int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
                                                    .values = (const char *const[]){args->path},
                                                    .count = 1u});
         }
-        EMBED_CALL(model_released, NotebookCellsCtx, .model = model);
+        EMBED_CALL(model_emptied, NotebookCellsCtx, .model = model);
+        cli_notebook_model_forgotten(&(CliNotebookModelCtx){.model = model});
         return 0;
     }
     EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = 0u);
@@ -1278,16 +1298,6 @@ void cli_notebook_model_close(const CliNotebookCellsOpenCfg *args)
     {
         return;
     }
-    if (model->kernel != NULL)
-    {
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(jupyter_err_msg.stop, JupyterErrMsgCfg, .kernel = model->kernel, .wait = CELLS_STOP_MS,
-                         .err_msg = &err_msg);
-        EMBED_CALL(jupyter_err_msg_kernel_file.free, JupyterErrMsgKernelFileCfg, .kernel = model->kernel,
-                   .err_msg = &err_msg);
-        model->kernel = NULL;
-    }
     if (model->focused != CLI_NOTEBOOK_NONE)
     {
         char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
@@ -1295,7 +1305,13 @@ void cli_notebook_model_close(const CliNotebookCellsOpenCfg *args)
                    .output = CLI_NOTEBOOK_NONE, .out = key);
         EMBED_CALL(view_table.close, ViewCfg, .key = key);
     }
-    EMBED_CALL(model_released, NotebookCellsCtx, .model = model);
+    // a thread stops the kernel, and the place of the model stays until that job ends
+    const int stays = cli_notebook_kernel_closes(&(CliNotebookModelCtx){.model = model});
+    EMBED_CALL(model_emptied, NotebookCellsCtx, .model = model);
+    if (!stays)
+    {
+        cli_notebook_model_forgotten(&(CliNotebookModelCtx){.model = model});
+    }
 }
 
 // The place a cell's source goes in the save's tree: the tree and the cell's node
@@ -1753,7 +1769,7 @@ EMBED_INLINE unsigned int message_applied(const NotebookCellsCtx *args)
 int cli_notebook_model_step(const CliNotebookCellsStepCfg *args)
 {
     (void)args;
-    int changed = 0;
+    int changed = cli_notebook_kernel_landed();
     for (unsigned int place = 0u; place < s_models; place += 1u)
     {
         CliNotebookModel *model = NULL;
@@ -1761,6 +1777,12 @@ int cli_notebook_model_step(const CliNotebookCellsStepCfg *args)
                                                                      .offset = CLI_NOTEBOOK_MODEL_AT(place),
                                                                      .dst = &model,
                                                                      .bytes = sizeof(CliNotebookModel *)});
+        if (model->job)
+        {
+            // the messages of a kernel that stops, or that starts, are of no run of a cell
+            EMBED_CALL(messages_dropped, NotebookCellsCtx, .model = model);
+            continue;
+        }
         // the messages that the last step kept, read into a cell of this call and their store emptied
         const unsigned long long used = model->ring_used;
         unsigned char *const ring =

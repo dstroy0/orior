@@ -34,8 +34,8 @@ typedef struct CliNotebookModelCtx CliNotebookModelCtx;
 // A cell of a model: the serial that its document's key holds, and its type. Also its node among the cells of the tree
 // read, JSON_NONE for one added. Also its source's lines, its outputs' place among the model's and how many, and
 // the rows its outputs take. Also its run count, CLI_NOTEBOOK_NONE before one, and the clock of its last edit, of its
-// first and of its last run, 0 for none. Also whether it runs, failed and is out of date, and the id that its run's
-// messages answer, empty for none
+// first and of its last run, 0 for none. Also whether it runs, failed and is out of date. Also its turn among the cells
+// that wait for the kernel, 0 for none, and the id that its run's messages answer, empty for none
 typedef struct
 {
     unsigned int serial;
@@ -52,6 +52,7 @@ typedef struct
     int running;
     int failed;
     int stale;
+    unsigned int queued;
     char run_id[KERNEL_ID];
 } CliNotebookCell;
 
@@ -102,6 +103,11 @@ typedef struct
 // whether it changed since its save. Also its kernel, the kernel's state, and the kernel's name, display text and
 // language, each in the model's own bytes. Also the sentence last asked of it in the model's own bytes, with its bytes.
 //
+// Also whether a job has its kernel, and the text of the kernel that the job starts, NULL for none. Also whether the
+// notebook let that kernel go. Also the row of the kernel to start after the job, one more than its place, 0 for
+// none, and whether the reader chose that one. Also the last turn given to a cell, and whether the notebook closed.
+// A closed one stays in its place until the job ends, because the receiver of the kernel has it as its context.
+//
 // Also the ring that its kernel's messages wait on. Also the store of the messages that the step keeps: its cell, the
 // bytes the messages take, and the bytes it has
 typedef struct
@@ -130,6 +136,13 @@ typedef struct
     unsigned int menu_cell;
     int dirty;
     JupyterKernel *kernel;
+    int job;
+    const char *starting;
+    int cancelled;
+    unsigned int wanted;
+    int wanted_chosen;
+    unsigned int queue;
+    int closing;
     unsigned int state;
     char kernel_name[NAME_MAX_LEN];
     char kernel_display[NAME_MAX_LEN];
@@ -198,6 +211,16 @@ void cli_notebook_model_bound(const CliNotebookModelCtx *args);
 // What a kernel sent, pushed on the ring of the model that is its context, and the view's thread woken. Every kernel
 // of a notebook starts with this receiver
 void cli_notebook_model_received(const KernelRecvCfg *args);
+// the view's thread woken, for the step to take the end of a job (notebook_cells.c)
+void cli_notebook_model_woken(void);
+// the place of a closed model given back, once no kernel has it as its context (notebook_cells.c)
+void cli_notebook_model_forgotten(const CliNotebookModelCtx *args);
+// The jobs of the kernels that ended taken: a kernel given to its model, or a refusal in a notice. 1 where one ended
+// (notebook_kernel.c)
+int cli_notebook_kernel_landed(void);
+// The kernel of a model that closes stopped by a job. 1 where the model stays in its place until the job ends, and 0
+// where it has no kernel (notebook_kernel.c)
+int cli_notebook_kernel_closes(const CliNotebookModelCtx *args);
 
 struct CliNotebookModelCtx
 {

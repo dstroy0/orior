@@ -3,7 +3,10 @@
 // notebook_kernel.c: the kernel of an open notebook. The code reads the machine's kernels once from Jupyter's specs
 // into one cell, a row each, with their texts after the rows. It starts the kernel with the notebook receiver and the
 // model as its context. It runs cells on the kernel and binds them to the ids that their messages answer. It also
-// interrupts, restarts and stops the kernel
+// interrupts, restarts and stops the kernel.
+//
+// A kernel can take seconds to start and to stop. A thread does both, one job for a model at a time, and the step takes
+// its end. The cells that run in the meantime wait for the kernel
 #include "notebook_kernel.h"
 
 #include "../../../../includes/program/command_line/command_line.h"
@@ -164,7 +167,8 @@ EMBED_INLINE unsigned int kernel_found(const NotebookKernelCtx *args)
     return CLI_NOTEBOOK_NONE;
 }
 
-// every cell of the model marked as not in a run, its run unbound, and the messages that wait for them let go
+// Every cell of the model marked as not in a run, its run unbound, and the messages that wait for them let go. The
+// cells that wait for the kernel stay in their runs where `at` is 0
 EMBED_INLINE void runs_ended(const NotebookKernelCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -175,7 +179,12 @@ EMBED_INLINE void runs_ended(const NotebookKernelCtx *args)
                                                                      .offset = CLI_NOTEBOOK_CELL_AT(at),
                                                                      .dst = &cell,
                                                                      .bytes = sizeof(CliNotebookCell)});
+        if ((cell.queued != 0u) && (args->at == 0u))
+        {
+            continue;
+        }
         cell.running = 0;
+        cell.queued = 0u;
         cell.run_id[0] = '\0';
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                       .offset = CLI_NOTEBOOK_CELL_AT(at),
@@ -185,28 +194,128 @@ EMBED_INLINE void runs_ended(const NotebookKernelCtx *args)
     EMBED_CALL(cli_notebook_model_internal.ring_cleared, CliNotebookModelCtx, .model = model);
 }
 
-// the model's kernel stopped and let go: 1 where the code had to end its process
+// ---- the jobs of the kernels ----
+
+// The jobs out at once: a stop for each kernel that can run, and as many starts
+#define KERNEL_JOBS (2u * KERNELS_MAX)
+
+// One job of a kernel, which a thread of the jobs' ring runs for `model`. It stops `old` and lets it go, where that is
+// not NULL. Then, with `starts`, it starts the kernel of `row` in `folder` into `kernel`, with why not in `why`. The
+// spec of the kernel is in the movable cell `spec`. The thread alone has the record until `ended` is 1.
+//
+// `forced` tells that the code had to end the process of the old kernel, and `posts` that the step gives a notice of
+// that. `chosen` tells that the reader chose the kernel, and the notebook then records it
+typedef struct
+{
+    CliNotebookModel *model;
+    Thread thread;
+    embed_atomic_u32 ended;
+    JupyterKernel *old;
+    int starts;
+    int posts;
+    int chosen;
+    const CarcerMovableEntry *spec;
+    CliNotebookKernelRow row;
+    char folder[PATH_MAX_LEN];
+    JupyterKernel *kernel;
+    int forced;
+    char why[ERR_MSG_MAX_LEN];
+} KernelJob;
+
+static KernelJob s_kernel_jobs[KERNEL_JOBS];
+
+// the old kernel stopped, then the new one started, as the job tells. The run holds a pass of the pool
+static void kernel_job_run(void *context)
+{
+    KernelJob *const job = context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
+    VerbaLinea err_msg = {job->why, sizeof(job->why), 0ULL};
+    if (job->old != NULL)
+    {
+        job->forced = EMBED_CALL(jupyter_err_msg.stop, JupyterErrMsgCfg, .kernel = job->old, .wait = KERNEL_STOP_MS,
+                                 .err_msg = &err_msg);
+        EMBED_CALL(jupyter_err_msg_kernel_file.free, JupyterErrMsgKernelFileCfg, .kernel = job->old,
+                   .err_msg = &err_msg);
+        err_msg.at = 0ULL;
+    }
+    if (job->starts)
+    {
+        KernelSpec *const spec = g_platform_guard->temporary_buf_alloc(sizeof(KernelSpec), g_notebook_open_owner);
+        if (spec != NULL)
+        {
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = job->spec, .offset = 0ULL, .dst = spec, .bytes = sizeof(*spec)});
+            job->kernel = EMBED_CALL(jupyter_spec.start, JupyterSpecCfg, .spec_read = spec, .folder = job->folder,
+                                     .recv = cli_notebook_model_received, .context = job->model, .err_msg = &err_msg);
+        }
+        g_platform_guard->buf_release(spec, g_notebook_open_owner);
+    }
+    (void)mmgr_line_finish(&err_msg);
+    EMBED_ATOMIC_STORE(&job->ended, 1u);
+    cli_notebook_model_woken();
+    platform_pool_pass_left(&pass);
+}
+
+// a record of a job that is not out, all zero, NULL where each is out
+static KernelJob *kernel_job_free(void)
+{
+    KernelJob *found = NULL;
+    for (unsigned int at = 0u; (found == NULL) && (at < KERNEL_JOBS); at += 1u)
+    {
+        found = (s_kernel_jobs[at].model == NULL) ? &s_kernel_jobs[at] : NULL;
+    }
+    if (found != NULL)
+    {
+        memor.set(&(MemoriaCfg){.dst = found, .val = 0, .bytes = sizeof(*found)});
+    }
+    return found;
+}
+
+// the job `job` given to a thread. It takes the kernel of the model, and the step drops the messages of that kernel
+// from here on. Where the jobs' ring cannot start a thread, this call runs the job
+static void kernel_job_begun(KernelJob *job, CliNotebookModel *model)
+{
+    job->model = model;
+    job->old = model->kernel;
+    model->kernel = NULL;
+    model->job = 1;
+    model->cancelled = 0;
+    model->wanted = 0u;
+    model->state = job->starts ? CLI_NOTEBOOK_KERNEL_STARTING : CLI_NOTEBOOK_KERNEL_NONE;
+    model->starting = NULL;
+    if (job->starts)
+    {
+        model->starting = (job->row.display[0] != '\0') ? job->row.display : job->row.name;
+    }
+    EMBED_CALL(runs_ended, NotebookKernelCtx, .model = model, .at = 0u);
+    job->thread = (Thread){kernel_job_run, job, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &job->thread))
+    {
+        kernel_job_run(job);
+    }
+}
+
+// The kernel of the model stopped by a job, with a notice where `at` is 1 and the code had to end its process. 1, or 0
+// where each job is out
 EMBED_INLINE int kernel_stopped(const NotebookKernelCtx *args)
 {
-    CliNotebookModel *const model = args->model;
-    if (model->kernel == NULL)
+    KernelJob *const job = kernel_job_free();
+    if (job == NULL)
     {
         return 0;
     }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int ended = EMBED_CALL(jupyter_err_msg.stop, JupyterErrMsgCfg, .kernel = model->kernel,
-                                 .wait = KERNEL_STOP_MS, .err_msg = &err_msg);
-    EMBED_CALL(jupyter_err_msg_kernel_file.free, JupyterErrMsgKernelFileCfg, .kernel = model->kernel,
-               .err_msg = &err_msg);
-    model->kernel = NULL;
-    model->state = CLI_NOTEBOOK_KERNEL_NONE;
-    EMBED_CALL(runs_ended, NotebookKernelCtx, .model = model);
-    return ended;
+    job->posts = args->at == 1u;
+    kernel_job_begun(job, args->model);
+    return 1;
 }
 
-// the kernel row `at` started for the model in the folder that its file is in. The model's context goes to its
-// receiver, and the code lays out the model's kernel texts from the row: 1, or 0 with why written
+// The kernel row `at` started by a job for the model, in the folder of its file. The job first stops the kernel that
+// the model runs. The model's context goes to its receiver. `cell` is 1 where the reader chose the kernel. 1, or 0
+// with why written
 EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -216,9 +325,19 @@ EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
                                                                  .dst = &row,
                                                                  .bytes = sizeof(row)});
     KernelSpec *const spec = g_platform_guard->temporary_buf_alloc(sizeof(KernelSpec), g_notebook_open_owner);
-    if ((spec == NULL) || !EMBED_CALL(jupyter_name.spec_by_name, JupyterNameCfg, .name = row.name, .spec = spec))
+    // the thread reads the spec out of a cell that the step gives back
+    const CarcerMovableEntry *const spec_cell =
+        ((spec != NULL) && EMBED_CALL(jupyter_name.spec_by_name, JupyterNameCfg, .name = row.name, .spec = spec))
+            ? g_platform_guard->movable_buf_alloc(sizeof(*spec), g_notebook_open_owner)
+            : NULL;
+    if (spec_cell != NULL)
     {
-        g_platform_guard->buf_release(spec, g_notebook_open_owner);
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = spec_cell, .offset = 0ULL, .src = spec, .bytes = sizeof(*spec)});
+    }
+    g_platform_guard->buf_release(spec, g_notebook_open_owner);
+    if (spec_cell == NULL)
+    {
         command_line_message_put(&(MessageCfg){.id = "notebook-kernel.no-kernel-s-spec",
                                                .out = args->err_msg,
                                                .names = (const char *const[]){"name"},
@@ -226,9 +345,15 @@ EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
                                                .count = 1u});
         return 0;
     }
+    KernelJob *const job = kernel_job_free();
+    if (job == NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(spec_cell, g_notebook_open_owner);
+        mmgr_line_put(args->err_msg, command_line_message("jupyter.no-more-kernels-run"));
+        return 0;
+    }
     // the folder: the path up to its last part, the working folder where it has none
-    char folder[PATH_MAX_LEN];
-    VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
+    VerbaLinea folder_line = {job->folder, sizeof(job->folder), 0ULL};
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = model->path, .cap = PATH_MAX_LEN});
     unsigned long long cut = 0ULL;
     for (unsigned long long at = 0ULL; at < length; at += 1ULL)
@@ -244,37 +369,19 @@ EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
         mmgr_line_ch(&folder_line, '.');
     }
     (void)mmgr_line_finish(&folder_line);
-    model->state = CLI_NOTEBOOK_KERNEL_STARTING;
-    model->kernel = EMBED_CALL(jupyter_spec.start, JupyterSpecCfg, .spec_read = spec, .folder = folder,
-                               .recv = cli_notebook_model_received, .context = model, .err_msg = args->err_msg);
-    g_platform_guard->buf_release(spec, g_notebook_open_owner);
-    model->state = (model->kernel != NULL) ? CLI_NOTEBOOK_KERNEL_IDLE : CLI_NOTEBOOK_KERNEL_NONE;
-    if (model->kernel == NULL)
-    {
-        return 0;
-    }
-    char text[3u * NAME_MAX_LEN];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
-    mmgr_line_put_max(&line, row.name, NAME_MAX_LEN - 1u);
-    mmgr_line_ch(&line, '\0');
-    mmgr_line_put_max(&line, row.display, NAME_MAX_LEN - 1u);
-    mmgr_line_ch(&line, '\0');
-    mmgr_line_put_max(&line, row.language, NAME_MAX_LEN - 1u);
-    mmgr_line_ch(&line, '\0');
-    (void)EMBED_CALL(cli_notebook_model_internal.kernel_positioned, CliNotebookModelCtx, .model = model, .text = text,
-                     .size = line.at);
+    job->starts = 1;
+    job->chosen = args->cell == 1u;
+    job->spec = spec_cell;
+    job->row = row;
+    kernel_job_begun(job, model);
     return 1;
 }
 
-// the model's kernel running: 1, or 0 with why written and posted. That is the kernel it runs, else the one its
-// notebook records. Else the code starts the first of its language that lacks nothing
-EMBED_INLINE int kernel_ready(const NotebookKernelCtx *args)
+// The kernel that the notebook records, else the first of its language that lacks nothing: its place, or
+// CLI_NOTEBOOK_NONE with why written and posted
+EMBED_INLINE unsigned int kernel_known(const NotebookKernelCtx *args)
 {
     CliNotebookModel *const model = args->model;
-    if (model->kernel != NULL)
-    {
-        return 1;
-    }
     const unsigned int found = EMBED_CALL(kernel_found, NotebookKernelCtx, .model = model, .name = model->kernel_name);
     if (found == CLI_NOTEBOOK_NONE)
     {
@@ -285,7 +392,29 @@ EMBED_INLINE int kernel_ready(const NotebookKernelCtx *args)
                                                .values = (const char *const[]){model->kernel_language},
                                                .count = 1u});
         EMBED_CALL(notice_posted, NotebookKernelCtx, .name = args->err_msg->out + said, .at = 1u);
+    }
+    return found;
+}
+
+// A kernel on its way for the model, which the start of a job brings. Where a job stops the kernel of the model, the
+// start follows at its end. 1, or 0 with why written and posted
+EMBED_INLINE int kernel_coming(const NotebookKernelCtx *args)
+{
+    CliNotebookModel *const model = args->model;
+    if ((model->starting != NULL) || (model->wanted != 0u))
+    {
+        return 1;
+    }
+    const unsigned int found = EMBED_CALL(kernel_known, NotebookKernelCtx, .model = model, .err_msg = args->err_msg);
+    if (found == CLI_NOTEBOOK_NONE)
+    {
         return 0;
+    }
+    if (model->job)
+    {
+        model->wanted = found + 1u;
+        model->wanted_chosen = 0;
+        return 1;
     }
     if (!EMBED_CALL(kernel_started, NotebookKernelCtx, .model = model, .at = found, .err_msg = args->err_msg))
     {
@@ -295,13 +424,183 @@ EMBED_INLINE int kernel_ready(const NotebookKernelCtx *args)
     return 1;
 }
 
+// the cells that wait for the kernel run on it, in the order of their asks. A cell that does not run ends the runs of
+// those after it
+EMBED_INLINE void runs_begun(const NotebookKernelCtx *args)
+{
+    CliNotebookModel *const model = args->model;
+    for (;;)
+    {
+        unsigned int next = CLI_NOTEBOOK_NONE;
+        CliNotebookCell first = {0};
+        for (unsigned int at = 0u; at < model->cells; at += 1u)
+        {
+            CliNotebookCell cell = {0};
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(at), .dst = &cell, .bytes = sizeof(cell)});
+            if ((cell.queued != 0u) && ((next == CLI_NOTEBOOK_NONE) || (cell.queued < first.queued)))
+            {
+                next = at;
+                first = cell;
+            }
+        }
+        if (next == CLI_NOTEBOOK_NONE)
+        {
+            return;
+        }
+        first.queued = 0u;
+        first.running = 0;
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(next), .src = &first, .bytes = sizeof(first)});
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        if (!EMBED_CALL(cli_notebook_kernel_run.run, CliNotebookKernelRunCfg, .key = model->key, .cell = next,
+                        .err_msg = &err_msg))
+        {
+            EMBED_CALL(runs_ended, NotebookKernelCtx, .model = model, .at = 1u);
+            return;
+        }
+    }
+}
+
+// The kernel that the job `job` started given to its model, or its refusal in a notice. A model that let the kernel go
+// in the meantime stops it, and starts the kernel that the reader asked for since
+static void kernel_job_landed(KernelJob *job)
+{
+    CliNotebookModel *const model = job->model;
+    // the job ended as its last act but the wake, and its ticket ends at once after
+    EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &job->thread);
+    const int cancelled = model->cancelled;
+    const unsigned int wanted = model->wanted;
+    const int wanted_chosen = model->wanted_chosen;
+    model->job = 0;
+    model->cancelled = 0;
+    model->wanted = 0u;
+    model->starting = NULL;
+    model->kernel = job->kernel;
+    model->state = (job->kernel != NULL) ? CLI_NOTEBOOK_KERNEL_IDLE : CLI_NOTEBOOK_KERNEL_NONE;
+    EMBED_CALL(cli_notebook_model_internal.ring_cleared, CliNotebookModelCtx, .model = model);
+    if (job->spec != NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(job->spec, g_notebook_open_owner);
+        job->spec = NULL;
+    }
+    if (job->forced && job->posts)
+    {
+        EMBED_CALL(notice_posted, NotebookKernelCtx,
+                   .name = command_line_message("notebook-kernel.kernel-did-not-stop"), .at = 1u);
+    }
+    if (job->starts && (job->kernel != NULL) && !cancelled && !model->closing)
+    {
+        char text[3u * NAME_MAX_LEN];
+        VerbaLinea line = {text, sizeof(text), 0ULL};
+        mmgr_line_put_max(&line, job->row.name, NAME_MAX_LEN - 1u);
+        mmgr_line_ch(&line, '\0');
+        mmgr_line_put_max(&line, job->row.display, NAME_MAX_LEN - 1u);
+        mmgr_line_ch(&line, '\0');
+        mmgr_line_put_max(&line, job->row.language, NAME_MAX_LEN - 1u);
+        mmgr_line_ch(&line, '\0');
+        (void)EMBED_CALL(cli_notebook_model_internal.kernel_positioned, CliNotebookModelCtx, .model = model,
+                         .text = text, .size = line.at);
+        model->dirty = model->dirty || job->chosen;
+        job->model = NULL;
+        EMBED_CALL(runs_begun, NotebookKernelCtx, .model = model);
+        EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = 0u);
+        return;
+    }
+    if (job->starts && (job->kernel == NULL) && !cancelled && !model->closing)
+    {
+        EMBED_CALL(notice_posted, NotebookKernelCtx, .name = job->why, .at = 1u);
+    }
+    // the record is free from here on, for the job that follows
+    job->model = NULL;
+    if (model->closing)
+    {
+        if ((model->kernel == NULL) || !EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 0u))
+        {
+            cli_notebook_model_forgotten(&(CliNotebookModelCtx){.model = model});
+        }
+        return;
+    }
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    int follows = 0;
+    if (wanted != 0u)
+    {
+        follows = EMBED_CALL(kernel_started, NotebookKernelCtx, .model = model, .at = wanted - 1u,
+                             .cell = wanted_chosen ? 1u : 0u, .err_msg = &err_msg);
+        if (!follows)
+        {
+            (void)mmgr_line_finish(&err_msg);
+            EMBED_CALL(notice_posted, NotebookKernelCtx, .name = why, .at = 1u);
+        }
+    }
+    if (!follows)
+    {
+        // no kernel comes for the cells that wait
+        EMBED_CALL(runs_ended, NotebookKernelCtx, .model = model, .at = 1u);
+        if (model->kernel != NULL)
+        {
+            (void)EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 0u);
+        }
+    }
+    EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = 0u);
+}
+
+int cli_notebook_kernel_landed(void)
+{
+    int landed = 0;
+    for (unsigned int at = 0u; at < KERNEL_JOBS; at += 1u)
+    {
+        KernelJob *const job = &s_kernel_jobs[at];
+        if ((job->model != NULL) && (EMBED_ATOMIC_LOAD(&job->ended) != 0u))
+        {
+            kernel_job_landed(job);
+            landed = 1;
+        }
+    }
+    return landed;
+}
+
+int cli_notebook_kernel_closes(const CliNotebookModelCtx *args)
+{
+    CliNotebookModel *const model = args->model;
+    if (!model->job &&
+        ((model->kernel == NULL) || !EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 0u)))
+    {
+        return 0;
+    }
+    model->closing = 1;
+    return 1;
+}
+
+// The kernel of the model let go, with the runs of its cells. A start that is on its way ends, and its kernel stops as
+// it comes. 1 where the model had one
+EMBED_INLINE int kernel_let_go(const NotebookKernelCtx *args)
+{
+    CliNotebookModel *const model = args->model;
+    EMBED_CALL(runs_ended, NotebookKernelCtx, .model = model, .at = 1u);
+    if (model->job)
+    {
+        const int came = (model->starting != NULL) || (model->wanted != 0u);
+        model->cancelled = 1;
+        model->wanted = 0u;
+        model->starting = NULL;
+        model->state = CLI_NOTEBOOK_KERNEL_NONE;
+        return came;
+    }
+    return model->kernel != NULL;
+}
+
 const char *cli_notebook_kernel_label(const CliNotebookKernelStateCfg *args)
 {
     const CliNotebookModel *const model =
         EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
+    const char *const starting = (model != NULL) ? model->starting : NULL;
+    const char *const none = (starting != NULL) ? starting : command_line_message("notebook-cells-rows.no-kernel");
     const char *const label = ((model != NULL) && (model->kernel != NULL))
                                   ? EMBED_CALL(jupyter.display_name, JupyterCfg, .kernel_read = model->kernel)
-                                  : command_line_message("notebook-cells-rows.no-kernel");
+                                  : none;
     *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = NAME_MAX_LEN});
     return label;
 }
@@ -327,7 +626,7 @@ unsigned int cli_notebook_kernel_tools(const CliNotebookKernelStateCfg *args)
     }
     const unsigned int running =
         (model->kernel != NULL) ? (CLI_NOTEBOOK_TOOL_INTERRUPT | CLI_NOTEBOOK_TOOL_RESTART | CLI_NOTEBOOK_TOOL_STOP)
-                                : 0u;
+                                : ((model->starting != NULL) ? CLI_NOTEBOOK_TOOL_STOP : 0u);
     return (code ? (CLI_NOTEBOOK_TOOL_RUN_ALL | CLI_NOTEBOOK_TOOL_RESTART_RUN_ALL) : 0u) | running;
 }
 
@@ -418,13 +717,18 @@ int cli_notebook_kernel_choose(const CliNotebookKernelPickCfg *args)
         EMBED_CALL(notice_posted, NotebookKernelCtx, .name = args->err_msg->out + said, .at = 1u);
         return 0;
     }
-    (void)EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model);
-    if (!EMBED_CALL(kernel_started, NotebookKernelCtx, .model = model, .at = at, .err_msg = args->err_msg))
+    (void)EMBED_CALL(kernel_let_go, NotebookKernelCtx, .model = model);
+    if (model->job)
+    {
+        model->wanted = at + 1u;
+        model->wanted_chosen = 1;
+        return 1;
+    }
+    if (!EMBED_CALL(kernel_started, NotebookKernelCtx, .model = model, .at = at, .cell = 1u, .err_msg = args->err_msg))
     {
         EMBED_CALL(notice_posted, NotebookKernelCtx, .name = args->err_msg->out, .at = 1u);
         return 0;
     }
-    model->dirty = 1;
     return 1;
 }
 
@@ -492,9 +796,22 @@ int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args)
         }
         return 1;
     }
-    if (!EMBED_CALL(kernel_ready, NotebookKernelCtx, .model = model, .err_msg = args->err_msg))
+    if (model->kernel == NULL)
     {
-        return 0;
+        if (!EMBED_CALL(kernel_coming, NotebookKernelCtx, .model = model, .err_msg = args->err_msg))
+        {
+            return 0;
+        }
+        // The cell waits for the kernel, and shows as in a run. A cell that waits already keeps its turn
+        model->queue += (cell->queued == 0u) ? 1u : 0u;
+        cell->queued = (cell->queued == 0u) ? model->queue : cell->queued;
+        cell->running = 1;
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
+                                                                      .offset = CLI_NOTEBOOK_CELL_AT(args->cell),
+                                                                      .src = cell,
+                                                                      .bytes = sizeof(CliNotebookCell)});
+        EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = args->cell);
+        return 1;
     }
     char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = args->cell,
@@ -588,7 +905,9 @@ int cli_notebook_kernel_restart(const CliNotebookKernelStopCfg *args)
                                                .count = 1u});
         return 0;
     }
-    (void)EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model);
+    // a start on its way brings a fresh kernel, and it goes on
+    const char *const starting = model->starting;
+    EMBED_CALL(runs_ended, NotebookKernelCtx, .model = model, .at = 1u);
     for (unsigned int at = 0u; at < model->cells; at += 1u)
     {
         CliNotebookCell cell = {0};
@@ -610,20 +929,28 @@ int cli_notebook_kernel_restart(const CliNotebookKernelStopCfg *args)
     model->gone_count = 0u;
     EMBED_CALL(cli_notebook_model_internal.stale_settled, CliNotebookModelCtx, .model = model);
     EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = 0u);
-    return EMBED_CALL(kernel_ready, NotebookKernelCtx, .model = model, .err_msg = args->err_msg);
+    if ((starting != NULL) || EMBED_CALL(kernel_coming, NotebookKernelCtx, .model = model, .err_msg = args->err_msg))
+    {
+        return 1;
+    }
+    // no kernel starts, and the one that ran the forgotten cells stops
+    if (model->kernel != NULL)
+    {
+        (void)EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 1u);
+    }
+    return 0;
 }
 
 int cli_notebook_kernel_end(const CliNotebookKernelStopCfg *args)
 {
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
-    if ((model == NULL) || (model->kernel == NULL))
+    if ((model == NULL) || !EMBED_CALL(kernel_let_go, NotebookKernelCtx, .model = model))
     {
         return 0;
     }
-    if (EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model))
+    if (model->kernel != NULL)
     {
-        EMBED_CALL(notice_posted, NotebookKernelCtx,
-                   .name = command_line_message("notebook-kernel.kernel-did-not-stop"), .at = 1u);
+        (void)EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model, .at = 1u);
     }
     EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = 0u);
     return 1;

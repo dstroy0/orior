@@ -57,9 +57,6 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 static int s_store_refused;
 static int s_walk_refused;
 static int s_reserve_refused;
-// the stops and the frees of a kernel
-static unsigned int s_kernel_stops;
-static unsigned int s_kernel_frees;
 
 static int store_given(const DocumentTextCfg *args)
 {
@@ -83,27 +80,6 @@ static int reserve_given(const JsonTreeNodesMaxCfg *args)
 
 static const JsonTreeNodesMaxNs s_test_reserve = {.json_reserve = reserve_given};
 
-static int kernel_stop_given(const JupyterErrMsgCfg *args)
-{
-    (void)args;
-    s_kernel_stops += 1u;
-    return 1;
-}
-
-static const JupyterErrMsgNs s_test_jupyter = {
-    .request = jupyter_request, .alive = jupyter_alive, .stop = kernel_stop_given};
-
-static void kernel_free_given(const JupyterErrMsgKernelFileCfg *args)
-{
-    (void)args;
-    s_kernel_frees += 1u;
-}
-
-static const JupyterErrMsgKernelFileNs s_test_kernel = {.ref = jupyter_ref,
-                                                           .free = kernel_free_given,
-                                                           .interrupt = jupyter_interrupt,
-                                                           .debug_next = jupyter_debug_next};
-
 // whether a receiver waits for room on the ring of the messages, set as it begins the wait
 static embed_atomic_u32 s_receiver_waits;
 
@@ -114,10 +90,10 @@ static void wait_given(const WakeCtx *args)
 }
 
 static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
-                                      .wake_read = system_calls_wake_read,
-                                      .wake_wait_seen = wait_given,
-                                      .wake_wait_for = system_calls_wake_wait_for,
-                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
+                                   .wake_read = system_calls_wake_read,
+                                   .wake_wait_seen = wait_given,
+                                   .wake_wait_for = system_calls_wake_wait_for,
+                                   .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // the source compiled here, with the test's guard, document, trees and kernels
 #define g_platform_guard s_test_guard
@@ -125,16 +101,12 @@ static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
 #define document_text s_test_text
 #define document_key s_test_key
 #define json_tree_nodes_max s_test_reserve
-#define jupyter_err_msg s_test_jupyter
-#define jupyter_err_msg_kernel_file s_test_kernel
 #include "ui/cli/src/notebooks/notebook_cells.c"
 #undef g_platform_guard
 #undef wake_internal
 #undef document_text
 #undef document_key
 #undef json_tree_nodes_max
-#undef jupyter_err_msg
-#undef jupyter_err_msg_kernel_file
 
 // A notebook of three cells, code, markdown and code, where the first prints a stream. Then the same cells as a percent
 // script, and as a notebook with no outputs
@@ -159,8 +131,6 @@ void setUp(void)
     s_store_refused = 0;
     s_walk_refused = 0;
     s_reserve_refused = 0;
-    s_kernel_stops = 0u;
-    s_kernel_frees = 0u;
 }
 
 void tearDown(void)
@@ -543,19 +513,6 @@ void test_a_save_writes_a_picked_kernel_into_new_metadata_and_a_cell_of_no_text_
     TEST_ASSERT_TRUE(saved_holds((const char *)written, size, "\"kernelspec\""));
     TEST_ASSERT_TRUE(saved_holds((const char *)written, size, "\"source\": []"));
     g_platform_guard->buf_release(written, g_notebook_open_owner);
-}
-
-void test_a_notebook_with_a_kernel_stops_and_frees_it_as_it_closes(void)
-{
-    char why[512];
-    TEST_ASSERT_TRUE(opened_as(s_notebook, why, sizeof(why)));
-    CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "nb:a");
-    // a kernel's place, which the stand-ins stop and free without reading it
-    static char s_kernel_place;
-    model->kernel = (JupyterKernel *)(void *)&s_kernel_place;
-    EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = "nb:a");
-    TEST_ASSERT_EQUAL_UINT(1u, s_kernel_stops);
-    TEST_ASSERT_EQUAL_UINT(1u, s_kernel_frees);
 }
 
 // a receiver of a kernel on its own thread, which sends past the ring of the messages' room; and whether it sent all

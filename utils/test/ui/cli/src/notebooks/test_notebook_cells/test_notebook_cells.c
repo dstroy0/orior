@@ -292,6 +292,14 @@ void test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes
     TEST_ASSERT_EQUAL_INT(0, notebook_cell_at(model, 1u).stale);
     TEST_ASSERT_EQUAL_UINT(0u, model->gone_count);
     (void)EMBED_CALL(cli_notebook_kernel_stop.stop, CliNotebookKernelStopCfg, .key = "nb:a", .err_msg = &err_msg);
+    // a kernel that the restart started stops before the case ends
+    const unsigned long long until = clock_milliseconds() + 60000ULL;
+    while (model->job && (clock_milliseconds() < until))
+    {
+        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 10u);
+    }
+    TEST_ASSERT_FALSE(model->job);
 }
 
 void test_the_sentences_the_rows_show(void)
@@ -428,8 +436,8 @@ void test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_a
     TEST_ASSERT_EQUAL_UINT(4u, given->cells);
     static const char s_id_head[] = "\"id\": \"";
     unsigned int ids = 0u;
-    const char *found = cellul.find(&(CatenaFinitaCfg){
-        .src = s_given, .cap = s_given_length, .other = s_id_head, .other_cap = sizeof(s_id_head)});
+    const char *found = cellul.find(
+        &(CatenaFinitaCfg){.src = s_given, .cap = s_given_length, .other = s_id_head, .other_cap = sizeof(s_id_head)});
     while (found != NULL)
     {
         const char *const id = found + (sizeof(s_id_head) - 1u);
@@ -438,8 +446,8 @@ void test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_a
         const unsigned long long digits =
             cellul.span(&(CatenaFinitaCfg){.src = id, .other = "0123456789abcdef", .cap = (rest < 9ULL) ? rest : 9ULL});
         ids += ((digits == 8ULL) && (id[8] == '"')) ? 1u : 0u;
-        found = cellul.find(
-            &(CatenaFinitaCfg){.src = id, .cap = rest, .other = s_id_head, .other_cap = sizeof(s_id_head)});
+        found =
+            cellul.find(&(CatenaFinitaCfg){.src = id, .cap = rest, .other = s_id_head, .other_cap = sizeof(s_id_head)});
     }
     TEST_ASSERT_EQUAL_UINT(1u, ids);
 }

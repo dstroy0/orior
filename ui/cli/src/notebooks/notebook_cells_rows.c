@@ -373,18 +373,18 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
     case CLI_NOTEBOOK_TEXT_STATE: {
         static const char *const s_states[] = {"notebook-cells-rows.no-kernel", "notebook-cells-rows.kernel-starting",
                                                "notebook-cells-rows.kernel-idle", "notebook-cells-rows.kernel-busy"};
-        if ((model->kernel == NULL) || (model->state == CLI_NOTEBOOK_KERNEL_NONE))
+        if (((model->kernel == NULL) && (model->starting == NULL)) || (model->state == CLI_NOTEBOOK_KERNEL_NONE))
         {
             mmgr_line_put(out, command_line_message(s_states[CLI_NOTEBOOK_KERNEL_NONE]));
             break;
         }
-        command_line_message_put(&(MessageCfg){
-            .id = s_states[model->state],
-            .out = out,
-            .names = (const char *const[]){"kernel"},
-            .values =
-                (const char *const[]){(model->kernel_display[0] != '\0') ? model->kernel_display : model->kernel_name},
-            .count = 1u});
+        const char *const recorded = (model->kernel_display[0] != '\0') ? model->kernel_display : model->kernel_name;
+        command_line_message_put(
+            &(MessageCfg){.id = s_states[model->state],
+                          .out = out,
+                          .names = (const char *const[]){"kernel"},
+                          .values = (const char *const[]){(model->starting != NULL) ? model->starting : recorded},
+                          .count = 1u});
         break;
     }
     case CLI_NOTEBOOK_TEXT_STALE: {

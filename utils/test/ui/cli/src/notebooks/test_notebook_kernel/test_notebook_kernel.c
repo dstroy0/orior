@@ -75,9 +75,18 @@ static JupyterKernel *start_given(const JupyterSpecCfg *args)
 static _Alignas(16) unsigned char s_fake_bytes[64];
 #define FAKE_KERNEL ((JupyterKernel *)(void *)s_fake_bytes)
 
+// the stops and the releases of that kernel
+static embed_atomic_u32 s_fake_stops;
+static embed_atomic_u32 s_fake_frees;
+
 static int stop_given(const JupyterErrMsgCfg *args)
 {
-    return (args->kernel == FAKE_KERNEL) ? 1 : jupyter_err_msg.stop(args);
+    if (args->kernel == FAKE_KERNEL)
+    {
+        (void)EMBED_ATOMIC_ADD_32(&s_fake_stops, 1u);
+        return 1;
+    }
+    return jupyter_err_msg.stop(args);
 }
 
 static void free_given(const JupyterErrMsgKernelFileCfg *args)
@@ -85,7 +94,9 @@ static void free_given(const JupyterErrMsgKernelFileCfg *args)
     if (args->kernel != FAKE_KERNEL)
     {
         jupyter_err_msg_kernel_file.free(args);
+        return;
     }
+    (void)EMBED_ATOMIC_ADD_32(&s_fake_frees, 1u);
 }
 
 static int interrupt_given(const JupyterErrMsgKernelFileCfg *args)
@@ -209,6 +220,28 @@ void setUp(void)
     s_start_refused = 0;
     s_execute_refused = 0;
     s_text_refused = 0;
+    EMBED_ATOMIC_STORE(&s_fake_stops, 0u);
+    EMBED_ATOMIC_STORE(&s_fake_frees, 0u);
+}
+
+// the steps taken until no job of a kernel is out, up to KERNEL_PATIENCE: 1 where none is
+static int jobs_waited(void)
+{
+    const unsigned long long until = clock_milliseconds() + KERNEL_PATIENCE;
+    for (;;)
+    {
+        (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
+        int out = 0;
+        for (unsigned int at = 0u; at < KERNEL_JOBS; at += 1u)
+        {
+            out = out || (s_kernel_jobs[at].model != NULL);
+        }
+        if (!out || (clock_milliseconds() >= until))
+        {
+            return !out;
+        }
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = KERNEL_PAUSE);
+    }
 }
 
 void tearDown(void)
@@ -220,6 +253,7 @@ void tearDown(void)
         model->kernel = NULL;
     }
     EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = "kernel:a");
+    TEST_ASSERT_TRUE(jobs_waited());
     if (s_specs != NULL)
     {
         kernels_given(NULL);
@@ -249,8 +283,7 @@ static int python_found(void)
     {
         CliNotebookKernelRow row;
         if (EMBED_CALL(cli_notebook_kernel_pick.kernel, CliNotebookKernelPickCfg, .at = at, .row = &row) &&
-            !row.lacks &&
-            cellul.eq(&(CatenaFinitaCfg){.src = row.language, .other = "python", .cap = NAME_MAX_LEN}))
+            !row.lacks && cellul.eq(&(CatenaFinitaCfg){.src = row.language, .other = "python", .cap = NAME_MAX_LEN}))
         {
             return 1;
         }
@@ -352,12 +385,21 @@ void test_a_code_cell_runs_on_a_kernel_started_for_it(void)
     CliNotebookModel *const model = opened(s_notebook);
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_kernel_run.run, CliNotebookKernelRunCfg, .key = "kernel:a",
                                         .cell = 0u, .err_msg = &s_err_msg));
-    TEST_ASSERT_NOT_NULL(model->kernel);
+    // a thread starts the kernel. The cell waits for it and shows as in a run, and the bar has the kernel's name
+    TEST_ASSERT_NULL(model->kernel);
     TEST_ASSERT_EQUAL_INT(1, notebook_cell_at(model, 0u).running);
-    TEST_ASSERT_TRUE(notebook_cell_at(model, 0u).last_run != 0u);
-    TEST_ASSERT_TRUE((EMBED_CALL(cli_notebook_kernel_state.tools, CliNotebookKernelStateCfg, .key = "kernel:a") &
-                      CLI_NOTEBOOK_TOOL_STOP) != 0u);
+    TEST_ASSERT_TRUE(notebook_cell_at(model, 0u).queued != 0u);
+    TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_KERNEL_STARTING, model->state);
+    TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_TOOL_RUN_ALL | CLI_NOTEBOOK_TOOL_RESTART_RUN_ALL | CLI_NOTEBOOK_TOOL_STOP,
+                           EMBED_CALL(cli_notebook_kernel_state.tools, CliNotebookKernelStateCfg, .key = "kernel:a"));
+    unsigned long long length = 0ULL;
+    const char *const label = EMBED_CALL(cli_notebook_kernel_state.label, CliNotebookKernelStateCfg, .key = "kernel:a",
+                                         .length_out = &length);
+    TEST_ASSERT_EQUAL_STRING(model->starting, label);
     TEST_ASSERT_EQUAL_INT(1, runs_waited(model));
+    TEST_ASSERT_NOT_NULL(model->kernel);
+    TEST_ASSERT_TRUE(notebook_cell_at(model, 0u).last_run != 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, notebook_cell_at(model, 0u).queued);
     TEST_ASSERT_TRUE(notebook_cell_at(model, 0u).count != CLI_NOTEBOOK_NONE);
     TEST_ASSERT_EQUAL_INT(1, output_shows(model, 0u, "hi"));
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_kernel_run.run_all, CliNotebookKernelRunCfg, .key = "kernel:a",
@@ -377,10 +419,15 @@ void test_restart_and_stop_leave_no_cell_running(void)
     CliNotebookModel *const model = opened(s_notebook);
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_kernel_run.run, CliNotebookKernelRunCfg, .key = "kernel:a",
                                         .cell = 0u, .err_msg = &s_err_msg));
+    TEST_ASSERT_TRUE(jobs_waited());
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_kernel_stop.interrupt, CliNotebookKernelStopCfg, .key = "kernel:a",
                                         .err_msg = &s_err_msg));
+    const JupyterKernel *const first = model->kernel;
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_kernel_stop.restart, CliNotebookKernelStopCfg, .key = "kernel:a",
                                         .err_msg = &s_err_msg));
+    TEST_ASSERT_NOT_NULL(first);
+    TEST_ASSERT_NULL(model->kernel);
+    TEST_ASSERT_TRUE(jobs_waited());
     TEST_ASSERT_NOT_NULL(model->kernel);
     TEST_ASSERT_EQUAL_INT(0, notebook_cell_at(model, 0u).running);
     TEST_ASSERT_EQUAL_UINT(0u, notebook_cell_at(model, 0u).last_run);
@@ -389,9 +436,13 @@ void test_restart_and_stop_leave_no_cell_running(void)
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_kernel_stop.stop, CliNotebookKernelStopCfg, .key = "kernel:a",
                                         .err_msg = &s_err_msg));
     TEST_ASSERT_NULL(model->kernel);
+    // the kernel that was on its way stops as it comes, and no cell waits for it
+    TEST_ASSERT_TRUE(jobs_waited());
+    TEST_ASSERT_NULL(model->kernel);
     for (unsigned int at = 0u; at < model->cells; at += 1u)
     {
         TEST_ASSERT_EQUAL_INT(0, notebook_cell_at(model, at).running);
+        TEST_ASSERT_EQUAL_UINT(0u, notebook_cell_at(model, at).queued);
     }
     unsigned long long length = 0ULL;
     const char *const label = EMBED_CALL(cli_notebook_kernel_state.label, CliNotebookKernelStateCfg, .key = "kernel:a",
@@ -599,6 +650,82 @@ void test_a_restart_or_an_end_with_no_notebook_or_no_kernel(void)
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_notebook_kernel_stop.stop, CliNotebookKernelStopCfg, .key = "kernel:a", .err_msg = &s_err_msg));
     TEST_ASSERT_NULL(model->kernel);
+    TEST_ASSERT_TRUE(jobs_waited());
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_LOAD(&s_fake_stops));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_LOAD(&s_fake_frees));
+}
+
+void test_a_notebook_with_a_kernel_stops_and_frees_it_as_it_closes(void)
+{
+    CliNotebookModel *const model = opened(s_notebook);
+    model->kernel = FAKE_KERNEL;
+    EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = "kernel:a");
+    // the notebook closes at once, and one of its key opens beside the place that waits for the kernel's end
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = "kernel:a"));
+    TEST_ASSERT_TRUE(model->reserved && model->closing);
+    CliNotebookModel *const again = opened(s_notebook);
+    TEST_ASSERT_TRUE(again != model);
+    TEST_ASSERT_TRUE(jobs_waited());
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_LOAD(&s_fake_stops));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_LOAD(&s_fake_frees));
+    TEST_ASSERT_FALSE(model->reserved);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "kernel:a") == again);
+    TEST_ASSERT_EQUAL_UINT(3u, again->cells);
+}
+
+void test_the_cells_that_wait_for_a_kernel_run_in_the_order_of_their_asks(void)
+{
+    if (!python_found())
+    {
+        TEST_IGNORE_MESSAGE("no Python kernel on this machine");
+    }
+    CliNotebookModel *const model = opened(s_notebook);
+    // the last cell first, then the first one, and the last one again, which keeps its turn
+    TEST_ASSERT_TRUE(ran("kernel:a", 2u) && ran("kernel:a", 0u) && ran("kernel:a", 2u));
+    TEST_ASSERT_TRUE(notebook_cell_at(model, 2u).queued < notebook_cell_at(model, 0u).queued);
+    TEST_ASSERT_TRUE(runs_waited(model));
+    TEST_ASSERT_EQUAL_UINT(1u, notebook_cell_at(model, 2u).count);
+    TEST_ASSERT_EQUAL_UINT(2u, notebook_cell_at(model, 0u).count);
+    TEST_ASSERT_TRUE(output_shows(model, 2u, "2") && output_shows(model, 0u, "hi"));
+}
+
+void test_a_notebook_that_closes_in_the_start_of_its_kernel_leaves_none(void)
+{
+    if (!python_found())
+    {
+        TEST_IGNORE_MESSAGE("no Python kernel on this machine");
+    }
+    // more rounds than the kernels that can run at once, thus a kernel that stays has no place left
+    for (unsigned int round = 0u; round <= KERNELS_MAX; round += 1u)
+    {
+        const CliNotebookModel *const model = opened(s_notebook);
+        TEST_ASSERT_TRUE(ran("kernel:a", 0u));
+        EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = "kernel:a");
+        TEST_ASSERT_TRUE(jobs_waited());
+        TEST_ASSERT_FALSE(model->reserved);
+    }
+    CliNotebookModel *const last = opened(s_notebook);
+    TEST_ASSERT_TRUE(ran("kernel:a", 0u));
+    TEST_ASSERT_TRUE(runs_waited(last));
+    TEST_ASSERT_TRUE(output_shows(last, 0u, "hi"));
+}
+
+void test_a_run_after_a_stop_in_the_start_gets_a_fresh_kernel(void)
+{
+    if (!python_found())
+    {
+        TEST_IGNORE_MESSAGE("no Python kernel on this machine");
+    }
+    CliNotebookModel *const model = opened(s_notebook);
+    TEST_ASSERT_TRUE(ran("kernel:a", 0u));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_notebook_kernel_stop.stop, CliNotebookKernelStopCfg, .key = "kernel:a", .err_msg = &s_err_msg));
+    TEST_ASSERT_EQUAL_INT(0, notebook_cell_at(model, 0u).running);
+    TEST_ASSERT_TRUE(ran("kernel:a", 2u));
+    TEST_ASSERT_TRUE(runs_waited(model));
+    TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_NONE, notebook_cell_at(model, 0u).count);
+    TEST_ASSERT_EQUAL_UINT(1u, notebook_cell_at(model, 2u).count);
+    TEST_ASSERT_TRUE(output_shows(model, 2u, "2"));
 }
 
 void test_a_kernel_picked_starts_in_its_notebooks_folder_or_says_why_not(void)
@@ -619,19 +746,25 @@ void test_a_kernel_picked_starts_in_its_notebooks_folder_or_says_why_not(void)
                                         .path = "sub\\run.ipynb", .text = s_notebook,
                                         .size = CLI_UNITY_LENGTH(s_notebook), .err_msg = &s_err_msg));
     s_start_refused = 1;
-    TEST_ASSERT_FALSE(picked("kernel:a", row.name, 0u));
-    CLI_TEST_ASSERT_CONTAINS("no start", s_why);
+    TEST_ASSERT_TRUE(picked("kernel:a", row.name, 0u));
+    CliNotebookModel *const foldered =
+        EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "kernel:a");
+    // the step gives the reason in a notice, and the notebook records no kernel that did not start
+    TEST_ASSERT_TRUE(jobs_waited());
+    TEST_ASSERT_NULL(foldered->kernel);
+    TEST_ASSERT_FALSE(foldered->dirty);
     EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = "kernel:a");
     // a notebook with no folder in its path starts its kernel in the working folder
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = "kernel:a",
                                         .path = "run.ipynb", .text = s_notebook, .size = CLI_UNITY_LENGTH(s_notebook),
                                         .err_msg = &s_err_msg));
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "kernel:a");
-    TEST_ASSERT_FALSE(picked("kernel:a", row.name, 0u));
-    CLI_TEST_ASSERT_CONTAINS("no start", s_why);
+    TEST_ASSERT_TRUE(picked("kernel:a", row.name, 0u));
+    TEST_ASSERT_TRUE(jobs_waited());
     TEST_ASSERT_NULL(model->kernel);
     s_start_refused = 0;
     TEST_ASSERT_TRUE(picked("kernel:a", row.name, 0u));
+    TEST_ASSERT_TRUE(jobs_waited());
     TEST_ASSERT_NOT_NULL(model->kernel);
     TEST_ASSERT_TRUE(model->dirty);
     unsigned long long length = 0ULL;
