@@ -85,8 +85,11 @@ void window_preferences_view_toggle(const WindowPreferencesViewCfg *args)
         EMBED_CALL(window_preferences_size.palettes_clear, WindowPreferencesSizeCfg, .preferences = &view->preferences);
         EMBED_CALL(window_preferences_size.palette_add, WindowPreferencesSizeCfg, .preferences = &view->preferences,
                    .text = command_line_message("window-preferences.window-palette"));
-        EMBED_CALL(plugins_each_id.palettes_each, PluginsEachIdCfg, .each = preferences_palette_id_each,
-                   .context = &view->preferences);
+        if (view->program->palettes != NULL)
+        {
+            EMBED_CALL(view->program->palettes->each, PluginsEachIdCfg, .each = preferences_palette_id_each,
+                       .context = &view->preferences);
+        }
         // the rights' answers can change in a dialog while Preferences does not show
         window_preferences_view_rights_read(args);
     }

@@ -16,6 +16,7 @@
 #include "window_view_inputs.h"
 #include "wordmark.h"
 
+#include "../../cli/src/comms/cli_comms_command.h"
 #include "../../cli/src/print/print_form.h"
 
 void window_comments_step(const GuiWindowCtx *args)
@@ -319,9 +320,11 @@ void window_reports_step(const GuiWindowCtx *args)
     cli_print_form_step();
     // the Comms pane listed again as the comms layer moves while in sight, and a send's answer taken in
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
-               .on = EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = command_line_root(), .now_ms = now_ms,
-                                .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
-                                                        .table_read = gui_comms_pane_table())));
+               .on = cli_comms_step(&(CliCommsStepCfg){.root = command_line_root(),
+                                                       .now_ms = now_ms,
+                                                       .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx,
+                                                                               .window_read = window,
+                                                                               .table_read = gui_comms_pane_table())}));
 }
 
 void window_ink_step(const GuiWindowCtx *args)

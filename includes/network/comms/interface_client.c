@@ -3,14 +3,14 @@
 // interface_client.c: a process's end of the interface, joined by its key. A thread reads what comes, and queues each
 // message on a channel that it listens on. It stores each answer for the thread that waits on it. The end writes what
 // it requests a frame at a time, and passes the region of a long body over with its frame
-#include "../../../../includes/network/comms/interface_internal.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
-#include "../../../../includes/program/command_line/rings.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "../../network/comms/interface_internal.h"
+#include "../../program/command_line/command_line_base.h"
+#include "../../program/command_line/rings.h"
+#include "../../text/messages/messages.h"
+#include "../../text/text.h"
 
 // the bytes of an answer stored
-#define CLI_IPC_ANSWER (1u << 16u)
+#define IPC_ANSWER (1u << 16u)
 // An end of the interface. The messages that come go on a ticket ring. The reader's thread takes a ticket and pushes
 // the entry of its place. The thread that asks for the next pops them in the order of their tickets. The thread that
 // holds the end alone writes the rest of it
@@ -180,7 +180,7 @@ static void client_read(void *context)
                        .size = size - 1ULL);
             continue;
         }
-        const unsigned long long pending = (size < CLI_IPC_ANSWER) ? size : 0ULL;
+        const unsigned long long pending = (size < IPC_ANSWER) ? size : 0ULL;
         memor.cpy(&(MemoriaCfg){.dst = client->answer, .src = client->frame, .bytes = (embed_word)pending});
         client->answer_size = pending;
         EMBED_ATOMIC_STORE(&client->answered, 1u);
@@ -256,9 +256,9 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
     }
     // an end's answer, frame and queued bodies are the buffers of the reader's thread. Thus they stay fixed outside the
     // pool, one set for each end, where they punch no hole in the persistent tier
-    static char s_answers[IPC_CLIENTS][CLI_IPC_ANSWER + IPC_FRAME + (IPC_RECV_QUEUE * IPC_ENTRY_BODY)];
+    static char s_answers[IPC_CLIENTS][IPC_ANSWER + IPC_FRAME + (IPC_RECV_QUEUE * IPC_ENTRY_BODY)];
     client->answer = s_answers[client - s_clients];
-    client->frame = client->answer + CLI_IPC_ANSWER;
+    client->frame = client->answer + IPC_ANSWER;
     for (unsigned int at = 0u; at < IPC_RECV_QUEUE; at += 1u)
     {
         client->recv_queue[at].body = client->frame + IPC_FRAME + ((unsigned long long)at * IPC_ENTRY_BODY);
@@ -355,10 +355,10 @@ int ipc_listen(const IpcErrMsgCfg *args)
 typedef struct
 {
     char request[TRANSFER_SMALL + NAME_MAX_LEN * 2u + 64u];
-} CliIpcSendCell;
+} IpcSendCell;
 
 // ipc_send, working in `cell`
-static int cli_ipc_send_with(const IpcErrMsgCfg *args, CliIpcSendCell *cell)
+static int ipc_send_with(const IpcErrMsgCfg *args, IpcSendCell *cell)
 {
     unsigned long long *delivered = args->delivered;
     Region region;
@@ -396,14 +396,14 @@ static int cli_ipc_send_with(const IpcErrMsgCfg *args, CliIpcSendCell *cell)
 
 int ipc_send(const IpcErrMsgCfg *args)
 {
-    CliIpcSendCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_comms_owner);
+    IpcSendCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_comms_owner);
     if (cell == NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
-    const int done = cli_ipc_send_with(args, cell);
+    const int done = ipc_send_with(args, cell);
     g_platform_guard->buf_release(cell, g_comms_owner);
     return done;
 }

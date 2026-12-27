@@ -20,9 +20,6 @@
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../requests/requests.h"
-#include "cli_comms_grants.h"
-#include "cli_comms_serve.h"
-#include "cli_comms_view.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
@@ -184,6 +181,16 @@ EMBED_INLINE int command_private(const CommsCommandCtx *args)
     return characters != NULL;
 }
 
+int cli_comms_step(const CliCommsStepCfg *args)
+{
+    const int listed = EMBED_CALL(comms_pane.step, CommsPaneCfg, .displayed = args->displayed, .force = args->force,
+                                  .now_ms = args->now_ms);
+    const int requests = EMBED_CALL(comms_pane.view, CommsPaneCfg, .at = 0u) == COMMS_VIEW_REQUESTS;
+    const int stepped = EMBED_CALL(cli_requests_pane.step, CliRequestsPaneCfg, .root = args->root,
+                                   .now_ms = args->now_ms, .displayed = args->displayed && requests);
+    return listed || stepped;
+}
+
 int comms_command_run(const CommsCommandCfg *args)
 {
     unsigned int found = sizeof(s_commands) / sizeof(s_commands[0]);
@@ -202,7 +209,7 @@ int comms_command_run(const CommsCommandCfg *args)
     if (command->view != COMMAND_NO_VIEW)
     {
         EMBED_CALL(comms_pane.choose, CommsPaneCfg, .view = command->view);
-        (void)EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = root, .displayed = 1, .force = 1);
+        (void)cli_comms_step(&(CliCommsStepCfg){.root = root, .displayed = 1, .force = 1});
         *args->displayed_out = 1;
     }
     CommsShown displayed = {NULL, NULL, 0ULL};
@@ -241,7 +248,7 @@ int comms_command_run(const CommsCommandCfg *args)
         EMBED_CALL(command_input, CommsCommandCfg, .words = args->words, .count = args->count);
         return 1;
     case 11u:
-        (void)EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = root, .displayed = 1, .force = 1);
+        (void)cli_comms_step(&(CliCommsStepCfg){.root = root, .displayed = 1, .force = 1});
         *args->displayed_out = 1;
         return 1;
     case 12u:

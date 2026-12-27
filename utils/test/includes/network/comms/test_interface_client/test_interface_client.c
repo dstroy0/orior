@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_interface_client.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/comms/interface_client.c
+// includes/network/comms/interface_client.c
 //
 // Its cases come from the first suite test_interface.
 //
@@ -196,8 +196,8 @@ static void part_registered(const char *name, int has_process, unsigned int proc
 static IpcClient *ipc_joined(const char *key, char *why)
 {
     VerbaLinea err_msg = {why, 256u, 0ULL};
-    IpcClient *const client = EMBED_CALL(ipc_err_msg_address.join, IpcErrMsgAddressCfg,
-                                            .address_read = s_address, .key = key, .err_msg = &err_msg);
+    IpcClient *const client = EMBED_CALL(ipc_err_msg_address.join, IpcErrMsgAddressCfg, .address_read = s_address,
+                                         .key = key, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     return client;
 }
@@ -237,8 +237,7 @@ static void channels_run_result(void)
     {
         return;
     }
-    text_stored(s_tracker_name, sizeof(s_tracker_name),
-                EMBED_CALL(ipc_table.name, IpcCfg, .client_read = client));
+    text_stored(s_tracker_name, sizeof(s_tracker_name), EMBED_CALL(ipc_table.name, IpcCfg, .client_read = client));
     s_tracker_listened =
         EMBED_CALL(ipc_err_msg.listen, IpcErrMsgCfg, .client = client, .channel = "runs/*", .err_msg = &err_msg);
     (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = runner, .channel = "runs/7",
@@ -257,12 +256,12 @@ static void channels_run_result(void)
     (void)received_end(before, 5000ULL);
     text_stored(s_note_from, sizeof(s_note_from), s_received.from);
     body.at = 0ULL;
-    s_note_read = EMBED_CALL(ipc_client.next, IpcClientCfg, .client = client, .wait = 5000ULL,
-                             .channel_out = channel, .from = from, .body_verba_linea_pointer = &body);
+    s_note_read = EMBED_CALL(ipc_client.next, IpcClientCfg, .client = client, .wait = 5000ULL, .channel_out = channel,
+                             .from = from, .body_verba_linea_pointer = &body);
     text_stored(s_note_channel, sizeof(s_note_channel), channel);
     VerbaLinea send_error = {s_send_error, sizeof(s_send_error), 0ULL};
-    s_send_refused = !EMBED_CALL(ipc_err_msg.send, IpcErrMsgCfg, .client = client, .channel = "runs/7",
-                                 .body = "null", .size = 4ULL, .delivered = &s_note_delivered, .err_msg = &send_error);
+    s_send_refused = !EMBED_CALL(ipc_err_msg.send, IpcErrMsgCfg, .client = client, .channel = "runs/7", .body = "null",
+                                 .size = 4ULL, .delivered = &s_note_delivered, .err_msg = &send_error);
     (void)mmgr_line_finish(&send_error);
     VerbaLinea listen_error = {s_listen_error, sizeof(s_listen_error), 0ULL};
     s_listen_refused = !EMBED_CALL(ipc_err_msg.listen, IpcErrMsgCfg, .client = client, .channel = "lsp/rust",
@@ -321,12 +320,11 @@ static void persistent_run_result(void)
     }
     text_stored(s_persistent_name, sizeof(s_persistent_name),
                 EMBED_CALL(ipc_table.name, IpcCfg, .client_read = client));
-    (void)EMBED_CALL(ipc_err_msg.listen, IpcErrMsgCfg, .client = client, .channel = "answer/1",
-                     .err_msg = &err_msg);
+    (void)EMBED_CALL(ipc_err_msg.listen, IpcErrMsgCfg, .client = client, .channel = "answer/1", .err_msg = &err_msg);
     const unsigned int before = received_count();
     s_persistent_sent =
-        EMBED_CALL(ipc_err_msg.send, IpcErrMsgCfg, .client = client, .channel = "command",
-                   .body = "{\"id\":\"1\"}", .size = 10ULL, .delivered = &s_persistent_delivered, .err_msg = &err_msg);
+        EMBED_CALL(ipc_err_msg.send, IpcErrMsgCfg, .client = client, .channel = "command", .body = "{\"id\":\"1\"}",
+                   .size = 10ULL, .delivered = &s_persistent_delivered, .err_msg = &err_msg);
     (void)received_end(before, 5000ULL);
     text_stored(s_persistent_received, sizeof(s_persistent_received), s_received.body);
     unsigned long long delivered = 0ULL;
@@ -339,9 +337,8 @@ static void persistent_run_result(void)
     memor.cpy(&(MemoriaCfg){.dst = s_persistent_answer,
                             .src = s_next,
                             .bytes = (body.at < sizeof(s_persistent_answer)) ? body.at : sizeof(s_persistent_answer)});
-    s_persistent_refused_send =
-        !EMBED_CALL(ipc_err_msg.send, IpcErrMsgCfg, .client = client, .channel = "runs/1", .body = "{}",
-                    .size = 2ULL, .delivered = &delivered, .err_msg = &err_msg);
+    s_persistent_refused_send = !EMBED_CALL(ipc_err_msg.send, IpcErrMsgCfg, .client = client, .channel = "runs/1",
+                                            .body = "{}", .size = 2ULL, .delivered = &delivered, .err_msg = &err_msg);
     part_registered("other", 0, 0u, NULL, 0u, s_command, 1u, other);
     s_other_joined = ipc_joined(other, why) != NULL;
     EMBED_CALL(ipc_client.leave, IpcClientCfg, .client = client);

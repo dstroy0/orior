@@ -52,6 +52,13 @@ static void window_program_tokened(const WindowPreferencesViewCfg *args)
     EMBED_CALL(window_own_settings_layout, GuiWindowCtx, .on = 1);
 }
 
+// the palettes of the language plugins, which Preferences lists and changes
+static const PreferencePalettesNs s_window_palettes = {
+    .each = plugins_palettes_each,
+    .colors = plugins_palette_each,
+    .set = plugins_palette_set,
+};
+
 static const WindowPreferencesProgram s_window_program = {
     .applied = window_program_applied,
     .run = window_program_run,
@@ -60,6 +67,8 @@ static const WindowPreferencesProgram s_window_program = {
     .tokened = window_program_tokened,
     .command = "preferences",
     .rights = &gui_plugin_rights,
+    .palettes = &s_window_palettes,
+    .root = command_line_root,
 };
 
 int window_preferences_begin(void)

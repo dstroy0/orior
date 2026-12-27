@@ -162,7 +162,7 @@ done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/base/arith" "
               "$TOP/includes/program/command_line" "$TOP/includes/develop/container" "$TOP/includes/develop/deploy" "$TOP/includes/develop/executables" \
               "$TOP/includes/program/install" "$TOP/includes/develop/jupyter" "$TOP/includes/compute/learn" \
               "$TOP/includes/develop/editor" "$TOP/includes/base/pool" "$TOP/includes/program/machine" "$TOP/includes/develop/runner" "$TOP/includes/develop/runs" "$TOP/includes/develop/sea" \
-              "$TOP/includes/develop/servers" "$TOP/includes/compute/tessera_service" "$TOP/includes/text" "$TOP/includes/network/tls" \
+              "$TOP/includes/develop/servers" "$TOP/includes/compute/tessera_service" "$TOP/includes/text" "$TOP/includes/network/tls" "$TOP/includes/network/comms" \
               "$TOP/includes/develop/toolchains" "$TOP/includes/develop/tools" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
 # the calls of the command line into the system, from the folders of the platform. They are the files of each
 # system, but not those of the probe, tessera_run and the window, which other programs link. The client of X11, the

@@ -61,6 +61,16 @@ typedef struct
 } PreferenceRightsNs;
 EMBED_TABLE_LAYOUT(PreferenceRightsNs, plugins_each, declared, right_name, answer, answer_set);
 
+// The palettes of a program's plugins. `each` passes on the id of each plugin that has one. `colors` passes on each
+// color of the palette of one plugin. `set` keeps the color of a name of it, and gives 1 where it did
+typedef struct
+{
+    void (*each)(const PluginsEachIdCfg *args);
+    int (*colors)(const PluginsIdEachCfg *args);
+    int (*set)(const PluginsIdNameValueCfg *args);
+} PreferencePalettesNs;
+EMBED_TABLE_LAYOUT(PreferencePalettesNs, each, colors, set);
+
 // What differs between the programs. `applied` takes the setting `key` at the text `value` into what the program draws
 // with. `run` runs the command `name` with its `words`, and gives 1 where the program has it. `layout` takes the
 // opacities and less motion, and lays the frame out again where `on` is 1.
@@ -71,7 +81,11 @@ EMBED_TABLE_LAYOUT(PreferenceRightsNs, plugins_each, declared, right_name, answe
 //
 // `ranged` gives 1 where the count `key` has a range. It puts the ends of the range into the row
 // `row_out`, and into `percent_out` the value that the count starts with. Each of the four is NULL where the program
-// has no use for it. Then comes the command that opens Preferences. `rights` is NULL where the program has no plugins
+// has no use for it.
+//
+// Then comes the command that opens Preferences. `rights` and `palettes` are NULL where the program
+// has no plugins. Last, `root` gives the tree that the program has open. It is NULL where the program opens no tree,
+// and it gives NULL while none is open
 typedef struct
 {
     void (*applied)(const WindowPreferencesViewCfg *args);
@@ -83,6 +97,8 @@ typedef struct
     int (*ranged)(const WindowPreferencesViewCfg *args);
     const char *command;
     const PreferenceRightsNs *rights;
+    const PreferencePalettesNs *palettes;
+    const char *(*root)(void);
 } WindowPreferencesProgram;
 
 // Preferences of a program: its layout, and the values of its rows. Then the pointer over the window, whether the

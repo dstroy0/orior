@@ -2,23 +2,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // reach.c: the windows stored in orior's home, each in a file of its own, written beside and moved into place whole.
 // Also a command sent to the window open on a tree, with its answer waited for on a channel of the command's own
-#include "../../../../includes/program/machine/reach.h"
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
-#include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/program/command_line/rings.h"
+#include "../../program/machine/reach.h"
+#include "../../base/callback_cfg/callback_cfg.h"
+#include "../../base/pool/pool.h"
+#include "../../program/command_line/command_line_base_calls.h"
+#include "../../program/command_line/commands.h"
+#include "../../program/command_line/rings.h"
 
-#include "../../../../includes/network/comms/comms.h"
-#include "../../../../includes/network/comms/interface.h"
+#include "../../network/comms/comms.h"
+#include "../../network/comms/interface.h"
 
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "../../text/messages/messages.h"
+#include "../../text/text.h"
 
 // how long a command line waits for the window's answer in milliseconds
-#define CLI_REACH_WAIT 10000ULL
+#define REACH_WAIT 10000ULL
 // the milliseconds that a command line waits for a kept command's answer: a week
-#define CLI_REACH_HELD_WAIT 604800000ULL
+#define REACH_HELD_WAIT 604800000ULL
 
 // A window stored: its process, the tree it has open, its interface's address, and its key
 typedef struct
@@ -28,7 +28,7 @@ typedef struct
     int has_root;
     char address[PATH_MAX_LEN];
     char key[NAME_MAX_LEN];
-} CliReachEntry;
+} ReachEntry;
 
 // The windows stored, read from the folder: the entries in a movable cell of this read, which grows with each window
 // read. Also how many there are, and the cell's capacity
@@ -38,9 +38,9 @@ typedef struct
     const CarcerMovableEntry *entries;
     unsigned int count;
     unsigned int capacity;
-} CliReachRead;
+} ReachRead;
 
-typedef struct CliReachCommand CliReachCommand;
+typedef struct ReachCommand ReachCommand;
 
 typedef struct
 {
@@ -59,10 +59,10 @@ typedef struct
     unsigned int count;
     ReachAnswer *answer;
     VerbaLinea *err_msg;
-    CliReachRead *read;
-    const CliReachEntry *entry;
-    CliReachCommand *message;
-    const CliReachCommand *message_read;
+    ReachRead *read;
+    const ReachEntry *entry;
+    ReachCommand *message;
+    const ReachCommand *message_read;
     embed_word stamp;
     const char *id;
     char mark;
@@ -77,14 +77,14 @@ static void reach_entry_add(const ReachCtx *args)
     {
         const unsigned int capacity = (args->read->capacity != 0u) ? args->read->capacity * 2u : 4u;
         const CarcerMovableEntry *const grown =
-            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * sizeof(CliReachEntry), g_machine_owner);
+            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * sizeof(ReachEntry), g_machine_owner);
         if (grown == NULL)
         {
             return;
         }
         for (unsigned int at = 0u; at < args->read->count; at += 1u)
         {
-            CliReachEntry one;
+            ReachEntry one;
             memor.set(&(MemoriaCfg){.dst = &one, .val = 0, .bytes = sizeof(one)});
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->read->entries,
                                                                          .offset = (embed_word)at * sizeof(one),
@@ -197,7 +197,7 @@ void reach_forget(void)
 static void reach_entry(const EachNameIsFolderCfg *args)
 {
     const char *name = args->name;
-    CliReachRead *const read = (CliReachRead *)args->context;
+    ReachRead *const read = (ReachRead *)args->context;
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
     if (args->is_folder || (name[0] == '.') || (length < 7u) ||
         (!cellul.eq(&(CatenaFinitaCfg){.src = name + length - 7u, .other = ".window", .cap = POOL_BYTES})))
@@ -222,8 +222,8 @@ static void reach_entry(const EachNameIsFolderCfg *args)
         fields += 1u;
         at += cellul.len(&(CatenaFinitaCfg){.src = bytes + at, .cap = size - at}) + 1ULL;
     }
-    CliReachEntry entry;
-    CliReachEntry *const one = &entry;
+    ReachEntry entry;
+    ReachEntry *const one = &entry;
     memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = sizeof(entry)});
     if ((fields == 4u) && (at <= size) && (bytes[size - 1ULL] == '\0'))
     {
@@ -320,8 +320,8 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     char from[NAME_MAX_LEN];
     char reply_channel[NAME_MAX_LEN];
     VerbaLinea body = {body_text, sizeof(body_text), 0ULL};
-    if (!EMBED_CALL(ipc_client.next, IpcClientCfg, .client = client, .wait = CLI_REACH_WAIT,
-                    .channel_out = reply_channel, .from = from, .body_verba_linea_pointer = &body))
+    if (!EMBED_CALL(ipc_client.next, IpcClientCfg, .client = client, .wait = REACH_WAIT, .channel_out = reply_channel,
+                    .from = from, .body_verba_linea_pointer = &body))
     {
         command_line_message_put(&(MessageCfg){.id = "reach.window-did-not-answer",
                                                .out = err_msg,
@@ -334,7 +334,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     if ((body.at != 0ULL) && (body.out[0] == REACH_HELD))
     {
         body.at = 0ULL;
-        if (!EMBED_CALL(ipc_client.next, IpcClientCfg, .client = client, .wait = CLI_REACH_HELD_WAIT,
+        if (!EMBED_CALL(ipc_client.next, IpcClientCfg, .client = client, .wait = REACH_HELD_WAIT,
                         .channel_out = reply_channel, .from = from, .body_verba_linea_pointer = &body))
         {
             mmgr_line_put(err_msg, command_line_message("reach.window-accepted-command-did"));
@@ -361,7 +361,7 @@ int reach_request_in(const ReachMenuCfg *args)
     VerbaLinea *err_msg = args->err_msg;
     char folder[PATH_MAX_LEN];
     EMBED_CALL(reach_folder, ReachCtx, .home = args->home, .folder = folder);
-    CliReachRead read = {folder, NULL, 0u, 0u};
+    ReachRead read = {folder, NULL, 0u, 0u};
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder, .each = reach_entry,
                      .context_bytess = &read);
     int answered = -1;
@@ -369,13 +369,13 @@ int reach_request_in(const ReachMenuCfg *args)
     int other = 0;
     for (unsigned int at = 0u; (at < read.count) && (answered < 0); at += 1u)
     {
-        CliReachEntry read_entry;
+        ReachEntry read_entry;
         memor.set(&(MemoriaCfg){.dst = &read_entry, .val = 0, .bytes = sizeof(read_entry)});
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = read.entries,
                                                                      .offset = (embed_word)at * sizeof(read_entry),
                                                                      .dst = &read_entry,
                                                                      .bytes = sizeof(read_entry)});
-        const CliReachEntry *const entry = &read_entry;
+        const ReachEntry *const entry = &read_entry;
         // a command for a tree goes to the windows open on it; with no tree named, to the one window where there is
         // only one
         const int goes =
@@ -426,12 +426,12 @@ int reach_request(const ReachMenuCfg *args)
 }
 
 // the max words a command through the interface carries
-#define CLI_REACH_WORDS 256u
+#define REACH_WORDS 256u
 
 // A command that came through the interface, on the stack of the interface's thread that read it. Every text is a place
 // in the body that thread received, which stays as it was until the window finishes the command. It holds its id and
 // name, its words, whether the window ran it, and its done word, which the interface's thread sleeps on
-struct CliReachCommand
+struct ReachCommand
 {
     const char *id;
     const char *menu;
@@ -461,9 +461,9 @@ typedef struct
     // one
     char held_id[NAME_MAX_LEN];
     int held;
-} CliReachInterface;
+} ReachInterface;
 
-static CliReachInterface s_interface;
+static ReachInterface s_interface;
 
 // the wake function read from its word
 EMBED_INLINE void (*reach_woken(embed_atomic_uptr_value stored))(void)
@@ -483,7 +483,7 @@ static void reach_wake(const ReachCtx *args)
 // of the next ticket carries that ticket, its push landed, and this pass popped it. Returns 0 where no command waits,
 // or where another pass popped it first. It also returns 0 where the ring granted the next ticket and its push did not
 // land yet
-static int reach_popped(CliReachCommand **command_out, embed_word *stamp_out)
+static int reach_popped(ReachCommand **command_out, embed_word *stamp_out)
 {
     if (!ticket_order_pushed(&s_interface.ring,
                              EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.taken),
@@ -520,7 +520,7 @@ static void reach_released(const ReachCtx *args)
 // as it closes. An interface's thread does the same where it finds the interface closed after its push
 static void reach_refused_all(void)
 {
-    CliReachCommand *command = NULL;
+    ReachCommand *command = NULL;
     embed_word stamp = 0u;
     while (reach_popped(&command, &stamp))
     {
@@ -533,7 +533,7 @@ static void reach_refused_all(void)
 // From an interface's thread: a command read where that thread received it, and its ticket taken. The ring grants the
 // entry of the ticket when the window releases the command REACH_RING_SLOTS tickets back. Then the command goes on
 // the ring, and the window's thread wakes. This thread sleeps on the command's done word until the window runs and
-// answers it. The code lets go a command not ended by a 0, short of a command, or past CLI_REACH_WORDS words
+// answers it. The code lets go a command not ended by a 0, short of a command, or past REACH_WORDS words
 static int reach_received(const CommsRecvCfg *args)
 {
     unsigned int fields = 0u;
@@ -542,13 +542,13 @@ static int reach_received(const CommsRecvCfg *args)
         at += cellul.len(&(CatenaFinitaCfg){.src = args->body + at, .cap = args->size - at}) + 1ULL;
     }
     if ((fields < REACH_HEAD_FIELDS) || (args->body[args->size - 1ULL] != '\0') ||
-        ((fields - REACH_HEAD_FIELDS) > CLI_REACH_WORDS) ||
+        ((fields - REACH_HEAD_FIELDS) > REACH_WORDS) ||
         (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.closed) != 0u))
     {
         return 1;
     }
-    const char *given[CLI_REACH_WORDS];
-    CliReachCommand command;
+    const char *given[REACH_WORDS];
+    ReachCommand command;
     command.id = args->body;
     unsigned long long at = cellul.len(&(CatenaFinitaCfg){.src = args->body, .cap = args->size}) + 1ULL;
     command.menu = args->body + at;
@@ -699,7 +699,7 @@ static void reach_answer(const ReachCtx *args)
 int reach_take(const ReachCfg *args)
 {
     int taken = 0;
-    CliReachCommand *command = NULL;
+    ReachCommand *command = NULL;
     embed_word stamp = 0u;
     // each command runs in the order of its ticket, and its entry goes back before its thread wakes. That is because
     // the command's stack frame ends when its thread wakes

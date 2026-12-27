@@ -441,8 +441,13 @@ void window_preferences_view_palette_choose(const WindowPreferencesViewCfg *args
     choice->colors = view->palette_own->colors;
     choice->colors.token = choice->token;
     EMBED_CALL(window_palette_own.tokens_clear, PaletteOwnCfg, .own = choice);
-    (void)EMBED_CALL(plugins_id_each.palette_each, PluginsIdEachCfg, .id = preferences->palette_name[args->change->at],
-                     .each = window_preferences_view_token_each, .context = choice);
+    // a program with no palettes of plugins lists its own alone, and thus no other is there to choose
+    if (view->program->palettes != NULL)
+    {
+        (void)EMBED_CALL(view->program->palettes->colors, PluginsIdEachCfg,
+                         .id = preferences->palette_name[args->change->at], .each = window_preferences_view_token_each,
+                         .context = choice);
+    }
     preferences->color_first = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = &choice->colors) -
                                choice->colors.token_count;
 }
@@ -471,7 +476,10 @@ EMBED_INLINE void preferences_plugin_color_set(const WindowPreferencesViewCfg *a
                .color = args->change->color);
     EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = args->change->color, .text = value,
                .size = sizeof(value), .alpha_always = 1);
-    (void)EMBED_CALL(plugins_id_name_value.palette_set, PluginsIdNameValueCfg, .id = id, .name = name, .value = value);
+    if (view->program->palettes != NULL)
+    {
+        (void)EMBED_CALL(view->program->palettes->set, PluginsIdNameValueCfg, .id = id, .name = name, .value = value);
+    }
     if (view->program->tokened != NULL)
     {
         EMBED_CALL(view->program->tokened, WindowPreferencesViewCfg, .view = view, .key = id, .name = name,

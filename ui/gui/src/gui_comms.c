@@ -7,6 +7,7 @@
 
 #include "../../../includes/network/comms/comms.h"
 #include "../../../includes/program/command_line/command_line_base.h"
+#include "../../cli/src/comms/cli_comms_command.h"
 #include "requests.h"
 
 typedef struct
@@ -262,7 +263,7 @@ static void comms_read(const GuiPaneCfg *args)
 {
     if (args->event == GUI_PANE_DISPLAYED)
     {
-        (void)EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = args->root, .displayed = 1, .force = 1);
+        (void)cli_comms_step(&(CliCommsStepCfg){.root = args->root, .displayed = 1, .force = 1});
     }
 }
 

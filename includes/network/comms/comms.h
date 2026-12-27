@@ -212,10 +212,8 @@ typedef struct
     char detail_copied[COMMS_ROW_TEXT];
 } CommsRow;
 
-// the pane begun, with `woken` to wake the view's thread when the Requests view's answer comes in
-void comms_pane_begin(const CommsPaneCfg *args);
-// while the pane is `displayed`, the Channels view listed again where the layer's stamp moved or where `force`. Also
-// the view displayed, stepped on at `now_ms`. Returns 1 where either changed what the pane draws
+// while the pane is `displayed`, the Channels view listed again where the layer's stamp moved or where `force`, read at
+// `now_ms`. Returns 1 where that changed what the pane draws. The program steps each other view of the pane
 int comms_pane_step(const CommsPaneCfg *args);
 // the millisecond that the Channels view next looks at the layer while `displayed`, 0 for none
 unsigned long long comms_pane_deadline_ms(const CommsPaneCfg *args);
@@ -237,8 +235,6 @@ const char *comms_pane_summary(const CommsPaneCfg *args);
 const char *comms_pane_label(const CommsPaneCfg *args);
 struct CommsPaneCfg
 {
-    void (*woken)(void);
-    const char *root;
     unsigned int at;
     CommsRow *row;
     int displayed;
@@ -377,7 +373,6 @@ EMBED_TABLE_STORAGE CommsChannelBytesNs comms_channel_bytes EMBED_UNUSED = {
 
 typedef struct
 {
-    void (*begin)(const CommsPaneCfg *args);
     int (*step)(const CommsPaneCfg *args);
     unsigned long long (*deadline_ms)(const CommsPaneCfg *args);
     unsigned int (*rows)(const CommsPaneCfg *args);
@@ -389,9 +384,8 @@ typedef struct
     const char *(*summary)(const CommsPaneCfg *args);
     const char *(*label)(const CommsPaneCfg *args);
 } CommsPaneNs;
-EMBED_TABLE_LAYOUT(CommsPaneNs, begin, step, deadline_ms, rows, row, toggle, current, view, choose, summary, label);
+EMBED_TABLE_LAYOUT(CommsPaneNs, step, deadline_ms, rows, row, toggle, current, view, choose, summary, label);
 EMBED_TABLE_STORAGE CommsPaneNs comms_pane EMBED_UNUSED = {
-    .begin = comms_pane_begin,
     .step = comms_pane_step,
     .deadline_ms = comms_pane_deadline_ms,
     .rows = comms_pane_rows,

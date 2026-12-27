@@ -282,7 +282,9 @@ EMBED_INLINE void preferences_force_add(const WindowPreferencesViewCfg *args)
     {
         return;
     }
-    const char *const root = (command_line_root() != NULL) ? command_line_root() : "";
+    const WindowPreferencesProgram *const program = args->view->program;
+    const char *const open = (program->root != NULL) ? program->root() : NULL;
+    const char *const root = (open != NULL) ? open : "";
     EMBED_CALL(settings_path_table.reader, SettingsPathCfg, .chain = &read->reader);
     EMBED_CALL(settings_path_table.tree, SettingsPathCfg, .root = root, .chain = &read->tree);
     EMBED_CALL(settings_root.layers, SettingsRootCfg, .reader = &read->reader, .tree = &read->tree, .root = root,

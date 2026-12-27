@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_comms_view.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/comms/cli_comms.c
+// includes/network/comms/comms.c
 //
 // Its cases come from the first suite test_comms_pane.
 //
@@ -52,9 +52,8 @@ static void part_registered(const char *name, const char *grant, char *key)
     const char *const grants[1] = {grant};
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = name, .listen = grants,
-                                .listens = 1u, .send_grant = grants, .send_grants = 1u, .key_out = key,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = name, .listen = grants, .listens = 1u,
+                                .send_grant = grants, .send_grants = 1u, .key_out = key, .err_msg = &err_msg));
 }
 
 // `body` sent on `channel` as the part of `key`: whether it went
@@ -63,8 +62,8 @@ static int sent(const char *key, const char *channel, const char *body)
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned long long delivered = 0ULL;
-    return EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = key, .channel = channel,
-                      .body = body, .size = CLI_UNITY_LENGTH(body), .delivered = &delivered, .err_msg = &err_msg);
+    return EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = key, .channel = channel, .body = body,
+                      .size = CLI_UNITY_LENGTH(body), .delivered = &delivered, .err_msg = &err_msg);
 }
 
 // the receiver of a message, which takes it and does nothing
@@ -214,11 +213,10 @@ void test_a_view_chosen_is_the_view_displayed_and_channels_returns(void)
 void test_the_heads_labels_are_the_views_and_read_again(void)
 {
     unsigned long long length = 0ULL;
-    const char *const requests = EMBED_CALL(comms_pane.label, CommsPaneCfg,
-                                            .at = COMMS_CHOOSE + COMMS_VIEW_REQUESTS, .length_out = &length);
+    const char *const requests =
+        EMBED_CALL(comms_pane.label, CommsPaneCfg, .at = COMMS_CHOOSE + COMMS_VIEW_REQUESTS, .length_out = &length);
     CLI_TEST_ASSERT_TEXT("Requests", requests, length);
-    const char *const again =
-        EMBED_CALL(comms_pane.label, CommsPaneCfg, .at = COMMS_READ, .length_out = &length);
+    const char *const again = EMBED_CALL(comms_pane.label, CommsPaneCfg, .at = COMMS_READ, .length_out = &length);
     CLI_TEST_ASSERT_TEXT("Refresh", again, length);
     const char *const none = EMBED_CALL(comms_pane.label, CommsPaneCfg, .at = 0u, .length_out = &length);
     CLI_TEST_ASSERT_TEXT("", none, length);
@@ -244,25 +242,23 @@ void test_the_eight_comms_commands_run_by_name_and_no_other(void)
     VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
     VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
     int displayed = 0;
-    TEST_ASSERT_FALSE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "terminal-view",
-                                 .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed));
+    TEST_ASSERT_FALSE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "terminal-view", .clipboard = &clipboard,
+                                 .open_out = &open_out, .displayed_out = &displayed));
     TEST_ASSERT_FALSE(displayed);
-    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "report-issue",
-                                .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed));
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "report-issue", .clipboard = &clipboard,
+                                .open_out = &open_out, .displayed_out = &displayed));
     TEST_ASSERT_TRUE(displayed);
     TEST_ASSERT_EQUAL_UINT(COMMS_VIEW_REPORT, EMBED_CALL(comms_pane.view, CommsPaneCfg, .at = 0u));
     const char *const on[1] = {"on"};
     const char *const off[1] = {"off"};
-    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "network-off", .words = on,
-                                .count = 1u, .clipboard = &clipboard, .open_out = &open_out,
-                                .displayed_out = &displayed));
-    TEST_ASSERT_TRUE(net_is_disable());
-    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "network-off",
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "network-off", .words = on, .count = 1u,
                                 .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed));
+    TEST_ASSERT_TRUE(net_is_disable());
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "network-off", .clipboard = &clipboard,
+                                .open_out = &open_out, .displayed_out = &displayed));
     TEST_ASSERT_FALSE(net_is_disable());
-    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "network-off", .words = off,
-                                .count = 1u, .clipboard = &clipboard, .open_out = &open_out,
-                                .displayed_out = &displayed));
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "network-off", .words = off, .count = 1u,
+                                .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed));
     TEST_ASSERT_FALSE(net_is_disable());
     TEST_ASSERT_EQUAL_UINT64(0ULL, clipboard.at);
     TEST_ASSERT_EQUAL_UINT64(0ULL, open_out.at);

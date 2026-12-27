@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// cli_comms_command.h: the calls of cli_comms.c that keep no state. Each call reads its values from its arguments
-// alone. The state machine is in cli_comms.c.
+// cli_comms_command.h: the commands of tabvla for the comms layer, which keep no state. Each call reads its values from
+// its arguments alone. The state of the layer is in includes/network/comms/comms.c.
 #ifndef COMMS_CLI_COMMS_COMMAND_H
 #define COMMS_CLI_COMMS_COMMAND_H
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
@@ -22,12 +22,23 @@
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../requests/requests.h"
-#include "cli_comms_grants.h"
-#include "cli_comms_serve.h"
-#include "cli_comms_view.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
 #include "memoria_anularis/memoria_anularis.h"
+
+// A step of the Comms pane: the tree open, the millisecond of the step, and 1 where the pane shows. `force` lists the
+// channels again where the layer did not move
+typedef struct
+{
+    const char *root;
+    unsigned long long now_ms;
+    int displayed;
+    int force;
+} CliCommsStepCfg;
+
+// The step of the Channels view, and the step of the Requests view, which takes the end of a send at any time. 1 where
+// either changed what the pane draws (cli_comms_command.c)
+int cli_comms_step(const CliCommsStepCfg *args);
 
 #endif
