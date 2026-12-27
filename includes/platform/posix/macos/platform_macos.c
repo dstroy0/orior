@@ -70,7 +70,7 @@ int platform_socket_handed(int *listening)
     // launchd made the sockets of the entry Listeners of the daemon's plist, and hands them over on the first ask. A
     // process that launchd did not start errs with ESRCH. The daemon listens on one, and closes any more
     int *descriptors = EMBED_NULL;
-    embed_word count = 0u;
+    embed_size count = 0u;
     const int handed = (launch_activate_socket("Listeners", &descriptors, &count) == 0) && (count >= 1u);
     *listening = handed ? descriptors[0] : -1;
     for (embed_word at = 1u; handed && (at < count); at += 1u)

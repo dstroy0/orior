@@ -166,10 +166,13 @@ void test_a_canceled_job_ended(void)
     document_created();
     CliIppJob job = {"impero cancel test", "application/pdf", 1u, 0, 1, "iso_a4_210x297mm"};
     int id = 0;
-    (void)EMBED_CALL(cli_ipp_size_err_msg.print, CliIppSizeErrMsgCfg, .uri = s_uri, .job = &job,
-                     .document = (const unsigned char *)s_pdf, .size = s_pdf_size, .id_pointer = &id,
-                     .err_msg = &s_err_msg);
-    (void)EMBED_CALL(cli_ipp_err_msg_uri.cancel, CliIppErrMsgUriCfg, .uri = s_uri, .id = id, .err_msg = &s_err_msg);
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_ipp_size_err_msg.print, CliIppSizeErrMsgCfg, .uri = s_uri, .job = &job,
+                                        .document = (const unsigned char *)s_pdf, .size = s_pdf_size, .id_pointer = &id,
+                                        .err_msg = &s_err_msg),
+                             s_error);
+    TEST_ASSERT_TRUE_MESSAGE(
+        EMBED_CALL(cli_ipp_err_msg_uri.cancel, CliIppErrMsgUriCfg, .uri = s_uri, .id = id, .err_msg = &s_err_msg),
+        s_error);
     int state = 0;
     char reasons_text[512];
     VerbaLinea reasons = {reasons_text, EMBED_SIZEOF(reasons_text), 0ULL};

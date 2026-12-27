@@ -18,7 +18,7 @@
 unsigned long long booted_seconds(void)
 {
     struct timeval booted;
-    embed_word size = EMBED_SIZEOF(booted);
+    embed_size size = EMBED_SIZEOF(booted);
     // a start the system gives is after 1970, never below 0
     return (sysctlbyname("kern.boottime", &booted, &size, EMBED_NULL, 0u) == 0) ? (unsigned long long)booted.tv_sec
                                                                                 : 0ULL;

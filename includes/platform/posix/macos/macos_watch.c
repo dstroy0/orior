@@ -75,7 +75,7 @@ static void fsevent_emit(const char *path, FSEventStreamEventFlags flags)
 }
 
 // The system's answer on the watch's queue: `count` events, each path with its flags
-static void fsevents_answered(ConstFSEventStreamRef stream, void *context, embed_word count, void *paths,
+static void fsevents_answered(ConstFSEventStreamRef stream, void *context, embed_size count, void *paths,
                               const FSEventStreamEventFlags flags[], const FSEventStreamEventId ids[])
 {
     (void)stream;

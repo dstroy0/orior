@@ -41,7 +41,7 @@ EMBED_INLINE void status_err_write(const TlsMacosCtx *args)
 
 // what came, read for Secure Transport, all that it asked for where it came. Closed where the peer closed, and
 // would-block where the wait ran out
-static OSStatus platform_read_from(SSLConnectionRef connection, void *data, embed_word *length)
+static OSStatus platform_read_from(SSLConnectionRef connection, void *data, embed_size *length)
 {
     const Tls *const tls = (const Tls *)connection;
     const embed_word wanted = *length;
@@ -66,7 +66,7 @@ static OSStatus platform_read_from(SSLConnectionRef connection, void *data, embe
     return status;
 }
 
-static OSStatus write_to(SSLConnectionRef connection, const void *data, embed_word *length)
+static OSStatus write_to(SSLConnectionRef connection, const void *data, embed_size *length)
 {
     const Tls *const tls = (const Tls *)connection;
     if (EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = tls->socket, .bytes = data, .size = *length))
@@ -130,7 +130,7 @@ Tls *tls_connect(const TlsCfg *args)
 
 long long tls_read(const TlsOutCfg *args)
 {
-    embed_word processed = 0u;
+    embed_size processed = 0u;
     const OSStatus status = SSLRead(args->tls->context, args->out, (embed_word)args->capacity, &processed);
     if ((status == noErr) || (status == errSSLClosedGraceful) || (status == errSSLClosedAbort) ||
         ((status == errSSLWouldBlock) && (processed > 0u)))
@@ -148,7 +148,7 @@ long long tls_read(const TlsOutCfg *args)
 
 long long tls_write(const TlsDataCfg *args)
 {
-    embed_word processed = 0u;
+    embed_size processed = 0u;
     const OSStatus status = SSLWrite(args->tls->context, args->data, (embed_word)args->size, &processed);
     if (status == noErr)
     {
