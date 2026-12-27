@@ -125,7 +125,7 @@ static void frame_clip_filled(Bake *bake, unsigned int slot)
                                    .contours_room = 1u,
                                    .contours_count = 1u};
     EMBED_CALL(vector_cover_fill, VectorCfg, .outline_read = &outline, .rule = VECTOR_NONZERO, .cover = bake->cover,
-               .width = bake->width, .height = bake->height, .counts = clip->counts, .crossings = clip->crossings,
+               .width = bake->width, .height = bake->height, .counts = clip->counts, .work = clip->work,
                .scratch = clip->scratch);
 }
 
@@ -383,7 +383,6 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
     {
         return REDDO2D_READ;
     }
-    unsigned int within[4] = {0u, 0u, bake->width, bake->height};
     if (region->kind == BAKE_PART)
     {
         const Rect box = frame_part_box(bake, region->reach, &transform);
@@ -392,18 +391,14 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
             return REDDO2D_READ;
         }
         bake->layer.clip = box;
-        // the rectangle lies inside the frame: its places are not negative
-        within[0] = (unsigned int)box.x;
-        within[1] = (unsigned int)box.y;
-        within[2] = (unsigned int)box.width;
-        within[3] = (unsigned int)box.height;
     }
     unsigned int shape = 0u;
+    unsigned int reach[4];
     const unsigned int answer = EMBED_CALL(
         reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = region->document, .raster = &bake->layer,
         .transform = transform, .first_shape = region->first_shape, .shapes = region->shapes,
         .images = (region->document == &bake->whole->shapes.document) ? bake->images : NULL, .owner = args->owner,
-        .shape_out = &shape, .premultiplied = 1u, .room = bake->room, .smoothing = args->smoothing);
+        .shape_out = &shape, .premultiplied = 1u, .room = bake->room, .smoothing = args->smoothing, .reach_out = reach);
     // a mesh draws into the same layer, with no clip
     bake->layer.clip = (Rect){0, 0, 0, 0};
     if (answer != REDDO2D_READ)
@@ -411,6 +406,7 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
         *args->refused_out = bake_attachment_of(bake, at)->line;
         return answer;
     }
+    const unsigned int within[4] = {reach[0], reach[1], reach[2] - reach[0], reach[3] - reach[1]};
     return frame_layer_blended(bake, slot, at, clipped, within);
 }
 

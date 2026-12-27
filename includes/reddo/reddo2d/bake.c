@@ -98,7 +98,7 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     // the cover is that of a clip, and a skeleton with no point of a clip needs none
     parts[3u] = (measure->points > 1u) ? bake_part_bytes(pixels, sizeof(float)) : 0ULL;
     parts[4u] = bake_part_bytes(measure->points, sizeof(VectorPoint));
-    parts[5u] = bake_part_bytes(measure->points, sizeof(VectorCrossing));
+    parts[5u] = bake_part_bytes(measure->points, sizeof(VectorFillWork));
     parts[6u] = parts[5u];
     parts[7u] = bake_part_bytes(measure->width, 1ULL);
     measure->records = bake_records_counted(skeleton);
@@ -191,8 +191,8 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     bake->cover = (float *)(void *)parts[3];
     bake->clip.points = (VectorPoint *)(void *)parts[4];
     bake->clip.points_room = measure->points;
-    bake->clip.crossings = (VectorCrossing *)(void *)parts[5];
-    bake->clip.scratch = (VectorCrossing *)(void *)parts[6];
+    bake->clip.work = (VectorFillWork *)(void *)parts[5];
+    bake->clip.scratch = (VectorFillWork *)(void *)parts[6];
     bake->clip.counts = parts[7];
     bake->regions = (BakeRegion *)(void *)parts[8];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->regions, .val = 0u, .bytes = (size_t)measure->parts[8]);
@@ -450,6 +450,10 @@ void reddo2d_bake_pose_ended(const Reddo2dBakeCfg *args)
         return;
     }
     Bake *const bake = (Bake *)pose_bake->cell;
+    if (bake->room != NULL)
+    {
+        g_platform_guard->buf_release(bake->room, args->owner);
+    }
     bake_meshes_ended(bake);
     bake_art_ended(bake);
     g_platform_guard->buf_release(pose_bake->cell, args->owner);
@@ -518,7 +522,11 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
     if (answer != REDDO2D_READ)
     {
         reddo2d_bake_pose_ended(args);
+        return answer;
     }
+    // One room serves each paint of each pose, and it lasts as long as the pose bake: the persistent tier. Without it,
+    // a paint takes its own cells and draws the same pixels. The bytes are those of a few frames, which a size holds
+    bake->room = g_platform_guard->persistent_buf_alloc((size_t)bake_room_bytes(bake), args->owner);
     return answer;
 }
 

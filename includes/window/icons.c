@@ -43,15 +43,15 @@ typedef struct
 // the bytes of the name of an icon at most
 #define ICONS_NAME 32u
 
-// The outline that the pen draws now, and the crossings of its fill. One icon draws at a time, as the work parts of the
+// The outline that the pen draws now, and the work of its fill. One icon draws at a time, as the work parts of the
 // block hold the cover of one icon
 // The icon cache of the program. Each call of this file reads and writes it.
 static Icons s_icons;
 static VectorPoint s_points[ICONS_POINTS];
 static unsigned int s_ends[ICONS_CONTOURS];
 static unsigned char s_closed[ICONS_CONTOURS];
-static VectorCrossing s_crossings[ICONS_POINTS];
-static VectorCrossing s_crossings_scratch[ICONS_POINTS];
+static VectorFillWork s_fill_work[ICONS_POINTS];
+static VectorFillWork s_fill_scratch[ICONS_POINTS];
 
 typedef struct
 {
@@ -151,7 +151,7 @@ EMBED_INLINE void icons_outline_filled(const IconsCtx *args)
     }
     EMBED_CALL(vector_cover.fill, VectorCfg, .outline_read = args->outline, .rule = VECTOR_NONZERO,
                .cover = args->cover, .width = args->width, .height = args->height, .counts = counts,
-               .crossings = s_crossings, .scratch = s_crossings_scratch);
+               .work = s_fill_work, .scratch = s_fill_scratch);
 }
 
 void icons_polygon_fill(const IconsCoverCfg *args)

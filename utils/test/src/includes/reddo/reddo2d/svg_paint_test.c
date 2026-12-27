@@ -15,6 +15,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/svg.h"
 #include "../../../ui/cli/cli_check.h"
+#include "svg_reach_check.h"
 
 #define CHECK_NODES 64u
 #define CHECK_ATTRIBUTES 128u
@@ -96,12 +97,18 @@ static void ground_put(Color ground)
 static unsigned int painted(const char *text, Color ground, float scale)
 {
     ground_put(ground);
-    const unsigned int answer = document_of(text);
-    return (answer == REDDO2D_READ)
-               ? EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &s_document, .raster = &s_raster,
-                            .transform = {.scale_x = scale, .scale_y = scale}, .first_shape = 0u,
-                            .shapes = s_document.shapes_drawn, .owner = g_view_owner, .shape_out = &s_shape)
-               : answer;
+    const unsigned int read = document_of(text);
+    const unsigned int answer = (read == REDDO2D_READ)
+                                    ? EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &s_document,
+                                                 .raster = &s_raster, .transform = {.scale_x = scale, .scale_y = scale},
+                                                 .first_shape = 0u, .shapes = s_document.shapes_drawn,
+                                                 .owner = g_view_owner, .shape_out = &s_shape, .reach_out = s_reach)
+                                    : read;
+    if (answer == REDDO2D_READ)
+    {
+        svg_reach_seen(&s_raster, ground);
+    }
+    return answer;
 }
 
 // the pixel x, y of the raster
@@ -434,5 +441,6 @@ int program_main(int word_count, char **words)
     masks_checked();
     patterns_checked();
     markers_checked();
+    svg_reach_checked();
     return cli_on_check();
 }

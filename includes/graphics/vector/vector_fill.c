@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// vector_fill.c: the cover of an outline and of the round pen. A pixel has 4 rows of 4 samples. Each row of samples
-// finds where it crosses each line of each contour, and the last point of a contour joins its first. The row sorts
-// its crossings once by their place across. A run between two crossings is inside by the rule of the fill, and it
-// counts the samples that it holds. A pixel takes the share of its samples inside.
+// vector_fill.c: the cover of an outline and of the round pen. A pixel has 4 rows of 4 samples. The lines of the
+// contours go in order of their tops once, and the last point of a contour joins its first. Each row of samples finds
+// where it crosses the lines that it meets, and a line that ends above the row goes.
+//
+// The row sorts its crossings once by their place across. A run between two crossings is inside by the rule of the
+// fill, and it counts the samples that it holds. A pixel takes the share of its samples inside.
 //
 // A capsule gives each pixel the distance from its middle to the edge of the capsule, from 0 to 1
 #include "../../base/arith/arith.h"
@@ -13,11 +15,20 @@
 // the samples across and down a pixel
 #define FILL_SAMPLES 4u
 
+// The lines of a fill in order of their tops, `count` of them. Those from `first` to `next` are the lines that the row
+// at hand can meet
+typedef struct
+{
+    unsigned int count;
+    unsigned int first;
+    unsigned int next;
+} FillEdges;
+
 typedef struct
 {
     const VectorCfg *fill;
+    FillEdges *edges;
     float sample_y;
-    unsigned int crossings;
     float x0;
     float x1;
     int samples_width;
@@ -37,32 +48,82 @@ static int fill_crossing_order(const void *left, const void *right)
     return (left_x < right_x) ? -1 : 0;
 }
 
-// The crossings of the row of samples at `sample_y` with each line of the outline, into the crossings of the fill.
-// Each has the way that its line winds. The answer is their count
-EMBED_INLINE unsigned int fill_crossings_found(const FillCtx *args)
+// the order of two lines by their tops
+static int fill_edge_order(const void *left, const void *right)
 {
-    const VectorOutline *const outline = args->fill->outline_read;
-    unsigned int crossings = 0u;
+    const float left_top = ((const VectorFillWork *)left)->edge.top;
+    const float right_top = ((const VectorFillWork *)right)->edge.top;
+    if (left_top > right_top)
+    {
+        return 1;
+    }
+    return (left_top < right_top) ? -1 : 0;
+}
+
+// The lines of the outline that a row of the cover can meet, into the work of the fill, in order of their tops. A line
+// with no height crosses no row
+static void fill_edges_found(const VectorCfg *fill, FillEdges *edges)
+{
+    const VectorOutline *const outline = fill->outline_read;
+    // the rows of a cover are far fewer than a float counts
+    const float foot = (float)fill->height;
     unsigned int first = 0u;
+    *edges = (FillEdges){0u, 0u, 0u};
     for (unsigned int contour = 0u; contour < outline->contours_count; contour += 1u)
     {
         const unsigned int end = outline->ends[contour];
         for (unsigned int at = first; at < end; at += 1u)
         {
-            const VectorPoint *const from = &outline->points[at];
-            const VectorPoint *const to = &outline->points[((at + 1u) < end) ? (at + 1u) : first];
-            if ((from->y > args->sample_y) == (to->y > args->sample_y))
-            {
-                continue;
-            }
-            args->fill->crossings[crossings].x =
-                from->x + ((args->sample_y - from->y) * (to->x - from->x) / (to->y - from->y));
-            args->fill->crossings[crossings].way = (to->y > from->y) ? 1 : -1;
-            crossings += 1u;
+            const unsigned int to = ((at + 1u) < end) ? (at + 1u) : first;
+            const float top = arith_min_f32(outline->points[at].y, outline->points[to].y);
+            const float bottom = arith_max_f32(outline->points[at].y, outline->points[to].y);
+            fill->work[edges->count].edge = (VectorEdge){top, bottom, at, to};
+            // a line that no row meets leaves its place to the next one
+            edges->count += ((top < bottom) && (bottom > 0.0f) && (top < foot)) ? 1u : 0u;
         }
         first = end;
     }
-    return crossings;
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = fill->work, .scratch = fill->scratch,
+                     .bytes = sizeof(VectorFillWork), .count = edges->count, .order = fill_edge_order);
+}
+
+// The lines that the row of samples at `sample_y` meets. Those that begin at or above it come in, and those that end at
+// or above it go out
+EMBED_INLINE void fill_edges_stepped(const FillCtx *args)
+{
+    FillEdges *const edges = args->edges;
+    VectorFillWork *const work = args->fill->work;
+    while ((edges->next < edges->count) && (work[edges->next].edge.top <= args->sample_y))
+    {
+        edges->next += 1u;
+    }
+    unsigned int kept = edges->next;
+    for (unsigned int at = edges->next; at > edges->first; at -= 1u)
+    {
+        const VectorEdge edge = work[at - 1u].edge;
+        kept -= (edge.bottom > args->sample_y) ? 1u : 0u;
+        // a line that goes out writes over a place that is out already
+        work[(edge.bottom > args->sample_y) ? kept : (at - 1u)].edge = edge;
+    }
+    edges->first = kept;
+}
+
+// The crossings of the row of samples at `sample_y` with each line that it meets, into `crossings`. Each has the way
+// that its line winds. The answer is their count
+EMBED_INLINE unsigned int fill_crossings_found(const FillCtx *args, VectorCrossing *crossings)
+{
+    const VectorPoint *const points = args->fill->outline_read->points;
+    unsigned int count = 0u;
+    for (unsigned int at = args->edges->first; at < args->edges->next; at += 1u)
+    {
+        const VectorEdge *const edge = &args->fill->work[at].edge;
+        const VectorPoint *const from = &points[edge->from];
+        const VectorPoint *const to = &points[edge->to];
+        crossings[count].x = from->x + ((args->sample_y - from->y) * (to->x - from->x) / (to->y - from->y));
+        crossings[count].way = (to->y > from->y) ? 1 : -1;
+        count += 1u;
+    }
+    return count;
 }
 
 // A run across the row from x0 to x1 in pixels, counted into the counts of the fill across the samples that it covers.
@@ -108,24 +169,28 @@ EMBED_INLINE void fill_run_counted(const FillCtx *args)
 EMBED_INLINE void fill_sample_row(const FillCtx *args)
 {
     const VectorCfg *const fill = args->fill;
-    const unsigned int crossings = EMBED_CALL(fill_crossings_found, FillCtx, .fill = fill, .sample_y = args->sample_y);
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = fill->crossings, .scratch = fill->scratch,
+    fill_edges_stepped(args);
+    // The lines stand in order, and the scratch of their sort is free. It holds the crossings, and the scratch of their
+    // sort after them, as a row crosses a line one time. Explicit cast takes its places as crossings, two for each
+    VectorCrossing *const found = (VectorCrossing *)(void *)fill->scratch;
+    const unsigned int crossings = fill_crossings_found(args, found);
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = found, .scratch = found + crossings,
                      .bytes = sizeof(VectorCrossing), .count = crossings, .order = fill_crossing_order);
     int winding = 0;
     float run_from = 0.0f;
     for (unsigned int at = 0u; at < crossings; at += 1u)
     {
         const int before = winding;
-        winding += (fill->rule == VECTOR_EVENODD) ? 1 : fill->crossings[at].way;
+        winding += (fill->rule == VECTOR_EVENODD) ? 1 : found[at].way;
         const int inside_before = (fill->rule == VECTOR_EVENODD) ? ((before & 1) != 0) : (before != 0);
         const int inside_after = (fill->rule == VECTOR_EVENODD) ? ((winding & 1) != 0) : (winding != 0);
         if (!inside_before && inside_after)
         {
-            run_from = fill->crossings[at].x;
+            run_from = found[at].x;
         }
         else if (inside_before && !inside_after)
         {
-            EMBED_CALL(fill_run_counted, FillCtx, .fill = fill, .x0 = run_from, .x1 = fill->crossings[at].x,
+            EMBED_CALL(fill_run_counted, FillCtx, .fill = fill, .x0 = run_from, .x1 = found[at].x,
                        .samples_width = args->samples_width, .seen_from = args->seen_from, .seen_to = args->seen_to);
         }
     }
@@ -152,14 +217,17 @@ void vector_cover_fill(const VectorCfg *args)
     const int top = (int)arith_floor_f32(min_y);
     const int bottom = (int)arith_ceil_f32(max_y);
     const float step = 1.0f / (float)FILL_SAMPLES;
+    FillEdges edges;
+    fill_edges_found(args, &edges);
     for (int y = (top < 0) ? 0 : top; (y <= bottom) && (y < pixel_height); y += 1)
     {
         int seen_from = samples_width;
         int seen_to = 0;
         for (unsigned int row = 0u; row < FILL_SAMPLES; row += 1u)
         {
-            EMBED_CALL(fill_sample_row, FillCtx, .fill = args, .sample_y = (float)y + (((float)row + 0.5f) * step),
-                       .samples_width = samples_width, .seen_from = &seen_from, .seen_to = &seen_to);
+            EMBED_CALL(fill_sample_row, FillCtx, .fill = args, .edges = &edges,
+                       .sample_y = (float)y + (((float)row + 0.5f) * step), .samples_width = samples_width,
+                       .seen_from = &seen_from, .seen_to = &seen_to);
         }
         // the pixels that this row touched take their shares, where those are more than they have
         const int pixels_to = (seen_to + (int)FILL_SAMPLES - 1) / (int)FILL_SAMPLES;

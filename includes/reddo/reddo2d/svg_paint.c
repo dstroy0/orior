@@ -29,6 +29,23 @@ typedef struct
     float alpha;
 } PaintSource;
 
+// The box from `left`, `top` to `right`, `bottom` joined to the box that the paint reached, where a caller asks for it.
+// A right of 0 is no box yet
+static void paint_reached(const SvgPaint *paint, unsigned int left, unsigned int top, unsigned int right,
+                          unsigned int bottom)
+{
+    unsigned int *const reach = paint->reach;
+    if (reach == NULL)
+    {
+        return;
+    }
+    const int first = reach[2] == 0u;
+    reach[0] = (first || (left < reach[0])) ? left : reach[0];
+    reach[1] = (first || (top < reach[1])) ? top : reach[1];
+    reach[2] = (right > reach[2]) ? right : reach[2];
+    reach[3] = (bottom > reach[3]) ? bottom : reach[3];
+}
+
 unsigned int svg_paint_cover_made(SvgPaint *paint, VectorOutline *outline, unsigned int rule, int *box)
 {
     float bounds[4];
@@ -54,9 +71,11 @@ unsigned int svg_paint_cover_made(SvgPaint *paint, VectorOutline *outline, unsig
     // the sides of the box are above 0
     const unsigned int width = (unsigned int)box[2];
     const unsigned int height = (unsigned int)box[3];
+    paint_reached(paint, (unsigned int)box[0], (unsigned int)box[1], (unsigned int)box[0] + width,
+                  (unsigned int)box[1] + height);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = paint->cover, .val = 0, .bytes = (size_t)width * height * sizeof(float));
     EMBED_CALL(vector_cover.fill, VectorCfg, .outline_read = outline, .rule = rule, .cover = paint->cover,
-               .width = width, .height = height, .counts = paint->counts, .crossings = paint->work->crossings,
+               .width = width, .height = height, .counts = paint->counts, .work = paint->work->fill,
                .scratch = paint->work->scratch);
     return 1u;
 }
@@ -335,6 +354,13 @@ unsigned int svg_paint_run(SvgPaint *paint)
             const unsigned int inside = (open->first_shape == at) && (open->shapes != 0u) &&
                                         ((open->first_shape + open->shapes) <= paint->end_shape);
             answer = (inside == 1u) ? svg_paint_layer_opened(paint, layer) : REDDO2D_READ;
+            // a filter of a layer can reach past the box of its shapes
+            if (inside == 1u)
+            {
+                // the part that the paint writes lies inside the raster: its places are not negative
+                paint_reached(paint, (unsigned int)paint->left, (unsigned int)paint->top, (unsigned int)paint->right,
+                              (unsigned int)paint->bottom);
+            }
             paint->refused_shape = at;
             layer += 1u;
         }
@@ -365,6 +391,8 @@ void svg_paint_nested(const SvgPaint *outer, SvgPaint *inner)
     inner->stack[0] = NULL;
     inner->stack_layers[0] = REDDO2D_NONE;
     inner->clip = 0u;
+    // the pixels of an inner paint are not those of the raster
+    inner->reach = NULL;
 }
 
 // The first layer of the paint put over the raster. A raster of straight pixels takes each pixel that the layer
@@ -503,6 +531,10 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
 {
     Raster *const raster = args->raster;
     *args->shape_out = args->first_shape;
+    if (args->reach_out != NULL)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = args->reach_out, .val = 0, .bytes = 4u * sizeof(unsigned int));
+    }
     const Rect clip = raster->clip;
     const int clipped = (clip.width > 0) && (clip.height > 0);
     // the sides of a raster are far inside what an int holds
@@ -513,6 +545,7 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
                       .end_shape = args->first_shape + args->shapes,
                       .images = args->images,
                       .smoothing = args->smoothing,
+                      .reach = args->reach_out,
                       .text = {.programs = args->programs,
                                .programs_count = args->programs_count,
                                .face = args->face,

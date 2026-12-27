@@ -74,12 +74,11 @@ EMBED_INLINE void stroke_polygon(const StrokeCtx *args)
     outline->contours_count += 1u;
 }
 
-// a disc of the half width about `point`, as a polygon with a step of VECTOR_STEP pixels or less between its points
+// a disc of the half width about `point`, as a polygon inside VECTOR_FLAT pixels of it
 EMBED_INLINE void stroke_disc(const StrokeCtx *args)
 {
     StrokeLine *const line = args->line;
-    // the steps of a disc lie between the least and the most, far inside what an unsigned int counts
-    unsigned int steps = (unsigned int)arith_ceil_f32(2.0f * STROKE_PI * line->half * line->pixels / VECTOR_STEP);
+    unsigned int steps = vector_arc_steps(2.0f * STROKE_PI, line->half * line->pixels);
     steps = (steps < STROKE_DISC_LEAST) ? STROKE_DISC_LEAST : ((steps > STROKE_DISC_MOST) ? STROKE_DISC_MOST : steps);
     VectorPoint points[STROKE_DISC_MOST];
     for (unsigned int step = 0u; step < steps; step += 1u)
@@ -117,7 +116,33 @@ EMBED_INLINE void stroke_cap(const StrokeCtx *args)
     EMBED_CALL(stroke_polygon, StrokeCtx, .line = line, .points = points, .count = 4u);
 }
 
-// The join at `point` from a line of the way `way` to a line of the way `way_after`. A round join is a disc. A miter
+// The wedge of a round join about `point`, from the side `before` to the side `after`, as a polygon with its arc
+// inside VECTOR_FLAT pixels. The lines on each side of the join cover the rest of its disc. The arc
+// turns the way that the lines turn, by `turn` and `along`, the sine and the cosine of the angle between them
+EMBED_INLINE void stroke_wedge(const StrokeCtx *args, VectorPoint before, VectorPoint after, float turn, float along)
+{
+    StrokeLine *const line = args->line;
+    const float angle = arith_atan2_f32(arith_abs_f32(turn), along);
+    unsigned int steps = vector_arc_steps(angle, line->half * line->pixels);
+    steps = (steps < 1u) ? 1u : ((steps > STROKE_DISC_MOST) ? STROKE_DISC_MOST : steps);
+    VectorPoint points[STROKE_DISC_MOST + 2u];
+    points[0] = args->point;
+    points[1] = before;
+    points[steps + 1u] = after;
+    const float side_x = before.x - args->point.x;
+    const float side_y = before.y - args->point.y;
+    for (unsigned int step = 1u; step < steps; step += 1u)
+    {
+        const float part = ((turn > 0.0f) ? angle : -angle) * (float)step / (float)steps;
+        const float cosine = arith_cos_f32(part);
+        const float sine = arith_sin_f32(part);
+        points[step + 1u].x = args->point.x + (side_x * cosine) - (side_y * sine);
+        points[step + 1u].y = args->point.y + (side_x * sine) + (side_y * cosine);
+    }
+    EMBED_CALL(stroke_polygon, StrokeCtx, .line = line, .points = points, .count = steps + 2u);
+}
+
+// The join at `point` from a line of the way `way` to a line of the way `way_after`. A round join is a wedge. A miter
 // join is the point where the outer sides meet, where the miter is no longer than the limit, else a bevel. A bevel join
 // is the triangle between the outer sides
 EMBED_INLINE void stroke_join(const StrokeCtx *args)
@@ -129,11 +154,6 @@ EMBED_INLINE void stroke_join(const StrokeCtx *args)
     {
         return;
     }
-    if (line->stroke->join == VECTOR_JOIN_ROUND)
-    {
-        EMBED_CALL(stroke_disc, StrokeCtx, .line = line, .point = args->point);
-        return;
-    }
     // the outer side is the side away from the turn
     const float outer = (turn > 0.0f) ? -1.0f : 1.0f;
     const float before_x = -args->way.y * outer;
@@ -142,6 +162,11 @@ EMBED_INLINE void stroke_join(const StrokeCtx *args)
     const float after_y = args->way_after.x * outer;
     const VectorPoint before = {args->point.x + (before_x * line->half), args->point.y + (before_y * line->half)};
     const VectorPoint after = {args->point.x + (after_x * line->half), args->point.y + (after_y * line->half)};
+    if (line->stroke->join == VECTOR_JOIN_ROUND)
+    {
+        stroke_wedge(args, before, after, turn, along);
+        return;
+    }
     const float middle_length = arith_hypot_f32(before_x + after_x, before_y + after_y);
     // The miter is the half width over the cosine between the middle and a side. Its ratio to the half width is the
     // ratio of SVG to the width, 1 over the sine of half the angle between the two lines

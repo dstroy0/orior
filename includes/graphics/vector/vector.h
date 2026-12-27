@@ -9,6 +9,7 @@
 // capsule, a line with round ends, straight into a cover (vector_path.c, vector_fill.c, vector_stroke.c)
 #ifndef VECTOR_H
 #define VECTOR_H
+#include "../../base/arith/arith.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct VectorCfg VectorCfg;
@@ -32,7 +33,9 @@ typedef struct VectorCfg VectorCfg;
 #define VECTOR_JOIN_ROUND 1u
 #define VECTOR_JOIN_BEVEL 2u
 
-// the pixels between two points of a curve, of an arc or of a round cap and join at most, and the dashes at most
+// The pixels between a curve, an arc, a round cap or a round join and its lines at most. Then the pixels between two
+// points of a glyph at most, and the dashes at most
+#define VECTOR_FLAT 0.05f
 #define VECTOR_STEP 0.5f
 #define VECTOR_DASHES 16u
 
@@ -76,9 +79,24 @@ typedef struct
     int way;
 } VectorCrossing;
 
-// The path of `length` bytes at `text` read onto the end of `outline`. A curve and an arc cut into lines a step of
-// VECTOR_STEP pixels apart, at `pixels` pixels a unit. The answer is VECTOR_READ, VECTOR_SYNTAX or VECTOR_FULL.
-// The commands are M L H V C S Q T A Z, each in its absolute and its relative form.
+// A line of an outline for a fill: its top and its bottom, and the places of its two points in the outline
+typedef struct
+{
+    float top;
+    float bottom;
+    unsigned int from;
+    unsigned int to;
+} VectorEdge;
+
+// a place of the work of a fill: a line, or two crossings of a row
+typedef union {
+    VectorEdge edge;
+    VectorCrossing crossing[2];
+} VectorFillWork;
+
+// The path of `length` bytes at `text` read onto the end of `outline`. A curve and an arc cut into lines that stay
+// inside VECTOR_FLAT pixels of them, at `pixels` pixels a unit. The answer is VECTOR_READ, VECTOR_SYNTAX or
+// VECTOR_FULL. The commands are M L H V C S Q T A Z, each in its absolute and its relative form.
 //
 // Where `vertices` is not NULL, each command puts the place of the point at its end there, `vertices_room` at most,
 // with their count in `vertices_out`. A move after a move that drew nothing takes the place of its vertex. The byte
@@ -93,11 +111,19 @@ void vector_outline_transform(const VectorCfg *args);
 unsigned int vector_outline_stroke(const VectorCfg *args);
 // The cover of the pixels inside `outline_read` by `rule`, into `cover`, `width` by `height` floats of 0 to 1. A pixel
 // takes the share of its 16 samples inside, where that is more than it has. `counts` is room for `width` bytes.
-// `crossings` and `scratch` are each room for as many crossings as the outline has points
+// `work` and `scratch` are each room for as many places as the outline has points
 void vector_cover_fill(const VectorCfg *args);
 // a line from x0, y0 to x1, y1 in pixels, with round ends `radius` pixels from it, into `cover`. A pixel takes the
 // distance from its middle to the edge, from 0 to 1, where that is more than it has. A line of no length is a disc
 void vector_cover_capsule(const VectorCfg *args);
+
+// The lines of an arc of `angle` radians and a radius of `radius` pixels, inside VECTOR_FLAT pixels of it. The middle
+// of a line of the angle t lies r t^2 / 8 from the arc
+EMBED_INLINE unsigned int vector_arc_steps(float angle, float radius)
+{
+    // the lines of an arc are far fewer than an unsigned int counts
+    return (unsigned int)arith_ceil_f32(angle * arith_root_f32(radius / (8.0f * VECTOR_FLAT)));
+}
 
 struct VectorCfg
 {
@@ -122,8 +148,8 @@ struct VectorCfg
     unsigned int width;
     unsigned int height;
     unsigned char *counts;
-    VectorCrossing *crossings;
-    VectorCrossing *scratch;
+    VectorFillWork *work;
+    VectorFillWork *scratch;
     float x0;
     float y0;
     float x1;

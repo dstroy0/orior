@@ -173,8 +173,8 @@ typedef struct
     unsigned int ends[1];
     unsigned char closed[1];
     unsigned int points_room;
-    VectorCrossing *crossings;
-    VectorCrossing *scratch;
+    VectorFillWork *work;
+    VectorFillWork *scratch;
     unsigned char *counts;
     unsigned int box[4];
 } BakeClip;
@@ -192,9 +192,9 @@ typedef struct
 // triangles of all the meshes are parts of the cell of the bake.
 //
 // Then come the lanes of the bake, which draw its frames at the same time (bake_lane.c). `whole` is the bake that a
-// lane is a copy of, and the bake itself for the first lane. `room` is the room of the paint of a lane (svg.h), NULL
-// where the paint takes its own cells. `reach` is the left, the top, the right and the bottom of what the blends of
-// the frame wrote, and a right of 0 is nothing.
+// lane is a copy of, and the bake itself for the first lane. `room` is the room of the paint of a lane or of a pose
+// bake (svg.h), NULL where the paint takes its own cells. `reach` is the left, the top, the right and the bottom of
+// what the blends of the frame wrote, and a right of 0 is nothing.
 //
 // Then come the companions. `companions` has a bit for each kind that the pass at hand draws. `companion` is the clear
 // raster that the image of a companion draws into. Each frame of a companion starts at the flat normal or at white, and
@@ -390,5 +390,9 @@ void bake_live_posed(Bake *bake, unsigned int frame);
 // The frames packed on pages, each page given to the caller, and the atlas made (bake_pack.c). The answer is
 // REDDO2D_READ, REDDO2D_TABLE_FULL past REDDO2D_PAGES, REDDO2D_TEXT_LONG, or REDDO2D_NO_CELL
 unsigned int bake_packed(Bake *bake);
+
+// The bytes of the room of the paints of `bake`, whole words of 8 bytes. The paints are those of the art and those of
+// the parts, and the room holds the larger (bake_lane.c)
+unsigned long long bake_room_bytes(const Bake *bake);
 
 #endif

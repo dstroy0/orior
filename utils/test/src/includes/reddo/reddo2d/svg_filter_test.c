@@ -11,6 +11,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/svg.h"
 #include "../../../ui/cli/cli_check.h"
+#include "svg_reach_check.h"
 
 #define CHECK_NODES 64u
 #define CHECK_ATTRIBUTES 128u
@@ -89,12 +90,18 @@ static unsigned int painted(const char *text)
         s_pixels[at] = 0u;
     }
     s_raster = (Raster){.width = CHECK_SIDE, .height = CHECK_SIDE, .pixels = s_pixels};
-    const unsigned int answer = document_of(text);
-    return (answer == REDDO2D_READ)
-               ? EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &s_document, .raster = &s_raster,
-                            .transform = {.scale_x = 1.0f, .scale_y = 1.0f}, .first_shape = 0u,
-                            .shapes = s_document.shapes_drawn, .owner = g_view_owner, .shape_out = &s_shape)
-               : answer;
+    const unsigned int read = document_of(text);
+    const unsigned int answer = (read == REDDO2D_READ)
+                                    ? EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &s_document,
+                                                 .raster = &s_raster, .transform = {.scale_x = 1.0f, .scale_y = 1.0f},
+                                                 .first_shape = 0u, .shapes = s_document.shapes_drawn,
+                                                 .owner = g_view_owner, .shape_out = &s_shape, .reach_out = s_reach)
+                                    : read;
+    if (answer == REDDO2D_READ)
+    {
+        svg_reach_seen(&s_raster, 0u);
+    }
+    return answer;
 }
 
 // the pixel x, y of the raster
@@ -289,5 +296,6 @@ int program_main(int word_count, char **words)
     composites_checked();
     results_checked();
     large_checked();
+    svg_reach_checked();
     return cli_on_check();
 }

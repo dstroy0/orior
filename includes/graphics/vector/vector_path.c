@@ -148,19 +148,20 @@ EMBED_INLINE void path_close(const PathCtx *args)
 }
 
 // A cubic curve from the pen through its control points x1, y1 and x2, y2 to x, y, as lines between points along it.
-// The count of the lines comes from the length of the control polygon in pixels, at 4 at least
+// The count of the lines keeps them inside VECTOR_FLAT pixels of the curve. The square of it is 3 / 4 of the greatest
+// second difference of the points over that distance, as the bound of Wang has it
 EMBED_INLINE void path_cubic(const PathCtx *args)
 {
     PathRead *const read = args->read;
     const float x0 = read->x;
     const float y0 = read->y;
-    const float length =
-        (arith_hypot_f32(args->x1 - x0, args->y1 - y0) + arith_hypot_f32(args->x2 - args->x1, args->y2 - args->y1) +
-         arith_hypot_f32(args->x - args->x2, args->y - args->y2)) *
-        read->pixels;
+    const float bend =
+        read->pixels *
+        arith_max_f32(arith_hypot_f32(x0 - (2.0f * args->x1) + args->x2, y0 - (2.0f * args->y1) + args->y2),
+                      arith_hypot_f32(args->x1 - (2.0f * args->x2) + args->x, args->y1 - (2.0f * args->y2) + args->y));
     // the points along a curve are far fewer than an unsigned int counts
-    unsigned int steps = (unsigned int)arith_ceil_f32(length / VECTOR_STEP);
-    steps = (steps < 4u) ? 4u : steps;
+    unsigned int steps = (unsigned int)arith_ceil_f32(arith_root_f32(0.75f * bend / VECTOR_FLAT));
+    steps = (steps < 1u) ? 1u : steps;
     for (unsigned int step = 1u; (step <= steps) && (read->answer == VECTOR_READ); step += 1u)
     {
         const float along = (float)step / (float)steps;
@@ -260,8 +261,7 @@ EMBED_INLINE void path_arc(const PathCtx *args)
         sweep_angle += 2.0f * PATH_PI;
     }
     const float longer = (radius_x > radius_y) ? radius_x : radius_y;
-    // the steps around an arc are far fewer than an unsigned int counts
-    unsigned int steps = (unsigned int)arith_ceil_f32(arith_abs_f32(sweep_angle) * longer * read->pixels / VECTOR_STEP);
+    unsigned int steps = vector_arc_steps(arith_abs_f32(sweep_angle), longer * read->pixels);
     steps = (steps < 4u) ? 4u : steps;
     for (unsigned int step = 1u; (step <= steps) && (read->answer == VECTOR_READ); step += 1u)
     {

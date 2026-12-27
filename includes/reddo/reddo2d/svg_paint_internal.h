@@ -87,14 +87,14 @@ EMBED_INLINE embed_u32 svg_premultiplied(embed_u32 color)
     return (svg_pixel_scaled(color | 0xff000000u, color >> 24u) & 0x00ffffffu) | (color & 0xff000000u);
 }
 
-// The room of a paint: the outline of one shape and that of its stroke, the crossings of a fill, and a gradient. A
+// The room of a paint: the outline of one shape and that of its stroke, the work of a fill, and a gradient. A
 // contour of an outline has a point at least. The tables come after the record, at the counts of the document
 typedef struct
 {
     VectorPoint *points;
     VectorPoint *stroke_points;
-    VectorCrossing *crossings;
-    VectorCrossing *scratch;
+    VectorFillWork *fill;
+    VectorFillWork *scratch;
     unsigned int *ends;
     unsigned int *stroke_ends;
     unsigned int *vertices;
@@ -112,8 +112,8 @@ EMBED_INLINE unsigned int svg_stroke_contours(const Reddo2dSvgDocument *document
     return (document->stroke_points_most != 0u) ? REDDO2D_SVG_CONTOURS : 0u;
 }
 
-// the crossings of one row of a fill at most: one for each line of the longer outline
-EMBED_INLINE unsigned int svg_crossings_most(const Reddo2dSvgDocument *document)
+// the lines of a fill at most, those of the longer outline
+EMBED_INLINE unsigned int svg_lines_most(const Reddo2dSvgDocument *document)
 {
     return (document->stroke_points_most > document->points_most) ? document->stroke_points_most
                                                                   : document->points_most;
@@ -127,7 +127,7 @@ EMBED_INLINE unsigned long long svg_work_bytes(const Reddo2dSvgDocument *documen
     const unsigned long long bytes =
         sizeof(SvgPaintWork) + (points * (sizeof(VectorPoint) + (2ULL * sizeof(unsigned int)) + 1ULL)) +
         (document->stroke_points_most * (unsigned long long)sizeof(VectorPoint)) +
-        (contours * (sizeof(unsigned int) + 1ULL)) + (2ULL * svg_crossings_most(document) * sizeof(VectorCrossing));
+        (contours * (sizeof(unsigned int) + 1ULL)) + (2ULL * svg_lines_most(document) * sizeof(VectorFillWork));
     return (bytes + 7ULL) & ~7ULL;
 }
 
@@ -143,9 +143,9 @@ EMBED_INLINE SvgPaintWork *svg_work_laid(const Reddo2dSvgDocument *document, voi
     work->stroke_contours_room = contours;
     work->points = (VectorPoint *)(void *)(work + 1u);
     work->stroke_points = work->points + points;
-    work->crossings = (VectorCrossing *)(void *)(work->stroke_points + document->stroke_points_most);
-    work->scratch = work->crossings + svg_crossings_most(document);
-    work->ends = (unsigned int *)(void *)(work->scratch + svg_crossings_most(document));
+    work->fill = (VectorFillWork *)(void *)(work->stroke_points + document->stroke_points_most);
+    work->scratch = work->fill + svg_lines_most(document);
+    work->ends = (unsigned int *)(void *)(work->scratch + svg_lines_most(document));
     work->vertices = work->ends + points;
     work->stroke_ends = work->vertices + points;
     work->closed = (unsigned char *)(work->stroke_ends + contours);
@@ -173,9 +173,11 @@ EMBED_INLINE VectorOutline svg_work_outline(SvgPaintWork *work, unsigned int str
 //
 // It holds the transform from the units of the run to its pixels. Then come the run of shapes and the first layer that
 // the run can open. `clip` is 1 where the run gives the cover of a clip alone, and `nesting` counts the paints round
-// it. Then come the size of its pixels, the part that it writes, and the stack of layers with their records. Then come
-// the shape of a refusal, the rasters of the images and the word of their mix. Last are the fonts and the places of the
-// text
+// it. Then come the size of its pixels, the part that it writes, and the stack of layers with their records.
+//
+// Then come the shape of a refusal, the rasters of the images and the word of their mix. Then come the fonts and the
+// places of the text. Last is the box that the paint reached: its left, top, right and bottom, NULL where no caller
+// asks for it
 typedef struct
 {
     const Reddo2dSvgDocument *document;
@@ -203,6 +205,7 @@ typedef struct
     const Raster *const *images;
     unsigned int smoothing;
     SvgText text;
+    unsigned int *reach;
 } SvgPaint;
 
 // What a clip or a mask applies to. It holds the transform from the units of the element to the pixels of the paint.

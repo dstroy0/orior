@@ -40,17 +40,18 @@ int path_icon_drawn(const PathIconCfg *args)
     VectorPoint points[ICON_POINTS];
     unsigned int ends[ICON_CONTOURS];
     unsigned char closed[ICON_CONTOURS];
-    VectorCrossing crossings[ICON_POINTS];
-    VectorCrossing scratch[ICON_POINTS];
+    VectorFillWork work[ICON_POINTS];
+    VectorFillWork scratch[ICON_POINTS];
     VectorOutline outline = {points, ICON_POINTS, 0u, ends, closed, ICON_CONTOURS, 0u};
     // a side of 256 pixels at most is exact in a float
     const float scale = (float)side / icon->span;
     const VectorTransform place = {scale, 0.0f, 0.0f, scale, -(icon->left * scale), -(icon->left * scale)};
-    const unsigned int answer = EMBED_CALL(vector_path.read, VectorCfg, .text = icon->path, .length = icon->length,
-                                           .pixels = scale, .outline = &outline);
+    // the path of an icon is a few hundred bytes, far inside an unsigned int
+    const unsigned int answer = EMBED_CALL(vector_path.read, VectorCfg, .text = icon->path,
+                                           .length = (unsigned int)icon->length, .pixels = scale, .outline = &outline);
     EMBED_CALL(vector_outline.transform, VectorCfg, .outline = &outline, .transform = place);
     EMBED_CALL(vector_cover.fill, VectorCfg, .outline_read = &outline, .rule = VECTOR_EVENODD, .cover = cover,
-               .width = side, .height = side, .counts = (unsigned char *)(cover + pixels), .crossings = crossings,
+               .width = side, .height = side, .counts = (unsigned char *)(cover + pixels), .work = work,
                .scratch = scratch);
     for (size_t at = 0u; at < pixels; at += 1u)
     {

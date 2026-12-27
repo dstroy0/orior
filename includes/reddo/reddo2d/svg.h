@@ -477,6 +477,9 @@ typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
 // pixels alone inside its clip, and `premultiplied` is 1. The clip of the raster bounds the paint, and a small clip
 // makes it fast.
 //
+// Where `reach_out` is not NULL, it takes a box: its left, its top, its right and its bottom. The paint writes no pixel
+// outside of it. A right of 0 is no box.
+//
 // A layer of the run draws apart and goes over what is under it at its opacity. The cells that the paint takes come
 // from `owner`, and the paint gives each back. The answer is REDDO2D_READ, or a refusal at the shape in `shape_out`:
 // - REDDO2D_TABLE_FULL for an outline past its bound, and REDDO2D_RANGE for layers past REDDO2D_SVG_LAYERS.
@@ -504,6 +507,7 @@ struct Reddo2dSvgPaintCfg
     void *room;
     float *box_out;
     unsigned int smoothing;
+    unsigned int *reach_out;
 };
 
 // The box of the run of shapes through `transform`, x, y, width and height into `box_out` (svg_paint.c). It holds the

@@ -21,8 +21,8 @@ static unsigned char s_closed[CHECK_CONTOURS];
 static VectorPoint s_stroke_points[CHECK_POINTS];
 static unsigned int s_stroke_ends[CHECK_CONTOURS];
 static unsigned char s_stroke_closed[CHECK_CONTOURS];
-static VectorCrossing s_crossings[CHECK_POINTS];
-static VectorCrossing s_scratch[CHECK_POINTS];
+static VectorFillWork s_work[CHECK_POINTS];
+static VectorFillWork s_scratch[CHECK_POINTS];
 static unsigned char s_counts[CHECK_SIDE];
 static float s_cover[CHECK_SIDE * CHECK_SIDE];
 
@@ -46,8 +46,7 @@ static void filled(const VectorOutline *outline, unsigned int rule)
 {
     memor.set(&(MemoriaCfg){.dst = s_cover, .val = 0, .bytes = sizeof(s_cover)});
     EMBED_CALL(vector_cover.fill, VectorCfg, .outline_read = outline, .rule = rule, .cover = s_cover,
-               .width = CHECK_SIDE, .height = CHECK_SIDE, .counts = s_counts, .crossings = s_crossings,
-               .scratch = s_scratch);
+               .width = CHECK_SIDE, .height = CHECK_SIDE, .counts = s_counts, .work = s_work, .scratch = s_scratch);
 }
 
 // The path `text` stroked `width` wide with `cap` and `join`, and with `dash_count` dashes of `dashes`. Then its

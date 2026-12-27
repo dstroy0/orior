@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_outline.c: the outline of a shape of an SVG document, in the units of the shape. A path goes through the read of
-// the path language (vector_path.c). A rect, a circle and an ellipse are arcs of an ellipse, cut into lines a step of
-// VECTOR_STEP pixels apart at most. A line, a polyline and a polygon put their points as they are. An image is the rect
+// the path language (vector_path.c). A rect, a circle and an ellipse are arcs of an ellipse, cut into lines inside
+// VECTOR_FLAT pixels of them. A line, a polyline and a polygon put their points as they are. An image is the rect
 // of its place, and a run of text is the outlines of its glyphs (svg_text.c). A closed contour ends at its first point
 // again, as the read of a path closes one
 #include "../../base/arith/arith.h"
@@ -44,14 +44,13 @@ unsigned int svg_outline_contour_ended(VectorOutline *outline, unsigned int firs
 }
 
 // An arc of the ellipse about cx, cy with the radii rx and ry, from the angle `from` through `sweep`, put at the end of
-// the outline. Its points lie a step of VECTOR_STEP pixels apart at most, at `pixels` pixels a unit. The answer is 1,
+// the outline. Its lines stay inside VECTOR_FLAT pixels of it, at `pixels` pixels a unit. The answer is 1,
 // or 0 where the outline has no room
 static unsigned int outline_arc_put(VectorOutline *outline, const float *ellipse, float from, float sweep, float pixels)
 {
     const float radius = (ellipse[2] > ellipse[3]) ? ellipse[2] : ellipse[3];
-    const float steps_wanted = arith_ceil_f32((sweep < 0.0f ? -sweep : sweep) * radius * pixels / VECTOR_STEP);
-    // the steps of an arc are 1 at least, and the room of the outline bounds them far below an unsigned int
-    const unsigned int steps = (steps_wanted < 1.0f) ? 1u : (unsigned int)steps_wanted;
+    const unsigned int wanted = vector_arc_steps((sweep < 0.0f) ? -sweep : sweep, radius * pixels);
+    const unsigned int steps = (wanted < 1u) ? 1u : wanted;
     unsigned int whole = 1u;
     for (unsigned int step = 0u; (step <= steps) && (whole == 1u); step += 1u)
     {

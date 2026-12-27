@@ -238,6 +238,8 @@ static unsigned int marker_painted(const SvgPaint *paint, const Reddo2dSvgResour
         .transform_out = &clip);
     SvgPaint inner;
     svg_paint_nested(paint, &inner);
+    // the marker goes over the pixels of the outer paint, at its places
+    inner.reach = paint->reach;
     EMBED_CALL(reddo2d_svg_multiplied, Reddo2dSvgValueCfg, .first = clip, .then = frame->map,
                .transform_out = &inner.transform);
     inner.first_shape = resource->first_shape;

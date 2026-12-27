@@ -40,9 +40,7 @@ typedef struct
     unsigned int refused_at;
 } LaneRun;
 
-// The bytes of the room of the paints of a lane, whole words of 8 bytes. The paints are those of the art and those of
-// the parts, and the room holds the larger
-static unsigned long long lane_room_bytes(const Bake *bake)
+unsigned long long bake_room_bytes(const Bake *bake)
 {
     const unsigned long long of_parts = reddo2d_svg_room(&bake->whole->shapes.document, bake->width, bake->height);
     const Reddo2dSvgDocument *const art = bake->args->art_read;
@@ -62,7 +60,7 @@ static unsigned long long lane_measured(const Bake *bake, unsigned long long *pa
         parts[at] = whole[s_own[at]];
         bytes += parts[at];
     }
-    parts[LANE_PARTS_OWN] = lane_room_bytes(bake);
+    parts[LANE_PARTS_OWN] = bake_room_bytes(bake);
     return bytes + parts[LANE_PARTS_OWN];
 }
 
@@ -89,8 +87,8 @@ static Bake *lane_laid(const Bake *bake, unsigned char *cell, const unsigned lon
     own->layer.pixels = (Color *)(void *)place[2];
     own->cover = (float *)(void *)place[3];
     own->clip.points = (VectorPoint *)(void *)place[4];
-    own->clip.crossings = (VectorCrossing *)(void *)place[5];
-    own->clip.scratch = (VectorCrossing *)(void *)place[6];
+    own->clip.work = (VectorFillWork *)(void *)place[5];
+    own->clip.scratch = (VectorFillWork *)(void *)place[6];
     own->clip.counts = place[7];
     own->positions = (float *)(void *)place[8];
     own->companion.pixels = (Color *)(void *)place[9];
