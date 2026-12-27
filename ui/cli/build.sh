@@ -244,7 +244,7 @@ BUNDLER="$BUNDLE/$BUNDLE_NAME$SUFFIX"
 bundler_linked "$LIBRARY_BUNDLER" "$BUNDLE/library.a" "$TOP/includes/program/bundle/library_bundle.c" &&
     bundler_linked "$BUNDLER" "$BUNDLE/library.a" "$HERE/src/bundle/plugins_bundle.c" ||
     { echo "  build failed: a bundler did not link"; exit 1; }
-library_bundled "$LIBRARY_BUNDLER" "$OUT/library_bundled.c" "$HERE/commands.json" "$HERE/release_notes.md" "$HERE/messages" ||
+library_bundled "$LIBRARY_BUNDLER" "$OUT/library_bundled.c" "$HERE/commands.json" "$TOP/ui/release_notes.md" "$HERE/messages" ||
     { echo "  build failed: the bundler did not write library_bundled.c"; exit 1; }
 bundled_into "$BUNDLER" "$OUT/plugins_bundled.c" "$TOP/ui/plugins" "$HERE/src/scripts/host.js" ||
     { echo "  build failed: the bundler did not write plugins_bundled.c"; exit 1; }

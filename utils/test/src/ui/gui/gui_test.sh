@@ -99,10 +99,9 @@ PROGRAM_BUNDLE=()
 BUNDLED_PROGRAM="$TOP/ui/${ORIOR_CHECKS_PROGRAM:-}"
 if [ -n "${ORIOR_CHECKS_PROGRAM:-}" ] && [ -f "$BUNDLED_PROGRAM/commands.json" ]; then
     source "$TOP/includes/program/build_parts/library.sh"
-    CLI="$TOP/ui/cli"
     PROGRAM_BUNDLE=("$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.c")
     library_bundled "$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/bundle/$(bin_named library_bundle)$SUFFIX" \
-        "${PROGRAM_BUNDLE[0]}" "$BUNDLED_PROGRAM/commands.json" "$CLI/release_notes.md" \
+        "${PROGRAM_BUNDLE[0]}" "$BUNDLED_PROGRAM/commands.json" "$TOP/ui/release_notes.md" \
         "$BUNDLED_PROGRAM/messages" ||
         { echo "  build failed: the bundler did not write ${ORIOR_CHECKS_PROGRAM}_bundled.c"; echo "test exit 1"; exit 1; }
 fi

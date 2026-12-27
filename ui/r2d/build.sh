@@ -14,7 +14,7 @@ reddo_target "${1:-}"
 reddo_library || exit 1
 NAME="$(bin_named r2d)"
 # the catalog of the commands of r2d, and the messages of includes joined with those of r2d
-reddo_bundled "$NAME" "$HERE/commands.json" "$TOP/ui/cli/release_notes.md" "$HERE/messages" || exit 1
+reddo_bundled "$NAME" "$HERE/commands.json" "$TOP/ui/release_notes.md" "$HERE/messages" || exit 1
 # r2d on Windows embeds its own manifest of long paths. Without it, Windows refuses a path of more than MAX_PATH units,
 # and the path of the file can be PATH_MAX_LEN bytes
 case "$TARGET" in

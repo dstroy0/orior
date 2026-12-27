@@ -953,8 +953,8 @@ bones in the viewport, 25 to 400 percent. The zooms of the wheel and the slider 
 skeleton fits. Background: Size is the size of the checkers of the viewport, 10 to 120.
 
 The viewport draws the pose on show from its images, at the pixels of the window and at each zoom. In a play or a drag
-whose frames take longer than 20 ms, the frames of the bake show, and the viewport is sharp again at the rest. With
-Pixel grid on, the viewport shows the pixels of the skeleton as they are, as pixel art. It is off at the start.
+whose frames take longer than 20 ms, the frames of the bake show. The viewport is sharp again at the rest. With Pixel
+grid on, the viewport shows the pixels of the skeleton as they are, as pixel art. It is off at the start.
 
 Smoothing goes from 0 to 11, and it is the Smoothing of an export. At 0, a larger image shows its nearest pixels. With
 Anisotropic filtering, a smaller image takes the mean of the pixels that each pixel covers. With Keep edges, a pixel

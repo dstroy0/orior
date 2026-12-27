@@ -13,5 +13,5 @@ source "$TOP/includes/reddo/reddo2d/program_parts.sh"
 reddo_target "${1:-}"
 reddo_library || exit 1
 NAME="$(bin_named game_compositor)"
-reddo_bundled "$NAME" "$HERE/commands.json" "$TOP/ui/cli/release_notes.md" || exit 1
+reddo_bundled "$NAME" "$HERE/commands.json" "$TOP/ui/release_notes.md" || exit 1
 reddo_linked "$NAME" "" "$BUNDLED" "$HERE"/*.c || exit 1
