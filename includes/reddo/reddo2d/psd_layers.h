@@ -53,7 +53,8 @@ typedef struct Reddo2dPsdLayersCfg Reddo2dPsdLayersCfg;
 #define REDDO2D_PSD_MESHED 1u
 #define REDDO2D_PSD_LINKED 2u
 
-// the greatest scale of an image, and its greatest padding in pixels
+// the least and the greatest scale of an image, and its greatest padding in pixels
+#define REDDO2D_PSD_SCALE_LEAST 0.01f
 #define REDDO2D_PSD_SCALE_MOST 64.0f
 #define REDDO2D_PSD_PAD_MOST 4096.0f
 

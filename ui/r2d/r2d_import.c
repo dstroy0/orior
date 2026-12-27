@@ -114,8 +114,31 @@ int r2d_help_run(const R2dCfg *args)
 //
 // Here too is the open of a file from the tree, in an r2d of its own or in the window of tab
 
-// the command of Import Spine Skeleton in the menus
-#define R2D_COMMAND_IMPORT "import-spine"
+// A command that imports: its name in the menus, the message of its words, and its call
+typedef struct
+{
+    const char *command;
+    const char *usage;
+    int (*ran)(const R2dCfg *args);
+} R2dImports;
+
+static const R2dImports s_imports[] = {{"import-spine", "r2d.import-spine-usage", r2d_import_files},
+                                       {"import-psd", "r2d.import-psd-usage", r2d_import_psds}};
+#define R2D_IMPORTS (sizeof(s_imports) / sizeof(s_imports[0]))
+
+// the import with the command `command`, NULL for another command
+static const R2dImports *r2d_import_named(const char *command)
+{
+    const R2dImports *found = NULL;
+    for (unsigned int at = 0u; at < R2D_IMPORTS; at += 1u)
+    {
+        found =
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command, .other = s_imports[at].command, .cap = LABEL_MAX_LEN)
+                ? &s_imports[at]
+                : found;
+    }
+    return found;
+}
 
 // The one picker of the program: the command that takes the path, and what the picker picks, PICK_*. Then come the path
 // that the person chose, and whether the person chose one. Last come whether the window waits for the picker, and the
@@ -219,8 +242,7 @@ void r2d_import_ticked(const R2dCfg *args)
     {
         return;
     }
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_pick.command, .other = R2D_COMMAND_IMPORT,
-                    .cap = LABEL_MAX_LEN))
+    if (r2d_import_named(s_pick.command) == NULL)
     {
         // a command of the files takes the whole path as it is (r2d_files.c)
         const char *const paths[1u] = {s_pick.path};
@@ -262,25 +284,26 @@ void r2d_import_ticked(const R2dCfg *args)
         return;
     }
     const char *const words[1u] = {relative};
-    (void)EMBED_CALL(r2d_import_run, R2dCfg, .r2d = args->r2d, .text = R2D_COMMAND_IMPORT, .words = words, .count = 1u);
+    (void)EMBED_CALL(r2d_import_run, R2dCfg, .r2d = args->r2d, .text = s_pick.command, .words = words, .count = 1u);
 }
 
 int r2d_import_run(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->text, .other = R2D_COMMAND_IMPORT, .cap = LABEL_MAX_LEN))
+    const R2dImports *const import = r2d_import_named(args->text);
+    if (import == NULL)
     {
         return REACH_NONE;
     }
     if ((args->count == 0u) && args->asking)
     {
-        return r2d_pick_asked(r2d, R2D_COMMAND_IMPORT, PICK_FILE);
+        return r2d_pick_asked(r2d, import->command, PICK_FILE);
     }
     if (args->count == 0u)
     {
-        EMBED_CALL(r2d_said, R2dCfg, .text = command_line_message("r2d.import-spine-usage"));
+        EMBED_CALL(r2d_said, R2dCfg, .text = command_line_message(import->usage));
         EMBED_CALL(r2d_said, R2dCfg, .text = "\n");
         return 0;
     }
-    return EMBED_CALL(r2d_import_files, R2dCfg, .r2d = r2d, .words = args->words, .count = args->count);
+    return EMBED_CALL(import->ran, R2dCfg, .r2d = r2d, .words = args->words, .count = args->count);
 }

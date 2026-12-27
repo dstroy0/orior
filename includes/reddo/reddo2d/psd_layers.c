@@ -507,7 +507,8 @@ static void psd_image_read(PsdRead *read, unsigned int record, Reddo2dPsdImage *
     psd_number_put(read, record, REDDO2D_PSD_SCALE, &image->scale);
     psd_number_put(read, record, REDDO2D_PSD_ROTATE, &image->rotate);
     psd_number_put(read, record, REDDO2D_PSD_PAD, &pad);
-    if (!(image->scale > 0.0f) || (image->scale > REDDO2D_PSD_SCALE_MOST) || (pad > REDDO2D_PSD_PAD_MOST))
+    if (!(image->scale >= REDDO2D_PSD_SCALE_LEAST) || (image->scale > REDDO2D_PSD_SCALE_MOST) ||
+        (pad > REDDO2D_PSD_PAD_MOST))
     {
         psd_refused(read, REDDO2D_NUMBER, record);
     }

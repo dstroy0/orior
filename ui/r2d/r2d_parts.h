@@ -167,12 +167,13 @@ void r2d_recent_put(const char *path);
 // The rows `name` of an open menu built: a row for each recent project that is there. A press on a row opens its
 // project
 void r2d_recent_filled(const char *name);
-// The end of the system's picker, which runs its command on the file that the person chose. For Import Spine Skeleton,
-// the path of the file goes from the top of the tree, and a file outside the tree is a refusal
+// The end of the system's picker, which runs its command on the file that the person chose. For the two imports, the
+// path of the file goes from the top of the tree, and a file outside the tree is a refusal
 void r2d_import_ticked(const R2dCfg *args);
-// The command `text` of Import Spine Skeleton, with the paths of its files from the top of the tree as its words. The
-// files import as r2d_import_files gives it. Where a person chose the command with no word, the picker of the system
-// opens. 1 where each file went, 0 with each reason shown, and REACH_NONE where `text` is another command
+// The command `text` of Import Spine Skeleton or Import PSD, with the paths of its files from the top of the tree as
+// its words. The files import as r2d_import_files and r2d_import_psds give it. Where a person chose the command with no
+// word, the picker of the system opens. 1 where each file went, 0 with each reason shown, and REACH_NONE where `text`
+// is another command
 int r2d_import_run(const R2dCfg *args);
 // the size of each panel that a drag changed, saved in orior's folder
 void r2d_preferences_panels_saved(void);

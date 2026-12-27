@@ -309,6 +309,10 @@ int r2d_refused(const R2dCfg *args);
 // A file of the last import that a person changed stays, and the new one goes beside it. Then r2d starts on the first
 // skeleton that went. 1 where each file went, or 0 with each reason shown (r2d_import_file.c)
 int r2d_import_files(const R2dCfg *args);
+// The files at `words`, each a PSD at its path from the top of the tree, imported in the same way (psd_import.h). The
+// options after them are `--scale <number>`, `--pad <pixels>`, `--no-trim`, and `--hidden` for the layers that do not
+// show. The answer is that of the call above
+int r2d_import_psds(const R2dCfg *args);
 // The file `text`, a path from the top of the tree, opened. A game or a skeleton opens in an r2d of its own, and
 // another file opens in the window of tab. Tab starts where no window of it is open on the tree. 1, or 0 with the
 // reason shown (r2d.c)

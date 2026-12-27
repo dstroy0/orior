@@ -82,7 +82,8 @@
     {
       "title": "menu.assets",
       "items": [
-        { "label": "menu.assets.import-spine", "command": "import-spine", "keys": "Ctrl+Alt+I", "args": "[json|skel]..." }
+        { "label": "menu.assets.import-spine", "command": "import-spine", "keys": "Ctrl+Alt+I", "args": "[json|skel]..." },
+        { "label": "menu.assets.import-psd", "command": "import-psd", "args": "[psd]..." }
       ]
     },
     {

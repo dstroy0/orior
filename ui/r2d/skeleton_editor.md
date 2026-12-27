@@ -1120,6 +1120,22 @@ files too. Images or sounds at a path from the root of a drive are a refusal, as
 At the command line, `imp r2d new-project <file>` and the others of these commands take the path. They do not write over a
 file.
 
+`Import PSD` in the menu Assets makes a skeleton from a PSD or PSB file of Photoshop, as in Spine (`psd_import.h`). The
+skeleton goes beside the file, and a PNG file for each layer goes into the folder `images` there. Each layer has a `slot`
+and a region at its place, in the order that the layers draw.
+
+The origin is the first guide of each direction, or the middle of the image where the file has no guide. A second import
+writes over the images of the first one. An image that you changed stays.
+
+The tags of Spine in the names of the layers and the groups work here too, such as `[slot:name]`, `[skin]`, `[bone]`,
+`[folder]`, `[mesh]`, `[merge]`, `[scale:0.5]` and `[ignore]` (`psd_layers.h`). A layer that the layer under it clips
+goes into the image of that layer. Two layers with one name and no tag are a refusal, as each image needs a name of its
+own.
+
+The file needs 8 bits for each channel, in RGB or in gray. At the command line, `imp r2d import-psd <psd>` takes
+`--scale <number>`, `--pad <pixels>`, `--no-trim`, and `--hidden` for the layers that do not show. An image has a padding
+of 1 pixel where no option gives another.
+
 A close of the window with unsaved changes asks first, with the words of Spine (`r2d_unsaved.c`).
 `Continue without saving` closes the window, `Save and continue` saves the file first, and `Cancel` or Escape leaves the
 window open.

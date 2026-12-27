@@ -2,6 +2,7 @@
   "locale": "en",
   "messages": {
     "menu.assets": "Assets",
+    "menu.assets.import-psd": "Import PSD",
     "menu.assets.import-spine": "Import Spine Skeleton",
     "menu.component": "Component",
     "menu.component.rendering": "Rendering",
@@ -216,6 +217,10 @@
     "r2d.help.export": "Export a skeleton as the JSON or the binary of Spine, or by the settings file of an export",
     "r2d.help.pack": "Pack a folder of images into an atlas",
     "r2d.help.unpack": "Write each image of an atlas as a file",
+    "r2d.import-psd-colors": "{file} has other colors than RGB and gray",
+    "r2d.import-psd-depth": "{file} has another depth than 8 bits for each channel",
+    "r2d.import-psd-layer": "{file}: layer {layer}: {reason}",
+    "r2d.import-psd-usage": "Usage: r2d import-psd <psd>... [--scale <number>] [--pad <pixels>] [--no-trim] [--hidden]",
     "r2d.import-spine-byte": "{file}: byte {byte}: {reason}",
     "r2d.import-spine-images": "Images: {written} written, {kept} already there",
     "r2d.import-spine-kept": "You changed {file}, so it stays. The new import is in {other}",

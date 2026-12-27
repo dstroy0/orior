@@ -7,7 +7,10 @@
 // An export with two atlases beside it and no folder of images gets its images from both, in ./images/. An export with
 // no atlas gives a note of that.
 //
+// Import PSD takes a file of the writer of psd.h, with its options.
+//
 // The import starts its own program on the new skeleton. That program is this check, and with a word it ends at once
+#include "../../../../../includes/formats/psd/psd.h"
 #include "../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/r2d.c"
@@ -136,6 +139,102 @@ static void atlases_checked(void)
     cli_check(arm && platform_file_size(path, &size), "each image that the skeleton names is in the folder");
     file_read("hero/hero-ess.skeleton");
     cli_check(text_has(s_file, "end\nimages ./images/\n"), "the skeleton names the folder of its images");
+}
+
+// a PSD of 4 by 4 pixels with the layers `low` and `high`, written to the file `name` of the tree
+static void psd_made(const char *name, const char *low, const char *high)
+{
+    static unsigned char s_psd[CHECK_FILE_BYTES];
+    const char *const names[2] = {low, high};
+    Color pixels[16];
+    const Raster raster = {.width = 4u, .height = 4u, .pixels = pixels};
+    for (unsigned int at = 0u; at < 16u; at += 1u)
+    {
+        pixels[at] = 0xff204060u;
+    }
+    unsigned int sizes[PSD_CHANNELS];
+    unsigned long long size = 0ULL;
+    unsigned long long channels = 0ULL;
+    PsdCfg call = {.width = 4u,
+                   .height = 4u,
+                   .layers = 2u,
+                   .names = 40u,
+                   .raster = &raster,
+                   .shown = 1u,
+                   .sizes = sizes,
+                   .size_out = &size};
+    const unsigned long long start = formats_psd.start(&call);
+    int whole = 1;
+    for (unsigned int layer = 0u; layer < 2u; layer += 1u)
+    {
+        call.layer = layer;
+        call.name = names[layer];
+        call.out = s_psd + start + channels;
+        call.room = sizeof(s_psd) - start - channels;
+        whole = whole && (formats_psd.layer(&call) == PSD_WRITTEN);
+        channels += size;
+        call.out = s_psd + formats_psd.place(&call);
+        call.room = start;
+        whole = whole && (formats_psd.record(&call) == PSD_WRITTEN);
+    }
+    call.bytes = channels;
+    call.out = s_psd + start + channels;
+    whole = whole && (formats_psd.end(&call) == PSD_WRITTEN);
+    const unsigned long long bytes = start + channels + size;
+    call.out = s_psd;
+    cli_check(whole && (formats_psd.head(&call) == PSD_WRITTEN), "the PSD of the check");
+    file_made(name, s_psd, bytes);
+}
+
+// the `count` words at `words` as those of Import PSD
+static int psds_imported(const char *const *words, unsigned int count)
+{
+    s_shown_line = mmgr_line_over(s_shown, sizeof(s_shown));
+    const int answer =
+        EMBED_CALL(r2d_import_run, R2dCfg, .r2d = &s_r2d, .text = "import-psd", .words = words, .count = count);
+    (void)mmgr_line_finish(&s_shown_line);
+    return answer;
+}
+
+// Import PSD: a skeleton beside the file, and an image for each layer. The options change the images
+static void psds_checked(void)
+{
+    char path[PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "art", .joined = path);
+    cli_check(platform_folder_made(path), "the folder of the PSD");
+    psd_made("art/knight.psd", "body", "Layer 1 [slot:head]");
+    cli_check((psds_imported((const char *const[]){"art/knight.psd"}, 1u) == 1) &&
+                  text_has(s_shown, "Images: 2 written, 0 already there\n") &&
+                  text_has(s_shown, "Imported art/knight.skeleton\n"),
+              "a PSD imports as a skeleton beside it");
+    file_read("art/knight.skeleton");
+    cli_check(text_has(s_file, "slot root.body attachment body\nslot root.head attachment \"Layer 1\"\n") &&
+                  text_has(s_file, "body region x 0 y 0 width 6 height 6\n"),
+              "the skeleton has a slot for each layer, and each image has a padding of 1");
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "art/images/Layer 1.png",
+               .joined = path);
+    cli_check(platform_file_size(path, &size), "the images are in the folder beside the skeleton");
+    static const char *const s_options[6] = {"art/knight.psd", "--scale", "0.5", "--pad", "0", "--no-trim"};
+    cli_check(psds_imported(s_options, 6u) == 1, "Import PSD takes its options after the files");
+    file_read("art/knight.skeleton");
+    cli_check(text_has(s_file, "body region x 0 y 0 width 2 height 2\n"), "the options change the images");
+    static const char *const s_odd[3][3] = {
+        {"art/knight.psd", "--scale", "big"}, {"art/knight.psd", "--pad", "-1"}, {"art/knight.psd", "--trim", "1"}};
+    int refused = 1;
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        refused = refused && (psds_imported(s_odd[at], 3u) == 0) && text_has(s_shown, "Usage: r2d import-psd <psd>");
+    }
+    cli_check(refused && (psds_imported(s_odd[0], 2u) == 0), "an option that does not read shows the usage");
+    psd_made("art/twin.psd", "arm", "arm");
+    cli_check((psds_imported((const char *const[]){"art/twin.psd"}, 1u) == 0) &&
+                  text_has(s_shown, "refused art/twin.psd: layer arm: a name"),
+              "a refusal names the layer");
+    file_made("art/none.psd", "GIF89a", 6u);
+    cli_check((psds_imported((const char *const[]){"art/none.psd"}, 1u) == 0) &&
+                  text_has(s_shown, "refused art/none.psd: "),
+              "a file that is no PSD is a refusal");
 }
 
 // the command `command` of the menu File on the path `path`, as the door gives it, or as the picker does with `asking`
@@ -351,5 +450,6 @@ int program_main(int word_count, char **words)
     atlases_checked();
     files_checked();
     packages_checked();
+    psds_checked();
     return cli_on_check();
 }
