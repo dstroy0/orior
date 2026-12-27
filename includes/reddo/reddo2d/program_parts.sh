@@ -26,11 +26,11 @@ reddo_target() {
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*)
             HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"
-            BODY_SOURCES=("$platform/windows/windows_window.c" "$platform/windows/windows_pad.c" "$platform/windows/windows_audio.c")
+            BODY_SOURCES=("$platform/windows/windows_window.c" "$platform/windows/windows_pad.c" "$TOP/includes/reddo/audio/windows_audio.c")
             LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid) ;;
         Darwin)
             HOST="$(uname -m)-apple-darwin"; SUFFIX=""
-            BODY_SOURCES=("$platform/posix/macos/macos_window.c" "$platform/posix/macos/macos_pad.c" "$platform/posix/macos/macos_audio.c")
+            BODY_SOURCES=("$platform/posix/macos/macos_window.c" "$platform/posix/macos/macos_pad.c" "$TOP/includes/reddo/audio/macos_audio.c")
             LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
                        -framework CoreServices -framework Security -framework IOKit -framework AudioToolbox -framework CoreAudio) ;;
         # the window of Linux speaks the X protocol through its own client, and links no library of X
@@ -40,7 +40,7 @@ reddo_target() {
                 HOST="$(uname -m)-alpine-linux-musl"
             fi
             BODY_SOURCES=("$platform/posix/linux/x11_window.c" "$platform/posix/linux/x11_wire.c" "$platform/posix/linux/x11_wire_requests.c"
-                          "$platform/posix/linux/linux_pad.c" "$platform/posix/linux/linux_audio.c")
+                          "$platform/posix/linux/linux_pad.c" "$TOP/includes/reddo/audio/linux_audio.c")
             LIBRARIES=(-nostdlib -static) ;;
     esac
     TARGET="${1:-$HOST}"

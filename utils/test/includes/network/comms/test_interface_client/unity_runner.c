@@ -138,23 +138,23 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/network/comms/test_interface_client/test_interface_client.c");
-  run_test(test_a_process_joins_by_its_key, "test_a_process_joins_by_its_key", 363);
-  run_test(test_a_process_listens_on_its_channels, "test_a_process_listens_on_its_channels", 370);
-  run_test(test_a_message_on_its_channel_reaches_it, "test_a_message_on_its_channel_reaches_it", 376);
-  run_test(test_a_message_is_received_with_its_speaker, "test_a_message_is_received_with_its_speaker", 382);
-  run_test(test_a_note_is_received_by_both_its_listeners, "test_a_note_is_received_by_both_its_listeners", 392);
-  run_test(test_a_part_may_not_send_where_its_key_does_not_permit, "test_a_part_may_not_send_where_its_key_does_not_permit", 401);
-  run_test(test_a_part_may_not_listen_where_its_key_does_not_permit, "test_a_part_may_not_listen_where_its_key_does_not_permit", 408);
-  run_test(test_a_key_of_another_process_is_refused, "test_a_key_of_another_process_is_refused", 415);
-  run_test(test_a_key_of_no_part_is_refused, "test_a_key_of_no_part_is_refused", 422);
-  run_test(test_a_key_of_the_containers_own_is_refused, "test_a_key_of_the_containers_own_is_refused", 429);
-  run_test(test_a_persistent_key_is_accepted_from_any_process, "test_a_persistent_key_is_accepted_from_any_process", 436);
-  run_test(test_a_persistent_key_sends_on_its_own_channel, "test_a_persistent_key_sends_on_its_own_channel", 444);
-  run_test(test_a_persistent_key_receives_its_answer, "test_a_persistent_key_receives_its_answer", 452);
-  run_test(test_a_persistent_key_is_refused_a_channel_it_does_not_name, "test_a_persistent_key_is_refused_a_channel_it_does_not_name", 460);
-  run_test(test_a_key_not_persistent_is_accepted_from_its_own_process_alone, "test_a_key_not_persistent_is_accepted_from_its_own_process_alone", 466);
-  run_test(test_a_key_of_a_process_is_accepted_from_every_process_under_it, "test_a_key_of_a_process_is_accepted_from_every_process_under_it", 472);
-  run_test(test_every_position_is_released_once_its_process_is_removed, "test_every_position_is_released_once_its_process_is_removed", 495);
+  run_test(test_a_process_joins_by_its_key, "test_a_process_joins_by_its_key", 367);
+  run_test(test_a_process_listens_on_its_channels, "test_a_process_listens_on_its_channels", 374);
+  run_test(test_a_message_on_its_channel_reaches_it, "test_a_message_on_its_channel_reaches_it", 380);
+  run_test(test_a_message_is_received_with_its_speaker, "test_a_message_is_received_with_its_speaker", 386);
+  run_test(test_a_note_is_received_by_both_its_listeners, "test_a_note_is_received_by_both_its_listeners", 396);
+  run_test(test_a_part_may_not_send_where_its_key_does_not_permit, "test_a_part_may_not_send_where_its_key_does_not_permit", 405);
+  run_test(test_a_part_may_not_listen_where_its_key_does_not_permit, "test_a_part_may_not_listen_where_its_key_does_not_permit", 412);
+  run_test(test_a_key_of_another_process_is_refused, "test_a_key_of_another_process_is_refused", 419);
+  run_test(test_a_key_of_no_part_is_refused, "test_a_key_of_no_part_is_refused", 426);
+  run_test(test_a_key_of_the_containers_own_is_refused, "test_a_key_of_the_containers_own_is_refused", 433);
+  run_test(test_a_persistent_key_is_accepted_from_any_process, "test_a_persistent_key_is_accepted_from_any_process", 440);
+  run_test(test_a_persistent_key_sends_on_its_own_channel, "test_a_persistent_key_sends_on_its_own_channel", 448);
+  run_test(test_a_persistent_key_receives_its_answer, "test_a_persistent_key_receives_its_answer", 456);
+  run_test(test_a_persistent_key_is_refused_a_channel_it_does_not_name, "test_a_persistent_key_is_refused_a_channel_it_does_not_name", 464);
+  run_test(test_a_key_not_persistent_is_accepted_from_its_own_process_alone, "test_a_key_not_persistent_is_accepted_from_its_own_process_alone", 470);
+  run_test(test_a_key_of_a_process_is_accepted_from_every_process_under_it, "test_a_key_of_a_process_is_accepted_from_every_process_under_it", 476);
+  run_test(test_every_position_is_released_once_its_process_is_removed, "test_every_position_is_released_once_its_process_is_removed", 499);
 
   return UNITY_END();
 }

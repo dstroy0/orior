@@ -183,7 +183,7 @@ DAEMON="$OUT/tessera_daemon$SUFFIX"
 rm -f "$DAEMON"
 # the seal's device objects link with the line's, and so they take its EXACT_TYPES_DEVICE_EXTRA, as tessera_build's do
 SEAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${GENCODE[@]}" "${FUNCTIONAL_INCLUDES[@]}")
-exact_types_split_built SEAL_WORDS "$ENGINE/../../../includes/codecs/obsignatio/obsignatio_hash.cu" "$ENGINE/../../../includes/codecs/obsignatio/obsignatio_seal.cu" || exit 1
+exact_types_split_built SEAL_WORDS "$ENGINE/../../../includes/codecs/obsignatio/obsignatio_hash.cu" "$ENGINE/../../../includes/compute/tessera/obsignatio_seal.cu" || exit 1
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 EXACT_TYPES_PROGRAM_FLAGS=()
 exact_types_split_link "$DAEMON" "${LINK_FLAGS[@]}" "${TESSERA_DAEMON_OBJECTS[@]}" "${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${DAEMON_LIBRARIES[@]}" "${EXACT_TYPES_LIBRARIES[@]}"

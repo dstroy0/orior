@@ -3,6 +3,7 @@
 // devcontainer_plan.c: a description's JSON read: its strings, members and lists, and its variables read in. Also the
 // plan's texts that the call stores it in
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/text/plain_json.h"
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/messages/messages.h"
@@ -34,7 +35,7 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     args->description->plain = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_devcontainer_owner);
     VerbaLinea plain = mmgr_line_over(args->description->plain, size + 1ULL);
     // the description's bytes read as the text they are
-    EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = (const char *)raw, .size = size,
+    EMBED_CALL(text_plain_json, TextPlainJsonCfg, .text = (const char *)raw, .size = size,
                .plain = &plain);
     g_platform_guard->buf_release((void *)(embed_word)raw, g_devcontainer_owner);
     const unsigned int counted = mmgr_line_ok(&plain) ? EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg,

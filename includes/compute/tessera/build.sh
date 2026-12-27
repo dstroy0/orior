@@ -70,7 +70,7 @@ else
         RUN_OBJECTS+=("$(compiled "$source")") || exit 1
     done
     SEAL=()
-    for seal in "$TOP/includes/codecs/obsignatio/obsignatio_hash.cu" "$SEAL_DIRECTORY/obsignatio_seal.cu"; do
+    for seal in "$TOP/includes/codecs/obsignatio/obsignatio_hash.cu" "$TOP/includes/compute/tessera/obsignatio_seal.cu"; do
         name="$(basename "$seal" .cu)"
         "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O2 "${INCLUDES[@]}" -c -x c++ "$seal" \
             -o "$OUT/$name.o" || exit 1

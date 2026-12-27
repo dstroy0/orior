@@ -234,7 +234,7 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         OBJECTS+=("$object")
     done
     SEAL_OBJECTS=()
-    for seal in "$TOP/../includes/codecs/obsignatio/obsignatio_hash.cu" "$OBSIGNATIO_CU/obsignatio_seal.cu"; do
+    for seal in "$TOP/../includes/codecs/obsignatio/obsignatio_hash.cu" "$TOP/../includes/compute/tessera/obsignatio_seal.cu"; do
         name="$(basename "$seal" .cu)"
         object="$OUT/${name}_tessera.$OBJECT"
         rm -f "$object"

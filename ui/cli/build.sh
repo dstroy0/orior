@@ -282,15 +282,15 @@ fi
 # device of the system, for the game of the preview
 if [[ "$WINDOW" = 1 ]]; then
     case "$TARGET" in
-        *windows*) BODY=("windows/windows_window.c" "windows/windows_pad.c" "windows/windows_audio.c")
+        *windows*) BODY=("windows/windows_window.c" "windows/windows_pad.c" "../reddo/audio/windows_audio.c")
                    GUI_LIBRARIES=(-lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid -Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
         # the window of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
-        *darwin*) BODY=("posix/macos/macos_window.c" "posix/macos/macos_pad.c" "posix/macos/macos_audio.c")
+        *darwin*) BODY=("posix/macos/macos_window.c" "posix/macos/macos_pad.c" "../reddo/audio/macos_audio.c")
                   GUI_LIBRARIES=(-lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
                                  -framework IOKit -framework AudioToolbox -framework CoreAudio) ;;
         # the window of Linux speaks the X protocol through its own client, and links no library of X
         *) BODY=("posix/linux/x11_window.c" "posix/linux/x11_wire.c" "posix/linux/x11_wire_requests.c" "posix/linux/linux_pad.c"
-                 "posix/linux/linux_audio.c")
+                 "../reddo/audio/linux_audio.c")
            GUI_LIBRARIES=() ;;
     esac
     GUI_SOURCES=()

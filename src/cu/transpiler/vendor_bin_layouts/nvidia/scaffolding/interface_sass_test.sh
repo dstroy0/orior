@@ -120,7 +120,7 @@ exact_types_device_program "$OUT/orior_cubin_run" "$NVIDIA/cubin_run.c" "$NVIDIA
     "$NVIDIA/tables/choices.c" "$NVIDIA/cubin_write.c" "$LAYOUTS/container_write.c" "$LAYOUTS/container_pattern.c" \
     "$LAYOUTS/container_layout.c" "$NVIDIA"/sass_assemble/*.c "$NVIDIA"/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" \
     "$TESSERA"/tessera_client_{socket,jobs}.c "$TESSERA"/tessera_{paths,frame,self}.c "${PLATFORM_TESSERA_LINK[@]}" \
-    "${PLATFORM_PROGRAMS[@]}" "$TOP"/includes/codecs/obsignatio/obsignatio_{hash,seal}.cu ||
+    "${PLATFORM_PROGRAMS[@]}" "$TOP/includes/codecs/obsignatio/obsignatio_hash.cu" "$TOP/includes/compute/tessera/obsignatio_seal.cu" ||
     { echo "  build failed: the carrier did not build"; exit 1; }
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -pthread \
     -I "$TOP/src/cu/engine" "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$OUT/orior_measuring_stick_query" \

@@ -5,6 +5,7 @@
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/develop/deploy/devcontainer.h"
+#include "../../../../includes/text/plain_json.h"
 #include "../../../../includes/program/command_line/commands.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -178,7 +179,7 @@ static unsigned int settings_sync_plain_read(const SettingsSyncCtx *args)
     unsigned long long text_more = args->text_more;
     char *const plain_text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_machine_owner);
     VerbaLinea plain = mmgr_line_over(plain_text, size + 1ULL);
-    EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = text, .size = size, .plain = &plain);
+    EMBED_CALL(text_plain_json, TextPlainJsonCfg, .text = text, .size = size, .plain = &plain);
     char why[NAME_MAX_LEN];
     VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
     unsigned int root = JSON_NONE;

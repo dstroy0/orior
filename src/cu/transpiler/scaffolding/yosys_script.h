@@ -7,7 +7,7 @@
 // ruleset decides which passes run. The caller does not. It writes no lane: the call program() is always empty, and the
 // call synthesis() writes the script
 
-#include "../transpiler/rmc/target.h"
+#include "../rmc/target.h"
 
 class YosysScript : public Target
 {

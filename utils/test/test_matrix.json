@@ -1393,9 +1393,9 @@
     },
     "record_vhdl": {
       "desc": "Each record program's lane as VHDL under GHDL, held to the host oracle; not run where GHDL is not on the path.",
-      "script": "src/cu/scaffolding/record_vhdl_test.sh",
+      "script": "src/cu/transpiler/scaffolding/record_vhdl_test.sh",
       "src": [
-        "+<cu/scaffolding/*>",
+        "+<cu/transpiler/scaffolding/*>",
         "+<../includes/base/exact_types/integers/*>",
         "+<../includes/codecs/crc/*>",
         "+<cu/transpiler/codegen/*>",
@@ -1727,9 +1727,9 @@
     },
     "vhdl_construction_set": {
       "desc": "The VHDL construction set measured.",
-      "script": "src/cu/scaffolding/vhdl_construction_set.sh",
+      "script": "src/cu/transpiler/scaffolding/vhdl_construction_set.sh",
       "src": [
-        "+<cu/scaffolding/*>",
+        "+<cu/transpiler/scaffolding/*>",
         "+<../includes/base/exact_types/integers/*>",
         "+<../includes/codecs/crc/*>",
         "+<cu/transpiler/codegen/*>",

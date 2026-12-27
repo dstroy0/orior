@@ -2,8 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/deploy/devcontainer_internal.h"
 #include "includes/text/text.h"
+#include "includes/text/plain_json.h"
+#include "ui/cli/src/deploy/devcontainer_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -89,7 +90,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/deploy/test_devcontainer/test_devcontainer.c");
-  run_test(test_the_container_is_named_for_the_tree, "test_the_container_is_named_for_the_tree", 66);
+  run_test(test_the_container_is_named_for_the_tree, "test_the_container_is_named_for_the_tree", 67);
   run_test(test_json_with_comments_and_trailing_commas_is_made_plain, "test_json_with_comments_and_trailing_commas_is_made_plain", 76);
 
   return UNITY_END();

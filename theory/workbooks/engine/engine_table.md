@@ -1438,7 +1438,7 @@ From the build plan ([build_plan.md](build_plan.md)):
           - The C source path is a ruleset too, and stage 2 brings the two paths under one core.
           - A ruleset maps each operation to a native form, or to a construction from more basic ones.
           - The carry is native in PTX (`add.cc`, `addc`), x86 (`adc`) and AArch64 (`adds`, `adcs`). On RISC-V, the ruleset builds it from `sltu`, the compare that stage 5 uses to the same end.
-          - The core moves to `src/cu/scaffolding/`, and each L to a data file. The `cycle/` files retain the runtime: launch, share, check, block and cache.
+          - The core moves to `src/cu/transpiler/scaffolding/`, and each L to a data file. The `cycle/` files retain the runtime: launch, share, check, block and cache.
           - Rule (i) becomes a route among n rulesets. Its first quantity is the frame against the stack limit.
           - The proof: the PTX ruleset writes PTX byte-identical to that of stage 1, and every program of the eleven record tests is a cache hit. The C ruleset passes the checked run.
         - **The ruleset file** (a plan, not built). The extension is `.krs`, for kolmogorov ruleset. A ruleset is plain ASCII, one entry a line.
@@ -1500,7 +1500,7 @@ From the build plan ([build_plan.md](build_plan.md)):
           - The `cycle/` runtime names the target through a `CycleTarget` from `cycle_target`: the hash of the operator block, the compute capability of the device, the version of NVRTC and the prelude.
           - It compiles, links, caches and launches what the emitter writes.
           - Every build of the engine compiles the emitter with it: `build_engine.sh`, `build_driver.sh`, `examples/qasm/build.sh`, `src/sims/run.sh` and the scripts of the twelve record and residual tests.
-          - **The move.** We cut the emitter from the record machine into `src/cu/scaffolding/`. The five calls that the record machine makes lost `static`.
+          - **The move.** We cut the emitter from the record machine into `src/cu/transpiler/scaffolding/`. The five calls that the record machine makes lost `static`.
             - The target goes in place of its own statics, with the ruleset folder and the include. Every file is ASCII.
           - **The proof** (Measured). The eleven record tests ran as tessera jobs with `CYCLE_RECORD_CHECK=1`:
             - once as PTX against a cache seeded from the PTX runs of stage 2, and once as C source against one seeded from its C run;
@@ -1650,13 +1650,13 @@ From the build plan ([build_plan.md](build_plan.md)):
           - The form limit records `8e0b1ff8af17a325`.
         - **VHDL, a target on the Pi** (built). The register lane is a base class, `CodeGenerator` (`code_generator.h`). `PtxTarget` (`ptx_target.h`) and `VhdlTarget` (`vhdl_target.h`) are languages over it.
           - The rulesets gain the bank `immediate`, and `vhdl.krs` is the VHDL ruleset (`vhdl_target.h`; GHDL analyzes and runs it).
-          - `record_vhdl_test.cpp` (`src/cu/scaffolding/`) holds its programs to the host.
+          - `record_vhdl_test.cpp` (`src/cu/transpiler/scaffolding/`) holds its programs to the host.
           - **Measured**: as PTX, 11 of 11, with 203 programs read from the cache and none written anew. With no flags set, 11 of 11.
           - The PTX test of the cell, 10 passed and 0 failed. The host test, 11 passed and 0 failed.
           - On the Pi under GHDL 5.0.1, bitwise, tables, members and form limit equal the host.
           - The test does not check 5 programs, since they call the operator block.
           - **The lane in clock states** (built). State forms cut the lane into clock states, and `vhdl.krs` writes a clocked entity.
-            - The tree holds the `scheduled()` and `program_schedule_model()` of `vhdl_target.h`, and `src/cu/scaffolding/vhdl_construction_set.cpp`.
+            - The tree holds the `scheduled()` and `program_schedule_model()` of `vhdl_target.h`, and `src/cu/transpiler/scaffolding/vhdl_construction_set.cpp`.
             - **Measured, on the Pi:** 12 passed and 0 failed. Every program equals the host, both cut only where it must be (4 states) and with every form alone (141 to 289 states).
             - `ghdl --synth` accepts it.
             - For form limit with every form alone over 256 words, Yosys gives 167,697 generic cells and a longest path of 38 cells.

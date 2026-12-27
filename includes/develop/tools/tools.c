@@ -182,7 +182,7 @@ static const char *const s_tessera_client[] = {"includes/compute/tessera/tessera
                                                EMBED_NULL};
 
 static const char *const s_tessera_seal[] = {"includes/codecs/obsignatio/obsignatio_hash.cu",
-                                             "includes/codecs/obsignatio/obsignatio_seal.cu", EMBED_NULL};
+                                             "includes/compute/tessera/obsignatio_seal.cu", EMBED_NULL};
 
 // The platform of the device and the job interface of tessera, which nvcc compiles in two passes. Then the defaults of
 // the settings of the device, a unit of C on the host alone (exact_types_device_line)

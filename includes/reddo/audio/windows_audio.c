@@ -10,12 +10,12 @@
 // the thread, and the game goes on with no sound
 #if defined(_WIN32)
 #define COBJMACROS
-#include "../../reddo/audio/audio_device.h"
+#include "audio_device.h"
 #include <audioclient.h>
 #include <mmdeviceapi.h>
 #include <windows.h>
 
-#include "platform_windows.h"
+#include "../../platform/windows/platform_windows.h"
 
 // The length of the buffer of the output, 20 ms in units of 100 ns. Then the longest wait for the event of the
 // output, after which the thread reads the word that stops it

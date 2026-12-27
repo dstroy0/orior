@@ -4,8 +4,8 @@
 // a copied program's mode lets its owner alone run it. A name reaches the PATH as a link in ~/.local/bin, or as an
 // alias in the reader's shell profiles
 #include "../../base/system_calls/query_calls.h"
-#include "../../develop/toolchains/toolchains_calls.h"
 #include "../../text/messages/messages.h"
+#include "../toolchains/toolchains_calls.h"
 #include "install_calls.h"
 
 #if !defined(_WIN32)

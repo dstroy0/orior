@@ -3,8 +3,8 @@
 // programs.c: the processes that a run starts, through the platform's programs. Each call here gives its arguments
 // to one platform call (platform.h), and so no call of this file holds a system's code. The folders of the PATH split
 // and join at the system's list separator
-#include "../../develop/container/container.h"
 #include "../../text/messages/messages.h"
+#include "../container/container.h"
 #include "../job_ring/job_ring.h"
 #include "command_line_base.h"
 

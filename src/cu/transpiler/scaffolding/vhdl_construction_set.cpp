@@ -11,9 +11,9 @@
 // alone holds: the opening and close of the lane, its states, its memory. That form costs what the schedule model of
 // the lane gives a form that it does not name. The program writes the set as a krep KCS file and reads it back whole.
 // It removes the file where the two differ.
-#include "../../../includes/base/error_frame/error_note.h"
-#include "../../../includes/file_defs/krep/krep.h"
-#include "../../../includes/platform/platform.h"
+#include "../../../../includes/base/error_frame/error_note.h"
+#include "../../../../includes/file_defs/krep/krep.h"
+#include "../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "crc.h"
 #include "memoria_operor/memoria_operor.h"

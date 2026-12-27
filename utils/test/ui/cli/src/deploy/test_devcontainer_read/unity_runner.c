@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/deploy/devcontainer_internal.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/deploy/devcontainer_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -41,14 +41,14 @@ library_sources_found() {
                   "$TOP/includes/window" "$TOP/includes/graphics/compositor" "$TOP/includes/graphics/vector" \
                   "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d" \
                   "$TOP/includes/base/system_calls" "$TOP/includes/base/job_ring" \
-                  "$TOP/includes/program/command_line" "$TOP/includes/develop/container" "$TOP/includes/develop/deploy" \
-                  "$TOP/includes/develop/executables" "$TOP/includes/program/install" "$TOP/includes/develop/jupyter" \
+                  "$TOP/includes/program/command_line" "$TOP/includes/develop/container" "$TOP/includes/base/container" "$TOP/includes/develop/rings" "$TOP/includes/develop/deploy" \
+                  "$TOP/includes/develop/executables" "$TOP/includes/develop/install" "$TOP/includes/develop/jupyter" \
                   "$TOP/includes/compute/learn" "$TOP/includes/develop/editor" "$TOP/includes/base/pool" \
                   "$TOP/includes/program/machine" "$TOP/includes/develop/runner" "$TOP/includes/develop/runs" \
                   "$TOP/includes/develop/sea" "$TOP/includes/develop/servers" "$TOP/includes/compute/tessera_service" \
                   "$TOP/includes/text" "$TOP/includes/network/tls" "$TOP/includes/network/comms" \
                   "$TOP/includes/develop/terminal" "$TOP/includes/develop/toolchains" "$TOP/includes/develop/tools" \
-                  -name '*.c' -not -path '*/regexp/platform/*' | sort)
+                  -name '*.c' -not -path '*/regexp/platform/*' -not -name '*_audio.c' | sort)
     # the calls into the system, from the folders of the platform. They are the files of each
     # system, but not those of the probe and the window, which other programs link. The client of X11, the
     # pads and the sound of each system are the window's alone

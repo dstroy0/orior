@@ -9,8 +9,8 @@
 // after the buffer ran out prepares the device again and goes on. An output that another program holds, as a sound
 // server can, refuses the open, and the game goes on with no sound
 #if defined(__linux__)
-#include "../../../reddo/audio/audio_device.h"
-#include "../posix_kernel.h"
+#include "../../platform/posix/posix_kernel.h"
+#include "audio_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The cards that the open tries, and the frames of one write, 10 ms. Then the longest buffer of the output, in

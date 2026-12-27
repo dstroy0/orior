@@ -5,8 +5,8 @@
 #include "../../base/callback_cfg/callback_cfg.h"
 #include "../../base/pool/pool.h"
 #include "../../base/system_calls/command_line_base_calls.h"
-#include "../../develop/deploy/devcontainer.h"
 #include "../../text/messages/messages.h"
+#include "../../text/plain_json.h"
 #include "../../text/text.h"
 #include "../command_line/commands.h"
 #include "settings_internal.h"
@@ -384,8 +384,7 @@ EMBED_INLINE int chain_step(const SettingsCtx *args)
     char *const plain_text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_settings_owner);
     VerbaLinea plain = mmgr_line_over(plain_text, size + 1ULL);
     // the file's bytes are its text
-    EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = (const char *)bytes, .size = size,
-               .plain = &plain);
+    EMBED_CALL(text_plain_json, TextPlainJsonCfg, .text = (const char *)bytes, .size = size, .plain = &plain);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_settings_owner);
     char why[PATH_MAX_LEN];
     VerbaLinea reason = {why, EMBED_SIZEOF(why), 0ULL};

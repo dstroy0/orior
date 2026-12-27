@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "includes/develop/install/install_internal.h"
 #include "includes/develop/toolchains/toolchains.h"
 #include "includes/develop/toolchains/toolchains_internal.h"
-#include "includes/program/install/install_internal.h"
 #include "includes/program/machine/state.h"
 #include "includes/text/messages/messages.h"
 
@@ -191,41 +191,41 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/machine/test_install/test_install.c");
-  run_test(test_the_options_read_each_flag_the_folder_and_the_host_of_the_checks, "test_the_options_read_each_flag_the_folder_and_the_host_of_the_checks", 351);
-  run_test(test_an_option_that_breaks_its_form_says_why, "test_an_option_that_breaks_its_form_says_why", 362);
-  run_test(test_a_name_that_another_folder_of_the_path_holds_collides, "test_a_name_that_another_folder_of_the_path_holds_collides", 380);
-  run_test(test_an_install_copies_the_programs_and_the_licenses_and_keeps_its_record, "test_an_install_copies_the_programs_and_the_licenses_and_keeps_its_record", 410);
-  run_test(test_an_install_with_no_license_beside_it_says_its_line_and_asks, "test_an_install_with_no_license_beside_it_says_its_line_and_asks", 423);
-  run_test(test_an_install_with_no_folder_of_its_own_ends_at_once, "test_an_install_with_no_folder_of_its_own_ends_at_once", 438);
-  run_test(test_an_install_with_no_folder_named_takes_the_default_or_says_there_is_none, "test_an_install_with_no_folder_named_takes_the_default_or_says_there_is_none", 446);
-  run_test(test_an_install_into_its_own_folder_copies_none, "test_an_install_into_its_own_folder_copies_none", 456);
-  run_test(test_an_install_whose_folder_cannot_be_made_says_so, "test_an_install_whose_folder_cannot_be_made_says_so", 464);
-  run_test(test_an_install_with_no_command_line_refuses_and_with_no_window_goes_on, "test_an_install_with_no_command_line_refuses_and_with_no_window_goes_on", 471);
-  run_test(test_an_install_whose_copy_fails_or_stays_unrunnable_says_so, "test_an_install_whose_copy_fails_or_stays_unrunnable_says_so", 481);
-  run_test(test_an_install_passes_over_licenses_that_it_cannot_copy, "test_an_install_passes_over_licenses_that_it_cannot_copy", 490);
-  run_test(test_an_install_leaves_each_name_that_another_program_takes, "test_an_install_leaves_each_name_that_another_program_takes", 496);
-  run_test(test_an_install_whose_folder_is_on_the_path_adds_it_no_more, "test_an_install_whose_folder_is_on_the_path_adds_it_no_more", 509);
-  run_test(test_an_install_whose_link_or_path_fails_says_why, "test_an_install_whose_link_or_path_fails_says_why", 519);
-  run_test(test_an_install_saves_the_host_of_the_checks, "test_an_install_saves_the_host_of_the_checks", 535);
-  run_test(test_an_install_with_no_orior_folder_says_so, "test_an_install_with_no_orior_folder_says_so", 548);
-  run_test(test_an_install_whose_record_cannot_be_written_says_so, "test_an_install_whose_record_cannot_be_written_says_so", 559);
-  run_test(test_an_install_with_no_cell_to_say_a_line_says_none, "test_an_install_with_no_cell_to_say_a_line_says_none", 565);
-  run_test(test_an_uninstall_undoes_each_line_of_its_record_and_removes_the_folder, "test_an_uninstall_undoes_each_line_of_its_record_and_removes_the_folder", 580);
-  run_test(test_an_uninstall_finds_its_record_in_the_default_folder, "test_an_uninstall_finds_its_record_in_the_default_folder", 597);
-  run_test(test_the_shared_parts_say_join_record_and_compare_for_each_system, "test_the_shared_parts_say_join_record_and_compare_for_each_system", 610);
-  run_test(test_an_uninstall_with_no_record_or_no_folder_in_it_says_so, "test_an_uninstall_with_no_record_or_no_folder_in_it_says_so", 632);
-  run_test(test_an_uninstall_leaves_the_folder_to_the_system_or_says_why_it_stays, "test_an_uninstall_leaves_the_folder_to_the_system_or_says_why_it_stays", 654);
-  run_test(test_an_uninstall_removes_the_reader_s_files_where_asked, "test_an_uninstall_removes_the_reader_s_files_where_asked", 667);
-  run_test(test_an_uninstall_keeps_the_reader_s_files_where_it_finds_none_or_the_reader_says_no, "test_an_uninstall_keeps_the_reader_s_files_where_it_finds_none_or_the_reader_says_no", 676);
-  run_test(test_an_uninstall_whose_files_stay_says_why, "test_an_uninstall_whose_files_stay_says_why", 689);
-  run_test(test_the_words_fill_the_options, "test_the_words_fill_the_options", 700);
-  run_test(test_the_checks_host_without_a_host_is_refused, "test_the_checks_host_without_a_host_is_refused", 716);
-  run_test(test_a_program_off_the_path_is_copied_and_has_no_word, "test_a_program_off_the_path_is_copied_and_has_no_word", 725);
-  run_test(test_a_word_not_taken_is_refused, "test_a_word_not_taken_is_refused", 739);
-  run_test(test_the_default_folder_is_under_the_readers_programs, "test_the_default_folder_is_under_the_readers_programs", 748);
-  run_test(test_no_base_gives_no_default_folder, "test_no_base_gives_no_default_folder", 760);
-  run_test(test_a_name_another_folder_answers_to_collides, "test_a_name_another_folder_answers_to_collides", 767);
-  run_test(test_the_own_and_install_folders_do_not_collide, "test_the_own_and_install_folders_do_not_collide", 789);
+  run_test(test_the_options_read_each_flag_the_folder_and_the_host_of_the_checks, "test_the_options_read_each_flag_the_folder_and_the_host_of_the_checks", 353);
+  run_test(test_an_option_that_breaks_its_form_says_why, "test_an_option_that_breaks_its_form_says_why", 364);
+  run_test(test_a_name_that_another_folder_of_the_path_holds_collides, "test_a_name_that_another_folder_of_the_path_holds_collides", 382);
+  run_test(test_an_install_copies_the_programs_and_the_licenses_and_keeps_its_record, "test_an_install_copies_the_programs_and_the_licenses_and_keeps_its_record", 415);
+  run_test(test_an_install_with_no_license_beside_it_says_its_line_and_asks, "test_an_install_with_no_license_beside_it_says_its_line_and_asks", 428);
+  run_test(test_an_install_with_no_folder_of_its_own_ends_at_once, "test_an_install_with_no_folder_of_its_own_ends_at_once", 443);
+  run_test(test_an_install_with_no_folder_named_takes_the_default_or_says_there_is_none, "test_an_install_with_no_folder_named_takes_the_default_or_says_there_is_none", 451);
+  run_test(test_an_install_into_its_own_folder_copies_none, "test_an_install_into_its_own_folder_copies_none", 461);
+  run_test(test_an_install_whose_folder_cannot_be_made_says_so, "test_an_install_whose_folder_cannot_be_made_says_so", 469);
+  run_test(test_an_install_with_no_command_line_refuses_and_with_no_window_goes_on, "test_an_install_with_no_command_line_refuses_and_with_no_window_goes_on", 476);
+  run_test(test_an_install_whose_copy_fails_or_stays_unrunnable_says_so, "test_an_install_whose_copy_fails_or_stays_unrunnable_says_so", 486);
+  run_test(test_an_install_passes_over_licenses_that_it_cannot_copy, "test_an_install_passes_over_licenses_that_it_cannot_copy", 495);
+  run_test(test_an_install_leaves_each_name_that_another_program_takes, "test_an_install_leaves_each_name_that_another_program_takes", 501);
+  run_test(test_an_install_whose_folder_is_on_the_path_adds_it_no_more, "test_an_install_whose_folder_is_on_the_path_adds_it_no_more", 514);
+  run_test(test_an_install_whose_link_or_path_fails_says_why, "test_an_install_whose_link_or_path_fails_says_why", 524);
+  run_test(test_an_install_saves_the_host_of_the_checks, "test_an_install_saves_the_host_of_the_checks", 540);
+  run_test(test_an_install_with_no_orior_folder_says_so, "test_an_install_with_no_orior_folder_says_so", 553);
+  run_test(test_an_install_whose_record_cannot_be_written_says_so, "test_an_install_whose_record_cannot_be_written_says_so", 564);
+  run_test(test_an_install_with_no_cell_to_say_a_line_says_none, "test_an_install_with_no_cell_to_say_a_line_says_none", 570);
+  run_test(test_an_uninstall_undoes_each_line_of_its_record_and_removes_the_folder, "test_an_uninstall_undoes_each_line_of_its_record_and_removes_the_folder", 585);
+  run_test(test_an_uninstall_finds_its_record_in_the_default_folder, "test_an_uninstall_finds_its_record_in_the_default_folder", 602);
+  run_test(test_the_shared_parts_say_join_record_and_compare_for_each_system, "test_the_shared_parts_say_join_record_and_compare_for_each_system", 615);
+  run_test(test_an_uninstall_with_no_record_or_no_folder_in_it_says_so, "test_an_uninstall_with_no_record_or_no_folder_in_it_says_so", 637);
+  run_test(test_an_uninstall_leaves_the_folder_to_the_system_or_says_why_it_stays, "test_an_uninstall_leaves_the_folder_to_the_system_or_says_why_it_stays", 659);
+  run_test(test_an_uninstall_removes_the_reader_s_files_where_asked, "test_an_uninstall_removes_the_reader_s_files_where_asked", 672);
+  run_test(test_an_uninstall_keeps_the_reader_s_files_where_it_finds_none_or_the_reader_says_no, "test_an_uninstall_keeps_the_reader_s_files_where_it_finds_none_or_the_reader_says_no", 681);
+  run_test(test_an_uninstall_whose_files_stay_says_why, "test_an_uninstall_whose_files_stay_says_why", 694);
+  run_test(test_the_words_fill_the_options, "test_the_words_fill_the_options", 705);
+  run_test(test_the_checks_host_without_a_host_is_refused, "test_the_checks_host_without_a_host_is_refused", 721);
+  run_test(test_a_program_off_the_path_is_copied_and_has_no_word, "test_a_program_off_the_path_is_copied_and_has_no_word", 730);
+  run_test(test_a_word_not_taken_is_refused, "test_a_word_not_taken_is_refused", 744);
+  run_test(test_the_default_folder_is_under_the_readers_programs, "test_the_default_folder_is_under_the_readers_programs", 753);
+  run_test(test_no_base_gives_no_default_folder, "test_no_base_gives_no_default_folder", 765);
+  run_test(test_a_name_another_folder_answers_to_collides, "test_a_name_another_folder_answers_to_collides", 772);
+  run_test(test_the_own_and_install_folders_do_not_collide, "test_the_own_and_install_folders_do_not_collide", 794);
 
   return UNITY_END();
 }

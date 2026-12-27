@@ -14,10 +14,10 @@
 #include "../../base/job_ring/job_ring.h"
 #include "../../base/pool/pool.h"
 #include "../../base/system_calls/command_line_base_calls.h"
-#include "../../develop/deploy/devcontainer.h"
 #include "../../formats/cfg_json/cfg_json.h"
 #include "../../text/json_tree/json_tree.h"
 #include "../../text/messages/messages.h"
+#include "../../text/plain_json.h"
 #include "../../text/text.h"
 #include "reader_menus.h"
 
@@ -3109,8 +3109,7 @@ int reader_menus_read(const ReaderMenusCfg *args)
     if (plain_text != EMBED_NULL)
     {
         // the file's bytes are its text
-        EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = (const char *)bytes, .size = size,
-                   .plain = &plain);
+        EMBED_CALL(text_plain_json, TextPlainJsonCfg, .text = (const char *)bytes, .size = size, .plain = &plain);
     }
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_command_line_owner);
     const unsigned long long plain_size = (plain_text != EMBED_NULL) ? mmgr_line_finish(&plain) : 0ULL;

@@ -8,9 +8,9 @@
 // settings of a folder of the case and the paths of its files stay the tree's own
 #include "includes/compute/tessera_service/tessera_service.h"
 #include "includes/develop/deploy/devcontainer.h"
+#include "includes/develop/install/install.h"
 #include "includes/develop/runner/runner.h"
 #include "includes/program/command_line/command_line_internal.h"
-#include "includes/program/install/install.h"
 #include "includes/program/machine/reach.h"
 #include "includes/program/machine/report.h"
 #include "includes/program/machine/state.h"

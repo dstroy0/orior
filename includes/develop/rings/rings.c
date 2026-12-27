@@ -4,20 +4,20 @@
 // its module's header gives, and each part is on the block's boundary
 #include "../../base/rings/rings.h"
 
-#include "../../develop/debug/dap_internal.h"
-#include "../../develop/debug/debug_pane_internal.h"
-#include "../../develop/editor/view.h"
-#include "../../develop/runner/job_runs_internal.h"
-#include "../../develop/servers/servers_internal.h"
-#include "../../develop/terminal/terminal_tabs.h"
 #include "../../network/comms/comms_internal.h"
 #include "../../network/comms/interface_internal.h"
 #include "../../network/comms/interface_serve.h"
+#include "../../program/command_line/notices_internal.h"
+#include "../../program/machine/reach.h"
+#include "../../program/machine/report.h"
 #include "../../window/window_calls.h"
 #include "../../window/window_thread/window_thread_calls.h"
-#include "../machine/reach.h"
-#include "../machine/report.h"
-#include "notices_internal.h"
+#include "../debug/dap_internal.h"
+#include "../debug/debug_pane_internal.h"
+#include "../editor/view.h"
+#include "../runner/job_runs_internal.h"
+#include "../servers/servers_internal.h"
+#include "../terminal/terminal_tabs.h"
 
 // each part's bytes, in the parts' order
 static const unsigned long long s_bytes[RINGS_COUNT] = {

@@ -27,7 +27,6 @@
 typedef struct DevcontainerErrMsgCfg DevcontainerErrMsgCfg;
 typedef struct DevcontainerPlanCfg DevcontainerPlanCfg;
 typedef struct DevcontainerRootCfg DevcontainerRootCfg;
-typedef struct DevcontainerTextCfg DevcontainerTextCfg;
 typedef struct DevcontainerPlanContainerCfg DevcontainerPlanContainerCfg;
 typedef struct DevcontainerPlanWordsCfg DevcontainerPlanWordsCfg;
 typedef struct DevcontainerPlanWordsImageCfg DevcontainerPlanWordsImageCfg;
@@ -103,9 +102,6 @@ typedef struct
     unsigned int on_starts;
 } Plan;
 
-// JSON with comments, and with a comma after the last item, as VS Code's files write it, made plain JSON into `plain`.
-// The code takes out each comment outside a string, and each comma before a closing bracket
-void deploy_plain_json(const DevcontainerTextCfg *args);
 // the tree's description of its dev container into `file`, sized for PATH_MAX_LEN: 1, or 0 where it has none
 int devcontainer_find(const DevcontainerCfg *args);
 // the container's name for the tree at `root` into `name`, sized for PATH_MAX_LEN: the tree's folder as docker
@@ -156,13 +152,6 @@ struct DevcontainerRootCfg
     VerbaLinea *err_msg;
 };
 
-struct DevcontainerTextCfg
-{
-    const char *text;
-    unsigned long long size;
-    VerbaLinea *plain;
-};
-
 struct DevcontainerPlanContainerCfg
 {
     const Plan *plan;
@@ -200,15 +189,6 @@ struct DevcontainerPlanAtCfg
 {
     const Plan *plan;
     unsigned int at;
-};
-
-typedef struct
-{
-    void (*plain_json)(const DevcontainerTextCfg *args);
-} DevcontainerTextNs;
-EMBED_TABLE_LAYOUT(DevcontainerTextNs, plain_json);
-EMBED_TABLE_STORAGE DevcontainerTextNs devcontainer_text EMBED_UNUSED = {
-    .plain_json = deploy_plain_json,
 };
 
 typedef struct

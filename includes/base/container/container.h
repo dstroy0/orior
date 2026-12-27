@@ -5,7 +5,7 @@
 // the system gives for the container itself (command_line_base.h, the platform files)
 #ifndef CONTAINER_H
 #define CONTAINER_H
-#include "../../base/system_calls/system_calls.h"
+#include "../system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct ContainerRootCfg ContainerRootCfg;

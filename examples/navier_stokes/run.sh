@@ -80,7 +80,7 @@ shared_objects_built C_WORDS "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFOR
     "$DAEMON_DIRECTORY"/tessera_client_{socket,jobs}.c "${PLATFORM_TESSERA_LINK[@]}" "$DAEMON_DIRECTORY"/tessera_{paths,frame,self}.c \
     "${PLATFORM_PROGRAMS[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
-UNITS=("$SRC/../includes/codecs/obsignatio/obsignatio_hash.cu" "$OBSIGNATIO_CU/obsignatio_seal.cu")
+UNITS=("$SRC/../includes/codecs/obsignatio/obsignatio_hash.cu" "$SRC/../includes/compute/tessera/obsignatio_seal.cu")
 for module in "${MODULES[@]}"; do
     UNITS+=("$ROOT/src/$module.cu")
 done

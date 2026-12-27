@@ -10,6 +10,7 @@
 // context with its args, a compose description brings up its service, and a description with nothing to build reports
 // so
 #include "includes/text/text.h"
+#include "includes/text/plain_json.h"
 #include "ui/cli/src/deploy/devcontainer_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -77,7 +78,7 @@ void test_json_with_comments_and_trailing_commas_is_made_plain(void)
     static const char s_text[] = "{\n  // the image\n  \"image\": \"a//b\", /* kept? no */\n  \"list\": [1, 2,],\n}\n";
     char buffer[256];
     VerbaLinea plain = {buffer, EMBED_SIZEOF(buffer), 0ULL};
-    EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = s_text, .size = EMBED_SIZEOF(s_text) - 1u,
+    EMBED_CALL(text_plain_json, TextPlainJsonCfg, .text = s_text, .size = EMBED_SIZEOF(s_text) - 1u,
                .plain = &plain);
     (void)mmgr_line_finish(&plain);
     CLI_TEST_ASSERT_CONTAINS("\"image\": \"a//b\"", buffer);

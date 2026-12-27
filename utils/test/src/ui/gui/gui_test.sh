@@ -29,12 +29,12 @@ CC="${CC:-clang}"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/includes/platform/windows/windows_window.c"
                           BODY_PADS="$TOP/includes/platform/windows/windows_pad.c"
-                          BODY_AUDIO="$TOP/includes/platform/windows/windows_audio.c"
+                          BODY_AUDIO="$TOP/includes/reddo/audio/windows_audio.c"
                           LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid) ;;
     # The body of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
     Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/includes/platform/posix/macos/macos_window.c"
             BODY_PADS="$TOP/includes/platform/posix/macos/macos_pad.c"
-            BODY_AUDIO="$TOP/includes/platform/posix/macos/macos_audio.c"
+            BODY_AUDIO="$TOP/includes/reddo/audio/macos_audio.c"
             LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
                        -framework CoreServices -framework Security -framework IOKit -framework AudioToolbox -framework CoreAudio) ;;
     # The body of Linux speaks the X protocol through its own client, x11_wire.c and x11_wire_requests.c, and links no
@@ -44,7 +44,7 @@ case "$(uname -s)" in
        BODY_CLIENT="$TOP/includes/platform/posix/linux/x11_wire.c"
        BODY_REQUESTS="$TOP/includes/platform/posix/linux/x11_wire_requests.c"
        BODY_PADS="$TOP/includes/platform/posix/linux/linux_pad.c"
-       BODY_AUDIO="$TOP/includes/platform/posix/linux/linux_audio.c"; LIBRARIES=(-nostdlib -static) ;;
+       BODY_AUDIO="$TOP/includes/reddo/audio/linux_audio.c"; LIBRARIES=(-nostdlib -static) ;;
 esac
 if [ "$(uname -s)" = "Linux" ] && ldd --version 2>&1 | grep -qi musl; then
     HOST="$(uname -m)-alpine-linux-musl"

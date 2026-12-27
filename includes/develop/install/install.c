@@ -4,11 +4,11 @@
 // accepted, and the programs and the license texts copied. Also each name put on the PATH where no other program has
 // it, the defaults written, and the record kept that the uninstall reads. Each system's part is in its platform file,
 // windows_install.c and posix_install.c
-#include "../../develop/toolchains/toolchains.h"
-#include "../../develop/toolchains/toolchains_internal.h"
+#include "../../program/machine/state.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
-#include "../machine/state.h"
+#include "../toolchains/toolchains.h"
+#include "../toolchains/toolchains_internal.h"
 #include "install_internal.h"
 
 // the max bytes of a license text displayed, of the record read, and of a text the install builds to say

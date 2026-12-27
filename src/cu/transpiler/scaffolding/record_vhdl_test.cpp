@@ -21,11 +21,11 @@
 // The test runs in three stages. First it writes each schedule of each program, a job, into a folder of its own under
 // the work folder. Then the platform's workers run GHDL and Yosys on every job at once, one worker for each processor.
 // Last, the test reads what each job gave, in the order of the programs, and makes its checks.
-#include "../../../includes/base/error_frame/error_note.h"
-#include "../../../includes/file_defs/krep/krep.h"
-#include "../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../includes/platform/platform.h"
-#include "../../../utils/test/src/cu/engine/analysis/cycle/record_image.h"
+#include "../../../../includes/base/error_frame/error_note.h"
+#include "../../../../includes/file_defs/krep/krep.h"
+#include "../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "../../../../includes/platform/platform.h"
+#include "../../../../utils/test/src/cu/engine/analysis/cycle/record_image.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "vhdl_target.h"

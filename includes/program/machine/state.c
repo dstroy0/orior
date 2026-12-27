@@ -3,7 +3,7 @@
 // state.c: where the call stores each of the window's entries, and every entry read back from orior's own folder
 #include "../../base/callback_cfg/callback_cfg.h"
 #include "../../base/pool/pool.h"
-#include "../../develop/deploy/devcontainer.h"
+#include "../../text/plain_json.h"
 #include "../../text/text.h"
 #include "../command_line/commands.h"
 #include "settings.h"
@@ -69,8 +69,7 @@ unsigned int state_map_read(const StateJsonCtx *args)
     {
         VerbaLinea plain = {plain_text, size + 1ULL, 0ULL};
         // the file's bytes are its text
-        EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = (const char *)bytes, .size = size,
-                   .plain = &plain);
+        EMBED_CALL(text_plain_json, TextPlainJsonCfg, .text = (const char *)bytes, .size = size, .plain = &plain);
         char why[NAME_MAX_LEN];
         VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
         root = mmgr_line_ok(&plain)

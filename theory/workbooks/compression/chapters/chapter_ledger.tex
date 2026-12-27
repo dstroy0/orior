@@ -3140,7 +3140,7 @@ After each move the recheck passed. The checks are ksg 2, ljpeg 67, dicom\_\allo
 
 \section{\texorpdfstring{The pyramid's rules become floors of the one tower (R8)}{The pyramid's rules become floors of the one tower (R8)}}
 
-The rules of an image pyramid lay in \texttt{codecs/\allowbreak{}pyramid}, a second level-from-level format beside the tower. They now lie in the tower as \texttt{includes/\allowbreak{}codecs/\allowbreak{}tower/\allowbreak{}tower\_\allowbreak{}level.\allowbreak{}h}, and the tree has no \texttt{codecs/\allowbreak{}pyramid} now. The rule numbers in a crystal's basis word stay as they were. \texttt{tower\_\allowbreak{}level\_\allowbreak{}made} gives a rule's level from the level above at every size, as \texttt{pyramid\_\allowbreak{}level\_\allowbreak{}made} did, from the same tap functions.
+The rules of an image pyramid lay in \texttt{codecs/\allowbreak{}pyramid}, a second level-from-level format beside the tower. They now lie in the tower as \texttt{includes/\allowbreak{}file\_\allowbreak{}defs/\allowbreak{}kcr/\allowbreak{}tower\_\allowbreak{}level.\allowbreak{}h}, and the tree has no \texttt{codecs/\allowbreak{}pyramid} now. The rule numbers in a crystal's basis word stay as they were. \texttt{tower\_\allowbreak{}level\_\allowbreak{}made} gives a rule's level from the level above at every size, as \texttt{pyramid\_\allowbreak{}level\_\allowbreak{}made} did, from the same tap functions.
 
 A floor of the tower can also carry a rule's level as its low band. The low of a pixel is its first tap on both axes, and every other sample is a high. A high takes away the low of the pixel that owns it. The low then adds the rule's sum of its taps' differences, rounded half up. The low's own weight in that sum is the whole only where every tap of weight belongs to that pixel alone. Only there does the low hold the rule's level, with a coefficient of 1, and only there does the floor invert.
 
@@ -3204,7 +3204,7 @@ The user directed that arto stand alone, with no file of the engine in its build
 
 {\small
 \setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.5178\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4822\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.5175\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4825\linewidth-2\tabcolsep\relax}}
 \toprule
 moved & to \\
 \midrule
@@ -3213,7 +3213,7 @@ moved & to \\
 the records and calls of the bridges in \texttt{engine.\allowbreak{}h} & \texttt{includes/\allowbreak{}compute/\allowbreak{}entry/\allowbreak{}entry.\allowbreak{}h} \\
 \texttt{compression\_\allowbreak{}floors.\allowbreak{}\{cu,h\}} & \texttt{includes/\allowbreak{}codecs/\allowbreak{}kcr} \\
 \texttt{obsignatio\_\allowbreak{}hash.\allowbreak{}cu} & \texttt{includes/\allowbreak{}codecs/\allowbreak{}obsignatio} \\
-\texttt{Tower\allowbreak{}Edge} & \texttt{includes/\allowbreak{}codecs/\allowbreak{}tower/\allowbreak{}tower\_\allowbreak{}format.\allowbreak{}h} \\
+\texttt{Tower\allowbreak{}Edge} & \texttt{includes/\allowbreak{}file\_\allowbreak{}defs/\allowbreak{}kcr/\allowbreak{}tower\_\allowbreak{}format.\allowbreak{}h} \\
 the requests of the tower's device jobs & \texttt{includes/\allowbreak{}codecs/\allowbreak{}tower/\allowbreak{}tower\_\allowbreak{}device.\allowbreak{}h} \\
 \texttt{ENGINE\_\allowbreak{}ERROR} & \texttt{includes/\allowbreak{}base/\allowbreak{}error\_\allowbreak{}frame/\allowbreak{}error\_\allowbreak{}frame.\allowbreak{}h} \\
 \bottomrule

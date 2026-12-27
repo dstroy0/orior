@@ -46,7 +46,7 @@ extern "C"
 }
 
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../scaffolding/c_target.h"
+#include "../../../scaffolding/c_target.h"
 #include "machine_ir_types.h"
 #include "target.h"
 

@@ -112,15 +112,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/network/comms/test_comms/test_comms.c");
-  run_test(test_a_key_is_64_hex_digits_and_no_two_are_alike, "test_a_key_is_64_hex_digits_and_no_two_are_alike", 194);
-  run_test(test_a_key_names_its_part, "test_a_key_names_its_part", 201);
-  run_test(test_a_part_starts_another_with_channels_of_its_own, "test_a_part_starts_another_with_channels_of_its_own", 209);
-  run_test(test_a_part_may_not_grant_a_channel_it_does_not_have, "test_a_part_may_not_grant_a_channel_it_does_not_have", 216);
-  run_test(test_a_part_may_not_grant_every_channel, "test_a_part_may_not_grant_every_channel", 223);
-  run_test(test_a_part_that_leaves_receives_nothing_more, "test_a_part_that_leaves_receives_nothing_more", 229);
-  run_test(test_a_key_of_a_part_that_left_opens_nothing, "test_a_key_of_a_part_that_left_opens_nothing", 236);
-  run_test(test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor, "test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor", 242);
-  run_test(test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read, "test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read", 256);
+  run_test(test_a_key_is_64_hex_digits_and_no_two_are_alike, "test_a_key_is_64_hex_digits_and_no_two_are_alike", 195);
+  run_test(test_a_key_names_its_part, "test_a_key_names_its_part", 202);
+  run_test(test_a_part_starts_another_with_channels_of_its_own, "test_a_part_starts_another_with_channels_of_its_own", 210);
+  run_test(test_a_part_may_not_grant_a_channel_it_does_not_have, "test_a_part_may_not_grant_a_channel_it_does_not_have", 217);
+  run_test(test_a_part_may_not_grant_every_channel, "test_a_part_may_not_grant_every_channel", 224);
+  run_test(test_a_part_that_leaves_receives_nothing_more, "test_a_part_that_leaves_receives_nothing_more", 230);
+  run_test(test_a_key_of_a_part_that_left_opens_nothing, "test_a_key_of_a_part_that_left_opens_nothing", 237);
+  run_test(test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor, "test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor", 243);
+  run_test(test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read, "test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read", 257);
 
   return UNITY_END();
 }

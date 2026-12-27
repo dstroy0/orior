@@ -5,9 +5,9 @@
 #include "net.h"
 #include "../../base/job_ring/job_ring.h"
 #include "../../base/pool/pool.h"
-#include "../../develop/deploy/devcontainer.h"
 #include "../../text/json_tree/json_tree.h"
 #include "../../text/messages/messages.h"
+#include "../../text/plain_json.h"
 #include "../../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -78,8 +78,7 @@ static int settings_off(void)
     // a text made plain is never longer than the text, as it only leaves comments and commas out
     char *const plain_text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_machine_owner);
     VerbaLinea plain = mmgr_line_over(plain_text, size + 1ULL);
-    EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = (const char *)bytes, .size = size,
-               .plain = &plain);
+    EMBED_CALL(text_plain_json, TextPlainJsonCfg, .text = (const char *)bytes, .size = size, .plain = &plain);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_machine_owner);
     unsigned int count = 0u;
     CfgJsonToken *const tokens = (plain_text != EMBED_NULL) ? EMBED_CALL(net_tokens, NetCtx, .text = plain_text,

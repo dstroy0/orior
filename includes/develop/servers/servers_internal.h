@@ -7,6 +7,7 @@
 #ifndef SERVERS_INTERNAL_H
 #define SERVERS_INTERNAL_H
 #include "../../base/callback_cfg/callback_cfg.h"
+#include "../../base/container/container.h"
 #include "../../base/pool/pool.h"
 #include "../../base/system_calls/command_line_base.h"
 #include "../../program/plugins/plugins.h"
@@ -14,7 +15,6 @@
 #include "../../text/keyed.h"
 #include "../../text/text.h"
 #include "../code/symbols.h"
-#include "../container/container.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
 #include "lsp.h"

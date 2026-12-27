@@ -7,6 +7,7 @@
 // O_CLOEXEC and readlink are POSIX, outside strict C11
 #endif
 #include "../../base/callback_cfg/callback_cfg.h"
+#include "../../base/container/container.h"
 #include "../../base/pool/pool.h"
 #include "../../base/system_calls/query_calls.h"
 #include "../../base/system_calls/system_calls.h"
@@ -16,7 +17,6 @@
 #include "../../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "container.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(__linux__)
