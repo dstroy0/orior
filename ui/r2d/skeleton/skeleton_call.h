@@ -223,9 +223,6 @@ int skeleton_call_sheet_held_called(const SkeletonCallCfg *args);
 // The statements of the press, for the skin of the read. A read with none takes the active skin of `skeleton`
 void skeleton_call_link_put(const SkeletonCallCfg *args);
 void skeleton_call_link_put_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
-// the links of a skin read from the text `args`
-void skeleton_call_link_text_read(const SkeletonCallCfg *args);
-void skeleton_call_link_text_read_used(const EachTextLengthCfg *args);
 // The skins that name the record of the press, read from the text of the view
 void skeleton_call_link_skins_read(const SkeletonCallCfg *args);
 void skeleton_call_link_skins_read_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);

@@ -175,30 +175,6 @@ void skeleton_call_link_put_used(const void *call, const Reddo2dSkeleton *skelet
     skeleton_call_link_put(&own);
 }
 
-void skeleton_call_link_text_read(const SkeletonCallCfg *args)
-{
-    R2dSkeletonSkinLink *const read = (R2dSkeletonSkinLink *)args->args->context;
-    // a text of a view is under REDDO2D_FILE_BYTES and fits an unsigned int
-    read->text = args->args->text;
-    read->length = (unsigned int)args->args->length;
-    skeleton_text_read(&(SkeletonTextCfg){
-        .key = args->state->editor->key,
-        .text = args->args->text,
-        .length = args->args->length,
-        .use = skeleton_text_use,
-        .context = &(SkeletonTextUse){skeleton_call_link_put_used, &(SkeletonCallCfg){.state = args->state}, read}});
-}
-
-void skeleton_call_link_text_read_used(const EachTextLengthCfg *args)
-{
-    const SkeletonTextUse *const held = (const SkeletonTextUse *)args->context;
-    EachTextLengthCfg text = *args;
-    text.context = held->context;
-    SkeletonCallCfg own = *(const SkeletonCallCfg *)held->call;
-    own.args = &text;
-    skeleton_call_link_text_read(&own);
-}
-
 void skeleton_call_link_skins_read(const SkeletonCallCfg *args)
 {
     const int bone = args->state->picked->link_kind == REDDO2D_TREE_BONE;

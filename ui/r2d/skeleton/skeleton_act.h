@@ -136,8 +136,8 @@ void skeleton_act_keys_under_chosen(const SkeletonActCfg *args);
 // The key whose statement is at `line` chosen. Without `adds`, a key outside the selection becomes the whole selection.
 // With `adds`, the key joins the selection, or leaves it where the selection holds it
 void skeleton_act_line_chosen(const SkeletonActCfg *args);
-// The statements of `read` put into the text of the view `key`. The first write is the state `first` of a step of undo,
-// and the others join it. 1, or 0 where the text does not change
+// The statements of the press `read_skin_link` put into the text of the view `key`, as the state `first` of a step of
+// undo. 1, or 0 where the text does not change
 int skeleton_act_link_lines_written(const SkeletonActCfg *args);
 // The picked record put into the active skin, or out of the skin of its row, in the text of the view `key`. The
 // writes are one step of undo. A pick by the skin icon takes it out of each opened skin. 1, or 0 where the text does

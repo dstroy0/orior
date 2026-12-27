@@ -3,64 +3,68 @@
 // skeleton_skin_link.c: the statements that Add to Skin and Remove write
 #include "skeleton_skin_link.h"
 
+#include "../../../includes/platform/platform.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
+#include "../../../includes/reddo/reddo2d/statement.h"
 #include "../../../includes/reddo/reddo2d/tree.h"
-#include "../../../includes/text/text.h"
-
-#include "verba_scribo/verba_linea.h"
 
 // the lists of a skin for each kind of a constraint, in the order of REDDO2D_CONSTRAINT_*
 static const char *const s_link_keys[] = {"ik", "transform", "path", "physics"};
 _Static_assert((sizeof(s_link_keys) / sizeof(s_link_keys[0])) == (REDDO2D_CONSTRAINT_PHYSICS + 1u),
                "s_link_keys must hold a list for each kind of a constraint");
 
-// The text of the line `line` from 0 of the read into `from` and its length into `length`. 1, or 0 where the text has
-// no such line
-static int link_line_found(const R2dSkeletonSkinLink *read, unsigned long long line, const char **from,
-                           unsigned int *length)
+// The new statements of a press: the run that they go to, their text, and a piece for each of them with their count.
+// Last is the line of the last one, 0 for none
+typedef struct
 {
-    const char *const end = read->text + read->length;
-    const char *const at =
-        EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = read->text, .end = end, .lines = line);
-    if (at == NULL)
+    R2dSkeletonRun *run;
+    PlatformText text;
+    Reddo2dSkeletonPiece pieces[R2D_SKELETON_SKIN_LINK_LINES];
+    unsigned int count;
+    unsigned int line;
+} LinkLines;
+
+// The statement at the line `line` written by `edit` with `key_word` and `value_word` after the others. 1, or 0 where
+// it does not change
+static int link_line_put(LinkLines *lines, unsigned int line, int (*edit)(const Reddo2dEditCfg *args),
+                         const char *key_word, const char *value_word)
+{
+    unsigned long long length = 0ULL;
+    char *const from = (lines->count < R2D_SKELETON_SKIN_LINK_LINES)
+                           ? EMBED_CALL(r2d_skeleton_run.taken, R2dSkeletonRunCfg, .run = lines->run, .line = line,
+                                        .last = line, .length_out = &length)
+                           : NULL;
+    if (from == NULL)
     {
         return 0;
     }
-    *from = at;
+    const unsigned long long begun = platform_text_size(&lines->text);
     // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
-    *length =
-        (unsigned int)(EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = at, .end = end) - at);
+    const int put = EMBED_CALL(edit, Reddo2dEditCfg, .text = from, .length = (unsigned int)length, .key_word = key_word,
+                               .value_word = value_word, .out = &lines->text.line);
+    g_platform_guard->buf_release(from, lines->run->owner);
+    if (!put)
+    {
+        platform_text_cut(&lines->text, begun);
+        return 0;
+    }
+    mmgr_line_ch(&lines->text.line, '\n');
+    lines->pieces[lines->count] = (Reddo2dSkeletonPiece){.line = line,
+                                                         .out = 1u,
+                                                         // a text under REDDO2D_FILE_BYTES fits a size_t
+                                                         .from = (size_t)begun,
+                                                         .bytes = (size_t)(platform_text_size(&lines->text) - begun)};
+    lines->count += 1u;
+    lines->line = line;
     return 1;
 }
 
-// The statement at the line `line` from 1, written by `edit` with `key_word` and `value_word` into the next part of
-// the cell. The next statement of the read keeps it. 1, or 0 where it does not change
-static int link_line_put(R2dSkeletonSkinLink *read, unsigned int line, int (*edit)(const Reddo2dEditCfg *args),
-                         const char *key_word, const char *value_word)
+static int link_order(const void *left, const void *right)
 {
-    const char *from = NULL;
-    unsigned int length = 0u;
-    if ((line == 0u) || (read->count >= read->room) ||
-        !link_line_found(read, (unsigned long long)line - 1ULL, &from, &length))
-    {
-        return 0;
-    }
-    char *const put = read->cell + ((size_t)read->count * R2D_SKELETON_SKIN_LINK_BYTES);
-    VerbaLinea out = mmgr_line_over(put, R2D_SKELETON_SKIN_LINK_BYTES);
-    if (!EMBED_CALL(edit, Reddo2dEditCfg, .text = from, .length = length, .key_word = key_word,
-                    .value_word = value_word, .out = &out))
-    {
-        return 0;
-    }
-    read->lines[read->count] = (R2dSkeletonSkinLinkLine){
-        .line = (unsigned long long)line - 1ULL,
-        .put = put,
-        .length = out.at,
-        .units = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = from, .size = length),
-        .written = 1};
-    read->count += 1u;
-    return 1;
+    const unsigned int one = ((const Reddo2dSkeletonPiece *)left)->line;
+    const unsigned int other = ((const Reddo2dSkeletonPiece *)right)->line;
+    return (int)(one > other) - (int)(one < other);
 }
 
 void r2d_skeleton_skin_link_made(const Reddo2dSkeleton *skeleton, void *context)
@@ -84,12 +88,14 @@ void r2d_skeleton_skin_link_made(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned long long active = (skin != REDDO2D_NONE) ? (1ULL << (skin & 63u)) : 0ULL;
     // an add writes the active skin where it does not name the record, and a removal each skin that names it
     const unsigned long long writes = read->adds ? (active & ~skins) : (read->removes & skins);
+    LinkLines lines = {.run = &read->run, .count = 0u, .line = 0u};
+    platform_text_begun(&lines.text, REDDO2D_FILE_BYTES, platform_owner_place(read->run.owner), PLATFORM_TIER_MOVABLE);
     int written = 0;
     for (unsigned int at = 0u; at < skeleton->count.skins; at += 1u)
     {
         const int writes_skin = ((writes >> (at & 63u)) & 1ULL) != 0ULL;
         written = (writes_skin &&
-                   link_line_put(read, skeleton->skins[at].line,
+                   link_line_put(&lines, skeleton->skins[at].line,
                                  read->adds ? reddo2d_edit.skin_linked : reddo2d_edit.skin_unlinked, list, chain)) ||
                   written;
     }
@@ -97,17 +103,19 @@ void r2d_skeleton_skin_link_made(const Reddo2dSkeleton *skeleton, void *context)
     const int keys = read->adds ? !skinned : (skinned && ((skins & ~writes) == 0ULL));
     if (written && keys)
     {
-        (void)link_line_put(read, line, reddo2d_edit.keyed, "skin", read->adds ? "true" : NULL);
+        (void)link_line_put(&lines, line, reddo2d_edit.keyed, "skin", read->adds ? "true" : NULL);
     }
-}
-
-unsigned int r2d_skeleton_skin_link_room(const R2dSkeletonSkinLink *read)
-{
-    unsigned int count = 0u;
-    // each step takes the lowest bit out
-    for (unsigned long long rest = read->removes; rest != 0ULL; rest &= rest - 1ULL)
+    // the record can stand before the skins or after them, and the pieces go in the order of the text
+    int made = written && (statement_sorted(lines.pieces, lines.count, sizeof(Reddo2dSkeletonPiece), link_order,
+                                            read->run.owner) == 0u);
+    PlatformArray *const pieces =
+        EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run, .way = REDDO2D_PIECES_COME);
+    for (unsigned int at = 0u; made && (at < lines.count); at += 1u)
     {
-        count += 1u;
+        made = platform_array_appended(pieces, &lines.pieces[at]);
     }
-    return (read->adds ? 1u : count) + 1u;
+    made = made && (mmgr_line_ok(&lines.text.line) != EMBED_FALSE);
+    made = EMBED_CALL(r2d_skeleton_run.filled, R2dSkeletonRunCfg, .run = &read->run, .text_out = &lines.text,
+                      .made = made);
+    read->run.line = made ? lines.line : 0u;
 }

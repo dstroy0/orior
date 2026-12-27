@@ -50,36 +50,22 @@ void skeleton_act_tree_edit_shown(const SkeletonActCfg *args)
 
 int skeleton_act_link_lines_written(const SkeletonActCfg *args)
 {
-    // the cell holds a statement for each skin that the press writes, and one for the record
-    args->read_skin_link->room = r2d_skeleton_skin_link_room(args->read_skin_link);
-    args->read_skin_link->cell = g_platform_guard->temporary_buf_alloc(
-        (size_t)args->read_skin_link->room * R2D_SKELETON_SKIN_LINK_BYTES, g_skeleton_owner);
-    if (args->read_skin_link->cell == NULL)
+    R2dSkeletonRun *const run = &args->read_skin_link->run;
+    run->drag = args->first;
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->key,
+                                          .use = skeleton_text_use,
+                                          .context = &(SkeletonTextUse){skeleton_call_link_put_used,
+                                                                        &(SkeletonCallCfg){.state = args->state},
+                                                                        args->read_skin_link},
+                                          .run = run,
+                                          .lined = 1});
+    const unsigned int line =
+        skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = run});
+    if (line != 0u)
     {
-        return 0;
+        skeleton_work_cursor_placed(&(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = line});
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key,
-                     .each = skeleton_call_link_text_read_used,
-                     .context = &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = args->state},
-                                                   .context = args->read_skin_link});
-    unsigned int drag = args->first;
-    int written = 0;
-    for (unsigned int at = 0u; at < args->read_skin_link->count; at += 1u)
-    {
-        const R2dSkeletonSkinLinkLine *const one = &args->read_skin_link->lines[at];
-        const ViewInput replaced = {.type = VIEW_REPLACE,
-                                    .text = one->put,
-                                    .length = one->length,
-                                    .from = {one->line, 0ULL},
-                                    .to = {one->line, one->units},
-                                    .drag = drag};
-        const int taken = skeleton_text_replaced(args->key, &replaced);
-        written = written || taken;
-        // the first write begins the step of undo, and the next joins it
-        drag = taken ? VIEW_DRAG_MOVED : drag;
-    }
-    g_platform_guard->buf_release(args->read_skin_link->cell, g_skeleton_owner);
-    return written;
+    return line != 0u;
 }
 
 int skeleton_act_link_written(const SkeletonActCfg *args)
