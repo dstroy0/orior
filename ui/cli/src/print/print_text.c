@@ -9,6 +9,12 @@
 #include "ipp.h"
 #include "print.h"
 
+// The most bytes that one line of the text takes in the JSON and in the PDF, apart from its own characters. The PDF
+// writes its number and its text, each with a face, a place and a color. A line pays a share of the marks of its page
+// too
+#define PRINT_LINE_JSON 96ULL
+#define PRINT_LINE_PDF 192ULL
+
 typedef struct
 {
     const CliPrintTextOutCfg *print;
@@ -114,12 +120,28 @@ static void print_laid_job(void *context)
     cli_print_release();
 }
 
+// the lines of the `size` bytes of `text`, one more than its line ends
+static unsigned long long print_lines(const char *text, unsigned long long size)
+{
+    unsigned long long lines = 1ULL;
+    const char *end = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = size, .byte = '\n'});
+    while (end != NULL)
+    {
+        lines += 1ULL;
+        // a line end that chr finds lies inside the text
+        const unsigned long long at = (unsigned long long)(end - text) + 1ULL;
+        end = (at < size) ? cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = size - at, .byte = '\n'}) : NULL;
+    }
+    return lines;
+}
+
 int cli_print_document(const CliPrintTextOutCfg *args)
 {
-    // The JSON and the PDF, each in a cell of the temporary tier for this call alone. A quote can make a byte six, and
-    // each line takes its own marks. A page of the PDF takes its text and its marks
-    const unsigned long long json_bytes = (args->size * 6ULL) + ((args->size / 8ULL) * 64ULL) + 65536ULL;
-    const unsigned long long pdf_bytes = (args->size * 8ULL) + (1ULL << 20u);
+    // The JSON and the PDF, each in a cell of the temporary tier for this call alone. A quote can make a byte six. A
+    // tab becomes spaces in the PDF, and a long line goes on in more rows, each with its marks
+    const unsigned long long lines = print_lines(args->text, args->size);
+    const unsigned long long json_bytes = (args->size * 6ULL) + (lines * PRINT_LINE_JSON) + 65536ULL;
+    const unsigned long long pdf_bytes = (args->size * 8ULL) + (lines * PRINT_LINE_PDF) + (1ULL << 20u);
     char *const json_text = g_platform_guard->temporary_buf_alloc(json_bytes, g_print_owner);
     char *const pdf = (json_text != NULL) ? g_platform_guard->temporary_buf_alloc(pdf_bytes, g_print_owner) : NULL;
     if (pdf == NULL)

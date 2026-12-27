@@ -8,6 +8,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_text_prints_as_a_pdf_file_of_one_page(void);
+extern void test_a_text_of_many_short_lines_prints_whole(void);
 
 
 /*=======Mock Management=====*/
@@ -79,6 +80,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_text_prints_as_a_pdf_file_of_one_page");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_of_many_short_lines_prints_whole");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -86,6 +89,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/ui/cli/src/print/test_print_text/test_print_text.c");
   run_test(test_a_text_prints_as_a_pdf_file_of_one_page, "test_a_text_prints_as_a_pdf_file_of_one_page", 30);
+  run_test(test_a_text_of_many_short_lines_prints_whole, "test_a_text_of_many_short_lines_prints_whole", 77);
 
   return UNITY_END();
 }

@@ -48,3 +48,38 @@ void test_a_text_prints_as_a_pdf_file_of_one_page(void)
     TEST_ASSERT_EQUAL_MEMORY("%PDF", bytes, 4u);
     g_platform_guard->buf_release(bytes, g_print_owner);
 }
+
+// `lines` lines of the text `line` printed: the pages, 0 where the print failed
+static unsigned long long pages_of(const char *line, unsigned long long lines)
+{
+    const unsigned long long length = CLI_UNITY_LENGTH(line);
+    char *const text = g_platform_guard->temporary_buf_alloc((length * lines) + 1ULL, g_print_owner);
+    TEST_ASSERT_NOT_NULL(text);
+    for (unsigned long long at = 0ULL; at < lines; at += 1ULL)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = text + (at * length), .src = line, .bytes = (embed_word)length});
+    }
+    text[length * lines] = '\0';
+    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    unsigned long long pages = 0ULL;
+    const int printed = cli_print_document(&(CliPrintTextOutCfg){.title = "main.c",
+                                                                 .text = text,
+                                                                 .size = length * lines,
+                                                                 .path = s_pdf,
+                                                                 .pages_out = &pages,
+                                                                 .err_msg = &err_msg});
+    (void)mmgr_line_finish(&err_msg);
+    g_platform_guard->buf_release(text, g_print_owner);
+    return printed ? pages : 0ULL;
+}
+
+// each line costs bytes in the PDF, a short one as many as a long one
+void test_a_text_of_many_short_lines_prints_whole(void)
+{
+    const unsigned long long one = pages_of("}\n", 1ULL);
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE(1ULL, one, s_why);
+    const unsigned long long braces = pages_of("}\n", 20000ULL);
+    TEST_ASSERT_TRUE_MESSAGE(braces > 200ULL, s_why);
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE(braces, pages_of("\n", 20000ULL), s_why);
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE(braces, pages_of("\t(\\)\n", 20000ULL), s_why);
+}
