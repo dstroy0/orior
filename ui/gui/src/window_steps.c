@@ -16,6 +16,8 @@
 #include "window_view_inputs.h"
 #include "wordmark.h"
 
+#include "../../cli/src/print/print_form.h"
+
 void window_comments_step(const GuiWindowCtx *args)
 {
     char why[ERR_MSG_MAX_LEN];
@@ -313,6 +315,8 @@ void window_reports_step(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window_read = window);
     }
+    // the prints that ended, each with its notice
+    cli_print_form_step();
     // the Comms pane listed again as the comms layer moves while in sight, and a send's answer taken in
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
                .on = EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = command_line_root(), .now_ms = now_ms,

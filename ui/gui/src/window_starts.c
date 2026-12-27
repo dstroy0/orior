@@ -10,6 +10,8 @@
 #include "window_starts.h"
 #include "wordmark.h"
 
+#include "../../cli/src/print/print_form.h"
+
 // What the name does in this session: it is on the first start in it, and goes home on any start after. The session on
 // disk is `seconds logon`, and the boot time reads a few seconds either way from one start to the next
 void window_wordmark_read(const GuiWindowCtx *args)
@@ -95,6 +97,7 @@ void window_modules_begin(const WindowModulesCfg *args)
     EMBED_CALL(cli_containers_pane.begin, CliContainersPaneCfg, .woken = args->woken);
     EMBED_CALL(comms_pane.begin, CommsPaneCfg, .woken = args->woken);
     EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = args->woken);
+    cli_print_form_begin(args->woken);
     EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = args->root, .entries = args->entries);
     EMBED_CALL(cli_marks.begin, CliMarksCfg, .root = args->root, .entries = args->entries);
     EMBED_CALL(cli_bookmarks.begin, CliBookmarksCfg, .root = args->root, .entries = args->entries);

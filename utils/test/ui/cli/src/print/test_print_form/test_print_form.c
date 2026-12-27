@@ -20,10 +20,16 @@ static char s_notice[ERR_MSG_MAX_LEN];
 // what the print got, whether it works, and why it does not
 static char s_path[PATH_MAX_LEN];
 static char s_text[64];
+static char s_goes[PATH_MAX_LEN];
+static char s_pages[16];
 static char s_paper[16];
 static CliPrintTextOutCfg s_got;
-static int s_prints;
+static int s_works;
 static const char *s_why;
+// a print waits while this is 1. The count of the prints that came in, and of those that woke the view
+static embed_atomic_u32 s_stays;
+static embed_atomic_u32 s_came;
+static embed_atomic_u32 s_wakes;
 
 static void text_kept(char *out, unsigned long long capacity, const char *text, unsigned long long length)
 {
@@ -44,12 +50,24 @@ static const char *root_given(void)
 
 static int print_given(const CliPrintTextOutCfg *args)
 {
+    (void)EMBED_ATOMIC_ADD_32(&s_came, 1u);
+    while (EMBED_ATOMIC_LOAD(&s_stays) != 0u)
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
     s_got = *args;
+    text_kept(s_goes, sizeof(s_goes), args->uri, CLI_UNITY_LENGTH(args->uri));
+    text_kept(s_pages, sizeof(s_pages), args->pages, CLI_UNITY_LENGTH(args->pages));
     text_kept(s_path, sizeof(s_path), args->path, CLI_UNITY_LENGTH(args->path));
     text_kept(s_text, sizeof(s_text), args->text, args->size);
     text_kept(s_paper, sizeof(s_paper), args->paper, CLI_UNITY_LENGTH(args->paper));
     mmgr_line_put(args->err_msg, s_why);
-    return s_prints;
+    return s_works;
+}
+
+static void woke(void)
+{
+    (void)EMBED_ATOMIC_ADD_32(&s_wakes, 1u);
 }
 
 #define notice_post notice_given
@@ -70,6 +88,29 @@ static void views_ended(void)
     }
 }
 
+// the steps of the view until no print goes on, for 10 s at most
+static void prints_ended(void)
+{
+    const unsigned long long until = clock_milliseconds() + 10000ULL;
+    while (cli_print_form_waits() && (clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+        cli_print_form_step();
+    }
+    TEST_ASSERT_FALSE_MESSAGE(cli_print_form_waits(), "each print ends");
+}
+
+// the wait until `count` prints came in, for 10 s at most
+static void prints_came(unsigned int count)
+{
+    const unsigned long long until = clock_milliseconds() + 10000ULL;
+    while ((EMBED_ATOMIC_LOAD(&s_came) < count) && (clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    TEST_ASSERT_EQUAL_UINT(count, EMBED_ATOMIC_LOAD(&s_came));
+}
+
 void setUp(void)
 {
     cli_unity_begun();
@@ -78,7 +119,11 @@ void setUp(void)
     s_form.paper = s_papers[0];
     s_offered[0] = '\0';
     (void)cli_view_commands_over_taken();
-    s_prints = 1;
+    cli_print_form_begin(woke);
+    EMBED_ATOMIC_STORE(&s_stays, 0u);
+    EMBED_ATOMIC_STORE(&s_came, 0u);
+    EMBED_ATOMIC_STORE(&s_wakes, 0u);
+    s_works = 1;
     s_why = "";
     s_notice[0] = '\0';
     s_path[0] = '\0';
@@ -87,6 +132,8 @@ void setUp(void)
 
 void tearDown(void)
 {
+    EMBED_ATOMIC_STORE(&s_stays, 0u);
+    prints_ended();
     views_ended();
 }
 
@@ -134,11 +181,13 @@ void test_print_here_prints_each_file_into_its_own_pdf(void)
 {
     displayed("a.c");
     TEST_ASSERT_EQUAL_INT(1, ran("print-here"));
+    prints_ended();
     TEST_ASSERT_EQUAL_STRING(pdf_of("a.c.pdf"), s_path);
     TEST_ASSERT_EQUAL_STRING(pdf_of("a.c.pdf"), s_notice);
     TEST_ASSERT_EQUAL_STRING("one\n", s_text);
     displayed("b.c");
     TEST_ASSERT_EQUAL_INT(1, ran("print-here"));
+    prints_ended();
     TEST_ASSERT_EQUAL_STRING(pdf_of("b.c.pdf"), s_path);
     TEST_ASSERT_EQUAL_STRING(pdf_of("b.c.pdf"), s_notice);
 }
@@ -154,6 +203,7 @@ void test_a_path_of_the_reader_stays_and_starts_at_the_tree(void)
     TEST_ASSERT_EQUAL_INT(1, cli_print_form_typed(CLI_PRINT_FORM_PATH, "own.pdf", 7ULL));
     displayed("b.c");
     TEST_ASSERT_EQUAL_INT(1, ran("print-here"));
+    prints_ended();
     TEST_ASSERT_EQUAL_STRING(pdf_of("own.pdf"), s_path);
     TEST_ASSERT_EQUAL_STRING("own.pdf", s_notice);
 }
@@ -169,10 +219,12 @@ void test_the_settings_go_to_the_print(void)
     TEST_ASSERT_EQUAL_INT(1, cli_print_form_typed(CLI_PRINT_FORM_PAGES, "1-2", 3ULL));
     TEST_ASSERT_EQUAL_INT(1, cli_print_form_typed(CLI_PRINT_FORM_URI, "ipp://a", 7ULL));
     TEST_ASSERT_EQUAL_INT(1, cli_print_form_printed());
+    prints_ended();
     TEST_ASSERT_EQUAL_STRING("letter", s_paper);
     TEST_ASSERT_TRUE(s_got.landscape && s_got.gray);
     TEST_ASSERT_EQUAL_UINT(3u, s_got.copies);
-    TEST_ASSERT_EQUAL_STRING("1-2", s_got.pages);
+    TEST_ASSERT_EQUAL_STRING("1-2", s_pages);
+    TEST_ASSERT_EQUAL_STRING("ipp://a", s_goes);
     TEST_ASSERT_EQUAL_STRING("ipp://a", s_notice);
     cli_print_form_turned(CLI_PRINT_FORM_PAPER);
     TEST_ASSERT_EQUAL_STRING("a4", cli_print_form()->paper);
@@ -180,6 +232,7 @@ void test_the_settings_go_to_the_print(void)
     cli_print_form_erased(CLI_PRINT_FORM_COPIES);
     TEST_ASSERT_EQUAL_INT(1, cli_print_form_typed(CLI_PRINT_FORM_COPIES, "x", 1ULL));
     TEST_ASSERT_EQUAL_INT(1, cli_print_form_printed());
+    prints_ended();
     TEST_ASSERT_EQUAL_UINT(1u, s_got.copies);
 }
 
@@ -188,13 +241,56 @@ void test_a_print_that_fails_says_why(void)
     TEST_ASSERT_EQUAL_INT(0, cli_print_form_printed());
     TEST_ASSERT_EQUAL_STRING(command_line_message("printform.path-uri-empty"), s_notice);
     displayed("a.c");
-    s_prints = 0;
+    s_works = 0;
     s_why = "no printer";
-    TEST_ASSERT_EQUAL_INT(0, ran("print-here"));
+    TEST_ASSERT_EQUAL_INT(1, ran("print-here"));
+    prints_ended();
     TEST_ASSERT_EQUAL_STRING("no printer", s_notice);
     s_why = "";
+    TEST_ASSERT_EQUAL_INT(1, ran("print-here"));
+    prints_ended();
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.print-failed"), s_notice);
+}
+
+void test_a_print_goes_on_a_thread_with_the_text_and_the_settings_of_its_begin(void)
+{
+    displayed("a.c");
+    EMBED_ATOMIC_STORE(&s_stays, 1u);
+    TEST_ASSERT_EQUAL_INT(1, ran("print-here"));
+    prints_came(1u);
+    // the printer does not answer yet, and the command and the step are back
+    cli_print_form_step();
+    TEST_ASSERT_TRUE(cli_print_form_waits());
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_ATOMIC_LOAD(&s_wakes));
+    // the settings and the views change under the print
+    cli_print_form_turned(CLI_PRINT_FORM_PAPER);
+    views_ended();
+    EMBED_ATOMIC_STORE(&s_stays, 0u);
+    prints_ended();
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_LOAD(&s_wakes));
+    TEST_ASSERT_EQUAL_STRING("one\n", s_text);
+    TEST_ASSERT_EQUAL_STRING("a4", s_paper);
+    TEST_ASSERT_EQUAL_STRING(pdf_of("a.c.pdf"), s_notice);
+}
+
+void test_prints_to_one_place_go_one_after_the_other_and_a_full_table_refuses(void)
+{
+    displayed("a.c");
+    EMBED_ATOMIC_STORE(&s_stays, 1u);
+    TEST_ASSERT_EQUAL_INT(1, ran("print-here"));
+    TEST_ASSERT_EQUAL_INT(1, ran("print-here"));
+    // the print to another file does not wait for the two
+    displayed("b.c");
+    TEST_ASSERT_EQUAL_INT(1, ran("print-here"));
+    prints_came(2u);
+    TEST_ASSERT_TRUE(s_prints[0].begun && !s_prints[1].begun && s_prints[2].begun);
+    TEST_ASSERT_EQUAL_INT(1, ran("print-here"));
     TEST_ASSERT_EQUAL_INT(0, ran("print-here"));
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.print-failed"), s_notice);
+    EMBED_ATOMIC_STORE(&s_stays, 0u);
+    prints_ended();
+    TEST_ASSERT_EQUAL_UINT(4u, EMBED_ATOMIC_LOAD(&s_came));
 }
 
 void test_a_text_erases_by_the_character_and_refuses_what_does_not_fit(void)

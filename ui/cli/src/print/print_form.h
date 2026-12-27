@@ -38,7 +38,14 @@ void cli_print_form_turned(unsigned int state);
 int cli_print_form_typed(unsigned int at, const char *text, unsigned long long length);
 // the last character of the setting `at` gone
 void cli_print_form_erased(unsigned int at);
-// The file that the form is for printed with the settings. 1, or 0. A notice says where it went, or why it did not
+// The file that the form is for, given to a thread that prints it with the settings. 1, or 0 with a notice where no
+// print begins. As the print ends, the step posts a notice with the place it went to, or with why it failed
 int cli_print_form_printed(void);
+// the function that wakes the thread of the view, for a print that ends on another thread
+void cli_print_form_begin(void (*woken)(void));
+// each ended print taken, with its notice, and each print that waited for it begun. The thread of the view calls it
+void cli_print_form_step(void);
+// whether a print goes on or waits
+int cli_print_form_waits(void);
 
 #endif
