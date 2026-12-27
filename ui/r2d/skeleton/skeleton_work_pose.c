@@ -136,8 +136,9 @@ void skeleton_work_posed(const SkeletonWorkCfg *args)
         {
             // a change of the tools has no part in what the bone inherits
             const unsigned int inherit = args->pose_out->bones[at].local.inherit;
-            args->pose_out->bones[at].local =
-                (args->state->changes->changed[at] != 0u) ? args->state->changes->changes[at] : args->pose_out->bones[at].local;
+            args->pose_out->bones[at].local = (args->state->changes->changed[at] != 0u)
+                                                  ? args->state->changes->changes[at]
+                                                  : args->pose_out->bones[at].local;
             args->pose_out->bones[at].local.inherit = inherit;
         }
         skeleton_read_inherit_posed(&(SkeletonReadCfg){.state = args->state, .pose_out = args->pose_out});
@@ -171,24 +172,31 @@ void skeleton_work_highlight_cleared(const SkeletonWorkCfg *args)
                .bytes = sizeof(args->owns->highlight->key));
 }
 
+void *skeleton_work_cell_grown(void *cell, size_t bytes)
+{
+    // the old cell goes back first, and thus the new one can take its place and leaves no hole beside it
+    if (cell != NULL)
+    {
+        g_platform_guard->buf_release(cell, g_skeleton_owner);
+    }
+    return g_platform_guard->persistent_buf_alloc(bytes, g_skeleton_owner);
+}
+
 int skeleton_work_highlight_layer_taken(const SkeletonWorkCfg *args)
 {
     const size_t room = (size_t)args->layer->width * args->layer->height;
     args->layer->pixels = args->owns->highlight->layer.pixels;
     if (room > args->owns->highlight->room)
     {
-        Color *const cell = g_platform_guard->persistent_buf_alloc(room * sizeof(Color), g_skeleton_owner);
-        if (cell == NULL)
+        args->owns->highlight->room = room + (room / 2u);
+        args->layer->pixels =
+            skeleton_work_cell_grown(args->layer->pixels, args->owns->highlight->room * sizeof(Color));
+        args->owns->highlight->layer.pixels = args->layer->pixels;
+        if (args->layer->pixels == NULL)
         {
+            args->owns->highlight->room = 0u;
             return 0;
         }
-        if (args->layer->pixels != NULL)
-        {
-            g_platform_guard->buf_release(args->layer->pixels, g_skeleton_owner);
-        }
-        args->layer->pixels = cell;
-        args->owns->highlight->layer.pixels = cell;
-        args->owns->highlight->room = room;
     }
     if (room != 0u)
     {
@@ -240,17 +248,14 @@ size_t skeleton_work_ghosts_layer_laid(const SkeletonWorkCfg *args)
     layer.pixels = args->owns->ghosts->layer.pixels;
     if (room > args->owns->ghosts->layer_room)
     {
-        Color *const cell = g_platform_guard->persistent_buf_alloc(room * sizeof(Color), g_skeleton_owner);
-        if (cell == NULL)
+        args->owns->ghosts->layer_room = room + (room / 2u);
+        layer.pixels = skeleton_work_cell_grown(layer.pixels, args->owns->ghosts->layer_room * sizeof(Color));
+        if (layer.pixels == NULL)
         {
+            args->owns->ghosts->layer_room = 0u;
+            args->owns->ghosts->layer = (R2dSkeletonGhostLayer){.pixels = NULL};
             return 0u;
         }
-        if (layer.pixels != NULL)
-        {
-            g_platform_guard->buf_release(layer.pixels, g_skeleton_owner);
-        }
-        layer.pixels = cell;
-        args->owns->ghosts->layer_room = room;
     }
     if (room != 0u)
     {
@@ -267,19 +272,13 @@ int skeleton_work_ghosts_lines_taken(const SkeletonWorkCfg *args)
     {
         return 1;
     }
-    R2dSkeletonGhostLine *const cell =
-        g_platform_guard->persistent_buf_alloc((size_t)count * sizeof(R2dSkeletonGhostLine), g_skeleton_owner);
-    if (cell == NULL)
-    {
-        return 0;
-    }
-    if (args->owns->ghosts->lines != NULL)
-    {
-        g_platform_guard->buf_release(args->owns->ghosts->lines, g_skeleton_owner);
-    }
-    args->owns->ghosts->lines = cell;
-    args->owns->ghosts->line_room = count;
-    return 1;
+    // the lines of the ghosts are far below the range of an unsigned int
+    const unsigned int room = count + (count / 2u);
+    args->owns->ghosts->line_count = 0u;
+    args->owns->ghosts->lines =
+        skeleton_work_cell_grown(args->owns->ghosts->lines, (size_t)room * sizeof(R2dSkeletonGhostLine));
+    args->owns->ghosts->line_room = (args->owns->ghosts->lines != NULL) ? room : 0u;
+    return args->owns->ghosts->lines != NULL;
 }
 
 int skeleton_work_ghosts_row(const SkeletonWorkCfg *args)

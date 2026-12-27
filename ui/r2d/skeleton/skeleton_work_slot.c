@@ -62,21 +62,13 @@ int skeleton_work_deform_room_taken(const SkeletonWorkCfg *args)
     {
         return 1;
     }
-    float *const cell =
-        g_platform_guard->persistent_buf_alloc(2u * (size_t)args->count * sizeof(float), g_skeleton_owner);
-    if (cell == NULL)
-    {
-        return 0;
-    }
-    if (args->owns->deform->cell != NULL)
-    {
-        g_platform_guard->buf_release(args->owns->deform->cell, g_skeleton_owner);
-    }
     // a larger count comes with another text, and the changes of the old one go
     skeleton_work_deform_cleared(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    args->owns->deform->cell = cell;
-    args->owns->deform->room = args->count;
-    return 1;
+    // the numbers of the attachments are far below the range of an unsigned int
+    const unsigned int room = args->count + (args->count / 2u);
+    args->owns->deform->cell = skeleton_work_cell_grown(args->owns->deform->cell, 2u * (size_t)room * sizeof(float));
+    args->owns->deform->room = (args->owns->deform->cell != NULL) ? room : 0u;
+    return args->owns->deform->cell != NULL;
 }
 
 void skeleton_work_deform_pressed(const SkeletonWorkCfg *args)

@@ -355,24 +355,23 @@ int skeleton_edit_tree_room_taken(const SkeletonEditCfg *args)
     {
         return 1;
     }
+    SkeletonTree *const tree = args->owns->tree;
     const size_t row_bytes = sizeof(R2dSkeletonTreeRow) + (3u * sizeof(unsigned int));
-    char *const cell = g_platform_guard->persistent_buf_alloc((size_t)args->count * row_bytes, g_skeleton_owner);
-    if (cell == NULL)
-    {
-        return 0;
-    }
-    if (args->owns->tree->tree != NULL)
-    {
-        g_platform_guard->buf_release(args->owns->tree->tree, g_skeleton_owner);
-    }
+    // the rows are R2D_SKELETON_EDITOR_TREE_ROWS at most, far below the range of an unsigned int
+    const unsigned int room = args->count + (args->count / 2u);
+    // the next read of the rows fills the new cell, and no row stays for it
+    tree->rows = 0u;
+    tree->seen = 0u;
+    char *const cell = skeleton_work_cell_grown(tree->tree, (size_t)room * row_bytes);
+    tree->tree_room = (cell != NULL) ? room : 0u;
     // The rows come first, then the shapes, the places and the rows on show. Each part is at the alignment of an
     // unsigned int
-    args->owns->tree->tree = (R2dSkeletonTreeRow *)(void *)cell;
-    args->owns->tree->tree_shapes = (unsigned int *)(void *)(cell + ((size_t)args->count * sizeof(R2dSkeletonTreeRow)));
-    args->owns->tree->tree_places = args->owns->tree->tree_shapes + args->count;
-    args->owns->tree->tree_seen = args->owns->tree->tree_places + args->count;
-    args->owns->tree->tree_room = args->count;
-    return 1;
+    tree->tree = (R2dSkeletonTreeRow *)(void *)cell;
+    tree->tree_shapes =
+        (cell != NULL) ? (unsigned int *)(void *)(cell + ((size_t)room * sizeof(R2dSkeletonTreeRow))) : NULL;
+    tree->tree_places = (cell != NULL) ? (tree->tree_shapes + room) : NULL;
+    tree->tree_seen = (cell != NULL) ? (tree->tree_places + room) : NULL;
+    return cell != NULL;
 }
 
 void skeleton_edit_tree_picks_found(const SkeletonEditCfg *args)
