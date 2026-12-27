@@ -51,6 +51,14 @@ while [ "$at" -lt "${#program[@]}" ]; do
     at=$((at + 1))
 done
 
+# The Lean runtime needs the C library, and a program of Linux has none. The start of the C library thus takes the place
+# of that of the platform. Then sanitize_main.c enters the program, as in a build under a sanitizer (ui/cli/build.sh)
+entry=()
+if [ "$(uname -s)" = Linux ]; then
+    sources=("$TOP/ui/cli/sanitize_main.c" "${sources[@]}")
+    entry=(-Wl,--allow-multiple-definition)
+fi
+
 objects=()
 place=0
 for source in "${sources[@]}"; do
@@ -62,6 +70,6 @@ for source in "${sources[@]}"; do
     place=$((place + 1))
 done
 "$LEAN_PREFIX/bin/leanc" -o "$OUT/lng_check_test" "${objects[@]}" "$ARCHIVE" \
-    "${libraries[@]}" || { echo "  build failed: lng_check_test did not link"; exit 2; }
+    "${entry[@]+"${entry[@]}"}" "${libraries[@]+"${libraries[@]}"}" || { echo "  build failed: lng_check_test did not link"; exit 2; }
 # the test writes the lines of a .ksc into the file that it gets, and reads them back
 "$OUT/lng_check_test" "$OUT/lng_check_test.ksc"

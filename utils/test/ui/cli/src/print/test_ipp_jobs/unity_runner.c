@@ -4,8 +4,8 @@
 #include "unity.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "ui/cli/src/print/ipp.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/print/ipp.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -94,9 +94,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/print/test_ipp_jobs/test_ipp_jobs.c");
-  run_test(test_a_job_is_accepted_and_its_state_reported, "test_a_job_is_accepted_and_its_state_reported", 142);
-  run_test(test_a_canceled_job_ended, "test_a_canceled_job_ended", 161);
-  run_test(test_a_format_the_printer_does_not_accept_is_refused, "test_a_format_the_printer_does_not_accept_is_refused", 179);
+  run_test(test_a_job_is_accepted_and_its_state_reported, "test_a_job_is_accepted_and_its_state_reported", 144);
+  run_test(test_a_canceled_job_ended, "test_a_canceled_job_ended", 163);
+  run_test(test_a_format_the_printer_does_not_accept_is_refused, "test_a_format_the_printer_does_not_accept_is_refused", 184);
 
   return UNITY_END();
 }
