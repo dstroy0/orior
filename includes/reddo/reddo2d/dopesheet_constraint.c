@@ -77,6 +77,11 @@ static int dopesheet_constraint_put(const Reddo2dDopesheetCfg *args, VerbaLinea 
         {
             mmgr_line_put(out, (args->amounts_read[at] != 0.0) ? "true" : "false");
         }
+        else if (args->timeline == REDDO2D_TIMELINE_TIME)
+        {
+            // the seconds of a frame keep the digits that give the frame back
+            statement_seconds_put(out, args->amounts_read[at]);
+        }
         else
         {
             statement_value_put(out, args->amounts_read[at]);

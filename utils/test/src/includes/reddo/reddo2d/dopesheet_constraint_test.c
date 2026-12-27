@@ -25,12 +25,17 @@ static const char s_head[] = "skeleton o\n"
                              "transform follow bones root.leg target hand\n"
                              "path ride bones root.leg target root.rail\n"
                              "physics swing bone root.leg rotate 1\n"
+                             "slider glide animation rest\n"
+                             "animation rest\nend\n"
                              "animation go\n";
 // the places of the constraints of the head
 #define CHECK_IK 0u
 #define CHECK_TRANSFORM 1u
 #define CHECK_PATH 2u
 #define CHECK_PHYSICS 3u
+#define CHECK_SLIDER 4u
+// the place of the animation go, after the one that the slider applies
+#define CHECK_GO 1u
 
 // The skeleton of the check read from the text `head`, `body` and an `end`, which goes into `whole`, CHECK_TEXT bytes.
 // The answer is the length of the text, 0 where it does not read whole
@@ -71,7 +76,7 @@ static int key_matches(const char *body_text, unsigned int constraint, unsigned 
     unsigned int count = 0u;
     const unsigned int length = body_read(s_head, ended, whole);
     if ((length == 0u) ||
-        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = CHECK_GO,
                     .text = whole, .length = length, .body_out = &body, .entries_out = entries,
                     .entries_room = CHECK_KEYS, .entries_count_out = &count, .owner = g_view_owner) != REDDO2D_READ))
     {
@@ -81,7 +86,7 @@ static int key_matches(const char *body_text, unsigned int constraint, unsigned 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = whole + body.from, .bytes = body.bytes);
     unsigned int bytes = body.bytes;
     const int keyed = EMBED_CALL(reddo2d_dopesheet_constraint.keyed, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
-                                 .animation = 0u, .constraint = constraint, .timeline = timeline,
+                                 .animation = CHECK_GO, .constraint = constraint, .timeline = timeline,
                                  .amounts_read = amounts, .frame = 4u, .entries = entries, .entries_count = count,
                                  .entries_room = CHECK_KEYS, .entries_count_out = &count, .text_out = s_text,
                                  .length = bytes, .text_room = sizeof(s_text), .length_out = &bytes);
@@ -123,6 +128,12 @@ static void keys_checked(void)
                   key_matches(s_start, CHECK_PHYSICS, REDDO2D_TIMELINE_RESET, s_mixes,
                               "time 0\nroot.rotate(deg 0)\ntime 0.4\nswing.reset()\nend\n"),
               "a physics constraint has a key for each value, and a reset with no value");
+    static const double s_seconds[1] = {4.0 / 30.0};
+    cli_check(key_matches(s_start, CHECK_SLIDER, REDDO2D_TIMELINE_TIME, s_seconds,
+                          "time 0\nroot.rotate(deg 0)\ntime 0.4\nglide.time(0.133333333)\nend\n") &&
+                  key_matches(s_start, CHECK_SLIDER, REDDO2D_TIMELINE_MIX, s_mixes,
+                              "time 0\nroot.rotate(deg 0)\ntime 0.4\nglide.mix(0.5)\nend\n"),
+              "a slider has a key for its time, with nine digits, and one for its mix");
     cli_check(key_matches("time 0.4\nride.position(9) curve stepped\nride.spacing(8)\nroot.rotate(deg 0)\n", CHECK_PATH,
                           REDDO2D_TIMELINE_POSITION, s_mixes,
                           "time 0.4\nride.position(0.5) curve stepped\nride.spacing(8)\nroot.rotate(deg 0)\nend\n"),
@@ -130,7 +141,7 @@ static void keys_checked(void)
     cli_check(!key_matches(s_start, CHECK_IK, REDDO2D_TIMELINE_POSITION, s_mixes, "") &&
                   !key_matches(s_start, CHECK_PATH, REDDO2D_TIMELINE_WIND, s_mixes, "") &&
                   !key_matches(s_start, CHECK_PATH, REDDO2D_TIMELINE_ROTATE, s_mixes, "") &&
-                  !key_matches(s_start, 4u, REDDO2D_TIMELINE_MIX, s_mixes, ""),
+                  !key_matches(s_start, CHECK_SLIDER + 1u, REDDO2D_TIMELINE_MIX, s_mixes, ""),
               "a timeline of another kind takes no key, and neither does a constraint that is not there");
 }
 

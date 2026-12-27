@@ -282,7 +282,7 @@ int reddo2d_edit_constraint_named(const Reddo2dEditCfg *args)
         if (constraint->value[REDDO2D_SLIDER_MAX] == 0.0)
         {
             mmgr_line_put(args->out, " max ");
-            statement_value_put(args->out, skeleton->animations[args->target].duration);
+            statement_seconds_put(args->out, skeleton->animations[args->target].duration);
         }
     }
     return mmgr_line_ok(args->out) ? 1 : 0;

@@ -249,6 +249,10 @@ static void slider_checked(void)
     cli_check((time != NULL) && (arith_abs(number_shown(time, &free) - 3.0) < 0.001) &&
                   (arith_abs(value_typed(time, &free, 5.0) - 0.5) < 0.001),
               "the time of the text shows as a count of frames");
+    if (time == NULL)
+    {
+        return;
+    }
     const R2dSkeletonConstraintRead lean = constraint_at(CHECK_REACHED, 0, 0u);
     const R2dSkeletonConstraintRule *const reach = rule_found(&lean, "scale");
     const R2dSkeletonConstraintRule *const from = rule_found(&lean, "from");
@@ -267,6 +271,12 @@ static void slider_checked(void)
                      .rule = rule_found(&lean, "property"), .value = (double)REDDO2D_PROPERTY_SCALE_Y,
                      .text_out = word);
     cli_check(word_is(word, "scaleY"), "each row of the properties writes the word of any property");
+    (void)EMBED_CALL(r2d_skeleton_constraint_rule.worded, R2dSkeletonConstraintRuleCfg, .rule = time,
+                     .value = 4.0 / 30.0, .text_out = word);
+    cli_check(word_is(word, "0.133333333"), "the seconds of a frame keep nine digits");
+    (void)EMBED_CALL(r2d_skeleton_constraint_rule.worded, R2dSkeletonConstraintRuleCfg, .rule = reach,
+                     .value = 1.0 / 360.0, .text_out = word);
+    cli_check(word_is(word, "0.00277777778"), "the seconds of a unit keep nine digits");
     const unsigned int count = EMBED_CALL(r2d_skeleton_constraint_rule.ruled, R2dSkeletonConstraintRuleCfg,
                                           .read_from = &lean, .rules_out = s_rules);
     unsigned int at = 0u;

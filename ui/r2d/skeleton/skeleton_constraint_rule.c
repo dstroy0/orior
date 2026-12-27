@@ -476,7 +476,12 @@ int r2d_skeleton_constraint_rule_worded(const R2dSkeletonConstraintRuleCfg *args
 {
     const R2dSkeletonConstraintRule *const rule = args->rule;
     VerbaLinea line = mmgr_line_over(args->text_out, R2D_CONSTRAINT_WORD_BYTES);
-    if (rule->type == R2D_SKELETON_CONSTRAINT_NUMBER)
+    if ((rule->flags & (R2D_CONSTRAINT_FRAMED | R2D_CONSTRAINT_REACH)) != 0u)
+    {
+        // the seconds of a frame, and those of a unit, keep the digits that give the number on show back
+        statement_seconds_put(&line, args->value);
+    }
+    else if (rule->type == R2D_SKELETON_CONSTRAINT_NUMBER)
     {
         statement_value_put(&line, args->value);
     }

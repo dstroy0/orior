@@ -156,8 +156,8 @@ EMBED_INLINE StatementRecord statement_record(const StatementKey *keys, unsigned
 // The value `value` of a bone onto `out`, as a number of the grammar. It keeps four places after the point and the
 // digits that a float holds, with no sign of a rounded 0
 void statement_value_put(VerbaLinea *out, double value);
-// The seconds `seconds` of an image of a sequence onto `out`, with nine digits. The share of a second that a count of
-// frames gives, as a third, thus gives that count back
+// The seconds `seconds` of an image of a sequence, or of a slider, onto `out`, with nine digits. The share of a second
+// that a count of frames gives, as a third, thus gives that count back
 void statement_seconds_put(VerbaLinea *out, double seconds);
 // The number `value` onto `out` with the fewest digits that read back as the same float, as Spine writes a number
 void statement_float_put(VerbaLinea *out, double value);
