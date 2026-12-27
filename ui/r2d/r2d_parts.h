@@ -154,6 +154,21 @@ void r2d_preferences_toggled(const R2dCfg *args);
 void r2d_preferences_framed(const R2dCfg *args);
 // the window of Preferences closed, and its lattice and rasters let go
 void r2d_preferences_ended(const R2dCfg *args);
+// The question of Spine about unsaved changes, before the window closes. Its first button closes the window, its second
+// one saves the file first, and its third one leaves the window open. 1 where the question shows, or 0 where the file
+// has no change to save (r2d_unsaved.c)
+int r2d_unsaved_asked(const R2dCfg *args);
+// 1 while the question shows, and the main window then takes no press, key or wheel
+int r2d_unsaved_displayed(void);
+// the key `text` given to the question
+void r2d_unsaved_keyed(const R2dCfg *args);
+// the pointer over the window of the question with that window, or NULL where the pointer is not there
+Pointer *r2d_unsaved_pointed(System **system_out);
+// The window of the question opened, drawn or closed, as the last event left it. The frame of the main window calls it.
+// 1 where the answer closes the main window
+int r2d_unsaved_framed(const R2dCfg *args);
+// the window of the question closed, and its raster let go
+void r2d_unsaved_ended(const R2dCfg *args);
 // the worker of the pacer started: 1, or 0 where the system starts none
 int r2d_pacer_begun(void);
 // the last wait of the pacer ended

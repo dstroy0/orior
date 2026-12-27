@@ -365,6 +365,7 @@ static void r2d_given(R2d *r2d)
     // no paint of the lattice wakes the window from here on
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->ended, .value = 1u);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);
+    EMBED_CALL(r2d_unsaved_ended, R2dCfg, .r2d = r2d);
     if (r2d->system != NULL)
     {
         if (r2d->work.open != NULL)
@@ -539,6 +540,10 @@ static void r2d_framed(const R2dCfg *args)
     }
     r2d_preferences_framed(args);
     EMBED_CALL(r2d_pace_told, R2dCfg, .r2d = r2d);
+    if (r2d_unsaved_framed(args))
+    {
+        EMBED_CALL(system_table.close, SystemCfg, .system = r2d->system);
+    }
 }
 
 // The window closed where the view closed. The answer is 1 where it closes
@@ -660,11 +665,17 @@ static void r2d_key_passed(R2d *r2d, const char *name)
 void r2d_pointer_sent(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    // the pointer is over one window at a time: Preferences while its own shows, and else the main window
+    // the pointer is over one window at a time: that of the unsaved changes or Preferences while its own shows, and
+    // else the main window
+    System *asking = NULL;
+    Pointer *const asked = r2d_unsaved_pointed(&asking);
     const int preferring = (r2d->preferences_system != NULL) && r2d->preferences_view.pointer.shown;
-    Pointer *const pointer = preferring ? &r2d->preferences_view.pointer : &r2d->pointer;
-    System *const system = preferring ? r2d->preferences_system : r2d->system;
-    const int scale = preferring ? r2d->preferences_view.preferences.scale : r2d->frame.scale;
+    Pointer *const under = preferring ? &r2d->preferences_view.pointer : &r2d->pointer;
+    Pointer *const pointer = (asked != NULL) ? asked : under;
+    System *const below = preferring ? r2d->preferences_system : r2d->system;
+    System *const system = (asked != NULL) ? asking : below;
+    const int behind = preferring ? r2d->preferences_view.preferences.scale : r2d->frame.scale;
+    const int scale = (asked != NULL) ? r2d->system_scale : behind;
     const Rect part = EMBED_CALL(window_pointer_read.rect, PointerReadCfg, .pointer_read = pointer, .scale = scale);
     const int shown = pointer->shown && (part.width > 0) && (part.height > 0);
     if (!shown)
@@ -704,6 +715,16 @@ static void r2d_input(const EachInputCfg *args)
     // system does not take away a pointer that the door drives
     if ((r2d->system == NULL) || ((input->type == INPUT_LEFT) && window_hands.state()->own))
     {
+        return;
+    }
+    if (r2d_unsaved_displayed() && ((input->type == INPUT_DOWN) || (input->type == INPUT_WHEEL) ||
+                                    (input->type == INPUT_KEY) || (input->type == INPUT_TEXT)))
+    {
+        if (input->type == INPUT_KEY)
+        {
+            EMBED_CALL(r2d_unsaved_keyed, R2dCfg, .r2d = r2d, .text = input->name);
+        }
+        EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
         return;
     }
     r2d->owed = 1;
@@ -844,10 +865,17 @@ static void r2d_sized(const EachWidthHeightScaleCfg *args)
     EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
 }
 
-// the system asks the window to close: r2d ends
+// The system asks the window to close. A file with unsaved changes asks the question of Spine first (r2d_unsaved.c),
+// and else r2d ends
 static void r2d_closing(void *context)
 {
+    // Explicit cast reads the context as the state that the open gave
     R2d *const r2d = (R2d *)context;
+    if (EMBED_CALL(r2d_unsaved_asked, R2dCfg, .r2d = r2d))
+    {
+        EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
+        return;
+    }
     EMBED_CALL(system_table.close, SystemCfg, .system = r2d->system);
 }
 
@@ -910,10 +938,9 @@ static const SystemEvents s_r2d_events = {
 #define R2D_ITEM_ANIMATION 1u
 #define R2D_ITEMS 2u
 
-// the commands of the menu of r2d that step the undo of the view, and the command that writes the view to its file
+// the commands of the menu of r2d that step the undo of the view
 #define R2D_COMMAND_UNDO "undo"
 #define R2D_COMMAND_REDO "redo"
-#define R2D_COMMAND_SAVE "save"
 // the command that opens the folder of the backups
 #define R2D_COMMAND_BACKUPS "r2d-backups"
 

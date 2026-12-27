@@ -60,6 +60,8 @@
 // the command that runs the last export again, with the settings that it had
 #define R2D_COMMAND_EXPORT_AGAIN "r2d-export-again"
 #define R2D_COMMAND_PROJECT "r2d-project"
+// the command that writes the view to its file
+#define R2D_COMMAND_SAVE "save"
 // the commands that put the Scene and the Game on show
 #define R2D_COMMAND_SCENE "r2d-scene"
 #define R2D_COMMAND_GAME "r2d-game"

@@ -960,6 +960,9 @@ Automatic backup is the minutes, 0 to 30, after which a text with changes goes i
 such copy goes there. A copy of the file also goes there just before each save. The name of a copy ends with its date and
 its time. `Backups` in the menu File opens that folder, `r2d/backups` in orior's folder.
 
+A close of the window with unsaved changes asks first, with the words of Spine (`r2d_unsaved.c`). `Continue without
+saving` closes the window, `Save and continue` saves the file first, and `Cancel` or Escape leaves the window open.
+
 A region or a mesh whose image is not there shows a red picture at the size of the image. With `Missing images` off, that
 picture is black. A bake to files, a game and an export refuse such a skeleton.
 

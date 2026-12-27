@@ -804,6 +804,45 @@ static void r2d_backup_checked(R2d *r2d)
 // The settings read from a folder of the check. Each view setting shows the state that the editor starts with, and a
 // step of its row changes the editor and the folder. A zoom changes the scale of the frame. A second read of the
 // folder gives the same settings, for a game too
+static int r2d_file_is(const R2d *r2d, const char *text, size_t length)
+{
+    static char s_read[sizeof(s_square) + sizeof(s_line) + 8u];
+    unsigned long long got = 0ULL;
+    return platform_file_read(r2d->path, s_read, sizeof(s_read), &got) && (got >= length) &&
+           (memor.cmp(&(MemoriaCfg){.src = s_read, .other = text, .bytes = length}) == 0);
+}
+
+// The question before a close: a text with a change asks, Cancel changes nothing, and Save and continue writes the file
+static void r2d_unsaved_checked(R2d *r2d)
+{
+    cli_check(!EMBED_CALL(r2d_unsaved_asked, R2dCfg, .r2d = r2d) && !r2d_unsaved_displayed(),
+              "a file with no change closes with no question");
+    cli_check(EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = r2d->view_key, .text = s_line,
+                         .length = sizeof(s_line) - 1u) &&
+                  EMBED_CALL(r2d_unsaved_asked, R2dCfg, .r2d = r2d) && r2d_unsaved_displayed(),
+              "a file with a change asks before the window closes");
+    EMBED_CALL(r2d_unsaved_keyed, R2dCfg, .r2d = r2d, .text = "Escape");
+    cli_check(!r2d_unsaved_displayed() && !EMBED_CALL(r2d_unsaved_framed, R2dCfg, .r2d = r2d) &&
+                  r2d_file_is(r2d, s_square, sizeof(s_square) - 1u) &&
+                  EMBED_CALL(r2d_text.modified, R2dTextCfg, .key = r2d->view_key),
+              "Escape leaves the window open, with the change as it was");
+    (void)EMBED_CALL(r2d_unsaved_asked, R2dCfg, .r2d = r2d);
+    EMBED_CALL(r2d_unsaved_keyed, R2dCfg, .r2d = r2d, .text = "Shift+Tab");
+    EMBED_CALL(r2d_unsaved_keyed, R2dCfg, .r2d = r2d, .text = "Enter");
+    cli_check(EMBED_CALL(r2d_unsaved_framed, R2dCfg, .r2d = r2d) && r2d_file_is(r2d, s_square, sizeof(s_square) - 1u),
+              "Continue without saving closes the window and leaves the file");
+    (void)EMBED_CALL(r2d_unsaved_asked, R2dCfg, .r2d = r2d);
+    EMBED_CALL(r2d_unsaved_keyed, R2dCfg, .r2d = r2d, .text = "Enter");
+    cli_check(EMBED_CALL(r2d_unsaved_framed, R2dCfg, .r2d = r2d) && r2d_file_is(r2d, s_line, sizeof(s_line) - 1u) &&
+                  !EMBED_CALL(r2d_text.modified, R2dTextCfg, .key = r2d->view_key),
+              "Enter saves the file and closes the window");
+    char why_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    cli_check(EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = r2d->view_key, .name = "undo", .err_msg = &why) &&
+                  EMBED_CALL(r2d_text.saved, R2dTextCfg, .key = r2d->view_key, .err_msg = &why),
+              "the text goes back");
+}
+
 static void r2d_preferences_checked(R2d *r2d)
 {
     char home_before[PATH_MAX_LEN] = {0};
@@ -1045,6 +1084,7 @@ int program_main(int word_count, char **words)
     r2d_tab_start_checked(r2d);
     r2d_status_checked(r2d);
     r2d_preferences_checked(r2d);
+    r2d_unsaved_checked(r2d);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = r2d->view_key);
     EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = r2d->view_key);
