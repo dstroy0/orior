@@ -10,12 +10,12 @@
 #include "../../includes/base/pool/pool.h"
 #include "../../includes/base/system_calls/query_calls.h"
 #include "../../includes/base/system_calls/system_calls.h"
+#include "../../includes/reddo/icon/reddo_icon.h"
 #include "../../includes/reddo/reddo2d/answer.h"
 #include "../../includes/reddo/reddo2d/game_internal.h"
 #include "../../includes/reddo/reddo2d/play_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_compositor.h"
-#include "reddo_icon.h"
 
 // The pool of the game compositor, the regions of the temporary tier among them. The frames of a skeleton bake at the
 // scale of the window, and thus they take the square of the scale times their pixels. A game on a large monitor needs

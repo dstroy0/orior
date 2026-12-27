@@ -174,8 +174,6 @@ the file and the reason. The error gives the line of a JSON export, or the byte 
 The atlas unpacks all the same.
 
 ```sh
-ui/cli/build.sh library                          # the library that each program links
-ui/cli/build.sh window-library                   # the objects of the window, for r2d
 ui/r2d/build.sh                                  # r2d, into build/cli/<target>/
 ui/reddo2d/build.sh  # reddo2d, into build/cli/<target>/
 imp tab tab-open-as examples/reddo2d/raze.skeleton skeleton  # the skeleton in r2d, with tab open

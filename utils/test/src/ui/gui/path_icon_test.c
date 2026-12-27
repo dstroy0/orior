@@ -7,7 +7,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/window/path_icon.h"
 #include "../../../../../includes/window/window_thread/window_thread_calls.h"
-#include "../../../../../ui/reddo2d/reddo_icon.h"
+#include "../../../../../includes/reddo/icon/reddo_icon.h"
 #include "../cli/cli_check.h"
 
 // the units of the square of the icon, 768 across

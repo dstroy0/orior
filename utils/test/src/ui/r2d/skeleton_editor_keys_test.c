@@ -1623,9 +1623,8 @@ static void graph_dots_checked(Work *work, const WindowFrame *frame)
 }
 
 // Pixel grid off and on, with a disc of 5 units at a zoom of 32. Two places on a diagonal lie 4.9 and 5.1 units from
-// its middle, inside one pixel of the skeleton. The viewport draws the disc at the pixels of the window, and thus one
-// place has the red of the disc and the other the ground. With Pixel grid on, the two show that one pixel of the
-// skeleton
+// its middle, inside one pixel of the skeleton. The viewport draws the disc at the pixels of the window. Thus one place
+// has the red of the disc and the other the ground. With Pixel grid on, the two show that one pixel of the skeleton
 static void sharp_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
 {
     static const char s_disc[] =

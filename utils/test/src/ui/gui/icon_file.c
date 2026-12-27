@@ -11,7 +11,7 @@
 #include "../../../../../includes/window/path_icon.h"
 #include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/window.h"
-#include "../../../../../ui/reddo2d/reddo_icon.h"
+#include "../../../../../includes/reddo/icon/reddo_icon.h"
 
 // the sizes the file holds, the system's own from the list's smallest to the largest it shows
 static const unsigned int s_sizes[] = {16u, 24u, 32u, 48u, 64u, 128u, 256u};

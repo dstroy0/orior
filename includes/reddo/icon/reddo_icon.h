@@ -4,7 +4,7 @@
 // show it, and reddo.ico holds it for both programs on Windows. path_icon.h draws it
 #ifndef REDDO_ICON_H
 #define REDDO_ICON_H
-#include "../../includes/window/path_icon.h"
+#include "../../window/path_icon.h"
 
 // the ground of the icon, and the prism on it
 #define REDDO_ICON_GROUND FORMATS_RGB(41u, 48u, 120u)

@@ -9,6 +9,10 @@
 #
 # Two sources alone read these words. REDDO_POOL_SOURCES names them: the pool, and the cellblock of MMgr as the platform
 # links it. Their objects link ahead of the library that the program links, and thus its pool stays out of the program
+#
+# Each other source reads the regions that every program has, REDDO_LIBRARY_REGION_WORDS, as the pool works out its bytes
+# from them (pool.c)
+REDDO_LIBRARY_REGION_WORDS=(-DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u)
 REDDO_LARGE_REGION_WORD=-DMMGR_CARCER_LARGE_REGION_BYTES=536870912u
 REDDO_REGION_WORDS=(-DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u "$REDDO_LARGE_REGION_WORD")
 REDDO_POOL_SOURCES=("$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_carcer.c")
