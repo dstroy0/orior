@@ -135,6 +135,22 @@ static void one_checked(void)
               "an output with the end of its format is the path of the file");
 }
 
+// the output of a settings file with no root is a path from the folder of the skeleton
+static void beside_checked(void)
+{
+    char text[CHECK_SAID];
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    path_of("in/one.skeleton", path);
+    mmgr_line_put(&line, "{\"class\":\"export-json\",\"packAtlas\":{},\"output\":\"../beside\",\"input\":\"");
+    mmgr_line_put(&line, path);
+    mmgr_line_put(&line, "\"}");
+    (void)mmgr_line_finish(&line);
+    text_written("beside.export.json", text);
+    cli_check((exported(NULL, NULL, "beside.export.json") == 0) && file_took("beside/one.json"),
+              "an output with no root goes from the folder of the skeleton");
+}
+
 static void folder_checked(void)
 {
     cli_check((exported("in", "all", "json") == 0) && file_took("all/one.json") && file_took("all/two.json"),
@@ -197,6 +213,7 @@ int program_main(int argument_count, char **argument_values)
     text_written("in/note.txt", "a note\n");
     const size_t before = mmgr_owner_in_use(g_r2d_owner);
     one_checked();
+    beside_checked();
     folder_checked();
     settings_checked();
     refused_checked();

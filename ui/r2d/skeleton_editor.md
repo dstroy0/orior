@@ -1365,6 +1365,9 @@ past its end. Defaults puts the settings of the format back and keeps the output
 Save writes the settings as a file `<name>.export.json` with the members of Spine, and Load reads such a file. A file of
 Spine loads here, and a file from here loads in Spine.
 
+The output is a path from the folder of the skeleton, and thus the settings work in another folder and on another
+computer. A path on another drive stays whole.
+
 **Data.** The output folder starts as the folder `export` beside the skeleton. The file has the name of the skeleton
 and the extension. These are the settings:
 

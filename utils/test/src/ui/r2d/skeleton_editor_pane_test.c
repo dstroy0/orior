@@ -786,6 +786,10 @@ static void export_checked(Work *work, const WindowFrame *frame)
               "with no last export, nothing runs again");
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_EXPORT);
 
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().exporter.settings->output, .other = "export",
+                         .cap = REDDO2D_ART_PATH),
+              "the output starts as a path from the folder of the skeleton");
+
     const unsigned int pane = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_EXPORT);
     const unsigned int run = pane + R2D_SKELETONVIEW_EXPORT_BUTTON + 4u;
     // an inline shape goes out as an image with Pack alone

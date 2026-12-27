@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // r2d_path.c: the name of a file from its path. An atlas takes the name of the file of its project, and that of the
-// file of its settings
+// file of its settings. The output of an export is a path from the folder of the skeleton, as Spine 4.3 has it
+#include "../../includes/reddo/reddo2d/art.h"
 #include "../../includes/reddo/reddo2d/export_settings.h"
 #include "r2d.h"
 
@@ -36,5 +37,63 @@ int r2d_path_stemmed(const R2dPathCfg *args)
     VerbaLinea line = mmgr_line_over(args->name_out, REDDO2D_CHAIN_BYTES);
     // a dot at the start of a name begins no end
     (void)mmgr_line_put_n(&line, name, ((dot != NULL) && (dot != name)) ? (size_t)(dot - name) : bytes);
+    return mmgr_line_finish(&line) != 0u;
+}
+
+// the bytes of the name at the start of the `length` bytes at `path`, up to the next slash
+static size_t path_named(const char *path, size_t length)
+{
+    return (size_t)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = path, .cap = length, .other = "/");
+}
+
+void r2d_path_related(const R2dPathCfg *args)
+{
+    const size_t lengths[2] = {EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->path, .cap = REDDO2D_ART_PATH),
+                               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->folder, .cap = PATH_MAX_LEN)};
+    const int rooted = EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = args->path) &&
+                       EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = args->folder);
+    // the paths of Windows have no case
+    const int cased = args->path[0] == '/';
+    // the byte after the last folder that both paths have, with its slash
+    size_t from = 0u;
+    int alike = rooted;
+    char part[PATH_MAX_LEN];
+    while (alike && (from < lengths[1]))
+    {
+        const size_t name = path_named(args->folder + from, lengths[1] - from);
+        const size_t own = path_named(args->path + from, lengths[0] - from);
+        // the folder of the path ends with a slash, and a name of the same length is all of it
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = part, .src = args->folder + from, .bytes = name);
+        part[name] = '\0';
+        alike = (name == own) && ((from + own) < lengths[0]) &&
+                EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = args->path + from, .cap = own + 1u, .other = part,
+                           .ci = !cased);
+        from += alike ? (name + 1u) : 0u;
+    }
+    // the first name is the drive, or it is empty before the root of the file system
+    const int meets = from > (path_named(args->path, lengths[0]) + 1u);
+    VerbaLinea line = mmgr_line_over(args->name_out, REDDO2D_ART_PATH);
+    size_t up = from;
+    while (meets && (up < lengths[1]))
+    {
+        mmgr_line_put(&line, "../");
+        up += path_named(args->folder + up, lengths[1] - up) + 1u;
+    }
+    mmgr_line_put(&line, args->path + (meets ? from : 0u));
+    // the folder itself is a dot
+    mmgr_line_put(&line, (meets && (line.at == 0u)) ? "./" : "");
+    if (mmgr_line_finish(&line) == 0u)
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = args->name_out, .src = args->path, .cap = REDDO2D_ART_PATH);
+    }
+}
+
+int r2d_path_whole(const R2dPathCfg *args)
+{
+    const int rooted = EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = args->path);
+    VerbaLinea line = mmgr_line_over(args->name_out, REDDO2D_ART_PATH);
+    mmgr_line_put(&line, rooted ? "" : args->folder);
+    mmgr_line_put(&line, rooted ? "" : "/");
+    mmgr_line_put(&line, args->path);
     return mmgr_line_finish(&line) != 0u;
 }

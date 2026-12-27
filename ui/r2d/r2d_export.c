@@ -301,12 +301,22 @@ int r2d_exported(const R2dWordsCfg *args)
     const int several = platform_folder_is(input);
     char out[REDDO2D_ART_PATH];
     VerbaLinea path = mmgr_line_over(out, sizeof(out));
-    mmgr_line_put(&path, given ? args->words[3] : s_settings.output);
+    char folder[PATH_MAX_LEN];
+    char output[REDDO2D_ART_PATH] = "";
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = input, .out = folder))
+    {
+        // a name alone is in the folder at hand
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = folder, .src = ".", .cap = sizeof(folder));
+    }
+    // the output of the settings is a path from the folder of the skeleton
+    const int beside = given || EMBED_CALL(r2d_path_whole, R2dPathCfg, .path = s_settings.output,
+                                           .folder = several ? input : folder, .name_out = output);
+    mmgr_line_put(&path, given ? args->words[3] : output);
     if (given && !export_filed(args->words[3], &s_settings, several))
     {
         mmgr_line_ch(&path, '/');
     }
-    if (mmgr_line_finish(&path) == 0u)
+    if (!beside || (mmgr_line_finish(&path) == 0u))
     {
         return export_refused(word, &s_none, REDDO2D_TEXT_LONG, 0u, REDDO2D_SHEET_SKELETON);
     }

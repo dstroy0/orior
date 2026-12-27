@@ -255,10 +255,11 @@ int r2d_packed(const R2dWordsCfg *args);
 // of the atlas into the folder. The answer is the exit of the program (r2d_pack.c)
 int r2d_unpacked(const R2dWordsCfg *args);
 
-// a path, the format of an export, and the text for the answer
+// a path, a folder, the format of an export, and the text for the answer
 typedef struct
 {
     const char *path;
+    const char *folder;
     unsigned int format;
     char *name_out;
 } R2dPathCfg;
@@ -269,6 +270,12 @@ int r2d_path_stemmed(const R2dPathCfg *args);
 // output of a data format is a folder. That of images is a file or the begin of each path, and its folder ends at the
 // last slash. With no slash it is the folder at hand (r2d_path.c)
 void r2d_path_foldered(const R2dPathCfg *args);
+// The path `path` from the folder `folder` into `name_out` of REDDO2D_ART_PATH bytes, with a `../` for each folder that
+// it goes up. Both have a `/` between two names. A path with no root goes in as it is. So does a path of another drive,
+// and one that does not fit (r2d_path.c)
+void r2d_path_related(const R2dPathCfg *args);
+// the path `path` whole into `name_out`, from the folder `folder` where it has no root. 1, or 0 where it does not fit
+int r2d_path_whole(const R2dPathCfg *args);
 
 // a file of a word: its path, then its text and its bytes as the read gives them
 typedef struct

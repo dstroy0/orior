@@ -202,16 +202,30 @@ static const char *exporter_run_text(unsigned int at)
     return s_exporter.run_texts[at - R2D_SKELETON_EXPORTER_INPUT];
 }
 
-// the output of `settings` where it has none: the folder `export` beside the skeleton. That of images ends with a slash
+// The output of `settings` as a path from the folder of the skeleton. Where it has none, it is the folder `export`
+// beside the skeleton. That of images ends with a slash
 static void exporter_output_put(Reddo2dExportSettings *settings)
 {
     if (settings->output[0] == '\0')
     {
-        VerbaLinea line = mmgr_line_over(settings->output, sizeof(settings->output));
-        mmgr_line_put(&line, s_exporter.folder);
-        mmgr_line_put(&line, (settings->format > REDDO2D_FORMAT_BINARY) ? "/export/" : "/export");
-        (void)mmgr_line_finish(&line);
+        const int images = settings->format > REDDO2D_FORMAT_BINARY;
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = settings->output, .src = images ? "export/" : "export",
+                   .cap = sizeof(settings->output));
+        return;
     }
+    char path[REDDO2D_ART_PATH];
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = settings->output, .cap = sizeof(path));
+    exporter_slashed(path);
+    EMBED_CALL(r2d_path_related, R2dPathCfg, .path = path, .folder = s_exporter.folder, .name_out = settings->output);
+}
+
+// the output of the run of the task made a whole path. 1, or 0 where it does not fit
+static int exporter_output_whole(void)
+{
+    char path[REDDO2D_ART_PATH];
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = s_exporter.run.output, .cap = sizeof(path));
+    return EMBED_CALL(r2d_path_whole, R2dPathCfg, .path = path, .folder = s_exporter.folder,
+                      .name_out = s_exporter.run.output);
 }
 
 // the defaults of the format `format` in the state, with the output folder `output`
@@ -561,6 +575,11 @@ int r2d_skeleton_exporter_started(const R2dSkeletonExporterCfg *args)
     if (!args->again)
     {
         exporter->run = exporter->settings[exporter->format];
+        if (!exporter_output_whole())
+        {
+            exporter_refused(exporter->path, REDDO2D_TEXT_LONG, 0u, REDDO2D_SHEET_SKELETON);
+            return 0;
+        }
     }
     exporter->ran = 1u;
     exporter->animation = args->animation;
@@ -721,6 +740,7 @@ int r2d_skeleton_exporter_ticked(const R2dSkeletonExporterCfg *args)
         mmgr_line_put(&line, s_exporter.picked);
         mmgr_line_put(&line, images ? "/" : "");
         (void)mmgr_line_finish(&line);
+        exporter_output_put(&s_exporter.settings[s_exporter.format]);
     }
     return 1;
 }
