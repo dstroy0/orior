@@ -4,8 +4,8 @@ import Lng.ladder_cases
 /-!
 # The ladder's cases, and the relations of Lng.ladder that answer them
 
-`cases` holds every case of ladder.h, as harness.py lng prove writes it. `cases_answered` proves that each relation
-of Lng.ladder gives the answer that its case in ladder.h states. Thus the language files prove against the
+`cases` holds every case of transpiler_ladder_calls.h, as harness.py lng prove writes it. `cases_answered` proves that each relation
+of Lng.ladder gives the answer that its case in transpiler_ladder_calls.h states. Thus the language files prove against the
 relations of the ladder that asks the part. No second copy of a relation can drift from it.
 -/
 

@@ -7,7 +7,7 @@
 
 A target table is a file src/lng/<target>_lng.tsv with a `witness` column. Each row gives a symbol of the target's
 language and the transpiler word it bridges to. The bridge word's ladder anchor, the `anchor` column of
-src/lng/transpiler_lng.tsv, takes the symbol to gsm. The cases of that anchor in ladder.h are its gsm, as gsm_write
+src/lng/transpiler_lng.tsv, takes the symbol to gsm. The cases of that anchor in transpiler_ladder_calls.h are its gsm, as gsm_write
 writes them: 1,1->2 for add.
 
 A relation's probe is a template that sets `answer` from `left` and `right`. The command runs it on each case of the
@@ -17,7 +17,7 @@ anchor at the ladder's word of 32 bits. A case of one word gives `left`, and `ri
 Where every answer is the case's answer, the witness cell gets the tool and its version. Else the cell is empty. That
 row is a hole, and no lift goes through it. lng_check (src/lng/lng_check.sh) reads the tables and reports each hole.
 
-The command harness.py lng prove writes the cases of ladder.h into theory/lng/Lng/ladder_cases.lean. It writes the
+The command harness.py lng prove writes the cases of transpiler_ladder_calls.h into theory/lng/Lng/ladder_cases.lean. It writes the
 rows of gnascor_asm_lng.tsv into theory/lng/Lng/matrix_rows.lean. The high order words go into
 theory/lng/Lng/g_rows.lean. The anchors of the transpiler's words and the cases of each .gsm file go with them. The
 proofs of .g in g_lng.lean read them. Then the command builds theory/lng with lake.
@@ -39,7 +39,7 @@ from utils.tools import findroot  # noqa: E402
 ROOT = findroot.root()
 TABLES = os.path.join(ROOT, "src", "lng")
 TRANSPILER = os.path.join(TABLES, "transpiler_lng.tsv")
-LADDER = os.path.join(ROOT, "src", "cu", "transpiler", "lstar", "protocol", "counterexample", "ladder.h")
+LADDER = os.path.join(ROOT, "includes", "compute", "transpiler", "transpiler_ladder", "transpiler_ladder_calls.h")
 OUT = os.path.join(ROOT, "build", "lng", "witness")
 
 # the text a C probe goes into: the probe is the body of main
@@ -54,7 +54,7 @@ PREDICATES = {"same", "less", "at_max", "more", "at_least", "apart", "zero"}
 
 
 def ladder():
-    """Each ladder anchor's text and its cases, each case its words and its answer, read from ladder.h."""
+    """Each ladder anchor's text and its cases, each case its words and its answer, read from transpiler_ladder_calls.h."""
     with open(LADDER, encoding="utf-8") as handle:
         text = handle.read()
     names = dict(re.findall(r'anchor_\((\w+), "(\w+)"', text))
@@ -222,8 +222,8 @@ def lean_text(text):
 
 
 def write_ladder_cases():
-    """Lng/ladder_cases.lean: every case of ladder.h as Lean data, its anchor's text, its words and its answer."""
-    lines = ["/-! The cases of ladder.h, written by harness.py lng prove. Each is an anchor, its words and its answer. -/",
+    """Lng/ladder_cases.lean: every case of transpiler_ladder_calls.h as Lean data, its anchor's text, its words and its answer."""
+    lines = ["/-! The cases of transpiler_ladder_calls.h, written by harness.py lng prove. Each is an anchor, its words and its answer. -/",
              "", "namespace Lng.LadderCases", "", "def cases : List (String × List Nat × Nat) := ["]
     entries = []
     for anchor, cases in ladder().items():

@@ -3,7 +3,7 @@ import Std.Tactic.BVDecide
 /-!
 # The ladder, the relations of gsm
 
-The anchors of ladder.h (src/cu/transpiler/lstar/protocol/counterexample), each as a relation on the word of 32
+The anchors of transpiler_ladder_calls.h (includes/compute/transpiler/transpiler_ladder), each as a relation on the word of 32
 places. A target's symbol goes to gsm through its bridge word, and the bridge word names one of these anchors. A
 language file proves its symbols against them, for every word and not only on the ladder's cases.
 

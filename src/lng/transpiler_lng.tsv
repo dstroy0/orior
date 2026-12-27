@@ -232,6 +232,7 @@ rem	doing	a verb		remainder													1
 part	record	a record a ruleset or a ksc line opens with																																																													
 field	record	a record a ruleset or a ksc line opens with																																																													
 ports	thing	the count of the memory writes the text makes in one state																																																													
+scalars	thing	each register is a variable of its own, and its declare form writes that one alone																																																													
 container	thing	the header of the sass ruleset	sass																																																												
 OPENQASM	thing	the header a program of OpenQASM 2.0 opens with	openqasm2_0																																																												
 include	doing	a statement that reads the gates of a file into the program	openqasm2_0																																																												

@@ -3,7 +3,7 @@ import Lng.ladder_law
 /-!
 # The ladder's relations on a word of any width
 
-`relation` gives each anchor of ladder.h on two words of `n` places. Where `signed` is true, it reads them as
+`relation` gives each anchor of transpiler_ladder_calls.h on two words of `n` places. Where `signed` is true, it reads them as
 ladder_signed_answer reads them. The orderings compare signed, a quotient cuts toward 0, and a remainder keeps the
 sign of the dividend. DOWN fills the places it empties with the sign. Every other relation answers alike either way.
 The lowest word over a word of ones wraps to the lowest word, with a remainder of 0.

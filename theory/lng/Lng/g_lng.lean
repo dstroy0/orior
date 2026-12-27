@@ -6,7 +6,7 @@ import Lng.g_rows
 
 A .g operator is a column of gnascor_hol_lng.tsv, and the core op that marks it is its word. That word crosses to
 the transpiler word that its `transpiler` cell names, or else to the transpiler word of its own name. The anchor of
-that transpiler word is a relation of the ladder, and the cases of that anchor in ladder.h are the operator's gsm.
+that transpiler word is a relation of the ladder, and the cases of that anchor in transpiler_ladder_calls.h are the operator's gsm.
 This file proves that transform over the tables, and for every word of every width, read unsigned and signed.
 
 * `bound`: each operator that a core op marks compiles to an anchor.

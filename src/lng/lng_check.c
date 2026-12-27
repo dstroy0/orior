@@ -13,7 +13,7 @@
 #define LNG_SCHEMA "src/cu/engine/rmc/machine_ir_types.h"
 #define LNG_GNASCOR "src/cu/transpiler/gnascor.md"
 #define LNG_FORMS "src/cu/transpiler/lstar/protocol/table/cu.krs"
-#define LNG_LADDER "src/cu/transpiler/lstar/protocol/counterexample/ladder.h"
+#define LNG_LADDER "includes/compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
 
 static KfileLines s_file;
 
@@ -245,7 +245,8 @@ int program_main(int argc, char **argv)
     LngTable asm_table = {0};
     lng_check_table("src/lng/transpiler_lng.tsv", &table, &defects);
     lng_table_check(&table, LNG_TRANSPILER, &defects);
-    // each anchor a row names is an anchor of the ladder, the text of an `anchor_(NAME, "text"` of ladder.h
+    // each anchor a row names is an anchor of the ladder, the text of an `anchor_(NAME, "text"` of
+    // transpiler_ladder_calls.h
     lng_check_read(LNG_LADDER);
     LngWords ladder_anchors = {NULL, 0ULL};
     ladder_anchors.word = lng_words_taken(lng_ladder_anchors(NULL));

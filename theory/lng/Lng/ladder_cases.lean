@@ -1,4 +1,4 @@
-/-! The cases of ladder.h, written by harness.py lng prove. Each is an anchor, its words and its answer. -/
+/-! The cases of transpiler_ladder_calls.h, written by harness.py lng prove. Each is an anchor, its words and its answer. -/
 
 namespace Lng.LadderCases
 

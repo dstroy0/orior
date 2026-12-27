@@ -324,6 +324,7 @@ def crossings : List LngLift.Crossing := [
   ⟨"part", "record", "", ""⟩,
   ⟨"field", "record", "", ""⟩,
   ⟨"ports", "thing", "", ""⟩,
+  ⟨"scalars", "thing", "", ""⟩,
   ⟨"container", "thing", "", "sass"⟩,
   ⟨"OPENQASM", "thing", "", "openqasm2_0"⟩,
   ⟨"include", "doing", "", "openqasm2_0"⟩,

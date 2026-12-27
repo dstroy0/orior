@@ -247,7 +247,7 @@ extern "C"
     void lng_used_check(const LngTable *table, const char *path, const LngUses *used, LngNotes *defects);
     // A target table, src/lng/<target>_lng.tsv, gives the symbols of one language. Each row names the transpiler word
     // its symbol bridges to. The `anchor` column of the transpiler table gives the bridge word's ladder anchor. The
-    // anchor takes a relation to gsm, and its cases in ladder.h are the relation's gsm.
+    // anchor takes a relation to gsm, and its cases in transpiler_ladder_calls.h are the relation's gsm.
     //
     // A relation's probe is a template that the witness run puts on each of those cases. A type's probe prints its
     // expected output. The witness cell names the run that gave every answer (harness.py lng witness). A row with no
