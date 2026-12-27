@@ -130,6 +130,26 @@ static int begun(const char *animations)
     return text_read();
 }
 
+// Whether Clean Up in the tables `tables` gave the skeleton of the check, which reads from the new text. The tables
+// keep the lines of the text before it, and thus they take the new lines first
+static int tables_same(Reddo2dSkeleton *tables)
+{
+    if ((tables->count.keys != s_skeleton.count.keys) || (tables->count.animations != s_skeleton.count.animations))
+    {
+        return 0;
+    }
+    for (unsigned int at = 0u; at < tables->count.animations; at += 1u)
+    {
+        tables->animations[at].line = s_skeleton.animations[at].line;
+        tables->animations[at].end_line = s_skeleton.animations[at].end_line;
+    }
+    for (unsigned int at = 0u; at < tables->count.keys; at += 1u)
+    {
+        tables->keys[at].line = s_skeleton.keys[at].line;
+    }
+    return skeleton_same(tables, &s_skeleton);
+}
+
 // Clean Up of the animations with a bit in `animations`, put into the text of the check. The count of the keys that
 // went, or REDDO2D_NONE where the new text does not read
 static unsigned int cleaned(unsigned long long animations)
@@ -139,6 +159,12 @@ static unsigned int cleaned(unsigned long long animations)
     static char s_whole[CHECK_TEXT];
     static unsigned char s_keys[CHECK_TEXT];
     static PlatformArray s_own;
+    static double s_tables[PIECES_CELL_DOUBLES];
+    Reddo2dSkeleton tables;
+    EMBED_CALL(reddo2d_skeleton.copied, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .cell = s_tables,
+               .skeleton = &tables);
+    const int swept =
+        EMBED_CALL(reddo2d_dopesheet_clean.cleaned, Reddo2dDopesheetCfg, .skeleton = &tables, .owner = g_view_owner);
     const unsigned long long picks[REDDO2D_ANIMATIONS / 64u] = {animations};
     unsigned int places[2] = {0u, 0u};
     unsigned int given = 0u;
@@ -179,7 +205,11 @@ static unsigned int cleaned(unsigned long long animations)
     // the new text is no longer than the text of the check
     s_length = (unsigned int)all.at;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = s_whole, .bytes = s_length);
-    return text_read() ? gone : REDDO2D_NONE;
+    const int read = text_read();
+    // the call on the tables goes over each animation
+    cli_check((animations != ~0ULL) || (swept && read && tables_same(&tables)),
+              "Clean Up of the tables gives the keys of the new text");
+    return read ? gone : REDDO2D_NONE;
 }
 
 // Clean Up of `before`. 1 where `after` stands in its place, `gone` keys went, each pose stays, and a second Clean Up

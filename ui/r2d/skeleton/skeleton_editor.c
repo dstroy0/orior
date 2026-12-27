@@ -2477,11 +2477,12 @@ void r2d_skeleton_ghosts_buttoned(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_exports_ran(const R2dSkeletonEditorCfg *args)
 {
-    SkeletonExports exports = {.key = args->key, .again = args->on};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key,
-                     .each = skeleton_call_exports_text_read_used,
-                     .context = &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = &s_state, .owns = &s_own},
-                                                   .context = &exports});
+    SkeletonExports exports = {.again = args->on};
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = args->key,
+        .use = skeleton_text_use,
+        .context = &(SkeletonTextUse){skeleton_call_exports_skeleton_used_used,
+                                      &(SkeletonCallCfg){.state = &s_state, .owns = &s_own}, &exports}});
     return exports.started;
 }
 

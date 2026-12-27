@@ -13,10 +13,10 @@
 #include "../../../includes/base/job_ring/job_ring.h"
 #include "../../../includes/base/job_ring/job_workers.h"
 #include "../../../includes/base/ticket_order/ticket_order.h"
-#include "../../../includes/develop/editor/document.h"
 #include "../r2d.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "skeleton_text.h"
 #include "verba_scribo/verba_linea.h"
 
 // the owner of the cells of a draw, the owner of r2d
@@ -71,7 +71,7 @@ typedef struct
     PreviewFacts drawn;
     PreviewFacts next;
     Reddo2dExportSettings run;
-    char key[NAME_MAX_LEN];
+    SkeletonTextCopy copy;
     char path[PATH_MAX_LEN];
     char folder[PATH_MAX_LEN];
     unsigned int animation;
@@ -143,6 +143,8 @@ static void preview_waited(void)
     job_workers_waited(&s_preview_workers, s_preview.ticket);
     job_workers_waited(&s_preview_workers, s_preview.ticket_woken);
     s_preview.runs = 0u;
+    // the worker has no more use for the skeleton of the draw
+    skeleton_text_copy_ended(&s_preview.copy);
 }
 
 void r2d_skeleton_export_preview_turned(const R2dSkeletonExportPreviewCfg *args)
@@ -201,9 +203,9 @@ int r2d_skeleton_export_preview_due(const R2dSkeletonExportPreviewCfg *args)
     return 1;
 }
 
-// The frame of the draw from the `length` bytes at `text`, with the current pose `pose` or NULL. Its pixels go into the
+// The frame of the draw from the skeleton `skeleton`, with the current pose `pose` or NULL. Its pixels go into the
 // text that is not on show, and its answer goes into the state
-static void preview_drawn(const char *text, unsigned int length, const Reddo2dPose *pose)
+static void preview_drawn(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
 {
     SkeletonExportPreview *const preview = &s_preview;
     const unsigned int back = preview->front ^ 1u;
@@ -218,18 +220,11 @@ static void preview_drawn(const char *text, unsigned int length, const Reddo2dPo
     preview->line = 0u;
     preview->step = REDDO2D_SHEET_SKELETON;
     preview->answer = EMBED_CALL(
-        reddo2d_export.previewed, Reddo2dExportCfg, .text = text, .length = length, .folder = preview->folder,
+        reddo2d_export.previewed, Reddo2dExportCfg, .skeleton_read = skeleton, .folder = preview->folder,
         .settings_read = &preview->run, .animation = preview->animation, .skin = preview->drawn.skin,
         .pins_read = preview->drawn.pins, .pins = preview->drawn.pins_count, .pose_read = pose,
         .sheet = &preview->sheet, .owner = PREVIEW_OWNER, .line_out = &preview->line, .step_out = &preview->step,
         .frame = preview->frame_at, .preview_out = &preview->made, .pixels_out = &preview->pixels[back]);
-}
-
-// the text of the view drawn, inside the call that reads the text
-static void preview_text_read(const EachTextLengthCfg *args)
-{
-    // the text of a skeleton is under 64 MiB, and fits an unsigned int
-    preview_drawn(args->text, (unsigned int)args->length, NULL);
 }
 
 // the draw on the worker
@@ -238,7 +233,7 @@ static void preview_worked(void *context)
     (void)context;
     s_preview.answer = REDDO2D_UNREAD;
     s_preview.line = 0u;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_preview.key, .each = preview_text_read);
+    preview_drawn(&s_preview.copy.skeleton, NULL);
 }
 
 // the frame of the draw that ended put on show, or its refusal
@@ -278,17 +273,18 @@ int r2d_skeleton_export_preview_started(const R2dSkeletonExportPreviewCfg *args)
     preview->animation = args->animation;
     preview->frame_at = preview->drawn.at;
     preview->woken = args->woken;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = preview->key, .src = args->key, .cap = sizeof(preview->key));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = preview->path, .src = args->path, .cap = PATH_MAX_LEN);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = preview->folder, .src = args->folder, .cap = PATH_MAX_LEN);
     if ((args->pose_read != NULL) && (preview->run.export_type == REDDO2D_EXPORT_POSE))
     {
-        preview_drawn(args->text, args->length, args->pose_read);
+        preview_drawn(args->skeleton_read, args->pose_read);
         preview_taken();
         return 1;
     }
-    if (job_workers_started(&s_preview_workers, 1u) == 0u)
+    if (!skeleton_text_copy_made(args->skeleton_read, &preview->copy) ||
+        (job_workers_started(&s_preview_workers, 1u) == 0u))
     {
+        skeleton_text_copy_ended(&preview->copy);
         return 0;
     }
     preview->ticket = job_workers_push(&s_preview_workers, &s_preview_work);

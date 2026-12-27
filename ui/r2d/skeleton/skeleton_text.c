@@ -411,12 +411,13 @@ int skeleton_text_copied(const char *key, SkeletonTextCopy *copy)
 {
     const Reddo2dSkeleton *const kept = skeleton_text_kept(key);
     copy->cell = NULL;
-    if (kept == NULL)
-    {
-        return 0;
-    }
+    return (kept != NULL) && skeleton_text_copy_made(kept, copy);
+}
+
+int skeleton_text_copy_made(const Reddo2dSkeleton *skeleton, SkeletonTextCopy *copy)
+{
     // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
-    const size_t tables = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &kept->count);
+    const size_t tables = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &skeleton->count);
     copy->bytes = tables + sizeof(Reddo2dSkeleton);
     // the copy has pointers into its own cell, and it outlasts the call that makes it: the persistent tier
     copy->cell = g_platform_guard->persistent_buf_alloc(copy->bytes, g_skeleton_owner);
@@ -425,7 +426,7 @@ int skeleton_text_copied(const char *key, SkeletonTextCopy *copy)
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = copy->cell, .val = 0, .bytes = copy->bytes);
-    EMBED_CALL(reddo2d_skeleton.copied, Reddo2dSkeletonCfg, .skeleton_read = kept, .cell = copy->cell,
+    EMBED_CALL(reddo2d_skeleton.copied, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .cell = copy->cell,
                .skeleton = &copy->skeleton);
     Reddo2dSkeleton head = copy->skeleton;
     head.bones = NULL;

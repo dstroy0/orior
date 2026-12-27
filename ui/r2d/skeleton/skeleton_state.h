@@ -1110,11 +1110,10 @@ typedef struct
     MetricsKey key;
 } SkeletonMetrics;
 
-// An export of the text that a read gives. It has the key of the view, and whether it is that of the last export. Then
-// come whether it is the frame of the preview panel, and whether it started
+// An export of the skeleton that a use gives. It has whether it is that of the last export, and whether it is the frame
+// of the preview panel. Last is whether it started
 typedef struct
 {
-    const char *key;
     int again;
     int preview;
     int started;

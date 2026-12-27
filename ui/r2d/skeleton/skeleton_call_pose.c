@@ -168,8 +168,7 @@ void skeleton_call_metrics_followed(const SkeletonCallCfg *args)
 
 void skeleton_call_exports_skeleton_used(const SkeletonCallCfg *args)
 {
-    const EachTextLengthCfg *const text = (const EachTextLengthCfg *)args->context;
-    SkeletonExports *const exports = (SkeletonExports *)text->context;
+    SkeletonExports *const exports = (SkeletonExports *)args->context;
     Reddo2dPose *const pose = skeleton_work_pose_made(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = args->skeleton});
     for (unsigned int bone = 0u; (pose != NULL) && (bone < args->skeleton->count.bones); bone += 1u)
@@ -182,11 +181,9 @@ void skeleton_call_exports_skeleton_used(const SkeletonCallCfg *args)
     const unsigned int active =
         skeleton_read_animation_found(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton});
     const unsigned int first = (args->skeleton->count.animations != 0u) ? 0u : REDDO2D_NONE;
-    // the text of a skeleton is under 64 MiB, and fits an unsigned int
     exports->started = EMBED_CALL(
-        r2d_skeleton_exporter.started, R2dSkeletonExporterCfg, .key = exports->key, .again = exports->again,
-        .preview = exports->preview, .text = text->text, .length = (unsigned int)text->length,
-        .animation = (active != REDDO2D_NONE) ? active : first,
+        r2d_skeleton_exporter.started, R2dSkeletonExporterCfg, .skeleton_read = args->skeleton, .again = exports->again,
+        .preview = exports->preview, .animation = (active != REDDO2D_NONE) ? active : first,
         .skin = skeleton_read_skin_of(&(SkeletonReadCfg){.state = args->state, .skeleton = args->skeleton}),
         .pins_read = args->state->skins->pins.places, .pins = args->state->skins->pins.count, .pose_read = pose);
     if (pose != NULL)
@@ -203,28 +200,6 @@ void skeleton_call_exports_skeleton_used_used(const void *call, const Reddo2dSke
     skeleton_call_exports_skeleton_used(&own);
 }
 
-void skeleton_call_exports_text_read(const SkeletonCallCfg *args)
-{
-    skeleton_text_read(
-        &(SkeletonTextCfg){.key = args->state->editor->key,
-                           .text = args->args->text,
-                           .length = args->args->length,
-                           .use = skeleton_text_use,
-                           .context = &(SkeletonTextUse){skeleton_call_exports_skeleton_used_used,
-                                                         &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                                         (void *)args->args}});
-}
-
-void skeleton_call_exports_text_read_used(const EachTextLengthCfg *args)
-{
-    const SkeletonTextUse *const held = (const SkeletonTextUse *)args->context;
-    EachTextLengthCfg text = *args;
-    text.context = held->context;
-    SkeletonCallCfg own = *(const SkeletonCallCfg *)held->call;
-    own.args = &text;
-    skeleton_call_exports_text_read(&own);
-}
-
 void skeleton_call_exporter_followed(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
@@ -238,11 +213,12 @@ void skeleton_call_exporter_followed(const SkeletonCallCfg *args)
                    .name = args->state->play->span.name, .skin = editor->skin,
                    .pins_read = args->state->skins->pins.places, .pins = args->state->skins->pins.count))
     {
-        SkeletonExports exports = {.key = editor->key, .preview = 1};
-        (void)EMBED_CALL(
-            document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = skeleton_call_exports_text_read_used,
-            .context = &(SkeletonTextUse){.call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns},
-                                          .context = &exports});
+        SkeletonExports exports = {.preview = 1};
+        skeleton_text_used(&(SkeletonTextCfg){
+            .key = editor->key,
+            .use = skeleton_text_use,
+            .context = &(SkeletonTextUse){skeleton_call_exports_skeleton_used_used,
+                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &exports}});
     }
 }
 

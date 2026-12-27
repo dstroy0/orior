@@ -354,6 +354,7 @@ int reddo2d_dopesheet_adjusted(const Reddo2dDopesheetCfg *args);
 struct Reddo2dDopesheetCfg
 {
     const Reddo2dSkeleton *skeleton_read;
+    Reddo2dSkeleton *skeleton;
     unsigned int animation;
     const unsigned int *ranks_read;
     const unsigned int *expanded;
@@ -505,6 +506,10 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetConstraintNs reddo2d_dopesheet_constraint EM
 // with a bit in `animations_read`, which has REDDO2D_ANIMATIONS bits. Each key of the skeleton has a byte of
 // `unused_out`, 1 for one that goes. The answer is the count of them (dopesheet_clean.c)
 unsigned int reddo2d_dopesheet_unused(const Reddo2dDopesheetCfg *args);
+// Clean Up of each animation in the tables of `skeleton`, with no text. The keys that change no pose go out, and each
+// other record keeps its line. An animation whose `start` is past its last key loses its `start`. 1, or 0 where the
+// pool of `owner` has no cell (dopesheet_clean.c)
+int reddo2d_dopesheet_cleaned(const Reddo2dDopesheetCfg *args);
 // 1 where the pose changes from the key `from_read` of `skeleton_read` to the key `to_read`, the next one of its
 // timeline. 0 where the two keys have one value, or where the timeline has no curve and thus no transition
 int reddo2d_dopesheet_joined(const Reddo2dDopesheetCfg *args);
@@ -512,11 +517,13 @@ int reddo2d_dopesheet_joined(const Reddo2dDopesheetCfg *args);
 typedef struct
 {
     unsigned int (*unused)(const Reddo2dDopesheetCfg *args);
+    int (*cleaned)(const Reddo2dDopesheetCfg *args);
     int (*joined)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetCleanNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetCleanNs, unused, joined);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetCleanNs, unused, cleaned, joined);
 EMBED_TABLE_STORAGE Reddo2dDopesheetCleanNs reddo2d_dopesheet_clean EMBED_UNUSED = {
     .unused = reddo2d_dopesheet_unused,
+    .cleaned = reddo2d_dopesheet_cleaned,
     .joined = reddo2d_dopesheet_joined,
 };
 

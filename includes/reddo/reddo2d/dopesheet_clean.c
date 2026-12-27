@@ -14,6 +14,7 @@
 // The animation keeps its time. Where each of its last keys goes, one of them stays.
 //
 // The records of the skeleton give the keys that go, and Delete of the tree takes their lines (edit_tree_delete.c)
+#include "../../base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dopesheet_internal.h"
 #include "draw_order.h"
@@ -385,4 +386,42 @@ unsigned int reddo2d_dopesheet_unused(const Reddo2dDopesheetCfg *args)
         }
     }
     return gone;
+}
+
+int reddo2d_dopesheet_cleaned(const Reddo2dDopesheetCfg *args)
+{
+    Reddo2dSkeleton *const skeleton = args->skeleton;
+    unsigned long long every[REDDO2D_ANIMATIONS / 64u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = every, .val = 0xffu, .bytes = sizeof(every));
+    unsigned char *const gone = g_platform_guard->temporary_buf_alloc((size_t)skeleton->count.keys + 1u, args->owner);
+    if (gone == NULL)
+    {
+        return 0;
+    }
+    (void)EMBED_CALL(reddo2d_dopesheet_clean.unused, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
+                     .animations_read = every, .unused_out = gone);
+    unsigned int kept = 0u;
+    for (unsigned int each = 0u; each < skeleton->count.animations; each += 1u)
+    {
+        Reddo2dAnimation *const animation = &skeleton->animations[each];
+        const unsigned int first = kept;
+        double last = 0.0;
+        for (unsigned int at = animation->first_key; at < (animation->first_key + animation->keys); at += 1u)
+        {
+            if (gone[at] == 0u)
+            {
+                skeleton->keys[kept] = skeleton->keys[at];
+                last = arith_max(last, skeleton->keys[kept].time);
+                kept += 1u;
+            }
+        }
+        animation->keys = kept - first;
+        // an animation with no key has the place 0, as the read of a text gives it
+        animation->first_key = (animation->keys != 0u) ? first : 0u;
+        animation->duration = last;
+        animation->start = (animation->start > last) ? 0.0 : animation->start;
+    }
+    skeleton->count.keys = kept;
+    g_platform_guard->buf_release(gone, args->owner);
+    return 1;
 }

@@ -71,6 +71,34 @@ static unsigned int exported(const char *text, size_t length, const char *out, u
                       .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step);
 }
 
+// The same export from the tables of a skeleton: 1 where its JSON file has the bytes of the file `out`
+static int tables_exported(const char *text, unsigned int length, const char *out, unsigned int clean)
+{
+    static char s_said[CHECK_FILE];
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    path_of(out, path);
+    path_of("tables", folder);
+    (void)platform_folder_made(folder);
+    unsigned long long size = 0ULL;
+    unsigned long long own = 0ULL;
+    static Reddo2dSheet s_read;
+    const int read = platform_file_read(path, s_said, sizeof(s_said) - 1u, &size) &&
+                     (EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = text, .length = length, .sheet = &s_read,
+                                 .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step) == REDDO2D_READ);
+    const int went =
+        read && (EMBED_CALL(reddo2d_export.data, Reddo2dExportCfg, .skeleton_read = &s_read.skeleton, .folder = s_root,
+                            .out = folder, .form = REDDO2D_EXPORT_JSON, .clean = clean, .sheet = &s_sheet,
+                            .owner = g_view_owner, .line_out = &s_line, .step_out = &s_step) == REDDO2D_READ);
+    if (read)
+    {
+        EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_read, .owner = g_view_owner);
+    }
+    path_of("tables/hero.json", path);
+    return went && platform_file_read(path, s_file, sizeof(s_file) - 1u, &own) && (own == size) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_file, .other = s_said, .bytes = (size_t)size) == 0);
+}
+
 // the file `relative` of the check read into the file of the check, 0 bytes for one that is not there
 static unsigned long long file_read(const char *relative)
 {
@@ -109,6 +137,11 @@ static void data_checked(void)
     cli_check((exported(s_text, sizeof(s_text) - 1u, "clean", REDDO2D_EXPORT_JSON, 1u, 0u) == REDDO2D_READ) &&
                   (file_read("clean/hero.json") != 0ULL) && (file_read("clean/hero.json") < whole),
               "Clean Up takes keys out of the export");
+    // a text of the check is a few hundred bytes
+    const unsigned int length = (unsigned int)sizeof(s_text) - 1u;
+    cli_check(tables_exported(s_text, length, "json/hero.json", 0u) &&
+                  tables_exported(s_text, length, "clean/hero.json", 1u),
+              "an export from the tables of a skeleton gives the bytes of that from its text");
     cli_check((exported(s_text, sizeof(s_text) - 1u, "binary", REDDO2D_EXPORT_BINARY, 0u, 0u) == REDDO2D_READ) &&
                   (file_read("binary/hero.skel") != 0ULL),
               "a skeleton exports as a binary");

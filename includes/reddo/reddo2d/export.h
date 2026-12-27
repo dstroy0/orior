@@ -43,6 +43,9 @@ typedef struct
 // not NULL takes the place of that end. The art comes from the folder `folder`. Where `clean` is 1, Clean Up goes over
 // the animations of the export first (dopesheet.h).
 //
+// Where `skeleton_read` is not NULL, the export takes a copy of that skeleton, and no text. That holds for each export
+// of a skeleton below too.
+//
 // With `pretty` at 1, each member of the JSON has its line. `data_format` is the format of the JSON. `essential` at 1
 // leaves out the values that only the editor of Spine reads (spine_write.h).
 //
@@ -124,6 +127,7 @@ struct Reddo2dExportCfg
 {
     const char *text;
     unsigned int length;
+    const Reddo2dSkeleton *skeleton_read;
     const char *folder;
     const char *out;
     unsigned int form;

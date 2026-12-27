@@ -52,9 +52,9 @@ void r2d_skeleton_export_preview_shown(const R2dSkeletonExportPreviewCfg *args);
 // settings, the puts of the sheet, the name of the animation, the skins, and the frame. For an export of the current
 // pose, the serial `poses` counts too. The panel takes the facts as drawn
 int r2d_skeleton_export_preview_due(const R2dSkeletonExportPreviewCfg *args);
-// The frame of the panel drawn from the text of the view `key`, by the settings `settings_read`. A `pose_read` that is
-// not NULL draws inside this call, from the `length` bytes at `text`. Else a worker draws it, and `woken` runs at its
-// end. 1, or 0 where a draw runs or no worker starts
+// The frame of the panel drawn from the skeleton `skeleton_read`, by the settings `settings_read`. A `pose_read` that
+// is not NULL draws inside this call. Else a worker draws it from a copy of the skeleton, and `woken` runs at its end.
+// 1, or 0 where a draw runs or no worker starts
 int r2d_skeleton_export_preview_started(const R2dSkeletonExportPreviewCfg *args);
 // the end of a draw taken: 1 where one ended, and the panel then shows its frame or its refusal
 int r2d_skeleton_export_preview_ticked(const R2dSkeletonExportPreviewCfg *args);
@@ -86,11 +86,9 @@ struct R2dSkeletonExportPreviewCfg
     const unsigned int *pins_read;
     unsigned int pins;
     const Reddo2dPose *pose_read;
-    const char *key;
+    const Reddo2dSkeleton *skeleton_read;
     const char *path;
     const char *folder;
-    const char *text;
-    unsigned int length;
     void (*woken)(void);
     unsigned int at;
     float zoom;

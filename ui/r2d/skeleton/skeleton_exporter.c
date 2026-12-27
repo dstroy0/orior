@@ -11,12 +11,12 @@
 #include "../../../includes/base/job_ring/job_workers.h"
 #include "../../../includes/base/system_calls/system_calls.h"
 #include "../../../includes/base/ticket_order/ticket_order.h"
-#include "../../../includes/develop/editor/document.h"
 #include "../r2d.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_export.h"
 #include "skeleton_packer.h"
+#include "skeleton_text.h"
 #include "verba_scribo/verba_linea.h"
 
 // the owner of the cells of an export, the owner of r2d
@@ -93,7 +93,7 @@ typedef struct
     unsigned int begun;
     char path[PATH_MAX_LEN];
     char folder[PATH_MAX_LEN];
-    char key[NAME_MAX_LEN];
+    SkeletonTextCopy copy;
     void (*woken)(void);
     int (*opened)(const char *path, VerbaLinea *said);
     unsigned int task;
@@ -160,6 +160,8 @@ static void exporter_waited(void)
     job_workers_waited(&s_exporter_workers, s_exporter.ticket);
     job_workers_waited(&s_exporter_workers, s_exporter.ticket_woken);
     s_exporter.runs = 0u;
+    // the worker has no more use for the skeleton of the task
+    skeleton_text_copy_ended(&s_exporter.copy);
 }
 
 // each back slash of the path `path` of PATH_MAX_LEN bytes made a slash, as the paths of the tree have
@@ -393,9 +395,9 @@ static void exporter_warnings_kept(PlatformText *notes)
     s_exporter.warnings[kept] = '\0';
 }
 
-// The export of the task over the `length` bytes at `text`, with the current pose `pose` or NULL. Its answer goes into
+// The export of the task over the skeleton `skeleton`, with the current pose `pose` or NULL. Its answer goes into
 // the state
-static void exporter_exported(const char *text, unsigned int length, const Reddo2dPose *pose)
+static void exporter_exported(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
 {
     SkeletonExporter *const exporter = &s_exporter;
     exporter->line = 0u;
@@ -413,20 +415,13 @@ static void exporter_exported(const char *text, unsigned int length, const Reddo
     PlatformText notes;
     platform_text_begun(&notes, EXPORTER_NOTES, platform_owner_place(EXPORTER_OWNER), PLATFORM_TIER_MOVABLE);
     exporter->answer =
-        EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .text = text, .length = length, .folder = exporter->folder,
+        EMBED_CALL(reddo2d_export.ran, Reddo2dExportCfg, .skeleton_read = skeleton, .folder = exporter->folder,
                    .out = exporter->run.output, .settings_read = &exporter->run, .project = named ? name : NULL,
                    .animation = exporter->animation, .skin = exporter->skin, .pins_read = exporter->pins,
                    .pins = exporter->pins_count, .pose_read = pose, .sheet = &exporter->sheet, .owner = EXPORTER_OWNER,
                    .line_out = &exporter->line, .step_out = &exporter->step, .notes_out = &notes);
     exporter_warnings_kept(&notes);
     platform_text_ended(&notes);
-}
-
-// the text of the view exported, inside the call that reads the text
-static void exporter_text_read(const EachTextLengthCfg *args)
-{
-    // the text of a skeleton is under 64 MiB, and fits an unsigned int
-    exporter_exported(args->text, (unsigned int)args->length, NULL);
 }
 
 // The pack or the unpack of the task. Its answer goes into the state, with the path of a refusal
@@ -462,7 +457,7 @@ static void exporter_worked(void *context)
         exporter->warnings_count = 0u;
         exporter->line = 0u;
         exporter->step = REDDO2D_SHEET_SKELETON;
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = exporter->key, .each = exporter_text_read);
+        exporter_exported(&exporter->copy.skeleton, NULL);
     }
     else if (s_tasks[exporter->task].picks != 0u)
     {
@@ -555,10 +550,9 @@ int r2d_skeleton_exporter_started(const R2dSkeletonExporterCfg *args)
     if (args->preview)
     {
         return EMBED_CALL(r2d_skeleton_export_preview.started, R2dSkeletonExportPreviewCfg,
-                          .settings_read = &exporter->settings[exporter->format], .key = args->key,
+                          .settings_read = &exporter->settings[exporter->format], .skeleton_read = args->skeleton_read,
                           .path = exporter->path, .folder = exporter->folder, .animation = args->animation,
-                          .pose_read = args->pose_read, .text = args->text, .length = args->length,
-                          .woken = exporter->woken);
+                          .pose_read = args->pose_read, .woken = exporter->woken);
     }
     if ((exporter_state() != EXPORTER_IDLE) || (args->again && (exporter->ran == 0u)))
     {
@@ -577,16 +571,21 @@ int r2d_skeleton_exporter_started(const R2dSkeletonExporterCfg *args)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = exporter->pins, .src = args->pins_read,
                    .bytes = exporter->pins_count * sizeof(unsigned int));
     }
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = exporter->key, .src = args->key, .cap = sizeof(exporter->key));
     const int posed = (exporter->run.format >= REDDO2D_FORMAT_GIF) &&
                       (exporter->run.export_type == REDDO2D_EXPORT_POSE) && (args->pose_read != NULL);
     if (!posed)
     {
-        return exporter_begun(R2D_SKELETON_EXPORTER_EXPORT);
+        const int begins = skeleton_text_copy_made(args->skeleton_read, &exporter->copy) &&
+                           exporter_begun(R2D_SKELETON_EXPORTER_EXPORT);
+        if (!begins)
+        {
+            skeleton_text_copy_ended(&exporter->copy);
+        }
+        return begins;
     }
     exporter->refusal[0] = '\0';
     exporter->task = R2D_SKELETON_EXPORTER_EXPORT;
-    exporter_exported(args->text, args->length, args->pose_read);
+    exporter_exported(args->skeleton_read, args->pose_read);
     exporter_export_taken();
     return 1;
 }

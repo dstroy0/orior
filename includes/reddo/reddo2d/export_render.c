@@ -1108,9 +1108,9 @@ static unsigned int render_called(const Reddo2dExportCfg *args, unsigned int pas
 {
     Reddo2dSheet *const sheet = args->sheet;
     const Reddo2dExportSettings *const settings = args->settings_read;
-    unsigned int answer =
-        EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = args->text, .length = args->length, .sheet = sheet,
-                   .owner = args->owner, .line_out = args->line_out, .step_out = args->step_out);
+    unsigned int answer = EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = args->text, .length = args->length,
+                                     .skeleton_read = args->skeleton_read, .sheet = sheet, .owner = args->owner,
+                                     .line_out = args->line_out, .step_out = args->step_out);
     if (answer == REDDO2D_READ)
     {
         *args->step_out = REDDO2D_SHEET_ART;

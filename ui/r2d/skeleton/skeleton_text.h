@@ -67,6 +67,8 @@ void skeleton_text_lost(void);
 // the head of the skeleton with no pointer, and thus the `bytes` bytes of the cell name the state of the skeleton. 1,
 // or 0 where r2d keeps none or the pool has no room, and `copy` then has no cell
 int skeleton_text_copied(const char *key, SkeletonTextCopy *copy);
+// the same for the skeleton `skeleton`, which a use has
+int skeleton_text_copy_made(const Reddo2dSkeleton *skeleton, SkeletonTextCopy *copy);
 // the cell of `copy` given back, where it has one
 void skeleton_text_copy_ended(SkeletonTextCopy *copy);
 

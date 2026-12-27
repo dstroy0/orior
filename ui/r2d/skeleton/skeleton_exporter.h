@@ -102,12 +102,13 @@ void r2d_skeleton_exporter_straightened(const R2dSkeletonExporterCfg *args);
 // The task `at` given to the worker: Pack, Unpack, or a picker of the system. 1, or 0 while a task runs and where no
 // worker starts. Pack and Unpack answer 0 too where a text that they need is empty
 int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args);
-// The export of the format on show, or that of the last export where `again` is 1. The text comes from the view `key`.
-// The current animation is `animation`, and the current skins are `skin` with the `pins` skins at `pins_read`.
+// The export of the format on show, or that of the last export where `again` is 1. It takes a copy of the
+// skeleton `skeleton_read`. The current animation is `animation`, and the current skins are `skin` with the `pins`
+// skins at `pins_read`.
 //
-// An export of images of the current pose draws `pose_read` from the `length` bytes at `text`, inside this call. A pose
-// points into the read of its text, and thus it does not go to the worker. 1, or 0 while a task runs and where no
-// worker starts. With `preview` at 1, the frame of the preview panel draws in the same way, and no export runs
+// An export of images of the current pose draws `pose_read` inside this call. A pose points into its skeleton, and thus
+// it does not go to the worker. 1, or 0 while a task runs and where no worker starts. With `preview` at 1, the frame of
+// the preview panel draws in the same way, and no export runs
 int r2d_skeleton_exporter_started(const R2dSkeletonExporterCfg *args);
 // Crop of the format on show put at `crop_read`: its place, then its size
 void r2d_skeleton_exporter_cropped(const R2dSkeletonExporterCfg *args);
@@ -120,7 +121,7 @@ void r2d_skeleton_exporter_ended(const R2dSkeletonExporterCfg *args);
 
 struct R2dSkeletonExporterCfg
 {
-    const char *key;
+    const Reddo2dSkeleton *skeleton_read;
     const char *path;
     void (*woken)(void);
     int (*opened)(const char *path, VerbaLinea *said);

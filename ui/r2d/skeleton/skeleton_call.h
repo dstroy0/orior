@@ -293,9 +293,6 @@ void skeleton_call_metrics_followed(const SkeletonCallCfg *args);
 // of an export are those of the world, and so each bone moves by the start of the box
 void skeleton_call_exports_skeleton_used(const SkeletonCallCfg *args);
 void skeleton_call_exports_skeleton_used_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
-// the skeleton of the text of the view read for its export, which only reads the text
-void skeleton_call_exports_text_read(const SkeletonCallCfg *args);
-void skeleton_call_exports_text_read_used(const EachTextLengthCfg *args);
 // The Export pane as the view shows it (skeleton_exporter.c). The preview of the pane goes after the text and the
 // settings on show
 void skeleton_call_exporter_followed(const SkeletonCallCfg *args);

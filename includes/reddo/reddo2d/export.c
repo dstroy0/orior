@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// export.c: the data export of a skeleton. The skeleton reads into the sheet of the caller, after Clean Up where the
-// caller asks for it. The writer of Spine makes the data on a text of the movable tier. The files go out last
+// export.c: the data export of a skeleton. The skeleton reads into the sheet of the caller, and Clean Up goes over it
+// where the caller asks for that. The writer of Spine makes the data on a text of the movable tier. The files go out
+// last
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "edit_tree.h"
+#include "dopesheet.h"
 #include "export_internal.h"
 #include "exported.h"
 #include "memoria_operor/memoria_operor.h"
@@ -14,8 +15,6 @@
 
 // the bytes of the data at most
 #define EXPORT_DATA_BYTES (256ULL << 20u)
-// the bytes that Clean Up adds at most: new keys of the draw order in place of those that go
-#define EXPORT_CLEAN_ADDS (1u << 16u)
 // the rulesets of the versions of Spine that the export writes, in the order of their places in the settings
 static const char *const s_rulesets[] = {"spine4_2", "spine4_1", "spine4_0", "spine3_8",
                                          "spine3_7", "spine3_6", "spine3_5"};
@@ -38,51 +37,6 @@ unsigned int export_file_written(const Reddo2dExportCfg *args, const char *name,
         return REDDO2D_TEXT_LONG;
     }
     return platform_file_written(path, bytes, size) ? REDDO2D_READ : REDDO2D_UNWRITTEN;
-}
-
-// The place in the text of `args` where the line `number` begins, from 1. The line past the last begins at the end
-static unsigned int export_line_place(const Reddo2dExportCfg *args, unsigned int number)
-{
-    unsigned int at = 0u;
-    for (unsigned int line = 1u; (line < number) && (at < args->length); line += 1u)
-    {
-        at = statement_line(args->text, args->length, at).next;
-    }
-    return at;
-}
-
-// The text of `args` after Clean Up of each animation of the sheet, in a cell into `cell_out` with its bytes in
-// `length_out`. The answer is REDDO2D_READ or REDDO2D_NO_CELL. The caller gives back a cell that is not NULL
-static unsigned int export_cleaned(const Reddo2dExportCfg *args, char **cell_out, unsigned int *length_out)
-{
-    unsigned long long every[REDDO2D_ANIMATIONS / 64u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = every, .val = 0xffu, .bytes = sizeof(every));
-    // a text of a skeleton is under 64 MiB, and twice its bytes fit a size
-    const size_t room = (size_t)args->length + EXPORT_CLEAN_ADDS;
-    char *const whole = g_platform_guard->temporary_buf_alloc(room, args->owner);
-    char *const run = (whole != NULL) ? g_platform_guard->temporary_buf_alloc(room, args->owner) : NULL;
-    unsigned int answer = (run != NULL) ? REDDO2D_READ : REDDO2D_NO_CELL;
-    if (answer == REDDO2D_READ)
-    {
-        VerbaLinea out = mmgr_line_over(run, room);
-        unsigned int places[2] = {0u, 0u};
-        const int gone = EMBED_CALL(reddo2d_edit_tree.cleaned, Reddo2dEditTreeCfg,
-                                    .skeleton_read = &args->sheet->skeleton, .text = args->text, .length = args->length,
-                                    .animations_read = every, .out = &out, .places_out = places, .owner = args->owner);
-        // with no key to delete, the text stays whole
-        const unsigned int first = gone ? export_line_place(args, places[0]) : args->length;
-        const unsigned int last = gone ? export_line_place(args, places[1]) : args->length;
-        VerbaLinea line = mmgr_line_over(whole, room);
-        mmgr_line_put_n(&line, args->text, first);
-        mmgr_line_put_n(&line, run, gone ? out.at : 0ULL);
-        mmgr_line_put_n(&line, args->text + last, args->length - last);
-        // the text is under its room, which an unsigned int holds
-        *length_out = (unsigned int)line.at;
-        answer = mmgr_line_ok(&line) ? REDDO2D_READ : REDDO2D_NO_CELL;
-        g_platform_guard->buf_release(run, args->owner);
-    }
-    *cell_out = whole;
-    return answer;
 }
 
 // The ruleset `name` that comes with the program read into `rules`, with its cell into `cell`. The answer is
@@ -136,15 +90,23 @@ static unsigned int export_data_made(const Reddo2dExportCfg *args, PlatformText 
     return answer;
 }
 
-// The skeleton of `args` read and exported onto `data`, with its warnings onto `notes`. Where `files` is 1, its pages
-// and its data go to their files. The cells of the sheet stay for the caller. The answer is REDDO2D_READ or a refusal
-static unsigned int export_sheet_made(const Reddo2dExportCfg *args, PlatformText *data, PlatformText *notes, int files)
+// The skeleton of `args` read and exported onto `data`, with its warnings onto `notes`. Its pages and its data go to
+// their files. The cells of the sheet stay for the caller. The answer is REDDO2D_READ or a refusal
+static unsigned int export_sheet_made(const Reddo2dExportCfg *args, PlatformText *data, PlatformText *notes)
 {
     Reddo2dSheet *const sheet = args->sheet;
     ExportImages found = {NULL, 0u};
-    unsigned int answer =
-        EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = args->text, .length = args->length, .sheet = sheet,
-                   .owner = args->owner, .line_out = args->line_out, .step_out = args->step_out);
+    unsigned int answer = EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = args->text, .length = args->length,
+                                     .skeleton_read = args->skeleton_read, .sheet = sheet, .owner = args->owner,
+                                     .line_out = args->line_out, .step_out = args->step_out);
+    if ((answer == REDDO2D_READ) && (args->clean != 0u))
+    {
+        // each record keeps its line, and thus a refusal and a warning name a line of the text
+        answer = EMBED_CALL(reddo2d_dopesheet_clean.cleaned, Reddo2dDopesheetCfg, .skeleton = &sheet->skeleton,
+                            .owner = args->owner)
+                     ? REDDO2D_READ
+                     : REDDO2D_NO_CELL;
+    }
     if ((answer == REDDO2D_READ) && (args->every == 0u))
     {
         EMBED_CALL(reddo2d_exported.filtered, Reddo2dExportedCfg, .skeleton = &sheet->skeleton);
@@ -163,8 +125,8 @@ static unsigned int export_sheet_made(const Reddo2dExportCfg *args, PlatformText
         export_meshes_noted(&sheet->skeleton, notes);
         answer = export_data_made(args, data, notes);
     }
-    answer = ((answer == REDDO2D_READ) && files && (args->pack != 0u)) ? export_packed(args, &found) : answer;
-    if ((answer == REDDO2D_READ) && files)
+    answer = ((answer == REDDO2D_READ) && (args->pack != 0u)) ? export_packed(args, &found) : answer;
+    if (answer == REDDO2D_READ)
     {
         const char *const bytes = platform_text_bytes(data);
         const char *const end = (args->form == REDDO2D_EXPORT_BINARY) ? ".skel" : ".json";
@@ -187,34 +149,8 @@ unsigned int reddo2d_export_data(const Reddo2dExportCfg *args)
     PlatformText notes;
     platform_text_begun(&data, EXPORT_DATA_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
     platform_text_begun(&notes, EXPORT_NOTES_BYTES, platform_owner_place(args->owner), PLATFORM_TIER_MOVABLE);
-    char *cleaned = NULL;
-    Reddo2dExportCfg each = *args;
-    unsigned int answer = REDDO2D_READ;
-    if (args->clean != 0u)
-    {
-        answer = EMBED_CALL(reddo2d_sheet.read, Reddo2dSheetCfg, .text = args->text, .length = args->length,
-                            .sheet = args->sheet, .owner = args->owner, .line_out = args->line_out,
-                            .step_out = args->step_out);
-        answer = (answer == REDDO2D_READ) ? export_cleaned(args, &cleaned, &each.length) : answer;
-        each.text = cleaned;
-        EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = args->sheet, .owner = args->owner);
-    }
-    answer = (answer == REDDO2D_READ) ? export_sheet_made(&each, &data, &notes, 1) : answer;
+    const unsigned int answer = export_sheet_made(args, &data, &notes);
     EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = args->sheet, .owner = args->owner);
-    const int refused = (answer != REDDO2D_READ) && (*args->line_out != 0u);
-    const int noted = (args->notes_out != NULL) && (platform_text_size(&notes) != 0ULL);
-    if ((cleaned != NULL) && (refused || noted))
-    {
-        // the line of a refusal and of a warning is a line of the text of the caller, which has each key
-        platform_text_reset(&data);
-        platform_text_reset(&notes);
-        (void)export_sheet_made(args, &data, &notes, 0);
-        EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = args->sheet, .owner = args->owner);
-    }
-    if (cleaned != NULL)
-    {
-        g_platform_guard->buf_release(cleaned, args->owner);
-    }
     const char *const warnings = (args->notes_out != NULL) ? platform_text_bytes(&notes) : NULL;
     if (warnings != NULL)
     {
