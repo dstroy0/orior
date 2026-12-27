@@ -176,6 +176,39 @@
       ]
     },
     {
+      "title": "menu.skeleton",
+      "popup": true,
+      "items": [
+        { "label": "menu.skeleton.rotate-tool", "command": "rotate-tool", "keys": "C" },
+        { "label": "menu.skeleton.translate-tool", "command": "translate-tool", "keys": "V" },
+        { "label": "menu.skeleton.scale-tool", "command": "scale-tool", "keys": "X" },
+        { "label": "menu.skeleton.shear-tool", "command": "shear-tool", "keys": "Z" },
+        { "label": "menu.skeleton.pose-tool", "command": "pose-tool", "keys": "B" },
+        { "label": "menu.skeleton.create-tool", "command": "create-tool", "keys": "N" },
+        { "label": "menu.skeleton.weights-tool", "command": "weights-tool", "keys": "G" },
+        { "label": "menu.skeleton.set-parent", "command": "set-parent", "keys": "P" },
+        "-",
+        { "label": "menu.skeleton.key-edited", "command": "key-edited", "keys": "K" },
+        { "label": "menu.skeleton.key-shown", "command": "key-shown", "keys": "Ctrl+Shift+L" },
+        "-",
+        { "label": "menu.skeleton.previous-selection", "command": "previous-selection", "keys": "PageUp" },
+        { "label": "menu.skeleton.next-selection", "command": "next-selection", "keys": "PageDown" },
+        { "label": "menu.skeleton.row-before", "command": "row-before", "keys": "Alt+Up" },
+        { "label": "menu.skeleton.row-after", "command": "row-after", "keys": "Alt+Down" },
+        { "label": "menu.skeleton.collapse", "command": "collapse", "keys": "Alt+Left" },
+        { "label": "menu.skeleton.expand", "command": "expand", "keys": "Alt+Right" },
+        { "label": "menu.skeleton.next-match", "command": "next-match", "keys": "F3" },
+        { "label": "menu.skeleton.previous-match", "command": "previous-match", "keys": "Shift+F3" },
+        { "label": "menu.skeleton.show-all-bones-slots", "command": "show-all-bones-slots", "keys": "Ctrl+H" },
+        "-",
+        { "label": "menu.skeleton.zoom-whole", "command": "zoom-whole", "keys": "Ctrl+F" },
+        { "label": "menu.skeleton.zoom-fit", "command": "zoom-fit", "keys": "Ctrl+Shift+F" },
+        "-",
+        { "label": "menu.skeleton.simulate", "command": "simulate" },
+        { "label": "menu.skeleton.deterministic", "command": "deterministic" }
+      ]
+    },
+    {
       "title": "menu.r2d",
       "popup": true,
       "items": []

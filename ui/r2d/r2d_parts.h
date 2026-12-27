@@ -139,6 +139,15 @@ int r2d_pick_asked(R2d *r2d, const char *command, unsigned int type);
 // person gets the picker of the system. 1 where it ran, 0 with the reason said, and REACH_NONE where `text` is another
 // command (r2d_files.c)
 int r2d_files_run(const R2dCfg *args);
+// The hotkeys of the skeleton view as commands (r2d_hotkeys.c). The first is 0 where the skeleton view takes `command`,
+// and 1 where a game does not take it. It is REACH_NONE where the command is no hotkey here. The second runs the
+// command `text`: 1 where the view took it, 0 where it did not, and REACH_NONE for another command.
+//
+// The third gives the view the hotkey whose keys are `text`. It is 1 where the press ends there, and 0 where the key
+// goes on
+int r2d_hotkey_barred(const R2d *r2d, const char *command);
+int r2d_hotkey_run(const R2dCfg *args);
+int r2d_hotkey_keyed(const R2dCfg *args);
 // The project at `path` put first in the recent projects of orior's folder, ten at most (r2d_recent.c)
 void r2d_recent_put(const char *path);
 // The rows `name` of an open menu built: a row for each recent project that is there. A press on a row opens its

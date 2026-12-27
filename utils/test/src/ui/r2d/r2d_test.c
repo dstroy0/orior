@@ -841,6 +841,48 @@ static void r2d_backup_checked(R2d *r2d)
               "one undo gives the text of the file again");
 }
 
+// a press of the key `name` in the skeleton view, as r2d gives it to the hotkeys. The answer of the hotkeys
+static int r2d_hotkey_pressed(R2d *r2d, const char *name)
+{
+    r2d->text_taken = 0;
+    const int done = EMBED_CALL(r2d_hotkey_keyed, R2dCfg, .r2d = r2d, .text = name);
+    r2d_viewed(r2d);
+    return done;
+}
+
+// The hotkeys of the skeleton view: their first keys, a key that a person gives, and a command with no key at first
+static void r2d_hotkeys_checked(R2d *r2d)
+{
+    const WorkTable *const none = r2d->work.open;
+    r2d->work.open = r2d_skeletonview_work_table();
+    r2d_viewed(r2d);
+    cli_check(r2d_hotkey_pressed(r2d, "V") && r2d->text_taken && (r2d->shown.tool == REDDO2D_TOOL_TRANSLATE),
+              "V picks Translate, and the view does not take its text again");
+    cli_check(!r2d_hotkey_pressed(r2d, "Q") && !r2d->text_taken, "a key with no hotkey goes on to the view");
+    cli_check(!r2d_hotkey_pressed(r2d, "Shift+C") && r2d->text_taken,
+              "Shift with the letter of a hotkey goes on, and its text picks no tool");
+    commands_keys_own(&(MenusCfg){.command = "rotate-tool", .keys = "R"});
+    cli_check(r2d_hotkey_pressed(r2d, "C") && r2d->text_taken && (r2d->shown.tool == REDDO2D_TOOL_TRANSLATE),
+              "the first key of a hotkey does nothing after a person gives it another key");
+    cli_check(r2d_hotkey_pressed(r2d, "R") && (r2d->shown.tool == REDDO2D_TOOL_ROTATE),
+              "the key that a person gives runs the hotkey");
+    commands_keys_own(&(MenusCfg){.command = "rotate-tool", .keys = "C"});
+    commands_keys_own(&(MenusCfg){.command = "simulate", .keys = "Ctrl+M"});
+    cli_check(r2d_hotkey_pressed(r2d, "Mod+M") && !r2d->text_taken && r2d_hotkey_pressed(r2d, "Mod+M"),
+              "Simulate takes a key, and a second press turns it back");
+    cli_check((EMBED_CALL(r2d_hotkey_run, R2dCfg, .r2d = r2d, .text = "scale-tool") == 1) &&
+                  (EMBED_CALL(r2d_hotkey_run, R2dCfg, .r2d = r2d, .text = "save") == REACH_NONE) &&
+                  (r2d_hotkey_barred(r2d, "copy") == 0),
+              "the menus and the door run a hotkey by its command, and Copy is one for a skeleton");
+    r2d_viewed(r2d);
+    const int scaled = r2d->shown.tool == REDDO2D_TOOL_SCALE;
+    r2d->work.open = r2d_gameview_work_table();
+    cli_check(scaled && !r2d_hotkey_pressed(r2d, "C") && (r2d_hotkey_barred(r2d, "rotate-tool") == 1) &&
+                  (r2d_hotkey_barred(r2d, "copy") == REACH_NONE),
+              "a game has no hotkey of the skeleton view, and keeps its own Copy");
+    r2d->work.open = none;
+}
+
 // Editor frame rate with a frame each 8 milliseconds, and Show FPS in the title of a play. The times are in
 // nanoseconds, far past 0
 static void r2d_rate_checked(R2d *r2d)
@@ -1204,6 +1246,7 @@ int program_main(int word_count, char **words)
     r2d_status_checked(r2d);
     r2d_preferences_checked(r2d);
     r2d_rate_checked(r2d);
+    r2d_hotkeys_checked(r2d);
     r2d_unsaved_checked(r2d);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = r2d->view_key);

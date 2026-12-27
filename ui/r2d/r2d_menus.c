@@ -48,11 +48,11 @@ static void menus_chosen_run(R2d *r2d, const CommandLineItem *chosen)
 
 int r2d_item_disabled(const CommandLineItem *item)
 {
-    // a skeleton takes Frame Selected too
-    if ((r2d_state()->work.open == r2d_skeletonview_work_table()) &&
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item->command, .other = GAME_CAMERA_FRAME, .cap = LABEL_MAX_LEN))
+    // the skeleton view takes the commands of its hotkeys
+    const int barred = r2d_hotkey_barred(r2d_state(), item->command);
+    if (barred != REACH_NONE)
     {
-        return 0;
+        return barred;
     }
     return !EMBED_CALL(r2d_command_named, R2dReadCfg, .text = item->command) ||
            EMBED_CALL(r2d_toolbar_off, R2dReadCfg, .r2d = r2d_state(), .text = item->command) ||

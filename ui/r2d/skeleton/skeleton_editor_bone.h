@@ -184,6 +184,9 @@ EMBED_TABLE_STORAGE R2dSkeletonEventNs r2d_skeleton_event EMBED_UNUSED = {
 // Deterministic turn how the viewport takes the physics. 1 where the text changed (skeleton_editor.c). The next three
 // are in that file too
 int r2d_skeleton_constraint_pressed(const R2dSkeletonEditorCfg *args);
+// The check `at` of the physics of the viewport turned, R2D_SKELETON_PHYSICS_SIMULATE or
+// R2D_SKELETON_PHYSICS_DETERMINISTIC
+void r2d_skeleton_constraint_switched(const R2dSkeletonEditorCfg *args);
 // The bones or the target of the name in the row `at`. The bones become the selection. The answer is the line of the
 // first one from 1, 0 for none
 unsigned long long r2d_skeleton_constraint_named(const R2dSkeletonEditorCfg *args);
@@ -212,6 +215,7 @@ unsigned int r2d_skeleton_constraint_noted(const R2dSkeletonEditorCfg *args);
 typedef struct
 {
     int (*pressed)(const R2dSkeletonEditorCfg *args);
+    void (*switched)(const R2dSkeletonEditorCfg *args);
     unsigned long long (*named)(const R2dSkeletonEditorCfg *args);
     int (*keyed)(const R2dSkeletonEditorCfg *args);
     int (*globaled)(const R2dSkeletonEditorCfg *args);
@@ -221,9 +225,11 @@ typedef struct
     unsigned int (*pasted)(const R2dSkeletonEditorCfg *args);
     unsigned int (*noted)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonConstraintNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, named, keyed, globaled, ordered, settled, copied, pasted, noted);
+EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, switched, named, keyed, globaled, ordered, settled, copied, pasted,
+                   noted);
 EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED = {
     .pressed = r2d_skeleton_constraint_pressed,
+    .switched = r2d_skeleton_constraint_switched,
     .named = r2d_skeleton_constraint_named,
     .keyed = r2d_skeleton_constraint_keyed,
     .globaled = r2d_skeleton_constraint_globaled,

@@ -994,6 +994,11 @@ void r2d_skeleton_files_refreshed(const R2dSkeletonEditorCfg *args)
     }
 }
 
+void r2d_skeleton_constraint_switched(const R2dSkeletonEditorCfg *args)
+{
+    skeleton_step_physics_switched(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .at = args->at});
+}
+
 int r2d_skeleton_constraint_pressed(const R2dSkeletonEditorCfg *args)
 {
     return skeleton_step_constraint_pressed_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});

@@ -805,8 +805,10 @@ static void r2d_input(const EachInputCfg *args)
     }
     else if (input->type == INPUT_KEY)
     {
+        r2d->text_taken = 0;
         const int answer =
             EMBED_CALL(r2d_menus_keyed, R2dCfg, .r2d = r2d, .text = input->name) ||
+            EMBED_CALL(r2d_hotkey_keyed, R2dCfg, .r2d = r2d, .text = input->name) ||
             EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .name = input->name);
         if (answer == 0)
         {
@@ -816,7 +818,9 @@ static void r2d_input(const EachInputCfg *args)
     else if (input->type == INPUT_TEXT)
     {
         // the text of a key that an open menu takes is not a text of the view
-        if (menus_levels() == 0u)
+        const int taken = r2d->text_taken;
+        r2d->text_taken = 0;
+        if ((menus_levels() == 0u) && !taken)
         {
             (void)EMBED_CALL(window_work.text, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .text = input->text,
                              .length = input->size);
@@ -1325,12 +1329,10 @@ int r2d_command_run(const R2dCfg *args)
     {
         return driven;
     }
-    // the skeleton view frames its selection with its key F (ui/r2d/view/skeletonview_keys.c)
-    if ((r2d->work.open == r2d_skeletonview_work_table()) &&
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = GAME_CAMERA_FRAME, .cap = LABEL_MAX_LEN))
+    const int hotkeyed = r2d_hotkey_run(args);
+    if (hotkeyed != REACH_NONE)
     {
-        return EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .name = "F") !=
-               (int)WORK_PASSED;
+        return hotkeyed;
     }
     if (r2d_chrome_panel_run(name) || r2d_toolbar_run(args) ||
         EMBED_CALL(r2d_game_camera.commanded, R2dGameEditorCfg, .name = name))

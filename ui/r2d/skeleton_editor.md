@@ -964,6 +964,11 @@ the names of its tools beside their icons, or hides them. Automatic hides them w
 
 With Interface animations off, the buttons, the panes and the ground of the window do not move. It is on at the start.
 
+Keyboard Shortcuts in Preferences lists the hotkeys of the skeleton view with the other commands, and a person gives each
+its own keys there (`r2d_hotkeys.c`). Simulate and Deterministic have a command with no keys at the start. Cut, Copy,
+Paste, Select All, Rename, Duplicate and Delete in the menu Edit act on a skeleton too. At the command line,
+`imp r2d <command>` runs each of them.
+
 The Audio pane keeps its volume, its mute and its output for the next start of r2d. Where the system has the output no
 more, the default one plays.
 

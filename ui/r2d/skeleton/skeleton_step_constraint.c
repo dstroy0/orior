@@ -216,6 +216,13 @@ int skeleton_step_constraint_match(const SkeletonStepCfg *args)
     return written;
 }
 
+void skeleton_step_physics_switched(const SkeletonStepCfg *args)
+{
+    args->owns->physics->checks ^= 1u << args->at;
+    skeleton_step_physics_rested(
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .constraint = REDDO2D_NONE});
+}
+
 int skeleton_step_constraint_pressed_called(const SkeletonStepCfg *args)
 {
     if (skeleton_read_files_offered(&(SkeletonReadCfg){.state = args->state}))
@@ -246,9 +253,7 @@ int skeleton_step_constraint_pressed_called(const SkeletonStepCfg *args)
     }
     if (rule->type == R2D_SKELETON_CONSTRAINT_SWITCH)
     {
-        args->owns->physics->checks ^= 1u << rule->value;
-        skeleton_step_physics_rested(
-            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .constraint = REDDO2D_NONE});
+        skeleton_step_physics_switched(&(SkeletonStepCfg){.state = args->state, .owns = args->owns, .at = rule->value});
         return 0;
     }
     if (rule->type == R2D_SKELETON_CONSTRAINT_KEY)

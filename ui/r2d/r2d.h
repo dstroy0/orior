@@ -166,6 +166,8 @@ typedef struct
     unsigned int toolbar_pointed;
     int paused_way;
     int owed;
+    // 1 from a press that ran a hotkey to its text, which the view does not take (r2d_hotkeys.c)
+    int text_taken;
     WindowPreferencesView preferences_view;
     System *preferences_system;
     int preferences_turning;

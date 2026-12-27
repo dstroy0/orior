@@ -562,6 +562,8 @@ int skeleton_step_key_shown(const SkeletonStepCfg *args);
 int skeleton_step_position_dragged(const SkeletonStepCfg *args);
 // the physics of the constraint `constraint` at rest in the viewport and in the Preview, with a new pose
 void skeleton_step_physics_rested(const SkeletonStepCfg *args);
+// the check `at` of the physics of the viewport turned, with the physics at rest again
+void skeleton_step_physics_switched(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_rows_selected` (skeleton_editor.h)
 unsigned long long skeleton_step_rows_selected_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_select_put` (skeleton_editor.h)
