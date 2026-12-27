@@ -12,8 +12,8 @@
 #ifndef R2D_GAME_EDITOR_H
 #define R2D_GAME_EDITOR_H
 #include "../../../includes/base/arith/arith.h"
+#include "../../../includes/base/system_calls/command_line_base.h"
 #include "../../../includes/graphics/compositor/compositor.h"
-#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/reddo/reddo2d/game.h"
 #include "../../../includes/reddo/reddo2d/play.h"
 #include "../../../includes/reddo/reddo2d/runner.h"

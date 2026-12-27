@@ -3,7 +3,7 @@
 // jupyter_folders.c: where the call looks for Jupyter's kernels. That is the Pythons that a notebook can run on, and
 // whether each contains ipykernel. Also the folders that Jupyter stores its data in, in the order that it reads them
 #include "../../base/callback_cfg/callback_cfg.h"
-#include "../../program/command_line/command_line_base_calls.h"
+#include "../../base/system_calls/command_line_base_calls.h"
 #include "../../text/text.h"
 #include "../executables/executables.h"
 #include "jupyter_internal.h"

@@ -12,8 +12,8 @@
 // Each program starts confined in its box (box_made), and each child of it runs in the same box
 #include "../../../../includes/base/job_ring/job_ring.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/servers/lsp.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../text/base64.h"

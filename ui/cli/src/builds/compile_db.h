@@ -16,8 +16,8 @@
 #ifndef COMPILE_DB_H
 #define COMPILE_DB_H
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/compile_db/compile_db_calls.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCompileDbRootCfg CliCompileDbRootCfg;

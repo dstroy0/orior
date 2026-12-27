@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/base/pool/pool.h"
-#include "includes/program/command_line/command_line_base.h"
-#include "includes/program/command_line/command_line_base_calls.h"
+#include "includes/base/system_calls/command_line_base.h"
+#include "includes/base/system_calls/command_line_base_calls.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/machine/trust.h"

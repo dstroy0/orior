@@ -5,8 +5,8 @@
 #ifndef VALIDATE_INTERNAL_H
 #define VALIDATE_INTERNAL_H
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/program/plugins/plugins.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"

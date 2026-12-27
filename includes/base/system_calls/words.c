@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // words.c: the words of one command that runs a program, each put after the words before it. Also a character
 // written in UTF-8
-#include "../../program/command_line/command_line_base.h"
+#include "command_line_base.h"
 
 void command_line_words_append(const WordsWordsCtx *args)
 {

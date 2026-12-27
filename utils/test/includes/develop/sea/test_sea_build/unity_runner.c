@@ -7,8 +7,8 @@
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/develop/executables/executables.h"
 #include "includes/develop/sea/sea.h"
-#include "includes/program/command_line/command_line_base.h"
-#include "includes/program/command_line/command_line_base_calls.h"
+#include "includes/base/system_calls/command_line_base.h"
+#include "includes/base/system_calls/command_line_base_calls.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

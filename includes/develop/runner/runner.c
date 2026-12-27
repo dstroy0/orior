@@ -3,7 +3,7 @@
 // runner.c: the programs that a job's steps run, and a step's command made from its arguments and the given values.
 // Also the line that the window shows for it, and whether values suit a job
 #include "runner.h"
-#include "../../program/command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
 #include "../toolchains/toolchains.h"

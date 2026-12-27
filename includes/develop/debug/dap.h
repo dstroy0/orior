@@ -10,7 +10,7 @@
 // adapter, such as one to run the program in a terminal. The adapter then runs it itself (dap.c).
 #ifndef DAP_H
 #define DAP_H
-#include "../../program/command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "../servers/lsp.h"
 #include "embed_dispatch_layout.h"
 

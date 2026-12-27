@@ -5,14 +5,14 @@
 // run's recent errors
 #include "report.h"
 #include "../../base/job_ring/job_ring.h"
-#include "../command_line/command_line_base_calls.h"
+#include "../../base/system_calls/command_line_base_calls.h"
 #include "embed_types.h"
 
 #include "../../base/pool/pool.h"
+#include "../../base/rings/rings.h"
 #include "../../text/json_tree/json_tree.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
-#include "../command_line/rings.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "memoria_anularis/memoria_anularis.h"
 

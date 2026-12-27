@@ -7,11 +7,11 @@
 // host when the reader answers
 #include "../../../../includes/base/job_ring/job_ring.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/editor/document.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/develop/servers/lsp.h"
 #include "../../../../includes/develop/servers/servers.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/program/machine/net.h"
 #include "../../../../includes/program/machine/report.h"
 #include "../../../../includes/text/json_tree/json_tree.h"

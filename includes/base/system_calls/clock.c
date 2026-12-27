@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // clock.c: the command line's monotonic clock, in microseconds and in milliseconds. Each reads the one clock of the
 // platform, embed_clock_ns (the files of the platform)
-#include "../../program/command_line/command_line_base.h"
+#include "command_line_base.h"
 
 unsigned long long clock_microseconds(void)
 {

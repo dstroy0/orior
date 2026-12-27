@@ -4,7 +4,7 @@
 // stopped the read, and a section that it has no place for, with the sections near its name. Also each alias's form and
 // accessor. Then each library, plugin and bundle in its form, against the versions and libraries that the catalog
 // contains. A catalog belongs to the build above its `gradle` folder
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

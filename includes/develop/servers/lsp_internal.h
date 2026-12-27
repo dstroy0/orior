@@ -5,7 +5,7 @@
 // errors
 #ifndef LSP_INTERNAL_H
 #define LSP_INTERNAL_H
-#include "../../program/command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "../../program/machine/overseer.h"
 #include "../../text/json_tree/json_tree.h"
 #include "../toolchains/toolchains.h"

@@ -15,10 +15,10 @@
 #include "../editor/files.h"
 #include "../plugins/templates.h"
 
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/base/system_calls/system_calls.h"
 #include "../../../../includes/base/ticket_order/ticket_order.h"
 #include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"

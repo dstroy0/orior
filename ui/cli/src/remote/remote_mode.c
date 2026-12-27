@@ -4,7 +4,7 @@
 // programs. Every other thread gives the link a message on the outbound ring. It joins the far host again where a
 // connection ends (remote_mode.h)
 #include "remote_mode.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../comms/link.h"
 #include "remote_programs.h"

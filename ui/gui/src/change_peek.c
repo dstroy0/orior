@@ -8,7 +8,7 @@
 // is one pass of the store's diff
 #include "change_peek.h"
 
-#include "../../../includes/program/command_line/command_line_base.h"
+#include "../../../includes/base/system_calls/command_line_base.h"
 #include "../../../includes/text/messages/messages.h"
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/panel.h"

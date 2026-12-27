@@ -4,9 +4,9 @@
 #include "../../cli/src/command_line/place_commands.h"
 #include "structure.h"
 
+#include "../../../includes/base/system_calls/command_line_base.h"
 #include "../../../includes/develop/code/symbols.h"
 #include "../../../includes/develop/editor/view.h"
-#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/text/text.h"
 
 // A type's mark: the type, the mark drawn for it and which of the palette's mark colors it takes

@@ -6,11 +6,11 @@
 //
 // The containers, the profiler, the servers, the terminal and the other parts that the commands drive are stand-ins.
 // Thus no case starts a program, opens a window or writes a setting. The panes are those of the CLI
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/develop/editor/view.h"
 #include "includes/develop/servers/servers.h"
 #include "includes/develop/terminal/terminal_tabs.h"
 #include "includes/program/command_line/command_line.h"
-#include "includes/program/command_line/command_line_base.h"
 #include "includes/program/command_line/reader_menus.h"
 #include "includes/program/command_line/saved_setting.h"
 #include "includes/program/plugins/plugins.h"

@@ -11,7 +11,7 @@
 // neither blocks nor logs them.
 #ifndef NET_H
 #define NET_H
-#include "../command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct NetAddressCfg NetAddressCfg;

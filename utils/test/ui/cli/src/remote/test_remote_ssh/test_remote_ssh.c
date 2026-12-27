@@ -6,10 +6,10 @@
 //
 // A server of the test answers the client in this process. It runs its own hash of the exchange, its own keys and its
 // own seal of each packet from the codecs. The hashed names of known_hosts come from ssh-keygen -H
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/ed25519.h"
 #include "includes/codecs/ed25519/x25519.h"
-#include "includes/program/command_line/command_line_base.h"
 #include "includes/text/digest.h"
 #include "includes/text/messages/messages.h"
 #include "ui/cli/src/remote/remote_ssh.h"

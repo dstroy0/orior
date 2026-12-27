@@ -8,16 +8,16 @@
 #include "../../base/callback_cfg/callback_cfg.h"
 #include "../../base/system_calls/query_calls.h"
 #include "../../base/system_calls/system_calls.h"
-#include "../../develop/container/container.h"
+#include "../../platform/posix/posix_systems.h"
 #include "../../program/command_line/command_line_calls.h"
 #include "../../text/messages/messages.h"
 #include "../../text/parsers/line_read.h"
+#include "container.h"
 #include "memoria_operor/memoria_operor.h"
-#include "posix_systems.h"
 
 #if !defined(_WIN32)
+#include "../../platform/posix/posix_kernel.h"
 #include "../../text/text.h"
-#include "posix_kernel.h"
 
 int container_init(void)
 {

@@ -6,9 +6,9 @@
 // disassembler, and by Ghidra's analyzer as it runs the plugin's script. Last, the program executed. The call reports a
 // program that ends with a code other than 0, with its errors' first bytes
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/runner/runner.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/program/command_line/command_line_internal.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"

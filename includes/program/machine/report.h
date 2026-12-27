@@ -17,7 +17,7 @@
 // the window or at the terminal. One error files once a run, and a run files at max five on its own.
 #ifndef REPORT_H
 #define REPORT_H
-#include "../command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct ReportCategoryCfg ReportCategoryCfg;

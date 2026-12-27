@@ -4,12 +4,12 @@
 // alone. The state machine is in job_runs.c.
 #ifndef RUNS_JOB_RUNS_CHOICE_H
 #define RUNS_JOB_RUNS_CHOICE_H
+#include "../../../../includes/base/rings/rings.h"
 #include "../../../../includes/develop/runner/job_runs.h"
 #include "../../../../includes/develop/runner/job_runs_internal.h"
 #include "../../../../includes/develop/runner/runner.h"
 #include "../../../../includes/program/command_line/command_line_internal.h"
 #include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/program/command_line/rings.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/typed.h"

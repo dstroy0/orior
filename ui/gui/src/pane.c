@@ -4,8 +4,8 @@
 // supply what differs between the tools
 #include "pane.h"
 
+#include "../../../includes/base/system_calls/command_line_base.h"
 #include "../../../includes/graphics/glass/glass.h"
-#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/program/machine/overseer.h"
 #include "changes.h"
 #include "comments.h"

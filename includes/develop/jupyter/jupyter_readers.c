@@ -4,7 +4,7 @@
 // passed to the request that waits on it, or received by whoever started the kernel. Also the lines that its process
 // writes of itself
 #include "../../base/callback_cfg/callback_cfg.h"
-#include "../../program/command_line/command_line_base_calls.h"
+#include "../../base/system_calls/command_line_base_calls.h"
 #include "jupyter_internal.h"
 
 typedef struct

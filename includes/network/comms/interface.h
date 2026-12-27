@@ -20,7 +20,7 @@
 // windows_interface.c, posix_interface.c)
 #ifndef INTERFACE_H
 #define INTERFACE_H
-#include "../../program/command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct IpcErrMsgCfg IpcErrMsgCfg;

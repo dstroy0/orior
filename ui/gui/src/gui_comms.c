@@ -5,8 +5,8 @@
 // Requests view's head and rows, with the presses passed to its table
 #include "comms.h"
 
+#include "../../../includes/base/system_calls/command_line_base.h"
 #include "../../../includes/network/comms/comms.h"
-#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../cli/src/comms/cli_comms_command.h"
 #include "requests.h"
 

@@ -22,8 +22,8 @@
 // and sizes are in hundredths of a point
 #include "preview_latex.h"
 #include "../../../../includes/base/sort/sort.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/graphics/font/font_families.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/program/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/utf8/utf8.h"

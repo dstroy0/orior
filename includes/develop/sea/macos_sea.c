@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // macos_sea.c: Node's single executable on macOS, where a node older than 25.5 needs postject, which the program does
 // not run
-#include "../../../base/callback_cfg/callback_cfg.h"
-#include "../../../develop/sea/sea.h"
-#include "../../../text/messages/messages.h"
+#include "../../base/callback_cfg/callback_cfg.h"
+#include "../../text/messages/messages.h"
+#include "sea.h"
 
 #if defined(__APPLE__)
 

@@ -11,11 +11,11 @@
 // into the three rings of the run. The oldest lines go as a new one needs the room. An end is a state, and the oldest
 // ended runs past JOB_RUNS_RETAINED go with their cells
 #include "../../../../includes/develop/runner/job_runs.h"
+#include "../../../../includes/base/rings/rings.h"
 #include "../../../../includes/develop/runner/job_runs_internal.h"
 #include "../../../../includes/develop/runner/runner.h"
 #include "../../../../includes/program/command_line/command_line_internal.h"
 #include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/program/command_line/rings.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/typed.h"

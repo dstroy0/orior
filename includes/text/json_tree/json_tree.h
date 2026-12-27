@@ -7,8 +7,8 @@
 #ifndef JSON_TREE_H
 #define JSON_TREE_H
 #include "../../base/pool/pool.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "../../formats/cfg_json/cfg_json.h"
-#include "../../program/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 #include "json_tree_calls.h"
 

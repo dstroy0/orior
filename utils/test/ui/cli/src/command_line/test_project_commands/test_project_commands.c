@@ -7,9 +7,9 @@
 // The source compiles here with stand-ins for the start of a program, the picker, the clone, the threads,
 // the mounts and the settings. Thus no case opens a window, asks the reader for a file or reaches a far host. A thread
 // runs its call at once. The files and the folders of a case are in a tree of its own under build/
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/base/system_calls/system_calls.h"
 #include "includes/program/command_line/command_line.h"
-#include "includes/program/command_line/command_line_base.h"
 #include "includes/program/command_line/saved_setting.h"
 #include "includes/text/messages/messages.h"
 #include "ui/cli/src/code/git.h"

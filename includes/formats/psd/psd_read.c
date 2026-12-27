@@ -7,8 +7,8 @@
 // whole. Thus the reads of a part need one test, at the end of the part
 #include "psd_read.h"
 
+#include "../../base/system_calls/command_line_base_calls.h"
 #include "../../codecs/inflate/inflate.h"
-#include "../../program/command_line/command_line_base_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"

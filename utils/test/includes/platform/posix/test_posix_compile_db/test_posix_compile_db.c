@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_posix_compile_db.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/platform/posix/posix_compile_db.c
+// includes/develop/compile_db/posix_compile_db.c
 //
 // Its cases come from the first suite test_compile_db.
 //

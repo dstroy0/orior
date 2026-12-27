@@ -13,7 +13,7 @@
 #ifndef KEYED_H
 #define KEYED_H
 #include "../base/pool/pool.h"
-#include "../program/command_line/command_line_base.h"
+#include "../base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct KeyedKeyAdjacentCfg KeyedKeyAdjacentCfg;

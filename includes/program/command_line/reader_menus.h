@@ -10,7 +10,7 @@
 // process's own, at fixed bounds (commands.c)
 #ifndef READER_MENUS_H
 #define READER_MENUS_H
-#include "command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "commands.h"
 #include "embed_dispatch_layout.h"
 

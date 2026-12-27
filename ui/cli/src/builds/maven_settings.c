@@ -5,8 +5,8 @@
 // Maven's home: the folders, the local repository, and whether it works offline. Also its mirrors, proxies and active
 // profiles. One reading runs at a time. The call reads a settings file larger than CLI_MAVEN_SETTINGS_TEXT as empty
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "maven.h"
 #include "maven_internal.h"

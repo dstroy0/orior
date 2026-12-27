@@ -5,7 +5,7 @@
 #include "includes/develop/servers/servers.h"
 #include "includes/develop/terminal/terminal_tabs.h"
 #include "includes/program/command_line/command_line.h"
-#include "includes/program/command_line/command_line_base.h"
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/program/command_line/reader_menus.h"
 #include "includes/program/command_line/saved_setting.h"
 #include "includes/program/plugins/plugins.h"

@@ -6,8 +6,8 @@
 // leaves the old file as it was.
 //
 // Also a file written as pieces in turn, the same way
-#include "../../program/command_line/command_line_base.h"
 #include "../pool/pool.h"
+#include "command_line_base.h"
 
 // the max bytes of the name that a file has beside its place as the call writes it. That is a dot, this process's id, a
 // dot, a count of its own, and `.writing`

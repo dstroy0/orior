@@ -12,9 +12,9 @@
 //
 // Here too are the stores' cells, the status line's, and the shown view
 #include "../../../../includes/develop/debug/debug_pane.h"
+#include "../../../../includes/base/rings/rings.h"
 #include "../../../../includes/develop/debug/debug_pane_internal.h"
 #include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/program/command_line/rings.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/typed.h"

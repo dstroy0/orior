@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_batch.c: the calls of game_batch.h
 #include "game_batch.h"
-#include "../../../includes/program/command_line/command_line_base.h"
+#include "../../../includes/base/system_calls/command_line_base.h"
 #include "../../../includes/reddo/reddo2d/game.h"
 #include "../../../includes/reddo/reddo2d/runner.h"
 #include "../../../includes/text/messages/messages.h"

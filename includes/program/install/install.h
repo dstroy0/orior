@@ -11,7 +11,7 @@
 // that already answers to another program on the PATH, and says so
 #ifndef INSTALL_H
 #define INSTALL_H
-#include "../command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 #include "install_calls.h"
 

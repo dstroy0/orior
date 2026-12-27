@@ -4,8 +4,8 @@
 // those calls (command_line_base.h)
 #ifndef COMMAND_LINE_BASE_CALLS_H
 #define COMMAND_LINE_BASE_CALLS_H
-#include "../../base/system_calls/system_calls.h"
 #include "command_line_base.h"
+#include "system_calls.h"
 
 typedef struct
 {
@@ -239,9 +239,9 @@ EMBED_TABLE_STORAGE SizeNs size_internal EMBED_UNUSED = {
 typedef struct
 {
     int (*clipboard_text_read)(const Ctx *args);
-} ClipboardTextNs;
-EMBED_TABLE_LAYOUT(ClipboardTextNs, clipboard_text_read);
-EMBED_TABLE_STORAGE ClipboardTextNs internal_table EMBED_UNUSED = {
+} pboardTextNs;
+EMBED_TABLE_LAYOUT(pboardTextNs, clipboard_text_read);
+EMBED_TABLE_STORAGE pboardTextNs internal_table EMBED_UNUSED = {
     .clipboard_text_read = command_line_clipboard_text_read,
 };
 

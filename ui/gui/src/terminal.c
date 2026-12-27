@@ -9,7 +9,7 @@
 
 #include "../../../includes/graphics/glass/glass.h"
 
-#include "../../../includes/program/command_line/command_line_base.h"
+#include "../../../includes/base/system_calls/command_line_base.h"
 #include "../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 

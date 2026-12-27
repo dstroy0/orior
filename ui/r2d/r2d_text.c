@@ -9,13 +9,13 @@
 // window alone calls these
 #include "r2d_text.h"
 
+#include "../../includes/base/system_calls/command_line_base.h"
+#include "../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../includes/base/system_calls/query_internal.h"
 #include "../../includes/base/system_calls/system_calls.h"
 #include "../../includes/develop/editor/undo_steps.h"
 #include "../../includes/develop/file_paging/file_saving.h"
 #include "../../includes/platform/platform_pool.h"
-#include "../../includes/program/command_line/command_line_base.h"
-#include "../../includes/program/command_line/command_line_base_calls.h"
 #include "../../includes/text/messages/messages.h"
 #include "../../includes/text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"

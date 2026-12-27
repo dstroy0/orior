@@ -3,11 +3,11 @@
 // game_create.c: the calls of game_create.h, with the steps that only they take
 #include "game_create.h"
 #include "../../../includes/base/arith/arith.h"
+#include "../../../includes/base/system_calls/command_line_base.h"
+#include "../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../includes/base/system_calls/query_internal.h"
 #include "../../../includes/graphics/compositor/compositor.h"
 #include "../../../includes/graphics/compositor/compositor_internal.h"
-#include "../../../includes/program/command_line/command_line_base.h"
-#include "../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../includes/program/command_line/commands.h"
 #include "../../../includes/reddo/reddo2d/answer.h"
 #include "../../../includes/reddo/reddo2d/game.h"

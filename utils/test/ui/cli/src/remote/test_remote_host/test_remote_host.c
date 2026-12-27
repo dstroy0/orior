@@ -25,10 +25,10 @@
 #include "ui/cli/src/remote/remote_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/develop/toolchains/toolchains.h"
 #include "includes/platform/platform.h"
-#include "includes/program/command_line/command_line_base.h"
 #include "includes/program/plugins/plugins.h"
 #include "includes/text/messages/messages.h"
 #include "ui/cli/src/remote/remote_internal.h"

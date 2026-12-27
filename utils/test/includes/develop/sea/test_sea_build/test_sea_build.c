@@ -16,11 +16,11 @@
 // write of the configuration can fail, and the pool's temporary cells refuse the one that a case names
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/base/pool/pool.h"
+#include "includes/base/system_calls/command_line_base.h"
+#include "includes/base/system_calls/command_line_base_calls.h"
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/develop/executables/executables.h"
 #include "includes/develop/sea/sea.h"
-#include "includes/program/command_line/command_line_base.h"
-#include "includes/program/command_line/command_line_base_calls.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

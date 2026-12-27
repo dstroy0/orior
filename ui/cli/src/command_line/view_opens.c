@@ -10,11 +10,11 @@
 #include "../builds/maven.h"
 #include "../builds/maven_internal.h"
 
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/base/system_calls/system_calls.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/develop/servers/servers.h"
 #include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/program/command_line/commands.h"
 #include "../../../../includes/program/machine/settings.h"
 #include "../../../../includes/text/messages/messages.h"

@@ -14,8 +14,8 @@
 // nothing
 #ifndef CATALOG_H
 #define CATALOG_H
+#include "../../base/system_calls/command_line_base.h"
 #include "../catalog/catalog_calls.h"
-#include "command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CatalogJobsMaxCfg CatalogJobsMaxCfg;

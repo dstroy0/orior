@@ -4,11 +4,11 @@
 // program's request while no cell is out. Also the lines that grow on the temporary tier, and the reports. The reports
 // read the cellblock's peaks and the owner table off their atomic words. The call writes them at a command's end
 #include "pool.h"
-#include "../../program/command_line/rings.h"
 #include "../job_ring/job_ring.h"
+#include "../rings/rings.h"
 
-#include "../../program/command_line/command_line_base.h"
 #include "../../text/text.h"
+#include "../system_calls/command_line_base.h"
 
 // One owner as the table holds it. The call reads its counts off their atomic words and writes them after. A line that
 // it writes to can take a cell of the same cellblock

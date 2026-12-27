@@ -5,10 +5,10 @@
 #ifndef UI_R2D_R2D_SETTINGS_H
 #define UI_R2D_R2D_SETTINGS_H
 #include "../../includes/base/pool/pool.h"
+#include "../../includes/base/system_calls/command_line_base.h"
 #include "../../includes/base/system_calls/query_calls.h"
 #include "../../includes/base/system_calls/system_calls.h"
 #include "../../includes/graphics/raster/raster.h"
-#include "../../includes/program/command_line/command_line_base.h"
 #include "../../includes/program/command_line/commands.h"
 #include "../../includes/program/machine/reach.h"
 #include "../../includes/program/machine/report.h"

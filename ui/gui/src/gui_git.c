@@ -4,7 +4,7 @@
 #include "../../../includes/text/messages/messages.h"
 #include "git.h"
 
-#include "../../../includes/program/command_line/command_line_base.h"
+#include "../../../includes/base/system_calls/command_line_base.h"
 #include "../../cli/src/code/git.h"
 #include "../../cli/src/command_line/pane_commands.h"
 #include "changes.h"

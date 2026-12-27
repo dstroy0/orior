@@ -5,15 +5,15 @@
 // another
 #ifndef COMMAND_LINE_BASE_H
 #define COMMAND_LINE_BASE_H
-#include "../../base/bounds/bounds.h"
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/query_internal.h"
-#include "../../base/system_calls/system_calls.h"
-#include "../../base/ticket_order/ticket_order.h"
 #include "../../file_defs/ksg/ksg_writing.h"
 #include "../../platform/platform_internal.h"
+#include "../bounds/bounds.h"
+#include "../callback_cfg/callback_cfg.h"
+#include "../ticket_order/ticket_order.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
+#include "query_internal.h"
+#include "system_calls.h"
 
 // orior's version
 #define VERSION "1.10.0"

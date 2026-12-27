@@ -6,7 +6,7 @@
 #include "recent.h"
 
 #include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/program/machine/state.h"
 #include "../../../../includes/text/text.h"
 

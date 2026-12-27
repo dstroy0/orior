@@ -5,8 +5,8 @@
 #ifndef NOTEBOOK_CELLS_INTERNAL_H
 #define NOTEBOOK_CELLS_INTERNAL_H
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/jupyter/jupyter.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"

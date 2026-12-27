@@ -4,8 +4,8 @@
 // python is at the environment's top. An event the kernel inherits interrupts it, and its own children end before it
 #include "../../base/system_calls/query_calls.h"
 #include "../../base/system_calls/system_calls.h"
-#include "../../develop/jupyter/jupyter_calls.h"
 #include "../../text/messages/messages.h"
+#include "jupyter_calls.h"
 
 #if defined(_WIN32)
 

@@ -7,18 +7,18 @@
 // libproc and the saved words of the program are the system's, outside strict C11
 #define _DARWIN_C_SOURCE
 #endif
-#include "../../../base/callback_cfg/callback_cfg.h"
-#include "../../../base/pool/pool.h"
-#include "../../../base/system_calls/query_calls.h"
-#include "../../../base/system_calls/system_calls.h"
-#include "../../../develop/container/container.h"
-#include "../../../text/messages/messages.h"
-#include "../../../text/text.h"
-#include "../posix_systems.h"
+#include "../../base/callback_cfg/callback_cfg.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/query_calls.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../platform/posix/posix_systems.h"
+#include "../../text/messages/messages.h"
+#include "../../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "container.h"
 
 #if defined(__APPLE__)
-#include "../posix_kernel.h"
+#include "../../platform/posix/posix_kernel.h"
 #include <crt_externs.h>
 #include <libproc.h>
 #include <mach-o/dyld.h>

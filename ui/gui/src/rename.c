@@ -3,8 +3,8 @@
 // rename.c: Rename Symbol's box: its text and selection, its keys, and its drawing over the name's cell
 #include "rename.h"
 
+#include "../../../includes/base/system_calls/command_line_base.h"
 #include "../../../includes/develop/editor/view.h"
-#include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/panel.h"
 

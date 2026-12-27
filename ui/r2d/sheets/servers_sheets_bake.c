@@ -9,7 +9,7 @@
 #include "servers_sheets_internal.h"
 
 #include "../../../includes/base/pool/pool.h"
-#include "../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../includes/reddo/reddo2d/answer.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

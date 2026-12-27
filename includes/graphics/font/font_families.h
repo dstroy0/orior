@@ -4,7 +4,7 @@
 // Also the monospace fonts the program draws with (font_families.c)
 #ifndef PRINT_FONT_FAMILIES_H
 #define PRINT_FONT_FAMILIES_H
-#include "../../program/command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct FontFamiliesCfg FontFamiliesCfg;

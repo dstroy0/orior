@@ -13,10 +13,10 @@
 // Run it as `library_bundle <toolchains.json> <commands.json> <release_notes.md> <rulesets> <messages>... <out.c>`
 #include "../../base/callback_cfg/callback_cfg.h"
 #include "../../base/sort/sort.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "../../reddo/reddo2d/rules.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
-#include "../command_line/command_line_base.h"
 #include "bundle.h"
 
 typedef struct

@@ -4,9 +4,9 @@
 // to one platform call (platform.h), and so no call of this file holds a system's code. The folders of the PATH split
 // and join at the system's list separator
 #include "../../develop/container/container.h"
-#include "../../program/command_line/command_line_base.h"
 #include "../../text/messages/messages.h"
 #include "../job_ring/job_ring.h"
+#include "command_line_base.h"
 
 // the start that the arguments of a call ask for, with its input piped where `input_piped`, at `priority`
 static PlatformStart start_of(const WordsErrMsgCtx *args, unsigned int priority, int input_piped)

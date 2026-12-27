@@ -5,7 +5,7 @@
 #ifndef DATABASES_DB_PANE_CELLS_H
 #define DATABASES_DB_PANE_CELLS_H
 #include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/typed.h"

@@ -5,7 +5,7 @@
 // database's sign-in requires: MySQL's password scramble, PostgreSQL's md5 password and its SCRAM-SHA-256 (digest.c)
 #ifndef DIGEST_H
 #define DIGEST_H
-#include "../program/command_line/command_line_base.h"
+#include "../base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct DigestPasswordCfg DigestPasswordCfg;

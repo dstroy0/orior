@@ -6,9 +6,9 @@
 //
 // The far end opens, edits and saves the files of a folder of the case with the window's own views. Stand-ins take
 // the link, the queue of the mode, the language servers, the problems and the wakes
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/develop/editor/view.h"
 #include "includes/develop/servers/servers.h"
-#include "includes/program/command_line/command_line_base.h"
 #include "includes/program/plugins/plugins.h"
 #include "includes/text/messages/messages.h"
 #include "ui/cli/src/remote/remote_internal.h"

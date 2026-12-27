@@ -6,7 +6,7 @@
 #include "includes/codecs/zstd/zstd.h"
 #include "includes/develop/toolchains/toolchains.h"
 #include "includes/platform/platform.h"
-#include "includes/program/command_line/command_line_base.h"
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/program/plugins/plugins.h"
 #include "includes/text/messages/messages.h"
 #include "ui/cli/src/remote/remote.h"

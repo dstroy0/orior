@@ -13,9 +13,9 @@
 #include "gui_preferences.h"
 
 #include "../../../includes/base/job_ring/job_ring.h"
+#include "../../../includes/base/rings/rings.h"
+#include "../../../includes/base/system_calls/command_line_base.h"
 #include "../../../includes/program/command_line/command_line.h"
-#include "../../../includes/program/command_line/command_line_base.h"
-#include "../../../includes/program/command_line/rings.h"
 #include "../../../includes/text/messages/messages.h"
 #include "../../../includes/window/system.h"
 #include "../../cli/src/command_line/door_commands.h"

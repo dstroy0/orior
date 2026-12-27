@@ -6,7 +6,7 @@
 #include "includes/develop/servers/servers.h"
 #include "includes/develop/servers/servers_internal.h"
 #include "includes/program/command_line/command_line.h"
-#include "includes/program/command_line/command_line_base.h"
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/text/messages/messages.h"
 #include "ui/cli/src/code/references.h"
 #include "ui/cli/src/command_line/symbol_commands.h"

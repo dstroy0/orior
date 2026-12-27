@@ -6,8 +6,8 @@
 #define DEBUG_RECORDING_REPLAY_READ_H
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"

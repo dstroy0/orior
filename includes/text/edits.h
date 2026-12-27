@@ -8,7 +8,7 @@
 // line ends at its "\n", and a "\r" before that stays the line's end (edits.c, completions.c).
 #ifndef EDITS_H
 #define EDITS_H
-#include "../program/command_line/command_line_base.h"
+#include "../base/system_calls/command_line_base.h"
 #include "edits/edits_calls.h"
 #include "embed_dispatch_layout.h"
 

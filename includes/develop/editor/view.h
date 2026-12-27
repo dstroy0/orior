@@ -18,7 +18,7 @@
 // paged (view.c).
 #ifndef VIEW_H
 #define VIEW_H
-#include "../../program/command_line/rings.h"
+#include "../../base/rings/rings.h"
 #include "../../program/machine/state.h"
 #include "../file_paging/file_saving.h"
 #include "document.h"

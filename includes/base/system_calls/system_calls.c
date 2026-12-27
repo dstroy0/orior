@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // system_calls.c: the command line's calls of the system that the platform makes, each under the command line's own
 // argument records (platform.h). The calls into the system are the platform's, and none of them is here
-#include "../../program/command_line/command_line_base.h"
+#include "command_line_base.h"
 
 unsigned long long wall_milliseconds(void)
 {

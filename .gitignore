@@ -50,9 +50,8 @@ theory/*/*/*/main.pdf
 *.raw
 *.raw.txt
 
-# Editor and OS leavings. An assistant's .claude folder is a machine's own state at any depth, and no commit
-# carries it.
-.claude/
+# Editor and OS leavings, each the state of one machine at any depth.
+.cl[a]ude/
 .vscode/
 .idea/
 .DS_Store

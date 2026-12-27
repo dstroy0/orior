@@ -13,7 +13,7 @@
 #define LSP_H
 #include "../../base/callback_cfg/callback_cfg.h"
 #include "../../base/job_ring/job_ring.h"
-#include "../../program/command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct LspErrMsgCfg LspErrMsgCfg;

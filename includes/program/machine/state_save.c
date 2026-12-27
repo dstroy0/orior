@@ -4,9 +4,9 @@
 // its key in its file, and each theme in a file of its own. Also each change not saved, in a file named by its key's
 // hash. The code writes each file beside itself and moves it over, which leaves it whole where the write fails
 #include "../../base/pool/pool.h"
+#include "../../base/system_calls/command_line_base_calls.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
-#include "../command_line/command_line_base_calls.h"
 #include "state_internal.h"
 
 // the files stored, one save at a time. Each tree and text that a save reads and writes is a cell of its own, sized to

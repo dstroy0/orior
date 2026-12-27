@@ -4,7 +4,7 @@
 // and the requests that wait on replies. Also the wire: keys, ids, frames signed and messages read back
 #ifndef JUPYTER_INTERNAL_H
 #define JUPYTER_INTERNAL_H
-#include "../../program/command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "../../text/json_tree/json_tree.h"
 #include "../toolchains/toolchains.h"
 #include "embed_dispatch_layout.h"

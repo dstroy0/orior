@@ -3,8 +3,8 @@
 // faces.c: the window's faces as this system holds them, each face's file found once among its families
 #include "faces.h"
 
+#include "../base/system_calls/command_line_base.h"
 #include "../graphics/font/font_families.h"
-#include "../program/command_line/command_line_base.h"
 
 // the families that the call looks for the reading face among, in the order of preference. The interface face comes
 // from the sans fonts that the CLI finds

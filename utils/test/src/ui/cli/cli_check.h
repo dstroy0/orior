@@ -5,8 +5,8 @@
 #ifndef CLI_CHECK_H
 #define CLI_CHECK_H
 
+#include "../../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../../includes/develop/editor/view.h"
-#include "../../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/glyphs.h"

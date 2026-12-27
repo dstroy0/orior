@@ -3,7 +3,7 @@
 // suggest.c: the completion panel, its rows as the panels over the editor rank them, read where they are
 #include "suggest.h"
 
-#include "../../../includes/program/command_line/command_line_base.h"
+#include "../../../includes/base/system_calls/command_line_base.h"
 #include "../../../includes/text/text.h"
 #include "../../../includes/window/frame.h"
 

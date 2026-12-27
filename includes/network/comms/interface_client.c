@@ -3,9 +3,9 @@
 // interface_client.c: a process's end of the interface, joined by its key. A thread reads what comes, and queues each
 // message on a channel that it listens on. It stores each answer for the thread that waits on it. The end writes what
 // it requests a frame at a time, and passes the region of a long body over with its frame
+#include "../../base/rings/rings.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "../../network/comms/interface_internal.h"
-#include "../../program/command_line/command_line_base.h"
-#include "../../program/command_line/rings.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
 

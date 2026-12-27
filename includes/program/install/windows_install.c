@@ -5,8 +5,8 @@
 // program ends
 #include "../../base/system_calls/query_calls.h"
 #include "../../base/system_calls/system_calls.h"
-#include "../../program/install/install_calls.h"
 #include "../../text/messages/messages.h"
+#include "install_calls.h"
 
 #if defined(_WIN32)
 

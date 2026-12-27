@@ -5,9 +5,9 @@
 // ui/cli/src/print/print_form.c
 //
 // The print is a stand-in that keeps what it gets. Thus no case writes a PDF or asks a printer
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/develop/editor/view.h"
 #include "includes/program/command_line/command_line.h"
-#include "includes/program/command_line/command_line_base.h"
 #include "includes/text/messages/messages.h"
 #include "ui/cli/src/print/print.h"
 #include "ui/cli/src/print/print_form.h"

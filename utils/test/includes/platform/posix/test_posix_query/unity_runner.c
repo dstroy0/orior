@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/base/system_calls/query_internal.h"
 #include "includes/platform/posix/posix_kernel.h"
-#include "includes/program/command_line/command_line_base.h"
+#include "includes/base/system_calls/command_line_base.h"
 #include "unity.h"
 
 /*=======External Functions This Runner Calls=====*/

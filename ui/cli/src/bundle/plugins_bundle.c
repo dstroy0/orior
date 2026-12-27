@@ -9,8 +9,8 @@
 // Run it as `plugins_bundle <plugins> <host.js> <out.c>`. The program writes the file a piece at a time (bundle.h)
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/sort/sort.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/program/bundle/bundle.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/program/plugins/plugins.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"

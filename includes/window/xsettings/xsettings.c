@@ -5,7 +5,7 @@
 // each setting is its type, its name padded to four bytes, a serial and its value
 #include "xsettings.h"
 
-#include "../../program/command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 
 // a setting's types; the head's bytes, and the settings asked for
 #define XSETTINGS_INTEGER 0u

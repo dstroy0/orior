@@ -9,7 +9,7 @@
 // CLI_SCONS_EXPORTS of them, or CLI_SCONS_EXPORTS_TEXT of their bytes. Each call takes its capacities as cells of the
 // cellblock, counted to the checks' own mark, and gives them back before it returns
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../editor/files.h"
 #include "scons_internal.h"

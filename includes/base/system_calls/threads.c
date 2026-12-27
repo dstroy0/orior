@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // threads.c: the command line's threads on every system. A thread starts on the platform's start and runs at its
 // priority. Its waits go through the wakes (wake.c)
-#include "../../program/command_line/command_line_base.h"
 #include "../pool/pool.h"
+#include "command_line_base.h"
 
 // what the platform's thread runs: the thread put at its priority, its call, and its place of the pool given back
 static void thread_entered(void *supplied)

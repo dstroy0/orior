@@ -4,9 +4,9 @@
 // folders from other places, or single files from them, beside its tree. Each goes under a name of its own as a mount.
 // A path that starts `@name/` is under that folder, or `@name` is that file. The rule that confines a path to the tree
 // confines one under a mount inside the mount
+#include "../../base/system_calls/command_line_base.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
-#include "../command_line/command_line_base.h"
 
 // the file whose presence marks the top of the engine's tree. The command line finds it by a walk up, where the caller
 // names no tree

@@ -5,8 +5,8 @@
 // bytes
 #include "../../base/callback_cfg/callback_cfg.h"
 #include "../../base/pool/pool.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "../../text/text.h"
-#include "../command_line/command_line_base.h"
 
 unsigned char *machine_file_piece_alloc(const CommandLinePathCtx *args)
 {

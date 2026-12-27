@@ -6,21 +6,21 @@
 #if defined(__linux__)
 // O_CLOEXEC and readlink are POSIX, outside strict C11
 #endif
-#include "../../../base/callback_cfg/callback_cfg.h"
-#include "../../../base/pool/pool.h"
-#include "../../../base/system_calls/query_calls.h"
-#include "../../../base/system_calls/system_calls.h"
-#include "../../../develop/container/container.h"
-#include "../../../text/messages/messages.h"
-#include "../../../text/parsers/line_read.h"
-#include "../../../text/text.h"
-#include "../posix_systems.h"
+#include "../../base/callback_cfg/callback_cfg.h"
+#include "../../base/pool/pool.h"
+#include "../../base/system_calls/query_calls.h"
+#include "../../base/system_calls/system_calls.h"
+#include "../../platform/posix/posix_systems.h"
+#include "../../text/messages/messages.h"
+#include "../../text/parsers/line_read.h"
+#include "../../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "container.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(__linux__)
-#include "../posix_kernel.h"
+#include "../../platform/posix/posix_kernel.h"
 
 // what the walk over /proc records: the processes found, their count and capacity
 typedef struct

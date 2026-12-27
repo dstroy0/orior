@@ -8,9 +8,9 @@
 // names, or is the tree's own. The run of Pipenv or Nix is a stand-in, which records its words and gives the output
 // that a case names. The pool's temporary cells refuse the one that a case names. Each other part is the tree's own
 #include "includes/base/pool/pool.h"
+#include "includes/base/system_calls/command_line_base.h"
+#include "includes/base/system_calls/command_line_base_calls.h"
 #include "includes/develop/toolchains/toolchains_internal.h"
-#include "includes/program/command_line/command_line_base.h"
-#include "includes/program/command_line/command_line_base_calls.h"
 #include "includes/text/json_tree/json_tree.h"
 #include "includes/text/messages/messages.h"
 #include "includes/text/text.h"

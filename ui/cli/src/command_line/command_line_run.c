@@ -6,7 +6,7 @@
 // window is open and the terminal can do it, it runs here, else the window opens to run it.
 //
 // A word that names a file of the tree opens in the window
-#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/program/command_line/command_line_internal.h"
 #include "../../../../includes/program/command_line/commands.h"
 #include "../../../../includes/program/machine/reach.h"

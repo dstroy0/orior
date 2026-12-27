@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // shells.c: a terminal's shell, a passthrough between its pseudo-terminal and its xterm (shells.h)
 #include "../../../../includes/develop/terminal/shells.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/runner/runner.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
 
 // the max settings that the reader's shell starts with, and the bytes that the call reads from a shell's pipe at once.
 // Also the max reads of one drain. Thus a shell that writes without rest does not hold its owner's thread

@@ -11,7 +11,7 @@
 #include "../../base/pool/pool.h"
 #include "servers_internal.h"
 
-#include "../../program/command_line/rings.h"
+#include "../../base/rings/rings.h"
 
 // the threads that take the jobs
 #define SERVERS_WORKERS 8u

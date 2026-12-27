@@ -12,10 +12,10 @@
 // every row leave the table with each file's last report
 #include "embed_atomic.h"
 #include "includes/base/pool/pool.h"
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/x25519.h"
 #include "includes/develop/servers/servers.h"
-#include "includes/program/command_line/command_line_base.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_programs.h"

@@ -7,7 +7,7 @@
 // under a ticket of its own. The ring's proofs hold the checkers' pops in ticket order. Every call runs in a job of
 // the queue ring.
 #include "../../base/pool/pool.h"
-#include "../../program/command_line/rings.h"
+#include "../../base/rings/rings.h"
 #include "servers_internal.h"
 
 // the files that a capacity holds past those of the tree it is for

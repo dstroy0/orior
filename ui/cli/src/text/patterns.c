@@ -4,7 +4,7 @@
 // pathspecs, and stored for each part of the window
 #include "patterns.h"
 #include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/text/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 

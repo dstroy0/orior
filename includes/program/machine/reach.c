@@ -5,9 +5,9 @@
 #include "../../program/machine/reach.h"
 #include "../../base/callback_cfg/callback_cfg.h"
 #include "../../base/pool/pool.h"
-#include "../../program/command_line/command_line_base_calls.h"
+#include "../../base/rings/rings.h"
+#include "../../base/system_calls/command_line_base_calls.h"
 #include "../../program/command_line/commands.h"
-#include "../../program/command_line/rings.h"
 
 #include "../../network/comms/comms.h"
 #include "../../network/comms/interface.h"

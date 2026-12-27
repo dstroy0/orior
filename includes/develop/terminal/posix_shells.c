@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_shells.c: the reader's shell on Linux and macOS: the shell SHELL names, else bash, as a login shell
 #include "../../base/system_calls/query_calls.h"
-#include "../../develop/terminal/shells.h"
+#include "shells.h"
 
 #if !defined(_WIN32)
 

@@ -6,8 +6,8 @@
 // persistent tier (rings.c)
 #ifndef RINGS_H
 #define RINGS_H
-#include "../../base/rings/rings_calls.h"
 #include "embed_dispatch_layout.h"
+#include "rings_calls.h"
 
 typedef struct RingsPartCfg RingsPartCfg;
 

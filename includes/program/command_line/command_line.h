@@ -10,8 +10,8 @@
 // program exits with the job's code (command_line*.c)
 #ifndef COMMAND_LINE_H
 #define COMMAND_LINE_H
+#include "../../base/system_calls/command_line_base.h"
 #include "../machine/state.h"
-#include "command_line_base.h"
 #include "command_line_calls.h"
 #include "embed_dispatch_layout.h"
 

@@ -4,8 +4,8 @@
 // array of a large file goes through a line of fixed bytes, which puts its text on the file each time it fills.
 #include "bundle.h"
 
+#include "../../base/system_calls/command_line_base.h"
 #include "../../text/messages/messages.h"
-#include "../command_line/command_line_base.h"
 
 // the messages of a bundler itself, which runs before the file with the messages exists: none
 static const MessagesBundled s_messages[1] = {{"", EMBED_NULL, 0ULL}};

@@ -5,11 +5,11 @@
 #include "../../base/pool/pool.h"
 #include "../../base/system_calls/query_calls.h"
 #include "../../base/system_calls/system_calls.h"
-#include "../../develop/executables/executables_calls.h"
-#include "../../develop/runner/runner_calls.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
+#include "../runner/runner_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "executables_calls.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)

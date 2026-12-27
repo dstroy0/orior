@@ -9,7 +9,7 @@
 // names the tree and the file, and the file's name goes after the hash too
 #ifndef HISTORY_H
 #define HISTORY_H
-#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliHistoryBeforeCfg CliHistoryBeforeCfg;

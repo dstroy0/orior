@@ -7,7 +7,7 @@
 #include "themes.h"
 #include "embed_types.h"
 
-#include "../../../../includes/program/command_line/command_line_base.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/window/palette.h"

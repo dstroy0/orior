@@ -3,9 +3,9 @@
 // home.c: orior's own folder, for what it stores between runs and what a reader adds to it. That is the settings, the
 // reader's plugins under `plugins/`. Also `menus.json`, the reader's menus and toolbar. It is `orior` in the system's
 // folder for settings, %APPDATA% on Windows and $XDG_CONFIG_HOME or ~/.config elsewhere, or the folder ORIOR_HOME names
+#include "../../base/system_calls/command_line_base.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
-#include "../command_line/command_line_base.h"
 
 // what a new menus.json contains: a note on what each part is for, and nothing arranged
 #define MENUS                                                                                                          \

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables_go.c: the main packages of a Go module, and the programs that can build a package.json's bin
 #include "../../base/callback_cfg/callback_cfg.h"
-#include "../../program/command_line/command_line_base_calls.h"
+#include "../../base/system_calls/command_line_base_calls.h"
 #include "../../text/text.h"
 #include "../sea/sea.h"
 #include "executables_internal.h"

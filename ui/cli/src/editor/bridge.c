@@ -3,7 +3,7 @@
 // bridge.c: Lstar.klq, the .klm maps and the rulesets read line by line into the bridge
 #include "bridge.h"
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "embed_types.h"
 
 #include "../../../../includes/base/pool/pool.h"

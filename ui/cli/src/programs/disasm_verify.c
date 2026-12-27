@@ -13,10 +13,10 @@
 // disassemblies and Ghidra's project. The call deletes the project once it reads it.
 #include "disasm_verify.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/executables/executables.h"
 #include "../../../../includes/develop/runner/runner.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/program/command_line/command_line_internal.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"

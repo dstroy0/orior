@@ -14,13 +14,13 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/base/pool/pool.h"
+#include "includes/base/rings/rings.h"
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/develop/editor/document.h"
 #include "includes/develop/editor/view.h"
 #include "includes/develop/terminal/shells.h"
 #include "includes/develop/terminal/terminal_tabs.h"
 #include "includes/develop/terminal/xterm.h"
-#include "includes/program/command_line/command_line_base.h"
-#include "includes/program/command_line/rings.h"
 #include "includes/program/machine/state.h"
 #include "includes/program/plugins/plugins.h"
 #include "includes/text/messages/messages.h"
@@ -366,7 +366,7 @@ static const WakeNs s_test_wake = {.wake_all = wake_all_given,
                                    .wake_read = wake_read_given,
                                    .wake_wait_seen = wake_wait_seen_given,
                                    .wake_wait_for = wake_wait_for_given};
-static const ClipboardTextNs s_test_internal = {.clipboard_text_read = clipboard_read_given};
+static const pboardTextNs s_test_internal = {.clipboard_text_read = clipboard_read_given};
 static const FolderNs s_test_folder = {.home_folder = home_given};
 static const CliPagesPathNs s_test_pages_path = {.open = open_given, .save = save_given};
 static const DocumentKeyFromNs s_test_key_from = {.page = page_given};

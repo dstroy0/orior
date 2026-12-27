@@ -4,8 +4,8 @@
 #ifndef WINDOW_PREFERENCES_VIEW_INTERNAL_H
 #define WINDOW_PREFERENCES_VIEW_INTERNAL_H
 #include "../base/pool/pool.h"
+#include "../base/system_calls/command_line_base.h"
 #include "../program/command_line/command_line.h"
-#include "../program/command_line/command_line_base.h"
 #include "../program/machine/settings.h"
 #include "../text/messages/messages.h"
 #include "../text/text.h"

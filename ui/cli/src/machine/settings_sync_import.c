@@ -3,7 +3,7 @@
 // settings_sync_import.c: what the sync holds here, compared with orior's own folder. The call takes it in as the
 // reader chooses, and saves each file that it writes over. Also an import undone
 #include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "settings_sync_internal.h"

@@ -9,9 +9,9 @@
 // it tells the manager that it still stops. The call waits until the manager reports the service stopped
 #include "../../base/pool/pool.h"
 #include "../../base/system_calls/query_calls.h"
-#include "../../compute/tessera_service/tessera_service.h"
 #include "../../text/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "tessera_service.h"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -20,7 +20,7 @@
 #include <sddl.h>
 #pragma comment(lib, "advapi32.lib")
 
-#include "platform_windows.h"
+#include "../../platform/windows/platform_windows.h"
 
 // the service's name and the name that the manager shows, and the account that it runs as
 #define WINDOWS_TESSERA_SHOWN command_line_message("tessera-service.display-name")

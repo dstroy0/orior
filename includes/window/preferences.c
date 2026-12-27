@@ -10,7 +10,7 @@
 #include "lights.h"
 #include "tab_sizes.h"
 
-#include "../program/command_line/command_line_base.h"
+#include "../base/system_calls/command_line_base.h"
 #include "../text/messages/messages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 

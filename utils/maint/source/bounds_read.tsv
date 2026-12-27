@@ -2,7 +2,7 @@
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
 # unread ceiling: 0
-includes/platform/posix/posix_executables.c	executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	08b26ee9e93db432	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
+includes/develop/executables/posix_executables.c	executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	08b26ee9e93db432	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	3b3f287b8089195a	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	command_line_registry_expand	args->out	args->text	1	bounded	9dd0e952c72c30a4	each caller reads text into a room of PATH_TEXT and gives out the same room
 includes/platform/windows/windows_registry.c	command_line_registry_expand	args->out	args->text	1	bounded	75373b75c5174b30	each caller reads text into a room of PATH_TEXT and gives out the same room

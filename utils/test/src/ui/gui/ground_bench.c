@@ -5,8 +5,8 @@
 // the draw that moves a pixel changes the hash. It also draws each step again with the float dot below, and counts the
 // pixels where the two disagree and by how many levels of 255
 #include "../../../../../includes/base/arith/arith.h"
+#include "../../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/ground.h"
 #include "embed_types.h"
@@ -76,8 +76,8 @@ static void reference_dot(Color *pixels, unsigned int pitch, float x, float y, f
             Color *const at = &pixels[((unsigned int)row * pitch) + (unsigned int)column];
             const Color ground = *at;
             *at = FORMATS_RGB(reference_channel((float)RED_OF(color), RED_OF(ground), share, threshold, rest),
-                          reference_channel((float)GREEN_OF(color), GREEN_OF(ground), share, threshold, rest),
-                          reference_channel((float)BLUE_OF(color), BLUE_OF(ground), share, threshold, rest));
+                              reference_channel((float)GREEN_OF(color), GREEN_OF(ground), share, threshold, rest),
+                              reference_channel((float)BLUE_OF(color), BLUE_OF(ground), share, threshold, rest));
         }
     }
 }
@@ -173,7 +173,7 @@ int program_main(int word_count, char **words)
             const LatticeDot *const dot = &lattice->dots[point];
             reference_dot(s_reference, pitch, dot->across, dot->down, dot->radius,
                           RGBA(dot->color & 0xffu, (dot->color >> 8u) & 0xffu, (dot->color >> 16u) & 0xffu,
-                                   (dot->color >> 24u) & 0xffu));
+                               (dot->color >> 24u) & 0xffu));
         }
         if (dotted != 0u)
         {

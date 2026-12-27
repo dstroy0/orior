@@ -8,8 +8,8 @@
 // search gives the exit code, output and errors that a case names, and records its words. The words that trust adds
 // before git's own are a stand-in too. Thus the suite starts no process, and runs alike on each system
 #include "includes/base/pool/pool.h"
-#include "includes/program/command_line/command_line_base.h"
-#include "includes/program/command_line/command_line_base_calls.h"
+#include "includes/base/system_calls/command_line_base.h"
+#include "includes/base/system_calls/command_line_base_calls.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/machine/trust.h"

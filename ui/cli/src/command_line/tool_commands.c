@@ -20,12 +20,12 @@
 #include "../scripts/scripts.h"
 
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/system_calls/command_line_base.h"
 #include "../../../../includes/base/system_calls/system_calls.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/develop/servers/servers.h"
 #include "../../../../includes/develop/terminal/terminal_tabs.h"
 #include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/program/command_line/reader_menus.h"
 #include "../../../../includes/program/plugins/plugins.h"
 #include "../../../../includes/text/messages/messages.h"

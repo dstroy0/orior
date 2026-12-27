@@ -6,10 +6,10 @@
 //
 // The start of a program, the kernels and the menu of a cell are stand-ins that keep what they get. Thus no case starts
 // r2d or a kernel
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/base/system_calls/system_calls.h"
 #include "includes/develop/editor/view.h"
 #include "includes/program/command_line/command_line.h"
-#include "includes/program/command_line/command_line_base.h"
 #include "includes/text/messages/messages.h"
 #include "ui/cli/src/command_line/notebook_commands.h"
 #include "ui/cli/src/notebooks/notebook_cells.h"

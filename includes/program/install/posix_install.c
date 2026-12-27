@@ -5,11 +5,11 @@
 // alias in the reader's shell profiles
 #include "../../base/system_calls/query_calls.h"
 #include "../../develop/toolchains/toolchains_calls.h"
-#include "../../program/install/install_calls.h"
 #include "../../text/messages/messages.h"
+#include "install_calls.h"
 
 #if !defined(_WIN32)
-#include "posix_kernel.h"
+#include "../../platform/posix/posix_kernel.h"
 
 int install_default_folder(const InstallCfg *args)
 {

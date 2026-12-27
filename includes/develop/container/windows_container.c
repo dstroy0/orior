@@ -5,10 +5,10 @@
 // member. They also give this process's id, program and folder
 #include "../../base/system_calls/query_calls.h"
 #include "../../base/system_calls/system_calls.h"
-#include "../../develop/container/container.h"
 #include "../../program/command_line/command_line_calls.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
+#include "container.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
@@ -21,7 +21,7 @@
 #include <shellapi.h>
 #include <tlhelp32.h>
 
-#include "platform_windows.h"
+#include "../../platform/windows/platform_windows.h"
 
 // the job that this process heads, open as long as the process lives. When the process ends, the job closes, and that
 // ends every member. It is EMBED_NULL where the process made no job

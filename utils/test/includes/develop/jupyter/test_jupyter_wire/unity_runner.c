@@ -6,7 +6,7 @@
 #include "includes/base/job_ring/job_ring.h"
 #include "includes/develop/jupyter/jupyter_internal.h"
 #include "includes/develop/jupyter/zmtp.h"
-#include "includes/program/command_line/command_line_base.h"
+#include "includes/base/system_calls/command_line_base.h"
 #include "includes/text/digest.h"
 
 /*=======External Functions This Runner Calls=====*/

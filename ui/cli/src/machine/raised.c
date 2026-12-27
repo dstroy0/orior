@@ -11,7 +11,7 @@
 //
 // A reader who declines the prompt leaves the file as it was.
 #include "raised.h"
-#include "../../../../includes/program/command_line/command_line_base_calls.h"
+#include "../../../../includes/base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 

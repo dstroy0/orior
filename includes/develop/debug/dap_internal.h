@@ -4,7 +4,7 @@
 // its readers, and the requests that wait on answers. Also the queues through which an adapter in the program connects
 #ifndef DAP_INTERNAL_H
 #define DAP_INTERNAL_H
-#include "../../program/command_line/command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "../../text/json_tree/json_tree.h"
 #include "../servers/lsp.h"
 #include "../toolchains/toolchains.h"

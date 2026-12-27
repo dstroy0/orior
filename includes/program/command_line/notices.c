@@ -15,12 +15,12 @@
 #include "command_line.h"
 
 #include "../../base/pool/pool.h"
+#include "../../base/rings/rings.h"
 #include "../../text/text.h"
 #include "../machine/state.h"
 #include "commands.h"
 #include "memoria_anularis/memoria_anularis.h"
 #include "notices_internal.h"
-#include "rings.h"
 
 // the key of orior's folder the types put away are under, a line each
 #define NOTICES_AWAY_KEY "notices-away"

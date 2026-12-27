@@ -5,7 +5,7 @@
 // them, in order
 #ifndef COMMANDS_H
 #define COMMANDS_H
-#include "command_line_base.h"
+#include "../../base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CommandsMenuCfg CommandsMenuCfg;
