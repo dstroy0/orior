@@ -35,7 +35,7 @@ typedef struct
 // The path of `length` bytes at `path`, in the folder of the art, as a part into `part_out`, with `file` as its file.
 // A `/` or a `\` goes between two folders. The answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_UNKNOWN for a path that does not end in `.png` in any case, or for an empty link.
-// - REDDO2D_UNKNOWN for a space, a tab, a return or a bracket, which no link of a chain holds.
+// - REDDO2D_UNKNOWN for a tab, a return or a double quote, which no name of a skeleton holds.
 // - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES, and REDDO2D_RANGE for an index past
 //   REDDO2D_PNG_INDEX_DIGITS digits.
 unsigned int reddo2d_png_part_named(const Reddo2dPngArtCfg *args);

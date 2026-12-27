@@ -14,7 +14,7 @@
 static const char s_png_end[] = ".png";
 #define PNG_ART_END_BYTES 4u
 // the bytes that no link of a chain holds, and the digits of an index
-static const char s_not_link[] = " \t\r()";
+static const char s_not_link[] = "\t\r\"";
 static const char s_decimal[] = "0123456789";
 // the bytes of the head of a PNG up to the end of its width and its height
 #define PNG_ART_HEAD_BYTES 24u

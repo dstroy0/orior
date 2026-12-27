@@ -53,9 +53,11 @@ static void names_checked(void)
     cli_check((named("hero/a_b.png", 2u) == REDDO2D_READ) && part_is(2u, "hero.a_b", -1),
               "a _ with no digits after it stays in the name");
     cli_check(named("hero.gif", 3u) == REDDO2D_UNKNOWN, "a path that does not end in .png is a refusal");
-    cli_check((named("hero//arm.png", 3u) == REDDO2D_UNKNOWN) && (named("my arm.png", 3u) == REDDO2D_UNKNOWN) &&
+    cli_check((named("hero//arm.png", 3u) == REDDO2D_UNKNOWN) && (named("my\"arm.png", 3u) == REDDO2D_UNKNOWN) &&
                   (named("/arm.png", 3u) == REDDO2D_UNKNOWN),
-              "an empty link, and a blank in a link, are refusals");
+              "an empty link, and a double quote in a link, are refusals");
+    cli_check((named("Layer 1/my, arm (2).png", 3u) == REDDO2D_READ) && part_is(3u, "Layer 1.my, arm (2)", -1),
+              "a name can have blanks, commas and brackets, as a name of a skeleton can");
     cli_check(named("walk_1234567.png", 3u) == REDDO2D_RANGE, "an index past its digits is a refusal");
     cli_check(named("a123456789/b123456789/c123456789/d123456789/e123456789/f123456789/g123456789/h123456789/"
                     "i123456789/j123456789/k123456789/l123456789/m123456789/n123456789/o123456789/p123456789/"

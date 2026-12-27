@@ -126,7 +126,7 @@ static void png_checked(void)
     Reddo2dArtStamp after = {0};
     cli_check((art_stamp("parts", &after) == REDDO2D_READ) && (after.count == 4u),
               "a new PNG file changes the stamp of its folder");
-    file_written("parts/hero/bad name.png", "x", 1u);
+    file_written("parts/hero/bad..name.png", "x", 1u);
     cli_check(art_read("parts", &art, &line) == REDDO2D_UNKNOWN, "a PNG that names no part is a refusal");
 }
 
