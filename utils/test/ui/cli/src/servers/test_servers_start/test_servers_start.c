@@ -132,7 +132,15 @@ static int has_given(const LspPathOutCfg *args)
     return s_has;
 }
 
-static const LspContextNs s_test_lsp = {.ref = ref_given,
+// whether a caller has the server beside its place
+static int s_shared;
+static int shared_given(const LspContextCfg *args)
+{
+    return s_stand ? s_shared : lsp_shared(args);
+}
+
+static const LspContextNs s_test_lsp = {.shared = shared_given,
+                                        .ref = ref_given,
                                         .unref = unref_given,
                                         .alive = alive_given,
                                         .stop = stop_given,
@@ -763,6 +771,7 @@ static void start_given(void)
     s_swapped_in = NULL;
     s_freed = 0;
     s_has = 0;
+    s_shared = 0;
     memor.set(&(MemoriaCfg){.dst = s_long_path, .val = 'p', .bytes = sizeof(s_long_path) - 1u});
     s_unstarted = 0u;
     s_refs = 0u;
@@ -875,6 +884,25 @@ void test_a_server_starts_once_and_serves_again_while_it_lives(void)
     // the server of "zz" gets the slices of the tree, and a server with no place gets none
     TEST_ASSERT_TRUE(servers_slicing(&(ServersCtx){.server_read = s_one}));
     TEST_ASSERT_FALSE(servers_slicing(&(ServersCtx){.server_read = s_two}));
+}
+
+void test_a_server_that_a_caller_has_is_not_let_go(void)
+{
+    start_given();
+    TEST_ASSERT_EQUAL_PTR(s_one, served("zz", "tree"));
+    // the server is quiet for longer than any asks earn, and a caller still cuts the slice of a file for it
+    s_servers.running[0].quiet_from = clock_milliseconds() - (2ULL * SERVERS_QUIET_MAX);
+    s_shared = 1;
+    SaveGoing going = {{NULL}, 0u};
+    servers_table_run(save_going_job, &going);
+    TEST_ASSERT_EQUAL_UINT(0u, going.goes);
+    TEST_ASSERT_TRUE(s_servers.running[0].used);
+    // the caller gives the server back, and the watcher takes it out
+    s_shared = 0;
+    servers_table_run(save_going_job, &going);
+    TEST_ASSERT_EQUAL_UINT(1u, going.goes);
+    TEST_ASSERT_EQUAL_PTR(s_one, going.going[0]);
+    TEST_ASSERT_FALSE(s_servers.running[0].used);
 }
 
 void test_another_tree_stops_the_servers_of_the_one_before(void)

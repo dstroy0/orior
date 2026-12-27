@@ -147,6 +147,8 @@ void lsp_key_get(const LspLengthCfg *args);
 Lsp *lsp_start(const LspErrMsgCfg *args);
 // the server referenced once more
 void lsp_ref(const LspContextCfg *args);
+// whether a caller has the server beside the place that it runs in: 1 where its references are more than one
+int lsp_shared(const LspContextCfg *args);
 // a reference given back. The last one ends the server
 void lsp_unref(const LspContextCfg *args);
 
@@ -488,8 +490,9 @@ typedef struct
     void (*stop)(const LspContextCfg *args);
     void (*kill)(const LspContextCfg *args);
     void (*open_each)(const LspContextCfg *args);
+    int (*shared)(const LspContextCfg *args);
 } LspContextNs;
-EMBED_TABLE_LAYOUT(LspContextNs, ref, unref, alive, stop, kill, open_each);
+EMBED_TABLE_LAYOUT(LspContextNs, ref, unref, alive, stop, kill, open_each, shared);
 EMBED_TABLE_STORAGE LspContextNs lsp_context EMBED_UNUSED = {
     .ref = lsp_ref,
     .unref = lsp_unref,
@@ -497,6 +500,7 @@ EMBED_TABLE_STORAGE LspContextNs lsp_context EMBED_UNUSED = {
     .stop = lsp_stop,
     .kill = lsp_kill,
     .open_each = lsp_open_each,
+    .shared = lsp_shared,
 };
 
 typedef struct

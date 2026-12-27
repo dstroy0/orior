@@ -825,6 +825,11 @@ void lsp_ref(const LspContextCfg *args)
     (void)EMBED_ATOMIC_ADD_32(&args->lsp->refs, 1u);
 }
 
+int lsp_shared(const LspContextCfg *args)
+{
+    return EMBED_ATOMIC_LOAD(&args->lsp->refs) > 1u;
+}
+
 void lsp_unref(const LspContextCfg *args)
 {
     // the add returns the count before it. Thus the last release finds 1

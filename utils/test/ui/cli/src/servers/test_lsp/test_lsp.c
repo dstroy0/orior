@@ -162,7 +162,7 @@ static void method_recorded(const LspRecvCfg *args)
 // The stand-in server started in a folder of its own, with its request callback `on_request`. Its box also holds the
 // folders of `more`. The return is NULL where it did not start. With no Python, the call ignores the case
 static Lsp *server_started_in(const char *name, void (*on_request)(const LspRecvCfg *args), void *context,
-                                 const PlatformBox *more, char *dir)
+                              const PlatformBox *more, char *dir)
 {
     char python[PATH_MAX_LEN];
     char script[PATH_MAX_LEN];
@@ -177,10 +177,9 @@ static Lsp *server_started_in(const char *name, void (*on_request)(const LspRecv
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = script,
                                 .bytes = s_are_in, .size = sizeof(s_are_in) - 1u));
     const char *const args[1] = {script};
-    return EMBED_CALL(lsp_err_msg.start, LspErrMsgCfg, .program = python, .request = args, .count = 1u,
-                      .root = dir, .options = "null", .length = 4ULL, .settings = NULL, .setting_count = 0u,
-                      .recv = on_request, .context = context, .methods = s_taken, .method_count = 1u, .more = more,
-                      .err_msg = &err_msg);
+    return EMBED_CALL(lsp_err_msg.start, LspErrMsgCfg, .program = python, .request = args, .count = 1u, .root = dir,
+                      .options = "null", .length = 4ULL, .settings = NULL, .setting_count = 0u, .recv = on_request,
+                      .context = context, .methods = s_taken, .method_count = 1u, .more = more, .err_msg = &err_msg);
 }
 
 // The stand-in started as server_started_in starts it, in a box with no folders past its own
@@ -209,8 +208,8 @@ static void ended_run_result(void)
     }
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "a.txt", .joined = file);
     s_in_use_closed = mmgr_owner_in_use(g_lsp_files_owner);
-    (void)EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = server, .path = file,
-                     .language_id = "plaintext", .text = "one\n", .length = 4ULL, .err_msg = &err_msg);
+    (void)EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = server, .path = file, .language_id = "plaintext",
+                     .text = "one\n", .length = 4ULL, .err_msg = &err_msg);
     s_in_use_open = mmgr_owner_in_use(g_lsp_files_owner);
     (void)EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = server, .method = "orior/end",
                      .params = "null", .length = 4ULL, .err_msg = &err_msg);
@@ -221,8 +220,7 @@ static void ended_run_result(void)
     }
     s_ended_alive_after = EMBED_CALL(lsp_context.alive, LspContextCfg, .lsp = server);
     VerbaLinea open_line = {s_open_text, sizeof(s_open_text), 0ULL};
-    EMBED_CALL(lsp_context.open_each, LspContextCfg, .lsp = server, .each = open_recorded,
-               .context = &open_line);
+    EMBED_CALL(lsp_context.open_each, LspContextCfg, .lsp = server, .each = open_recorded, .context = &open_line);
     s_open_size = open_line.at;
     VerbaLinea required = {s_open_requested, sizeof(s_open_requested), 0ULL};
     EMBED_CALL(open_recorded, EachPathTextLengthCfg, .context = &required, .path = file, .text = "one\n",
@@ -265,12 +263,11 @@ static void box_complaint_read(const char *name, const char *outside_name, int l
     char params[PATH_MAX_LEN * 2u];
     VerbaLinea params_line = {params, sizeof(params), 0ULL};
     mmgr_line_put(&params_line, "{\"outside\":");
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &params_line,
-               .text = outside_file, .length = CLI_UNITY_LENGTH(outside_file));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &params_line, .text = outside_file,
+               .length = CLI_UNITY_LENGTH(outside_file));
     mmgr_line_put(&params_line, "}");
-    TEST_ASSERT_TRUE(EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = server,
-                                .method = "orior/box", .params = params, .length = params_line.at,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = server, .method = "orior/box",
+                                .params = params, .length = params_line.at, .err_msg = &err_msg));
     VerbaLinea complaint = {complaint_text, capacity, 0ULL};
     const unsigned long long until = clock_milliseconds() + 10000ULL;
     int notified = 0;
@@ -280,9 +277,8 @@ static void box_complaint_read(const char *name, const char *outside_name, int l
         complaint.at = 0ULL;
         EMBED_CALL(lsp_path_out.complaint, LspPathOutCfg, .lsp = server, .out = &complaint);
         (void)mmgr_line_finish(&complaint);
-        notified =
-            cellul.find(&(CatenaFinitaCfg){
-                .src = complaint_text, .cap = complaint.at, .other = "box: ", .other_cap = POOL_BYTES}) != NULL;
+        notified = cellul.find(&(CatenaFinitaCfg){
+                       .src = complaint_text, .cap = complaint.at, .other = "box: ", .other_cap = POOL_BYTES}) != NULL;
     }
     *alive = EMBED_CALL(lsp_context.alive, LspContextCfg, .lsp = server);
     EMBED_CALL(lsp_context.stop, LspContextCfg, .lsp = server);
@@ -315,6 +311,23 @@ void test_a_file_open_stores_its_uri_in_a_cell_released_as_the_server_is(void)
     TEST_ASSERT_LESS_THAN_UINT64(s_in_use_open, s_in_use_released);
 }
 
+void test_a_server_is_shared_while_a_caller_has_it(void)
+{
+    char dir[PATH_MAX_LEN];
+    Lsp *const server = server_started("shared", NULL, NULL, dir);
+    TEST_ASSERT_NOT_NULL(server);
+    const int alone = EMBED_CALL(lsp_context.shared, LspContextCfg, .lsp = server);
+    EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = server);
+    const int shared = EMBED_CALL(lsp_context.shared, LspContextCfg, .lsp = server);
+    EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
+    const int after = EMBED_CALL(lsp_context.shared, LspContextCfg, .lsp = server);
+    EMBED_CALL(lsp_context.stop, LspContextCfg, .lsp = server);
+    EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
+    TEST_ASSERT_FALSE(alone);
+    TEST_ASSERT_TRUE(shared);
+    TEST_ASSERT_FALSE(after);
+}
+
 void test_a_requests_answer_is_the_message_returned_its_result_ended_by_a_0(void)
 {
     char dir[PATH_MAX_LEN];
@@ -323,9 +336,9 @@ void test_a_requests_answer_is_the_message_returned_its_result_ended_by_a_0(void
     Lsp *const server = server_started("lsp_passed", request_answered_null, NULL, dir);
     TEST_ASSERT_NOT_NULL(server);
     LspAnswer answer;
-    TEST_ASSERT_TRUE(EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = server,
-                                .method = "orior/echo", .params = "[1,2]", .length = 5ULL, .wait = 5000ULL,
-                                .answer = &answer, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = server, .method = "orior/echo",
+                                .params = "[1,2]", .length = 5ULL, .wait = 5000ULL, .answer = &answer,
+                                .err_msg = &err_msg));
     TEST_ASSERT_NOT_NULL(answer.message);
     TEST_ASSERT_TRUE(answer.text > answer.message);
     CLI_TEST_ASSERT_TEXT("[1, 2]", answer.text, answer.size);
@@ -344,9 +357,9 @@ void test_an_answers_cell_stays_allocated_until_the_caller_releases_it(void)
     TEST_ASSERT_NOT_NULL(server);
     const unsigned long long before = mmgr_owner_in_use(g_servers_owner);
     LspAnswer answer;
-    TEST_ASSERT_TRUE(EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = server,
-                                .method = "orior/echo", .params = "[1,2]", .length = 5ULL, .wait = 5000ULL,
-                                .answer = &answer, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = server, .method = "orior/echo",
+                                .params = "[1,2]", .length = 5ULL, .wait = 5000ULL, .answer = &answer,
+                                .err_msg = &err_msg));
     TEST_ASSERT_GREATER_THAN_UINT64(before, mmgr_owner_in_use(g_servers_owner));
     g_platform_guard->buf_release(answer.message, g_servers_owner);
     TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_servers_owner));
@@ -412,8 +425,8 @@ void test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_me
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_received_size, .value = 0u);
     Lsp *const server = server_started("lsp_stray", method_recorded, NULL, dir);
     TEST_ASSERT_NOT_NULL(server);
-    TEST_ASSERT_TRUE(EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = server,
-                                .method = "orior/stray", .params = "null", .length = 4ULL, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = server, .method = "orior/stray",
+                                .params = "null", .length = 4ULL, .err_msg = &err_msg));
     char complaint_text[LSP_COMPLAINT * 2u];
     VerbaLinea complaint = {complaint_text, sizeof(complaint_text), 0ULL};
     const unsigned long long until = clock_milliseconds() + 5000ULL;
@@ -425,9 +438,8 @@ void test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_me
         complaint.at = 0ULL;
         EMBED_CALL(lsp_path_out.complaint, LspPathOutCfg, .lsp = server, .out = &complaint);
         (void)mmgr_line_finish(&complaint);
-        refused =
-            cellul.find(&(CatenaFinitaCfg){
-                .src = complaint_text, .cap = complaint.at, .other = "refused", .other_cap = POOL_BYTES}) != NULL;
+        refused = cellul.find(&(CatenaFinitaCfg){
+                      .src = complaint_text, .cap = complaint.at, .other = "refused", .other_cap = POOL_BYTES}) != NULL;
         listed = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_received_size) != 0u;
     }
     EMBED_CALL(lsp_context.stop, LspContextCfg, .lsp = server);

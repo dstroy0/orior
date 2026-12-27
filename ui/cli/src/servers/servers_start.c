@@ -807,10 +807,11 @@ Lsp *servers_server(const ServersLanguageCtx *args)
                          .cell = entry.cell, .at = entry.text_at, .length = entry.text_size, .err_msg = &quiet);
     }
     EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &reopen);
+    // the caller's reference comes before the place, from which the watcher can let the server go
+    EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = server);
     ServersStartPlaced placed = {look.at, server, spec, NULL};
     servers_table_run(start_placed_job, &placed);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_placed);
-    EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = server);
     return server;
 }
 
@@ -2170,10 +2171,10 @@ void servers_on_change(const ServersRootSinkCountCfg *args)
 // publishes their problems, and no request reaches it. It runs only while something asks it. Each slice that it gets is
 // an ask. A file that the tree's check slices waits on it until the check lets the file go.
 //
-// A watcher lets it go once nothing waits on it, no slice owes its diagnostics, and the tree's check does not run. It
-// must also be quiet for as long as its asks of the last minute earn it. That is SERVERS_QUIET_MIN, and
-// SERVERS_QUIET_EACH more for each ask, SERVERS_QUIET_MAX at max. The watcher ends it with no file closed. Thus
-// what it published stays.
+// A watcher lets it go once nothing waits on it and no caller has it. No slice owes its diagnostics then, and the
+// tree's check does not run. It must also be quiet for as long as its asks of the last minute earn it. That is
+// SERVERS_QUIET_MIN, and SERVERS_QUIET_EACH more for each ask, SERVERS_QUIET_MAX at max. The watcher ends it with no
+// file closed. Thus what it published stays.
 //
 // The next slice of a file that it got starts it again. The file opens with its stored slice and the editor's text. The
 // store keeps the language that each sliced file opened as by its key.
@@ -2218,8 +2219,10 @@ typedef struct
     unsigned int goes;
 } SaveGoing;
 
-// each server of the slices that nothing waits on and that was quiet long enough taken out of its place. The call
-// runs as a job of the servers' table
+// Each server of the slices that nothing waits on and that was quiet long enough taken out of its place. A server
+// that a caller has stays. The caller can still cut the slice of a file for it, and the ask counts as the slice goes.
+// A caller takes its reference in a job of the servers' table, as this call is. Thus none comes between the look and
+// the take
 static void save_going_job(void *context)
 {
     // Explicit cast reads the context as the servers that go
@@ -2229,7 +2232,8 @@ static void save_going_job(void *context)
     {
         ServerRunning *const one = &s_servers.running[at];
         if (one->used && one->spec.slices && (one->waits == 0u) &&
-            ((now - one->quiet_from) >= EMBED_CALL(servers_save_quiet, ServersSaveCtx, .one = one, .now = now)))
+            ((now - one->quiet_from) >= EMBED_CALL(servers_save_quiet, ServersSaveCtx, .one = one, .now = now)) &&
+            !EMBED_CALL(lsp_context.shared, LspContextCfg, .lsp = one->lsp))
         {
             one->used = 0;
             going->going[going->goes] = one->lsp;
