@@ -177,7 +177,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole, "test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole", 289);
   run_test(test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero, "test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero", 339);
   run_test(test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes, "test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes", 391);
-  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 434);
+  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 455);
 
   return UNITY_END();
 }

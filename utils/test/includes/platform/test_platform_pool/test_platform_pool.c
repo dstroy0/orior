@@ -431,6 +431,27 @@ void test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes(void
     }
 }
 
+// What the mover reads before it sorts, into `text`, for the message of a case that waited for it in vain. The mover
+// sorts where the tier has fragmentation, and where the lanes open are few for the processors
+static void mover_state(char *text, size_t capacity)
+{
+    const SeriesCellularum *const pool = platform_pool_series();
+    VerbaLinea line = mmgr_line_over(text, capacity);
+    mmgr_line_put(&line, "sorts ");
+    mmgr_line_decimal(&line, platform_pool_sorts(), 1u);
+    mmgr_line_put(&line, ", fragmentation ");
+    mmgr_line_decimal(&line, mmgr_series_cellularum_fragmentation(pool), 1u);
+    mmgr_line_put(&line, ", end ");
+    mmgr_line_decimal(&line, mmgr_series_cellularum_persistent_end(pool), 1u);
+    mmgr_line_put(&line, ", lanes open ");
+    mmgr_line_decimal(
+        &line, EMBED_CALL(embed_turnstile_open_lane_count, EmbedTurnstileOpenLaneCountCfg, .set = &pool->turnstiles),
+        1u);
+    mmgr_line_put(&line, ", processors ");
+    mmgr_line_decimal(&line, platform_processors(), 1u);
+    (void)mmgr_line_finish(&line);
+}
+
 void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
 {
     enum
@@ -463,7 +484,9 @@ void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
     {
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_wake, .milliseconds_u64 = 50ULL);
     }
-    TEST_ASSERT_GREATER_THAN_UINT64(gap, g_platform_guard->buf_available());
+    char state[160];
+    mover_state(state, sizeof(state));
+    TEST_ASSERT_GREATER_THAN_UINT64_MESSAGE(gap, g_platform_guard->buf_available(), state);
     TEST_ASSERT_TRUE(
         g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = cell, .dst = s_read, .bytes = CELL_BYTES}));
     TEST_ASSERT_EQUAL_MEMORY(s_written, s_read, CELL_BYTES);
