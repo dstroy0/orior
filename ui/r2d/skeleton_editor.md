@@ -969,6 +969,21 @@ its own keys there (`r2d_hotkeys.c`). Simulate and Deterministic have a command 
 Paste, Select All, Rename, Duplicate and Delete in the menu Edit act on a skeleton too. At the command line,
 `imp r2d <command>` runs each of them.
 
+These are the keys of animate mode at the start, as in Spine. In setup mode `F` frames the selection, and the others do
+nothing:
+
+| Keys | What they do |
+|---|---|
+| `D`, `A` | play forward or backward, and stop |
+| `Q`, `E` | go to the first frame, or to the last key |
+| `W`, `S` | go to the next key, or to the key before |
+| `R`, `F` | go to the next frame, or to the frame before |
+| `Shift+R`, `Shift+F` | go ten frames forward or backward |
+| `Ctrl+R` | turn the loop on or off |
+| `L`, `Ctrl+L` | key the picked tool, or each transform, of the selected bones |
+
+`H` shows or hides each bone and `slot` of the selection in the viewport, in both modes.
+
 The Audio pane keeps its volume, its mute and its output for the next start of r2d. Where the system has the output no
 more, the default one plays.
 

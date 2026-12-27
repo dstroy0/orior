@@ -669,8 +669,14 @@ int skeleton_step_key_set_called(const SkeletonStepCfg *args)
         return 0;
     }
     unsigned int tools[REDDO2D_BONES] = {0u};
-    const unsigned int values = EMBED_CALL(r2d_skeleton_key_put.values, R2dSkeletonKeyPutCfg,
-                                           .changed = 1u << s_pose_timelines[args->args->tool]);
+    // with `every`, each transform tool takes a key
+    unsigned int changed = 0u;
+    for (unsigned int tool = 0u; tool < REDDO2D_TOOLS; tool += 1u)
+    {
+        const int takes = (args->args->every != 0) || (tool == args->args->tool);
+        changed |= takes ? (1u << s_pose_timelines[tool]) : 0u;
+    }
+    const unsigned int values = EMBED_CALL(r2d_skeleton_key_put.values, R2dSkeletonKeyPutCfg, .changed = changed);
     // each selected bone takes a key, and the bone of the cursor does
     for (unsigned int at = 0u; at < args->state->editor->head.bones; at += 1u)
     {

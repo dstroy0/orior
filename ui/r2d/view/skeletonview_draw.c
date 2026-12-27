@@ -526,6 +526,18 @@ EMBED_INLINE void skeletonview_row_guides_draw(const SkeletonviewCtx *args)
                .color = work->palette->text_2, .clip = work->rect);
 }
 
+int r2d_skeletonview_row_lit(const R2dSkeletonEditorShown *shown, unsigned int at, unsigned long long lit)
+{
+    const R2dSkeletonTreeRow *const row = &shown->tree[at];
+    // a group shares the line of its first record. Thus only a press on the group lights it
+    // a press on a skin icon lights the record under each of its skins
+    return (row->picked != 0u) || (row->selected != 0u) || (row->media_lit != 0u) ||
+           ((shown->picked_row != REDDO2D_NONE)
+                ? (at == shown->picked_row)
+                : ((row->kind != REDDO2D_TREE_GROUP) && (row->line != 0u) && (shown->rows_taken == 0u) &&
+                   ((unsigned long long)row->line == lit)));
+}
+
 // The tree drawn: its ground, then each row on show, stepped in by its depth. A group stands
 // in the second text color. The picked group stands on the ground of the current row of the explorer. With no
 // group picked, each record whose statement holds the cursor of the text stands there
@@ -551,13 +563,7 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
     {
         const unsigned int at = shown->tree_seen[place];
         const R2dSkeletonTreeRow *const row = &shown->tree[at];
-        // a group shares the line of its first record. Thus only a press on the group lights it
-        // a press on a skin icon lights the record under each of its skins
-        const int lit = (row->picked != 0u) || (row->selected != 0u) || (row->media_lit != 0u) ||
-                        ((shown->picked_row != REDDO2D_NONE)
-                             ? (at == shown->picked_row)
-                             : ((row->kind != REDDO2D_TREE_GROUP) && (row->line != 0u) && (shown->rows_taken == 0u) &&
-                                ((unsigned long long)row->line == args->lit)));
+        const int lit = r2d_skeletonview_row_lit(shown, at, args->lit);
         if (lit)
         {
             EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect,

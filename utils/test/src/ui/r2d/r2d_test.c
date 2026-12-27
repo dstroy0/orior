@@ -883,6 +883,117 @@ static void r2d_hotkeys_checked(R2d *r2d)
     r2d->work.open = none;
 }
 
+// the frame on show after a press of the key `name`
+static unsigned int r2d_frame_after(R2d *r2d, const char *name)
+{
+    return r2d_hotkey_pressed(r2d, name) ? r2d->shown.at : REDDO2D_NONE;
+}
+
+// The hotkeys of animate mode on the animation turn, which has keys at the frames 0 and 2. In setup mode F is Frame
+// Selected, and the others do nothing
+static void r2d_animate_hotkeys_checked(R2d *r2d)
+{
+    const WorkTable *const none = r2d->work.open;
+    r2d->work.open = r2d_skeletonview_work_table();
+    r2d_viewed(r2d);
+    cli_check(!r2d_hotkey_pressed(r2d, "D") && (r2d->shown.playing == 0) &&
+                  (r2d_hotkey_barred(r2d, "play-forward") == 1) && (r2d_hotkey_barred(r2d, "frame-selected") == 0),
+              "setup mode has no hotkey of the playback");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    r2d_viewed(r2d);
+    cli_check((r2d_frame_after(r2d, "Q") == 0u) && (r2d_frame_after(r2d, "R") == 1u) &&
+                  (r2d_frame_after(r2d, "F") == 0u),
+              "R goes to the next frame and F to the frame before");
+    cli_check((r2d_frame_after(r2d, "W") == 2u) && (r2d_frame_after(r2d, "W") == 2u) &&
+                  (r2d_frame_after(r2d, "S") == 0u) && (r2d_frame_after(r2d, "E") == 2u),
+              "W goes to the next key, S to the key before and E to the last key");
+    cli_check((r2d_frame_after(r2d, "Shift+R") == 12u) && (r2d_frame_after(r2d, "Shift+F") == 2u) &&
+                  (r2d_frame_after(r2d, "Shift+F") == 0u),
+              "Shift with R and with F jumps ten frames, and no lower than the first");
+    const int looped = r2d->shown.loop;
+    cli_check(r2d_hotkey_pressed(r2d, "Mod+R") && (r2d->shown.loop != looped) && r2d_hotkey_pressed(r2d, "Mod+R") &&
+                  (r2d->shown.loop == looped),
+              "Ctrl with R turns the loop");
+    const int forward = r2d_hotkey_pressed(r2d, "D") ? r2d->shown.playing : 0;
+    const int stopped = r2d_hotkey_pressed(r2d, "D") && (r2d->shown.playing == 0);
+    const int backward = r2d_hotkey_pressed(r2d, "A") ? r2d->shown.playing : 0;
+    cli_check((forward > 0) && stopped && (backward < 0) && r2d_hotkey_pressed(r2d, "A") && (r2d->shown.playing == 0),
+              "D plays forward and stops, and A plays backward and stops");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    r2d_viewed(r2d);
+    r2d->work.open = none;
+}
+
+// the bytes of a text put into the number at the context
+static void r2d_bytes_taken(const EachTextLengthCfg *args)
+{
+    // Explicit cast reads the context as the number that r2d_text_bytes gives
+    *(unsigned long long *)args->context = args->length;
+}
+
+// the bytes of the text of the view
+static unsigned long long r2d_text_bytes(const R2d *r2d)
+{
+    unsigned long long size = 0ULL;
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = r2d->view_key, .each = r2d_bytes_taken, .context = &size);
+    return size;
+}
+
+// The bone root of the text selected, as a press on its row selects it. The answer is its row
+static unsigned int r2d_root_selected(R2d *r2d)
+{
+    unsigned int row = 0u;
+    while ((row < r2d->shown.rows) && (r2d->shown.tree[row].kind != REDDO2D_TREE_BONE))
+    {
+        row += 1u;
+    }
+    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
+    (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = r2d->view_key,
+                     .from = {r2d->shown.tree[row].line - 1ULL, 0ULL});
+    r2d_viewed(r2d);
+    return row;
+}
+
+// H turns the visibility of the selected bone. L keys the picked tool on it at the frame on show, and Ctrl with L keys
+// each transform, both as one step of undo
+static void r2d_bone_hotkeys_checked(R2d *r2d)
+{
+    const WorkTable *const none = r2d->work.open;
+    r2d->work.open = r2d_skeletonview_work_table();
+    r2d_viewed(r2d);
+    const unsigned int row = r2d_root_selected(r2d);
+    const int shows = r2d->shown.tree[row].viewport == R2D_SKELETON_TREE_DOT_ON;
+    const int hides = r2d_hotkey_pressed(r2d, "H") && (r2d->shown.tree[row].viewport == R2D_SKELETON_TREE_DOT_OFF);
+    cli_check(shows && hides && r2d_hotkey_pressed(r2d, "H") &&
+                  (r2d->shown.tree[row].viewport == R2D_SKELETON_TREE_DOT_ON),
+              "H hides the selected bone, and shows it again");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    r2d_viewed(r2d);
+    (void)r2d_root_selected(r2d);
+    (void)r2d_hotkey_pressed(r2d, "C");
+    (void)r2d_frame_after(r2d, "Q");
+    (void)r2d_frame_after(r2d, "R");
+    const unsigned long long bare = r2d_text_bytes(r2d);
+    const unsigned int keys = r2d->shown.key_count;
+    (void)r2d_hotkey_pressed(r2d, "L");
+    const unsigned long long one = r2d_text_bytes(r2d);
+    char why_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    const int undone = EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = r2d->view_key, .name = "undo", .err_msg = &why);
+    cli_check((keys != 0u) && (one > bare) && undone && (r2d_text_bytes(r2d) == bare),
+              "L keys the picked tool of the selected bone, and one undo takes the key back");
+    r2d_viewed(r2d);
+    (void)r2d_hotkey_pressed(r2d, "Mod+L");
+    const unsigned long long four = r2d_text_bytes(r2d);
+    const int again = EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = r2d->view_key, .name = "undo", .err_msg = &why);
+    cli_check((four > one) && again && (r2d_text_bytes(r2d) == bare) &&
+                  !EMBED_CALL(r2d_text.modified, R2dTextCfg, .key = r2d->view_key),
+              "Ctrl with L keys each transform of the bone, and one undo takes all of them back");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    r2d_viewed(r2d);
+    r2d->work.open = none;
+}
+
 // Editor frame rate with a frame each 8 milliseconds, and Show FPS in the title of a play. The times are in
 // nanoseconds, far past 0
 static void r2d_rate_checked(R2d *r2d)
@@ -1247,6 +1358,8 @@ int program_main(int word_count, char **words)
     r2d_preferences_checked(r2d);
     r2d_rate_checked(r2d);
     r2d_hotkeys_checked(r2d);
+    r2d_animate_hotkeys_checked(r2d);
+    r2d_bone_hotkeys_checked(r2d);
     r2d_unsaved_checked(r2d);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = r2d->view_key);

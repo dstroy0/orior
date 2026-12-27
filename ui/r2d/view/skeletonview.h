@@ -507,6 +507,9 @@ _Static_assert((R2D_SKELETONVIEW_WORD + R2D_SKELETONVIEW_WORDS <= R2D_SKELETONVI
 
 // the skeleton editor's table of the work host
 const WorkTable *r2d_skeletonview_work_table(void);
+// 1 where the tree of `shown` draws its row `at` as a part of the selection. `lit` is the line of the cursor of the
+// text from 1, 0 for none (skeletonview_draw.c)
+int r2d_skeletonview_row_lit(const R2dSkeletonEditorShown *shown, unsigned int at, unsigned long long lit);
 
 // A key pressed or released, or the end of the focus. The view keeps whether J and U are down, for the pan and the zoom
 // of a drag. It keeps whether Alt is down for the brushes of the Weights tool, and the answer is 1 where the pane shows

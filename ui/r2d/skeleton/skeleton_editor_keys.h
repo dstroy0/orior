@@ -62,7 +62,7 @@ EMBED_TABLE_STORAGE R2dSkeletonSheetNs r2d_skeleton_sheet EMBED_UNUSED = {
 // Auto Key turned on where it is off, and off where it is on
 void r2d_skeleton_key_automatic(const R2dSkeletonEditorCfg *args);
 // The key button of the tool `tool` used. The bone whose statement holds the cursor keys that tool at the frame on
-// show, with its values there. 1 where the text changed
+// show, with its values there. With `every`, each transform tool takes a key. 1 where the text changed
 int r2d_skeleton_key_set(const R2dSkeletonEditorCfg *args);
 // K of Spine: a key of each change at the frame on show, as one step of undo. 1 where the text changed
 int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args);
