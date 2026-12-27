@@ -577,7 +577,7 @@ int skeleton_step_transform_pasted_called(const SkeletonStepCfg *args)
 int skeleton_step_run_stayed(const SkeletonStepCfg *args)
 {
     Position cursor = {0ULL, 0ULL};
-    const int held = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor);
+    const int held = EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = args->key, .cursor = &cursor);
     skeleton_text_used(&(SkeletonTextCfg){.key = args->key,
                                           .use = args->use,
                                           .context = args->context,
@@ -590,11 +590,8 @@ int skeleton_step_run_stayed(const SkeletonStepCfg *args)
     }
     if (held)
     {
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
         // the statement keeps its line, and so does each statement after it
-        const ViewInput placed = {.type = VIEW_POSITION, .row = cursor.line, .column = 0ULL};
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed, .err_msg = &err_msg);
+        (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = args->key, .from = {cursor.line, 0ULL});
     }
     job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
     if (held && (args->state->picked->attachment_row != REDDO2D_NONE))

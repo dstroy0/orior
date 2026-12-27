@@ -186,8 +186,8 @@ unsigned long long skeleton_call_deadline_ms_called(const SkeletonCallCfg *args)
 const R2dSkeletonPosition *skeleton_call_positions(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    DocumentMarks marks;
-    const int placed = (editor->key[0] != '\0') && document_marks(editor->key, &marks);
+    R2dTextMarks marks;
+    const int placed = (editor->key[0] != '\0') && r2d_text_marks(editor->key, &marks);
     const int shows = placed && args->state->viewport->framed && !args->state->play->playing &&
                       (args->state->shape->shape != 0u) && (args->state->shape->shape_type == REDDO2D_ATTACHMENT_PATH);
     const unsigned long long seen[POSITION_MARKS] = {shows ? 1ULL : 0ULL,

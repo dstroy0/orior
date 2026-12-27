@@ -4,8 +4,6 @@
 #include "game_family.h"
 #include "../../../includes/base/arith/arith.h"
 #include "../../../includes/base/system_calls/query_internal.h"
-#include "../../../includes/develop/editor/document.h"
-#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/graphics/compositor/compositor.h"
 #include "../../../includes/graphics/compositor/compositor_internal.h"
 #include "../../../includes/program/command_line/command_line_base.h"
@@ -23,6 +21,7 @@
 #include "../../../includes/window/image.h"
 #include "../../../includes/window/input_event.h"
 #include "../console.h"
+#include "../r2d_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
@@ -161,8 +160,7 @@ unsigned int game_family_written(const GameFamilyCfg *args)
     {
         return REDDO2D_UNKNOWN;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = family_measured,
-                     .context = &entry);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = family_measured, .context = &entry);
     entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
     if (entry.put == NULL)
     {

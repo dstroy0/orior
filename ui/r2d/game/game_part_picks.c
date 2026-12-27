@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_part_picks.c: the selection of the Scene and the texts of the editor
+#include "../r2d_text.h"
 #include "game_part.h"
 
 GameLens game_editor_lens(const GamePart *part)
@@ -230,7 +231,7 @@ static void editor_rows_read(const EachTextLengthCfg *given)
 
 static void editor_rows_again(const GamePart *part)
 {
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = part->state->editor->key, .each = editor_rows_read,
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = part->state->editor->key, .each = editor_rows_read,
                      .context = &(GamePartUse){part, (void *)NULL});
 }
 

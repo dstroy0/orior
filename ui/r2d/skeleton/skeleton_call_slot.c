@@ -95,8 +95,8 @@ void skeleton_call_constraint_read_used(const void *call, const Reddo2dSkeleton 
 void skeleton_call_constraint_followed(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    DocumentMarks marks;
-    const int placed = (editor->key[0] != '\0') && document_marks(editor->key, &marks);
+    R2dTextMarks marks;
+    const int placed = (editor->key[0] != '\0') && r2d_text_marks(editor->key, &marks);
     const unsigned long long seen[CONSTRAINT_MARKS] = {placed ? marks.serial : 0ULL,
                                                        editor->mode,
                                                        skeleton_read_place(&(SkeletonReadCfg){.state = args->state}),
@@ -308,8 +308,8 @@ int skeleton_call_event_taken(const SkeletonCallCfg *args)
 void skeleton_call_event_followed(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    DocumentMarks marks;
-    const int placed = (editor->key[0] != '\0') && document_marks(editor->key, &marks);
+    R2dTextMarks marks;
+    const int placed = (editor->key[0] != '\0') && r2d_text_marks(editor->key, &marks);
     const unsigned long long seen[EVENT_MARKS] = {placed ? marks.serial : 0ULL,
                                                   editor->mode,
                                                   skeleton_read_place(&(SkeletonReadCfg){.state = args->state}),
@@ -461,11 +461,11 @@ void skeleton_call_sequence_read_used(const void *call, const Reddo2dSkeleton *s
 void skeleton_call_sequence_followed(const SkeletonCallCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    DocumentMarks marks;
+    R2dTextMarks marks;
     const int held = skeleton_read_attachment_held(&(SkeletonReadCfg){.state = args->state}) &&
                      (args->state->picked->constraint_picked == REDDO2D_NONE);
     const unsigned int row_line = held ? args->state->tree->tree[args->state->picked->attachment_row].line : 0u;
-    const int placed = (editor->key[0] != '\0') && document_marks(editor->key, &marks);
+    const int placed = (editor->key[0] != '\0') && r2d_text_marks(editor->key, &marks);
     const unsigned long long seen[SEQUENCE_MARKS] = {placed ? marks.serial : 0ULL,
                                                      editor->mode,
                                                      skeleton_read_place(&(SkeletonReadCfg){.state = args->state}),
@@ -555,8 +555,8 @@ void skeleton_call_slot_followed(const SkeletonCallCfg *args)
     {
         return;
     }
-    DocumentMarks marks;
-    const int placed = (editor->key[0] != '\0') && document_marks(editor->key, &marks);
+    R2dTextMarks marks;
+    const int placed = (editor->key[0] != '\0') && r2d_text_marks(editor->key, &marks);
     const unsigned long long seen[SLOT_MARKS] = {placed ? marks.serial : 0ULL,
                                                  editor->mode,
                                                  skeleton_read_place(&(SkeletonReadCfg){.state = args->state}),

@@ -5,10 +5,10 @@
 #ifndef R2D_SKELETON_RUN_H
 #define R2D_SKELETON_RUN_H
 #include "../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../includes/develop/editor/document.h"
 #include "../../../includes/platform/platform_pool.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
+#include "../r2d_text.h"
 
 typedef struct R2dSkeletonRunCfg R2dSkeletonRunCfg;
 

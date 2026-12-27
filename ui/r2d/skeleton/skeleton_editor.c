@@ -6,8 +6,6 @@
 #include "skeleton_editor.h"
 #include "../../../includes/base/arith/arith.h"
 #include "../../../includes/codecs/blake3/blake3.h"
-#include "../../../includes/develop/editor/document.h"
-#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/program/command_line/command_line_base_calls.h"
@@ -2797,8 +2795,8 @@ int r2d_skeleton_vertices_keyed(const R2dSkeletonEditorCfg *args)
 static void skeleton_editor_sheet_read(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    DocumentMarks marks;
-    s_dopesheet.serial = document_marks(editor->key, &marks) ? marks.serial : 0ULL;
+    R2dTextMarks marks;
+    s_dopesheet.serial = r2d_text_marks(editor->key, &marks) ? marks.serial : 0ULL;
     s_dopesheet.sheet_rows = 0u;
     s_dopesheet.key_count = 0u;
     s_dopesheet.mark_count = 0u;
@@ -3265,8 +3263,8 @@ int r2d_skeleton_transform_pasted(const R2dSkeletonEditorCfg *args)
 
 static void skeleton_editor_tree_read(void)
 {
-    DocumentMarks marks;
-    s_tree_serial = document_marks(s_skeleton_editor.key, &marks) ? marks.serial : 0ULL;
+    R2dTextMarks marks;
+    s_tree_serial = r2d_text_marks(s_skeleton_editor.key, &marks) ? marks.serial : 0ULL;
     skeleton_text_used(&(SkeletonTextCfg){.key = s_skeleton_editor.key,
                                           .use = skeleton_text_use,
                                           .context = &(SkeletonTextUse){skeleton_make_tree_used, &s_make, NULL}});
@@ -3275,9 +3273,9 @@ static void skeleton_editor_tree_read(void)
 static int skeleton_editor_tree_followed(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    DocumentMarks marks;
+    R2dTextMarks marks;
     // the first bake of a file gives its first rows
-    if ((s_tree.rows == 0u) || !document_marks(editor->key, &marks) || (marks.serial == s_tree_serial))
+    if ((s_tree.rows == 0u) || !r2d_text_marks(editor->key, &marks) || (marks.serial == s_tree_serial))
     {
         return 0;
     }

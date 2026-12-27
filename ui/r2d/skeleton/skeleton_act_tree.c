@@ -7,7 +7,7 @@ int skeleton_act_files_path_put(const SkeletonActCfg *args)
 {
     static const char *const s_words[REDDO2D_MEDIA_KINDS] = {"images", "audio"};
     Position cursor = {0ULL, 0ULL};
-    const int held = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor);
+    const int held = EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = args->key, .cursor = &cursor);
     R2dSkeletonChangeHead change = {.key_word = s_words[args->kind % REDDO2D_MEDIA_KINDS], .word = args->path};
     skeleton_text_used(&(SkeletonTextCfg){
         .key = args->key, .use = r2d_skeleton_change.head, .setup = 1, .context = &change, .run = &change.run});

@@ -3,6 +3,7 @@
 // r2d_baker.c: the bake of the sheet of the skeleton and the pacer of the window, as jobs on the workers of the job
 // ring
 #include "r2d_parts.h"
+#include "r2d_text.h"
 #include "skeleton/skeleton_editor_keys.h"
 #include "skeleton/skeleton_editor_tree.h"
 #include "skeleton/skeleton_text.h"
@@ -56,7 +57,7 @@ static void r2d_bake_ran(void *context)
                    .length = bake->copy.bytes);
         return;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = r2d_state()->view_key, .each = r2d_text_baked,
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = r2d_state()->view_key, .each = r2d_text_baked,
                      .context = context);
 }
 
@@ -133,7 +134,7 @@ void r2d_art_changed(void)
 // them bake no more (servers_sheets_bake.c)
 void r2d_sheet_baked(R2d *r2d)
 {
-    DocumentMarks marks;
+    R2dTextMarks marks;
     const embed_atomic_word_value art =
         EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->art_changed);
     const int shows = EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_MISSING);
@@ -141,7 +142,7 @@ void r2d_sheet_baked(R2d *r2d)
     const embed_atomic_word_value looks =
         (shows ? REDDO2D_MISSING_SHOWN : REDDO2D_MISSING_BLACK) | (culls ? R2D_LOOK_CULLED : 0u);
     const int same = looks == r2d->looks;
-    if (!document_marks(r2d->view_key, &marks) ||
+    if (!r2d_text_marks(r2d->view_key, &marks) ||
         (same && (marks.serial == r2d->baked_serial) && (art == r2d->art_baked)))
     {
         // the bake of a change that came while another bake ran

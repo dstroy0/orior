@@ -3,6 +3,7 @@
 // skeletonview_keys.c: the keys and the typed text of the skeleton editor, with the hotkeys of Spine. A key that edits
 // a text does nothing over the view, and the text under the view stays as it is. An open field of the bar takes each
 // key and each typed text first. Space and Escape end the selection of a bone, and the Dopesheet then shows each row
+#include "../r2d_text.h"
 #include "skeletonview_internal.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -210,7 +211,7 @@ unsigned int skeletonview_key(const WorkCfg *args)
         SkeletonviewLaid laid;
         EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
         Position cursor = {0ULL, 0ULL};
-        const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = shown.key, .cursor = &cursor);
+        const int placed = EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = shown.key, .cursor = &cursor);
         EMBED_CALL(skeletonview_camera_framed, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid,
                    .lit = placed ? (cursor.line + 1ULL) : 0ULL);
         return WORK_TAKEN;

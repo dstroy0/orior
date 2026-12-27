@@ -11,11 +11,11 @@
 #include "viewpanels.h"
 
 #include "../../../includes/base/arith/arith.h"
-#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/graphics/raster/raster_smooth.h"
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/image.h"
 #include "../../../includes/window/tree_rows.h"
+#include "../r2d_text.h"
 #include "../skeleton/skeleton_editor.h"
 #include "../skeleton/skeleton_editor_bone.h"
 #include "../skeleton/skeleton_editor_keys.h"
@@ -505,10 +505,7 @@ EMBED_INLINE void skeletonview_control_draw(const SkeletonviewCtx *args)
 // the cursor of the text of the view `key` put on the line `line`, from 1
 EMBED_INLINE void skeletonview_cursor_put(const SkeletonviewCtx *args)
 {
-    const ViewInput placed = {.type = VIEW_POSITION, .row = args->line - 1ULL, .column = 0ULL};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed, .err_msg = &err_msg);
+    (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = args->key, .from = {args->line - 1ULL, 0ULL});
 }
 
 // the most pixels from the plot of the Graph that a place goes before it stops, far inside an int

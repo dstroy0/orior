@@ -5,8 +5,8 @@
 #ifndef R2D_SKELETON_VERTEX_TEXT_H
 #define R2D_SKELETON_VERTEX_TEXT_H
 #include "../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../includes/develop/editor/document.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
+#include "../r2d_text.h"
 #include "skeleton_run.h"
 
 typedef struct R2dSkeletonVertexTextCfg R2dSkeletonVertexTextCfg;

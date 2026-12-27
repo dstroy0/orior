@@ -3,6 +3,7 @@
 // r2d_backup.c: the names of the backups and their writes (r2d_backup.h). The name of a backup is that of its file with
 // the date and the time of the copy before its end
 #include "r2d_backup.h"
+#include "r2d_text.h"
 
 #include "r2d.h"
 
@@ -114,9 +115,9 @@ static void backup_text_put(const EachTextLengthCfg *args)
 int r2d_backup_ticked(const R2dBackupCfg *args)
 {
     R2dBackup *const backup = args->backup;
-    DocumentMarks marks;
-    const int waits = (args->minutes != 0u) && EMBED_CALL(view_table.modified, ViewCfg, .key = args->key) &&
-                      document_marks(args->key, &marks) && (marks.serial != backup->serial);
+    R2dTextMarks marks;
+    const int waits = (args->minutes != 0u) && EMBED_CALL(r2d_text.modified, R2dTextCfg, .key = args->key) &&
+                      r2d_text_marks(args->key, &marks) && (marks.serial != backup->serial);
     if (!waits)
     {
         backup->due_ms = 0ULL;
@@ -130,8 +131,7 @@ int r2d_backup_ticked(const R2dBackupCfg *args)
         return 1;
     }
     BackupWrite write = {.path = args->path};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = backup_text_put,
-                     .context = &write);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = backup_text_put, .context = &write);
     backup->serial = write.written ? marks.serial : backup->serial;
     backup->due_ms = write.written ? 0ULL : next_ms;
     return write.written;

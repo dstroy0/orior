@@ -173,8 +173,8 @@ int skeleton_step_weights_stroke_put(const SkeletonStepCfg *args)
         changed |= skeleton_step_weights_others_stroked(
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .key = args->key});
     }
-    DocumentMarks marks;
-    args->owns->weights->serial = document_marks(args->key, &marks) ? marks.serial : args->owns->weights->serial;
+    R2dTextMarks marks;
+    args->owns->weights->serial = r2d_text_marks(args->key, &marks) ? marks.serial : args->owns->weights->serial;
     return changed;
 }
 

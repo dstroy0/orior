@@ -265,22 +265,22 @@ static void run_checked(void)
     (void)keys_held(key, &first, 1u, 0);
     r2d_skeleton_held.released();
     static const char s_run[] = "bone a x 4\nbone b rotation 9\n";
-    const ViewInput run = {.type = VIEW_REPLACE,
-                           .text = s_run,
-                           .length = sizeof(s_run) - 1u,
-                           .from = {2ULL, 0ULL},
-                           .to = {4ULL, 0ULL},
-                           .drag = VIEW_DRAG_NONE};
-    cli_check(skeleton_text_replaced(key, &run) && view_holds(key, s_run) && kept_stands(key) &&
+    const R2dTextCfg run = {.key = key,
+                            .text = s_run,
+                            .length = sizeof(s_run) - 1u,
+                            .from = {2ULL, 0ULL},
+                            .to = {4ULL, 0ULL},
+                            .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(&run) && view_holds(key, s_run) && kept_stands(key) &&
                   (skeleton_text_kept(key)->bones[1].value[REDDO2D_BONE_ROTATION] == 9.0),
               "a write of the lines of two bones changes their records, and no read comes");
-    const ViewInput line = {.type = VIEW_REPLACE,
-                            .text = "bone b x 2",
-                            .length = 10ULL,
-                            .from = {3ULL, 0ULL},
-                            .to = {3ULL, 17ULL},
-                            .drag = VIEW_DRAG_NONE};
-    cli_check(skeleton_text_replaced(key, &line) && view_holds(key, "bone b x 2\nanimation") && kept_stands(key),
+    const R2dTextCfg line = {.key = key,
+                             .text = "bone b x 2",
+                             .length = 10ULL,
+                             .from = {3ULL, 0ULL},
+                             .to = {3ULL, 17ULL},
+                             .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(&line) && view_holds(key, "bone b x 2\nanimation") && kept_stands(key),
               "a write up to the end of a line does the same");
     // the bytes of a copy name the state of the skeleton, and a bake of the same bytes does no work
     SkeletonTextCopy copies[2];
@@ -293,27 +293,26 @@ static void run_checked(void)
               "two copies of the skeleton have the same bytes");
     skeleton_text_copy_ended(&copies[0]);
     skeleton_text_copy_ended(&copies[1]);
-    const ViewInput named = {.type = VIEW_REPLACE,
-                             .text = "bone c\n",
-                             .length = 7ULL,
-                             .from = {4ULL, 0ULL},
-                             .to = {4ULL, 0ULL},
-                             .drag = VIEW_DRAG_NONE};
-    cli_check(skeleton_text_replaced(key, &named) && view_holds(key, "bone c\nanimation") && kept_stands(key) &&
-                  (skeleton_text_kept(key)->count.bones == 3u),
-              "a write of a new bone puts its record in, and no read comes");
-    const ViewInput gone = {
-        .type = VIEW_REPLACE, .text = "", .from = {4ULL, 0ULL}, .to = {5ULL, 0ULL}, .drag = VIEW_DRAG_NONE};
-    cli_check(skeleton_text_replaced(key, &gone) && view_holds(key, "bone b x 2\nanimation") && kept_stands(key) &&
-                  (skeleton_text_kept(key)->count.bones == 2u),
-              "a write that takes the line of a bone out takes its record out");
-    const ViewInput headed = {.type = VIEW_REPLACE,
-                              .text = "fps 12\n",
+    const R2dTextCfg named = {.key = key,
+                              .text = "bone c\n",
                               .length = 7ULL,
                               .from = {4ULL, 0ULL},
                               .to = {4ULL, 0ULL},
                               .drag = VIEW_DRAG_NONE};
-    cli_check(skeleton_text_replaced(key, &headed) && view_holds(key, "fps 12\nanimation") &&
+    cli_check(skeleton_text_replaced(&named) && view_holds(key, "bone c\nanimation") && kept_stands(key) &&
+                  (skeleton_text_kept(key)->count.bones == 3u),
+              "a write of a new bone puts its record in, and no read comes");
+    const R2dTextCfg gone = {.key = key, .text = "", .from = {4ULL, 0ULL}, .to = {5ULL, 0ULL}, .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(&gone) && view_holds(key, "bone b x 2\nanimation") && kept_stands(key) &&
+                  (skeleton_text_kept(key)->count.bones == 2u),
+              "a write that takes the line of a bone out takes its record out");
+    const R2dTextCfg headed = {.key = key,
+                               .text = "fps 12\n",
+                               .length = 7ULL,
+                               .from = {4ULL, 0ULL},
+                               .to = {4ULL, 0ULL},
+                               .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(&headed) && view_holds(key, "fps 12\nanimation") &&
                   (skeleton_text_kept(key) == NULL),
               "after a write of a line with no record of its own the next use reads the text");
     view_ended(key);
@@ -332,22 +331,22 @@ static void skin_checked(void)
     (void)keys_held(key, &first, 1u, 0);
     r2d_skeleton_held.released();
     static const char s_head[] = "attachment a.s.art region x 3 y 4";
-    const ViewInput head = {.type = VIEW_REPLACE,
-                            .text = s_head,
-                            .length = sizeof(s_head) - 1u,
-                            .from = {7ULL, 0ULL},
-                            .to = {7ULL, 25ULL},
-                            .drag = VIEW_DRAG_NONE};
-    cli_check(skeleton_text_replaced(key, &head) && view_holds(key, s_head) && kept_stands(key),
+    const R2dTextCfg head = {.key = key,
+                             .text = s_head,
+                             .length = sizeof(s_head) - 1u,
+                             .from = {7ULL, 0ULL},
+                             .to = {7ULL, 25ULL},
+                             .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(&head) && view_holds(key, s_head) && kept_stands(key),
               "a write of the statement of an attachment changes its record, and no read comes");
     static const char s_block[] = "attachment a.s.box boundingbox\nvertices 0 0 2 0 2 2 0 2\nend";
-    const ViewInput block = {.type = VIEW_REPLACE,
-                             .text = s_block,
-                             .length = sizeof(s_block) - 1u,
-                             .from = {4ULL, 0ULL},
-                             .to = {6ULL, 3ULL},
-                             .drag = VIEW_DRAG_NONE};
-    cli_check(skeleton_text_replaced(key, &block) && view_holds(key, s_block) && kept_stands(key) &&
+    const R2dTextCfg block = {.key = key,
+                              .text = s_block,
+                              .length = sizeof(s_block) - 1u,
+                              .from = {4ULL, 0ULL},
+                              .to = {6ULL, 3ULL},
+                              .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(&block) && view_holds(key, s_block) && kept_stands(key) &&
                   (skeleton_text_kept(key)->count.attachments == 2u),
               "a write of the vertices of an attachment does the same");
     // the bone `a` takes the name `b` on five lines of the text

@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_part_tree.c: the rows of the tree, its sections and the order of its children
+#include "../r2d_text.h"
 #include "game_part.h"
 
 // The layer `layer` moved to the place that the field gives among its siblings, in the view `key`. A place past the
@@ -168,8 +169,7 @@ static int layers_moved(const GamePart *part, const char *key, unsigned int laye
                               .beside = &part->owns->layer_rows->places[beside],
                               .target = &part->owns->layer_rows->places[target],
                               .later = later};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = game_layers_move_read,
-                     .context = &move);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = game_layers_move_read, .context = &move);
     if (move.put == NULL)
     {
         return 0;
@@ -208,8 +208,7 @@ int game_layer_rows_entered(const GamePart *part, const GameLayerRowsCfg *args)
                                 .shown = &part->owns->layer_rows->rows[row],
                                 .field = args->field,
                                 .field_length = args->field_length};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = game_layers_entry_read,
-                     .context = &entry);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = game_layers_entry_read, .context = &entry);
     return entry.ready ? game_layers_replaced(key, entry.put, entry.length, entry.from, entry.to) : 0;
 }
 
@@ -243,8 +242,7 @@ int game_nest_written(const GamePart *part, const GameNestCfg *args)
             return 0;
         }
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = game_nest_measured,
-                     .context = &entry);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = game_nest_measured, .context = &entry);
     entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
     if (entry.put == NULL)
     {

@@ -4,8 +4,6 @@
 #include "game_replace.h"
 #include "../../../includes/base/arith/arith.h"
 #include "../../../includes/base/system_calls/query_internal.h"
-#include "../../../includes/develop/editor/document.h"
-#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/graphics/compositor/compositor.h"
 #include "../../../includes/graphics/compositor/compositor_internal.h"
 #include "../../../includes/program/command_line/command_line_base.h"
@@ -23,6 +21,7 @@
 #include "../../../includes/window/image.h"
 #include "../../../includes/window/input_event.h"
 #include "../console.h"
+#include "../r2d_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
@@ -33,20 +32,12 @@
 int game_replace_sent(const GameReplaceCfg *args)
 {
     const GameReplace *const replace = args->replace;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = args->each,
-                     .context = args->context);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = args->each, .context = args->context);
     if (!replace->ready)
     {
         return 0;
     }
-    const ViewInput replaced = {.type = VIEW_REPLACE,
-                                .text = replace->put,
-                                .length = replace->length,
-                                .from = {replace->from_line, replace->from_column},
-                                .to = {replace->to_line, replace->to_column},
-                                .drag = args->drag};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &replaced,
-                      .err_msg = &err_msg) != 0;
+    return EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = args->key, .text = replace->put, .length = replace->length,
+                      .from = {replace->from_line, replace->from_column}, .to = {replace->to_line, replace->to_column},
+                      .drag = args->drag);
 }

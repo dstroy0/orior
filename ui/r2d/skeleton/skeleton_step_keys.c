@@ -794,8 +794,8 @@ int skeleton_step_key_shown(const SkeletonStepCfg *args)
 int skeleton_step_sheet_followed(const SkeletonStepCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    DocumentMarks marks;
-    if ((args->state->play->span.frames == 0u) || !document_marks(editor->key, &marks) ||
+    R2dTextMarks marks;
+    if ((args->state->play->span.frames == 0u) || !r2d_text_marks(editor->key, &marks) ||
         (marks.serial == args->state->dopesheet->serial))
     {
         return 0;

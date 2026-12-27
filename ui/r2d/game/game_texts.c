@@ -4,8 +4,6 @@
 #include "game_texts.h"
 #include "../../../includes/base/arith/arith.h"
 #include "../../../includes/base/system_calls/query_internal.h"
-#include "../../../includes/develop/editor/document.h"
-#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/graphics/compositor/compositor.h"
 #include "../../../includes/graphics/compositor/compositor_internal.h"
 #include "../../../includes/program/command_line/command_line_base.h"
@@ -23,6 +21,7 @@
 #include "../../../includes/window/image.h"
 #include "../../../includes/window/input_event.h"
 #include "../console.h"
+#include "../r2d_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
@@ -51,12 +50,12 @@ int game_texts_key(const GameTextsCfg *args)
 
 int game_texts_opened(const GameTextsCfg *args)
 {
-    DocumentMarks marks;
+    R2dTextMarks marks;
     if (!EMBED_CALL(game_texts_key, GameTextsCfg, .path = args->path, .root = args->root, .key_out = args->key_out))
     {
         return 0;
     }
-    if (document_marks(args->key_out, &marks))
+    if (r2d_text_marks(args->key_out, &marks))
     {
         return 1;
     }
@@ -78,9 +77,9 @@ int game_texts_opened(const GameTextsCfg *args)
 static unsigned long long texts_serial(const char *root, const char *path)
 {
     char key[GAME_TEXTS_KEY_BYTES];
-    DocumentMarks marks;
+    R2dTextMarks marks;
     return (EMBED_CALL(game_texts_key, GameTextsCfg, .path = path, .root = root, .key_out = key) &&
-            document_marks(key, &marks))
+            r2d_text_marks(key, &marks))
                ? marks.serial
                : 0ULL;
 }

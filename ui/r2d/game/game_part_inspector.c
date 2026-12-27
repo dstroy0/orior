@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_part_inspector.c: the Inspector of one instance and of a group
+#include "../r2d_text.h"
 #include "game_part.h"
 
 // the text of a value that differs between the selected instances
@@ -631,7 +632,7 @@ unsigned int game_inspector_group_entered(const GamePart *part, const GameInspec
     group_listed(part, args->game, args->kind);
     if (part->state->inspector_group->lines != 0u)
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = group_measured,
+        (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = group_measured,
                          .context = &(GamePartUse){part, (void *)&entry});
     }
     entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;

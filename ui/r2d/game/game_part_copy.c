@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_part_copy.c: the copies, the new instances, the texts and the kept state
+#include "../r2d_text.h"
 #include "game_part.h"
 
 // the bytes that part the folders of a path
@@ -66,8 +67,7 @@ int game_copy_put(const GamePart *part, const GameCopyCfg *args, const GameCopyB
     if (parent != REDDO2D_NONE)
     {
         // the line of a parent that gets a name goes into the same cell
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = game_copy_measured,
-                         .context = &entry);
+        (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = game_copy_measured, .context = &entry);
     }
     char *const cell = g_platform_guard->temporary_buf_alloc(names + entry.room, g_game_editor_owner);
     if (cell == NULL)
@@ -109,8 +109,7 @@ int game_copy_deleted(const GamePart *part, const GameCopyCfg *args)
         part->owns->copy_places[at] = goes ? REDDO2D_NONE : left;
         left += goes ? 0u : 1u;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = game_copy_deleted_built,
-                     .context = &entry);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = game_copy_deleted_built, .context = &entry);
     // lines that stand together leave no text between them, and the replace then needs no cell
     entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
     if ((entry.room != 0u) && (entry.put == NULL))
@@ -210,22 +209,14 @@ int game_create_written(const GamePart *part, const GameCreateCfg *args)
     }
     GameCreateEntry entry = {
         .args = args, .command = command, .near = game_create_near(args, command), .frames = game_frames_view(part)};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = game_create_read,
-                     .context = &entry);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = game_create_read, .context = &entry);
     int taken = entry.count != 0u;
     for (unsigned int at = 0u; (at < entry.count) && taken; at += 1u)
     {
         const GameCreateWrite *const write = &entry.writes[at];
-        const ViewInput replaced = {.type = VIEW_REPLACE,
-                                    .text = write->text,
-                                    .length = write->length,
-                                    .from = write->from,
-                                    .to = write->to,
-                                    .drag = (at == 0u) ? VIEW_DRAG_BEGUN : VIEW_DRAG_MOVED};
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-        taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &replaced,
-                           .err_msg = &err_msg) != 0;
+        taken =
+            EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = args->key, .text = write->text, .length = write->length,
+                       .from = write->from, .to = write->to, .drag = (at == 0u) ? VIEW_DRAG_BEGUN : VIEW_DRAG_MOVED);
     }
     if (taken && (entry.near != REDDO2D_NONE))
     {
@@ -248,8 +239,7 @@ static int game_create_parent_written(const GamePart *part, const GameCreatePare
     {
         return 0;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = game_parent_measured,
-                     .context = &entry);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = game_parent_measured, .context = &entry);
     entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
     if (entry.put == NULL)
     {
@@ -571,7 +561,7 @@ static int game_copy_block_read(const GamePart *part, const GameCopyBlockCfg *ar
                                                   .count = args->game->count.placements,
                                                   .tops_out = part->owns->block_tops});
     // Explicit cast gives the call of the block to the read of the text, which gives it back as it is
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = block_copied,
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = block_copied,
                      .context = &(GamePartUse){part, (void *)args});
     return block->count != 0u;
 }

@@ -7,19 +7,19 @@ int skeleton_work_line_written(const SkeletonWorkCfg *args)
 {
     // the text of the change is its line alone
     R2dSkeletonChangeLine write = {.values = args->values, .changed = args->changed_u32, .line = 0ULL};
-    (void)EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = args->key, .first = args->line_u64,
-                     .last = args->line_u64, .each = r2d_skeleton_change.stated, .context = &write);
+    (void)EMBED_CALL(r2d_text.spanned, R2dTextCfg, .key = args->key, .first = args->line_u64, .last = args->line_u64,
+                     .each = r2d_skeleton_change.stated, .context = &write);
     if (!write.differs)
     {
         return 0;
     }
-    const ViewInput replaced = {.type = VIEW_REPLACE,
-                                .text = write.put,
-                                .length = write.length,
-                                .from = {args->line_u64, 0ULL},
-                                .to = {args->line_u64, write.units},
-                                .drag = args->drag};
-    return skeleton_text_replaced(args->key, &replaced);
+    const R2dTextCfg replaced = {.key = args->key,
+                                 .text = write.put,
+                                 .length = write.length,
+                                 .from = {args->line_u64, 0ULL},
+                                 .to = {args->line_u64, write.units},
+                                 .drag = args->drag};
+    return skeleton_text_replaced(&replaced);
 }
 
 void skeleton_work_cursor_hold(const SkeletonWorkCfg *args)
@@ -144,8 +144,5 @@ unsigned int skeleton_work_tags_read(const SkeletonWorkCfg *args)
 void skeleton_work_cursor_placed(const SkeletonWorkCfg *args)
 {
     // the lines of a skeleton count from 1, and the lines of the view from 0
-    const ViewInput placed = {.type = VIEW_POSITION, .row = args->line_u64 - 1ULL, .column = 0ULL};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed, .err_msg = &err_msg);
+    (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = args->key, .from = {args->line_u64 - 1ULL, 0ULL});
 }

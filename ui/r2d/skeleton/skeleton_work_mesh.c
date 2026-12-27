@@ -332,18 +332,16 @@ int skeleton_work_vertices_replaced(const SkeletonWorkCfg *args)
     {
         return 0;
     }
-    const ViewInput replaced = {.type = VIEW_REPLACE,
-                                .text = write->put,
-                                .length = write->length,
-                                .from = {write->first, 0ULL},
-                                .to = {write->last, write->units},
-                                .drag = args->drag};
-    if (!skeleton_text_replaced(args->key, &replaced))
+    const R2dTextCfg replaced = {.key = args->key,
+                                 .text = write->put,
+                                 .length = write->length,
+                                 .from = {write->first, 0ULL},
+                                 .to = {write->last, write->units},
+                                 .drag = args->drag};
+    if (!skeleton_text_replaced(&replaced))
     {
         return 0;
     }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     const int linked = args->owns->vertex_drag->held && (args->owns->vertex_drag->linked != 0ULL);
     if (linked && (args->owns->vertex_drag->linked > write->first))
     {
@@ -355,9 +353,8 @@ int skeleton_work_vertices_replaced(const SkeletonWorkCfg *args)
         args->owns->vertex_drag->linked += ends - (write->last - write->first);
     }
     // the cursor stays on the statement of the attachment, and its row in the tree stays lit
-    const ViewInput placed = {
-        .type = VIEW_POSITION, .row = linked ? (args->owns->vertex_drag->linked - 1ULL) : write->first, .column = 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed, .err_msg = &err_msg);
+    (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = args->key,
+                     .from = {linked ? (args->owns->vertex_drag->linked - 1ULL) : write->first, 0ULL});
     return 1;
 }
 

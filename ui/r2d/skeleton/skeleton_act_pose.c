@@ -99,7 +99,7 @@ int skeleton_act_playback_released_called(const SkeletonActCfg *args)
         return 0;
     }
     Position cursor = {0ULL, 0ULL};
-    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->args->key, .cursor = &cursor);
+    (void)EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = args->args->key, .cursor = &cursor);
     R2dSkeletonChangeRate rate = {.fps = (double)args->owns->playback->fps};
     skeleton_text_used(&(SkeletonTextCfg){
         .key = args->args->key, .use = r2d_skeleton_change.rate, .context = &rate, .run = &rate.run});

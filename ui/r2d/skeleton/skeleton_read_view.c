@@ -49,14 +49,14 @@ unsigned int skeleton_read_run_put(const SkeletonReadCfg *args)
     int taken = 0;
     if (args->run->line != 0u)
     {
-        const ViewInput put = {.type = VIEW_REPLACE,
-                               .text = args->run->cell,
-                               .length = args->run->bytes,
-                               .from = args->run->ends[0],
-                               .to = args->run->ends[1],
-                               .drag = args->run->drag};
+        const R2dTextCfg put = {.key = args->key,
+                                .text = args->run->cell,
+                                .length = args->run->bytes,
+                                .from = args->run->ends[0],
+                                .to = args->run->ends[1],
+                                .drag = args->run->drag};
         taken = (args->run->pieces.count != 0ULL) ? skeleton_text_pieces_put(args->key, args->run)
-                                                  : skeleton_text_replaced(args->key, &put);
+                                                  : skeleton_text_replaced(&put);
     }
     EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = args->run);
     if (args->run->cell != NULL)
@@ -101,7 +101,7 @@ unsigned long long skeleton_read_cursor_line(const SkeletonReadCfg *args)
         return (*args->state->cursor_line);
     }
     Position cursor = {0ULL, 0ULL};
-    return EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->state->editor->key, .cursor = &cursor)
+    return EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = args->state->editor->key, .cursor = &cursor)
                ? (cursor.line + 1ULL)
                : 0ULL;
 }

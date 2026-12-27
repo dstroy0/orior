@@ -3,11 +3,11 @@
 // skeletonview_draw.c: the draw of the skeleton editor. The viewport comes first, then the mode switch over it, then
 // the toolbar, the Dopesheet or the Graph, and the tree. The draw reads the cursor of the text once, and lights the
 // bone and the row of its statement
+#include "../r2d_text.h"
 #include "skeletonview_internal.h"
 #include "skeletonview_slides.h"
 
 #include "../../../includes/base/arith/arith.h"
-#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/window/image.h"
 
 // the square of the length in the pose under which a bone has none, and the reach of the crosshair of such a bone
@@ -559,8 +559,7 @@ void skeletonview_drawn(const WorkCfg *args)
     // the lines of a skeleton count from 1, and the line of the cursor from 0
     Position cursor = {0ULL, 0ULL};
     const unsigned long long lit =
-        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = shown.key, .cursor = &cursor) ? (cursor.line + 1ULL)
-                                                                                                 : 0ULL;
+        EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = shown.key, .cursor = &cursor) ? (cursor.line + 1ULL) : 0ULL;
     EMBED_CALL(r2d_view_panels.draw, R2dViewPanelsCfg, .work = args, .laid = &laid.panels);
     r2d_consoleview_draw(args, &laid.panels);
     EMBED_CALL(skeletonview_tree_bar_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

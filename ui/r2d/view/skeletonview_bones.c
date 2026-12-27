@@ -21,6 +21,7 @@
 // With the Pose tool, a press in empty space ends the selection and begins a box, as Spine does. A box follows the
 // pointer, and at the release each bone whose origin lies in it becomes selected. With Ctrl, the box adds to the
 // selection
+#include "../r2d_text.h"
 #include "skeletonview_internal.h"
 #include "skeletonview_slides.h"
 
@@ -50,7 +51,7 @@ void skeletonview_line_picked(const SkeletonviewCtx *args)
 static unsigned long long bones_cursor_line(const R2dSkeletonEditorShown *shown)
 {
     Position cursor = {0ULL, 0ULL};
-    const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = shown->key, .cursor = &cursor);
+    const int placed = EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = shown->key, .cursor = &cursor);
     return placed ? (cursor.line + 1ULL) : 0ULL;
 }
 
@@ -324,7 +325,7 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
 void skeletonview_row_revealed(const SkeletonviewCtx *args)
 {
     Position cursor = {0ULL, 0ULL};
-    if (!EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor))
+    if (!EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = args->key, .cursor = &cursor))
     {
         return;
     }

@@ -12,8 +12,6 @@
 #ifndef R2D_GAME_EDITOR_H
 #define R2D_GAME_EDITOR_H
 #include "../../../includes/base/arith/arith.h"
-#include "../../../includes/develop/editor/document.h"
-#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/graphics/compositor/compositor.h"
 #include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/reddo/reddo2d/game.h"
@@ -23,6 +21,7 @@
 #include "../../../includes/reddo/reddo2d/world.h"
 #include "../../../includes/window/image.h"
 #include "../../../includes/window/input_event.h"
+#include "../r2d_text.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
 #include "game_lens.h"

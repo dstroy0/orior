@@ -6,8 +6,6 @@
 #define R2D_SKELETON_STATE_H
 #include "../../../includes/base/arith/arith.h"
 #include "../../../includes/codecs/blake3/blake3.h"
-#include "../../../includes/develop/editor/document.h"
-#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/program/command_line/command_line_base.h"
 #include "../../../includes/program/command_line/command_line_base_calls.h"
@@ -30,6 +28,7 @@
 #include "../../../includes/reddo/reddo2d/warning.h"
 #include "../../../includes/text/text.h"
 #include "../console.h"
+#include "../r2d_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "clz/clz.h"
 #include "memoria_operor/memoria_operor.h"

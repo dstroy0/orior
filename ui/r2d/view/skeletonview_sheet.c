@@ -7,11 +7,11 @@
 //
 // A line joins two keys of a row of a timeline, as its curve gives it. The line is straight for linear, dotted for
 // stepped, and bent for bezier
+#include "../r2d_text.h"
 #include "skeletonview_internal.h"
 #include "skeletonview_slides.h"
 
 #include "../../../includes/base/arith/arith.h"
-#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/input_event.h"
 
@@ -154,10 +154,7 @@ EMBED_INLINE unsigned int sheet_tool(const SkeletonviewCtx *args)
 // the cursor of the text of the view `key` put on the line `line`, from 1
 EMBED_INLINE void sheet_cursor_put(const SkeletonviewCtx *args)
 {
-    const ViewInput placed = {.type = VIEW_POSITION, .row = args->line - 1ULL, .column = 0ULL};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed, .err_msg = &err_msg);
+    (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = args->key, .from = {args->line - 1ULL, 0ULL});
 }
 
 // A press on the name of a row selects its item in the tree. The name of a timeline picks its tool too

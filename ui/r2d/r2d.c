@@ -16,8 +16,6 @@
 #include "../../includes/base/system_calls/query_calls.h"
 #include "../../includes/base/system_calls/system_calls.h"
 #include "../../includes/base/ticket_order/ticket_order.h"
-#include "../../includes/develop/editor/document.h"
-#include "../../includes/develop/editor/view.h"
 #include "../../includes/graphics/raster/raster.h"
 #include "../../includes/program/command_line/command_line_base.h"
 #include "../../includes/program/command_line/commands.h"
@@ -59,6 +57,7 @@
 #include "r2d_project.h"
 #include "r2d_settings.h"
 #include "r2d_started.h"
+#include "r2d_text.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
 #include "skeleton/skeleton_editor_pane.h"
@@ -1192,10 +1191,9 @@ static int r2d_chrome_pressed(const R2dCfg *args)
 // 0 with the reason said
 static int r2d_view_stepped(R2d *r2d, const char *name)
 {
-    const ViewInput keyed = {.type = EDITOR_VIEW_KEY, .name = name};
     char reason[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
-    if (!EMBED_CALL(view_input_table.input, ViewInputCfg, .key = r2d->view_key, .input = &keyed, .err_msg = &why))
+    if (!EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = r2d->view_key, .name = name, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
@@ -1247,7 +1245,7 @@ static int r2d_view_saved(R2d *r2d)
     r2d_backup_told(r2d, EMBED_CALL(r2d_backup.copied, R2dBackupCfg, .path = r2d->path));
     char reason[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
-    if (!EMBED_CALL(view_save_table.save, ViewSaveCfg, .key = r2d->view_key, .full = r2d->path, .err_msg = &why))
+    if (!EMBED_CALL(r2d_text.saved, R2dTextCfg, .key = r2d->view_key, .path = r2d->path, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;

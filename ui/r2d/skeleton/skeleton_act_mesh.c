@@ -129,10 +129,7 @@ int skeleton_act_mesh_changed(const SkeletonActCfg *args)
         skeleton_work_mesh_places_put(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     }
     // the cursor stays on the statement of the mesh, and the mesh stays the pick
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    const ViewInput placed = {.type = VIEW_POSITION, .row = (unsigned long long)line - 1ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = editor->key, .input = &placed, .err_msg = &err_msg);
+    (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = editor->key, .from = {(unsigned long long)line - 1ULL, 0ULL});
     if (args->drag == VIEW_DRAG_NONE)
     {
         // the rows after the mesh take their new lines before the next bake. A drag reads them at its release
@@ -271,10 +268,7 @@ int skeleton_act_paths_put(const SkeletonActCfg *args)
     {
         return 0;
     }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    const ViewInput placed = {.type = VIEW_POSITION, .row = (unsigned long long)line - 1ULL, .column = 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed, .err_msg = &err_msg);
+    (void)EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = args->key, .from = {(unsigned long long)line - 1ULL, 0ULL});
     return 1;
 }
 
@@ -763,8 +757,8 @@ void skeleton_act_vertices_shaped_called(const SkeletonActCfg *args)
 void skeleton_act_weights_table_read(const SkeletonActCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    DocumentMarks marks;
-    args->owns->weights->serial = document_marks(editor->key, &marks) ? marks.serial : 0ULL;
+    R2dTextMarks marks;
+    args->owns->weights->serial = r2d_text_marks(editor->key, &marks) ? marks.serial : 0ULL;
     args->owns->weights->shape = args->state->shape->shape;
     args->owns->weights->ready = 0;
     skeleton_work_weights_others_emptied(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
@@ -784,12 +778,12 @@ void skeleton_act_weights_table_read(const SkeletonActCfg *args)
 int skeleton_act_weights_followed(const SkeletonActCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    DocumentMarks marks;
+    R2dTextMarks marks;
     unsigned long long slots[R2D_SKELETON_SLOT_WORDS];
     skeleton_read_weights_slots_read(&(SkeletonReadCfg){.state = args->state, .slots = slots});
     const int same = EMBED_CALL(memor.cmp, MemoriaCfg, .src = slots, .other = args->owns->weights_others->picked,
                                 .bytes = sizeof(slots)) == 0;
-    if (!args->state->panes->pane[R2D_SKELETON_PANE_WEIGHTS].open || !document_marks(editor->key, &marks) ||
+    if (!args->state->panes->pane[R2D_SKELETON_PANE_WEIGHTS].open || !r2d_text_marks(editor->key, &marks) ||
         ((marks.serial == args->owns->weights->serial) && (args->state->shape->shape == args->owns->weights->shape) &&
          same))
     {

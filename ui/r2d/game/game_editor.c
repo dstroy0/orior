@@ -6,6 +6,7 @@
 // The shape copies the game of the preview (ui/cli/src/preview/preview_game.c): the refusal, the scale and the draw.
 // The read of the text copies the bake of r2d (ui/r2d/r2d.c): the serial of the text tells a change
 #include "game_editor.h"
+#include "../r2d_text.h"
 #include "game_part.h"
 
 static GameEditor s_editor = {.made_kind = R2D_GAME_EDITOR_NONE};
@@ -409,10 +410,10 @@ static int editor_moved(void)
 
 int r2d_game_editor_step(const R2dGameEditorCfg *args)
 {
-    DocumentMarks marks;
+    R2dTextMarks marks;
     const int open = (s_editor.key[0] != '\0') && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_editor.key,
                                                              .other = args->key, .cap = NAME_MAX_LEN);
-    if (!open || !document_marks(s_editor.key, &marks))
+    if (!open || !r2d_text_marks(s_editor.key, &marks))
     {
         return 0;
     }
@@ -430,8 +431,7 @@ int r2d_game_editor_step(const R2dGameEditorCfg *args)
     s_editor.serial = marks.serial;
     s_editor.read = 1u;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_editor.path, .src = args->path, .cap = PATH_MAX_LEN);
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_editor.key, .each = editor_text_read,
-                     .context = NULL);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_editor.key, .each = editor_text_read, .context = NULL);
     return (s_editor.retried == 0u) || (s_editor.cell_refused == 0u);
 }
 
@@ -1283,7 +1283,7 @@ static int game_texts_each(const char *path, void (*each)(const EachTextLengthCf
 {
     char key[GAME_TEXTS_KEY_BYTES];
     return EMBED_CALL(game_texts_key, GameTextsCfg, .path = path, .root = game_texts_root(&s_part), .key_out = key) &&
-           EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = each, .context = context);
+           EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = each, .context = context);
 }
 
 // the keys of the tools, in their order

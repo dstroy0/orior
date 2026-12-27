@@ -247,11 +247,10 @@ static int store_body_taken(const SkeletonMakeCfg *args, StoreBody *body, Platfo
         skeleton_text_used(&(SkeletonTextCfg){.key = key, .use = store_body_used, .context = body});
     }
     // the lines of a skeleton count from 1, and those of a document from 0
-    const int read =
-        (body->first != 0u) &&
-        ((body->first == body->end) || EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = key,
-                                                  .first = (unsigned long long)body->first - 1ULL,
-                                                  .last = (unsigned long long)body->end - 2ULL, .out = &text->line));
+    const int read = (body->first != 0u) &&
+                     ((body->first == body->end) ||
+                      EMBED_CALL(r2d_text.read, R2dTextCfg, .key = key, .first = (unsigned long long)body->first - 1ULL,
+                                 .last = (unsigned long long)body->end - 2ULL, .out = &text->line));
     if (read && (body->first != body->end))
     {
         mmgr_line_ch(&text->line, '\n');
@@ -317,17 +316,11 @@ int skeleton_make_graph_swapped(const SkeletonMakeCfg *args)
     if (taken)
     {
         skeleton_make_store_curves(args, curves);
-        const ViewInput replaced = {.type = VIEW_REPLACE,
-                                    .text = platform_text_bytes(&store->text),
-                                    .length = platform_text_size(&store->text),
-                                    .from = {(unsigned long long)body.first - 1ULL, 0ULL},
-                                    .to = {(unsigned long long)body.end - 1ULL, 0ULL},
-                                    .drag = VIEW_DRAG_NONE};
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-        taken = (replaced.text != NULL) &&
-                (EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->state->editor->key, .input = &replaced,
-                            .err_msg = &err_msg) != 0);
+        const char *const put = platform_text_bytes(&store->text);
+        taken = (put != NULL) && EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = args->state->editor->key, .text = put,
+                                            .length = platform_text_size(&store->text),
+                                            .from = {(unsigned long long)body.first - 1ULL, 0ULL},
+                                            .to = {(unsigned long long)body.end - 1ULL, 0ULL}, .drag = VIEW_DRAG_NONE);
         if (taken)
         {
             store->held = store_text_put(&store->text, &kept);

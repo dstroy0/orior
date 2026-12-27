@@ -553,10 +553,10 @@ int skeleton_call_values_followed(const SkeletonCallCfg *args)
     {
         return 0;
     }
-    DocumentMarks marks;
+    R2dTextMarks marks;
     Position cursor = {0ULL, 0ULL};
-    const int placed = document_marks(editor->key, &marks) &&
-                       EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = editor->key, .cursor = &cursor);
+    const int placed = r2d_text_marks(editor->key, &marks) &&
+                       EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = editor->key, .cursor = &cursor);
     const unsigned long long seen[VALUES_MARKS] = {placed ? marks.serial : 0ULL,
                                                    placed ? (cursor.line + 1ULL) : 0ULL,
                                                    editor->mode,

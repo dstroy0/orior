@@ -4,8 +4,6 @@
 #include "game_layer_rows.h"
 #include "../../../includes/base/arith/arith.h"
 #include "../../../includes/base/system_calls/query_internal.h"
-#include "../../../includes/develop/editor/document.h"
-#include "../../../includes/develop/editor/view.h"
 #include "../../../includes/graphics/compositor/compositor.h"
 #include "../../../includes/graphics/compositor/compositor_internal.h"
 #include "../../../includes/program/command_line/command_line_base.h"
@@ -23,6 +21,7 @@
 #include "../../../includes/window/image.h"
 #include "../../../includes/window/input_event.h"
 #include "../console.h"
+#include "../r2d_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
@@ -221,11 +220,8 @@ int game_layers_order_of(const char *field, unsigned int field_length, unsigned 
 // The replace of the view `key` with the `length` bytes at `text` from `from` to `to`. 1 where the view takes it
 int game_layers_replaced(const char *key, const char *text, unsigned long long length, Position from, Position to)
 {
-    const ViewInput replaced = {
-        .type = VIEW_REPLACE, .text = text, .length = length, .from = from, .to = to, .drag = VIEW_DRAG_NONE};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) != 0;
+    return EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = key, .text = text, .length = length, .from = from, .to = to,
+                      .drag = VIEW_DRAG_NONE);
 }
 
 unsigned int game_layers_sibling(const Reddo2dMapLayerPlace *places, const unsigned int *after, unsigned int layer,

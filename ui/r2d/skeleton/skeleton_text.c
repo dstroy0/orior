@@ -111,9 +111,9 @@ static int text_kept_read(const char *text, unsigned long long length)
 
 void skeleton_text_read(const SkeletonTextCfg *args)
 {
-    DocumentMarks marks;
+    R2dTextMarks marks;
     // a serial is a number that no text took before, and thus it names the text too
-    const int marked = document_marks(args->key, &marks);
+    const int marked = r2d_text_marks(args->key, &marks);
     const int kept = marked && (s_kept.serial == marks.serial);
     if (!marked || (!kept && (s_kept.uses != 0u)))
     {
@@ -178,8 +178,8 @@ static void text_setup_given(const EachTextLengthCfg *given)
 void skeleton_text_used(const SkeletonTextCfg *args)
 {
     SkeletonTextCfg use = *args;
-    DocumentMarks marks;
-    const int kept = document_marks(args->key, &marks) && (s_kept.serial == marks.serial) && s_kept.reads;
+    R2dTextMarks marks;
+    const int kept = r2d_text_marks(args->key, &marks) && (s_kept.serial == marks.serial) && s_kept.reads;
     if (use.run != NULL)
     {
         use.run->key = args->key;
@@ -199,11 +199,11 @@ void skeleton_text_used(const SkeletonTextCfg *args)
     if (tail != 0u)
     {
         // the lines of a skeleton count from 1, and those of a document from 0
-        (void)EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = args->key, .first = 0ULL,
+        (void)EMBED_CALL(r2d_text.spanned, R2dTextCfg, .key = args->key, .first = 0ULL,
                          .last = (unsigned long long)tail - 1ULL, .each = text_setup_given, .context = &use);
         return;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = text_given, .context = &use);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = args->key, .each = text_given, .context = &use);
 }
 
 void skeleton_text_use(const Reddo2dSkeleton *skeleton, void *context)
@@ -214,9 +214,9 @@ void skeleton_text_use(const Reddo2dSkeleton *skeleton, void *context)
 
 Reddo2dSkeleton *skeleton_text_kept(const char *key)
 {
-    DocumentMarks marks;
+    R2dTextMarks marks;
     const int kept =
-        document_marks(key, &marks) && (s_kept.serial == marks.serial) && s_kept.reads && (s_kept.uses == 0u);
+        r2d_text_marks(key, &marks) && (s_kept.serial == marks.serial) && s_kept.reads && (s_kept.uses == 0u);
     return kept ? &s_kept.skeleton : NULL;
 }
 
@@ -256,16 +256,14 @@ int skeleton_text_roomed(const char *key, const Reddo2dSkeletonCounts *more)
 
 void skeleton_text_followed(const char *key)
 {
-    DocumentMarks marks;
-    s_kept.serial = document_marks(key, &marks) ? marks.serial : 0ULL;
+    R2dTextMarks marks;
+    s_kept.serial = r2d_text_marks(key, &marks) ? marks.serial : 0ULL;
 }
 
-int skeleton_text_replaced(const char *key, const ViewInput *input)
+int skeleton_text_replaced(const R2dTextCfg *input)
 {
-    Reddo2dSkeleton *const kept = skeleton_text_kept(key);
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    if (EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg) == 0)
+    Reddo2dSkeleton *const kept = skeleton_text_kept(input->key);
+    if (!r2d_text.replaced(input))
     {
         return 0;
     }
@@ -282,7 +280,7 @@ int skeleton_text_replaced(const char *key, const ViewInput *input)
                     .text = input->text, .length = (unsigned int)input->length,
                     .owner = g_skeleton_owner) == REDDO2D_READ))
     {
-        skeleton_text_followed(key);
+        skeleton_text_followed(input->key);
     }
     return 1;
 }
@@ -294,20 +292,14 @@ static int text_pieces_written(const char *key, const R2dSkeletonRun *run, const
 {
     // a run that goes on from a step of undo before it stays in that step
     const unsigned int begins = (run->drag == VIEW_DRAG_NONE) ? VIEW_DRAG_BEGUN : run->drag;
-    char why[ERR_MSG_MAX_LEN];
     int taken = 1;
     for (unsigned int left = count; taken && (left > 0u); left -= 1u)
     {
         const Reddo2dSkeletonPiece *const piece = &pieces[left - 1u];
         const unsigned long long first = (unsigned long long)piece->line - 1ULL;
-        const ViewInput put = {.type = VIEW_REPLACE,
-                               .text = run->cell + piece->from,
-                               .length = piece->bytes,
-                               .from = {first, 0ULL},
-                               .to = {first + piece->out, 0ULL},
-                               .drag = (left == count) ? begins : VIEW_DRAG_MOVED};
-        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-        taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &put, .err_msg = &err_msg) != 0;
+        taken = EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = key, .text = run->cell + piece->from,
+                           .length = piece->bytes, .from = {first, 0ULL}, .to = {first + piece->out, 0ULL},
+                           .drag = (left == count) ? begins : VIEW_DRAG_MOVED);
     }
     return taken;
 }
@@ -396,7 +388,7 @@ int skeleton_text_pieces_used(const SkeletonTextCfg *args)
 int skeleton_text_lines(const Reddo2dSkeletonLinesCfg *args)
 {
     // the lines of a skeleton count from 1, and those of a document from 0
-    return EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = (const char *)args->context,
+    return EMBED_CALL(r2d_text.read, R2dTextCfg, .key = (const char *)args->context,
                       .first = (unsigned long long)args->first - 1ULL, .last = (unsigned long long)args->last - 1ULL,
                       .out = args->out);
 }
