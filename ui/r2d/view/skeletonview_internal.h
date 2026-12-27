@@ -66,6 +66,11 @@ static const char *const r2d_skeletonview_icons[R2D_SKELETONVIEW_CONTROLS] = {"f
 static const char r2d_skeletonview_auto[] = "Auto Key";
 // the word of the Pose tool, as Spine names it
 static const char r2d_skeletonview_pose[] = "Pose";
+// the icons of the tools in the main toolbar: Rotate, Translate, Scale and Shear, then Pose, Create and Weights
+static const char *const r2d_skeletonview_tool_icons[R2D_SKELETONVIEW_TOOLS] = {"rotate", "move", "scale", "shear"};
+#define R2D_SKELETONVIEW_POSE_ICON "bone_ik"
+#define R2D_SKELETONVIEW_CREATE_ICON "plus"
+#define R2D_SKELETONVIEW_WEIGHTS_ICON "colors"
 // the word of the Create tool, as Spine names it
 static const char r2d_skeletonview_create[] = "Create";
 // the words of Compensation, as Spine names them, in the order of the bits of REDDO2D_COMPENSATE_*
@@ -128,6 +133,8 @@ static const char *const r2d_skeletonview_loop_words[R2D_SKELETONVIEW_LOOP_WORDS
 typedef struct
 {
     Rect bar;
+    // 1 where the tools of the toolbar show their text labels beside their icons
+    int labels;
     Rect words[R2D_SKELETONVIEW_WORDS];
     Rect viewport;
     Rect box;

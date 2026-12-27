@@ -181,7 +181,7 @@ EMBED_INLINE int preferences_right_set(const WindowPreferencesViewCfg *args)
 
 // The choice row `at` moved `by` among the choices that its note holds, round past an end where `round` is on. A row of
 // a right puts its answer into the plugin's store, and its value stays where the store refuses it. The window saves any
-// other choice in orior's folder
+// other choice in orior's folder, and the program takes it
 EMBED_INLINE void preferences_choice_step(const WindowPreferencesViewCfg *args)
 {
     WindowPreferenceRow *const row = &args->view->values.row[args->change->at];
@@ -232,6 +232,8 @@ EMBED_INLINE void preferences_choice_step(const WindowPreferencesViewCfg *args)
             .src = row->key, .other = WINDOW_PREFERENCES_RIGHTS_KEY, .cap = WINDOW_PREFERENCES_TEXT}))
     {
         EMBED_CALL(window_preferences_view_setting_save, WindowPreferencesViewCfg, .key = row->key,
+                   .value = row->value);
+        EMBED_CALL(args->view->program->applied, WindowPreferencesViewCfg, .view = args->view, .key = row->key,
                    .value = row->value);
     }
 }

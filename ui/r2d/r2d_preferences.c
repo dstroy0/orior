@@ -123,6 +123,12 @@ static int r2d_number_applied(const char *key, const char *value)
     {
         return 0;
     }
+    unsigned int word = 0u;
+    if (r2d_spine_choice(at, value, &word))
+    {
+        EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = at, .value = word);
+        return 1;
+    }
     const unsigned long long size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = 8ULL);
     unsigned long long end = 0ULL;
     const unsigned long long number =

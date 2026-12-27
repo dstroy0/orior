@@ -17,6 +17,71 @@
 
 #include "../../../includes/window/input_event.h"
 
+// the width of a tool of the toolbar: the square of its icon, with its text label after it where the toolbar shows them
+EMBED_INLINE int skeletonview_tool_width(const SkeletonviewCtx *args)
+{
+    return args->pixels + (args->laid->labels ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = args->work,
+                                                           .text = args->text)
+                                              : 0);
+}
+
+// The main toolbar measured with its text labels as `labels` of the layout has them. Each part takes its width at the
+// place 0, `pixels` high. The answer is the width of a number field, and 0 where the bar has no place for them
+EMBED_INLINE int skeletonview_toolbar_measured(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    SkeletonviewLaid *const laid = args->laid_out;
+    const int high = args->pixels;
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
+    const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
+    const int animate = args->shown->mode == R2D_SKELETON_EDITOR_ANIMATE;
+    const int button = animate ? high : 0;
+    laid->posing = (Rect){0, 0,
+                          EMBED_CALL(skeletonview_tool_width, SkeletonviewCtx, .work = work, .laid = laid,
+                                     .pixels = high, .text = r2d_skeletonview_pose),
+                          high};
+    laid->creating = (Rect){0, 0,
+                            EMBED_CALL(skeletonview_tool_width, SkeletonviewCtx, .work = work, .laid = laid,
+                                       .pixels = high, .text = r2d_skeletonview_create),
+                            high};
+    laid->weighing = (Rect){0, 0,
+                            EMBED_CALL(skeletonview_tool_width, SkeletonviewCtx, .work = work, .laid = laid,
+                                       .pixels = high, .text = R2D_SKELETONVIEW_WEIGHTS_WORD),
+                            high};
+    laid->automatic = (Rect){
+        0, 0,
+        animate ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_auto) : 0,
+        animate ? high : 0};
+    const int column = (laid->creating.width > laid->posing.width) ? laid->creating.width : laid->posing.width;
+    // the parts take their widths first, and the number fields then share the rest of the toolbar
+    int used = (7 * pad) + column + (2 * gap) + laid->weighing.width + laid->automatic.width;
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_WORDS; at += 1u)
+    {
+        const int tool = at < R2D_SKELETONVIEW_TOOLS;
+        const int width = tool ? EMBED_CALL(skeletonview_tool_width, SkeletonviewCtx, .work = work, .laid = laid,
+                                            .pixels = high, .text = r2d_skeletonview_words[at])
+                               : EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                            .text = r2d_skeletonview_words[at]);
+        laid->words[at] = (Rect){0, 0, width, high};
+        used += width + gap + (tool ? button : 0);
+    }
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_TOOLS; at += 1u)
+    {
+        laid->keying[at] = (Rect){0, 0, button, button};
+    }
+    return EMBED_CALL(skeletonview_values_width, SkeletonviewCtx, .work = work, .laid = laid,
+                      .pixels = laid->bar.width - used);
+}
+
+// the main toolbar moved right by its share of the room after it, as Toolbar position asks: none, half or all
+EMBED_INLINE int skeletonview_toolbar_shift(const SkeletonviewCtx *args)
+{
+    // the setting is 2 at most
+    const int share = (int)EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_TOOLBAR);
+    const int room = args->laid->bar.x + args->laid->bar.width - args->x;
+    return (room > 0) ? ((room * share) / 2) : 0;
+}
+
 void skeletonview_rows_laid(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -26,59 +91,66 @@ void skeletonview_rows_laid(const SkeletonviewCtx *args)
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
     const int high = bar - (2 * gap);
     const int animate = args->shown->mode == R2D_SKELETON_EDITOR_ANIMATE;
-    const int button = animate ? high : 0;
+    const unsigned int labels = EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_LABELS);
+    laid->labels = labels != R2D_SKELETON_LABELS_HIDDEN;
+    int field = EMBED_CALL(skeletonview_toolbar_measured, SkeletonviewCtx, .work = work, .shown = args->shown,
+                           .laid_out = laid, .pixels = high);
+    if ((field == 0) && (labels == R2D_SKELETON_LABELS_AUTOMATIC))
+    {
+        // the toolbar does not fit with its text labels
+        laid->labels = 0;
+        field = EMBED_CALL(skeletonview_toolbar_measured, SkeletonviewCtx, .work = work, .shown = args->shown,
+                           .laid_out = laid, .pixels = high);
+    }
+    const int top = laid->bar.y + gap;
     int x = laid->bar.x + pad;
-    // the Pose tool stands first, apart from the tools by a word's padding more, as in the toolbar of Spine
-    const int posing =
-        EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_pose);
-    laid->posing = (Rect){x, laid->bar.y + gap, posing, high};
-    // Create stands under it in setup mode, and the column keeps its width in animate mode
-    const int creating =
-        EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_create);
-    laid->creating = (Rect){x, laid->bar.y + high + (2 * gap), animate ? 0 : creating, animate ? 0 : high};
-    x += ((creating > posing) ? creating : posing) + gap;
-    const int weighing =
-        EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = R2D_SKELETONVIEW_WEIGHTS_WORD);
-    laid->weighing = (Rect){x, laid->bar.y + gap, weighing, high};
-    x += weighing + gap + (2 * pad);
-    const int automatic =
-        animate ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_auto) : 0;
-    // the words take their widths first, and the number fields then share the rest of the toolbar
-    int used = (x - laid->bar.x) + (4 * pad) + automatic;
+    // The Pose tool stands first, apart from the tools by a word's padding more, as in the toolbar of Spine. Create
+    // stands under it in setup mode, and the column keeps its width in animate mode
+    const int column = (laid->creating.width > laid->posing.width) ? laid->creating.width : laid->posing.width;
+    laid->posing.x = x;
+    laid->creating = (Rect){x, top + high + gap, animate ? 0 : laid->creating.width, animate ? 0 : high};
+    x += column + gap;
+    laid->weighing.x = x;
+    x += laid->weighing.width + gap + (2 * pad);
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_WORDS; at += 1u)
     {
-        const int width =
-            EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_words[at]);
-        laid->words[at] = (Rect){0, 0, width, high};
-        used += width + gap + ((at < R2D_SKELETONVIEW_TOOLS) ? button : 0);
-    }
-    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_TOOLS; at += 1u)
-    {
-        laid->keying[at] = (Rect){0, 0, button, button};
-    }
-    const int field = EMBED_CALL(skeletonview_values_width, SkeletonviewCtx, .work = work, .laid = laid,
-                                 .pixels = laid->bar.width - used);
-    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_WORDS; at += 1u)
-    {
-        const int width = laid->words[at].width;
         const int from = x;
-        laid->words[at] = (Rect){x, laid->bar.y + gap, width, high};
-        x += width;
         const int tool = at < R2D_SKELETONVIEW_TOOLS;
+        laid->words[at].x = x;
+        x += laid->words[at].width;
         if (tool)
         {
-            laid->keying[at] = (Rect){x, laid->bar.y + gap, button, button};
-            const int column =
+            laid->keying[at].x = x;
+            const int fields =
                 EMBED_CALL(skeletonview_values_column, SkeletonviewCtx, .work = work, .at = at, .pixels = field);
-            x += button;
-            x = (x > (from + column)) ? x : (from + column);
+            x += laid->keying[at].width;
+            x = (x > (from + fields)) ? x : (from + fields);
         }
         // the axes stand apart from the tools by a word's padding more
         x += gap + ((at + 1u == R2D_SKELETONVIEW_TOOLS) ? (2 * pad) : 0);
     }
+    laid->automatic.x = x + (2 * pad);
+    const int shift = EMBED_CALL(skeletonview_toolbar_shift, SkeletonviewCtx, .laid = laid,
+                                 .x = laid->automatic.x + laid->automatic.width + pad);
+    Rect *const parts[3] = {&laid->posing, &laid->weighing, &laid->automatic};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        parts[at]->x += shift;
+        parts[at]->y = top;
+    }
+    laid->creating.x += shift;
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_WORDS; at += 1u)
+    {
+        laid->words[at].x += shift;
+        laid->words[at].y = top;
+    }
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_TOOLS; at += 1u)
+    {
+        laid->keying[at].x += shift;
+        laid->keying[at].y = top;
+    }
     EMBED_CALL(skeletonview_values_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid,
                .pixels = field);
-    laid->automatic = (Rect){x + (2 * pad), laid->bar.y + gap, automatic, animate ? high : 0};
     // Compensation stands under the axes
     const Rect axes = laid->words[R2D_SKELETONVIEW_TOOLS];
     int under = axes.x;

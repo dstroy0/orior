@@ -158,6 +158,51 @@ static void drag_checked(Work *work, const WindowFrame *frame, const char *key, 
     cli_check(view_holds(key, "bone root length 4\n"), "one undo takes back the whole drag");
 }
 
+// the toolbar with the setting `at` at `value`, laid in a Scene `width` wide
+static SkeletonviewLaid toolbar_laid(const Work *work, const WindowFrame *frame, unsigned int at, unsigned int value,
+                                     int width)
+{
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = at, .value = value);
+    view_looked(work, frame);
+    SkeletonviewLaid laid = s_looked_laid;
+    laid.bar.width = width;
+    EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = &s_looked, .shown = &s_looked_shown, .laid_out = &laid);
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = at, .value = 0u);
+    return laid;
+}
+
+// Toolbar position moves each part of the toolbar by one distance, half the room for the center and all of it for the
+// right. Toolbar text labels hides the labels, and Automatic hides them where the toolbar does not fit with them
+static void toolbar_settings_checked(const Work *work, const WindowFrame *frame)
+{
+    const int wide = 3000;
+    const int narrow = 200;
+    const SkeletonviewLaid left = toolbar_laid(work, frame, R2D_SKELETON_SIZE_TOOLBAR, 0u, wide);
+    const SkeletonviewLaid center = toolbar_laid(work, frame, R2D_SKELETON_SIZE_TOOLBAR, 1u, wide);
+    const SkeletonviewLaid right = toolbar_laid(work, frame, R2D_SKELETON_SIZE_TOOLBAR, 2u, wide);
+    const int whole = right.posing.x - left.posing.x;
+    const int half = center.posing.x - left.posing.x;
+    const Rect last = right.automatic;
+    cli_check((whole > 0) && (half == (whole / 2)) &&
+                  ((last.x + last.width + R2D_SKELETONVIEW_PAD) == (right.bar.x + right.bar.width)),
+              "the toolbar stands at the left, in the center or at the right of its row");
+    cli_check(((right.words[R2D_SKELETONVIEW_TOOLS].x - left.words[R2D_SKELETONVIEW_TOOLS].x) == whole) &&
+                  ((right.values[1].x - left.values[1].x) == whole) &&
+                  ((right.weighing.x - left.weighing.x) == whole) &&
+                  ((right.compensating[0].x - left.compensating[0].x) == whole),
+              "the tools, the number fields, the axes and Compensation move as one");
+    const SkeletonviewLaid hidden =
+        toolbar_laid(work, frame, R2D_SKELETON_SIZE_LABELS, R2D_SKELETON_LABELS_HIDDEN, wide);
+    const SkeletonviewLaid shown =
+        toolbar_laid(work, frame, R2D_SKELETON_SIZE_LABELS, R2D_SKELETON_LABELS_SHOWN, narrow);
+    const SkeletonviewLaid tight =
+        toolbar_laid(work, frame, R2D_SKELETON_SIZE_LABELS, R2D_SKELETON_LABELS_AUTOMATIC, narrow);
+    cli_check(left.labels && !hidden.labels && (hidden.posing.width == hidden.posing.height) &&
+                  (hidden.words[0].width == hidden.words[0].height) && (left.words[0].width > hidden.words[0].width),
+              "with its label hidden, a tool is the square of its icon");
+    cli_check(shown.labels && !tight.labels, "Automatic hides the labels where the toolbar does not fit with them");
+}
+
 // The main toolbar: Pose first, a pad in from the left of the view, as Spine puts it. Then Rotate and Local lit, then
 // a press on Translate and one on World
 static void toolbar_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
@@ -2540,6 +2585,7 @@ int program_main(int word_count, char **words)
     text_cursor_put(key, off_bone);
 
     toolbar_checked(&raster, &work, &frame, palette);
+    toolbar_settings_checked(&work, &frame);
     tree_checked(&raster, &work, &frame, palette, key);
 
     cli_check(EMBED_CALL(window_work.hit, WorkCfg, .work_read = &work, .frame = &frame, .x = bone_x, .y = bone_y + 2) ==

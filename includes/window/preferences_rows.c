@@ -371,6 +371,7 @@ EMBED_INLINE void preferences_row_add(const WindowPreferencesViewCfg *args)
         return;
     }
     const char *const takes = (args->item->args != NULL) ? args->item->args : "";
+    const unsigned long long taken = cellul.len(&(CatenaFinitaCfg){.src = takes, .cap = WINDOW_PREFERENCES_TEXT * 2u});
     char saved_text[WINDOW_PREFERENCES_TEXT];
     const char *const saved = state_entry_value(
         &(StateEntryCfg){.entries = args->entries, .key = row->key, .out = saved_text, .capacity = sizeof(saved_text)});
@@ -410,6 +411,22 @@ EMBED_INLINE void preferences_row_add(const WindowPreferencesViewCfg *args)
                            : first;
         VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
         mmgr_line_put(&value, on ? "on" : "off");
+        (void)mmgr_line_finish(&value);
+    }
+    else if ((takes[0] == '[') && (cellul.chr(&(CatenaFinitaCfg){.src = takes, .cap = taken, .byte = '|'}) != NULL))
+    {
+        // the words between the brackets are the choices, and the first one stands where nothing sets the row
+        row->type = WINDOW_PREFERENCE_TYPE_CHOICE;
+        const unsigned long long inside =
+            cellul.span_not(&(CatenaFinitaCfg){.src = takes + 1, .cap = taken - 1ULL, .other = "]"});
+        VerbaLinea choices = {row->note, sizeof(row->note), 0ULL};
+        mmgr_line_put_n(&choices, takes + 1, inside);
+        (void)mmgr_line_finish(&choices);
+        VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+        mmgr_line_put_n(&value, (saved != NULL) ? saved : row->note,
+                        (saved != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = WINDOW_PREFERENCES_TEXT})
+                                        : cellul.span_not(&(CatenaFinitaCfg){
+                                              .src = row->note, .cap = WINDOW_PREFERENCES_TEXT, .other = "|"}));
         (void)mmgr_line_finish(&value);
     }
     else

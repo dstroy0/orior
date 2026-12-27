@@ -122,8 +122,30 @@ unsigned int r2d_spine_setting(const char *key)
 
 // The keys of the settings that are numbers in orior's folder, in the order of R2D_SKELETON_SIZE_*
 static const char *const s_number_keys[R2D_SKELETON_SIZES] = {
-    "spine.row-height", "spine.tree-indentation", "spine.bone-scale",           "spine.background-size",
-    "spine.smoothing",  "spine.automatic-backup", "spine.default-timeline-fps", "spine.editor-frame-rate"};
+    "spine.row-height",       "spine.tree-indentation",   "spine.bone-scale",           "spine.background-size",
+    "spine.smoothing",        "spine.automatic-backup",   "spine.default-timeline-fps", "spine.editor-frame-rate",
+    "spine.toolbar-position", "spine.toolbar-text-labels"};
+
+// The words of a setting that is a choice, in the order of its numbers. A setting that is a number has none
+#define NUMBER_WORDS 3u
+static const char *const s_number_words[R2D_SKELETON_SIZES][NUMBER_WORDS] = {
+    [R2D_SKELETON_SIZE_TOOLBAR] = {"left", "center", "right"},
+    [R2D_SKELETON_SIZE_LABELS] = {"automatic", "shown", "hidden"},
+};
+
+int r2d_spine_choice(unsigned int at, const char *value, unsigned int *number)
+{
+    unsigned int word = 0u;
+    while (
+        (word < NUMBER_WORDS) && (s_number_words[at][word] != NULL) &&
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = value, .other = s_number_words[at][word], .cap = LABEL_MAX_LEN))
+    {
+        word += 1u;
+    }
+    const int found = (word < NUMBER_WORDS) && (s_number_words[at][word] != NULL);
+    *number = found ? word : *number;
+    return found;
+}
 
 unsigned int r2d_spine_number(const char *key)
 {

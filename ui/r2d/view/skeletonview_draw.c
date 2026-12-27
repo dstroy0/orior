@@ -26,6 +26,28 @@ EMBED_INLINE void skeletonview_orange_draw(const SkeletonviewCtx *args)
                .color = work->palette->well);
 }
 
+// A tool of the toolbar in `rect`: its icon `key`, with its text label `text` after it where the toolbar shows them. It
+// stands on the ground of the selection where it is `lit`
+EMBED_INLINE void skeletonview_tool_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const Rect rect = args->rect;
+    if (!args->laid->labels)
+    {
+        EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = rect, .text = args->key,
+                   .lit = args->lit);
+        return;
+    }
+    // the label keeps its pads, and the icon stands in the square before it
+    const Rect word = {rect.x + rect.height, rect.y, rect.width - rect.height, rect.height};
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = rect, .text = "", .lit = args->lit);
+    EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work,
+               .rect = (Rect){rect.x, rect.y, (rect.width != 0) ? rect.height : 0, rect.height}, .text = args->key,
+               .lit = args->lit);
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = word, .text = args->text,
+               .lit = args->lit);
+}
+
 // The toolbar drawn: its ground and the line over it, then each word. The picked tool and axes stand on the ground of
 // the selection. In animate mode a key button follows each tool, and Auto Key stands on the ground of the selection
 // where it is on
@@ -38,13 +60,14 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                .rect = (Rect){laid->bar.x, laid->bar.y, laid->bar.width, 1}, .color = palette->line);
     // a pick is 1 or 0
-    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->posing,
-               .text = r2d_skeletonview_pose, .lit = (unsigned long long)(args->shown->tool == R2D_SKELETON_TOOL_POSE));
-    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->creating,
-               .text = r2d_skeletonview_create,
+    EMBED_CALL(skeletonview_tool_draw, SkeletonviewCtx, .work = work, .laid = laid, .rect = laid->posing,
+               .key = R2D_SKELETONVIEW_POSE_ICON, .text = r2d_skeletonview_pose,
+               .lit = (unsigned long long)(args->shown->tool == R2D_SKELETON_TOOL_POSE));
+    EMBED_CALL(skeletonview_tool_draw, SkeletonviewCtx, .work = work, .laid = laid, .rect = laid->creating,
+               .key = R2D_SKELETONVIEW_CREATE_ICON, .text = r2d_skeletonview_create,
                .lit = (unsigned long long)(args->shown->tool == R2D_SKELETON_TOOL_CREATE));
-    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->weighing,
-               .text = R2D_SKELETONVIEW_WEIGHTS_WORD,
+    EMBED_CALL(skeletonview_tool_draw, SkeletonviewCtx, .work = work, .laid = laid, .rect = laid->weighing,
+               .key = R2D_SKELETONVIEW_WEIGHTS_ICON, .text = R2D_SKELETONVIEW_WEIGHTS_WORD,
                .lit = (unsigned long long)(args->shown->tool == R2D_SKELETON_TOOL_WEIGHTS));
     // While a field of Rotate is open in World, World reminds of it. A field of Scale in World works on the scale of
     // the bone, and Local reminds of that
@@ -65,6 +88,13 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
             continue;
         }
         // a pick is 1 or 0
+        if (at < R2D_SKELETONVIEW_TOOLS)
+        {
+            EMBED_CALL(skeletonview_tool_draw, SkeletonviewCtx, .work = work, .laid = laid, .rect = laid->words[at],
+                       .key = r2d_skeletonview_tool_icons[at], .text = r2d_skeletonview_words[at],
+                       .lit = (unsigned long long)picked);
+            continue;
+        }
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->words[at],
                    .text = r2d_skeletonview_words[at], .lit = (unsigned long long)picked);
     }

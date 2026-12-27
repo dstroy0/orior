@@ -70,6 +70,8 @@ unsigned int r2d_spine_setting(const char *key);
 
 // the setting that is a number whose key is `key`, R2D_SKELETON_SIZE_*, and R2D_SKELETON_SIZES where none is
 unsigned int r2d_spine_number(const char *key);
+// 1 where the setting `at` is a choice that has the word `value`, with its number in `number`
+int r2d_spine_choice(unsigned int at, const char *value, unsigned int *number);
 
 // the color of the background whose key is `key`, R2D_SKELETON_GROUND_*, and R2D_SKELETON_GROUNDS where none is
 unsigned int r2d_spine_ground(const char *key);

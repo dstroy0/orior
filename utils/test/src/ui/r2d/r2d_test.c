@@ -960,6 +960,25 @@ static void r2d_preferences_checked(R2d *r2d)
               "a second read of the folder gives Row height back");
     EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_ROW, .value = 22u);
     EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_INDENT, .value = 12u);
+    const int left =
+        r2d_row_at(r2d, "spine.toolbar-position", "left") && r2d_row_at(r2d, "spine.toolbar-text-labels", "automatic");
+    const WindowPreferenceChange center = {
+        .type = WINDOW_PREFERENCE_STEPPED, .at = r2d_row_of(r2d, "spine.toolbar-position"), .by = 1, .round = 1};
+    EMBED_CALL(window_preferences_view_change, WindowPreferencesViewCfg, .view = view, .change = &center);
+    const WindowPreferenceChange hidden = {
+        .type = WINDOW_PREFERENCE_STEPPED, .at = r2d_row_of(r2d, "spine.toolbar-text-labels"), .by = -1, .round = 1};
+    EMBED_CALL(window_preferences_view_change, WindowPreferencesViewCfg, .view = view, .change = &hidden);
+    cli_check(left && r2d_row_at(r2d, "spine.toolbar-position", "center") &&
+                  r2d_row_at(r2d, "spine.toolbar-text-labels", "hidden") &&
+                  (r2d_number_now(R2D_SKELETON_SIZE_TOOLBAR) == 1u) &&
+                  (r2d_number_now(R2D_SKELETON_SIZE_LABELS) == R2D_SKELETON_LABELS_HIDDEN),
+              "a step of a choice takes its next word, and round from the first word to the last");
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_TOOLBAR, .value = 0u);
+    EMBED_CALL(r2d_preferences_read, R2dCfg, .r2d = r2d);
+    cli_check((r2d_number_now(R2D_SKELETON_SIZE_TOOLBAR) == 1u) && r2d_row_at(r2d, "spine.toolbar-position", "center"),
+              "a second read of the folder gives the choice back");
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_TOOLBAR, .value = 0u);
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_LABELS, .value = 0u);
     const int scale = r2d->frame.scale;
     EMBED_CALL(window_preferences_view.zoom_stepped, WindowPreferencesViewCfg, .view = view, .by = 1);
     const int zoomed = r2d->frame.scale;

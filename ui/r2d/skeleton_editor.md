@@ -959,6 +959,9 @@ grid on, the viewport shows the pixels of the skeleton as they are, as pixel art
 Editor frame rate is the frames a second that r2d draws at most, 0 to 240. At 0, r2d draws at each refresh of the
 display. With Show FPS on, the title bar shows the frames a second in a play. It is off at the start.
 
+Toolbar position puts the main toolbar at the left, in the center or at the right of its row. Toolbar text labels shows
+the names of its tools beside their icons, or hides them. Automatic hides them where the toolbar does not fit.
+
 Smoothing goes from 0 to 11, and it is the Smoothing of an export. At 0, a larger image shows its nearest pixels. With
 Anisotropic filtering, a smaller image takes the mean of the pixels that each pixel covers. With Keep edges, a pixel
 that is not whole has no smoothing.

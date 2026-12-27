@@ -13,7 +13,10 @@
 // The fourth is the size of the checkers of the viewport. The fifth is Smoothing, a step of raster_smooth.h. The sixth
 // is Automatic backup, the minutes between two backups (r2d_backup.h), 0 for off. The seventh is Default timeline FPS,
 // the frames a second of a new skeleton. The eighth is Editor frame rate, the frames a second that r2d draws at most,
-// 0 for each refresh of the display. Then their count
+// 0 for each refresh of the display.
+//
+// The last two are choices. Toolbar position is the place of the main toolbar in its row, left, center or right.
+// Toolbar text labels are automatic, shown or hidden. Then the count of the settings
 #define R2D_SKELETON_SIZE_ROW 0u
 #define R2D_SKELETON_SIZE_INDENT 1u
 #define R2D_SKELETON_SIZE_BONE 2u
@@ -22,7 +25,14 @@
 #define R2D_SKELETON_SIZE_BACKUP 5u
 #define R2D_SKELETON_SIZE_FPS 6u
 #define R2D_SKELETON_SIZE_RATE 7u
-#define R2D_SKELETON_SIZES 8u
+#define R2D_SKELETON_SIZE_TOOLBAR 8u
+#define R2D_SKELETON_SIZE_LABELS 9u
+#define R2D_SKELETON_SIZES 10u
+
+// the words of the text labels of the main toolbar: hidden where the toolbar does not fit with them, shown, or hidden
+#define R2D_SKELETON_LABELS_AUTOMATIC 0u
+#define R2D_SKELETON_LABELS_SHOWN 1u
+#define R2D_SKELETON_LABELS_HIDDEN 2u
 
 // the least and the greatest value of a setting, and the value that it starts with
 typedef struct
