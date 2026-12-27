@@ -1109,8 +1109,16 @@ or a game. Each project opens in a window of its own, and a file outside the tre
 `Recent` lists the last ten projects that opened, the newest first (`r2d_recent.c`). A press on one opens it.
 
 `Save As`, or Ctrl+Shift+S, writes the text with its changes to another file. That file opens, and the window of the old
-one closes. The old file stays as its last save left it. At the command line, `imp r2d new-project <file>` and the two
-others take the path, and they do not write over a file.
+one closes. The old file stays as its last save left it.
+
+`Package Project` writes the skeleton into a ZIP file, with its unsaved changes, its images and its sounds
+(`r2d_package.c`). The files are those that the nodes Images and Audio show. The view stays as it is.
+
+The top of the ZIP file is the folder that holds all of them. Thus `images ../art` finds its images in the unpacked
+files too. Images or sounds at a path from the root of a drive are a refusal, as the unpacked skeleton cannot find them.
+
+At the command line, `imp r2d new-project <file>` and the others of these commands take the path. They do not write over a
+file.
 
 A close of the window with unsaved changes asks first, with the words of Spine (`r2d_unsaved.c`).
 `Continue without saving` closes the window, `Save and continue` saves the file first, and `Cancel` or Escape leaves the

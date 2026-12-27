@@ -64,6 +64,8 @@
 #define R2D_COMMAND_PROJECT "r2d-project"
 // the command that writes the view to its file
 #define R2D_COMMAND_SAVE "save"
+// the command that writes a skeleton and its media into a ZIP file
+#define R2D_COMMAND_PACKAGE "package-project"
 // the commands that put the Scene and the Game on show
 #define R2D_COMMAND_SCENE "r2d-scene"
 #define R2D_COMMAND_GAME "r2d-game"
@@ -274,6 +276,8 @@ void r2d_path_foldered(const R2dPathCfg *args);
 // it goes up. Both have a `/` between two names. A path with no root goes in as it is. So does a path of another drive,
 // and one that does not fit (r2d_path.c)
 void r2d_path_related(const R2dPathCfg *args);
+// each back slash of `path`, of PATH_MAX_LEN bytes, made a slash (r2d_path.c)
+void r2d_path_slashed(char *path);
 // the path `path` whole into `name_out`, from the folder `folder` where it has no root. 1, or 0 where it does not fit
 int r2d_path_whole(const R2dPathCfg *args);
 

@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// r2d_files.c: New Project, Open Project and Save As of the menu File. Each takes the path of a file. A person who
-// chooses the command gives the path in the picker of the system (r2d_import.c), and the door gives it as a word.
+// r2d_files.c: New Project, Open Project, Save As and Package Project of the menu File. Each takes the path of a file.
+// A person who chooses the command gives the path in the picker of the system (r2d_import.c), and the door gives it as
+// a word.
 //
 // A project opens in an r2d of its own. A file of the tree opens on the top of the tree. A file outside the tree opens
 // with its folder as the top
+#include "../../includes/reddo/reddo2d/answer.h"
 #include "r2d_parts.h"
 #include "r2d_started.h"
 
@@ -16,6 +18,8 @@
 // the ends of the two kinds of project
 #define FILES_SKELETON ".skeleton"
 #define FILES_GAME ".game"
+// the end of a package of a project (r2d_package.c)
+#define FILES_PACKAGE ".zip"
 
 // The whole path of the file `path`, a whole path or one from the top of the tree, into `full`. A path that does not
 // end in `end` takes it, and NULL adds nothing. 1, or 0 where the path does not fit
@@ -164,6 +168,55 @@ static int files_opened(const R2dCfg *args)
                  : files_refused(args->r2d, "window-notice.cannot-open-file", args->words[0]);
 }
 
+// The skeleton of the view, with its unsaved changes, its images and its sounds written into a ZIP file. The view stays
+// as it is. 1, or 0 with the reason said
+static int files_packaged(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    char full[PATH_MAX_LEN];
+    if (r2d->game)
+    {
+        return files_refused(r2d, "r2d.package-skeleton", r2d->path);
+    }
+    if (!files_full(r2d, args->words[0], FILES_PACKAGE, full) || !files_free(args, full))
+    {
+        return 0;
+    }
+    char own[PATH_MAX_LEN];
+    if (!files_full(r2d, r2d->path, NULL, own))
+    {
+        return files_refused(r2d, "r2d.file-not-written", full);
+    }
+    R2dPackage package = {.skeleton = own, .path = full, .answer = REDDO2D_UNREAD};
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = r2d->view_key, .each = r2d_package_made, .context = &package);
+    const int made = package.answer == REDDO2D_READ;
+    const int rooted = package.answer == REDDO2D_RANGE;
+    char text[(2u * PATH_MAX_LEN) + ERR_MSG_MAX_LEN];
+    char count[LABEL_MAX_LEN];
+    VerbaLinea counted = mmgr_line_over(count, sizeof(count));
+    mmgr_line_decimal(&counted, package.count, 1u);
+    (void)mmgr_line_finish(&counted);
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    const char *const reason = EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = package.answer);
+    command_line_message_put(
+        &(MessageCfg){.id = made ? "r2d.packaged" : (rooted ? "r2d.package-rooted" : "r2d.package-refused"),
+                      .out = &line,
+                      .names = (const char *const[]){"path", made ? "count" : "reason"},
+                      .values = (const char *const[]){made ? full : package.file, made ? count : reason},
+                      .count = 2u});
+    mmgr_line_put(&line, made ? "\n" : "");
+    (void)mmgr_line_finish(&line);
+    if (!made)
+    {
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = text) == 0;
+    }
+    EMBED_CALL(r2d_said, R2dCfg, .text = text);
+    EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = text,
+               .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(text)),
+               .type = R2D_CONSOLE_LOG);
+    return 1;
+}
+
 // a command of this file: its name, what the picker picks for it, and its call
 typedef struct
 {
@@ -174,7 +227,8 @@ typedef struct
 
 static const FilesCommand s_files_commands[] = {{R2D_COMMAND_NEW, PICK_SAVE, files_made},
                                                 {R2D_COMMAND_OPEN, PICK_FILE, files_opened},
-                                                {R2D_COMMAND_SAVE_AS, PICK_SAVE, files_saved_as}};
+                                                {R2D_COMMAND_SAVE_AS, PICK_SAVE, files_saved_as},
+                                                {R2D_COMMAND_PACKAGE, PICK_SAVE, files_packaged}};
 #define FILES_COMMANDS (sizeof(s_files_commands) / sizeof(s_files_commands[0]))
 
 int r2d_files_run(const R2dCfg *args)

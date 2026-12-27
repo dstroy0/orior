@@ -164,19 +164,6 @@ static void exporter_waited(void)
     skeleton_text_copy_ended(&s_exporter.copy);
 }
 
-// each back slash of the path `path` of PATH_MAX_LEN bytes made a slash, as the paths of the tree have
-static void exporter_slashed(char *path)
-{
-    const char *at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN, .byte = '\\');
-    while (at != NULL)
-    {
-        // the slash is inside the path, and so its place and the rest of the room are positive
-        const size_t place = (size_t)(at - path);
-        path[place] = '/';
-        at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path + place, .cap = PATH_MAX_LEN - place, .byte = '\\');
-    }
-}
-
 // the settings that Pack Settings shows
 static Reddo2dExportSettings *exporter_packer(void)
 {
@@ -215,7 +202,7 @@ static void exporter_output_put(Reddo2dExportSettings *settings)
     }
     char path[REDDO2D_ART_PATH];
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = settings->output, .cap = sizeof(path));
-    exporter_slashed(path);
+    r2d_path_slashed(path);
     EMBED_CALL(r2d_path_related, R2dPathCfg, .path = path, .folder = s_exporter.folder, .name_out = settings->output);
 }
 
@@ -249,7 +236,7 @@ void r2d_skeleton_exporter_begun(const R2dSkeletonExporterCfg *args)
         s_exporter.folder[0] = '.';
         s_exporter.folder[1] = '\0';
     }
-    exporter_slashed(s_exporter.folder);
+    r2d_path_slashed(s_exporter.folder);
     for (unsigned int format = 0u; (s_exporter.begun == 0u) && (format < REDDO2D_FORMATS); format += 1u)
     {
         exporter_defaults_put(format, "");
@@ -720,7 +707,7 @@ int r2d_skeleton_exporter_ticked(const R2dSkeletonExporterCfg *args)
     {
         return 1;
     }
-    exporter_slashed(s_exporter.picked);
+    r2d_path_slashed(s_exporter.picked);
     if (task == R2D_SKELETON_EXPORTER_LOAD)
     {
         exporter_loaded();

@@ -135,9 +135,23 @@ int r2d_help_run(const R2dCfg *args);
 // The picker of the system opened for `type`, PICK_*, on a worker. The path that the person chooses goes to the command
 // `command`. 1, or 0 with the reason shown where a picker is open or none starts (r2d_import.c)
 int r2d_pick_asked(R2d *r2d, const char *command, unsigned int type);
-// The command `text` of New Project, Open Project or Save As, with the path of its file as its word. With no word, a
-// person gets the picker of the system. 1 where it ran, 0 with the reason said, and REACH_NONE where `text` is another
-// command (r2d_files.c)
+// A package of the text of a view. The whole path of the skeleton and that of the ZIP file come in. The answer comes
+// out, a REDDO2D_*, with the path of the file that gives it, and the count of the files in the package. REDDO2D_RANGE
+// is that of a path from the root of a drive
+typedef struct
+{
+    const char *skeleton;
+    const char *path;
+    unsigned int answer;
+    char file[REDDO2D_ART_PATH];
+    unsigned int count;
+} R2dPackage;
+// the text of a skeleton written with its images and its sounds into a ZIP file, whose context is a R2dPackage
+// (r2d_package.c)
+void r2d_package_made(const EachTextLengthCfg *args);
+// The command `text` of New Project, Open Project, Save As or Package Project, with the path of its file as its word.
+// With no word, a person gets the picker of the system. 1 where it ran, 0 with the reason said, and REACH_NONE where
+// `text` is another command (r2d_files.c)
 int r2d_files_run(const R2dCfg *args);
 // The hotkeys of the skeleton view as commands (r2d_hotkeys.c). The first is 0 where the skeleton view takes `command`,
 // and 1 where a game does not take it. It is REACH_NONE where the command is no hotkey here. The second runs the

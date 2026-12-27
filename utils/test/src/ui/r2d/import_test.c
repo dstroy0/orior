@@ -194,6 +194,110 @@ static void files_checked(void)
     s_r2d.viewed = 0;
 }
 
+// the place of the `size` bytes at `part` in the archive `zip` of `length` bytes, and `length` where it has none
+static unsigned long long zip_place(const unsigned char *zip, unsigned long long length, const char *part, size_t size)
+{
+    unsigned long long at = 0ULL;
+    while (((at + size) <= length) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = zip + at, .other = part, .bytes = size) != 0))
+    {
+        at += 1ULL;
+    }
+    return ((at + size) <= length) ? at : length;
+}
+
+// 1 where the archive has a record of the name `name`
+static int zip_has(const unsigned char *zip, unsigned long long length, const char *name)
+{
+    static const char s_mark[4] = {'P', 'K', 1, 2};
+    const size_t named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PATH_MAX_LEN);
+    unsigned long long at = zip_place(zip, length, s_mark, sizeof(s_mark));
+    int found = 0;
+    while (!found && ((at + 46u) < length))
+    {
+        const size_t own = (size_t)zip[at + 28u] | ((size_t)zip[at + 29u] << 8u);
+        found = (own == named) &&
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = zip + at + 46u, .other = name, .bytes = own) == 0);
+        const unsigned long long next = at + 46u + own;
+        at = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = zip + next, .other = s_mark, .bytes = sizeof(s_mark)) == 0)
+                 ? next
+                 : length;
+    }
+    return found;
+}
+
+// the view of r2d put on the file `name` of the tree, with the text `text` in the file
+static void package_viewed(const char *name, const char *text)
+{
+    char why_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    file_made(name, text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_FILE_BYTES));
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = name, .joined = s_r2d.path);
+    s_r2d.viewed = EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_r2d.root, .path = name, .key_out = s_r2d.view_key,
+                              .err_msg = &why);
+    cli_check(s_r2d.viewed, "the skeleton of the package opens");
+}
+
+// Package Project. The archive has the skeleton with its unsaved change, and the images and the sounds of its folders.
+// Its top is the folder that holds all of them
+static void packages_checked(void)
+{
+    static unsigned char s_zip[CHECK_FILE_BYTES];
+    static const char s_near[] = "skeleton near\nimages ./images/\naudio ./sounds\nbone root\n";
+    static const char s_up[] = "skeleton up\nimages ../art\nbone root\n";
+    char path[PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    static const char *const s_folders[7] = {
+        "pack", "pack/near", "pack/near/images", "pack/near/images/arm", "pack/near/sounds", "pack/art", "pack/up"};
+    for (unsigned int at = 0u; at < 7u; at += 1u)
+    {
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = s_folders[at], .joined = path);
+        cli_check(platform_folder_made(path), s_folders[at]);
+    }
+    page_made("pack/near/images/head.png", 0xffff0000u);
+    page_made("pack/near/images/arm/hand.png", 0xff00ff00u);
+    file_made("pack/near/images/notes.txt", "no", 2u);
+    file_made("pack/near/sounds/step.wav", "RIFF", 4u);
+    page_made("pack/art/leg.png", 0xff0000ffu);
+    package_viewed("pack/near/near.skeleton", s_near);
+    cli_check(EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = s_r2d.view_key, .text = "; a line\n", .length = 9u) &&
+                  (filed("package-project", "pack/near", 0) == 1) && text_has(s_shown, "near.zip, files: 4\n"),
+              "Package Project writes a ZIP file and says its files");
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "pack/near.zip", .joined = path);
+    cli_check(platform_file_read(path, s_zip, sizeof(s_zip), &size) && zip_has(s_zip, size, "near.skeleton") &&
+                  zip_has(s_zip, size, "images/head.png") && zip_has(s_zip, size, "images/arm/hand.png") &&
+                  zip_has(s_zip, size, "sounds/step.wav") && !zip_has(s_zip, size, "images/notes.txt"),
+              "the package has the skeleton, its images and its sounds, each at its path");
+    cli_check((filed("package-project", "pack/near.zip", 0) == 0) && text_has(s_shown, "is there already"),
+              "a word of the door does not go over a package");
+    cli_check(filed("package-project", path, 1) == 1, "the picker goes over the file that a person chose");
+    file_read("pack/near/near.skeleton");
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_file, .other = s_near, .cap = CHECK_FILE_BYTES),
+              "the file of the skeleton stays as its last save left it");
+    EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = s_r2d.view_key);
+    package_viewed("pack/up/up.skeleton", s_up);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "pack/up.zip", .joined = path);
+    cli_check((filed("package-project", "pack/up.zip", 0) == 1) &&
+                  platform_file_read(path, s_zip, sizeof(s_zip), &size) && zip_has(s_zip, size, "up/up.skeleton") &&
+                  zip_has(s_zip, size, "art/leg.png"),
+              "images beside the folder of the skeleton move the top of the package up");
+    EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = s_r2d.view_key);
+    package_viewed("pack/up/drive.skeleton", "skeleton drive\nimages C:/art/\nbone root\n");
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "pack/drive.zip", .joined = path);
+    cli_check((filed("package-project", "pack/drive.zip", 0) == 0) && text_has(s_shown, "from the root of a drive") &&
+                  !platform_file_size(path, &size),
+              "images at a path from the root of a drive are a refusal, which writes no file");
+    EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = s_r2d.view_key);
+    package_viewed("pack/up/none.skeleton", "skeleton none\nimages ./gone/\nbone root\n");
+    cli_check((filed("package-project", "pack/none.zip", 0) == 1) && text_has(s_shown, "none.zip, files: 1\n"),
+              "a skeleton whose folder of images is not there goes alone");
+    EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = s_r2d.view_key);
+    s_r2d.viewed = 0;
+    s_r2d.game = 1;
+    cli_check(filed("package-project", "pack/game.zip", 0) == 0, "a game has no package");
+    s_r2d.game = 0;
+}
+
 int program_main(int word_count, char **words)
 {
     (void)words;
@@ -246,5 +350,6 @@ int program_main(int word_count, char **words)
               "the box of the setup pose gives the place and the size of a head with no place");
     atlases_checked();
     files_checked();
+    packages_checked();
     return cli_on_check();
 }

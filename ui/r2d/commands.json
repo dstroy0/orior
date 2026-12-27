@@ -15,6 +15,7 @@
         "-",
         { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" },
         { "label": "menu.file.save-as", "command": "save-as", "args": "[file]", "keys": "Ctrl+Shift+S" },
+        { "label": "menu.file.package-project", "command": "package-project", "args": "[zip]" },
         { "label": "menu.file.r2d-backups", "command": "r2d-backups" },
         "-",
         { "label": "menu.file.r2d-export", "command": "r2d-export", "keys": "Ctrl+E" },

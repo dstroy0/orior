@@ -97,3 +97,15 @@ int r2d_path_whole(const R2dPathCfg *args)
     mmgr_line_put(&line, args->path);
     return mmgr_line_finish(&line) != 0u;
 }
+
+void r2d_path_slashed(char *path)
+{
+    const char *at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN, .byte = '\\');
+    while (at != NULL)
+    {
+        // the slash is inside the path, and so its place and the rest of the room are positive
+        const size_t place = (size_t)(at - path);
+        path[place] = '/';
+        at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = path + place, .cap = PATH_MAX_LEN - place, .byte = '\\');
+    }
+}

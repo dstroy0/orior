@@ -54,7 +54,9 @@ int r2d_item_disabled(const CommandLineItem *item)
     {
         return barred;
     }
-    return !EMBED_CALL(r2d_command_named, R2dReadCfg, .text = item->command) ||
+    const int packages = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item->command, .other = R2D_COMMAND_PACKAGE,
+                                    .cap = LABEL_MAX_LEN);
+    return !EMBED_CALL(r2d_command_named, R2dReadCfg, .text = item->command) || (packages && r2d_state()->game) ||
            EMBED_CALL(r2d_toolbar_off, R2dReadCfg, .r2d = r2d_state(), .text = item->command) ||
            EMBED_CALL(r2d_game_selection.barred, R2dGameEditorCfg, .name = item->command);
 }

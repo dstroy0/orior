@@ -88,6 +88,8 @@ library_sources_found() {
         LIBRARY_SOURCES+=("$source")
     done
     LIBRARY_SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/formats/jpeg/jpeg.c" "$TOP/includes/formats/jpeg/jpeg_write.c" "$TOP/includes/codecs/zip/zip_crc.c")
+    # the ZIP archive that a package of a project goes into
+    LIBRARY_SOURCES+=("$TOP/includes/codecs/zip/zip_write.c")
     # the files that an animation goes into, a frame at a time
     LIBRARY_SOURCES+=("$TOP/includes/formats/gif/gif.c" "$TOP/includes/formats/png/apng.c" "$TOP/includes/formats/avi/avi.c" "$TOP/includes/formats/mov/mov.c" "$TOP/includes/formats/psd/psd.c")
     # the files that a sound comes from, beside the WAV file that the mixer reads itself
