@@ -241,7 +241,7 @@ static void save_marked(const char *key, const char *root, const char *relative)
     char full[PATH_MAX_LEN];
     unsigned long long mark = 0ULL;
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = full);
-    if (view_file_mark(full, &mark))
+    if (file_saving_mark(full, &mark))
     {
         (void)view_disk_mark(&(ViewDiskCfg){.key = key, .mark = mark});
     }
@@ -275,7 +275,7 @@ static unsigned int save_disk(unsigned int at)
             return SAVE_DISK_ONE;
         }
     }
-    if (!view_file_mark(full, &mark))
+    if (!file_saving_mark(full, &mark))
     {
         return SAVE_DISK_ONE;
     }

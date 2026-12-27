@@ -51,7 +51,7 @@ typedef struct FilePagingCopyCfg FilePagingCopyCfg;
 //
 // A line is longer than one read holds, and its number goes into the call's `line`. A put reaches past the text, or its
 // edits do not go up. An edit of it holds more than FILE_PAGE_PUT bytes. The index did not read the whole file before a
-// write. The write's file did not take the text
+// write. The write's file did not take the text. The file is not the one that the text read (file_saving.c)
 typedef enum
 {
     FILE_PAGE_DONE = 0,
@@ -64,7 +64,8 @@ typedef enum
     FILE_PAGE_PAST_TEXT,
     FILE_PAGE_PUT_LARGER,
     FILE_PAGE_INDEX_OPEN,
-    FILE_PAGE_UNWRITTEN
+    FILE_PAGE_UNWRITTEN,
+    FILE_PAGE_CHANGED
 } FilePageAnswer;
 
 // The index of a file's lines as far as the code read it. That is the byte that a line starts at, recorded
@@ -96,8 +97,8 @@ typedef struct
 } FilePagePiece;
 
 // A file open paged. That is its path and its shadow's, the shadow's bytes, the file's size and the end of line that
-// its first line ends with. Also its index, and its pieces in a movable cell sized to them. Also the owner of every
-// cell that the code takes for it
+// its first line ends with. Also its index, and its pieces in a movable cell sized to them. Also the count of the puts
+// that changed it since it opened, and the owner of every cell that the code takes for it
 typedef struct
 {
     char path[PLATFORM_PATH_BYTES];
@@ -108,6 +109,7 @@ typedef struct
     FilePageIndex index;
     const CarcerMovableEntry *piece;
     unsigned int pieces;
+    unsigned long long edits;
     const CellOwner *owner;
 } FilePaged;
 

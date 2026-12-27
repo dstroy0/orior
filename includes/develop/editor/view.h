@@ -20,6 +20,7 @@
 #define VIEW_H
 #include "../../program/command_line/rings.h"
 #include "../../program/machine/state.h"
+#include "../file_paging/file_saving.h"
 #include "document.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
@@ -42,7 +43,8 @@ typedef struct ViewPathTypeCfg ViewPathTypeCfg;
 typedef struct ViewFullTypeCfg ViewFullTypeCfg;
 typedef struct ViewFullCfg ViewFullCfg;
 typedef struct ViewSaveCfg ViewSaveCfg;
-typedef struct ViewWrittenCfg ViewWrittenCfg;
+// a file that a save is to replace, and the new file written beside it
+typedef FileSavingWrittenCfg ViewWrittenCfg;
 typedef struct ViewDiskCfg ViewDiskCfg;
 
 // how a save on a worker stands: none, one that goes on, one at its end, or a refusal
@@ -490,9 +492,6 @@ int view_save(const ViewSaveCfg *args);
 // The call gives an end or a refusal once, and it writes the reason of a refusal into `err_msg`
 ViewSaveState view_save_begin(const ViewSaveCfg *args);
 ViewSaveState view_save_state(const ViewSaveCfg *args);
-// The mark of the file at `full` as it is now, from the time of its last write and its size, into `mark`. A clock of
-// files can give two writes one time, and thus the size counts too. 1, or 0 where no file is there
-int view_file_mark(const char *full, unsigned long long *mark);
 // The mark of the view's file, as the view knows it, set to `mark`. Returns the mark before, 0 for none
 unsigned long long view_disk_mark(const ViewDiskCfg *args);
 // The change of the view's file at `full` put into the view as one step at its save point. The edits not saved go after
@@ -606,14 +605,6 @@ struct ViewDiskCfg
     const char *full;
     unsigned long long mark;
     VerbaLinea *err_msg;
-};
-
-// a file that a save is to replace, and the new file written beside it
-struct ViewWrittenCfg
-{
-    const char *file;
-    const char *adjacent;
-    void *context;
 };
 
 typedef struct

@@ -10,6 +10,7 @@
 // needs. A view that wraps gets them by its rows, and a step by the bytes that it reads. Edits go over the file's
 // lines, and a save goes through a file beside it
 #include "embed_types.h"
+#include "includes/base/job_ring/job_workers.h"
 #include "includes/base/pool/pool.h"
 #include "includes/develop/editor/document.h"
 #include "includes/develop/editor/view.h"

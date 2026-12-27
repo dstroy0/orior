@@ -139,28 +139,13 @@ EMBED_INLINE void view_files_colored(const ViewFilesCtx *args)
     (void)EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = args->key, .grammar = grammar);
 }
 
-// what a byte of the size of a file adds to its mark, an odd number that spreads the sizes over the times
-#define VIEW_FILE_SIZE_SPREAD 0x9e3779b97f4a7c15ULL
-
-int view_file_mark(const char *full, unsigned long long *mark)
-{
-    unsigned long long time_us = 0ULL;
-    unsigned long long size = 0ULL;
-    if (!platform_file_modified(full, &time_us) || !platform_file_size(full, &size))
-    {
-        return 0;
-    }
-    *mark = time_us + (size * VIEW_FILE_SIZE_SPREAD);
-    return 1;
-}
-
 // the mark of the file at `relative` under `root` kept with its view, as the open read the file
 static void view_files_marked(const char *root, const char *relative, const char *key)
 {
     char full[PATH_MAX_LEN];
     unsigned long long mark = 0ULL;
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = full);
-    (void)view_file_mark(full, &mark);
+    (void)file_saving_mark(full, &mark);
     (void)view_disk_mark(&(ViewDiskCfg){.key = key, .mark = mark});
 }
 

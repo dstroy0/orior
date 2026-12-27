@@ -324,8 +324,10 @@ FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args)
         return written;
     }
     paged->shadow_used = from + size;
-    return EMBED_CALL(pieces_replaced, FilePagingEditCtx, .paged = paged, .edit = args->edit, .count = args->count,
-                      .shadow_from = from);
+    const FilePageAnswer replaced = EMBED_CALL(pieces_replaced, FilePagingEditCtx, .paged = paged, .edit = args->edit,
+                                               .count = args->count, .shadow_from = from);
+    paged->edits += (replaced == FILE_PAGE_DONE) ? 1ULL : 0ULL;
+    return replaced;
 }
 
 FilePageAnswer file_paging_put(const FilePagingPutCfg *args)
