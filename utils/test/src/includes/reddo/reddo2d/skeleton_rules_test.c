@@ -296,6 +296,8 @@ static void records_checked(void)
     {
         defaults_checked(skeleton.constraints[kind].value, s_constraint_defaults[kind], REDDO2D_CONSTRAINT_VALUES,
                          "the defaults of a constraint");
+        defaults_checked(skeleton_rules(SKELETON_RULES_IK + kind)->defaults, s_constraint_defaults[kind],
+                         REDDO2D_CONSTRAINT_VALUES, "the defaults of a constraint in its rules");
     }
     defaults_checked(skeleton.events[0].value, s_event_defaults, REDDO2D_EVENT_VALUES, "the defaults of an event");
     defaults_checked(skeleton_rules(SKELETON_RULES_ATTACHMENT)->defaults, s_attachment, REDDO2D_ATTACHMENT_VALUES,

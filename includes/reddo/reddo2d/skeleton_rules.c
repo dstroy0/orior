@@ -155,6 +155,19 @@ static int ruled_words_filled(void)
     return whole;
 }
 
+// the default of the member `member` of `ruled`, whose row comes before the one that takes it, 0 where it has none
+static double ruled_default(const SkeletonRules *ruled, const char *member)
+{
+    double fallback = 0.0;
+    for (unsigned int at = 0u; at < ruled->count; at += 1u)
+    {
+        const StatementKey *const key = &ruled->keys[at];
+        const int found = ruled_valued(key->type) && ruled_same(key->word, member);
+        fallback = found ? ruled->defaults[key->place] : fallback;
+    }
+    return fallback;
+}
+
 // The keys and the defaults of the record `at` from its rows. The second name of a row is a key too. 1, or 0 where the
 // ruleset has no such record or the keys pass their room
 static int ruled_keys_filled(unsigned int at)
@@ -194,7 +207,10 @@ static int ruled_keys_filled(unsigned int at)
         ruled->count += more;
         if (ruled_valued(type))
         {
-            ruled->defaults[place] = (type == STATEMENT_WORD) ? ruled_code(table, rule->fallback_word) : rule->fallback;
+            // a row that takes the value of another member has its default too
+            ruled->defaults[place] = (rule->from[0] != '\0')    ? ruled_default(ruled, rule->from)
+                                     : (type == STATEMENT_WORD) ? ruled_code(table, rule->fallback_word)
+                                                                : rule->fallback;
         }
     }
     return whole;
