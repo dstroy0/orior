@@ -1,17 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_tree_search.c: the text search of the tree. Each name is one line of a text, and the find of the document
-// finds the lines
+// skeleton_tree_search.c: the text search of the tree. The text becomes one regular expression, and a name matches
+// where the expression matches a part of it
 #include "skeleton_tree_search.h"
 
-#include "../../../includes/develop/editor/document.h"
 #include "../../../includes/platform/platform.h"
-#include "../../../includes/text/text.h"
+#include "../../../includes/text/regexp/regexp.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
-// the characters with a use in the text of a search, and those that a regular expression has a use for
-#define SEARCH_WILD "*?\\"
+// The characters that a regular expression has a use for, and those that a backslash takes as themselves in the text of
+// a search
 #define SEARCH_SIGNS "*?\\.+^${}()|[]"
 #define SEARCH_ESCAPED "*?/\\"
 
@@ -46,84 +45,77 @@ static void tree_search_wild(const char *text, unsigned long long length, VerbaL
     }
 }
 
-// the row of the match, whose line among the names is its place in the tree
-static void tree_match_read(const Found3Cfg *args)
-{
-    unsigned int *const matched = (unsigned int *)args->context;
-    matched[args->line] = 1u;
-}
-
 // 1 where a search looks at the name of the row `row`
 static int tree_row_searched(const R2dSkeletonTreeRow *row)
 {
     return (row->kind != REDDO2D_TREE_GROUP) && (row->kind != REDDO2D_TREE_DRAWN) && (row->kind != REDDO2D_TREE_FOLDER);
 }
 
+// 1 where `regexp` matches a character or more of the name `name`
+static int tree_name_matched(const Regexp *regexp, const char *name)
+{
+    // a name has no more characters than bytes
+    unsigned int characters[REDDO2D_CHAIN_BYTES];
+    const unsigned long long size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    const unsigned long long count = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = name, .size = size,
+                                                .characters = characters, .capacity_u64 = REDDO2D_CHAIN_BYTES);
+    int matched = 0;
+    for (unsigned long long at = 0ULL; !matched && (at < count); at += 1ULL)
+    {
+        RegexpSpan groups[REGEXP_GROUPS + 1u];
+        matched = EMBED_CALL(regexp_text_u_32s.match_into, RegexpTextU32sCfg, .regexp = regexp, .text_u32s = characters,
+                             .length = count, .at = at, .groups = groups) &&
+                  (groups[0].to > groups[0].from);
+    }
+    return matched;
+}
+
 int r2d_skeleton_tree_search_matched(const R2dSkeletonTreeSearchCfg *args)
 {
-    unsigned long long bytes = 1ULL;
-    for (unsigned int at = 0u; at < args->rows; at += 1u)
-    {
-        args->matched_out[at] = 0u;
-        bytes +=
-            1ULL + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->rows_read[at].name, .cap = REDDO2D_CHAIN_BYTES);
-    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->matched_out, .val = 0,
+               .bytes = (size_t)args->rows * sizeof(*args->matched_out));
     const unsigned long long length = args->length;
     if ((length == 0ULL) || (args->rows == 0u) || (length >= R2D_SKELETON_SEARCH_BYTES))
     {
         return length < R2D_SKELETON_SEARCH_BYTES;
     }
-    // the starts and the lengths of the lines come first in the cell, then the units, and then the names
-    const unsigned long long places = (unsigned long long)args->rows * sizeof(unsigned long long);
-    const unsigned long long units = bytes * sizeof(unsigned short);
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc((2ULL * places) + units + bytes, args->owner);
-    if (cell == NULL)
+    RegexpWorkState *const work = g_platform_guard->temporary_buf_alloc(sizeof(RegexpWorkState), args->owner);
+    if (work == NULL)
     {
         return 1;
     }
-    char *const names = (char *)(cell + (2ULL * places) + units);
-    VerbaLinea line = mmgr_line_over(names, bytes);
-    for (unsigned int at = 0u; at < args->rows; at += 1u)
-    {
-        const R2dSkeletonTreeRow *const row = &args->rows_read[at];
-        mmgr_line_put(&line, tree_row_searched(row) ? row->name : "");
-        // the last name has no newline after it, and thus each line is a row
-        if ((at + 1u) < args->rows)
-        {
-            mmgr_line_ch(&line, '\n');
-        }
-    }
-    const unsigned long long size = mmgr_line_finish(&line);
-    Lines lines = {.unit = (unsigned short *)(void *)(cell + (2ULL * places)),
-                   .units_max = bytes,
-                   .start = (unsigned long long *)(void *)cell,
-                   .length = (unsigned long long *)(void *)(cell + places),
-                   .lines_max = args->rows};
-    EMBED_CALL(document_text_size.lines_get, DocumentTextSizeCfg, .text = names, .size = size, .lines_out = &lines);
     const char *const text = args->text;
     const int slashed =
         (length > 2ULL) && (text[0] == '/') && (text[length - 1ULL] == '/') && (text[length - 2ULL] != '\\');
-    const int wild = !slashed && (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length,
-                                             .other = SEARCH_WILD) != length);
     char source[2u * R2D_SKELETON_SEARCH_BYTES];
     VerbaLinea pattern = mmgr_line_over(source, sizeof(source));
-    if (wild)
+    if (slashed)
     {
-        tree_search_wild(text, length, &pattern);
+        mmgr_line_put_n(&pattern, text + 1, length - 2ULL);
     }
     else
     {
-        mmgr_line_put_n(&pattern, text + (slashed ? 1 : 0), length - (slashed ? 2ULL : 0ULL));
+        tree_search_wild(text, length, &pattern);
     }
     (void)mmgr_line_finish(&pattern);
-    char reason[R2D_SKELETON_SEARCH_BYTES];
-    VerbaLinea refusal = mmgr_line_over(reason, sizeof(reason));
-    const DocNeedle needle = {.query = source, .regex = slashed || wild};
-    // a name has a match at each of its characters at the most
-    const int reads =
-        EMBED_CALL(document_lines.find_each, DocumentLinesCfg, .lines = &lines, .needle = &needle, .max = bytes,
-                   .err_msg = &refusal, .each = tree_match_read, .context = args->matched_out);
-    g_platform_guard->buf_release(cell, args->owner);
+    // an expression that reads only with no `u` reads as the find of a page reads one
+    static const char *const s_flags[] = {"iu", "i"};
+    Regexp regexp;
+    int reads = 0;
+    for (unsigned int at = 0u; !reads && (at < 2u); at += 1u)
+    {
+        char reason[R2D_SKELETON_SEARCH_BYTES];
+        VerbaLinea refusal = mmgr_line_over(reason, sizeof(reason));
+        EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = &regexp, .work_state = work);
+        reads = EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = &regexp, .source = source,
+                           .flags = s_flags[at], .err_msg = &refusal);
+    }
+    for (unsigned int at = 0u; reads && (at < args->rows); at += 1u)
+    {
+        const R2dSkeletonTreeRow *const row = &args->rows_read[at];
+        args->matched_out[at] = (tree_row_searched(row) && tree_name_matched(&regexp, row->name)) ? 1u : 0u;
+    }
+    g_platform_guard->buf_release(work, args->owner);
     return reads;
 }
 
