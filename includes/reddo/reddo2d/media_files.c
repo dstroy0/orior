@@ -299,6 +299,11 @@ void reddo2d_media_files_sounded(const Reddo2dMediaFilesCfg *args)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const unsigned int words = (args->files_read->count + 63u) / 64u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->used_out, .val = 0u, .bytes = words * sizeof(unsigned long long));
+    if (args->missing_out != NULL)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = args->missing_out, .val = 0u,
+                   .bytes = REDDO2D_MEDIA_EVENT_WORDS * sizeof(unsigned long long));
+    }
     for (unsigned int event = 0u; event < skeleton->count.events; event += 1u)
     {
         const unsigned int *const text = &skeleton->events[event].text[2u * REDDO2D_EVENT_AUDIO];
@@ -310,6 +315,10 @@ void reddo2d_media_files_sounded(const Reddo2dMediaFilesCfg *args)
         if (place != REDDO2D_NONE)
         {
             args->used_out[place / 64u] |= 1ULL << (place % 64u);
+        }
+        else if ((args->missing_out != NULL) && (text[1] != 0u))
+        {
+            args->missing_out[event / 64u] |= 1ULL << (event % 64u);
         }
     }
 }

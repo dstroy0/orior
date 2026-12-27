@@ -144,6 +144,8 @@ typedef struct
     int foot_row;
     unsigned int first;
     Rect modes[R2D_SKELETONVIEW_MODES];
+    // the warning at the top right of the viewport, empty with no problem
+    Rect problems;
     Rect sheet;
     Rect other;
     Rect controls[R2D_SKELETONVIEW_CONTROLS];
@@ -887,6 +889,15 @@ void skeletonview_frame_draw(const SkeletonviewCtx *args);
 void skeletonview_metrics_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_metrics_press(const SkeletonviewCtx *args);
 void skeletonview_metrics_draw(const SkeletonviewCtx *args);
+// The open Problems pane laid out in `laid_out`. Then come the press on its part `at`, the wheel, and its draw
+// (skeletonview_problems.c)
+void skeletonview_problems_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_problems_press(const SkeletonviewCtx *args);
+int skeletonview_problems_wheel(const SkeletonviewCtx *args);
+void skeletonview_problems_draw(const SkeletonviewCtx *args);
+// The icon of the constraint of the kind `at` at `x` of the row `rect`, or a warning for another record. The answer is
+// the place after it (skeletonview_row_icon.c)
+int skeletonview_record_icon_draw(const SkeletonviewCtx *args);
 // The content of the open `Ghosting` pane laid out in `laid_out`. Then come the press on its part `at`, a drag of its
 // sliders, and its draw (skeletonview_ghosts.c). The word of the way `way` of the select `look` follows. The last call
 // draws the ghosts in the viewport, with `at` 0 under the skeleton and with `at` 1 over it

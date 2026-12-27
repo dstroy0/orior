@@ -11,6 +11,8 @@
 static double s_cell[CHECK_CELL_DOUBLES];
 static Reddo2dSkeleton s_skeleton;
 static Reddo2dWarnings s_warnings;
+static Reddo2dProblem s_problems[REDDO2D_PROBLEMS];
+static unsigned int s_problem_count;
 
 // a path of two knots, each vertex with one weight for the bone `bone_`
 #define CHECK_WEIGHTS(bone_)                                                                                           \
@@ -27,7 +29,9 @@ static const char s_text[] =
     "bone hero.nub\n"
     "bone hero.tail length 4\n"
     "bone hero.tail.end length 4\n"
-    "bone hero.tail.end.tip length 4\n"
+    "bone hero.tail.end.tip length 4 scaleX 2\n"
+    "bone hero.fin length 4 inherit noScale\n"
+    "bone hero.fin.end length 4\n"
     "slot hero.rail attachment rail\n"
     "slot hero.body\n"
     "ik reach bones hero.arm target hero.leg\n"
@@ -35,6 +39,9 @@ static const char s_text[] =
     "ik hold bones hero.arm target hero.tail\n"
     "path chain bones hero.tail hero.tail.end hero.tail.end.tip target hero.rail "
     "rotateMode chainScale\n"
+    "path cord bones hero.leg hero.tail hero.tail.end target hero.rail rotateMode chainScale\n"
+    "ik bend bones hero.fin hero.fin.end target hero.tail\n"
+    "ik point bones hero.fin target hero.tail\n"
     "path rope bones hero.tail hero.tail.end target hero.rail rotateMode chainScale\n"
     "physics idle bone hero.tail\n"
     "physics sway bone hero.nub rotate 1\n"
@@ -82,10 +89,22 @@ static unsigned int place_of(const char *name)
         EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .name = name));
 }
 
-static int bone_warned(const char *name)
+// the problem of the kind `kind` at the row `row` and the place `place`, NULL for none
+static const Reddo2dProblem *problem_of(unsigned int kind, unsigned int row, unsigned int place)
 {
-    const unsigned int bone = place_of(name);
-    return ((s_warnings.bones[(bone / 64u) % REDDO2D_WARNING_WORDS] >> (bone % 64u)) & 1ULL) != 0ULL;
+    const Reddo2dProblem *found = NULL;
+    for (unsigned int at = 0u; at < s_problem_count; at += 1u)
+    {
+        const Reddo2dProblem *const one = &s_problems[at];
+        found = ((one->kind == kind) && (one->row == row) && (one->place == place)) ? one : found;
+    }
+    return found;
+}
+
+// the same for the constraint `name`
+static const Reddo2dProblem *constraint_problem(unsigned int kind, const char *name)
+{
+    return problem_of(kind, REDDO2D_TREE_CONSTRAINT, place_of(name));
 }
 
 static int constraint_warned(const char *name)
@@ -93,8 +112,8 @@ static int constraint_warned(const char *name)
     return ((s_warnings.constraints >> (place_of(name) % 64u)) & 1ULL) != 0ULL;
 }
 
-// 1 where the attachment `name` has a warning
-static int attachment_warned(const char *name)
+// the place of the attachment `name` of a skin
+static unsigned int attachment_place(const char *name)
 {
     unsigned int found = REDDO2D_NONE;
     for (unsigned int at = 0u; at < s_skeleton.count.attachments; at += 1u)
@@ -104,9 +123,67 @@ static int attachment_warned(const char *name)
         found = (own && (s_skeleton.attachments[at].skin != REDDO2D_NONE)) ? at : found;
     }
     cli_check(found != REDDO2D_NONE, name);
-    return (found != REDDO2D_NONE) &&
-           EMBED_CALL(reddo2d_warning.attached, Reddo2dWarningCfg, .skeleton_read = &s_skeleton,
-                      .warnings_read = &s_warnings, .attachment = found);
+    return found;
+}
+
+// 1 where the attachment `name` has a warning
+static int attachment_warned(const char *name)
+{
+    const unsigned int found = attachment_place(name);
+    return (found != REDDO2D_NONE) && (((s_warnings.attachments[found / 64u] >> (found % 64u)) & 1ULL) != 0ULL);
+}
+
+// the list of the problems, with the limit `limit` and with no image for the attachment `name`
+static void problems_listed(unsigned int limit, const char *name)
+{
+    unsigned long long images[REDDO2D_WARNING_ATTACHMENT_WORDS] = {0ULL};
+    const unsigned int place = (name != NULL) ? attachment_place(name) : 0u;
+    images[place / 64u] = (name != NULL) ? (1ULL << (place % 64u)) : 0ULL;
+    s_problem_count =
+        EMBED_CALL(reddo2d_warning.listed, Reddo2dWarningCfg, .skeleton_read = &s_skeleton,
+                   .warnings_read = &s_warnings, .limit = limit, .images_read = images,
+                   .audio_limited = (name != NULL) ? 1u : 0u, .problems_out = s_problems, .room = REDDO2D_PROBLEMS);
+}
+
+// the list: the skin that takes the fix of a constraint, the bone of a weight, and the problems with no fix
+static void problems_checked(void)
+{
+    const unsigned int red = place_of("red");
+    problems_listed(0u, NULL);
+    const Reddo2dProblem *const grab = constraint_problem(REDDO2D_PROBLEM_BONES_SKIN, "grab");
+    cli_check((grab != NULL) && (grab->fixes == 1u) && (grab->skin == red),
+              "a constraint that one skin can take has a fix, which names that skin");
+    const Reddo2dProblem *const bend = constraint_problem(REDDO2D_PROBLEM_IK_INHERIT, "bend");
+    const Reddo2dProblem *const chain = constraint_problem(REDDO2D_PROBLEM_CHAIN_SCALE, "chain");
+    cli_check((bend != NULL) && (bend->fixes == 1u) && (chain != NULL) && (chain->fixes == 1u),
+              "the inherit of an ik and Chain Scale have a fix");
+    const Reddo2dProblem *const idle = constraint_problem(REDDO2D_PROBLEM_PHYSICS_IDLE, "idle");
+    const Reddo2dProblem *const sway = constraint_problem(REDDO2D_PROBLEM_PHYSICS_LENGTH, "sway");
+    cli_check((idle != NULL) && (idle->fixes == 0u) && (sway != NULL) && (sway->fixes == 0u),
+              "a problem of a physics constraint has no fix");
+    const Reddo2dProblem *const cape =
+        problem_of(REDDO2D_PROBLEM_WEIGHT_SKIN, REDDO2D_TREE_ATTACHMENT, attachment_place("cape"));
+    cli_check((cape != NULL) && (cape->fixes == 1u) && (cape->bone == place_of("hero.leg")) && (cape->skin == red),
+              "the fix of an attachment of a skin adds the bone of its weights to that skin");
+    const Reddo2dProblem *const sock =
+        problem_of(REDDO2D_PROBLEM_WEIGHT_BONE, REDDO2D_TREE_ATTACHMENT, attachment_place("sock"));
+    cli_check((sock != NULL) && (sock->fixes == 0u), "an attachment in no skin has no fix for a skin bone");
+    const unsigned int before = s_problem_count;
+    problems_listed(1u, "cape");
+    cli_check((s_problem_count == (before + 2u)) &&
+                  (problem_of(REDDO2D_PROBLEM_IMAGE, REDDO2D_TREE_ATTACHMENT, attachment_place("cape")) != NULL) &&
+                  (problem_of(REDDO2D_PROBLEM_AUDIO_LIMITED, REDDO2D_TREE_GROUP, REDDO2D_TREE_AUDIO) != NULL),
+              "an image that is not there and a folder with more files are problems, and one bone is in the limit");
+    s_skeleton.numbers[s_skeleton.attachments[attachment_place("band")].first_number] = 2.0f;
+    problems_listed(1u, NULL);
+    const Reddo2dProblem *const band =
+        problem_of(REDDO2D_PROBLEM_INFLUENCES, REDDO2D_TREE_ATTACHMENT, attachment_place("band"));
+    cli_check((band != NULL) && (band->fixes == 1u) && (band->influences == 2u),
+              "a vertex with more bones than the limit is a problem with a fix");
+    const unsigned int every = s_problem_count;
+    cli_check(EMBED_CALL(reddo2d_warning.listed, Reddo2dWarningCfg, .skeleton_read = &s_skeleton,
+                         .warnings_read = &s_warnings, .limit = 1u, .problems_out = s_problems, .room = 1u) == every,
+              "the count has each problem, also past the room of the list");
 }
 
 int program_main(int word_count, char **words)
@@ -119,22 +196,21 @@ int program_main(int word_count, char **words)
     if (read)
     {
         EMBED_CALL(reddo2d_warning.read, Reddo2dWarningCfg, .skeleton_read = &s_skeleton, .warnings_out = &s_warnings);
-        cli_check(bone_warned("hero.arm.hand"), "a bone out of the skin of its parent has a warning");
-        cli_check(!bone_warned("hero.arm") && !bone_warned("hero.leg") && !bone_warned("hero.leg.foot") &&
-                      !bone_warned("hero"),
-                  "a bone in each skin of its parent has none");
         cli_check(constraint_warned("reach"), "a constraint out of the skin of its target has a warning");
         cli_check(constraint_warned("grab") && !constraint_warned("hold"),
                   "a constraint on skin bones has a warning until one of their skins names it");
-        cli_check(constraint_warned("chain") && !constraint_warned("rope"),
-                  "Chain Scale takes bones of one parent, or bones under the first one");
+        cli_check(constraint_warned("chain") && !constraint_warned("rope") && !constraint_warned("cord"),
+                  "Chain Scale takes bones of one parent, bones under the first one, and bones with no scale");
+        cli_check(constraint_warned("bend") && !constraint_warned("point"),
+                  "an ik of two bones has a warning for an inherit other than normal, and one of one bone has none");
         cli_check(constraint_warned("idle"), "a physics constraint that moves nothing has a warning");
         cli_check(constraint_warned("sway") && !constraint_warned("lift"),
                   "a physics constraint that turns a bone with no length has a warning");
-        cli_check(attachment_warned("glove") && !attachment_warned("sock"),
-                  "an attachment with weights for a bone with a warning has one");
+        cli_check(attachment_warned("glove") && attachment_warned("sock") && !attachment_warned("rail"),
+                  "an attachment in no skin has a warning for the weights of a skin bone");
         cli_check(attachment_warned("cape") && !attachment_warned("band"),
                   "an attachment of a skin has a warning for the weights of a bone of another skin");
+        problems_checked();
     }
     return cli_on_check();
 }

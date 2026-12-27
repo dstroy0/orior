@@ -97,6 +97,23 @@ static void images_checked(Reddo2dMediaFiles *files)
                           .used_out = &used, .owner = g_view_owner) == REDDO2D_READ) &&
                   (used == 0xfULL),
               "an image has its bit where an attachment draws it, and a sequence draws each of its images");
+    unsigned long long missing[REDDO2D_ART_WORDS] = {~0ULL};
+    (void)EMBED_CALL(reddo2d_art.used, Reddo2dArtCfg, .skeleton_read = &s_skeleton,
+                     .names_read = (const char (*)[REDDO2D_CHAIN_BYTES])files->names, .count = files->count,
+                     .used_out = &used, .missing_out = missing, .owner = g_view_owner);
+    cli_check(missing[0] == 0ULL, "with each image in the folder, no attachment is without its image");
+    (void)EMBED_CALL(reddo2d_art.used, Reddo2dArtCfg, .skeleton_read = &s_skeleton,
+                     .names_read = (const char (*)[REDDO2D_CHAIN_BYTES])files->names, .count = 2u, .used_out = &used,
+                     .missing_out = missing, .owner = g_view_owner);
+    unsigned long long spark = 0ULL;
+    for (unsigned int at = 0u; at < s_skeleton.count.attachments; at += 1u)
+    {
+        const int own = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_skeleton.attachments[at].name, .other = "spark",
+                                   .cap = REDDO2D_CHAIN_BYTES);
+        spark |= (own ? 1ULL : 0ULL) << (at % 64u);
+    }
+    cli_check((missing[0] == spark) && (used == 0x3ULL),
+              "an attachment has its bit where the files do not have its image");
     Reddo2dMediaFiles few;
     cli_check(
         (EMBED_CALL(reddo2d_media_files.read, Reddo2dMediaFilesCfg, .kind = REDDO2D_MEDIA_IMAGES, .folder = s_root,
@@ -136,6 +153,14 @@ static void audio_checked(Reddo2dMediaFiles *files)
     EMBED_CALL(reddo2d_media_files.sounded, Reddo2dMediaFilesCfg, .files_read = files, .skeleton_read = &s_skeleton,
                .used_out = &used);
     cli_check(used == 0xaULL, "a sound has its bit where an event plays it, with the end of its name or with none");
+    unsigned long long missing[REDDO2D_MEDIA_EVENT_WORDS] = {~0ULL};
+    const Reddo2dMediaFiles first = {.names = files->names, .count = 2u};
+    EMBED_CALL(reddo2d_media_files.sounded, Reddo2dMediaFilesCfg, .files_read = files, .skeleton_read = &s_skeleton,
+               .used_out = &used, .missing_out = missing);
+    cli_check(missing[0] == 0ULL, "with each sound in the folder, no event is without its sound");
+    EMBED_CALL(reddo2d_media_files.sounded, Reddo2dMediaFilesCfg, .files_read = &first, .skeleton_read = &s_skeleton,
+               .used_out = &used, .missing_out = missing);
+    cli_check(missing[0] == 1ULL, "an event has its bit where the files do not have its sound");
     cli_check((EMBED_CALL(reddo2d_media_files.found, Reddo2dMediaFilesCfg, .kind = REDDO2D_MEDIA_AUDIO,
                           .files_read = files, .name = "gun/reload", .length = 10u) == 0u) &&
                   (EMBED_CALL(reddo2d_media_files.found, Reddo2dMediaFilesCfg, .kind = REDDO2D_MEDIA_AUDIO,

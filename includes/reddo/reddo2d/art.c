@@ -599,21 +599,43 @@ static int art_name_order(const void *left, const void *right)
     return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = ART_IMAGE_BYTES);
 }
 
-// 1 where the `count` sorted names at `names` have `name`
-static int art_name_held(const char (*names)[ART_IMAGE_BYTES], unsigned int count, const char *name)
+// The place of `name` among the `count` sorted names at `names`, REDDO2D_NONE where they do not have it. Each search
+// for one name gives one place, also where the names have it more than once
+static unsigned int art_name_place(const char (*names)[ART_IMAGE_BYTES], unsigned int count, const char *name)
 {
     unsigned int low = 0u;
     unsigned int high = count;
-    int held = 0;
-    while (!held && (low < high))
+    unsigned int place = REDDO2D_NONE;
+    while ((place == REDDO2D_NONE) && (low < high))
     {
         const unsigned int middle = low + ((high - low) / 2u);
         const int order = art_name_order(names[middle], name);
-        held = order == 0;
+        place = (order == 0) ? middle : REDDO2D_NONE;
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return held;
+    return place;
+}
+
+// A bit into `missing` for each attachment of `skeleton` whose image has no file. `names` has the `count` sorted names
+// of the images, and `had` has a bit for the place of each of them with a file. A sequence looks for its setup frame
+static void art_missing_put(const Reddo2dSkeleton *skeleton, const char (*names)[ART_IMAGE_BYTES], unsigned int count,
+                            const unsigned long long *had, unsigned long long *missing)
+{
+    const int svg = art_ends(skeleton->images, art_length(skeleton->images), s_svg_end);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = missing, .val = 0u,
+               .bytes = REDDO2D_ART_WORDS * sizeof(unsigned long long));
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        const Reddo2dAttachment *const one = &skeleton->attachments[at];
+        char image[ART_IMAGE_BYTES] = {0};
+        // the setup frame of a sequence is a small whole number, which the read holds
+        const int imaged =
+            art_attachment_named(one, svg, (unsigned int)one->value[REDDO2D_ATTACHMENT_SEQUENCE_SETUP], image);
+        const unsigned int place = imaged ? art_name_place(names, count, image) : REDDO2D_NONE;
+        const int found = (place != REDDO2D_NONE) && (((had[place / 64u] >> (place % 64u)) & 1ULL) != 0ULL);
+        missing[at / 64u] |= ((imaged && !found) ? 1ULL : 0ULL) << (at % 64u);
+    }
 }
 
 unsigned int reddo2d_art_used(const Reddo2dArtCfg *args)
@@ -630,7 +652,8 @@ unsigned int reddo2d_art_used(const Reddo2dArtCfg *args)
     }
     char (*const names)[ART_IMAGE_BYTES] =
         g_platform_guard->temporary_buf_alloc((size_t)room * ART_IMAGE_BYTES, args->owner);
-    void *const spare =
+    // the scratch of the sort, and then a bit for each name that has a file
+    unsigned long long *const spare =
         (names != NULL) ? g_platform_guard->temporary_buf_alloc((size_t)room * ART_IMAGE_BYTES, args->owner) : NULL;
     if (spare == NULL)
     {
@@ -653,7 +676,8 @@ unsigned int reddo2d_art_used(const Reddo2dArtCfg *args)
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = names, .bytes = ART_IMAGE_BYTES, .scratch = spare, .count = count,
                      .order = art_name_order);
-    g_platform_guard->buf_release(spare, args->owner);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = spare, .val = 0u,
+               .bytes = ((size_t)(room + 63u) / 64u) * sizeof(unsigned long long));
     for (unsigned int file = 0u; file < args->count; file += 1u)
     {
         const char *const path = args->names_read[file];
@@ -663,9 +687,19 @@ unsigned int reddo2d_art_used(const Reddo2dArtCfg *args)
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = image, .src = path, .cap = REDDO2D_CHAIN_BYTES);
         }
         const int named = svg || (art_image_named(path, art_length(path), image) != 0u);
-        const int held = named && art_name_held((const char (*)[ART_IMAGE_BYTES])names, count, image);
-        args->used_out[file / 64u] |= (held ? 1ULL : 0ULL) << (file % 64u);
+        const unsigned int place =
+            named ? art_name_place((const char (*)[ART_IMAGE_BYTES])names, count, image) : REDDO2D_NONE;
+        if (place != REDDO2D_NONE)
+        {
+            args->used_out[file / 64u] |= 1ULL << (file % 64u);
+            spare[place / 64u] |= 1ULL << (place % 64u);
+        }
     }
+    if (args->missing_out != NULL)
+    {
+        art_missing_put(skeleton, (const char (*)[ART_IMAGE_BYTES])names, count, spare, args->missing_out);
+    }
+    g_platform_guard->buf_release(spare, args->owner);
     g_platform_guard->buf_release(names, args->owner);
     return REDDO2D_READ;
 }

@@ -152,6 +152,8 @@
 #define R2D_SKELETONVIEW_FILTER 0xa00000u
 // the edges of the kept boxes of the Dopesheet, 2 for each box, the left one first
 #define R2D_SKELETONVIEW_BOX_EDGES 0xb00000u
+// the warning of the viewport, which opens the Problems pane
+#define R2D_SKELETONVIEW_PROBLEMS 0xbfffffu
 // The parts of the floating panes. The parts of the pane `pane_` of R2D_SKELETON_PANE_* start at
 // R2D_SKELETONVIEW_PANE. The first three are the ground, the title and the close mark, and the parts of its own follow
 #define R2D_SKELETONVIEW_PANE_SPAN 0x1000u
@@ -373,6 +375,11 @@
 #define R2D_SKELETONVIEW_GHOST_PARTS (R2D_SKELETONVIEW_GHOST_BUTTON + R2D_SKELETON_GHOST_BUTTONS)
 // the Metrics pane has its ground, its title and its close mark, and no parts of its own
 #define R2D_SKELETONVIEW_METRICS_PARTS 3u
+// the parts of its own of the Problems pane: the button that fixes each problem, the rows, and the Fix button of each
+#define R2D_SKELETONVIEW_PROBLEMS_MEND 3u
+#define R2D_SKELETONVIEW_PROBLEMS_ROW 4u
+#define R2D_SKELETONVIEW_PROBLEMS_FIX (R2D_SKELETONVIEW_PROBLEMS_ROW + R2D_SKELETON_PROBLEM_ROWS)
+#define R2D_SKELETONVIEW_PROBLEMS_PARTS (R2D_SKELETONVIEW_PROBLEMS_FIX + R2D_SKELETON_PROBLEM_ROWS)
 // The parts of the Outline pane: the check of the ghosts, and the slider of the zoom. Then come the button of the zoom
 // 100%, the button that fits the skeleton, and the frame
 #define R2D_SKELETONVIEW_OUTLINE_GHOSTING 3u

@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// warning.c: the warnings of a skeleton, by the rules of Spine for skins, for physics constraints and for Chain Scale.
-// Each set of records is a set of bits. One walk of the skins gives the sets of all of them
+// warning.c: the warnings of a skeleton, by the rules of Spine for skins, for two-bone IK, for physics constraints and
+// for Chain Scale. Each set of records is a set of bits. One walk of the skins gives the sets of all of them, and the
+// list of the problems reads those sets
 #include "warning.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -10,6 +11,15 @@
 #define WARNING_CHAIN_SCALE 2.0
 
 _Static_assert(REDDO2D_CONSTRAINTS <= 64u, "warning.c: a word has a bit for each constraint");
+_Static_assert(REDDO2D_SKINS <= 64u, "warning.c: a word has a bit for each skin");
+
+// The list that a walk fills: the problems, their room, and the count of all of them
+typedef struct
+{
+    Reddo2dProblem *problems;
+    unsigned int room;
+    unsigned int count;
+} WarningList;
 
 // 1 where the set `set` has the bone `bone`
 static unsigned long long warning_has(const unsigned long long *set, unsigned int bone)
@@ -64,36 +74,92 @@ static unsigned int warning_target(const Reddo2dSkeleton *skeleton, const Reddo2
     return (constraint->kind == REDDO2D_CONSTRAINT_PATH) ? skeleton->slots[target].bone : target;
 }
 
-// 1 where the values of the path constraint or of the physics constraint `constraint` give it a warning
-static unsigned long long warning_valued(const Reddo2dSkeleton *skeleton, const Reddo2dConstraint *constraint)
+// 1 where Chain Scale of the path constraint `constraint` can be wrong. Its bones then have different parents, and one
+// of them has a scale other than 1
+static int warning_chained(const Reddo2dSkeleton *skeleton, const Reddo2dConstraint *constraint)
+{
+    const unsigned int first = REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link]);
+    int beside = 1;
+    int under = 1;
+    int scaled = 0;
+    for (unsigned int at = 0u; at < constraint->links; at += 1u)
+    {
+        const unsigned int bone = REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + at]);
+        const Reddo2dBone *const record = &skeleton->bones[bone];
+        beside = beside && (record->parent == skeleton->bones[first].parent);
+        under = under && ((at == 0u) || (record->parent == first));
+        scaled = scaled || (record->value[REDDO2D_BONE_SCALE_X] != 1.0) || (record->value[REDDO2D_BONE_SCALE_Y] != 1.0);
+    }
+    return !beside && !under && scaled;
+}
+
+// the kind of the problem that the values of `constraint` give it, REDDO2D_PROBLEM_KINDS for none
+static unsigned int warning_valued(const Reddo2dSkeleton *skeleton, const Reddo2dConstraint *constraint)
 {
     const double *const value = constraint->value;
     if (constraint->links == 0u)
     {
-        return 0ULL;
+        return REDDO2D_PROBLEM_KINDS;
     }
-    const unsigned int first = REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link]);
+    const Reddo2dBone *const first = &skeleton->bones[REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link])];
     if (constraint->kind == REDDO2D_CONSTRAINT_PHYSICS)
     {
         const int turns = (value[REDDO2D_PHYSICS_ROTATE] > 0.0) || (value[REDDO2D_PHYSICS_SCALE_X] > 0.0) ||
                           (value[REDDO2D_PHYSICS_SHEAR_X] > 0.0);
         const int moves = turns || (value[REDDO2D_PHYSICS_X] > 0.0) || (value[REDDO2D_PHYSICS_Y] > 0.0);
-        const int length = skeleton->bones[first].value[REDDO2D_BONE_LENGTH] != 0.0;
-        return (unsigned long long)(!moves || (turns && !length));
+        const int short_bone = turns && (first->value[REDDO2D_BONE_LENGTH] == 0.0);
+        return !moves ? REDDO2D_PROBLEM_PHYSICS_IDLE
+                      : (short_bone ? REDDO2D_PROBLEM_PHYSICS_LENGTH : REDDO2D_PROBLEM_KINDS);
     }
-    if ((constraint->kind != REDDO2D_CONSTRAINT_PATH) || (value[REDDO2D_PATH_ROTATE_MODE] != WARNING_CHAIN_SCALE))
+    if ((constraint->kind == REDDO2D_CONSTRAINT_IK) && (constraint->links == 2u))
     {
-        return 0ULL;
+        const Reddo2dBone *const second =
+            &skeleton->bones[REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + 1u])];
+        // the code of the normal `inherit` is 0
+        const int normal = (first->value[REDDO2D_BONE_INHERIT] == 0.0) && (second->value[REDDO2D_BONE_INHERIT] == 0.0);
+        return normal ? REDDO2D_PROBLEM_KINDS : REDDO2D_PROBLEM_IK_INHERIT;
     }
-    int beside = 1;
-    int under = 1;
-    for (unsigned int at = 1u; at < constraint->links; at += 1u)
+    const int chains =
+        (constraint->kind == REDDO2D_CONSTRAINT_PATH) && (value[REDDO2D_PATH_ROTATE_MODE] == WARNING_CHAIN_SCALE);
+    return (chains && warning_chained(skeleton, constraint)) ? REDDO2D_PROBLEM_CHAIN_SCALE : REDDO2D_PROBLEM_KINDS;
+}
+
+// 1 where the attachment `attachment` is in a skin. One of the skin `default` is in no skin of Spine
+static int warning_skin_has(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment)
+{
+    return (attachment->skin < skeleton->count.skins) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->skins[attachment->skin].name, .other = "default",
+                       .cap = REDDO2D_CHAIN_BYTES);
+}
+
+// The skin bones that the attachment `at` has weights for and its skin does not have, into the set `out`. 1 where there
+// is one
+static int warning_weighed(const Reddo2dSkeleton *skeleton, const Reddo2dWarnings *warnings, unsigned int at,
+                           unsigned long long *out)
+{
+    const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+    const Reddo2dAttachment *weights = attachment;
+    // a linked mesh has the weights of its parent
+    for (unsigned int step = 0u;
+         (weights->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (weights->parent < skeleton->count.attachments) &&
+         (step < skeleton->count.attachments);
+         step += 1u)
     {
-        const unsigned int bone = REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + at]);
-        beside = beside && (skeleton->bones[bone].parent == skeleton->bones[first].parent);
-        under = under && (skeleton->bones[bone].parent == first);
+        weights = &skeleton->attachments[weights->parent];
     }
-    return (unsigned long long)(!beside && !under);
+    for (unsigned int link = 0u; link < weights->links; link += 1u)
+    {
+        warning_put(out, REDDO2D_SKELETON_INDEX(skeleton->links[weights->first_link + link]) % REDDO2D_BONES, 1ULL);
+    }
+    const int in_skin = warning_skin_has(skeleton, attachment);
+    unsigned long long any = 0ULL;
+    for (unsigned int word = 0u; word < REDDO2D_WARNING_WORDS; word += 1u)
+    {
+        const unsigned long long own = in_skin ? warnings->skin_bones[attachment->skin % REDDO2D_SKINS][word] : 0ULL;
+        out[word] &= warnings->skinned[word] & ~own;
+        any |= out[word];
+    }
+    return any != 0ULL;
 }
 
 void reddo2d_warning_read(const Reddo2dWarningCfg *args)
@@ -101,22 +167,23 @@ void reddo2d_warning_read(const Reddo2dWarningCfg *args)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     Reddo2dWarnings *const warnings = args->warnings_out;
     *warnings = (Reddo2dWarnings){0};
-    // the constraints that a skin names with one of their bones
+    // the constraints that a skin names with one of their bones, and the skins that name a bone of each constraint
     unsigned long long joined = 0ULL;
+    unsigned long long near[REDDO2D_CONSTRAINTS] = {0ULL};
+    // the skin bones that a skin names. A bone with `skin true` that no skin names is never active
+    unsigned long long held[REDDO2D_WARNING_WORDS] = {0ULL};
+    for (unsigned int bone = 0u; bone < skeleton->count.bones; bone += 1u)
+    {
+        warning_put(warnings->skinned, bone,
+                    (unsigned long long)(skeleton->bones[bone].value[REDDO2D_BONE_SKIN] != 0.0));
+    }
     for (unsigned int skin = 0u; skin < skeleton->count.skins; skin += 1u)
     {
-        unsigned long long own[REDDO2D_WARNING_WORDS] = {0ULL};
-        // the bones of the skin, and each bone under one of them
-        unsigned long long under[REDDO2D_WARNING_WORDS] = {0ULL};
+        unsigned long long *const own = warnings->skin_bones[skin % REDDO2D_SKINS];
         const unsigned long long named = warning_skin_read(skeleton, skin, own);
-        for (unsigned int bone = 0u; bone < skeleton->count.bones; bone += 1u)
+        for (unsigned int word = 0u; word < REDDO2D_WARNING_WORDS; word += 1u)
         {
-            const unsigned int parent = skeleton->bones[bone].parent;
-            const unsigned long long over = (parent < bone) ? warning_has(under, parent) : 0ULL;
-            const unsigned long long has = warning_has(own, bone);
-            warning_put(under, bone, over | has);
-            warning_put(warnings->bones, bone, over & (has ^ 1ULL));
-            warning_put(warnings->skinned, bone, has);
+            held[word] |= own[word];
         }
         for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
         {
@@ -129,7 +196,10 @@ void reddo2d_warning_read(const Reddo2dWarningCfg *args)
             {
                 moved |= warning_has(own, REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]));
             }
-            warnings->constraints |= (aimed & (has ^ 1ULL)) << at;
+            const unsigned long long apart = aimed & (has ^ 1ULL);
+            warnings->kinds[REDDO2D_PROBLEM_TARGET_SKIN] |= apart << at;
+            warnings->absent[at] |= apart << (skin % 64u);
+            near[at] |= moved << (skin % 64u);
             joined |= (moved & has) << at;
         }
     }
@@ -139,43 +209,161 @@ void reddo2d_warning_read(const Reddo2dWarningCfg *args)
         unsigned long long every = (unsigned long long)(warning_links(constraint) != 0u);
         for (unsigned int link = 0u; link < warning_links(constraint); link += 1u)
         {
-            every &=
-                warning_has(warnings->skinned, REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]));
+            every &= warning_has(held, REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]));
         }
-        const unsigned long long apart = every & (((joined >> at) & 1ULL) ^ 1ULL);
-        warnings->constraints |= (apart | warning_valued(skeleton, constraint)) << at;
+        // the skins of the target come first, as a skin of theirs can take this problem away too
+        const unsigned long long apart =
+            every & (((joined >> at) & 1ULL) ^ 1ULL) & (unsigned long long)(warnings->absent[at] == 0ULL);
+        warnings->kinds[REDDO2D_PROBLEM_BONES_SKIN] |= apart << at;
+        warnings->absent[at] |= (apart != 0ULL) ? near[at] : 0ULL;
+        const unsigned int kind = warning_valued(skeleton, constraint);
+        if (kind < REDDO2D_PROBLEM_CONSTRAINTS)
+        {
+            warnings->kinds[kind] |= 1ULL << at;
+        }
+    }
+    for (unsigned int kind = 0u; kind < REDDO2D_PROBLEM_CONSTRAINTS; kind += 1u)
+    {
+        warnings->constraints |= warnings->kinds[kind];
+    }
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        unsigned long long bones[REDDO2D_WARNING_WORDS] = {0ULL};
+        const unsigned long long warned = warning_weighed(skeleton, warnings, at, bones) ? (1ULL << (at % 64u)) : 0ULL;
+        warnings->attachments[(at / 64u) % REDDO2D_WARNING_ATTACHMENT_WORDS] |= warned;
     }
 }
 
-int reddo2d_warning_attached(const Reddo2dWarningCfg *args)
+// the problem `problem` at the end of `list`, or its count alone where the list has no room
+static void warning_listed_put(WarningList *list, Reddo2dProblem problem)
+{
+    if (list->count < list->room)
+    {
+        list->problems[list->count] = problem;
+    }
+    list->count += 1u;
+}
+
+// the problems of the constraint `at` onto `list`
+static void warning_constraint_listed(const Reddo2dWarnings *warnings, unsigned int at, WarningList *list)
+{
+    const unsigned long long absent = warnings->absent[at];
+    // Only a constraint that one skin can take has a fix. The place of the bit is that skin
+    const unsigned int only = ((absent != 0ULL) && ((absent & (absent - 1ULL)) == 0ULL))
+                                  ? (unsigned int)__builtin_ctzll(absent)
+                                  : REDDO2D_NONE;
+    for (unsigned int kind = 0u; kind < REDDO2D_PROBLEM_CONSTRAINTS; kind += 1u)
+    {
+        if (((warnings->kinds[kind] >> at) & 1ULL) == 0ULL)
+        {
+            continue;
+        }
+        const int skins = (kind == REDDO2D_PROBLEM_TARGET_SKIN) || (kind == REDDO2D_PROBLEM_BONES_SKIN);
+        const int edits = (kind == REDDO2D_PROBLEM_IK_INHERIT) || (kind == REDDO2D_PROBLEM_CHAIN_SCALE);
+        warning_listed_put(list, (Reddo2dProblem){.kind = kind,
+                                                  .row = REDDO2D_TREE_CONSTRAINT,
+                                                  .place = at,
+                                                  .bone = REDDO2D_NONE,
+                                                  .skin = skins ? only : REDDO2D_NONE,
+                                                  .fixes = (edits || (skins && (only != REDDO2D_NONE))) ? 1u : 0u});
+    }
+}
+
+// the most bones of a vertex of `attachment`, 0 for one with no weights of its own
+static unsigned int warning_influences(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment)
+{
+    unsigned int most = 0u;
+    unsigned int read = 0u;
+    for (unsigned int vertex = 0u;
+         (attachment->weighted != 0u) && (vertex < attachment->vertices) && (read < attachment->numbers); vertex += 1u)
+    {
+        // the count of the bones of a vertex is a small whole number, which the read holds
+        const unsigned int bones = (unsigned int)skeleton->numbers[attachment->first_number + read];
+        most = (bones > most) ? bones : most;
+        read += 1u + (3u * bones);
+    }
+    return most;
+}
+
+// the problems of the attachment `at` onto `list`, one for each bone that its skin does not have
+static void warning_attachment_listed(const Reddo2dWarningCfg *args, unsigned int at, WarningList *list)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    const Reddo2dAttachment *const attachment = &skeleton->attachments[args->attachment];
-    const Reddo2dAttachment *weights = attachment;
-    // a linked mesh has the weights of its parent
-    for (unsigned int step = 0u;
-         (weights->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (weights->parent < skeleton->count.attachments) &&
-         (step < skeleton->count.attachments);
-         step += 1u)
+    const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+    const Reddo2dProblem plain = {
+        .row = REDDO2D_TREE_ATTACHMENT, .place = at, .bone = REDDO2D_NONE, .skin = REDDO2D_NONE};
+    unsigned long long bones[REDDO2D_WARNING_WORDS] = {0ULL};
+    const unsigned long long warned =
+        (args->warnings_read->attachments[(at / 64u) % REDDO2D_WARNING_ATTACHMENT_WORDS] >> (at % 64u)) & 1ULL;
+    if (warned != 0ULL)
     {
-        weights = &skeleton->attachments[weights->parent];
+        (void)warning_weighed(skeleton, args->warnings_read, at, bones);
     }
-    // an attachment of the skin `default` is in no skin of Spine
-    const int in_skin = (attachment->skin < skeleton->count.skins) &&
-                        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->skins[attachment->skin].name,
-                                    .other = "default", .cap = REDDO2D_CHAIN_BYTES);
-    unsigned long long own[REDDO2D_WARNING_WORDS] = {0ULL};
-    if (in_skin)
+    const int in_skin = warning_skin_has(skeleton, attachment);
+    for (unsigned int word = 0u; word < REDDO2D_WARNING_WORDS; word += 1u)
     {
-        (void)warning_skin_read(skeleton, attachment->skin, own);
+        for (unsigned long long left = bones[word]; left != 0ULL; left &= left - 1ULL)
+        {
+            Reddo2dProblem weight = plain;
+            weight.kind = in_skin ? REDDO2D_PROBLEM_WEIGHT_SKIN : REDDO2D_PROBLEM_WEIGHT_BONE;
+            weight.bone = (word * 64u) + (unsigned int)__builtin_ctzll(left);
+            weight.skin = in_skin ? attachment->skin : REDDO2D_NONE;
+            weight.fixes = in_skin ? 1u : 0u;
+            warning_listed_put(list, weight);
+        }
     }
-    unsigned long long warned = 0ULL;
-    for (unsigned int at = 0u; at < weights->links; at += 1u)
+    const unsigned int influences = (args->limit != 0u) ? warning_influences(skeleton, attachment) : 0u;
+    if (influences > args->limit)
     {
-        const unsigned int bone = REDDO2D_SKELETON_INDEX(skeleton->links[weights->first_link + at]);
-        const unsigned long long other =
-            in_skin ? (warning_has(args->warnings_read->skinned, bone) & (warning_has(own, bone) ^ 1ULL)) : 0ULL;
-        warned |= warning_has(args->warnings_read->bones, bone) | other;
+        Reddo2dProblem most = plain;
+        most.kind = REDDO2D_PROBLEM_INFLUENCES;
+        most.influences = influences;
+        most.fixes = 1u;
+        warning_listed_put(list, most);
     }
-    return warned != 0ULL;
+    if ((args->images_read != NULL) && (((args->images_read[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL))
+    {
+        Reddo2dProblem image = plain;
+        image.kind = REDDO2D_PROBLEM_IMAGE;
+        warning_listed_put(list, image);
+    }
+}
+
+unsigned int reddo2d_warning_listed(const Reddo2dWarningCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dProblem folder = {.place = REDDO2D_NONE, .bone = REDDO2D_NONE, .skin = REDDO2D_NONE};
+    WarningList list = {.problems = args->problems_out, .room = args->room};
+    for (unsigned long long left = args->warnings_read->constraints; left != 0ULL; left &= left - 1ULL)
+    {
+        warning_constraint_listed(args->warnings_read, (unsigned int)__builtin_ctzll(left), &list);
+    }
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        warning_attachment_listed(args, at, &list);
+    }
+    for (unsigned int at = 0u; (args->sounds_read != NULL) && (at < skeleton->count.events); at += 1u)
+    {
+        if (((args->sounds_read[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL)
+        {
+            Reddo2dProblem sound = folder;
+            sound.kind = REDDO2D_PROBLEM_SOUND;
+            sound.row = REDDO2D_TREE_EVENT;
+            sound.place = at;
+            warning_listed_put(&list, sound);
+        }
+    }
+    const unsigned int limited[2] = {args->images_limited, args->audio_limited};
+    for (unsigned int kind = 0u; kind < 2u; kind += 1u)
+    {
+        if (limited[kind] != 0u)
+        {
+            Reddo2dProblem more = folder;
+            more.kind = REDDO2D_PROBLEM_IMAGES_LIMITED + kind;
+            more.row = REDDO2D_TREE_GROUP;
+            more.place = (kind == 0u) ? REDDO2D_TREE_IMAGES : REDDO2D_TREE_AUDIO;
+            warning_listed_put(&list, more);
+        }
+    }
+    return list.count;
 }

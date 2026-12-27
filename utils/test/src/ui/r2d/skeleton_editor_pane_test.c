@@ -953,6 +953,135 @@ static void metrics_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the place of the problem of the kind `kind` among the rows of the Problems pane, their most for none
+static unsigned int problem_row(unsigned int kind)
+{
+    const R2dSkeletonProblemsShown shown = shown_read().problems;
+    unsigned int found = R2D_SKELETON_PROBLEM_ROWS;
+    for (unsigned int at = 0u; at < shown.rows; at += 1u)
+    {
+        found = (shown.row[at]->problem.kind == kind) ? at : found;
+    }
+    return found;
+}
+
+// a press on the part `part` of the problem of the kind `kind`, and the step that reads the text
+static int problem_pressed(Work *work, const WindowFrame *frame, const char *key, unsigned int part, unsigned int kind)
+{
+    const int answer =
+        list_pressed(work, frame, R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_PROBLEMS) + part + problem_row(kind), 1u);
+    (void)stepped_at(key, 0ULL);
+    return answer;
+}
+
+// The Problems view of Spine 4.3: the list, a press that selects the record, the fix of one problem, and Fix All
+static void problems_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_wrong[] = "skeleton wrong\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "bone root\n"
+                                  "bone root.arm length 4 inherit noScale\n"
+                                  "bone root.arm.hand length 4 inherit onlyTranslation\n"
+                                  "bone root.wing length 4 skin true\n"
+                                  "bone root.tail length 4\n"
+                                  "bone root.goal x 6\n"
+                                  "slot root.body attachment cloth\n"
+                                  "ik reach bones root.arm root.arm.hand target root.goal\n"
+                                  "physics idle bone root.tail\n"
+                                  "physics flap bone root.wing x 1\n"
+                                  "skin default\n"
+                                  "attachment root.body.cloth path\n"
+                                  "vertices 3 root 0 0 0.5 root.arm 0 0 0.3 root.goal 0 0 0.2 1 root 0 0 1 "
+                                  "1 root 0 1 1\n"
+                                  "vertices 1 root 0 2 1 1 root 0 3 1 1 root 0 3 1\n"
+                                  "end\n"
+                                  "end\n"
+                                  "skin red bones root.wing\n"
+                                  "attachment root.body.cape path\n"
+                                  "vertices 0 0 0 0 0 1 0 2 0 3 0 3\n"
+                                  "end\n"
+                                  "end\n"
+                                  "skin blue\n"
+                                  "attachment root.body.scarf path\n"
+                                  "vertices 1 root.wing 0 0 1 1 root.wing 0 0 1 1 root.wing 0 1 1\n"
+                                  "vertices 1 root.wing 0 2 1 1 root.wing 0 3 1 1 root.wing 0 3 1\n"
+                                  "end\n"
+                                  "end\n"
+                                  "event step audio gone\n";
+    file_written("skel/wrong.skeleton", s_wrong);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/wrong.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/wrong.skeleton", s_wrong, 1ULL);
+    (void)editor_stepped(key, "skel/wrong.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check(shown_read().problems.count == 5u, "the problems count with the pane closed");
+    // the warning stands at the top right of the viewport
+    const Rect scene = panel_body(frame, R2D_PANEL_SCENE);
+    int hit = 0;
+    view_looked(work, frame);
+    for (int x = scene.x + scene.width - 1; !hit && (x > (scene.x + scene.width - 40)); x -= 1)
+    {
+        hit = part_looked(x, scene.y + 12) == R2D_SKELETONVIEW_PROBLEMS;
+    }
+    cli_check(hit, "the warning of the viewport takes a press at its top right");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_PROBLEMS);
+    cli_check(pane_shown(R2D_SKELETON_PANE_PROBLEMS), "the warning of the viewport opens the Problems pane");
+    drawn(raster, work, frame, palette);
+    const R2dSkeletonProblemsShown first = shown_read().problems;
+    cli_check((first.rows == 5u) && first.fixes && (problem_row(REDDO2D_PROBLEM_IK_INHERIT) == 0u) &&
+                  (problem_row(REDDO2D_PROBLEM_PHYSICS_IDLE) < 5u) && (problem_row(REDDO2D_PROBLEM_BONES_SKIN) < 5u) &&
+                  (problem_row(REDDO2D_PROBLEM_WEIGHT_SKIN) < 5u) && (problem_row(REDDO2D_PROBLEM_SOUND) < 5u),
+              "the pane has a row for each problem");
+    const unsigned int slider = R2D_SKELETON_WEIGHTS_LIMIT;
+    (void)EMBED_CALL(r2d_skeleton_weights.slid, R2dSkeletonEditorCfg, .key = key, .at = slider, .place = 0.17f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check((shown_read().problems.count == 6u) && (problem_row(REDDO2D_PROBLEM_INFLUENCES) < 6u),
+              "a lower Influence limit gives the attachment a problem at once");
+    const unsigned int before = shown_read().constraint.rows;
+    (void)problem_pressed(work, frame, key, R2D_SKELETONVIEW_PROBLEMS_ROW, REDDO2D_PROBLEM_PHYSICS_IDLE);
+    cli_check((before == 0u) && (shown_read().constraint.rows != 0u),
+              "a press on a problem selects its constraint, whose properties then show");
+    cli_check(tree_row_found(REDDO2D_TREE_ATTACHMENT, "scarf") >= shown_read().rows,
+              "the tree does not have an attachment of a skin that is not active");
+    (void)problem_pressed(work, frame, key, R2D_SKELETONVIEW_PROBLEMS_ROW, REDDO2D_PROBLEM_WEIGHT_SKIN);
+    cli_check(tree_row_found(REDDO2D_TREE_ATTACHMENT, "scarf") < shown_read().rows,
+              "a press on its problem makes the skin of the attachment active");
+    (void)problem_pressed(work, frame, key, R2D_SKELETONVIEW_PROBLEMS_FIX, REDDO2D_PROBLEM_IK_INHERIT);
+    cli_check(view_holds(key, "bone root.arm length 4\n") && view_holds(key, "bone root.arm.hand length 4\n") &&
+                  (shown_read().problems.count == 5u),
+              "the fix of an ik gives its two bones the normal inherit");
+    text_undone(key);
+    (void)stepped_at(key, 0ULL);
+    cli_check(view_holds(key, "bone root.arm length 4 inherit noScale\n") &&
+                  view_holds(key, "bone root.arm.hand length 4 inherit onlyTranslation\n"),
+              "one undo takes the fix of both bones back");
+    (void)problem_pressed(work, frame, key, R2D_SKELETONVIEW_PROBLEMS_ROW, REDDO2D_PROBLEM_PHYSICS_IDLE);
+    const unsigned int rows = shown_read().constraint.rows;
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_PROBLEMS) + R2D_SKELETONVIEW_PROBLEMS_MEND,
+                       1u);
+    (void)stepped_at(key, 0ULL);
+    const R2dSkeletonProblemsShown after = shown_read().problems;
+    cli_check((after.count == 2u) && !after.fixes && (problem_row(REDDO2D_PROBLEM_PHYSICS_IDLE) < 2u) &&
+                  (problem_row(REDDO2D_PROBLEM_SOUND) < 2u),
+              "Fix All leaves the problems that have no fix");
+    cli_check((rows != 0u) && (shown_read().constraint.rows == rows), "the selection stays over Fix All");
+    cli_check(view_holds(key, "skin red bones root.wing physics flap\n") &&
+                  view_holds(key, "skin blue bones root.wing\n") && !view_holds(key, "vertices 3 root") &&
+                  view_holds(key, "vertices 2 root"),
+              "the constraint and the bone go into their skins, and the vertex keeps two bones");
+    text_undone(key);
+    (void)stepped_at(key, 0ULL);
+    cli_check(shown_read().problems.count == 6u, "one undo takes each of the fixes back");
+    (void)EMBED_CALL(r2d_skeleton_weights.slid, R2dSkeletonEditorCfg, .key = key, .at = slider, .place = 1.0f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PROBLEMS);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
 // The Timeline view of Spine. Its controls play, its ruler scrubs, and its slider and its button zoom
 static void timeline_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette);
 
@@ -1289,6 +1418,7 @@ int program_main(int word_count, char **words)
     ghosts_checked(&room.work, &room.frame);
     highlight_checked(&room.work, &room.frame);
     metrics_checked(&room.work, &room.frame);
+    problems_checked(&room.raster, &room.work, &room.frame, room.palette);
     export_checked(&room.work, &room.frame);
     timeline_checked(&room.raster, &room.work, &room.frame, room.palette);
     audio_pane_checked(&room.raster, &room.work, &room.frame, room.palette);

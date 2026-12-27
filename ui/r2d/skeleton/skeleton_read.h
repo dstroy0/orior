@@ -529,6 +529,15 @@ R2dSkeletonGhostsShown skeleton_read_ghosts_shown(const SkeletonReadCfg *args);
 unsigned int skeleton_read_ghosts_color(const SkeletonReadCfg *args);
 // Metrics as the view shows it
 R2dSkeletonMetricsShown skeleton_read_metrics_shown(const SkeletonReadCfg *args);
+// 1 where the problem `at` of the list is one now. The slider Influence limit takes some of them out
+int skeleton_read_problem_on(const SkeletonReadCfg *args);
+// the problems as the view shows them
+R2dSkeletonProblemsShown skeleton_read_problems_shown(const SkeletonReadCfg *args);
+// The row of the tree of the problem `at`, REDDO2D_NONE where the tree does not have it. An attachment of a skin that
+// is not active has no row
+unsigned int skeleton_read_problem_row(const SkeletonReadCfg *args);
+// the row of the skin that shows the attachment of the problem `at`, REDDO2D_NONE where the tree has the attachment now
+unsigned int skeleton_read_problem_skin(const SkeletonReadCfg *args);
 // The Export pane as the view shows it (skeleton_exporter.c). The preview of the pane goes after the text and the
 // settings on show
 R2dSkeletonExporterShown skeleton_read_exporter_shown(const SkeletonReadCfg *args);

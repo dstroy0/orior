@@ -144,6 +144,16 @@ EMBED_INLINE void skeletonview_modes_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = args->laid->modes[at],
                    .text = r2d_skeletonview_modes[at], .lit = (unsigned long long)(at == args->shown->mode));
     }
+    if (args->laid->problems.width > 0)
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->laid->problems,
+                   .color = work->palette->surface);
+        // the icon stands in the middle of its box
+        const int side =
+            EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = (int)R2D_SKELETONVIEW_ICON);
+        (void)EMBED_CALL(skeletonview_record_icon_draw, SkeletonviewCtx, .work = work, .rect = args->laid->problems,
+                         .x = args->laid->problems.x + ((args->laid->problems.width - side) / 2), .at = REDDO2D_NONE);
+    }
 }
 
 // The mark at the origin of the bone `at`: its icon `text`, or a crosshair for a bone with no icon and no length
@@ -570,8 +580,8 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
                        .color = palette->selection_idle);
         }
         EMBED_CALL(skeletonview_row_guides_draw, SkeletonviewCtx, .work = work, .shown = shown, .rect = rect, .at = at);
-        // a search dims each node that does not match
-        const int dims = shown->searching && (row->matched == 0u);
+        // a search dims each node that does not match, and a constraint that moves nothing is dim too
+        const int dims = (shown->searching && (row->matched == 0u)) || (row->inactive != 0u);
         const Rect arrow =
             EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = row->indent);
         const int name_x = EMBED_CALL(skeletonview_row_skin_draw, SkeletonviewCtx, .work = work, .shown = shown,

@@ -19,6 +19,9 @@ typedef struct Reddo2dMediaFilesCfg Reddo2dMediaFilesCfg;
 // the files that a node lists with Limit scanning on, and the most of any list
 #define REDDO2D_MEDIA_LIMIT 2000u
 #define REDDO2D_MEDIA_MOST 16384u
+// the words of the bits of the events
+#define REDDO2D_MEDIA_EVENT_WORDS (REDDO2D_EVENTS / 64u)
+_Static_assert((REDDO2D_EVENTS % 64u) == 0u, "media_files.h: the events fill each word of their bits");
 
 // The files of a node: their names in one cell, and their count. `more` is 1 where the folder has files past the count
 typedef struct
@@ -43,7 +46,8 @@ void reddo2d_media_files_ended(const Reddo2dMediaFilesCfg *args);
 // as it is
 unsigned int reddo2d_media_files_found(const Reddo2dMediaFilesCfg *args);
 // A bit for each file of `files_read` that an event of `skeleton_read` plays, into the words at `used_out`. The words
-// hold a bit for each file
+// hold a bit for each file. Where `missing_out` is not NULL, it takes a bit for each event whose sound is no file of
+// `files_read`, in REDDO2D_MEDIA_EVENT_WORDS words
 void reddo2d_media_files_sounded(const Reddo2dMediaFilesCfg *args);
 
 struct Reddo2dMediaFilesCfg
@@ -58,6 +62,7 @@ struct Reddo2dMediaFilesCfg
     const char *name;
     unsigned int length;
     unsigned long long *used_out;
+    unsigned long long *missing_out;
     const CellOwner *owner;
 };
 

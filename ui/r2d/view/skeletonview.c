@@ -164,36 +164,37 @@ static int skeletonview_half_found(const SkeletonviewCtx *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[30] = {{laid->path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
-                   {laid->mesh_tools, R2D_SKELETONVIEW_MESH_TOOL_WORDS, R2D_SKELETONVIEW_MESH_TOOLS},
-                   {laid->mesh_traces, R2D_SKELETONVIEW_TRACE_PARTS, R2D_SKELETONVIEW_MESH_TRACES},
-                   {laid->words, R2D_SKELETONVIEW_WORDS, R2D_SKELETONVIEW_WORD},
-                   {&laid->posing, 1u, R2D_SKELETONVIEW_POSING},
-                   {&laid->creating, 1u, R2D_SKELETONVIEW_CREATING},
-                   {&laid->weighing, 1u, R2D_SKELETONVIEW_WEIGHING},
-                   {laid->modes, R2D_SKELETONVIEW_MODES, R2D_SKELETONVIEW_MODE},
-                   {laid->keying, R2D_SKELETONVIEW_TOOLS, R2D_SKELETONVIEW_KEYING},
-                   {&laid->automatic, 1u, R2D_SKELETONVIEW_AUTO},
-                   {laid->compensating, R2D_SKELETONVIEW_COMPENSATE_WORDS, R2D_SKELETONVIEW_COMPENSATE},
-                   {&laid->pixels, 1u, R2D_SKELETONVIEW_PIXELS},
-                   {laid->controls, R2D_SKELETONVIEW_CONTROLS, R2D_SKELETONVIEW_CONTROL},
-                   {laid->tabs, R2D_SKELETONVIEW_TABS, R2D_SKELETONVIEW_TAB},
-                   {laid->plotting, R2D_SKELETONVIEW_PLOT_WORDS, R2D_SKELETONVIEW_PLOTTING},
-                   {laid->curving, R2D_SKELETONVIEW_CURVE_WORDS, R2D_SKELETONVIEW_CURVING},
-                   {laid->shaping, R2D_SKELETONVIEW_PRESET_WORDS, R2D_SKELETONVIEW_SHAPING},
-                   {laid->snapping, R2D_SKELETONVIEW_SNAP_WORDS, R2D_SKELETONVIEW_SNAPPING},
-                   {laid->handling, R2D_SKELETONVIEW_HANDLE_WORDS, R2D_SKELETONVIEW_HANDLING},
-                   {laid->storing, R2D_SKELETONVIEW_STORE_WORDS, R2D_SKELETONVIEW_STORING},
-                   {laid->favoring, 3u, R2D_SKELETONVIEW_FAVORING},
-                   {laid->locking, R2D_SKELETONVIEW_LOCK_WORDS + 1u, R2D_SKELETONVIEW_LOCKING},
-                   {&laid->filtering, 1u, R2D_SKELETONVIEW_FILTERING},
-                   {laid->shifting, R2D_SKELETONVIEW_SHIFT_WORDS, R2D_SKELETONVIEW_SHIFTING},
-                   {laid->clipping, R2D_SKELETONVIEW_CLIP_WORDS, R2D_SKELETONVIEW_CLIPPING},
-                   {&laid->current, 1u, R2D_SKELETONVIEW_CURRENT},
-                   {laid->fields, R2D_SKELETON_FIELDS, R2D_SKELETONVIEW_FIELD},
-                   {laid->values, R2D_SKELETON_VALUES, R2D_SKELETONVIEW_VALUES},
-                   {laid->looping, R2D_SKELETONVIEW_LOOP_WORDS, R2D_SKELETONVIEW_LOOPING},
-                   {laid->properties, R2D_SKELETONVIEW_PROPERTY_WORDS, R2D_SKELETONVIEW_PROPERTIES}};
+    } parts[] = {{laid->path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
+                 {laid->mesh_tools, R2D_SKELETONVIEW_MESH_TOOL_WORDS, R2D_SKELETONVIEW_MESH_TOOLS},
+                 {laid->mesh_traces, R2D_SKELETONVIEW_TRACE_PARTS, R2D_SKELETONVIEW_MESH_TRACES},
+                 {laid->words, R2D_SKELETONVIEW_WORDS, R2D_SKELETONVIEW_WORD},
+                 {&laid->posing, 1u, R2D_SKELETONVIEW_POSING},
+                 {&laid->creating, 1u, R2D_SKELETONVIEW_CREATING},
+                 {&laid->weighing, 1u, R2D_SKELETONVIEW_WEIGHING},
+                 {laid->modes, R2D_SKELETONVIEW_MODES, R2D_SKELETONVIEW_MODE},
+                 {&laid->problems, 1u, R2D_SKELETONVIEW_PROBLEMS},
+                 {laid->keying, R2D_SKELETONVIEW_TOOLS, R2D_SKELETONVIEW_KEYING},
+                 {&laid->automatic, 1u, R2D_SKELETONVIEW_AUTO},
+                 {laid->compensating, R2D_SKELETONVIEW_COMPENSATE_WORDS, R2D_SKELETONVIEW_COMPENSATE},
+                 {&laid->pixels, 1u, R2D_SKELETONVIEW_PIXELS},
+                 {laid->controls, R2D_SKELETONVIEW_CONTROLS, R2D_SKELETONVIEW_CONTROL},
+                 {laid->tabs, R2D_SKELETONVIEW_TABS, R2D_SKELETONVIEW_TAB},
+                 {laid->plotting, R2D_SKELETONVIEW_PLOT_WORDS, R2D_SKELETONVIEW_PLOTTING},
+                 {laid->curving, R2D_SKELETONVIEW_CURVE_WORDS, R2D_SKELETONVIEW_CURVING},
+                 {laid->shaping, R2D_SKELETONVIEW_PRESET_WORDS, R2D_SKELETONVIEW_SHAPING},
+                 {laid->snapping, R2D_SKELETONVIEW_SNAP_WORDS, R2D_SKELETONVIEW_SNAPPING},
+                 {laid->handling, R2D_SKELETONVIEW_HANDLE_WORDS, R2D_SKELETONVIEW_HANDLING},
+                 {laid->storing, R2D_SKELETONVIEW_STORE_WORDS, R2D_SKELETONVIEW_STORING},
+                 {laid->favoring, 3u, R2D_SKELETONVIEW_FAVORING},
+                 {laid->locking, R2D_SKELETONVIEW_LOCK_WORDS + 1u, R2D_SKELETONVIEW_LOCKING},
+                 {&laid->filtering, 1u, R2D_SKELETONVIEW_FILTERING},
+                 {laid->shifting, R2D_SKELETONVIEW_SHIFT_WORDS, R2D_SKELETONVIEW_SHIFTING},
+                 {laid->clipping, R2D_SKELETONVIEW_CLIP_WORDS, R2D_SKELETONVIEW_CLIPPING},
+                 {&laid->current, 1u, R2D_SKELETONVIEW_CURRENT},
+                 {laid->fields, R2D_SKELETON_FIELDS, R2D_SKELETONVIEW_FIELD},
+                 {laid->values, R2D_SKELETON_VALUES, R2D_SKELETONVIEW_VALUES},
+                 {laid->looping, R2D_SKELETONVIEW_LOOP_WORDS, R2D_SKELETONVIEW_LOOPING},
+                 {laid->properties, R2D_SKELETONVIEW_PROPERTY_WORDS, R2D_SKELETONVIEW_PROPERTIES}};
     // the count of the parts is the count of the table, a few dozen
     for (unsigned int part = 0u; part < (unsigned int)(sizeof(parts) / sizeof(parts[0])); part += 1u)
     {
@@ -425,6 +426,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if ((args->index >= R2D_SKELETONVIEW_MODE) && (args->index < R2D_SKELETONVIEW_MODE + R2D_SKELETONVIEW_MODES))
     {
         EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = args->index - R2D_SKELETONVIEW_MODE);
+        return WORK_TAKEN;
+    }
+    if (args->index == R2D_SKELETONVIEW_PROBLEMS)
+    {
+        EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PROBLEMS);
         return WORK_TAKEN;
     }
     if ((args->index >= R2D_SKELETONVIEW_KEYING) && (args->index < R2D_SKELETONVIEW_KEYING + R2D_SKELETONVIEW_TOOLS))

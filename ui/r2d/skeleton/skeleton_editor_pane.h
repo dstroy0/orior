@@ -217,6 +217,32 @@ EMBED_TABLE_STORAGE R2dSkeletonGhostsNs r2d_skeleton_ghosts EMBED_UNUSED = {
     .buttoned = r2d_skeleton_ghosts_buttoned,
 };
 
+// The Problems view of Spine 4.3. The first call gives the row of the tree of the problem `at` of the list,
+// REDDO2D_NONE for none. It makes the skin of an attachment the active one where the tree does not have the attachment.
+// In animate mode a problem of a folder gives no row, as in Spine (skeleton_editor.c)
+unsigned int r2d_skeleton_problems_found(const R2dSkeletonEditorCfg *args);
+// The fix of the problem `at` in the view `key`, and then the fix of each problem that has one, each as one step of
+// undo. 1 where the text changed
+int r2d_skeleton_problems_fixed(const R2dSkeletonEditorCfg *args);
+int r2d_skeleton_problems_mended(const R2dSkeletonEditorCfg *args);
+// the list moved by `rows` rows, from its first problem to its last
+void r2d_skeleton_problems_scrolled(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    unsigned int (*found)(const R2dSkeletonEditorCfg *args);
+    int (*fixed)(const R2dSkeletonEditorCfg *args);
+    int (*mended)(const R2dSkeletonEditorCfg *args);
+    void (*scrolled)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonProblemsNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonProblemsNs, found, fixed, mended, scrolled);
+EMBED_TABLE_STORAGE R2dSkeletonProblemsNs r2d_skeleton_problems EMBED_UNUSED = {
+    .found = r2d_skeleton_problems_found,
+    .fixed = r2d_skeleton_problems_fixed,
+    .mended = r2d_skeleton_problems_mended,
+    .scrolled = r2d_skeleton_problems_scrolled,
+};
+
 // the track `at` made the active track of the Preview
 void r2d_skeleton_preview_tracked(const R2dSkeletonEditorCfg *args);
 // The animation `at` set on the active track, or the track emptied where it plays that animation. 1, or 0 where the

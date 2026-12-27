@@ -11,7 +11,8 @@ typedef struct R2dSkeletonMediaCfg R2dSkeletonMediaCfg;
 
 // What the two nodes show, in the order of REDDO2D_MEDIA_*. First come the files, a bit for each file that the
 // skeleton uses, and a bit for each file in the selection. Then come the path of the node as the text has it, and 1 for
-// each node with Limit scanning on
+// each node with Limit scanning on. Last are a bit for each attachment with no image, and one for each event with no
+// sound. Each is NULL where a list does not have each file of its folder
 typedef struct
 {
     const Reddo2dMediaFiles *files[REDDO2D_MEDIA_KINDS];
@@ -19,6 +20,8 @@ typedef struct
     const unsigned long long *lit[REDDO2D_MEDIA_KINDS];
     const char *paths[REDDO2D_MEDIA_KINDS];
     unsigned int limited[REDDO2D_MEDIA_KINDS];
+    const unsigned long long *images_missing;
+    const unsigned long long *sounds_missing;
 } R2dSkeletonMediaShown;
 
 // The lists as the text of `skeleton_read` has them. The folder of the skeleton file is `folder`. A list reads again

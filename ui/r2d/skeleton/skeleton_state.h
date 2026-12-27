@@ -1155,6 +1155,17 @@ typedef struct
     MetricsKey key;
 } SkeletonMetrics;
 
+// The problems of the last read of the text: their rows with the count. Then come the count of the problems past the
+// room of the list, and the first row on show in the pane. An attachment has a row of the influence limit where a
+// vertex has more than 1 bone. The slider Influence limit filters these rows
+typedef struct
+{
+    R2dSkeletonProblemRow row[REDDO2D_PROBLEMS];
+    unsigned int rows;
+    unsigned int past;
+    unsigned int first;
+} SkeletonProblems;
+
 // An export of the skeleton that a use gives. It has whether it is that of the last export, and whether it is the frame
 // of the preview panel. Last is whether it started
 typedef struct
@@ -1697,6 +1708,7 @@ typedef struct
     const SkeletonSharp *sharp;
     const SkeletonInherit *inherit;
     const SkeletonMetrics *metrics;
+    const SkeletonProblems *problems;
     const SkeletonPathNew *new;
     const unsigned int *options_turned;
     const SkeletonOrigin *origin;
@@ -1881,6 +1893,7 @@ typedef struct
     Reddo2dEditMesh *mesh_made;
     Reddo2dEditMesh *mesh_text;
     SkeletonMetrics *metrics;
+    SkeletonProblems *problems;
     SkeletonPathNew *new;
     R2dSkeletonTakeKept *offset_kept;
     R2dSkeletonTag *options_tags;

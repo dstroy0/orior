@@ -58,7 +58,7 @@ int program_main(int word_count, char **words)
     s_attachments[1].value[REDDO2D_ATTACHMENT_TIMELINES] = 1.0;
     s_links[0] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 0u);
     s_constraints[0].target = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 0u);
-    s_warnings.bones[0] = 1ULL;
+    s_warnings.attachments[0] = 1ULL;
     s_skeleton.bones = s_bones;
     s_skeleton.skins = s_skins;
     s_skeleton.attachments = s_attachments;
@@ -72,8 +72,8 @@ int program_main(int word_count, char **words)
     cli_check((bone.id == 42ULL) && (bone.selected == 1u) && (bone.depth == 2u) && (bone.line == 7u),
               "a row keeps its identity and its selection");
     cli_check((bone.filter == R2D_SKELETON_TREE_FILTER_BONES) && (bone.dot == R2D_SKELETON_TREE_DOT_SKIN) &&
-                  (bone.bone == 0u) && (bone.warned == 1u),
-              "a skin bone has the skin icon and its warning");
+                  (bone.bone == 0u) && (bone.warned == 0u),
+              "a skin bone has the skin icon, and a bone has no warning");
     cli_check((bone.note_count == 1u) && (bone.notes[0] == 0u),
               "a constraint that moves a bone and has it as its target gives one annotation");
     const R2dSkeletonTreeRow under = row_made(REDDO2D_TREE_BONE, 0u, 1);
@@ -82,7 +82,7 @@ int program_main(int word_count, char **words)
               "the row of a bone under a skin has no filter, no icon and no annotation");
     const R2dSkeletonTreeRow mesh = row_made(REDDO2D_TREE_ATTACHMENT, 0u, 0);
     cli_check((mesh.mesh == R2D_SKELETON_MESH_ON) && (mesh.wireframe == 1u) && (mesh.skin[0] == '\0') &&
-                  (mesh.hidden == 0u),
+                  (mesh.hidden == 0u) && (mesh.warned == 1u),
               "a mesh of the skin default shows its Wireframe and no skin");
     const R2dSkeletonTreeRow linked = row_made(REDDO2D_TREE_ATTACHMENT, 1u, 0);
     cli_check((linked.mesh == R2D_SKELETON_MESH_LINKED) && (linked.inherits == 1u) && texts_equal(linked.skin, "red"),

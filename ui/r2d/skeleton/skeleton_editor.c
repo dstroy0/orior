@@ -102,7 +102,8 @@ static R2dSkeletonPanesShown s_panes = {
               R2D_SKELETON_PANE_ANIMATIONS, R2D_SKELETON_PANE_SKINS, R2D_SKELETON_PANE_PLAYBACK,
               R2D_SKELETON_PANE_SLOT_COLOR, R2D_SKELETON_PANE_GHOSTING, R2D_SKELETON_PANE_METRICS,
               R2D_SKELETON_PANE_OUTLINE, R2D_SKELETON_PANE_TIMELINE, R2D_SKELETON_PANE_EXPORT, R2D_SKELETON_PANE_PACK,
-              R2D_SKELETON_PANE_PACKER, R2D_SKELETON_PANE_UNPACKER, R2D_SKELETON_PANE_AUDIO}};
+              R2D_SKELETON_PANE_PACKER, R2D_SKELETON_PANE_UNPACKER, R2D_SKELETON_PANE_AUDIO,
+              R2D_SKELETON_PANE_PROBLEMS}};
 static SkeletonSkins s_skins;
 static SkeletonPlayback s_playback = {.speed = 100u, .checks = 1u << R2D_SKELETON_PLAYBACK_INTERPOLATED};
 // The physics of the viewport (skeleton_physics.h). `physics_shown` is 1 where the clock of Simulate gives the pose on
@@ -241,6 +242,7 @@ static SkeletonGhosts s_ghosts = {
                  .options = (1u << R2D_SKELETON_GHOST_ANCHOR) | (1u << R2D_SKELETON_GHOST_LOOP)}};
 static R2dSkeletonGhost s_ghost_list[GHOSTS_MOST];
 static SkeletonMetrics s_metrics;
+static SkeletonProblems s_problems;
 // the lines of the keys on show for Key Shown, sorted once and kept once each
 static unsigned int s_pose_shown[R2D_SKELETON_EDITOR_SHEET_KEYS];
 static SkeletonPosition s_position;
@@ -3072,6 +3074,41 @@ int r2d_skeleton_lists_skinned(const R2dSkeletonEditorCfg *args)
     return 1;
 }
 
+unsigned int r2d_skeleton_problems_found(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonReadCfg read = {.state = &s_state, .at = args->at};
+    if (!skeleton_read_problem_on(&read) || ((s_problems.row[args->at].problem.row == REDDO2D_TREE_GROUP) &&
+                                             (s_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)))
+    {
+        return REDDO2D_NONE;
+    }
+    const unsigned int skin = skeleton_read_problem_skin(&read);
+    if (skin != REDDO2D_NONE)
+    {
+        (void)r2d_skeleton_editor_skinned(&(R2dSkeletonEditorCfg){.at = skin});
+    }
+    return skeleton_read_problem_row(&read);
+}
+
+int r2d_skeleton_problems_fixed(const R2dSkeletonEditorCfg *args)
+{
+    return skeleton_step_problem_fixed_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
+}
+
+int r2d_skeleton_problems_mended(const R2dSkeletonEditorCfg *args)
+{
+    return skeleton_step_problems_mended_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
+}
+
+void r2d_skeleton_problems_scrolled(const R2dSkeletonEditorCfg *args)
+{
+    // the count of the problems is far inside an int
+    const R2dSkeletonProblemsShown shown = skeleton_read_problems_shown(&s_read);
+    const int first = (int)shown.first + args->rows;
+    s_problems.first = (first > 0) ? (unsigned int)first : 0u;
+    s_problems.first = skeleton_read_problems_shown(&s_read).first;
+}
+
 int r2d_skeleton_lists_pinned(const R2dSkeletonEditorCfg *args)
 {
     return skeleton_step_lists_pinned_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
@@ -3751,6 +3788,7 @@ static const SkeletonState s_state = {
     .sharp = &s_sharp,
     .inherit = &s_inherit,
     .metrics = &s_metrics,
+    .problems = &s_problems,
     .new = &s_new,
     .options_turned = &s_options_turned,
     .origin = &s_origin,
@@ -3931,6 +3969,7 @@ static const SkeletonOwn s_own = {
     .mesh_made = &s_mesh_made,
     .mesh_text = &s_mesh_text,
     .metrics = &s_metrics,
+    .problems = &s_problems,
     .new = &s_new,
     .offset_kept = &s_offset_kept,
     .options_tags = s_options_tags,

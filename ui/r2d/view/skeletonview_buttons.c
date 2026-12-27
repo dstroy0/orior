@@ -174,6 +174,9 @@ void skeletonview_rows_laid(const SkeletonviewCtx *args)
         laid->modes[at] = (Rect){x, laid->viewport.y + gap, width, high};
         x += width;
     }
+    const int warns = args->shown->problems.count != 0u;
+    laid->problems = (Rect){laid->viewport.x + laid->viewport.width - high - pad, laid->viewport.y + gap,
+                            warns ? high : 0, warns ? high : 0};
     // the controls of the playback stand in the bar of the Dopesheet, which Toolbar hides
     const int side = ((laid->sheet.height != 0) && (laid->head.height != 0)) ? high : 0;
     x = laid->sheet.x + pad;

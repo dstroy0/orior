@@ -9,6 +9,7 @@
 #include "../../../includes/reddo/reddo2d/metrics.h"
 #include "../../../includes/reddo/reddo2d/state.h"
 #include "../../../includes/reddo/reddo2d/tree.h"
+#include "../../../includes/reddo/reddo2d/warning.h"
 #include "../../../includes/window/image.h"
 #include "../sheets/sheets.h"
 #include "skeleton_audio.h"
@@ -174,7 +175,8 @@ EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, 
 #define R2D_SKELETON_PANE_PACKER 13u
 #define R2D_SKELETON_PANE_UNPACKER 14u
 #define R2D_SKELETON_PANE_AUDIO 15u
-#define R2D_SKELETON_PANES 16u
+#define R2D_SKELETON_PANE_PROBLEMS 16u
+#define R2D_SKELETON_PANES 17u
 
 // A floating pane: whether it is open, whether a drag gave it a place, and that place from the top left of the view
 typedef struct
@@ -232,6 +234,32 @@ typedef struct
     unsigned int slider;
     unsigned int checks;
 } R2dSkeletonPlaybackShown;
+
+// A problem as the Problems pane shows it (warning.h). First come the name of its record and that of the bone of its
+// weights. Then come the line of the record from 1, and its kind for a constraint, REDDO2D_NONE for another record.
+// Last is the skin of an attachment, REDDO2D_NONE for the skin `default` and for another record
+typedef struct
+{
+    Reddo2dProblem problem;
+    char name[REDDO2D_CHAIN_BYTES];
+    char bone[REDDO2D_CHAIN_BYTES];
+    unsigned int line;
+    unsigned int constraint;
+    unsigned int skin;
+} R2dSkeletonProblemRow;
+
+// The Problems pane: the rows on show with their places in the list, and their count. Then come the first of them, the
+// count of all the problems, and 1 where one of them has a fix
+#define R2D_SKELETON_PROBLEM_ROWS 12u
+typedef struct
+{
+    const R2dSkeletonProblemRow *row[R2D_SKELETON_PROBLEM_ROWS];
+    unsigned int place[R2D_SKELETON_PROBLEM_ROWS];
+    unsigned int rows;
+    unsigned int first;
+    unsigned int count;
+    int fixes;
+} R2dSkeletonProblemsShown;
 
 // The Metrics view of Spine: the numbers of the pose on show at the places REDDO2D_METRICS_* of metrics.h. `picked` has
 // those of the selected attachments, and `picks` is 1 where the selection has an attachment
@@ -884,6 +912,7 @@ typedef struct
     R2dSkeletonGhostsShown ghosts;
     R2dSheetFrame highlight;
     R2dSkeletonMetricsShown metrics;
+    R2dSkeletonProblemsShown problems;
     R2dSkeletonOutlineShown outline;
     // the Export pane
     R2dSkeletonExporterShown exporter;

@@ -167,6 +167,13 @@ int skeleton_step_bone_keys_keyed_called(const SkeletonStepCfg *args);
 int skeleton_step_bone_length_typed(const SkeletonStepCfg *args);
 // The bone at the line `line` picked in the tree, with the cursor of the text of the view `key` on its statement
 void skeleton_step_bone_row_picked(const SkeletonStepCfg *args);
+// The problems of `skeleton` with the warnings `warnings` and the files `media` into the list of the Problems pane
+// (skeleton_step_problems.c)
+void skeleton_step_problems_read(const SkeletonStepCfg *args, const Reddo2dSkeleton *skeleton,
+                                 const Reddo2dWarnings *warnings, const R2dSkeletonMediaShown *media);
+// the work of `r2d_skeleton_problems_fixed` and of `r2d_skeleton_problems_mended` (skeleton_editor_pane.h)
+int skeleton_step_problem_fixed_called(const SkeletonStepCfg *args);
+int skeleton_step_problems_mended_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_parent_bone_put` (skeleton_editor.h)
 unsigned int skeleton_step_parent_bone_put_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_parent_slots_put` (skeleton_editor.h)

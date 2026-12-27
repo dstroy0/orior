@@ -77,7 +77,8 @@ unsigned int reddo2d_art_missing(const Reddo2dArtCfg *args);
 
 // A bit for each of the `count` files at `names_read` that an attachment of `skeleton_read` draws, into the words at
 // `used_out`. The files are those of its `images`, as media_files.h names them. A sequence draws each of its images.
-// The answer is REDDO2D_READ, or REDDO2D_NO_CELL where the pool of `owner` has no cell
+// Where `missing_out` is not NULL, it takes a bit for each attachment whose image is not among those files. The answer
+// is REDDO2D_READ, or REDDO2D_NO_CELL where the pool of `owner` has no cell
 unsigned int reddo2d_art_used(const Reddo2dArtCfg *args);
 
 // 1 where the path `images` begins at the root of a drive or of the file system. Such a path takes no folder before it

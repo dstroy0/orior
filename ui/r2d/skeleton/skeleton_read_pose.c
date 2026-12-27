@@ -323,3 +323,73 @@ unsigned long long skeleton_read_preview_deadline(const SkeletonReadCfg *args)
 {
     return args->state->panes->pane[R2D_SKELETON_PANE_PREVIEW].open ? args->state->preview->due_ms : 0ULL;
 }
+
+int skeleton_read_problem_on(const SkeletonReadCfg *args)
+{
+    const SkeletonProblems *const problems = args->state->problems;
+    if (args->at >= problems->rows)
+    {
+        return 0;
+    }
+    const Reddo2dProblem *const problem = &problems->row[args->at].problem;
+    // the slider of the limit is from 1 to 7
+    const unsigned int limit = (unsigned int)args->state->weights->sliders[R2D_SKELETON_WEIGHTS_LIMIT];
+    return (problem->kind != REDDO2D_PROBLEM_INFLUENCES) || (problem->influences > limit);
+}
+
+R2dSkeletonProblemsShown skeleton_read_problems_shown(const SkeletonReadCfg *args)
+{
+    const SkeletonProblems *const problems = args->state->problems;
+    R2dSkeletonProblemsShown shown = {.count = 0u};
+    unsigned int on = 0u;
+    for (unsigned int at = 0u; at < problems->rows; at += 1u)
+    {
+        on += skeleton_read_problem_on(&(SkeletonReadCfg){.state = args->state, .at = at}) ? 1u : 0u;
+    }
+    // the last page is the last place of the first row
+    const unsigned int last = (on > R2D_SKELETON_PROBLEM_ROWS) ? (on - R2D_SKELETON_PROBLEM_ROWS) : 0u;
+    shown.first = (problems->first < last) ? problems->first : last;
+    unsigned int place = 0u;
+    for (unsigned int at = 0u; at < problems->rows; at += 1u)
+    {
+        if (!skeleton_read_problem_on(&(SkeletonReadCfg){.state = args->state, .at = at}))
+        {
+            continue;
+        }
+        shown.fixes = shown.fixes || (problems->row[at].problem.fixes != 0u);
+        if ((place >= shown.first) && (shown.rows < R2D_SKELETON_PROBLEM_ROWS))
+        {
+            shown.row[shown.rows] = &problems->row[at];
+            shown.place[shown.rows] = at;
+            shown.rows += 1u;
+        }
+        place += 1u;
+    }
+    shown.count = on + problems->past;
+    return shown;
+}
+
+unsigned int skeleton_read_problem_row(const SkeletonReadCfg *args)
+{
+    const SkeletonTree *const tree = args->state->tree;
+    const Reddo2dProblem *const problem = &args->state->problems->row[args->at % REDDO2D_PROBLEMS].problem;
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int row = 0u; (found == REDDO2D_NONE) && (row < tree->rows); row += 1u)
+    {
+        found = ((tree->tree[row].kind == problem->row) && (tree->tree_places[row] == problem->place)) ? row : found;
+    }
+    return found;
+}
+
+unsigned int skeleton_read_problem_skin(const SkeletonReadCfg *args)
+{
+    const SkeletonTree *const tree = args->state->tree;
+    const unsigned int skin = args->state->problems->row[args->at % REDDO2D_PROBLEMS].skin;
+    unsigned int found = REDDO2D_NONE;
+    const int shows = (skin == REDDO2D_NONE) || (skeleton_read_problem_row(args) != REDDO2D_NONE);
+    for (unsigned int row = 0u; !shows && (found == REDDO2D_NONE) && (row < tree->rows); row += 1u)
+    {
+        found = ((tree->tree[row].kind == REDDO2D_TREE_SKIN) && (tree->tree_places[row] == skin)) ? row : found;
+    }
+    return found;
+}

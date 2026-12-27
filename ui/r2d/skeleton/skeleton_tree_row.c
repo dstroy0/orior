@@ -146,23 +146,39 @@ static void tree_noted(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *fr
     }
 }
 
+// The first mix and the last mix of each kind of constraint, in the order of REDDO2D_CONSTRAINT_*
+static const unsigned int s_row_mixes[REDDO2D_CONSTRAINT_KINDS][2] = {
+    {REDDO2D_IK_MIX, REDDO2D_IK_MIX},
+    {REDDO2D_TRANSFORM_MIX_ROTATE, REDDO2D_TRANSFORM_MIX_SHEAR_Y},
+    {REDDO2D_PATH_MIX_ROTATE, REDDO2D_PATH_MIX_Y},
+    {REDDO2D_PHYSICS_MIX, REDDO2D_PHYSICS_MIX},
+    {REDDO2D_SLIDER_MIX, REDDO2D_SLIDER_MIX}};
+
+// 1 where a mix of `constraint` is not 0. A mix under 0 works too
+static int tree_mixed(const Reddo2dConstraint *constraint)
+{
+    const unsigned int *const mixes = s_row_mixes[constraint->kind % REDDO2D_CONSTRAINT_KINDS];
+    int mixed = 0;
+    for (unsigned int at = mixes[0]; at <= mixes[1]; at += 1u)
+    {
+        mixed = mixed || (constraint->value[at] != 0.0);
+    }
+    return mixed;
+}
+
 // the warning of the row `from`, and the kind and the color of the icon of a constraint, into `row`
-static void tree_warned(const Reddo2dSkeleton *skeleton, const Reddo2dWarnings *warnings, const Reddo2dTreeRow *from,
-                        R2dSkeletonTreeRow *row)
+static void tree_warned(const Reddo2dSkeleton *skeleton, const Reddo2dWarnings *warnings,
+                        const unsigned long long *active, const Reddo2dTreeRow *from, R2dSkeletonTreeRow *row)
 {
     const unsigned int place = from->place;
     row->warned = 0u;
+    row->inactive = 0u;
     row->constraint = REDDO2D_NONE;
     row->constraint_bone = REDDO2D_NONE;
-    if ((from->kind == REDDO2D_TREE_BONE) && (place < REDDO2D_BONES))
+    if ((from->kind == REDDO2D_TREE_ATTACHMENT) && (place < skeleton->count.attachments))
     {
         // one bit of a word, 0 or 1
-        row->warned = (unsigned int)((warnings->bones[place / 64u] >> (place % 64u)) & 1ULL);
-    }
-    else if ((from->kind == REDDO2D_TREE_ATTACHMENT) && (place < skeleton->count.attachments))
-    {
-        row->warned = (unsigned int)EMBED_CALL(reddo2d_warning.attached, Reddo2dWarningCfg, .skeleton_read = skeleton,
-                                               .warnings_read = warnings, .attachment = place);
+        row->warned = (unsigned int)((warnings->attachments[place / 64u] >> (place % 64u)) & 1ULL);
     }
     else if ((from->kind == REDDO2D_TREE_CONSTRAINT) && (place < skeleton->count.constraints))
     {
@@ -171,6 +187,8 @@ static void tree_warned(const Reddo2dSkeleton *skeleton, const Reddo2dWarnings *
         // one bit of a word, 0 or 1
         row->warned = (unsigned int)((warnings->constraints >> (place % 64u)) & 1ULL);
         row->constraint = constraint->kind;
+        const int on = (active == NULL) || (((active[place / 64u] >> (place % 64u)) & 1ULL) != 0ULL);
+        row->inactive = (on && tree_mixed(constraint)) ? 0u : 1u;
         row->constraint_bone = colored ? REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link]) : REDDO2D_NONE;
     }
 }
@@ -272,7 +290,7 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
     row.hidden = (row.elided != 0u) ? row.hidden : foldered;
     row.pathed = (args->pathed && (from->kind == REDDO2D_TREE_SLOT) && (foldered != 0u)) ? 1u : 0u;
     tree_noted(skeleton, from, args->in_skin, &row);
-    tree_warned(skeleton, args->warnings_read, from, &row);
+    tree_warned(skeleton, args->warnings_read, args->constraints_read, from, &row);
     row.media = tree_media(args->media_read, from);
     row.media_lit = tree_media_lit(args->media_read, from);
     return row;

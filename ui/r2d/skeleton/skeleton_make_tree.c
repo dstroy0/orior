@@ -109,7 +109,11 @@ void skeleton_make_tree_used(const void *call, const Reddo2dSkeleton *skeleton, 
     unsigned int skin_depth = 0u;
     Reddo2dWarnings warnings;
     EMBED_CALL(reddo2d_warning.read, Reddo2dWarningCfg, .skeleton_read = skeleton, .warnings_out = &warnings);
-    warnings.constraints |= skeleton_read_physics_failed(&(SkeletonReadCfg){.state = args->state});
+    const unsigned long long failed = skeleton_read_physics_failed(&(SkeletonReadCfg){.state = args->state});
+    warnings.kinds[REDDO2D_PROBLEM_PHYSICS_RANGE] |= failed;
+    warnings.constraints |= failed;
+    skeleton_step_problems_read(&(SkeletonStepCfg){.state = args->state, .owns = args->owns}, skeleton, &warnings,
+                                &media);
     for (unsigned int at = 0u; at < args->owns->tree->rows; at += 1u)
     {
         in_skin = (rows[at].kind == REDDO2D_TREE_SKIN) || (in_skin && (rows[at].depth > skin_depth));
@@ -117,6 +121,7 @@ void skeleton_make_tree_used(const void *call, const Reddo2dSkeleton *skeleton, 
         R2dSkeletonTreeRow *const row = &args->owns->tree->tree[at];
         const R2dSkeletonTreeRowCfg from = {.skeleton_read = skeleton,
                                             .warnings_read = &warnings,
+                                            .constraints_read = args->owns->tree->constraints_shown,
                                             .from = &rows[at],
                                             .row_read = row,
                                             .in_skin = in_skin,

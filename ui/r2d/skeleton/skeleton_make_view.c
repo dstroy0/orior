@@ -54,6 +54,7 @@ void skeleton_make_shown(const SkeletonMakeCfg *args, R2dSkeletonEditorShown *sh
         .ghosts = skeleton_read_ghosts_shown(&(SkeletonReadCfg){.state = args->state}),
         .highlight = skeleton_read_highlight_shown(&(SkeletonReadCfg){.state = args->state}),
         .metrics = skeleton_read_metrics_shown(&(SkeletonReadCfg){.state = args->state}),
+        .problems = skeleton_read_problems_shown(&(SkeletonReadCfg){.state = args->state}),
         .exporter = skeleton_read_exporter_shown(&(SkeletonReadCfg){.state = args->state}),
         .outline = skeleton_read_outline_shown(&(SkeletonReadCfg){.state = args->state}),
         .toast = args->state->toast->text,

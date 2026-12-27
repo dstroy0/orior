@@ -24,12 +24,15 @@ typedef struct
     unsigned long long lit[MEDIA_WORDS];
 } SkeletonMediaNode;
 
-// the nodes, the folder of the skeleton file at their last read, and the owner of their cells
+// The nodes, the folder of the skeleton file at their last read, and the owner of their cells. Then come the bits of
+// the attachments with no image, and those of the events with no sound
 typedef struct
 {
     SkeletonMediaNode nodes[REDDO2D_MEDIA_KINDS];
     char folder[PATH_MAX_LEN];
     const CellOwner *owner;
+    unsigned long long images_missing[REDDO2D_ART_WORDS];
+    unsigned long long sounds_missing[REDDO2D_MEDIA_EVENT_WORDS];
 } SkeletonMedia;
 
 static SkeletonMedia s_media;
@@ -72,11 +75,13 @@ void r2d_skeleton_media_followed(const R2dSkeletonMediaCfg *args)
     SkeletonMediaNode *const images = &s_media.nodes[REDDO2D_MEDIA_IMAGES];
     SkeletonMediaNode *const sounds = &s_media.nodes[REDDO2D_MEDIA_AUDIO];
     // with no cell, the bits are all 0
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_media.images_missing, .val = 0, .bytes = sizeof(s_media.images_missing));
     (void)EMBED_CALL(reddo2d_art.used, Reddo2dArtCfg, .skeleton_read = args->skeleton_read,
                      .names_read = (const char (*)[REDDO2D_CHAIN_BYTES])images->files.names,
-                     .count = images->files.count, .used_out = images->used, .owner = args->owner);
+                     .count = images->files.count, .used_out = images->used, .missing_out = s_media.images_missing,
+                     .owner = args->owner);
     EMBED_CALL(reddo2d_media_files.sounded, Reddo2dMediaFilesCfg, .files_read = &sounds->files,
-               .skeleton_read = args->skeleton_read, .used_out = sounds->used);
+               .skeleton_read = args->skeleton_read, .used_out = sounds->used, .missing_out = s_media.sounds_missing);
 }
 
 void r2d_skeleton_media_shown(const R2dSkeletonMediaCfg *args)
@@ -90,6 +95,11 @@ void r2d_skeleton_media_shown(const R2dSkeletonMediaCfg *args)
         args->shown_out->paths[kind] = node->path;
         args->shown_out->limited[kind] = node->every ? 0u : 1u;
     }
+    // a file past the end of a list can be the one that a record names
+    const int images_whole = s_media.nodes[REDDO2D_MEDIA_IMAGES].files.more == 0u;
+    const int sounds_whole = s_media.nodes[REDDO2D_MEDIA_AUDIO].files.more == 0u;
+    args->shown_out->images_missing = images_whole ? s_media.images_missing : NULL;
+    args->shown_out->sounds_missing = sounds_whole ? s_media.sounds_missing : NULL;
 }
 
 void r2d_skeleton_media_limited(const R2dSkeletonMediaCfg *args)
