@@ -19,6 +19,7 @@ typedef struct
     R2dSkeletonChangeKeys *write_out;
     char act;
     float operand;
+    const R2dSkeletonMath *math;
     unsigned int field;
     unsigned int kind;
     const char *path;
@@ -101,7 +102,8 @@ int skeleton_act_bone_keys_put(const SkeletonActCfg *args);
 // The value `word` for the key `key_word` of each selected bone, NULL to take the key out. `drag` is the step of undo,
 // one of VIEW_DRAG_*. 1 where the text changed
 int skeleton_act_bone_key_put(const SkeletonActCfg *args);
-// The length of each selected bone after the act `act` with the number `operand`. No length is below 0
+// The length of each selected bone after the act `act` with the number `operand` or the steps `math`. No length is
+// below 0
 int skeleton_act_bone_length_put(const SkeletonActCfg *args);
 // the length of the bone on show moved by `steps`. 1 where the text changed
 int skeleton_act_bone_length_stepped(const SkeletonActCfg *args);

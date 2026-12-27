@@ -75,7 +75,8 @@ unsigned int r2d_skeleton_value_field_put(const R2dSkeletonValueFieldCfg *args)
                      .tool = tool, .axes = r2d_skeleton_value_field_axes(args), .transform_out = value);
     const float number =
         EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = args->act,
-                   .number = value_shown(args->at, value[second], args->setup), .operand = args->operand);
+                   .number = value_shown(args->at, value[second], args->setup), .operand = args->operand,
+                   .math = args->math, .length_f32 = args->drag->local.length, .rotation = args->drag->local.rotation);
     return EMBED_CALL(reddo2d_edit_values.put, Reddo2dEditCfg, .pose_read = args->pose, .drag = args->drag,
                       .tool = tool, .axes = args->axes, .options = second,
                       .x = value_shown(args->at, number, args->setup), .values_out = args->values_out);

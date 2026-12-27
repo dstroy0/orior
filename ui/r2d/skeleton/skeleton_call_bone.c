@@ -368,11 +368,16 @@ unsigned int skeleton_call_values_one_put(const SkeletonCallCfg *args)
     return EMBED_CALL(r2d_skeleton_value_field.put, R2dSkeletonValueFieldCfg, .pose = args->pose,
                       .drag = args->drag_out, .at = args->read_read->at, .axes = args->state->tools->axes,
                       .setup = editor->mode == R2D_SKELETON_EDITOR_SETUP, .act = args->read_read->act,
-                      .operand = args->read_read->operand, .values_out = args->values);
+                      .operand = args->read_read->operand, .math = args->read_read->math, .values_out = args->values);
 }
 
 void skeleton_call_values_items_put(const SkeletonCallCfg *args)
 {
+    // an attachment has no length and no rotation of a bone, and math with one of them leaves it as it is
+    if ((args->read_read->act == R2D_SKELETON_NUMBER_MATH) && (args->read_read->math->names != 0u))
+    {
+        return;
+    }
     unsigned int own = REDDO2D_NONE;
     Reddo2dEditDrag *kept = skeleton_work_items_kept(
         &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .at = 0u, .attachment_out = &own});

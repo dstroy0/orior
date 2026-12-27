@@ -137,6 +137,10 @@ static void packer_checked(void)
     cli_check(pack_typed("Max width", "99999", "16384") && pack_typed("Padding X", "4", "4") &&
                   (s_settings.packer.most[0] == 16384.0) && (s_settings.packer.padding[0] == 4.0),
               "a number of the packer stays in its range");
+    cli_check(pack_typed("Max width", "2^9", "16384") && pack_typed("Max width", "(512+512)*2", "2048") &&
+                  pack_typed("Max width", "value/2", "1024") && pack_typed("Max width", "+=24", "1048") &&
+                  pack_typed("Max width", "-=24", "1024") && pack_typed("Max width", "*16", "16384"),
+              "a number of the packer takes math in the order of its operations");
     cli_check(pack_typed("Scale", "1, 0.5 ,0.25", "1, 0.5, 0.25") && (s_settings.packer.scales_count == 3u) &&
                   pack_typed("Scale", "1, wide", "1, 0.5, 0.25") && pack_typed("Scale", "", "1, 0.5, 0.25") &&
                   pack_typed("Scale", "2", "2") && (s_settings.packer.scales_count == 1u),

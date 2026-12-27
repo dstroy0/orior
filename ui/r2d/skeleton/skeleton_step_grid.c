@@ -120,19 +120,20 @@ int skeleton_step_grid_typed(const SkeletonStepCfg *args)
 {
     char act = '=';
     float operand = 0.0f;
+    R2dSkeletonMath math;
     if (!grid_taken(args) ||
         (skeleton_call_grid_text(&(SkeletonCallCfg){.state = args->state, .owns = args->owns, .at = args->at}) ==
          NULL) ||
         !EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
-                    .act_out = &act, .number_out = &operand))
+                    .math_out = &math, .act_out = &act, .number_out = &operand))
     {
         return 0;
     }
     const float held = args->owns->constraint->read.grid
                            .numbers[args->at / R2D_SKELETON_GRID_NUMBERS][args->at % R2D_SKELETON_GRID_NUMBERS];
-    return grid_numbered(
-        args, args->at,
-        EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act, .number = held, .operand = operand));
+    return grid_numbered(args, args->at,
+                         EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act, .number = held,
+                                    .operand = operand, .math = &math));
 }
 
 int skeleton_step_grid_stepped(const SkeletonStepCfg *args)

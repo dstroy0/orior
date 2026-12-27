@@ -11,7 +11,7 @@
 // the bytes that a field of the bar takes, those of a frame that can stand between two frames, and those of a number
 #define FIELD_DIGITS "0123456789"
 #define FIELD_FRAMES "0123456789."
-#define FIELD_NUMBERS "0123456789+-*/."
+#define FIELD_NUMBERS "0123456789+-*/.,=() abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 // the bytes that no text of an event takes, as a quoted word of the grammar has no escape
 #define FIELD_UNWORDED "\"\r\n\t"
 // the bytes that no name of a thing takes, as a statement ends the name there
@@ -78,7 +78,7 @@ unsigned int r2d_skeleton_field_put(const R2dSkeletonFieldCfg *args)
     // the number of bones of Split and a number of Slot Color have digits alone, as a frame has
     const int valued = (owner != R2D_SKELETON_FIELD_OF_BAR) && (owner != R2D_SKELETON_FIELD_OF_SPLIT) &&
                        (owner != R2D_SKELETON_FIELD_OF_TINT);
-    const unsigned int numbers = valued ? (R2D_SKELETON_FIELD_BYTES - 1u) : R2D_SKELETON_FIELD_DIGITS;
+    const unsigned int numbers = valued ? (R2D_SKELETON_MATH_BYTES - 1u) : R2D_SKELETON_FIELD_DIGITS;
     const unsigned int room = worded ? (R2D_SKELETON_FIELD_LONG - 1u) : (colored ? args->digits : numbers);
     const char *const whole = (args->field == R2D_SKELETON_FIELD_FRAME) ? FIELD_FRAMES : FIELD_DIGITS;
     const char *const taken = colored ? R2D_SKELETON_COLOR_DIGITS : (valued ? FIELD_NUMBERS : whole);

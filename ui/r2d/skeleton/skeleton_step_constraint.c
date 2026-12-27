@@ -140,10 +140,11 @@ int skeleton_step_constraint_typed(const SkeletonStepCfg *args)
     }
     char act = '=';
     float operand = 0.0f;
+    R2dSkeletonMath math;
     if ((skeleton_call_constraint_text(&(SkeletonCallCfg){.state = args->state, .owns = args->owns, .at = args->at}) ==
          NULL) ||
         !EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
-                    .act_out = &act, .number_out = &operand))
+                    .math_out = &math, .act_out = &act, .number_out = &operand))
     {
         return 0;
     }
@@ -152,7 +153,7 @@ int skeleton_step_constraint_typed(const SkeletonStepCfg *args)
     const float held = (float)EMBED_CALL(r2d_skeleton_constraint_rule.number, R2dSkeletonConstraintRuleCfg,
                                          .rule = rule, .read_from = &args->owns->constraint->read);
     const double number = (double)EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act,
-                                             .number = held, .operand = operand);
+                                             .number = held, .operand = operand, .math = &math);
     return skeleton_step_constraint_put(&(SkeletonStepCfg){
         .state = args->state,
         .owns = args->owns,

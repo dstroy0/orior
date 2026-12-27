@@ -49,8 +49,8 @@ unsigned int r2d_skeleton_value_field_axes(const R2dSkeletonValueFieldCfg *args)
 float r2d_skeleton_value_field_shown(const R2dSkeletonValueFieldCfg *args);
 // the numbers of the bone or the attachment of `drag` in `pose` into `numbers_out`, in each of the axes
 void r2d_skeleton_value_field_read(const R2dSkeletonValueFieldCfg *args);
-// The new values of the thing of `drag` in `pose`, after the act `act` with `operand` on its number of the field `at`,
-// into `values_out`. The answer has the bits of those that change
+// The new values of the thing of `drag` in `pose`, after the act `act` with `operand` or `math` on its number of the
+// field `at`, into `values_out`. The answer has the bits of those that change
 unsigned int r2d_skeleton_value_field_put(const R2dSkeletonValueFieldCfg *args);
 
 // The field of the tool `tool` that the arrow key `name` changes. Left and Right change the first number of the tool,
@@ -67,6 +67,7 @@ struct R2dSkeletonValueFieldCfg
     Reddo2dEditDrag *drag;
     char act;
     float operand;
+    const R2dSkeletonMath *math;
     R2dSkeletonValueNumbers *numbers_out;
     Reddo2dPoseValues *values_out;
     const char *name;

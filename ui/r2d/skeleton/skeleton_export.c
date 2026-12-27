@@ -516,24 +516,22 @@ int r2d_skeleton_export_typed(const R2dSkeletonExportCfg *args)
     }
     char act = '=';
     float number = 0.0f;
-    if ((row->form != R2D_SKELETON_EXPORT_NUMBER) || (args->length >= EXPORT_NUMBER_BYTES) ||
+    R2dSkeletonMath math;
+    if ((row->form != R2D_SKELETON_EXPORT_NUMBER) ||
         !EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
-                    .act_out = &act, .number_out = &number))
+                    .math_out = &math, .act_out = &act, .number_out = &number))
     {
         return 0;
     }
-    // the read above takes a text of a number alone, and a double keeps each digit of it
-    char word[EXPORT_NUMBER_BYTES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = args->text, .bytes = args->length);
-    word[args->length] = '\0';
     double *const setting = (double *)place;
-    const double typed = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = word + ((act == '=') ? 0u : 1u));
     const double shown = *setting * export_factor(row);
-    const double divided = (typed != 0.0) ? (shown / typed) : shown;
-    const double acted = (act == '+')   ? (shown + typed)
-                         : (act == '*') ? (shown * typed)
-                         : (act == '/') ? divided
-                                        : typed;
+    double acted = 0.0;
+    // a double keeps each digit of a number alone
+    if ((act != '=') || !export_number_read(args->text, args->length, &acted))
+    {
+        acted = EMBED_CALL(r2d_skeleton_number.valued, R2dSkeletonNumberCfg, .act = act, .held = shown,
+                           .operand = number, .math = &math);
+    }
     const double whole = (row->whole != 0u) ? arith_round(acted) : acted;
     const double kept = (whole < row->least) ? row->least : ((whole > row->most) ? row->most : whole);
     *setting = kept / export_factor(row);

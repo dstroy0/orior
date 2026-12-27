@@ -338,7 +338,7 @@ EMBED_UNUSED static int pane_shown(unsigned int pane)
 EMBED_UNUSED static int field_typed(Work *work, const WindowFrame *frame, const char *text)
 {
     return EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .text = text,
-                      .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_FIELD_BYTES));
+                      .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_MATH_BYTES));
 }
 
 // the state of the key button of the tool `tool` of edit.h

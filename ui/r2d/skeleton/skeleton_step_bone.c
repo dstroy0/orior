@@ -345,13 +345,14 @@ int skeleton_step_bone_length_typed(const SkeletonStepCfg *args)
 {
     char act = '=';
     float number = 0.0f;
+    R2dSkeletonMath math;
     if (!EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
-                    .act_out = &act, .number_out = &number))
+                    .names = R2D_SKELETON_MATH_LENGTH, .math_out = &math, .act_out = &act, .number_out = &number))
     {
         return 0;
     }
     return skeleton_act_bone_length_put(
-        &(SkeletonActCfg){.state = args->state, .owns = args->owns, .act = act, .operand = number});
+        &(SkeletonActCfg){.state = args->state, .owns = args->owns, .act = act, .operand = number, .math = &math});
 }
 
 void skeleton_step_bone_row_picked(const SkeletonStepCfg *args)
@@ -716,17 +717,19 @@ int skeleton_step_values_put(const SkeletonStepCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     const int setup = editor->mode == R2D_SKELETON_EDITOR_SETUP;
-    ValuesRead read = {.line = args->owns->values->line,
-                       .puts = 1,
-                       .at = args->at,
-                       .number = skeleton_work_values_shown(&(SkeletonWorkCfg){
-                           .state = args->state,
-                           .at = args->at,
-                           .number_f32 = EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = args->act,
-                                                    .number = args->base, .operand = args->operand)}),
-                       .act = args->act,
-                       .operand = args->operand,
-                       .continues = args->continues};
+    ValuesRead read = {
+        .line = args->owns->values->line,
+        .puts = 1,
+        .at = args->at,
+        .number = skeleton_work_values_shown(&(SkeletonWorkCfg){
+            .state = args->state,
+            .at = args->at,
+            .number_f32 = EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = args->act,
+                                     .number = args->base, .operand = args->operand, .math = args->math)}),
+        .act = args->act,
+        .operand = args->operand,
+        .math = args->math,
+        .continues = args->continues};
     if (args->owns->values->present)
     {
         skeleton_text_used(&(SkeletonTextCfg){
@@ -797,13 +800,17 @@ int skeleton_step_value_typed(const SkeletonStepCfg *args)
             .number[skeleton_read_values_axes(&(SkeletonReadCfg){.state = args->state, .at = args->at})][args->at];
     char act = '=';
     float number = 0.0f;
+    R2dSkeletonMath math;
+    const unsigned int names =
+        (args->owns->values->kind == VALUES_BONE) ? (R2D_SKELETON_MATH_LENGTH | R2D_SKELETON_MATH_ROTATION) : 0u;
     return EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
-                      .act_out = &act, .number_out = &number) &&
+                      .names = names, .math_out = &math, .act_out = &act, .number_out = &number) &&
            skeleton_step_values_put(&(SkeletonStepCfg){.state = args->state,
                                                        .owns = args->owns,
                                                        .at = args->at,
                                                        .act = act,
                                                        .operand = number,
+                                                       .math = &math,
                                                        .base = value,
                                                        .drag = R2D_TEXT_ALONE,
                                                        .continues = 0});

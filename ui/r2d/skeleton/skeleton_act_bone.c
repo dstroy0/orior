@@ -98,7 +98,8 @@ int skeleton_act_bone_length_put(const SkeletonActCfg *args)
     {
         const float length =
             arith_max_f32(EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = args->act,
-                                     .number = args->state->bone_keys[at].length, .operand = args->operand),
+                                     .number = args->state->bone_keys[at].length, .operand = args->operand,
+                                     .math = args->math, .length_f32 = args->state->bone_keys[at].length),
                           0.0f);
         EMBED_CALL(r2d_skeleton_number.put, R2dSkeletonNumberCfg, .number = length, .places = BONE_KEYS_PLACES,
                    .text_out = args->owns->bone_lengths[at]);

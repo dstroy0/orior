@@ -59,6 +59,11 @@ static void typed_checked(void)
               "a frame can stand between two frames");
     cli_check(typed(R2D_SKELETON_FIELD_START, "1.5", 0u) == REDDO2D_NONE, "Loop Start is a whole frame");
     cli_check(typed(R2D_SKELETON_FIELD_VALUES, "*2", 1u) == 3u, "a tool takes an act before its number");
+    cli_check((typed(R2D_SKELETON_FIELD_VALUES, "clamp(v, 0, 10) += 2", 0u) == 20u) &&
+                  (typed(R2D_SKELETON_FIELD_VALUES, "2^3", 0u) == REDDO2D_NONE) &&
+                  (typed(R2D_SKELETON_FIELD_VALUES, "2;", 0u) == REDDO2D_NONE) &&
+                  (typed(R2D_SKELETON_FIELD_VALUES, "2", R2D_SKELETON_MATH_BYTES - 1u) == REDDO2D_NONE),
+              "a tool takes the bytes of math alone, up to the length of a text with math");
     cli_check(typed(R2D_SKELETON_FIELD_COLOR, "ff00", 4u) == REDDO2D_NONE, "a color has no room past its digits");
     cli_check(typed(R2D_SKELETON_FIELD_COLOR, "g", 0u) == REDDO2D_NONE, "a color takes hex digits alone");
     cli_check((typed(R2D_SKELETON_FIELD_RENAME, "left\"arm", 0u) == REDDO2D_NONE) &&

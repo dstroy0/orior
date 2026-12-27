@@ -128,6 +128,7 @@ typedef struct
     int done;
     char act;
     float operand;
+    const R2dSkeletonMath *math;
     float base;
     R2dSkeletonChangeWord *read_change_word;
     int changed_i32;

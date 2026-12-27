@@ -46,7 +46,7 @@ static void values_checked(Work *work, const WindowFrame *frame)
               "Enter puts the number into the statement");
     (void)pressed(work, frame, part);
     (void)field_typed(work, frame, "+");
-    (void)field_typed(work, frame, "x");
+    (void)field_typed(work, frame, "#");
     (void)field_typed(work, frame, "-100");
     cli_check((key_typed(work, frame, "Tab") == (int)WORK_EDITED) &&
                   view_holds(key, "bone root x 3 y 2 rotation 350\n"),
@@ -60,6 +60,15 @@ static void values_checked(Work *work, const WindowFrame *frame)
     (void)field_typed(work, frame, "/0");
     cli_check((key_typed(work, frame, "Enter") == (int)WORK_TAKEN) && value_is(3u, "2.5") && !shown_read().field_open,
               "a divide by 0 changes nothing");
+    static const char *const s_broken[4] = {"2+", "(2+3", "2+3)", "valu*2"};
+    int kept = 1;
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        (void)pressed(work, frame, part + 3u);
+        (void)field_typed(work, frame, s_broken[at]);
+        kept = kept && (key_typed(work, frame, "Enter") == (int)WORK_TAKEN) && value_is(3u, "2.5");
+    }
+    cli_check(kept && view_holds(key, "rotation 350 scaleX 2.5\n"), "math that is not whole changes nothing");
     (void)pressed(work, frame, part + 1u);
     (void)key_typed(work, frame, "Up");
     cli_check(view_holds(key, "bone root x 4 y 2 ") && shown_read().field_open &&
@@ -381,6 +390,20 @@ static void bones_checked(Work *work, const WindowFrame *frame)
     cli_check(view_holds(key, "bone root.left x -2 length 3 rotation 30\n") &&
                   view_holds(key, "bone root.right x 2 length 3 rotation 30\n"),
               "a field with a plain number puts it on each selected bone");
+    arm_undone(work, frame, key);
+    (void)pressed(work, frame, R2D_SKELETONVIEW_VALUES);
+    (void)field_typed(work, frame, "10 + v / (4 - 2)");
+    (void)key_typed(work, frame, "Enter");
+    cli_check(view_holds(key, "bone root.left x -2 length 3 rotation 100\n") &&
+                  view_holds(key, "bone root.right x 2 length 3 rotation 10\n"),
+              "math in a field works on the number of each selected bone");
+    arm_undone(work, frame, key);
+    (void)pressed(work, frame, R2D_SKELETONVIEW_VALUES + 1u);
+    (void)field_typed(work, frame, "boneLength*2+boneRotation/180");
+    (void)key_typed(work, frame, "Enter");
+    cli_check(view_holds(key, "bone root.left x -7 length 3 rotation 180") &&
+                  view_holds(key, "bone root.right x 6 length 3"),
+              "math takes the length and the rotation of each selected bone");
     arm_undone(work, frame, key);
     EMBED_CALL(r2d_skeleton_compensate.turned, R2dSkeletonEditorCfg, .at = REDDO2D_COMPENSATE_BONES);
     (void)pressed(work, frame, R2D_SKELETONVIEW_VALUES);

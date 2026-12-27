@@ -278,8 +278,10 @@ int skeleton_move_slider_typed(const SkeletonMoveCfg *args)
         skeleton_call_slider_pane(&(SkeletonCallCfg){.state = args->state, .at = args->at, .place_out = &place});
     char act = '=';
     float operand = 0.0f;
-    if ((pane == R2D_SKELETON_PANES) || !EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text,
-                                                    .length = args->length, .act_out = &act, .number_out = &operand))
+    R2dSkeletonMath math;
+    if ((pane == R2D_SKELETON_PANES) ||
+        !EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
+                    .math_out = &math, .act_out = &act, .number_out = &operand))
     {
         return 0;
     }
@@ -291,7 +293,7 @@ int skeleton_move_slider_typed(const SkeletonMoveCfg *args)
         .number = EMBED_CALL(
             r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act,
             .number = skeleton_read_slider_number(&(SkeletonReadCfg){.state = args->state, .pane = pane, .at = place}),
-            .operand = operand)});
+            .operand = operand, .math = &math)});
 }
 
 int skeleton_move_slider_stepped(const SkeletonMoveCfg *args)

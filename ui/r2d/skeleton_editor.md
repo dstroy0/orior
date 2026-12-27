@@ -170,6 +170,20 @@ Rotate, Translate, Scale and Shear work on each selected bone and attachment tog
 one takes the same amount along its own axes. In World each goes the same way in the world. Each turns round its own
 origin. In the number fields, a plain number goes onto each one, and `+`, `*` and `/` work on the number of each.
 
+A number field also takes math, as in Spine: `+`, `-`, `*`, `/` and brackets. `*` and `/` go before `+` and `-`, and
+two of the same rank go from the left to the right. `value` or `v` is the number of the field. Thus `10 + v * 8` works
+on the number of each selected bone and attachment.
+
+An operator at the start goes on from the number: `*2+10` is `v*2+10`. With `=` after it, the operator takes the value of
+all the rest: `*=2+1` is `v*(2+1)`. `-=5` takes 5 away, as `-5` alone is a number below 0.
+
+The functions are `random(least, most)`, `clamp(number, least, most)`, `min`, `max`, `abs`, `round`, `floor` and `ceil`.
+Each selected bone gets a `random` number of its own. For bones, `boneLength` and `boneRotation` are those of the bone.
+Length takes `boneLength` alone.
+
+A text that is not whole math changes nothing. An open bracket, a word that the field does not have and a divide by 0
+are such texts. Outside of a function a comma is a point, and `1,000` does not read, as its comma could part the thousands.
+
 Ctrl with a press on a row of the tree puts it into the selection or out of it, for a row of each kind. Shift with a press
 selects each row from the first selected one to it. Delete, Rename and Duplicate take the whole selection. Clean Up and
 `Layered` of an animation take each selected animation, and each is one step of undo. `Export` takes each selected skin,

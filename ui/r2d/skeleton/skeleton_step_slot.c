@@ -534,6 +534,7 @@ int skeleton_step_sequence_typed(const SkeletonStepCfg *args)
     const unsigned int row = args->owns->sequence->rows[args->at];
     char act = '=';
     float operand = 0.0f;
+    R2dSkeletonMath math;
     if (row == R2D_SKELETON_SEQUENCE_RANGE)
     {
         return skeleton_step_sequence_ranged(
@@ -541,7 +542,7 @@ int skeleton_step_sequence_typed(const SkeletonStepCfg *args)
     }
     // a number of a row is far inside the range of a float
     return EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
-                      .act_out = &act, .number_out = &operand) &&
+                      .math_out = &math, .act_out = &act, .number_out = &operand) &&
            skeleton_step_sequence_number_given(&(SkeletonStepCfg){
                .state = args->state,
                .owns = args->owns,
@@ -549,7 +550,7 @@ int skeleton_step_sequence_typed(const SkeletonStepCfg *args)
                .number = (double)EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act,
                                             .number = (float)skeleton_read_sequence_number_held(
                                                 &(SkeletonReadCfg){.state = args->state, .row = row}),
-                                            .operand = operand)});
+                                            .operand = operand, .math = &math)});
 }
 
 int skeleton_step_sequence_stepped(const SkeletonStepCfg *args)

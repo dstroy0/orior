@@ -102,14 +102,14 @@ int r2d_skeleton_event_field_typed(const R2dSkeletonEventFieldCfg *args)
     {
         char act = '=';
         float operand = 0.0f;
+        R2dSkeletonMath math;
         if (!EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = args->text, .length = args->length,
-                        .act_out = &act, .number_out = &operand))
+                        .math_out = &math, .act_out = &act, .number_out = &operand))
         {
             return 0;
         }
-        // a value of a field is far inside the range of a float
-        number = (double)EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act,
-                                    .number = (float)args->number, .operand = operand);
+        number = EMBED_CALL(r2d_skeleton_number.valued, R2dSkeletonNumberCfg, .act = act, .held = args->number,
+                            .operand = operand, .math = &math);
         // an integer of a field is at most 2147483647, and a double holds it
         number = whole ? (double)arith_round_whole(number) : number;
     }

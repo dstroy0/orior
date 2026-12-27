@@ -1407,9 +1407,10 @@ typedef struct
 } SkeletonValues;
 
 // The read of the text for a bone: the line of its statement from 0. For a put, 1, the field and its number for an
-// attachment. For a bone comes the act on the number, one of `=`, `+`, `*` and `/`. The number that it
-// takes follows, and whether the put is a further move of a drag. Then come whether the text has the bone, its kind of
-// VALUES_*, and its drag at the begin. Last come its place, its new values, and the bits of those that change
+// attachment. For a bone comes the act on the number, one of `=`, `+`, `*`, `/` and that of math. The number that it
+// takes or the steps of the math follow, and whether the put is a further move of a drag. Then come whether the text
+// has the bone, its kind of VALUES_*, and its drag at the begin. Last come its place, its new values, and the bits of
+// those that change
 typedef struct
 {
     unsigned long long line;
@@ -1418,6 +1419,7 @@ typedef struct
     float number;
     char act;
     float operand;
+    const R2dSkeletonMath *math;
     int continues;
     int found;
     unsigned int kind;

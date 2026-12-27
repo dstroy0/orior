@@ -6,6 +6,7 @@
 #include "../cli/cli_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 void r2d_said(const R2dCfg *args)
 {
@@ -79,6 +80,191 @@ static void acts_checked(void)
               "a text has its places, and a 0 has no sign");
 }
 
+// 1 where the math `text` on a field with the number 30, on a bone with the length 8 and the rotation 90, gives `made`
+static int gives(const char *text, float made)
+{
+    R2dSkeletonMath math;
+    char act = '\0';
+    float operand = 0.0f;
+    const int read =
+        EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = text,
+                   .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 2u * R2D_SKELETON_MATH_BYTES),
+                   .names = R2D_SKELETON_MATH_LENGTH | R2D_SKELETON_MATH_ROTATION, .math_out = &math, .act_out = &act,
+                   .number_out = &operand);
+    const float own = read ? EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act, .number = 30.0f,
+                                        .operand = operand, .math = &math, .length_f32 = 8.0f, .rotation = 90.0f)
+                           : 0.0f;
+    cli_check(read && (own == made), text);
+    return read && (own == made);
+}
+
+// 1 where the math `text` does not read
+static int breaks(const char *text)
+{
+    R2dSkeletonMath math;
+    char act = '\0';
+    float operand = 0.0f;
+    const int read =
+        EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = text,
+                   .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 2u * R2D_SKELETON_MATH_BYTES),
+                   .names = R2D_SKELETON_MATH_LENGTH, .math_out = &math, .act_out = &act, .number_out = &operand);
+    cli_check(!read, text);
+    return !read;
+}
+
+// the order of the operations: the ranks, the operators of one rank from the left, the signs and the brackets
+static void order_checked(void)
+{
+    static const struct
+    {
+        const char *text;
+        float made;
+    } s_cases[] = {{"2+3*4", 14.0f},
+                   {"2*3+4", 10.0f},
+                   {"(2+3)*4", 20.0f},
+                   {"20-5-3", 12.0f},
+                   {"24/4/2", 3.0f},
+                   {"24/4*2", 12.0f},
+                   {"2+12/4-1", 4.0f},
+                   {"-2*3", -6.0f},
+                   {"2*-3", -6.0f},
+                   {"2--3", 5.0f},
+                   {"-(2+3)*2", -10.0f},
+                   {"((((7))))", 7.0f},
+                   {" 1 + 2 ", 3.0f},
+                   {"2*(3+(4-1)*2)", 18.0f},
+                   {".5+1.", 1.5f},
+                   {"value*2+10", 70.0f},
+                   {"10 + v * 8", 250.0f},
+                   {"(90-15)/2", 37.5f},
+                   {"-v", -30.0f},
+                   {"boneLength*2+boneRotation", 106.0f},
+                   {"+4*2", 38.0f},
+                   {"*2+10", 70.0f},
+                   {"/2-1", 14.0f},
+                   {"+=4*2", 38.0f},
+                   {"-=5", 25.0f},
+                   {"-=2+3", 25.0f},
+                   {"*=2+1", 90.0f},
+                   {"/=2+1", 10.0f},
+                   {"max(1, 2+3)", 5.0f},
+                   {"min(v,4)*2", 8.0f},
+                   {"clamp(v, 0, 10+2)", 12.0f},
+                   {"abs(-3)+round(2.6)+floor(2.6)+ceil(2.1)", 11.0f},
+                   {"max(min(5,9),-(3))", 5.0f},
+                   {"1,5*2", 3.0f}};
+    int same = 1;
+    for (unsigned int at = 0u; at < (sizeof(s_cases) / sizeof(s_cases[0])); at += 1u)
+    {
+        same = gives(s_cases[at].text, s_cases[at].made) && same;
+    }
+    cli_check(same, "math goes in the order of its operations");
+}
+
+// each text that is not whole math does not read, and no field then changes
+static void breaks_checked(void)
+{
+    static const char *const s_texts[] = {"",
+                                          " ",
+                                          "-",
+                                          "+",
+                                          "2+",
+                                          "*",
+                                          "2 3",
+                                          "2(3)",
+                                          "(2)(3)",
+                                          "(2)3",
+                                          "(",
+                                          ")",
+                                          "()",
+                                          "(2",
+                                          "2)",
+                                          ")2(",
+                                          "(2+)",
+                                          "2**3",
+                                          "2*/3",
+                                          "2^3",
+                                          "2%3",
+                                          "1.2.3",
+                                          "1..2",
+                                          ".",
+                                          "1e5",
+                                          "0x10",
+                                          "abc",
+                                          "vv",
+                                          "2v",
+                                          "v2",
+                                          "value value",
+                                          "sin(1)",
+                                          "max",
+                                          "max 1",
+                                          "max(1)",
+                                          "max(1,2,3)",
+                                          "max()",
+                                          "clamp(1,2)",
+                                          "abs(1,2)",
+                                          "abs()",
+                                          "max(1,)",
+                                          "max(,1)",
+                                          "max(1 2)",
+                                          "random(1,2,3)",
+                                          "1,000",
+                                          "1,",
+                                          ",5",
+                                          "1,2,3",
+                                          "max((1,5),2)",
+                                          "+=",
+                                          "-=",
+                                          "+=4)+(3",
+                                          "+=(4",
+                                          "*=)2(",
+                                          "==5",
+                                          "=5",
+                                          "5/0",
+                                          "5/(2-2)",
+                                          "/0",
+                                          "/=0",
+                                          "boneRotation",
+                                          "2;3",
+                                          "2\n",
+                                          "\xc3\xa9"};
+    int same = 1;
+    for (unsigned int at = 0u; at < (sizeof(s_texts) / sizeof(s_texts[0])); at += 1u)
+    {
+        same = breaks(s_texts[at]) && same;
+    }
+    char deep[(2u * R2D_SKELETON_MATH_BYTES) + 1u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = deep, .val = '(', .bytes = sizeof(deep) - 1u);
+    deep[sizeof(deep) - 1u] = '\0';
+    same = breaks(deep) && same;
+    deep[R2D_SKELETON_MATH_BYTES - 1u] = '\0';
+    same = breaks(deep) && same;
+    cli_check(same, "a text that is not whole math does not read");
+    cli_check(refused("2+3") && refused("v"), "a field with no math takes a number alone");
+    // a division by a value of 0 leaves the number of the field as it is
+    cli_check(gives("1/(v-30)", 30.0f), "a value that is not finite changes nothing");
+}
+
+static void random_checked(void)
+{
+    R2dSkeletonMath math;
+    char act = '\0';
+    float operand = 0.0f;
+    int inside = EMBED_CALL(r2d_skeleton_number.read, R2dSkeletonNumberCfg, .text = "random(5,6)", .length = 11ULL,
+                            .math_out = &math, .act_out = &act, .number_out = &operand);
+    float least = 6.0f;
+    float most = 5.0f;
+    for (unsigned int at = 0u; inside && (at < 64u); at += 1u)
+    {
+        const float own =
+            EMBED_CALL(r2d_skeleton_number.acted, R2dSkeletonNumberCfg, .act = act, .number = 0.0f, .math = &math);
+        inside = (own >= 5.0f) && (own <= 6.0f);
+        least = (own < least) ? own : least;
+        most = (own > most) ? own : most;
+    }
+    cli_check(inside && (least < most), "random gives another number in its range for each bone");
+}
+
 static void wholes_checked(void)
 {
     double whole = 0.0;
@@ -106,6 +292,9 @@ int program_main(int word_count, char **words)
     (void)words;
     reads_checked();
     acts_checked();
+    order_checked();
+    breaks_checked();
+    random_checked();
     wholes_checked();
     return cli_on_check();
 }

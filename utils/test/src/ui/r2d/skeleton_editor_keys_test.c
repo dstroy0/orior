@@ -483,6 +483,12 @@ static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *fra
                   view_holds(key, "bone root.turn x 2 y 6 length 4.5\nbone root.reach x 8 y 2 length 3.5\n"),
               "an amount typed into Length adds to the length of each selected bone");
     (void)pressed(work, frame, length);
+    (void)field_typed(work, frame, "(v-1.5)*2");
+    cli_check((key_typed(work, frame, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.turn x 2 y 6 length 6\nbone root.reach x 8 y 2 length 4\n"),
+              "math in Length works on the length of each selected bone");
+    arm_undone(work, frame, key);
+    (void)pressed(work, frame, length);
     cli_check((key_typed(work, frame, "Up") == (int)WORK_EDITED) &&
                   view_holds(key, "bone root.turn x 2 y 6 length 5.5\nbone root.reach x 8 y 2 length 4.5\n"),
               "the key up adds one to each length");
