@@ -69,7 +69,7 @@ compile_objects() {
     for source in "$@"; do
         object_of "$objects" "$source"
         OBJECTS+=("$OBJECT")
-        if [ ! -f "$OBJECT" ] || [ "$source" -nt "$OBJECT" ]; then
+        if [ ! -s "$OBJECT" ] || [ "$source" -nt "$OBJECT" ]; then
             if [ "${#running[@]}" -ge "$JOBS" ]; then
                 wait "${running[0]}"
                 running=(${running[@]+"${running[@]:1}"})
